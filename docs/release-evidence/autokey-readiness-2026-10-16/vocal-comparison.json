@@ -1,0 +1,113 @@
+{
+  "scope": "Unlabelled real-vocal regression; not key accuracy or listening approval",
+  "cases": [
+    {
+      "clip": "slay-demons",
+      "mode": "manual",
+      "inputSha256": "089ba61636450f578e997b74d59bff69a0c253a6ad7431801c7b3b3aff4f5ff6",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 7614,
+      "outputPeakPCM16": 32619
+    },
+    {
+      "clip": "slay-demons",
+      "mode": "auto",
+      "inputSha256": "089ba61636450f578e997b74d59bff69a0c253a6ad7431801c7b3b3aff4f5ff6",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 7614,
+      "outputPeakPCM16": 32619
+    },
+    {
+      "clip": "guidos-pizza",
+      "mode": "manual",
+      "inputSha256": "c3a113daa19fc81da86bd3642198e08f6b53daaf7b5df5014b8102e5176514a3",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 1924,
+      "outputPeakPCM16": 32390
+    },
+    {
+      "clip": "guidos-pizza",
+      "mode": "auto",
+      "inputSha256": "c3a113daa19fc81da86bd3642198e08f6b53daaf7b5df5014b8102e5176514a3",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 1924,
+      "outputPeakPCM16": 32390
+    },
+    {
+      "clip": "dickey-prairie",
+      "mode": "manual",
+      "inputSha256": "d960779141d9b10e2df89544c92bd9a9de19b3492feaddaa3186540d4ae01b90",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 2441,
+      "outputPeakPCM16": 1042
+    },
+    {
+      "clip": "dickey-prairie",
+      "mode": "auto",
+      "inputSha256": "d960779141d9b10e2df89544c92bd9a9de19b3492feaddaa3186540d4ae01b90",
+      "byteIdentical": false,
+      "keyChangedBlocks": 1,
+      "blocks": 2441,
+      "outputPeakPCM16": 1057
+    },
+    {
+      "clip": "vs-belt-m6",
+      "mode": "manual",
+      "inputSha256": "899f08dfdcef6c18d0f143e4d56d633cb3deede02e7269101636df15c2917e5a",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 1185,
+      "outputPeakPCM16": 6741
+    },
+    {
+      "clip": "vs-belt-m6",
+      "mode": "auto",
+      "inputSha256": "899f08dfdcef6c18d0f143e4d56d633cb3deede02e7269101636df15c2917e5a",
+      "byteIdentical": false,
+      "keyChangedBlocks": 0,
+      "blocks": 1185,
+      "outputPeakPCM16": 6816
+    },
+    {
+      "clip": "vs-vibrato-f5",
+      "mode": "manual",
+      "inputSha256": "e180daef389554fd4b8d46ab143c92a18bf45220dd2e4645f4d3efa1a4fb2736",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 4144,
+      "outputPeakPCM16": 8451
+    },
+    {
+      "clip": "vs-vibrato-f5",
+      "mode": "auto",
+      "inputSha256": "e180daef389554fd4b8d46ab143c92a18bf45220dd2e4645f4d3efa1a4fb2736",
+      "byteIdentical": false,
+      "keyChangedBlocks": 1,
+      "blocks": 4144,
+      "outputPeakPCM16": 8758
+    },
+    {
+      "clip": "vs-melisma-m3",
+      "mode": "manual",
+      "inputSha256": "e5dc3085841f5839da70c0d685bcf3c19675514c33b188a16e75f852d2d648d5",
+      "byteIdentical": true,
+      "keyChangedBlocks": 0,
+      "blocks": 2475,
+      "outputPeakPCM16": 1671
+    },
+    {
+      "clip": "vs-melisma-m3",
+      "mode": "auto",
+      "inputSha256": "e5dc3085841f5839da70c0d685bcf3c19675514c33b188a16e75f852d2d648d5",
+      "byteIdentical": true,
+      "keyChangedBlocks": 2,
+      "blocks": 2475,
+      "outputPeakPCM16": 1845
+    }
+  ]
+}

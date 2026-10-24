@@ -1,0 +1,59 @@
+{
+  "longSession48k": {
+    "audioMinutes": 120,
+    "wallSeconds": 1513.1,
+    "fifoMissingSamples": 0,
+    "failSafePrimes": 0,
+    "latencySamples": 3301,
+    "latencyChanges": 0,
+    "rssGrowthMB": -0.5,
+    "passed": true
+  },
+  "longSession44k1": {
+    "audioMinutes": 20,
+    "fifoMissingSamples": 0,
+    "passed": true
+  },
+  "nativeAUHost": {
+    "architectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "exactComparisonsPerArchitecture": 10,
+    "passed": true
+  },
+  "callbackTransportContract": {
+    "exactComparisons": 24,
+    "passed": true
+  },
+  "resamplerFrameContract": {
+    "cases": 13,
+    "passed": true
+  },
+  "autoKeyAcquisition": {
+    "passed": 36,
+    "total": 36,
+    "invalidCLICasesPassed": 15
+  },
+  "logicRetest": "pending Mac unlock",
+  "installedAU": "original restored; hashes verified",
+  "logicSettings": "restoration pending Mac unlock",
+  "releaseApproved": false,
+  "noHarmChecksPassed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "noHarmScope": "Checks 1-12 were run across the final candidate invocations; check 11 does not gate transpose timing offsets.",
+  "remainingKnownTransposeTimingDefect": true,
+  "addedSchedulerLatencySamples": 128
+}

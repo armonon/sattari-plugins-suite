@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Plug-ins inherit the host process's entitlements; their own signatures cannot
+  relax the host's library validation or grant microphone permission. Embedded
+  libraries are signed with the plug-in's identity. Standalone audio apps use
+  sattari-standalone.entitlements instead.
+-->
+<plist version="1.0">
+<dict>
+</dict>
+</plist>

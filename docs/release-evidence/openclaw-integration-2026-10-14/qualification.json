@@ -1,0 +1,170 @@
+{
+  "reviewDate": "2026-10-14",
+  "status": "internal-validation-only-not-release-approved",
+  "source": {
+    "baseCommit": "1a596d9b5b63d2839df0d8728111c75797a12175",
+    "branch": "codex/openclaw-evidence-integration-20261012",
+    "selectedFileHashes": {
+      "CMakeLists.txt": "3bdd0827719163de15773ba09fe6eb41e1370cedce89453aaa083de0fab6e4c5",
+      "plugins/auto-pitch/CMakeLists.txt": "488e116953e9ca300bd1cb6e4640d23284da0e8a153dc15eaddbcfc01cccbbe3",
+      "plugins/auto-pitch/src/PluginProcessor.cpp": "e4c399cd843e7a45c7f386fc6fe1b333476e23465dbe0b003a17dcafcef50b8a",
+      "plugins/auto-pitch/src/PluginProcessor.h": "de561fb5a19ae32be228e95d091c9184f2bcbca14a50ca361751b1544d4a1b98",
+      "plugins/auto-pitch/src/PluginEditor.cpp": "4e3d73013a64d166417899393751b3ce85f45ec701bff75b951c0bbdd7010ccb",
+      "plugins/auto-pitch/src/PluginEditor.h": "3609f16c669498839442d16eca06a6ea07207b9a6753edaaf0925f0766d24555",
+      "plugins/auto-pitch/src/ContinuousMotionEstimator.h": "0bf01ee98fa7d6f0c346a949e4e58d1b282ba34cbf6c95df9c0827e6686880ec",
+      "plugins/auto-pitch/src/PolyphonicNotePlan.h": "ccd396cc520d21a118f24da814ed2c3340cfec77c8d1d48f1c34b98c7e040cef",
+      "plugins/auto-pitch/tests/auto_pitch_core_contract.cpp": "2d5a46f4e96b870d862b70efc605fb3eed50a161613981b3fbe0db537fbb0a89",
+      "plugins/auto-pitch/tests/PolyphonicContract.h": "80bf516c7653c3541bf135c04477c856f25115c0c6b9a2d9fd11d50034b780b1",
+      "plugins/auto-pitch/tools/auto_pitch_noharm.cpp": "b14631fe43e6ad6b7562fdb8a1ab1fcf0a3ea2ca26c6ac29777f5b9293f3438a",
+      "plugins/auto-pitch/tools/auto_pitch_render.cpp": "0793139171424ca95ceda4a55cc2561d9ed326e78bb6f927c121f930659b80c5",
+      "core/include/sattari_audio_core/SattariRenderHarness.h": "a49bf00863209f7a2b761c6a3dc28c7e226b70acc837dd28f2ebb390869b7067",
+      "core/include/sattari_audio_core/SattariKeyAnalysis.h": "cc498e5b94022bcf6f9fd5dac8bc209984bf56cf8ec96fcb6f94db64bb6c3449",
+      "core/include/sattari_audio_core/SattariCrepePitch.h": "9f5780d4a5cd4c6764a40f6be946e7748a13d9f99de4187e50da862f0a9d792f",
+      "core/include/sattari_audio_core/SattariParameters.h": "06682788f4614015778647f6a5b78f5900cf0522bcc03eb370742a37786a7911",
+      "core/include/sattari_audio_core/SattariOnnxPath.h": "bf56af366b7c98f218ac7bb7833c6bfa4b6add7bf75234443e5bea3f05fba81e",
+      "cmake/SattariPlugin.cmake": "7f65116fa9c458a3c0da502cc1429671b85dc7c1d4681ad8680249680d1b1377",
+      "cmake/SattariRubberBand.cmake": "ad01cf1681d9636477eee02e9a547cfb104ec0b3008002b3dc1cc286303d0d33",
+      "cmake/SattariOnnx.cmake": "0b3d3b4ecf89af705cec7bf31e80addb1d6efb7bd43e775c9de1352707f39229",
+      "third_party/rubberband/single/RubberBandSingle.cpp": "30b2625035494c258f44ea14a055f3f70c97a56aa757b054e325346707b0d58f",
+      "validation/golden/auto_pitch_hardtune_Cmaj.fingerprint": "984fdc479d0c0a9b4b0aca0f079786de54d5366199d1910697d92d79c6fc700d",
+      "validation/corpus/auto-pitch.json": "5e059b34401d6db10b4259a554e389a2e121b739b80292cde5842d5a387ae6f3"
+    },
+    "parameterLayout": {
+      "unchangedFromBase": true,
+      "sha256": "60d58e17ee1848a55b283572856c934e2738eec6f71198f223158ffece21f638"
+    },
+    "juceCommit": "29396c22c93392d6738e021b83196283d6e4d850"
+  },
+  "build": {
+    "configuration": "Release",
+    "architecture": "arm64",
+    "deploymentTarget": "13.3",
+    "onnx": true,
+    "embeddedCrepe": true,
+    "printEngine": "RUBBERBAND",
+    "signalsmith": false,
+    "ara": false,
+    "copyPluginsAfterBuild": false,
+    "portableRuntimeEmbedded": false
+  },
+  "binaries": {
+    "core": {
+      "path": "build/openclaw-auto-pitch/AutoPitchCoreContract",
+      "sha256": "622eef58cb283387276942d967f2db5c47af22c861a8a72546a1b4cdaa1db46c"
+    },
+    "noHarm": {
+      "path": "build/openclaw-auto-pitch/AutoPitchNoHarm",
+      "sha256": "f633eba855b35b335152003ec54a9a616ae5bdc1d62bf6aa8528a7c15e2afd89"
+    },
+    "renderer": {
+      "path": "build/openclaw-auto-pitch/AutoPitchRender",
+      "sha256": "983ac399840ece9e698007a4c0e7f8bc876ed79521e1e41f30c8a886de582fa5"
+    },
+    "vst3": {
+      "path": "build/openclaw-auto-pitch/SattariAutoPitch_artefacts/Release/VST3/Sattari Auto Pitch.vst3/Contents/MacOS/Sattari Auto Pitch",
+      "sha256": "307c6e7072adf02997eeb601bd85958b8a1777f12f6f64a67bcb072980229c49"
+    },
+    "au": {
+      "path": "build/openclaw-auto-pitch/SattariAutoPitch_artefacts/Release/AU/Sattari Auto Pitch.component/Contents/MacOS/Sattari Auto Pitch",
+      "sha256": "c6bb842f79a929faca82f16d073c027ea3051aba44a2febd0017fe1db8b9e3c3"
+    },
+    "standalone": {
+      "path": "build/openclaw-auto-pitch/SattariAutoPitch_artefacts/Release/Standalone/Sattari Auto Pitch.app/Contents/MacOS/Sattari Auto Pitch",
+      "sha256": "2c75ea7f737ea31310e44074cfe84280c56aaa3cff078572f5ad987295a13e32"
+    }
+  },
+  "runtime": {
+    "path": "/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+    "sha256": "db045368293215c9d22aa7b8c983d688b3ae9ca1da3f64ffbe01ba7df31c3355"
+  },
+  "results": {
+    "coreContract": "PASS",
+    "autoKeyParity": {
+      "renders": 42,
+      "maxDifferenceCents": 0.078983
+    },
+    "noHarm": {
+      "status": "PASS",
+      "ctestCases": 4,
+      "checks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        12
+      ],
+      "notRun": [
+        8,
+        11
+      ]
+    },
+    "factoryPresetRecall": {
+      "passed": 21,
+      "total": 21,
+      "audibleStickyPairs": 0
+    },
+    "vst3Pluginval": {
+      "status": "PASS",
+      "strictness": 10,
+      "architecture": "arm64"
+    },
+    "polyphonic": {
+      "status": "PASS",
+      "checks": 117,
+      "productionRenders": 52,
+      "failures": 0,
+      "material": "synthetic"
+    },
+    "strictGolden": {
+      "status": "PASS",
+      "tolerance": 0.0001,
+      "residual": 4.91738e-7,
+      "intentionallyRebaselined": true,
+      "legacySourceSha256": "96cf9af066d5094fde728c88ca4238f6a805840ae226632a232a6c5a6fee3e09",
+      "legacyPreservedAs": "legacy-auto-pitch.fingerprint.gz",
+      "holdOffInteriorResidual": 4.8767617e-7,
+      "holdOffAlignmentSamples": -215,
+      "holdOnInteriorResidual": 0.00495130058
+    },
+    "realVocalCorpus": {
+      "clearedClips": 6,
+      "renderedPairs": 6,
+      "humanListening": "NOT_SCORED",
+      "keyAccuracy": "NOT_TESTED",
+      "sourceAudioCommitted": false
+    },
+    "sharedWorkspaceTooling": {
+      "unitTests": 34,
+      "status": "PASS",
+      "catalog": 51,
+      "hub": 50,
+      "web": 16,
+      "ciMatrix": 12
+    },
+    "web": {
+      "responsivePortfolioChecks": 8,
+      "productDetailChecks": 6,
+      "status": "PASS"
+    },
+    "suiteInventory": {
+      "registered": 146,
+      "ara": false,
+      "allSuiteTestsRun": false
+    }
+  },
+  "releaseHold": [
+    "human listening and named-host acceptance",
+    "Windows full qualification and signing",
+    "Intel and supported OS acceptance",
+    "ARA host workflow qualification",
+    "short-phrase AutoKey confidence calibration",
+    "wide/irregular vibrato and transpose timing",
+    "portable runtime packaging, corresponding source and licensing",
+    "final signing/notarization and clean installation/update tests"
+  ]
+}

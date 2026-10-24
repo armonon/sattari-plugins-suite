@@ -1,0 +1,5 @@
+rendered 4.0s -> /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/validation/renders/auto_pitch_hardtune_Cmaj.wav
+  peak=0.2570 rms=0.0980 centroidHz=414.5
+  maxJump=0.037 (0.14x peak)  grossClicks=0
+  null residual vs golden = 4.91738e-07 (tol 0.0001)
+Auto Pitch render null-test ok

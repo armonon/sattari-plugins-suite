@@ -1,0 +1,1009 @@
+{
+  "schemaVersion": 2,
+  "suiteVersion": "0.2.0-alpha",
+  "truthLabel": "Internal development suite. Products are not public, notarized, or sale-ready unless an evidence-backed release record says otherwise.",
+  "defaultUpdateChannel": "internal-alpha",
+  "suite": [
+    {
+      "id": "modular",
+      "name": "Sattari Modular",
+      "verb": "builds",
+      "accent": "amber",
+      "tier": "paid",
+      "tagline": "Native effects and layered instruments in one chain platform, with VST3 hosting.",
+      "primary": "modular",
+      "kind": "flagship",
+      "page": "modular.html"
+    },
+    {
+      "id": "royal-chain",
+      "name": "Sattari Royal Chain",
+      "verb": "finishes",
+      "accent": "mint",
+      "tier": "paid",
+      "tagline": "A focused vocal finishing chain with tuning, dynamics, tone and ambience.",
+      "primary": "royal-chain",
+      "kind": "flagship"
+    },
+    {
+      "id": "auto-pitch",
+      "name": "Sattari Auto Pitch",
+      "verb": "tunes",
+      "accent": "mint",
+      "tier": "paid",
+      "tagline": "Precision vocal tuning, captured-note editing and harmony.",
+      "primary": "auto-pitch",
+      "kind": "flagship"
+    },
+    {
+      "id": "mix",
+      "name": "Sattari Mix",
+      "verb": "balances",
+      "accent": "blue",
+      "tier": "paid",
+      "tagline": "Linked-track analysis and gain, EQ and dynamics proposals with compare and undo.",
+      "primary": "mix",
+      "kind": "flagship"
+    },
+    {
+      "id": "tools",
+      "name": "Sattari Tools",
+      "verb": "shapes",
+      "accent": "amber",
+      "tier": "bundle",
+      "tagline": "Arpeggiation, low-end generation, MIDI mapping, ducking and timing alignment.",
+      "primary": "sattari-arp",
+      "kind": "tools"
+    },
+    {
+      "id": "compass",
+      "name": "Sattari Compass",
+      "verb": "measures",
+      "accent": "blue",
+      "tier": "free",
+      "tagline": "Session context, key detection, tuning displays and analysis utilities.",
+      "primary": "brain",
+      "kind": "foundation"
+    }
+  ],
+  "products": [
+    {
+      "id": "auto-pitch",
+      "name": "Sattari Auto Pitch",
+      "category": "Vocal tuning",
+      "accent": "mint",
+      "lifecycle": "validation",
+      "role": "effect",
+      "shippingProfile": "alpha",
+      "webVisible": true,
+      "ci": {
+        "test": "AutoPitchCoreContract",
+        "render": "AutoPitchRender",
+        "uiRender": true
+      },
+      "suite": "auto-pitch",
+      "suiteRole": "primary",
+      "candidateVersion": "0.5.0",
+      "lifecycleEvidence": "validation/auto-pitch/2026-08-16-rc3-fast-correction-hardening.md",
+      "lifecycleFrozenRevision": null,
+      "previousFrozenRevision": "7fef544a6d49",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "song-key",
+      "name": "Sattari Key",
+      "category": "Key detection",
+      "accent": "mint",
+      "lifecycle": "validation",
+      "role": "session",
+      "shippingProfile": null,
+      "webVisible": true,
+      "ci": {
+        "test": "SattariSongKeyEstimatorContract",
+        "render": "SongKeyRender"
+      },
+      "suite": "compass",
+      "suiteRole": "component",
+      "candidateVersion": "0.3.0",
+      "lifecycleEvidence": "validation/song-key/2026-08-16-full-song-and-live-analysis.md",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "voxkey",
+      "name": "Sattari VoxKey",
+      "category": "Voice-to-MIDI",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "utility",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "held",
+      "destination": "modular"
+    },
+    {
+      "id": "voxsynth",
+      "name": "Sattari VoxSynth",
+      "category": "Voice instrument",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "instrument",
+      "shippingProfile": null,
+      "webVisible": false,
+      "ci": {
+        "test": "VoxSynthMpeContract"
+      },
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "held",
+      "destination": "modular"
+    },
+    {
+      "id": "morph",
+      "name": "Sattari Morph",
+      "category": "Voice character",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "held",
+      "destination": "modular"
+    },
+    {
+      "id": "mix",
+      "name": "Sattari Mix",
+      "category": "Mix rack",
+      "accent": "mint",
+      "lifecycle": "alpha",
+      "role": "rack",
+      "shippingProfile": "alpha",
+      "webVisible": true,
+      "ci": {
+        "test": "SattariMixProductContract",
+        "uiRender": true
+      },
+      "suite": "mix",
+      "suiteRole": "primary",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "create",
+      "name": "Sattari Create",
+      "category": "Creative FX rack",
+      "accent": "violet",
+      "lifecycle": "alpha",
+      "role": "rack",
+      "shippingProfile": "alpha",
+      "webVisible": false,
+      "ci": {
+        "test": "SattariCreateProductContract",
+        "uiRender": true
+      },
+      "suite": "modular",
+      "suiteRole": "legacy",
+      "collections": [],
+      "portfolioStatus": "legacy",
+      "destination": "modular"
+    },
+    {
+      "id": "vocal",
+      "name": "Sattari Vocal",
+      "category": "Vocal rack",
+      "accent": "mint",
+      "lifecycle": "alpha",
+      "role": "rack",
+      "shippingProfile": "alpha",
+      "webVisible": false,
+      "ci": {
+        "test": "SattariVocalProductContract",
+        "uiRender": true
+      },
+      "suite": "modular",
+      "suiteRole": "legacy",
+      "collections": [],
+      "portfolioStatus": "legacy",
+      "destination": "modular"
+    },
+    {
+      "id": "stack",
+      "name": "Sattari Stack",
+      "category": "Instrument rack",
+      "accent": "amber",
+      "lifecycle": "alpha",
+      "role": "rack",
+      "shippingProfile": "alpha",
+      "webVisible": false,
+      "ci": {
+        "test": "SattariStackLayerContract"
+      },
+      "suite": "modular",
+      "suiteRole": "legacy",
+      "collections": [],
+      "portfolioStatus": "legacy",
+      "destination": "modular"
+    },
+    {
+      "id": "stemdeck",
+      "name": "Sattari StemDeck",
+      "category": "DJ / remix",
+      "accent": "mint",
+      "lifecycle": "excluded",
+      "role": "application",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": null,
+      "suiteRole": null,
+      "collections": [],
+      "portfolioStatus": "separate"
+    },
+    {
+      "id": "sub-conjurer",
+      "name": "Sub Conjurer",
+      "category": "Low-end",
+      "accent": "mint",
+      "lifecycle": "alpha",
+      "role": "effect",
+      "shippingProfile": "alpha",
+      "webVisible": true,
+      "ci": {
+        "test": "SubConjurerContract",
+        "uiRender": true
+      },
+      "suite": "tools",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "side-chain-master",
+      "name": "Side Chain Master",
+      "category": "Dynamics",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "tools",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "royal-chain",
+      "name": "Sattari Royal Chain",
+      "category": "Vocal chain",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "royal-chain",
+      "suiteRole": "primary",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "harmony",
+      "name": "Sattari Harmony",
+      "category": "Vocal harmony",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "auto-pitch",
+      "suiteRole": "component",
+      "ci": {
+        "test": "HarmonyCoreContract",
+        "render": "HarmonyRender"
+      },
+      "collections": [],
+      "portfolioStatus": "migration-pending",
+      "destination": "auto-pitch"
+    },
+    {
+      "id": "maqam",
+      "name": "Sattari Maqam",
+      "category": "Microtonal tuning",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "auto-pitch",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "specialist"
+    },
+    {
+      "id": "vocal-master",
+      "name": "Sattari Vocal Master",
+      "category": "Vocal master",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "royal-chain",
+      "suiteRole": "legacy",
+      "collections": [],
+      "portfolioStatus": "legacy",
+      "destination": "royal-chain"
+    },
+    {
+      "id": "rhythm-genie",
+      "name": "Sattari Rhythm Genie",
+      "category": "MIDI / drums",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "instrument",
+      "shippingProfile": null,
+      "webVisible": false,
+      "ci": {
+        "test": "RhythmGenieTimingContract"
+      },
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "instruments"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "chop",
+      "name": "Sattari Chop",
+      "category": "Slicing sampler",
+      "accent": "amber",
+      "lifecycle": "experimental",
+      "role": "instrument",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "instruments"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "sattari-arp",
+      "name": "Sattari Arp",
+      "category": "MIDI / creative",
+      "accent": "violet",
+      "lifecycle": "alpha",
+      "role": "midi",
+      "shippingProfile": "alpha",
+      "webVisible": true,
+      "ci": {
+        "test": "SattariArpTimingContract",
+        "uiRender": true
+      },
+      "suite": "tools",
+      "suiteRole": "primary",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "bus",
+      "name": "Sattari Bus",
+      "category": "Bus / mix",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "mix",
+      "suiteRole": "legacy",
+      "collections": [],
+      "portfolioStatus": "legacy",
+      "destination": "mix"
+    },
+    {
+      "id": "align",
+      "name": "Sattari Align",
+      "category": "Timing alignment",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "tools",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "warp",
+      "name": "Sattari Warp",
+      "category": "Creative vocal FX",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "tuner",
+      "name": "Sattari Tuner",
+      "category": "Tuning",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "utility",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "compass",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "double",
+      "name": "Sattari Double",
+      "category": "Vocal doubler",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "deess",
+      "name": "Sattari De-Ess",
+      "category": "Dynamics",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "face",
+      "name": "Sattari Face",
+      "category": "Creative vocal FX",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "transient",
+      "name": "Sattari Transient",
+      "category": "Dynamics",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "meter",
+      "name": "Sattari Meter",
+      "category": "Metering",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "utility",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "compass",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "scaler",
+      "name": "Sattari Scaler",
+      "category": "MIDI / creative",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "midi",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "tools",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "eq",
+      "name": "Sattari EQ",
+      "category": "EQ",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal",
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "space",
+      "name": "Sattari Space",
+      "category": "Reverb / delay",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal",
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "clean",
+      "name": "Sattari Clean",
+      "category": "Restoration",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal",
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "comp",
+      "name": "Sattari Comp",
+      "category": "Dynamics",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal",
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "peak",
+      "name": "Sattari Peak",
+      "category": "Mastering",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "vocoder",
+      "name": "Sattari Vocoder",
+      "category": "Creative vocal FX",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "shimmer",
+      "name": "Sattari Shimmer",
+      "category": "Reverb / delay",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "echo",
+      "name": "Sattari Echo",
+      "category": "Reverb / delay",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "heat",
+      "name": "Sattari Heat",
+      "category": "Saturation",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal",
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "multiband",
+      "name": "Sattari Multiband",
+      "category": "Dynamics",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "gate",
+      "name": "Sattari Gate",
+      "category": "Dynamics",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal",
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "riser",
+      "name": "Sattari Riser",
+      "category": "Creative FX",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "pulse",
+      "name": "Sattari Pulse",
+      "category": "Creative FX",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "eightoheight",
+      "name": "Sattari 808",
+      "category": "Low-end",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "instrument",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "imager",
+      "name": "Sattari Image",
+      "category": "Stereo / imaging",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "mix"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "warble",
+      "name": "Sattari Warble",
+      "category": "Lo-fi / tape",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "create"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "scope",
+      "name": "Sattari Scope",
+      "category": "Analysis",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "utility",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "compass",
+      "suiteRole": "component",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "granulator",
+      "name": "Sattari Granulator",
+      "category": "Granular instrument",
+      "accent": "mint",
+      "lifecycle": "experimental",
+      "role": "instrument",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "instruments"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "brain",
+      "name": "Sattari Compass",
+      "category": "Session conductor",
+      "accent": "blue",
+      "lifecycle": "alpha",
+      "role": "session",
+      "shippingProfile": "alpha",
+      "webVisible": true,
+      "ci": {
+        "test": "BrainContract",
+        "uiRender": true
+      },
+      "suite": "compass",
+      "suiteRole": "primary",
+      "collections": [],
+      "portfolioStatus": "active"
+    },
+    {
+      "id": "glass-choir",
+      "name": "Sattari Glass Choir",
+      "category": "Creative vocal FX",
+      "accent": "violet",
+      "lifecycle": "experimental",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": false,
+      "suite": "modular",
+      "suiteRole": "component",
+      "collections": [
+        "vocal"
+      ],
+      "portfolioStatus": "module",
+      "destination": "modular"
+    },
+    {
+      "id": "modular",
+      "name": "Sattari Modular FX",
+      "category": "Modular rack",
+      "accent": "amber",
+      "lifecycle": "alpha",
+      "role": "rack",
+      "shippingProfile": "alpha",
+      "webVisible": true,
+      "sourceDirectory": "modular",
+      "buildTarget": "SattariModularFX",
+      "formats": [
+        "AU",
+        "VST3",
+        "Standalone"
+      ],
+      "collections": [],
+      "suite": "modular",
+      "suiteRole": "primary",
+      "portfolioStatus": "active",
+      "binaryVersion": "0.2.0"
+    },
+    {
+      "id": "modular-instrument",
+      "name": "Sattari Modular Instrument",
+      "category": "Modular rack",
+      "accent": "amber",
+      "lifecycle": "alpha",
+      "role": "instrument",
+      "shippingProfile": "alpha",
+      "webVisible": true,
+      "sourceDirectory": "modular",
+      "buildTarget": "SattariModularInstrument",
+      "formats": [
+        "AU",
+        "VST3",
+        "Standalone"
+      ],
+      "collections": [],
+      "suite": "modular",
+      "suiteRole": "variant",
+      "portfolioStatus": "active",
+      "binaryVersion": "0.2.0"
+    }
+  ],
+  "collections": [
+    {
+      "id": "vocal",
+      "name": "Sattari Vocal Collection",
+      "destination": "modular",
+      "members": [
+        "clean",
+        "gate",
+        "deess",
+        "eq",
+        "comp",
+        "heat",
+        "double",
+        "face",
+        "glass-choir",
+        "space"
+      ]
+    },
+    {
+      "id": "create",
+      "name": "Sattari Create Collection",
+      "destination": "modular",
+      "members": [
+        "echo",
+        "heat",
+        "pulse",
+        "riser",
+        "shimmer",
+        "space",
+        "warble",
+        "warp",
+        "vocoder",
+        "eightoheight"
+      ]
+    },
+    {
+      "id": "instruments",
+      "name": "Sattari Instruments Collection",
+      "destination": "modular",
+      "members": [
+        "chop",
+        "granulator",
+        "rhythm-genie"
+      ]
+    },
+    {
+      "id": "mix",
+      "name": "Sattari Mix Collection",
+      "destination": "modular",
+      "members": [
+        "clean",
+        "eq",
+        "comp",
+        "gate",
+        "peak",
+        "multiband",
+        "imager",
+        "transient"
+      ]
+    }
+  ],
+  "consolidation": {
+    "date": "2026-10-02",
+    "preserveLegacyIdentities": true,
+    "publicReleaseApproved": false
+  }
+}

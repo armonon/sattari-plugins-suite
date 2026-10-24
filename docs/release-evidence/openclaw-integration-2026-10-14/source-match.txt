@@ -1,0 +1,8 @@
+  renderFileSafety=PASS (replace, frame count, existing directory retained)
+Beat tone 261.626 -> 293.665 Hz, 0 cents, target/source power=647.646
+Beat tone 329.628 -> 369.744 Hz, 1.17017 cents, target/source power=8444.1
+Beat tone 391.995 -> 440.25 Hz, 0.983376 cents, target/source power=1250.04
+Instrument register 7: 112.246 -> 109.95 Hz, residual 0.787103 cents
+Instrument register 8: 224.493 -> 219.9 Hz, residual 0.787103 cents
+Instrument register 9: 897.972 -> 879.85 Hz, residual 0.295122 cents
+Instrument / beat key matching: PASS

@@ -1,0 +1,103 @@
+{
+  "truthLabel": "Internal render parity gate; not vocal accuracy or DAW qualification",
+  "benchSha256": "13d110e9b27cd6a20412656af2a81dd975f3a887611d86d1168d796f0cfc77c5",
+  "fixtureSha256": "6b35e74b1da5b8f8d0ce896433a891da5f141ec893d1f1aa560f061e257359fc",
+  "thresholdDbfs": -60,
+  "runs": [
+    {
+      "name": "autokey-0-block-512-offline-0",
+      "exitCode": 0
+    },
+    {
+      "name": "autokey-0-block-512-offline-1",
+      "exitCode": 0
+    },
+    {
+      "name": "autokey-0-block-1024-offline-0",
+      "exitCode": 0
+    },
+    {
+      "name": "autokey-0-block-1024-offline-1",
+      "exitCode": 0
+    },
+    {
+      "name": "autokey-1-block-512-offline-0",
+      "exitCode": 0
+    },
+    {
+      "name": "autokey-1-block-512-offline-1",
+      "exitCode": 0
+    },
+    {
+      "name": "autokey-1-block-1024-offline-0",
+      "exitCode": 0
+    },
+    {
+      "name": "autokey-1-block-1024-offline-1",
+      "exitCode": 0
+    }
+  ],
+  "comparisons": [
+    {
+      "autoKey": false,
+      "comparison": "mode at 512",
+      "passed": true,
+      "sampleIdentical": true,
+      "differenceRmsDbfs": null,
+      "differenceRms": 0.0,
+      "peakDifference": 0.0,
+      "nonSilent": true
+    },
+    {
+      "autoKey": false,
+      "comparison": "mode at 1024",
+      "passed": true,
+      "sampleIdentical": true,
+      "differenceRmsDbfs": null,
+      "differenceRms": 0.0,
+      "peakDifference": 0.0,
+      "nonSilent": true
+    },
+    {
+      "autoKey": false,
+      "comparison": "blocks 512 vs 1024",
+      "passed": false,
+      "sampleIdentical": false,
+      "differenceRmsDbfs": -19.280381041326535,
+      "differenceRms": 0.1086377964252522,
+      "peakDifference": 1.42510986328125,
+      "nonSilent": true
+    },
+    {
+      "autoKey": true,
+      "comparison": "mode at 512",
+      "passed": true,
+      "sampleIdentical": true,
+      "differenceRmsDbfs": null,
+      "differenceRms": 0.0,
+      "peakDifference": 0.0,
+      "nonSilent": true
+    },
+    {
+      "autoKey": true,
+      "comparison": "mode at 1024",
+      "passed": true,
+      "sampleIdentical": true,
+      "differenceRmsDbfs": null,
+      "differenceRms": 0.0,
+      "peakDifference": 0.0,
+      "nonSilent": true
+    },
+    {
+      "autoKey": true,
+      "comparison": "blocks 512 vs 1024",
+      "passed": false,
+      "sampleIdentical": false,
+      "differenceRmsDbfs": -18.47066652810642,
+      "differenceRms": 0.11925227518644262,
+      "peakDifference": 1.4482421875,
+      "nonSilent": true
+    }
+  ],
+  "passed": false
+}

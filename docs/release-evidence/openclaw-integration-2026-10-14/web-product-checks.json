@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "auto-pitch",
+      "width": 320,
+      "overflow": 0,
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "id": "song-key",
+      "width": 320,
+      "overflow": 0,
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "id": "auto-pitch",
+      "width": 390,
+      "overflow": 0,
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "id": "song-key",
+      "width": 390,
+      "overflow": 0,
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "id": "auto-pitch",
+      "width": 1440,
+      "overflow": 0,
+      "brokenImages": [],
+      "pageErrors": []
+    },
+    {
+      "id": "song-key",
+      "width": 1440,
+      "overflow": 0,
+      "brokenImages": [],
+      "pageErrors": []
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "plugins/auto-pitch/src/PluginProcessor.cpp": "b4b56e86fe0123e8d4b5ebfefd640ca55d81b81c32a43fab35d3ec0b0ac6d6b0",
+  "plugins/auto-pitch/src/PluginProcessor.h": "11d594b64e94b4ef8d56b2a53bbd85ea50bd1d7d36959a6e33c8eb418f1295cb",
+  "third_party/rubberband/src/common/BQResampler.cpp": "407196338e72440532a0ee748549b5bd2cefe7c11e873e3f16e6dfcad12b8e17",
+  "third_party/rubberband/src/common/BQResampler.h": "04e4e638c62f57bcf60adf695d56dd6279403ce7c700ad1ca4bbe86cc5e2a205",
+  "plugins/auto-pitch/tests/callback_schedule_contract.cpp": "119039b8b733fc460389721883b78186c39688dee1ca215cf352177f9725b8d6",
+  "plugins/auto-pitch/tests/rubberband_phase_carry_contract.cpp": "6f9efd66f6e22be62650b096b39b7bc2629aff30f08ae5e7c39886e7b712c505",
+  "build/local/plugins/auto-pitch/AutoPitchNoHarm": "f314c9f827d7de9948319edae5a11ad19af28b13965207c43a6d3ac6dbebe4f2",
+  "build/local/plugins/auto-pitch/AutoPitchBench": "d3eb5ca4c609aa7e03a4e20040823ef508b6e8f91d4b6404d1e14414f9ad5d4d",
+  "build/autopitch-blockers-20261016/AutoPitchNoHarm-phase-only": "ade6b4738128907bc7b136fee5cc049ebe13332f8b0cc4bfb4302ec8b7bc4f08",
+  "third_party/rubberband/src/finer/R3Stretcher.cpp": "741a62e13f09d38f1a1c81f4cf329d757ddfd23a4a32a1853a1bbb71ca3be36d",
+  "plugins/auto-pitch/CMakeLists.txt": "8b52daf2fa188ba5a1bd7c487ed7bc8c42f408b2da35ff37860c4bfbaaef14f0",
+  "build/local/plugins/auto-pitch/AutoPitchCallbackScheduleContract": "2332136c816540ef6b26d1a294d65d1841689edd822dbefe92505acd12ec5f5b",
+  "build/local/plugins/auto-pitch/AutoPitchResamplerPhaseContract": "ee3ead8163aaf5b8a0ec910f18c8f77bf9361f515e199798dbbcd8dacffdd350",
+  "build/autopitch-blockers-20261016/staged-engine-macos/VST3/Sattari Auto Pitch.vst3/Contents/MacOS/Sattari Auto Pitch": "55d42dbbd6d8ca09c1d7360396c1f764bd196ebb58ad06a23d19b5030477f9db",
+  "build/autopitch-blockers-20261016/staged-engine-macos/AU/Sattari Auto Pitch.component/Contents/MacOS/Sattari Auto Pitch": "257744036602031a7f771a282c096c936bc94cbd7bf0cb61eacf2eaf5eba4691",
+  "build/local/plugins/auto-pitch/AutoPitchCoreContract": "0d44a6d1cb3171fc8122a94d3653ff1a1b98b836c0a8850de788d92a00a3c929",
+  "build/local/plugins/auto-pitch/AutoPitchARAContract": "dc82b4c8a792e502f417b9f1460385edc935fb4a3ceca9ab8357f048347834c1",
+  "plugins/auto-pitch/tools/auto_pitch_au_host_probe.mm": "e1222b00ab7b556c2156285915c9f11b0036c749f73b8b0eeaa1d011c53dd88f",
+  "build/autopitch-blockers-20261016/au-host-probe-final": "92b8264d1110243dcc57c5ae84e9f2752ee897f4553ab41ce9b18ea9ee13ab75",
+  "build/autopitch-blockers-20261016/au-host-input.raw": "afecfa70f399371d1facf0be30aedc2cdbf5a3bda3125334bf9c00d065180a1e"
+}

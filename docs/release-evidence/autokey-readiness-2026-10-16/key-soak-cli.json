@@ -1,0 +1,37 @@
+[
+  {
+    "args": [],
+    "rejected": true
+  },
+  {
+    "args": [
+      "nan"
+    ],
+    "rejected": true
+  },
+  {
+    "args": [
+      "19"
+    ],
+    "rejected": true
+  },
+  {
+    "args": [
+      "121"
+    ],
+    "rejected": true
+  },
+  {
+    "args": [
+      "20junk"
+    ],
+    "rejected": true
+  },
+  {
+    "args": [
+      "20",
+      "extra"
+    ],
+    "rejected": true
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "plugins/auto-pitch/src/PluginProcessor.cpp": "6fdd74364ee805bc7374fd3c2373574dd4dbc8e49c4d211c3bf100f8396f32d0",
+  "plugins/auto-pitch/src/PluginProcessor.h": "065672a797e7504b1f4f27ab6e51dc27ab561ddf4933af2f5a23a215e5b0740e",
+  "third_party/rubberband/src/common/BQResampler.cpp": "9343ca8229106bc28463cdd8daef5caca1b1676d2b852ce9af73ef28c2ccc5f9",
+  "third_party/rubberband/src/common/BQResampler.h": "8823583660ab0f3e289b550c0be08d80ef80625487971d72161f66dbd9e8a7e7",
+  "plugins/auto-pitch/tests/callback_schedule_contract.cpp": "9393ce044d20fcdddd2f1cb7953d63930f4126c970c7da54f17bdd37a2558528",
+  "plugins/auto-pitch/tests/rubberband_phase_carry_contract.cpp": "2f6dbf9c9873123218b646d99cfe32ebc50287aaceb517f44dba8278fe42ae34",
+  "build/local/plugins/auto-pitch/AutoPitchNoHarm": "7463340bc9051c676813c7f03c1a828e993d3826673be5ecb39e8d3ca3d6c0ca",
+  "build/local/plugins/auto-pitch/AutoPitchBench": "4520ce1543bdbbe23cca2c63bac72610ad64b85e48a729a7531a2c16f0e288fe",
+  "build/autopitch-blockers-20261016/AutoPitchNoHarm-phase-only": "ade6b4738128907bc7b136fee5cc049ebe13332f8b0cc4bfb4302ec8b7bc4f08"
+}
