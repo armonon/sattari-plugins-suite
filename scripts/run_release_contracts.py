@@ -6,6 +6,8 @@ binaries) so missing executables and argument-based regression tests cannot be
 silently omitted from a green release gate. --build refreshes the explicit test
 target; it does not build format wrappers, install plug-ins, or sign bundles.
 """
+from __future__ import annotations
+
 import argparse
 from datetime import datetime, timezone
 import hashlib

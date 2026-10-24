@@ -1,0 +1,269 @@
+{
+  "reviewed_at": "2026-10-24T07:10:46.146480+00:00",
+  "reviewer": "independent supervisor helper /root/suite_inventory",
+  "accepted": true,
+  "scope": "17 archived notice byte restorations and annotation-only Python3.9 compatibility fix; not release approval",
+  "candidate": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate",
+  "source_baseline": {
+    "files_checked": 912,
+    "original_changed": [],
+    "candidate_changed": [
+      "scripts/run_release_contracts.py"
+    ],
+    "originals_preserved_within_manifest_scope": true,
+    "scope_limit": "912 copied baseline inputs verified; unrelated source files/builds and sessions were not exhaustively rehashed."
+  },
+  "code_review": {
+    "file": "scripts/run_release_contracts.py",
+    "exactly_future_annotations_insertion": true,
+    "original_sha256": "0cf2d22f05237fd2ca28fe930fbb87f4d64f4bb15f29c0b6a84d7b967ccf2a4b",
+    "candidate_sha256": "3b52c07e00b9ac8529b7f6bf99a2631d65c23ffc4db7a653cf7f0ff1fb1a5599",
+    "diff": "--- original/scripts/run_release_contracts.py\n+++ candidate/scripts/run_release_contracts.py\n@@ -6,6 +6,8 @@\n silently omitted from a green release gate. --build refreshes the explicit test\n target; it does not build format wrappers, install plug-ins, or sign bundles.\n \"\"\"\n+from __future__ import annotations\n+\n import argparse\n from datetime import datetime, timezone\n import hashlib\n",
+    "assessment": "Postponing annotations avoids Python3.9 import-time union evaluation; executable behavior, tests, release assertions and gate logic are unchanged. Existing 9 runner cases pass on both available Python interpreters after change, and baseline passed on3.15."
+  },
+  "notice_review": {
+    "count": 17,
+    "source_inventory_hash_chain_verified": true,
+    "rows": [
+      {
+        "relative_path": "third_party/JUCE/LICENSE.md",
+        "candidate_sha256": "2633539bb26d244f0966fbc4df59400ea99bdf575fa96291851c1c3ff3456146",
+        "archived_sha256": "2633539bb26d244f0966fbc4df59400ea99bdf575fa96291851c1c3ff3456146",
+        "metadata_sha256": "2633539bb26d244f0966fbc4df59400ea99bdf575fa96291851c1c3ff3456146",
+        "manifest_sha256": "2633539bb26d244f0966fbc4df59400ea99bdf575fa96291851c1c3ff3456146",
+        "source_input_sha256": "2633539bb26d244f0966fbc4df59400ea99bdf575fa96291851c1c3ff3456146",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt",
+        "candidate_sha256": "d6115b263faa1cdf8c7372d70889c833dde1cec95252e7ee93e4f7d599ec96ca",
+        "archived_sha256": "d6115b263faa1cdf8c7372d70889c833dde1cec95252e7ee93e4f7d599ec96ca",
+        "metadata_sha256": "d6115b263faa1cdf8c7372d70889c833dde1cec95252e7ee93e4f7d599ec96ca",
+        "manifest_sha256": "d6115b263faa1cdf8c7372d70889c833dde1cec95252e7ee93e4f7d599ec96ca",
+        "source_input_sha256": "d6115b263faa1cdf8c7372d70889c833dde1cec95252e7ee93e4f7d599ec96ca",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_audio_plugin_client/AU/AudioUnitSDK/LICENSE.txt",
+        "candidate_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "archived_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "metadata_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "manifest_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "source_input_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_audio_formats/codecs/flac/Flac Licence.txt",
+        "candidate_sha256": "123926094aa97c30e346c23a12a453b7063c56e6c414e342dd5ae0fea13bd77d",
+        "archived_sha256": "123926094aa97c30e346c23a12a453b7063c56e6c414e342dd5ae0fea13bd77d",
+        "metadata_sha256": "123926094aa97c30e346c23a12a453b7063c56e6c414e342dd5ae0fea13bd77d",
+        "manifest_sha256": "123926094aa97c30e346c23a12a453b7063c56e6c414e342dd5ae0fea13bd77d",
+        "source_input_sha256": "123926094aa97c30e346c23a12a453b7063c56e6c414e342dd5ae0fea13bd77d",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_audio_formats/codecs/oggvorbis/Ogg Vorbis Licence.txt",
+        "candidate_sha256": "62d5ce5c59484dc99e462ec8f815bfc76f64a2e4759500c14beaf3772a7d1181",
+        "archived_sha256": "62d5ce5c59484dc99e462ec8f815bfc76f64a2e4759500c14beaf3772a7d1181",
+        "metadata_sha256": "62d5ce5c59484dc99e462ec8f815bfc76f64a2e4759500c14beaf3772a7d1181",
+        "manifest_sha256": "62d5ce5c59484dc99e462ec8f815bfc76f64a2e4759500c14beaf3772a7d1181",
+        "source_input_sha256": "62d5ce5c59484dc99e462ec8f815bfc76f64a2e4759500c14beaf3772a7d1181",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_audio_formats/codecs/oggvorbis/libvorbis-1.3.7/COPYING",
+        "candidate_sha256": "ec1815db59fcd302846df949d7424876cb2e2dc5ed1606c5fb0b36787b1cf43a",
+        "archived_sha256": "ec1815db59fcd302846df949d7424876cb2e2dc5ed1606c5fb0b36787b1cf43a",
+        "metadata_sha256": "ec1815db59fcd302846df949d7424876cb2e2dc5ed1606c5fb0b36787b1cf43a",
+        "manifest_sha256": "ec1815db59fcd302846df949d7424876cb2e2dc5ed1606c5fb0b36787b1cf43a",
+        "source_input_sha256": "ec1815db59fcd302846df949d7424876cb2e2dc5ed1606c5fb0b36787b1cf43a",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_graphics/image_formats/jpglib/README",
+        "candidate_sha256": "8802105e93b079f950844e412daab05156b5ef30acc6cbd0a59a287e6cd6cb7d",
+        "archived_sha256": "8802105e93b079f950844e412daab05156b5ef30acc6cbd0a59a287e6cd6cb7d",
+        "metadata_sha256": "8802105e93b079f950844e412daab05156b5ef30acc6cbd0a59a287e6cd6cb7d",
+        "manifest_sha256": "8802105e93b079f950844e412daab05156b5ef30acc6cbd0a59a287e6cd6cb7d",
+        "source_input_sha256": "8802105e93b079f950844e412daab05156b5ef30acc6cbd0a59a287e6cd6cb7d",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_graphics/image_formats/pnglib/LICENSE",
+        "candidate_sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b",
+        "archived_sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b",
+        "metadata_sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b",
+        "manifest_sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b",
+        "source_input_sha256": "bf5e22b9dce8464064ae17a48ea1133c3369ac9e1d80ef9e320e5219aa14ea9b",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_core/zip/zlib/LICENSE",
+        "candidate_sha256": "8545e90fe8d2bc6b8b8e9f4caecd2d9215727dbd1c153c7adeedfbaaea51f38b",
+        "archived_sha256": "8545e90fe8d2bc6b8b8e9f4caecd2d9215727dbd1c153c7adeedfbaaea51f38b",
+        "metadata_sha256": "8545e90fe8d2bc6b8b8e9f4caecd2d9215727dbd1c153c7adeedfbaaea51f38b",
+        "manifest_sha256": "8545e90fe8d2bc6b8b8e9f4caecd2d9215727dbd1c153c7adeedfbaaea51f38b",
+        "source_input_sha256": "8545e90fe8d2bc6b8b8e9f4caecd2d9215727dbd1c153c7adeedfbaaea51f38b",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_graphics/fonts/harfbuzz/COPYING",
+        "candidate_sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+        "archived_sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+        "metadata_sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+        "manifest_sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+        "source_input_sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/JUCE/modules/juce_graphics/unicode/sheenbidi/LICENSE",
+        "candidate_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "archived_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "metadata_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "manifest_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "source_input_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/rubberband/COPYING",
+        "candidate_sha256": "cedd4c1885d75991bf1077cc6e33359103cf04fbc996f20d30ab043d5fc5fcc5",
+        "archived_sha256": "cedd4c1885d75991bf1077cc6e33359103cf04fbc996f20d30ab043d5fc5fcc5",
+        "metadata_sha256": "cedd4c1885d75991bf1077cc6e33359103cf04fbc996f20d30ab043d5fc5fcc5",
+        "manifest_sha256": "cedd4c1885d75991bf1077cc6e33359103cf04fbc996f20d30ab043d5fc5fcc5",
+        "source_input_sha256": "cedd4c1885d75991bf1077cc6e33359103cf04fbc996f20d30ab043d5fc5fcc5",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/ARA_SDK/ARA_API/LICENSE.txt",
+        "candidate_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "archived_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "metadata_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "manifest_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "source_input_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/ARA_SDK/ARA_Library/LICENSE.txt",
+        "candidate_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "archived_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "metadata_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "manifest_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "source_input_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/ARA_SDK/NOTICE.txt",
+        "candidate_sha256": "c2cb0f6d2e7142c4eaa437c658e2fef1aa6d304b9eb75e5de8a9be09f317cdd3",
+        "archived_sha256": "c2cb0f6d2e7142c4eaa437c658e2fef1aa6d304b9eb75e5de8a9be09f317cdd3",
+        "metadata_sha256": "c2cb0f6d2e7142c4eaa437c658e2fef1aa6d304b9eb75e5de8a9be09f317cdd3",
+        "manifest_sha256": "c2cb0f6d2e7142c4eaa437c658e2fef1aa6d304b9eb75e5de8a9be09f317cdd3",
+        "source_input_sha256": "c2cb0f6d2e7142c4eaa437c658e2fef1aa6d304b9eb75e5de8a9be09f317cdd3",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/onnxruntime-osx-universal2-1.22.0/LICENSE",
+        "candidate_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "archived_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "metadata_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "manifest_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "source_input_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      },
+      {
+        "relative_path": "third_party/onnxruntime-osx-universal2-1.22.0/ThirdPartyNotices.txt",
+        "candidate_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+        "archived_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+        "metadata_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+        "manifest_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+        "source_input_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+        "five_way_match": true,
+        "original_path_still_missing": true
+      }
+    ],
+    "assessment": "Exact historical source-input bytes restored from a matching archived package. No license rewriting or owner approval inferred."
+  },
+  "tests": {
+    "baseline-qualification.log": {
+      "sha256": "d86c2005106aec1f5667ca811685f9d859e35d10a0fa80163d0ec41997b132ab",
+      "tests_reported": 12,
+      "verdict": "failed",
+      "failure_summary": "required notices missing"
+    },
+    "recovered-qualification.log": {
+      "sha256": "4c4ed76d534924389a0f6f8cc436ce25ec7a6ba67e2bd2eac6072414bb10fc17",
+      "tests_reported": 12,
+      "verdict": "passed",
+      "failure_summary": null
+    },
+    "test_candidate_packages.py.log": {
+      "sha256": "0dc6fd3b350474e1749d63c367a343a1248f35903118db9604bffbb52b4a7794",
+      "tests_reported": 4,
+      "verdict": "passed",
+      "failure_summary": null
+    },
+    "test_package_source_guard.py-fixed-python39.log": {
+      "sha256": "36e5ff3536fde1bb3965bd5483c77e96e0a3ba8f438a775d16f20462e8b70e97",
+      "tests_reported": 2,
+      "verdict": "passed",
+      "failure_summary": null
+    },
+    "runner-python315-baseline.log": {
+      "sha256": "d33a86962f5eb5075426b2ac38ae03e3dc13e36b2ffbcaf3870b557c7c884d31",
+      "tests_reported": 9,
+      "verdict": "passed",
+      "failure_summary": null
+    },
+    "test_release_contract_runner.py-fixed-python39.log": {
+      "sha256": "87d7b6212d0abecdf1e04e3c0689cdb414e1a621786c75d54b4b2970522d331a",
+      "tests_reported": 9,
+      "verdict": "passed",
+      "failure_summary": null
+    },
+    "test_release_contract_runner.py-fixed-python315.log": {
+      "sha256": "d33a86962f5eb5075426b2ac38ae03e3dc13e36b2ffbcaf3870b557c7c884d31",
+      "tests_reported": 9,
+      "verdict": "passed",
+      "failure_summary": null
+    },
+    "test_release_contract_runner.py.log": {
+      "sha256": "eec8f75b9118305b1290a56fd1253c096189bb8374dba43fb2e6c0df45c1a458",
+      "tests_reported": 1,
+      "verdict": "failed",
+      "failure_summary": "Python3.9 evaluates str | None annotation at import"
+    }
+  },
+  "test_count_summary": {
+    "suite_after": 12,
+    "candidate_packaging": 4,
+    "source_guard_after": 2,
+    "runner_after_each_interpreter": 9,
+    "distinct_test_cases_passing_after": 27,
+    "additional_runner_interpreter_repeat": 9,
+    "runtime_import_failure_preserved": true,
+    "suite_missing_notice_failure_preserved": true
+  },
+  "remaining_release_blockers": [
+    "JUCE8 AGPL/commercial choice, repository GPLv3 compatibility and owner-reviewed distribution obligations remain unresolved.",
+    "Restored notice subset does not provide full dependency source or prove complete corresponding-source compliance.",
+    "Historical archive source was dirty; later effective source differs from archived RC3 inputs.",
+    "No fresh plugin build, validator, signing/notarization, real-host workflow or clean-install approval established by these tooling tests."
+  ],
+  "tests_rerun_by_reviewer": false,
+  "originals_mutated_by_reviewer": false
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "relative_path": "third_party/onnxruntime-osx-universal2-1.22.0/LICENSE",
+    "archived_source": "/Users/lillypad/Documents/Sattari-CreatingCo-Restored-2026-10-19/Products/Sattari/Projects/sattari-plugins-main/build/launch-packages/Sattari-Suite-macos-universal-rc3.prepared/Sattari Hub.app/Contents/Resources/Legal/ONNXRuntime-LICENSE",
+    "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+    "source_input_match": true,
+    "package_manifest_match": true
+  },
+  {
+    "relative_path": "third_party/onnxruntime-osx-universal2-1.22.0/ThirdPartyNotices.txt",
+    "archived_source": "/Users/lillypad/Documents/Sattari-CreatingCo-Restored-2026-10-19/Products/Sattari/Projects/sattari-plugins-main/build/launch-packages/Sattari-Suite-macos-universal-rc3.prepared/Notices/ONNXRuntime-ThirdPartyNotices.txt",
+    "sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+    "source_input_match": true,
+    "package_manifest_match": true
+  }
+]
