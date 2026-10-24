@@ -19,6 +19,7 @@ import uuid
 import zipfile
 
 import gen_hub_manifest as catalog_generator
+from run_release_contracts import execution_result
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_PATHS = ("CMakeLists.txt", "cmake", "core", "plugins", "assets", "config", "scripts",
@@ -154,6 +155,14 @@ def require_contract_report(path, inventory, products):
             raise ValueError(f"Contract command differs from current CTest: {result['name']}")
         if sha256(Path(command[0])) != result["executableSha256"]:
             raise ValueError(f"Contract binary changed after testing: {result['name']}")
+        xml_path = result.get("ctestResultPath")
+        if (result.get("executionStatus") != "passed" or result.get("ctestExitCode") != 0
+                or not xml_path or not result.get("ctestResultSha256")):
+            raise ValueError(f"Missing executed-pass evidence: {result['name']}")
+        xml_path = Path(xml_path)
+        if (not xml_path.is_file() or sha256(xml_path) != result["ctestResultSha256"]
+                or execution_result(xml_path, result["name"])[0] != "passed"):
+            raise ValueError(f"Invalid or changed CTest evidence: {result['name']}")
     return report
 
 
@@ -345,6 +354,17 @@ def qualify(args):
         inventory = json.loads(subprocess.check_output(
             ["ctest", "--test-dir", build, "-C", "Release", "--show-only=json-v1"], text=True))["tests"]
         contracts = require_contract_report(evidence / "contracts.json", inventory, products)
+        contract_xml = evidence / "contract-results"
+        contract_xml.mkdir()
+        xml_index = []
+        for index, result in enumerate(contracts["results"]):
+            destination = contract_xml / f"{index}.xml"
+            shutil.copy2(result["ctestResultPath"], destination)
+            if sha256(destination) != result["ctestResultSha256"]:
+                raise ValueError(f"CTest evidence changed while copying: {result['name']}")
+            xml_index.append({"name": result["name"], "path": destination.name,
+                              "sha256": result["ctestResultSha256"]})
+        (contract_xml / "index.json").write_text(json.dumps(xml_index, indent=2) + "\n")
         run([sys.executable, "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_*.py", "-v"],
             evidence / "release-tool-tests.log")
         run([sys.executable, ROOT / "scripts/check_brand_registry_sync.py"], evidence / "catalog-sync.log")

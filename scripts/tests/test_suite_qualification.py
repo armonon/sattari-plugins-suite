@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -93,6 +94,13 @@ class SuiteQualificationTests(unittest.TestCase):
             inventory = [{"name": name, "command": [str(executable)]} for name in ("A", "B")]
             results = [{"name": name, "command": [str(executable)], "exitCode": 0,
                         "executableSha256": suite.sha256(executable)} for name in ("A", "B")]
+            for result in results:
+                xml_path = Path(temp) / (result["name"] + ".xml")
+                root = ET.Element("testsuite", tests="1", failures="0", skipped="0")
+                ET.SubElement(root, "testcase", name=result["name"], status="run")
+                ET.ElementTree(root).write(xml_path)
+                result.update(executionStatus="passed", ctestExitCode=0,
+                              ctestResultPath=str(xml_path), ctestResultSha256=suite.sha256(xml_path))
             passing = {"passed": True, "buildFirst": True, "buildExitCode": 0, "results": results}
             products = [{"requiredContracts": ["A"]}]
             def verify(data):
@@ -104,9 +112,22 @@ class SuiteQualificationTests(unittest.TestCase):
                            {**passing, "results": [results[0], results[0]]},
                            {**passing, "results": [{**results[0], "exitCode": 8}, results[1]]},
                            {**passing, "results": [{**results[0], "command": [str(executable), "--wrong-test"]}, results[1]]},
-                           {**passing, "results": [{**results[0], "executableSha256": None}, results[1]]}):
+                           {**passing, "results": [{**results[0], "executableSha256": None}, results[1]]},
+                           {**passing, "results": [{**results[0], "executionStatus": "skipped"}, results[1]]},
+                           {**passing, "results": [{**results[0], "ctestResultPath": None}, results[1]]},
+                           {**passing, "results": [{**results[0], "ctestResultSha256": "wrong"}, results[1]]}):
                 with self.assertRaises(ValueError):
                     verify(broken)
+            # A self-consistent hash must not turn a real skipped testcase into a pass.
+            first_xml = Path(results[0]["ctestResultPath"])
+            original_xml = first_xml.read_bytes()
+            root = ET.Element("testsuite", tests="1", failures="0", skipped="1")
+            case = ET.SubElement(root, "testcase", name="A", status="notrun")
+            ET.SubElement(case, "skipped")
+            ET.ElementTree(root).write(first_xml)
+            with self.assertRaises(ValueError):
+                verify({**passing, "results": [{**results[0], "ctestResultSha256": suite.sha256(first_xml)}, results[1]]})
+            first_xml.write_bytes(original_xml)
             executable.write_bytes(b"stale different test binary")
             with self.assertRaises(ValueError):
                 verify(passing)
