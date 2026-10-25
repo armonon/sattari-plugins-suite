@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "SubConjurerAnalysisFeed.h"
 #include <sattari_audio_core/SattariParameters.h>
 #include "PluginEditor.h"
 
@@ -140,14 +141,6 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
     const int numSamples = buffer.getNumSamples();
     const int numChannels = buffer.getNumChannels();
-    const int analysisSamples = juce::jmin (numSamples, (int) monoScratch.size());
-    std::fill (monoScratch.begin(), monoScratch.begin() + analysisSamples, 0.0f);
-    for (int ch = 0; ch < numChannels; ++ch)
-    {
-        const auto* input = buffer.getReadPointer (ch);
-        for (int i = 0; i < analysisSamples; ++i)
-            monoScratch[(size_t) i] += input[i] / (float) numChannels;
-    }
 
     const int mode = (int) *apvts.getRawParameterValue ("mode");
     const int tuning = (int) *apvts.getRawParameterValue ("tuning");
@@ -162,10 +155,16 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
     const bool subOnly = *apvts.getRawParameterValue ("subonly") > 0.5f;
 
     // Feed this block's mono sum into the shared low-frequency pitch detector.
-    pitchDetector.pushBlock (monoScratch.data(), analysisSamples);
+    sattari::subconjurer::feedPitchInput (buffer.getArrayOfReadPointers(), numChannels, numSamples,
+                                        monoScratch.data(), (int) monoScratch.size(), pitchDetector);
 
     // Re-estimate the fundamental on a decimated schedule (analysis is O(window*lags)).
-    analysisAccumulator += analysisSamples;
+    // Keep the counter below/equal to the hop without overflowing on a large block.
+    // prepareToPlay and the reset below maintain 0 <= accumulator < hop.
+    if (numSamples >= analysisHop - analysisAccumulator)
+        analysisAccumulator = analysisHop;
+    else
+        analysisAccumulator += numSamples;
     float wantedHz = smoothedHz;
     if (analysisAccumulator >= analysisHop)
     {
