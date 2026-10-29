@@ -1,0 +1,22 @@
+PASS empty channel does not advertise completed stems
+PASS original becomes playable
+PASS original remains selected during preparation
+PASS both decks automatically receive all four stems
+PASS readiness follows the actual published stem set
+  status: AI stems ready — vocals, drums, bass, music • 4/4 stems • Offline separator generated cached stems. • Cached offline stems ready. / external separator / full gain 0 / separator runs: run
+
+PASS complete stems activate automatically
+PASS automatic stems reach the master as finite audible audio
+PASS same-source decks share one separation job
+PASS reimport reuses cached stems
+PASS cache hit does not rerun separator
+PASS corrupt stem cache is reported
+PASS failed decode preserves original without a partial stem mix
+PASS new song separates without an AI Split click
+PASS late completion cannot resurrect a cleared deck
+PASS cancellation fixture starts
+PASS cancel retains the playable full mix
+PASS long song becomes playable before stem preparation
+PASS long-song stems activate after distant seek
+PASS streamed stems are buffered at the current playback position
+AUTO_STEMS_OK

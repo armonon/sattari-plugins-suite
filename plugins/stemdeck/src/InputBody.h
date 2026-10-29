@@ -17,6 +17,7 @@
 
 #include <JuceHeader.h>
 #include <atomic>
+#include <cmath>
 #include "ChannelBody.h"
 #include "EQProcessor.h"
 #include "GainScale.h"
@@ -30,7 +31,7 @@ public:
     ChannelType type() const noexcept override { return ChannelType::input; }
 
     // Message thread setters; read on the audio thread → atomic.
-    void  setInputGain (float linear) noexcept { gain.store (juce::jlimit (0.0f, stemdeck::gainscale::kMaxLinear, linear), std::memory_order_relaxed); }
+    void  setInputGain (float linear) noexcept { gain.store (bounded (linear, 0.0f, stemdeck::gainscale::kMaxLinear, 1.0f), std::memory_order_relaxed); }
     float getInputGain() const noexcept        { return gain.load (std::memory_order_relaxed); }
     void  setMonitorEnabled (bool on) noexcept { monitor.store (on, std::memory_order_relaxed); }
     bool  isMonitorEnabled() const noexcept    { return monitor.load (std::memory_order_relaxed); }
@@ -52,15 +53,15 @@ public:
     float getInputPeak() const noexcept { return peak.load (std::memory_order_relaxed); }
 
     // ── Channel-strip controls (real DSP, same processors the decks use) ──────
-    void  setLowDb  (float db) noexcept { lowDb.store  (juce::jlimit (-24.0f, stemdeck::gainscale::kMaxDb, db), std::memory_order_relaxed); }
-    void  setMidDb  (float db) noexcept { midDb.store  (juce::jlimit (-24.0f, stemdeck::gainscale::kMaxDb, db), std::memory_order_relaxed); }
-    void  setHighDb (float db) noexcept { highDb.store (juce::jlimit (-24.0f, stemdeck::gainscale::kMaxDb, db), std::memory_order_relaxed); }
+    void  setLowDb  (float db) noexcept { lowDb.store  (bounded (db, -24.0f, stemdeck::gainscale::kMaxDb, 0.0f), std::memory_order_relaxed); }
+    void  setMidDb  (float db) noexcept { midDb.store  (bounded (db, -24.0f, stemdeck::gainscale::kMaxDb, 0.0f), std::memory_order_relaxed); }
+    void  setHighDb (float db) noexcept { highDb.store (bounded (db, -24.0f, stemdeck::gainscale::kMaxDb, 0.0f), std::memory_order_relaxed); }
     float getLowDb()  const noexcept { return lowDb.load  (std::memory_order_relaxed); }
     float getMidDb()  const noexcept { return midDb.load  (std::memory_order_relaxed); }
     float getHighDb() const noexcept { return highDb.load (std::memory_order_relaxed); }
 
     // 0.5 = bypass; <0.5 low-pass, >0.5 high-pass (same law as the deck FILT knob).
-    void  setFilter (float f) noexcept { filterControl.store (juce::jlimit (0.0f, 1.0f, f), std::memory_order_relaxed); }
+    void  setFilter (float f) noexcept { filterControl.store (bounded (f, 0.0f, 1.0f, 0.5f), std::memory_order_relaxed); }
     float getFilter() const noexcept   { return filterControl.load (std::memory_order_relaxed); }
 
     void prepare (double sampleRate, int, int) override
@@ -102,7 +103,12 @@ public:
             // otherwise map channel-for-channel, duplicating a mono input.
             const int from = src >= 0 ? juce::jlimit (0, in->getNumChannels() - 1, src)
                                       : juce::jmin (ch, in->getNumChannels() - 1);
-            scratch.copyFrom (ch, 0, *in, from, 0, n);
+            const auto* source = in->getReadPointer (from);
+            auto* destination = scratch.getWritePointer (ch);
+            for (int sample = 0; sample < n; ++sample)
+                // A malformed device sample must not poison recursive EQ/filter
+                // state or the monitor bus for the rest of the performance.
+                destination[sample] = std::isfinite (source[sample]) ? source[sample] : 0.0f;
         }
 
         // ── EQ + filter (same processors the decks use) ──
@@ -141,6 +147,11 @@ public:
     }
 
 private:
+    static float bounded (float value, float minimum, float maximum, float fallback) noexcept
+    {
+        return std::isfinite (value) ? juce::jlimit (minimum, maximum, value) : fallback;
+    }
+
     std::atomic<float> gain    { 1.0f };
     std::atomic<bool>  monitor { false };
     std::atomic<bool> armed { false }, lowLatency { false }, connected { false }, clipping { false };

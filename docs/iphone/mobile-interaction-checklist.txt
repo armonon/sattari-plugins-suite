@@ -1,0 +1,101 @@
+StemDeck iPhone interaction checklist
+Implementation: native JUCE editor, 2026-10-29
+
+This checklist describes the implemented behavior. A render is visual evidence;
+real microphone permission, route changes, latency, and sound quality still need
+an iPhone device pass.
+
+NAVIGATION AND TOUCH
+[ ] Bounce, Studio, and Projects switch to the corresponding native surface.
+[ ] Studio Record / Mix / Edit preserves the session while switching surfaces.
+[ ] On a short phone, the Studio surface scrolls above persistent navigation.
+[ ] Waveform seeks and slider drags do not become viewport scroll gestures.
+[ ] Icon-only controls expose accessibility titles; device VoiceOver inspection
+    is still required for the complete focus order and announcements.
+
+BOUNCE
+[ ] Import copies a Files-selected audio URL into app-owned storage.
+[ ] Library preview uses the dedicated preview route, outside the capture graph.
+[ ] Loading a track into A or B changes that deck only; Record over loads A.
+[ ] Edit adds the selected audio to the existing timeline.
+[ ] A completed voice take or mix becomes a real library entry.
+[ ] File kinds survive opening an existing take, set, or stem in the editor.
+
+RECORD
+[ ] Record requests microphone access through the app audio session, then arms
+    a typed input channel and starts the recording session.
+[ ] Denied permission or unavailable input shows a visible status message.
+[ ] Monitor is independently controlled and starts off for a new input channel.
+[ ] Direct toggles the input's low-latency path; this is not a voice-effect preset.
+[ ] Input settings opens the real input gain control; meter and clipping state
+    reflect InputBody's actual measured signal.
+[ ] Metronome toggles the existing audio metronome. There is no fake count-in.
+[ ] The backing waveform seeks Deck A; its play control uses Deck A's transport.
+[ ] Recording voice starts a paused, loaded backing track. Finishing stops that
+    backing only if this recording action started it.
+[ ] Finish saves the master set and dry voice take to Bounce, then adds the take
+    to Edit. If Edit was empty, its first backing lane uses the aligned performed
+    Deck A print. Existing unsaved edit clips are never cleared by recording.
+[ ] Recording elapsed time follows recorded samples, not the UI timer.
+
+MIX
+[ ] A/B play and cue control the corresponding actual deck. Cue stops and rewinds
+    to the start; this version does not expose hot-cue pads.
+[ ] Waveform dragging seeks actual deck position.
+[ ] Sync A to B invokes beat/tempo matching with A as leader.
+[ ] Crossfader changes the automatable crossfader parameter and capture event log.
+[ ] Stem buttons mute actual vocal/drums/bass/music lanes only when ready at the
+    current position. A previously muted lane can still be restored while waiting.
+[ ] A preparation job finishing is not itself treated as four playable stems.
+[ ] More opens gain, mute, vocal-reverb, preparation, and original-recovery controls.
+[ ] Play original is available only when original audio is playable but separated
+    controls are not. It clears stem cuts/solos and returns stem gains to unity.
+[ ] Record set starts/stops the engine's master session capture. Add voice requests
+    microphone access and switches to Record.
+
+EDIT
+[ ] Opening audio appends a real source clip; original files are not modified.
+[ ] Tap selects a clip and seeks the playhead. Drag either edge to trim it.
+[ ] Split requires a playhead inside the selected clip and creates two clips.
+[ ] Trim changes source range. Fade adjusts real fade-in/out. Level adjusts gain.
+[ ] Undo restores the previous edit snapshot; history is capped at 30 snapshots.
+[ ] Play builds the engine's real arrangement from edited clips. It stops deck
+    transports and library preview first to avoid playing two mixes at once.
+[ ] Arrangement playback is refused while master recording is active.
+[ ] Export streams bounded blocks into a 48 kHz stereo 24-bit WAV in Bounce.
+    It applies source offsets, timeline positions, gain, and linear fades.
+[ ] Export failure reports an error and removes the incomplete output file.
+
+PROJECTS
+[ ] Save stores processor state plus edit clip state in a new project snapshot.
+[ ] Open refuses to replace a session while recording is active.
+[ ] Restore relocates owned media paths after an iOS sandbox-root change.
+[ ] Invalid clip values or unreadable audio reject a restore before live processor
+    state is replaced. Missing files are skipped with a visible count.
+[ ] Valid clips have finite source/timeline positions, source-bounded durations,
+    bounded gain/fades/lanes, and a maximum 24-hour timeline / 256-clip project.
+
+CURRENT LIMITATIONS / DEVICE ACCEPTANCE
+- No on-device performance or latency claim follows from desktop renders or
+  simulator compilation. Test physical iPhone audio routes and interruptions.
+- The current mobile UI exposes two decks, one voice input, and simple clip editing.
+  It does not yet expose the full desktop plugin host, input-source picker,
+  comping, timeline zoom/pinch, free clip movement, or automation editing.
+- Alternate voice recordings append; there is no take-selector/comping workflow.
+- Stems require a supported prepared source and available backend; the UI keeps
+  unavailable/partial states explicit rather than faking instant separation.
+- Export uses clip gain and fades; it does not add loudness normalization or a
+  mastering limiter. Output above the PCM range can clip; check the mix level.
+- Export saves a WAV into Bounce. A native share sheet is not yet exposed.
+- The timeline's file waveform depicts source amplitude, not post-effect output.
+- The live waveform shows actual input peak history, not invented recorded audio.
+- Project save/open currently operates on the UI thread. Large project-state
+  serialization and recorder drain latency need device measurements before release.
+
+VISUAL HARNESS
+- Desktop preview accepts STEMDECK_PREVIEW_SAFE_TOP and
+  STEMDECK_PREVIEW_SAFE_BOTTOM to reproduce physical-phone safe areas.
+- The 390x844 notch preview uses top=59 and bottom=34: all Studio transport,
+  crossfade, and record controls fit without vertical scrolling.
+- The 320x568 preview intentionally scrolls Studio content, keeping the bottom
+  navigation fixed. Check both top and bottom scroll positions on a real device.

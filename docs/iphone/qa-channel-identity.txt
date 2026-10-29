@@ -1,0 +1,75 @@
+Channel identity and live-input routing contract
+  ok   new inputs never auto-monitor
+  ok   input 8 low-latency path bypasses 512-sample channel compensation
+  ok   missing hardware channel is silent, never substituted
+  ok   missing hardware channel disables monitoring
+  ok   reconnected source meters without automatically opening speakers
+  ok   record arm is independent of connectivity
+  ok   invalid input settings and device samples cannot poison vocal monitoring
+  ok   healthy input remains audible on the block after invalid device samples
+  ok   eight-channel processor input reaches the stereo master from selected channel 8
+  ok   mono hardware input duplicates only the real input to stereo output
+  ok   monitor-off recording directory created
+  ok   legacy monitor-off recording starts
+  ok   starting recording does not enable legacy microphone monitoring
+  ok   monitor-off still preserves the raw microphone safety take
+  ok   global shortcut dispatches on the Perform surface
+  ok   Replay shortcut overrides the same global key contextually
+  ok   a live command accepts a custom shortcut
+  ok   same-scope conflicts are detected before replacement
+  ok   confirmed replacement unassigns the previous action
+  ok   custom and removed shortcuts persist across launches
+  ok   all defaults can be restored without touching a project
+  ok   future channel parameter banks are host-visible
+  ok   automation in unused channel banks cannot cross-route
+  ok   a typed live-input channel can be added
+  ok   the first dynamic channel receives the next permanent ID
+  ok   the first dynamic channel owns the first free parameter/FX slot
+  ..   monitored peak 0.0499994
+  ok   typed input reaches the monitor exactly once (no legacy-mic doubling)
+  ok   monitor-off silences only the live mix path
+  ..   monitor-off activity 0.0499997
+  ok   monitor-off input still runs through capture and metering
+  ok   transition and master-stem controls are host-visible parameters
+  ok   track gain and EQ remain host-visible parameters
+  ok   100% unity is physically centred for track gain and EQ
+  ok   stem gain spans 0..300% with 100% physically centred
+  ok   a channel can be removed from the middle
+  ok   an instrument channel can be added after removal
+  ok   removed channel IDs are never reused
+  ok   a free processing slot is reused without colliding with another channel
+  ok   the live input keeps its permanent identity after reordering
+  ok   state restore never auto-starts a saved deck transport
+  ok   state restore never auto-enables microphone monitoring
+  ok   state restore preserves arbitrary transition endpoints
+  ok   state restore preserves master-stem gain and solo intent
+  ok   state restore preserves the dynamic channel count
+  ok   input settings survive reopen with monitoring forcibly off
+  ok   state restore preserves permanent channel ID 0
+  ok   state restore preserves processing slot 0
+  ok   state restore preserves permanent channel ID 2
+  ok   state restore preserves processing slot 2
+  ok   state restore preserves permanent channel ID 3
+  ok   state restore preserves processing slot 3
+  ok   state restore preserves permanent channel ID 4
+  ok   state restore preserves processing slot 4
+  ok   state restore preserves permanent channel ID 5
+  ok   state restore preserves processing slot 1
+  ok   state restore preserves source identity and its last-open editor tab
+  ok   ID allocation continues monotonically after state restore
+  ok   reserved channel kinds fail explicitly until they have real bodies
+  ok   arrangement volume automation changes audio sample-accurately
+  ok   arrangement publishes captured master gain automation
+  ok   arrangement uses stepped state for captured master toggles
+  ok   captured master gain interpolates at arrangement sample time
+  ok   captured master toggle changes exactly at its event sample
+  ok   arrangement lane fader changes audio without rebuilding the schedule
+  ok   arrangement lane mute takes effect on the next block
+  ok   arrangement loops wrap sample-accurately inside a host block
+  ok   arrangement loop playhead preserves the post-wrap remainder
+  ok   arrangement duration includes captured clip-effect tails
+  ok   captured echo decays after the source region instead of being cut off
+  ok   captured filter automation uses the realtime deck DSP in arrangement playback
+  ok   portable package rewrites opaque processor media state
+  ok   moved package resolves its mapped media path
+CHANNEL_IDENTITY_OK

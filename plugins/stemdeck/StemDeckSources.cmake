@@ -1,11 +1,11 @@
-# One source list for the desktop product and the native iOS port.
-# Absolute paths let an out-of-tree mobile target reuse the actual engine.
+# Native mobile product sources, with the phone editor and shared audio engine.
+# Absolute paths allow separate device, simulator and desktop-preview builds.
 set(STEMDECK_PRODUCT_SOURCES
-    AnalysisCache.cpp ArrangementBuilder.cpp ArrangementView.cpp BeatSyncEngine.cpp
-    DeckPlayer.cpp DeckStrip.cpp EQProcessor.cpp FilterProcessor.cpp HostGraph.cpp
-    MainPluginEditor.cpp MainPluginEditor_Arrangement.cpp MainPluginProcessor.cpp
-    MasterRecorder.cpp MixerSection.cpp MusicLibraryView.cpp PerformanceRecorder.cpp
-    PadBank.cpp RoadmapAdapters.h SamplePad.cpp SessionModel.cpp SessionCapture.cpp
+    AnalysisCache.cpp ArrangementBuilder.cpp BeatSyncEngine.cpp ChunkedAudioFile.cpp
+    DeckPlayer.cpp EQProcessor.cpp FilterProcessor.cpp HostGraph.cpp
+    MainPluginProcessor.cpp MobilePluginEditor.cpp MobileLibrary.cpp MobileAudioSession.cpp
+    MasterRecorder.cpp PerformanceRecorder.cpp PluginSandboxClient.cpp RetrospectiveRecorder.cpp
+    PadBank.cpp SamplePad.cpp SessionModel.cpp SessionCapture.cpp
     RealTimeStemSeparator.cpp NeuralBeatEngine.cpp NeuralStemEngine.cpp StemProvider.cpp
-    TimePitchEngine.cpp TrackAnalysis.cpp TransportSync.cpp WarpEngine.cpp WaveformDisplay.cpp)
+    TimePitchEngine.cpp TrackAnalysis.cpp TransportSync.cpp WarpEngine.cpp)
 list(TRANSFORM STEMDECK_PRODUCT_SOURCES PREPEND "${CMAKE_CURRENT_LIST_DIR}/src/")

@@ -44,10 +44,12 @@ third_party/.rubberband_broken/
 # regression reference is the small text fingerprint in validation/golden/, NOT
 # the .wav.
 validation/renders/
+docs/iphone/renders/*/fixture-library/
 
 # Local Netlify folder
 .netlify
 third_party/onnxruntime-osx-universal2-*/
+third_party/onnxruntime-ios-*/
 
 # Python caches
 __pycache__/

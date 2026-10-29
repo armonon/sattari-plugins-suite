@@ -1,5 +1,9 @@
 #include "MainPluginProcessor.h"
+#if SATTARI_STEMDECK_NATIVE_MOBILE
+#include "MobilePluginEditor.h"
+#else
 #include "MainPluginEditor.h"
+#endif
 #include "GainScale.h"
 
 namespace
@@ -352,10 +356,10 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
             }
             const int deckSlot = index;
             tdb->onPreFaderCapture = [this, deckSlot] (
-                juce::AudioBuffer<float>& source, int)
+                juce::AudioBuffer<float>& source, int numSamples)
             {
-                if (juce::isPositiveAndBelow (deckSlot, kMaxChannels))
-                    deckSourceRecorders[(size_t) deckSlot].captureBlock (source);
+                if (captureCurrentBlock && juce::isPositiveAndBelow (deckSlot, kMaxChannels))
+                    deckSourceRecorders[(size_t) deckSlot].captureBlock (source, false, numSamples);
             };
             body = std::move (tdb);
             defaultName = deckLabel (index);
@@ -383,7 +387,9 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
 
         if (i < kMaxChannels)
         {
-            deckPrintedRecorders[(size_t) i].captureBlock (buf, inputBody != nullptr && ! inputBody->isRecordArmed());
+            if (captureCurrentBlock)
+                deckPrintedRecorders[(size_t) i].captureBlock (
+                    buf, inputBody != nullptr && ! inputBody->isRecordArmed(), numSamples);
             for (int c = 0; c < 2 && c < buf.getNumChannels(); ++c)
             {
                 const float blockPeak = buf.getMagnitude (c, 0, numSamples);
@@ -1925,7 +1931,11 @@ bool MainPluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) co
 
 juce::AudioProcessorEditor* MainPluginProcessor::createEditor()
 {
+#if SATTARI_STEMDECK_NATIVE_MOBILE
+    return new MobilePluginEditor (*this);
+#else
     return new MainPluginEditor (*this);
+#endif
 }
 
 float MainPluginProcessor::getFloatParam (juce::StringRef id) const
@@ -2015,7 +2025,8 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // marks whether it holds this block's input (replaces the old getNumSamples check).
     juce::AudioBuffer<float>& micInput = micScratch;
     bool micCaptured = false;
-    const bool isCapturingPerformance = masterRecorder.isRecording();
+    const bool isCapturingPerformance = recordingSessionActive.load (std::memory_order_acquire);
+    captureCurrentBlock = isCapturingPerformance;
     // Capture the device input when monitoring, recording, OR when an Input channel
     // exists — an input channel needs live audio regardless of the legacy mic toggle.
     if ((getBoolParam ("micMonitor") || isCapturingPerformance
@@ -2060,7 +2071,8 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // which is the block they landed in. Store is relaxed and atomic — RT-safe.
     if (eventDispatcher != nullptr)
         eventDispatcher->setClockSamples (blockRecordingStart);
-    updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
+    if (isCapturingPerformance)
+        updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
     const bool safePerformance = performanceSafeMode.load (std::memory_order_acquire);
 
     float crossfader = getFloatParam ("crossfader");
@@ -2261,7 +2273,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // Preserve a raw, sample-aligned safety recording before any legacy mic-chain
     // processing. Input channels separately capture their processed signal through
     // their normal per-channel recorder.
-    if (micCaptured)
+    if (micCaptured && isCapturingPerformance)
         micRecorder.captureBlock (micInput);
 
     if (micCaptured)
@@ -2414,10 +2426,12 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // BS.1770 analysis happens on the meter's own worker thread.
     liveLoudness.push (buffer);
 
-    masterRecorder.captureBlock (buffer);
+    if (isCapturingPerformance)
+        masterRecorder.captureBlock (buffer);
     retrospectiveRecorder.captureBlock (buffer);
     // Live MIDI played during the take (RT-safe ring; converted to beats on read).
-    midiCapture.captureBlock (midi, blockRecordingStart);
+    if (isCapturingPerformance)
+        midiCapture.captureBlock (midi, blockRecordingStart);
     if (isCapturingPerformance)
         recordingSampleCounter.fetch_add (buffer.getNumSamples(), std::memory_order_relaxed);
     transportSampleCounter += buffer.getNumSamples();
@@ -2585,8 +2599,12 @@ void MainPluginProcessor::toggleLibraryPreview (const juce::File& file)
     if (! libraryPreviewLoading.load (std::memory_order_acquire)
         && current != nullptr && current->path == file.getFullPathName())
     {
+        const bool wasPlaying = libraryPreviewPlaying.load (std::memory_order_relaxed);
+        if (! wasPlaying && libraryPreviewPosition.load (std::memory_order_relaxed)
+                              >= (double) current->numSourceSamples() - 1.0)
+            libraryPreviewSeek.store (0, std::memory_order_release);
         libraryPreviewPlaying.store (
-            ! libraryPreviewPlaying.load (std::memory_order_relaxed),
+            ! wasPlaying,
             std::memory_order_release);
         return;
     }
@@ -2737,7 +2755,7 @@ void MainPluginProcessor::renderLibraryPreview (juce::AudioBuffer<float>& buffer
     }
 
     libraryPreviewPosition.store (
-        reachedEnd ? length : (juce::int64) std::llround (position),
+        reachedEnd ? (double) length : position,
         std::memory_order_relaxed);
     if (reachedEnd)
         libraryPreviewPlaying.store (false, std::memory_order_release);
@@ -4264,7 +4282,7 @@ void MainPluginProcessor::tapTempo()
 
 bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFile)
 {
-    if (destinationFile.getFullPathName().isEmpty())
+    if (destinationFile.getFullPathName().isEmpty() || isMasterRecording())
         return false;
 
     const auto micFile = withSuffix (destinationFile, "-mic");
@@ -4320,7 +4338,13 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         lastDeckPrintedTargets[(size_t) i] = printedFile;
     }
 
-    recordingSampleCounter.store (0, std::memory_order_relaxed);
+    // The gate is still closed: prepare event storage without stopping playback.
+    // An idle callback does not touch the per-take MIDI/performance state.
+    {
+        const juce::ScopedLock callbackBoundary (getCallbackLock());
+        recordingSampleCounter.store (0, std::memory_order_relaxed);
+        eventDispatcher->setClockSamples (0);
+    }
     currentTakeNumber.store ((int) apvts.state.getProperty ("takeNumber", 0) + 1,
                              std::memory_order_relaxed);
     apvts.state.setProperty ("takeNumber", currentTakeNumber.load (std::memory_order_relaxed), nullptr);
@@ -4332,13 +4356,28 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
     lastArrangementFile = performanceRecorder.getArrangementFile();
     lastIntentStreamFile = destinationFile.getSiblingFile (
         destinationFile.getFileNameWithoutExtension() + "-intent.sdev");
+    {
+        // Every file and event buffer is ready before capture begins. All audio
+        // taps use one snapshot of this gate for the entire next callback.
+        const juce::ScopedLock callbackBoundary (getCallbackLock());
+        recordingSessionActive.store (true, std::memory_order_release);
+    }
     return true;
 }
 
 juce::File MainPluginProcessor::stopMasterRecording()
 {
-    const int64_t endSample = recordingSampleCounter.load (std::memory_order_relaxed);
-    midiCapture.endTake();
+    // Close all capture taps together, then let an in-flight callback finish
+    // before draining writers. Never hold the callback lock during disk flushes.
+    recordingSessionActive.store (false, std::memory_order_release);
+    int64_t endSample = 0;
+    {
+        const juce::ScopedLock callbackBoundary (getCallbackLock());
+        captureCurrentBlock = false;
+        endSample = recordingSampleCounter.load (std::memory_order_relaxed);
+        midiCapture.endTake();
+    }
+    eventDispatcher->endCapture();
     const auto masterFile = masterRecorder.stopRecording();
     const auto micFile = micRecorder.stopRecording();
     std::array<juce::File, numDecks> sourceDeckFiles;
@@ -4372,7 +4411,6 @@ juce::File MainPluginProcessor::stopMasterRecording()
             channelTypes[slot] = channelTypeId (channel->type());
             channelIds[slot] = channel->id;
         }
-    eventDispatcher->endCapture();
     {
         stemdeck::events::Header header;
         header.sampleRate = currentSampleRate;
@@ -5016,21 +5054,71 @@ juce::String MainPluginProcessor::getDeckStemProviderStatus (int deckIndex) cons
     return text;
 }
 
+MainPluginProcessor::StemReadiness MainPluginProcessor::getDeckStemReadiness (int deckIndex) const
+{
+    StemReadiness readiness;
+    if (! juce::isPositiveAndBelow (deckIndex, numDecks))
+        return readiness;
+
+    const auto original = deckAt (deckIndex).getLoadedAudio();
+    readiness.sourcePlayable = original != nullptr && original->numSourceSamples() > 0;
+    const auto path = getDeckPath (deckIndex);
+    if (path.isEmpty())
+    {
+        readiness.detail = "Choose a song to prepare stems";
+        return readiness;
+    }
+
+    const auto status = stemProvider.getStatusForSource (juce::File (path));
+    readiness.canPrepare = status.backendConfigured;
+    readiness.detail = status.detail.isNotEmpty() ? status.detail : status.headline;
+    readiness.progress = std::isfinite (status.progress)
+        ? juce::jlimit (0.0f, 0.99f, status.progress) : 0.0f;
+
+    int full = 0, previews = 0, availableHere = 0;
+    const auto position = deckAt (deckIndex).getPlayheadReferenceSamples();
+    for (int lane = DeckPlayer::drumsStem; lane <= DeckPlayer::vocalsStem; ++lane)
+        if (const auto audio = deckAt (deckIndex).getStemAudio (lane))
+        {
+            if (audio->progressive != nullptr)
+            {
+                if (! audio->progressive->windows.empty()) ++previews;
+                if (audio->progressive->find (position) != nullptr) ++availableHere;
+            }
+            else if (audio->numSourceSamples() > 0)
+            {
+                ++full;
+                ++availableHere;
+            }
+        }
+
+    readiness.controlsReady = availableHere == 4;
+    if (full == 4)
+    {
+        readiness.state = StemReadinessState::ready;
+        readiness.progress = 1.0f;
+        readiness.detail = "All four stems ready";
+    }
+    else if (full > 0 || previews > 0)
+    {
+        readiness.state = StemReadinessState::partial;
+        readiness.detail = readiness.controlsReady
+            ? "Stem preview ready here; preparing the rest"
+            : "Preparing this position; original mix available";
+    }
+    else if (status.jobQueued || status.jobRunning)
+        readiness.state = StemReadinessState::preparing;
+    else
+        readiness.state = readiness.canPrepare ? StemReadinessState::original
+                                               : StemReadinessState::unavailable;
+    return readiness;
+}
+
 float MainPluginProcessor::getDeckStemSeparationProgress (int deckIndex) const
 {
-    if (! juce::isPositiveAndBelow (deckIndex, numDecks))
-        return 1.0f;
-
-    const auto status = stemProvider.getStatusForSource (juce::File (getDeckPath (deckIndex)));
-
-    // No active job -> ring idle (full). While a split is queued/running, report the
-    // fraction of core stems ready, clamped into (0,1) so the strip renders the
-    // "separating" partial-fill instead of snapping to full or empty.
-    if (! (status.jobQueued || status.jobRunning))
-        return 1.0f;
-
-    const float total = juce::jmax (1, status.totalCoreStems);
-    return juce::jlimit (0.01f, 0.99f, juce::jmax (status.progress, (float) status.readyCoreStems / total));
+    // Only a published complete stem set reports completion. An idle/failed job
+    // must never look ready just because it is no longer in the work queue.
+    return getDeckStemReadiness (deckIndex).progress;
 }
 
 juce::Array<juce::PluginDescription> MainPluginProcessor::getKnownHostPlugins() const

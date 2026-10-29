@@ -1,7 +1,48 @@
 #pragma once
+#include "StemPreparationSchedule.h"
+#include "StemAudioResampling.h"
 
 static void checkProgressiveStems()
 {
+    for (int sourceRate : { 48000, 96000 })
+    {
+        juce::AudioBuffer<float> source (1, sourceRate);
+        for (int sample = 0; sample < sourceRate; ++sample)
+            source.setSample (0, sample, 0.4f * std::sin (
+                2.0 * juce::MathConstants<double>::pi * 997.0 * sample / sourceRate));
+        const auto modelRate = stemdeck::convertStemRate (source, sourceRate, 44100, 44100);
+        const auto restored = stemdeck::convertStemRate (modelRate, 44100, sourceRate, sourceRate);
+        const auto frequency = [] (const juce::AudioBuffer<float>& audio, int rate)
+        {
+            int crossings = 0;
+            const int first = rate / 10, last = rate * 9 / 10;
+            for (int sample = first; sample < last; ++sample)
+                if (audio.getSample (0, sample) <= 0.0f && audio.getSample (0, sample + 1) > 0.0f)
+                    ++crossings;
+            return (double) crossings * rate / (last - first);
+        };
+        check (modelRate.getNumSamples() == 44100 && restored.getNumSamples() == sourceRate
+                   && restored.getNumChannels() == 2
+                   && std::abs (frequency (modelRate, 44100) - 997.0) < 2.0
+                   && std::abs (frequency (restored, sourceRate) - 997.0) < 2.0
+                   && restored.getRMSLevel (0, sourceRate / 10, sourceRate / 2) > 0.25f,
+               "model sample-rate boundary preserves pitch, stereo mapping and source duration at "
+                   + juce::String (sourceRate) + " Hz");
+    }
+
+    std::vector<int64_t> preparationOrder { 2, 3, 4, 5, 0, 1 };
+    stemdeck::prioritizeStemSegment (preparationOrder, 1, 4, 6);
+    check (preparationOrder[1] == 4, "distant seek prepares the new playhead next");
+    stemdeck::prioritizeStemSegment (preparationOrder, 2, 4, 6);
+    check (preparationOrder[2] == 5,
+           "already prepared playhead prioritizes forward coverage before stale earlier work");
+    stemdeck::prioritizeStemSegment (preparationOrder, 3, 5, 6);
+    check (preparationOrder[3] == 0, "preparation wraps after the forward region is covered");
+    auto uniqueOrder = preparationOrder;
+    std::sort (uniqueOrder.begin(), uniqueOrder.end());
+    check (uniqueOrder == std::vector<int64_t> ({ 0, 1, 2, 3, 4, 5 }),
+           "cue reprioritization neither repeats nor loses a segment");
+
     constexpr int length = 48000, blockSize = 256;
     auto original = std::make_shared<DeckPlayer::LoadedAudio>();
     original->audio.setSize (2, length);

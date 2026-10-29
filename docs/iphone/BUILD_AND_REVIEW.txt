@@ -1,0 +1,72 @@
+StemDeck iPhone build and review
+2026-10-29
+
+WORKSPACE
+/Users/lillypad/Projects/StemDeck-iPhone
+Branch: codex/iphone-studio
+This checkout consolidates the advanced native engine and the earlier iOS target.
+See source-provenance.json. The original development folders are preserved.
+
+REVIEW
+Open preview.html for actual native component renders using synthetic fixture
+audio. These are rendered from the implemented controls, not generated mockups.
+The 390x844 previews reserve 59pt at the top and 34pt at the bottom to test the
+notch and home-indicator area. The short layout is separately rendered at 320x568.
+The Mac standalone build runs the same mobile editor and engine.
+
+BUILD
+Prerequisites: Xcode, CMake, JUCE submodule, vendored Rubber Band sources.
+Use the repository's original model at models/neural-model.onnx for separation.
+The model and binary SDK are local dependencies, not added to this Git commit.
+
+Fetch the pinned official iOS/macOS runtime:
+  python3 scripts/fetch-stemdeck-ios-runtime.py
+
+Unsigned iPhone arm64 build, with the existing background separation model:
+  STEMDECK_IOS_ONNX=ON STEMDECK_IOS_BUNDLE_MODEL=ON bash scripts/build-stemdeck-ios.sh device
+
+Simulator build:
+  STEMDECK_IOS_ONNX=ON STEMDECK_IOS_BUNDLE_MODEL=ON bash scripts/build-stemdeck-ios.sh simulator
+
+Omit the two model flags for a smaller playback/imported-stem build. The UI
+reports unavailable preparation; it does not label DSP filtering as AI stems.
+
+Output apps:
+  build/native-ios-device/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app
+  build/native-ios-simulator/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app
+  build/mobile-preview/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app
+
+Physical installation requires an Apple development team and provisioning in
+the generated Xcode project. The unsigned build has not been installed on a
+physical iPhone. The simulator app installed and launched; interactive inspection
+was unavailable because the Mac was locked.
+
+TEST SCOPE
+Passed: 204 engine assertions and 39 library assertions, plus the real native
+playback/split/level/export/undo workflow. Device and simulator arm64 builds
+both compile successfully with the existing model bundled.
+
+qa-*.txt contains captured test results. Audio fixtures are synthetic. The host
+test suite disables neural models and external separation commands so it tests
+the engine's correctness independently of model quality or inference speed.
+Automatic-stem orchestration uses a controlled fake separator in its own test.
+Load timings measure when original audio becomes playable on this Mac; they
+are not separation timings, phone startup timings, or microphone latency.
+
+REMAINING DEVICE QUALIFICATION
+The current large model is wired into the native iOS build for background
+preparation. Instant four-stem inference has not been achieved or benchmarked
+on iPhone. Model memory, thermal behavior, battery use, sound quality and
+time-to-first-stem require physical-device measurements and likely a smaller
+mobile model or production separation SDK.
+
+The app requests a device-supported buffer near 128 samples; actual acoustic
+roundtrip latency depends on input/output hardware and is not yet measured.
+Test wired/USB audio, built-in microphone, route changes, interruptions,
+background recording, VoiceOver and long sessions on a real iPhone.
+
+The mobile editor currently provides two decks, a voice input, nondestructive
+split/trim/fade/level edits, undo, project snapshots and WAV export. The full
+desktop plugin host, comping, free clip movement, pinch/zoom and automation
+editing are not exposed in this first mobile version. Large-library scrolling
+and project load/save performance have not been qualified on a physical phone.

@@ -21,7 +21,10 @@ public:
     bool beginRecording (const juce::File& destinationFile);
     juce::File stopRecording();
 
-    void captureBlock (const juce::AudioBuffer<float>& masterBuffer, bool silence = false);
+    // validSamples selects the active prefix of a fixed-capacity channel buffer.
+    // -1 captures the whole buffer; a short callback must not record its stale tail.
+    void captureBlock (const juce::AudioBuffer<float>& masterBuffer, bool silence = false,
+                       int validSamples = -1);
 
     bool isRecording() const noexcept { return recording.load(); }
     juce::File getTargetFile() const;

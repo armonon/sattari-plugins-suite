@@ -1,0 +1,26 @@
+{
+  "device": {
+    "bundle_id": "com.sattarimusic.stemdeck.native.mobile",
+    "version": "0.6.0",
+    "minimum_ios": "16.0",
+    "background_modes": [
+      "audio"
+    ],
+    "files_sharing": true,
+    "microphone_usage": "Record microphone or audio-interface inputs into your StemDeck performances.",
+    "model_bytes": 370159002,
+    "executable_bytes": 39342688
+  },
+  "simulator": {
+    "bundle_id": "com.sattarimusic.stemdeck.native.mobile",
+    "version": "0.6.0",
+    "minimum_ios": "16.0",
+    "background_modes": [
+      "audio"
+    ],
+    "files_sharing": true,
+    "microphone_usage": "Record microphone or audio-interface inputs into your StemDeck performances.",
+    "model_bytes": 370159002,
+    "executable_bytes": 39486584
+  }
+}

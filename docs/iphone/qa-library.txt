@@ -1,0 +1,40 @@
+PASS create readable source fixture
+PASS import completes asynchronously
+PASS valid local audio imports successfully
+PASS picker source survives and import owns a durable local copy
+PASS durable copy preserves encoded audio bytes
+PASS imported stem is discoverable in its real category
+PASS duration comes from decoded audio
+PASS waveform reflects actual audio amplitude
+PASS invalid audio reports a failed import
+PASS invalid import completes
+PASS invalid import preserves its source and never enters the catalog
+PASS project saves atomically
+PASS empty processor state is rejected
+PASS saved project appears in Projects
+PASS saved project reopens
+PASS project restores exact engine state and edit metadata
+PASS invalid project cannot overwrite a caller's current state
+PASS library survives a fresh store instance
+PASS move simulated app container
+PASS owned library paths remain valid when app container moves
+PASS project edit clips follow a moved app container
+PASS project exposes exact replacements for engine state paths
+PASS capacity boundary loads every existing entry
+PASS full library rejects imports with actionable status
+PASS capacity rejection completes without copying audio
+PASS capacity rejection preserves existing catalog and source
+PASS registering an existing recording also respects capacity
+PASS removing an entry frees catalog capacity
+PASS catalog removal completes
+PASS import succeeds after freeing an entry
+PASS replacement import completes
+PASS serialized catalog respects the same read-size and entry bounds
+PASS full persisted catalog reopens without dropping entries
+PASS oversized existing catalog enters explicit recovery state
+PASS recovery state never overwrites an oversized existing catalog
+PASS recording enters Bounce
+PASS recording can be removed from Bounce
+PASS removal keeps the recorded audio file intact
+PASS recording exclusions survive restart and recovery scanning
+0 failure(s)

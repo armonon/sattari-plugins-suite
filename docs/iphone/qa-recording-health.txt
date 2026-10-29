@@ -1,0 +1,76 @@
+Recording health / intent-stream integration
+  ok   host exposes only reachable A-H deck parameters (<=330 total)
+  ok   processor construction remains below the 1.5s cold-start ceiling
+  info  processor construction 28.8522 ms, 330 parameters
+  ok   audio callback heartbeat starts at zero before the first block
+  ok   temporary take directory created
+  ok   Bounce audition fixture is saved
+  ok   phone audition uses the normal two-channel output
+  ok   Bounce audition becomes playable asynchronously
+  ok   recording starts during library audition
+  ok   library audition is audible without a dedicated cue output
+  ok   44.1 kHz audition preserves exact elapsed time through 48 kHz callbacks
+  ok   audition stops at end of file
+  ok   replaying a finished library preview restarts from its beginning
+  ok   audition output never leaks into the recorded master
+  ok   stopping audition immediately clears its audible output
+  ok   recording can start while callbacks continue
+  ok   variable callbacks keep master, dry microphone, source and channel print sample-aligned
+  ok   capture gate and intent stream close before writers drain
+  ok   overflow alignment fixture starts
+  ok   test pauses disk consumer
+  ok   queue overflow remains an explicit fault
+  ok   disk consumer resumes
+  ok   queue drops preserve exact recorded timeline length
+  ok   missing blocks become silence and subsequent audio retains its sample position
+  ok   variable device block fixture starts
+  ok   oversized callbacks retain every sample across preallocated recording slots
+  ok   reusing a take path never appends an unreadable second WAV or destroys the original
+  ok   force-quit leaves a checkpointed, readable WAV take
+  ok   recording starts
+  ok   deterministic intent capture starts with recording
+  ok   HUD reports complete capture coverage for the expanded live surface
+  ok   take number advances
+  ok   performance scene captures the complete control surface
+  ok   performance scene recall restores normalized values through dispatch
+  ok   controller layer covers master, decks, stems, hot cues, pads and safety
+  ok   expanded targets preserve the historical index bank for old projects
+  ok   MIDI learn records the controller channel as well as its number
+  ok   legacy index-based project mappings still load as any-channel bindings
+  ok   named controller preset round-trips by target identity
+  ok   a learned CC ignores the same controller number on another MIDI channel
+  ok   mapped CC never notifies a host parameter from the audio path
+  ok   the processor services mapped CC movement on the message-thread path
+  ok   relearning a physical control replaces its old target instead of duplicating it
+  ok   a note trigger ignores the mapped note on another MIDI channel
+  ok   mapped deck Sync triggers without requiring an open editor
+  ok   mapped host-visible triggers send channel-correct LED feedback
+  ok   channel-aware controller assignments survive project-state round-trip
+  ok   retrospective master history saves a valid WAV tail
+  ok   active take exposes a crash-recovery checkpoint
+  ok   active intent checkpoint writes before Stop
+  ok   audio callback heartbeat advances only when real blocks are processed
+  ok   intent capture stops with recording
+  ok   elapsed sample clock is exact
+  ok   simulated host stop/re-prepare resumes with finite output
+  ok   corrupted processor state is rejected without replacing the live set
+  ok   missing audio is ignored safely and remains available for project relink
+  ok   recorded take loads for warp editing
+  ok   multiple-marker warp map accepts a user anchor
+  ok   warp anchor moves without changing its musical beat
+  ok   beat-grid edit undo restores the previous source transient
+  ok   beat-grid edit redo restores the corrected marker
+  ok   user warp anchors persist in the project state
+  ok   warp anchor removal updates the editable map
+  ok   region comp resolves exact source bounds from another take
+  ok   region comp rejects a take that does not cover the whole edit
+  ok   binary .sdev intent stream persisted
+  ok   persisted intent stream parses
+  ok   persisted intent stream contains the performed change
+  ok   intent stream pins recording sample rate and block size
+  ok   crash-recovery checkpoint parses with every captured action
+  ok   no capture events dropped
+  ok   device-change take starts
+  ok   device reconfiguration finalises the old take before replacing recorder buffers
+  ok   device-change recovery retains the original performance-event clock
+RECORDING_HEALTH_OK

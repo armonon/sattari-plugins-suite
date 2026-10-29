@@ -1,0 +1,9 @@
+A3 time-to-playable (bound: 200 ms)
+   30.0s track   playable 9.9 ms  [ok]   refined 15.7 ms
+  120.0s track   playable 9.5 ms  [ok]   refined 16.7 ms   stream [bounded][audible]
+  300.0s track   playable 1.7 ms  [ok]   refined 8.5 ms   stream [bounded][audible]
+  replacement mix   [full mix audible]
+  source replacement [old stems detached]
+  rapid A->B load   [newest wins]
+  load->clear race  [stays clear]
+A3_PLAYABLE_OK

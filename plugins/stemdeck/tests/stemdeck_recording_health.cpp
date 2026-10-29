@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <thread>
 
 // Deterministically stall only this recorder's disk consumer. Never stall the
 // audio callback or rely on machine load to exercise an overflow.
@@ -76,6 +77,120 @@ int main (int argc, char** argv)
     const auto master = dir.getChildFile ("take.wav");
 
     {
+        const auto previewFile = dir.getChildFile ("bounce-preview.wav");
+        juce::AudioBuffer<float> fixture (2, 44100);
+        for (int sample = 0; sample < fixture.getNumSamples(); ++sample)
+            for (int channel = 0; channel < 2; ++channel)
+                fixture.setSample (channel, sample, 0.25f * std::sin (
+                    2.0 * juce::MathConstants<double>::pi * 440.0 * sample / 44100.0));
+        {
+            std::unique_ptr<juce::OutputStream> stream = previewFile.createOutputStream();
+            juce::WavAudioFormat wav;
+            auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}
+                .withSampleRate (44100).withNumChannels (2).withBitsPerSample (24));
+            check (writer != nullptr && writer->writeFromAudioSampleBuffer (fixture, 0, fixture.getNumSamples()),
+                   "Bounce audition fixture is saved");
+        }
+        MainPluginProcessor audition;
+        constexpr int previewBlock = 128, previewBlocks = 100;
+        audition.setPlayConfigDetails (0, 2, sr, previewBlock);
+        audition.prepareToPlay (sr, previewBlock);
+        check (! audition.getLibraryPreviewState().routedToDedicatedCue,
+               "phone audition uses the normal two-channel output");
+        audition.toggleLibraryPreview (previewFile);
+        const auto deadline = juce::Time::getMillisecondCounterHiRes() + 5000.0;
+        while (! audition.getLibraryPreviewState().playing
+               && juce::Time::getMillisecondCounterHiRes() < deadline)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+        check (audition.getLibraryPreviewState().playing, "Bounce audition becomes playable asynchronously");
+        check (audition.beginMasterRecording (dir.getChildFile ("audition-excluded.wav")),
+               "recording starts during library audition");
+        juce::AudioBuffer<float> output (2, previewBlock);
+        juce::MidiBuffer midi;
+        float heardPeak = 0.0f;
+        for (int callback = 0; callback < previewBlocks; ++callback)
+        {
+            output.clear();
+            audition.processBlock (output, midi);
+            heardPeak = juce::jmax (heardPeak, output.getMagnitude (0, previewBlock));
+        }
+        check (heardPeak > 0.02f, "library audition is audible without a dedicated cue output");
+        check (std::abs (audition.getLibraryPreviewState().positionSeconds
+                           - (double) (previewBlock * previewBlocks) / sr) < 1.0e-8,
+               "44.1 kHz audition preserves exact elapsed time through 48 kHz callbacks");
+        const auto recorded = audition.stopMasterRecording();
+        audition.seekLibraryPreviewSeconds (1.0);
+        output.clear(); audition.processBlock (output, midi);
+        check (! audition.getLibraryPreviewState().playing, "audition stops at end of file");
+        audition.toggleLibraryPreview (previewFile);
+        output.clear(); audition.processBlock (output, midi);
+        check (audition.getLibraryPreviewState().playing && output.getMagnitude (0, previewBlock) > 0.02f,
+               "replaying a finished library preview restarts from its beginning");
+        audition.stopLibraryPreview();
+        juce::AudioFormatManager formats; formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (recorded));
+        juce::AudioBuffer<float> take (2, previewBlock * previewBlocks);
+        take.clear();
+        const bool read = reader != nullptr && reader->lengthInSamples == take.getNumSamples()
+                       && reader->read (&take, 0, take.getNumSamples(), 0, true, true);
+        check (read && take.getMagnitude (0, take.getNumSamples()) == 0.0f,
+               "audition output never leaks into the recorded master");
+        output.clear(); audition.processBlock (output, midi);
+        check (output.getMagnitude (0, previewBlock) == 0.0f, "stopping audition immediately clears its audible output");
+    }
+
+    {
+        // Keep real callbacks running while the message thread opens and closes
+        // all writers. Previously early writers captured during setup, giving
+        // the raw mic/master/channel lanes different start times and lengths.
+        MainPluginProcessor concurrent;
+        concurrent.setPlayConfigDetails (1, 2, sr, block);
+        concurrent.prepareToPlay (sr, block);
+        std::atomic<bool> run { true };
+        std::thread audio ([&]
+        {
+            juce::AudioBuffer<float> device (2, block);
+            juce::MidiBuffer midi;
+            int callback = 0;
+            while (run.load (std::memory_order_acquire))
+            {
+                {
+                    const juce::ScopedLock callbackBoundary (concurrent.getCallbackLock());
+                    const int size = callback++ % 2 == 0 ? block : 193;
+                    device.setSize (2, size, false, false, true);
+                    juce::FloatVectorOperations::fill (device.getWritePointer (0), 0.125f, size);
+                    device.clear (1, 0, size);
+                    concurrent.processBlock (device, midi);
+                }
+                juce::Thread::sleep (2);
+            }
+        });
+        const auto aligned = dir.getChildFile ("aligned-start.wav");
+        const bool started = concurrent.beginMasterRecording (aligned);
+        check (started, "recording can start while callbacks continue");
+        for (int attempt = 0; attempt < 500 && concurrent.getRecordedSamples() < 6 * block; ++attempt)
+            juce::Thread::sleep (2);
+        const auto finished = concurrent.stopMasterRecording();
+        const auto capturedLength = concurrent.getRecordedSamples();
+        run.store (false, std::memory_order_release);
+        audio.join();
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        bool alignedLengths = started && capturedLength >= 6 * block;
+        for (const auto& file : { finished, concurrent.getMicRecordingTarget(),
+                                 concurrent.getLastDeckRecordingFile (0),
+                                 concurrent.getLastDeckPrintedRecordingFile (0) })
+        {
+            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+            alignedLengths = alignedLengths && reader != nullptr
+                          && reader->lengthInSamples == capturedLength;
+        }
+        check (alignedLengths, "variable callbacks keep master, dry microphone, source and channel print sample-aligned");
+        check (! concurrent.isMasterRecording() && ! concurrent.isIntentCaptureActive(),
+               "capture gate and intent stream close before writers drain");
+    }
+
+    {
         MasterRecorder overflow;
         overflow.prepare (sr, 2, block);
         const auto file = dir.getChildFile ("overflow-alignment.wav");
@@ -105,16 +220,26 @@ int main (int argc, char** argv)
                    && std::abs (restored.getSample (0, beforeMarker * block) - 0.5f) < 0.0001f,
                "missing blocks become silence and subsequent audio retains its sample position");
 
-        const auto tail = dir.getChildFile ("dropped-tail.wav");
-        check (overflow.beginRecording (tail), "trailing-drop fixture starts");
-        juce::AudioBuffer<float> oversized (2, block + 1);
-        oversized.clear();
+        const auto tail = dir.getChildFile ("variable-block.wav");
+        check (overflow.beginRecording (tail), "variable device block fixture starts");
+        juce::AudioBuffer<float> oversized (2, block * 3 + 17);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int sample = 0; sample < oversized.getNumSamples(); ++sample)
+                oversized.setSample (ch, sample, (ch == 0 ? 0.2f : -0.3f)
+                                                  * (sample + 1) / oversized.getNumSamples());
         overflow.captureBlock (oversized);
         overflow.stopRecording();
         reader.reset (formats.createReaderFor (tail));
-        check (overflow.getDroppedBlockCount() == 1 && reader != nullptr
-                   && reader->lengthInSamples == block + 1,
-               "an oversized final callback remains reported and preserves take duration");
+        restored.setSize (2, oversized.getNumSamples());
+        restored.clear();
+        bool exact = overflow.getDroppedBlockCount() == 0 && reader != nullptr
+                  && reader->lengthInSamples == oversized.getNumSamples()
+                  && reader->read (&restored, 0, restored.getNumSamples(), 0, true, true);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int sample = 0; sample < oversized.getNumSamples(); ++sample)
+                exact = exact && std::abs (restored.getSample (ch, sample)
+                                            - oversized.getSample (ch, sample)) < 0.000001f;
+        check (exact, "oversized callbacks retain every sample across preallocated recording slots");
         const auto preservedSize = tail.getSize();
         check (! overflow.beginRecording (tail) && tail.getSize() == preservedSize,
                "reusing a take path never appends an unreadable second WAV or destroys the original");

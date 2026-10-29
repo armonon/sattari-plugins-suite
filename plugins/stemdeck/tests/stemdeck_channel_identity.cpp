@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <vector>
 
 namespace
@@ -48,6 +49,23 @@ int main()
                "reconnected source meters without automatically opening speakers");
         input->setRecordArmed (false);
         check (!input->isRecordArmed(), "record arm is independent of connectivity");
+        input->setMonitorEnabled (true);
+        input->setInputGain (std::numeric_limits<float>::quiet_NaN());
+        input->setLowDb (std::numeric_limits<float>::infinity());
+        input->setFilter (std::numeric_limits<float>::quiet_NaN());
+        device.setSample (7, 1, std::numeric_limits<float>::quiet_NaN());
+        device.setSample (7, 2, std::numeric_limits<float>::infinity());
+        output.clear();
+        channel.processBlock (output, context);
+        bool finite = std::isfinite (input->getInputPeak());
+        for (int sample = 0; sample < blockSize; ++sample)
+            finite = finite && std::isfinite (output.getSample (0, sample));
+        check (finite && std::abs (output.getSample (0, 0) - 0.25f) < 0.0001f,
+               "invalid input settings and device samples cannot poison vocal monitoring");
+        device.setSample (7, 1, 0.0f); device.setSample (7, 2, 0.0f);
+        output.clear(); channel.processBlock (output, context);
+        check (std::abs (output.getSample (0, 0) - 0.25f) < 0.0001f,
+               "healthy input remains audible on the block after invalid device samples");
     }
 
     // Exercise the actual processor bus mapping, not just InputBody's copy.

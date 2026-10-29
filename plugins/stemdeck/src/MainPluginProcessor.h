@@ -189,7 +189,7 @@ public:
 
     bool beginMasterRecording (const juce::File& destinationFile);
     juce::File stopMasterRecording();
-    bool isMasterRecording() const noexcept { return masterRecorder.isRecording(); }
+    bool isMasterRecording() const noexcept { return recordingSessionActive.load (std::memory_order_acquire); }
     juce::File getMasterRecordingTarget() const { return masterRecorder.getTargetFile(); }
     juce::File getMicRecordingTarget() const { return micRecorder.getTargetFile(); }
     juce::File getLastPerformanceEventLogFile() const { return lastPerformanceEventLogFile; }
@@ -403,9 +403,20 @@ public:
     juce::String getStemProviderStatus() const;
     bool isNeuralStemAvailable() const;   // neural model present → AI split uses the net, not DSP
     juce::String getDeckStemProviderStatus (int deckIndex) const;
-    // 0..1 separation progress for the deck's AI-split ring. Returns 1.0 when no job
-    // is active (idle/complete); a fraction (ready/total core stems, clamped so it
-    // reads as in-progress) while a split is queued or running.
+    // Message-thread snapshot. A finished job is not the same as playable stems.
+    enum class StemReadinessState { empty, original, preparing, partial, ready, unavailable };
+    struct StemReadiness
+    {
+        StemReadinessState state = StemReadinessState::empty;
+        float progress = 0.0f;
+        bool sourcePlayable = false;
+        bool controlsReady = false;
+        bool canPrepare = false;
+        juce::String detail;
+    };
+    StemReadiness getDeckStemReadiness (int deckIndex) const;
+    // 0..1 preparation progress. Only all four published full stems report 1;
+    // use the typed readiness snapshot to decide whether controls are playable.
     float getDeckStemSeparationProgress (int deckIndex) const;
     juce::Array<juce::PluginDescription> getKnownHostPlugins() const;
     juce::File getPluginHostCacheFile() const;
@@ -689,7 +700,9 @@ private:
     std::shared_ptr<const DeckPlayer::LoadedAudio> libraryPreviewAudio;
     std::shared_ptr<const juce::String> libraryPreviewRequestedPath;
     std::atomic<juce::uint32> libraryPreviewGeneration { 0 };
-    std::atomic<juce::int64> libraryPreviewPosition { 0 };
+    // Preserve fractional source samples across callbacks at device/source rates
+    // such as 48/44.1 kHz; rounding each block audibly changes audition speed.
+    std::atomic<double> libraryPreviewPosition { 0.0 };
     std::atomic<juce::int64> libraryPreviewSeek { -1 };
     std::atomic<bool> libraryPreviewLoading { false };
     std::atomic<bool> libraryPreviewPlaying { false };
@@ -732,6 +745,7 @@ private:
     ChannelGraph channelGraph;
     DeckPlayer   nullDeck;   // out-of-range fallback for deckAt()
     juce::MidiBuffer* currentBlockMidi = nullptr;   // audio thread only: this block's MIDI, for channel FX chains
+    bool captureCurrentBlock = false; // audio-thread snapshot shared by every capture tap
     std::atomic<bool> hasInputChannels { false };   // any Input channel present → capture device input
     MidiCapture       midiCapture;                  // live MIDI recorded during a take
 
@@ -813,6 +827,7 @@ private:
     // Advancing this token cancels stale builds and makes Stop authoritative.
     std::atomic<std::uint64_t> arrangementBuildGeneration { 0 };
     std::atomic<int64_t> recordingSampleCounter { 0 };
+    std::atomic<bool> recordingSessionActive { false };
     std::atomic<int> currentTakeNumber { 0 };
     std::atomic<float> audioCpuLoad { 0.0f };
     // Monotonic, allocation-free callback heartbeat. The editor compares

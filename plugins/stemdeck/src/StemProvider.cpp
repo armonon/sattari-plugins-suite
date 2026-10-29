@@ -52,12 +52,17 @@ public:
                                                      [this] { return shouldExit(); });
             if (! done && ! shouldExit())
             {
+#if JUCE_IOS
+                if (message.isEmpty())
+                    message = "On-device stem model unavailable. Original audio and imported or cached stems remain playable.";
+#else
                 juce::String cliMsg;
                 if (StemProvider::runSeparatorCommand (provider.getSeparatorCommand(), sourceFile,
                                                        result.cacheDirectory, cliMsg,
                                                        [this] { return shouldExit(); }))
                     done = true;
                 message = message.isNotEmpty() ? message + u8 (" \xe2\x80\xa2 ") + cliMsg : cliMsg;
+#endif
             }
 
             // A cancelled job publishes nothing: its cache is half-written and the
@@ -91,6 +96,7 @@ StemProvider::StemProvider()
                     .getChildFile ("Sattari")
                     .getChildFile ("StemDeck")
                     .getChildFile ("StemCache"));
+#if ! JUCE_IOS
     separatorCommand = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_SEPARATOR_CMD", {});
     if (separatorCommand.trim().isEmpty())
     {
@@ -159,6 +165,7 @@ StemProvider::StemProvider()
         }
     }
 
+#endif
     // Resolve now; model construction stays on the serial separation worker.
     if (NeuralStemEngine::isCompiledIn())
         neuralModelFile = NeuralStemEngine::defaultModelFile();
@@ -300,6 +307,12 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
         message = "On-device separation supports songs up to 10 minutes; original mix retained (no truncation).";
         return false;
     }
+    const double sr = reader->sampleRate;
+    // 48/96 kHz sources use the full worker path, which converts to the model's
+    // 44.1 kHz clock and back. Decide before decoding: retaining a second whole
+    // song throughout inference wastes hundreds of MB on long phone imports.
+    if (std::abs (sr - 44100.0) > 0.01)
+        return runNeuralSeparation (sourceFile, cacheDirectory, message, shouldCancel);
     const int len = (int) reader->lengthInSamples;
     juce::AudioBuffer<float> input (2, juce::jmax (1, len));
     if (! reader->read (&input, 0, len, 0, true, true))
@@ -307,12 +320,8 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
         message = "Could not decode the complete song; original mix retained.";
         return false;
     }
-    const double sr = reader->sampleRate;
-
     // Full-length accumulators, silent until each playhead-first segment fills its
     // region. Neural output order drums/bass/music/vocals -> DeckPlayer stem lanes.
-    if (std::abs (sr - 44100.0) > 0.01)
-        return runNeuralSeparation (sourceFile, cacheDirectory, message, shouldCancel);
     const int laneOf[4] = { DeckPlayer::drumsStem, DeckPlayer::bassStem,
                             DeckPlayer::musicStem, DeckPlayer::vocalsStem };
     std::array<juce::AudioBuffer<float>, 4> acc;
@@ -416,12 +425,20 @@ juce::File StemProvider::getCacheRoot() const
 
 void StemProvider::setSeparatorCommand (juce::String command)
 {
+#if JUCE_IOS
+    juce::ignoreUnused (command);
+#else
     separatorCommand = std::move (command);
+#endif
 }
 
 juce::String StemProvider::getSeparatorCommand() const
 {
+#if JUCE_IOS
+    return {}; // iOS never spawns a shell or desktop separator process.
+#else
     return separatorCommand;
+#endif
 }
 
 juce::String StemProvider::hashForFile (const juce::File& sourceFile)
@@ -496,7 +513,8 @@ void StemProvider::publishProgressive (const juce::File& file, int lane,
 
 bool StemProvider::backendConfigured() const
 {
-    return neuralModelFile.existsAsFile() || getSeparatorCommand().trim().isNotEmpty();
+    return (NeuralStemEngine::isCompiledIn() && neuralModelFile.existsAsFile())
+        || getSeparatorCommand().trim().isNotEmpty();
 }
 
 void StemProvider::reportLoadFailure (const juce::File& sourceFile)
@@ -601,7 +619,7 @@ StemProvider::Status StemProvider::getStatusForSource (const juce::File& sourceF
     if (! sourceFile.existsAsFile())
     {
         Status status;
-        status.backendConfigured = getSeparatorCommand().trim().isNotEmpty();
+        status.backendConfigured = backendConfigured();
         status.headline = "Load a full mix to enable AI stems";
         status.detail = status.backendConfigured ? "Offline separator configured." : "No offline separator configured.";
         return status;
@@ -615,7 +633,7 @@ StemProvider::Status StemProvider::getStatusForSource (const juce::File& sourceF
             return found->second;
     }
 
-    return statusFromResult (inspectCache (sourceFile), false, false, getSeparatorCommand().trim().isNotEmpty());
+    return statusFromResult (inspectCache (sourceFile), false, false, backendConfigured());
 }
 
 juce::var StemProvider::statusToManifest (const Status& status)
@@ -676,6 +694,11 @@ bool StemProvider::runSeparatorCommand (const juce::String& command,
                                         juce::String& message,
                                         const std::function<bool()>& shouldCancel)
 {
+#if JUCE_IOS
+    juce::ignoreUnused (command, sourceFile, cacheDirectory, shouldCancel);
+    message = "External separators are unavailable on iPhone. Use on-device preparation or import stems.";
+    return false;
+#else
     if (command.trim().isEmpty())
     {
         message = "No offline separator command configured. Set SATTARI_STEMDECK_SEPARATOR_CMD.";
@@ -812,4 +835,5 @@ bool StemProvider::runSeparatorCommand (const juce::String& command,
     tempDirectory.deleteRecursively();
     message = "Offline separator generated cached stems.";
     return true;
+#endif
 }

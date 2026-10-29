@@ -1,0 +1,9 @@
+Test project /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+    Start 1: StemDeckMobileLibraryContract
+1/2 Test #1: StemDeckMobileLibraryContract ....   Passed    1.44 sec
+    Start 2: StemDeckMobileWorkflow
+2/2 Test #2: StemDeckMobileWorkflow ...........   Passed    2.79 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   4.23 sec

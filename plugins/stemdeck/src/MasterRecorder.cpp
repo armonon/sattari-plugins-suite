@@ -149,47 +149,51 @@ juce::File MasterRecorder::stopRecording()
     return targetFile;
 }
 
-void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer, bool silence)
+void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer, bool silence,
+                                   int validSamples)
 {
     // `recording` (atomic) is the sole gate — the audio thread never touches the
     // `writer` unique_ptr, which the message thread resets in closeWriter().
     if (! recording.load())
         return;
 
-    const int numSamples = masterBuffer.getNumSamples();
+    const int numSamples = validSamples < 0 ? masterBuffer.getNumSamples()
+        : juce::jmin (validSamples, masterBuffer.getNumSamples());
     const int srcCh = masterBuffer.getNumChannels();
     if (numSamples <= 0 || srcCh <= 0)
         return;
     const auto startSample = capturedSamples.fetch_add (numSamples, std::memory_order_relaxed);
 
-    // Never resize beyond the capacity negotiated in prepare(): that would allocate
-    // on the real-time thread. A misbehaving host costs one reported dropped block,
-    // not an audio callback stall.
-    if (numSamples > poolBlockSize)
+    // Device routes may deliver a larger block than requested. Split it into
+    // already allocated pool slots, preserving every sample and its position.
+    // Queue exhaustion is still bounded and reported; the disk thread fills the
+    // missing tail with silence instead of shifting later audio earlier.
+    for (int offset = 0; offset < numSamples;)
     {
-        droppedBlocks.fetch_add (1);
-        return;
-    }
+        auto* dst = popQueue (freeFifo, freeQueue);
+        if (dst == nullptr)
+        {
+            droppedBlocks.fetch_add (1);
+            return;
+        }
+        const int count = juce::jmin (poolBlockSize, numSamples - offset);
+        dst->startSample = startSample + offset;
+        dst->audio.setSize (channels, count, false, false, true);
+        if (silence) dst->audio.clear();
+        else for (int ch = 0; ch < channels; ++ch)
+            dst->audio.copyFrom (ch, 0, masterBuffer, juce::jmin (ch, srcCh - 1), offset, count);
 
-    auto* dst = popQueue (freeFifo, freeQueue);
-    if (dst == nullptr)
-    {
-        droppedBlocks.fetch_add (1);
-        return;
-    }
-
-    // setSize with avoidReallocating keeps the pool buffer's capacity (no RT alloc).
-    dst->startSample = startSample;
-    dst->audio.setSize (channels, numSamples, false, false, true);
-    if (silence) dst->audio.clear();
-    else for (int ch = 0; ch < channels; ++ch)
-        dst->audio.copyFrom (ch, 0, masterBuffer, juce::jmin (ch, srcCh - 1), 0, numSamples);
-
-    if (! pushQueue (pendingFifo, pendingQueue, dst))
-    {
-        pushQueue (freeFifo, freeQueue, dst);
-        droppedBlocks.fetch_add (1);
-        return;
+        // There cannot be more pending slots than the fixed pool owns. A free
+        // slot guarantees pending capacity; only the disk thread returns slots
+        // to freeQueue, preserving its single-producer contract.
+        const bool queued = pushQueue (pendingFifo, pendingQueue, dst);
+        jassert (queued);
+        if (! queued)
+        {
+            droppedBlocks.fetch_add (1);
+            return;
+        }
+        offset += count;
     }
     // Thread::notify() locks JUCE's WaitableEvent mutex. Never signal it from
     // the audio callback; the disk consumer polls at a queue-budgeted interval.

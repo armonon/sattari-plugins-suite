@@ -1,0 +1,43 @@
+StemFx contract
+  ok   model sample-rate boundary preserves pitch, stereo mapping and source duration at 48000 Hz
+  ok   model sample-rate boundary preserves pitch, stereo mapping and source duration at 96000 Hz
+  ok   distant seek prepares the new playhead next
+  ok   already prepared playhead prioritizes forward coverage before stale earlier work
+  ok   preparation wraps after the forward region is covered
+  ok   cue reprioritization neither repeats nor loses a segment
+  ok   progressive fixture produces audio
+  ok   progressive unity exactly preserves original (no doubling)
+  ok   prepared drum mute removes only isolated drums
+  ok   all-stem mute also removes reconstruction residual
+  ok   distant seek at unity retains original audio
+  ok   unprepared seek never resurrects a muted drum stem
+  ok   all-stem mute stays silent outside preview coverage
+  ok   unprepared seek never resurrects a muted drum stem
+  ok   all-stem mute stays silent outside preview coverage
+  ok   coverage fade never leaks the original through all-stem mute
+  ok   full-mix mute remains respected during preview
+  ok   key-lock unity does not double progressive audio
+  ok   new windows fade at publication and coverage edges
+  ok   cached EQ matches original DSP across automation and gain clamps
+  ok   input meter measures processed EQ gain and rendering respects destination capacity
+  ok   max stem latency reports the slowest stem
+  ok   impulse was injected
+  ok   every stem produced its impulse
+  ok   all four stems land on the SAME sample after compensation (got 680/680/680/680)
+  ok   the whole deck is delayed by exactly the slowest stem
+  ok   no stem chains -> zero latency
+  ok   zero-latency path passes stems through untouched
+  ok   master space send arms a bounded tail on signal
+  ok   master space processing sleeps after eight seconds of digital silence
+  ok   new master signal wakes the space processor
+  ok   hard-bypassing the send clears its tail instead of preserving stale audio
+  ok   stereo-image meter exposes strongly anti-phase material
+  ok   master RMS measures stereo energy before monitor audition
+  ok   mono audition reveals anti-phase cancellation
+  ok   monitor mono does not rewrite program RMS
+  ok   master RMS returns to silence
+  ok   monitor Dim applies exactly -12 dB
+  ok   monitor Mute silences the hardware-output buffer
+  ok   master meter reset clears accumulated correlation
+  ok   mono output configurations retain accurate master RMS
+STEMFX_OK

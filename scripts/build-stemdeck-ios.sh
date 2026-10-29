@@ -10,7 +10,7 @@ case "$platform" in
 esac
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 export PATH="/opt/homebrew/bin:/usr/bin:/bin:$PATH"
-export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-1}"
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
 build="${STEMDECK_IOS_BUILD_DIR:-$repo/build/native-ios-$platform}"
 mkdir -p "$build"
 # Check the actual output volume, including when the owner chooses an external
@@ -29,6 +29,8 @@ cmake -S "$repo/plugins/stemdeck/mobile" -B "$build" -G Xcode \
   -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
   -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
   -DCMAKE_XCODE_ATTRIBUTE_DEBUG_INFORMATION_FORMAT=dwarf \
+  -DSTEMDECK_MOBILE_ONNX="${STEMDECK_IOS_ONNX:-OFF}" \
+  -DSTEMDECK_MOBILE_BUNDLE_MODEL="${STEMDECK_IOS_BUNDLE_MODEL:-OFF}" \
   -DCMAKE_CXX_FLAGS_RELEASE='-O1 -DNDEBUG -g0' \
   -DCMAKE_C_FLAGS_RELEASE='-O1 -DNDEBUG -g0'
 check_space

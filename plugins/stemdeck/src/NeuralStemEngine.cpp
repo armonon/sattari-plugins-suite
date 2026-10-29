@@ -1,4 +1,6 @@
 #include "NeuralStemEngine.h"
+#include "StemPreparationSchedule.h"
+#include "StemAudioResampling.h"
 #include "ModelLocator.h"
 
 #if SATTARI_STEMDECK_HAS_ONNX
@@ -274,39 +276,6 @@ void NeuralStemEngine::cancelPending() noexcept
         impl->cancelPending();
 }
 
-namespace
-{
-juce::AudioBuffer<float> convertStemRate (const juce::AudioBuffer<float>& input,
-                                         double from, double to, int count)
-{
-    struct ReadOnlySource final : juce::AudioSource
-    {
-        explicit ReadOnlySource (const juce::AudioBuffer<float>& audio) : data (audio) {}
-        const juce::AudioBuffer<float>& data;
-        int position = 0;
-        void prepareToPlay (int, double) override { position = 0; }
-        void releaseResources() override {}
-        void getNextAudioBlock (const juce::AudioSourceChannelInfo& info) override
-        {
-            info.clearActiveBufferRegion();
-            const int count = juce::jmax (0, juce::jmin (info.numSamples, data.getNumSamples() - position));
-            for (int channel = 0; channel < info.buffer->getNumChannels(); ++channel)
-                info.buffer->copyFrom (channel, info.startSample, data,
-                                      juce::jmin (channel, data.getNumChannels() - 1), position, count);
-            position += count;
-        }
-    } memory (input);
-    juce::ResamplingAudioSource converter (&memory, false, 2);
-    converter.setResamplingRatio (from / to);
-    converter.prepareToPlay (4096, to);
-    juce::AudioBuffer<float> output (2, count);
-    for (int offset = 0; offset < count; offset += 4096)
-        converter.getNextAudioBlock ({ &output, offset, juce::jmin (4096, count - offset) });
-    converter.releaseResources();
-    return output;
-}
-}
-
 bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double sampleRate,
                                  juce::AudioBuffer<float>& outDrums,
                                  juce::AudioBuffer<float>& outBass,
@@ -325,14 +294,14 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double s
     if (std::abs (sampleRate - 44100.0) > 0.01)
     {
         const auto count = (int) std::ceil (input.getNumSamples() * 44100.0 / sampleRate);
-        const auto normalized = convertStemRate (input, sampleRate, 44100.0, count);
+        const auto normalized = stemdeck::convertStemRate (input, sampleRate, 44100.0, count);
         juce::AudioBuffer<float> d, b, m, v;
         if (! separate (normalized, 44100.0, d, b, m, v, onProgress, message, shouldCancel)) return false;
         if (shouldCancel && shouldCancel()) { message = "Neural separation cancelled"; return false; }
-        outDrums = convertStemRate (d, 44100.0, sampleRate, input.getNumSamples());
-        outBass = convertStemRate (b, 44100.0, sampleRate, input.getNumSamples());
-        outMusic = convertStemRate (m, 44100.0, sampleRate, input.getNumSamples());
-        outVocals = convertStemRate (v, 44100.0, sampleRate, input.getNumSamples());
+        outDrums = stemdeck::convertStemRate (d, 44100.0, sampleRate, input.getNumSamples());
+        outBass = stemdeck::convertStemRate (b, 44100.0, sampleRate, input.getNumSamples());
+        outMusic = stemdeck::convertStemRate (m, 44100.0, sampleRate, input.getNumSamples());
+        outVocals = stemdeck::convertStemRate (v, 44100.0, sampleRate, input.getNumSamples());
         return true;
     }
     impl->beginOperation();
@@ -472,8 +441,7 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
             if (currentPlayhead)
             {
                 const auto wanted = juce::jlimit<int64_t> (0, numSegs - 1, currentPlayhead() / win);
-                const auto next = std::find (order.begin() + (std::ptrdiff_t) k, order.end(), wanted);
-                if (next != order.end()) std::iter_swap (order.begin() + (std::ptrdiff_t) k, next);
+                stemdeck::prioritizeStemSegment (order, k, wanted, numSegs);
             }
             const int64_t segStart = order[k] * win;
             const int64_t n = juce::jmin (win, total - segStart);   // last segment is short

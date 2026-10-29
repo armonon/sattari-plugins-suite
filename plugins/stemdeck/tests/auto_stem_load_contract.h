@@ -113,11 +113,18 @@ static int runAutoStemLoadContract()
             return processor.parameters().getRawParameterValue (
                 juce::String (deck == 0 ? "deckA" : "deckB") + "StemFullGain")->load();
         };
+        check (processor.getDeckStemReadiness (0).state == MainPluginProcessor::StemReadinessState::empty
+                  && processor.getDeckStemSeparationProgress (0) == 0.0f,
+               "empty channel does not advertise completed stems");
         processor.loadDeckFileAsync (0, source);
         processor.loadDeckFileAsync (1, source);
         check (pump ([&] { return processor.deckAt (0).getLoadedAudio() != nullptr; }), "original becomes playable");
         check (std::abs (fullGain (0) - 100.0f) < 0.01f && ! ready (0), "original remains selected during preparation");
         check (pump ([&] { return ready (0) && ready (1); }), "both decks automatically receive all four stems");
+        const auto published = processor.getDeckStemReadiness (0);
+        check (published.state == MainPluginProcessor::StemReadinessState::ready
+                  && published.controlsReady && published.sourcePlayable && published.progress == 1.0f,
+               "readiness follows the actual published stem set");
         std::cout << "  status: " << processor.getDeckStemProviderStatus (0) << " / full gain " << fullGain (0)
                   << " / separator runs: " << dir.getChildFile ("runs.txt").loadFileAsString() << std::endl;
         check (fullGain (0) == 0.0f && fullGain (1) == 0.0f, "complete stems activate automatically");

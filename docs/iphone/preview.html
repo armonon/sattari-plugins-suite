@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StemDeck — iPhone build</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#0d1010;color:#f6f3ed}*{box-sizing:border-box}body{margin:0}main{max-width:1420px;margin:auto;padding:48px 32px}small{color:#95e9cd;letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(36px,6vw,70px);line-height:1.05;letter-spacing:-.045em;margin:14px 0 20px}p{max-width:760px;color:#a3aaa6;line-height:1.65;font-size:17px}nav{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 36px}a{color:#95e9cd;text-decoration:none}nav a{padding:12px 18px;background:#232727;border:1px solid #343a38;border-radius:24px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:34px;margin-bottom:54px}figure{margin:0;max-width:390px}figcaption{padding:0 2px 16px}h2{font-size:21px;margin:0 0 8px}figcaption span{font-size:14px;color:#a3aaa6;line-height:1.5;display:block}img{display:block;width:100%;height:auto;border:1px solid #343a38;border-radius:30px;box-shadow:0 14px 48px #0004}.note{border-top:1px solid #343a38;padding-top:24px}footer{color:#a3aaa6;font-size:14px;line-height:1.7;margin-top:40px}@media(max-width:650px){main{padding:32px 20px}section{grid-template-columns:1fr;justify-items:center}}
+</style>
+<main><small>Native iPhone build · October 29, 2026</small><h1>StemDeck.<br>Your pocket studio.</h1>
+<p>The generated design brought into the native app: graphite surfaces, mint and coral controls, a thumb-friendly library, live mixing, vocal recording and a focused editor.</p>
+<nav><a href="#studio">Studio</a><a href="#bounce">Bounce & projects</a><a href="BUILD_AND_REVIEW.txt">Build & validation notes</a><a href="mobile-interaction-checklist.txt">Interaction checklist</a></nav>
+<section id="studio">
+<figure><figcaption><h2>Record</h2><span>Backing track, live input, monitoring and one-tap capture.</span></figcaption><img src="renders/390x844/record.png" alt="Implemented StemDeck native Record screen"></figure>
+<figure><figcaption><h2>Mix</h2><span>Two decks, stem controls and a reachable crossfader.</span></figcaption><img src="renders/390x844/mix.png" alt="Implemented native Mix screen"></figure>
+<figure><figcaption><h2>Edit</h2><span>Source-preserving trims, splits, fades, levels and WAV export.</span></figcaption><img src="renders/390x844/edit.png" alt="Implemented native audio editor"></figure>
+</section>
+<section id="bounce">
+<figure><figcaption><h2>Bounce</h2><span>Your tracks, stems, takes and sets in one local library.</span></figcaption><img src="renders/390x844/bounce.png" alt="Implemented native Bounce library"></figure>
+<figure><figcaption><h2>Create with a track</h2><span>Audition, record vocals, load either deck or open in Edit.</span></figcaption><img src="renders/390x844/bounce-detail.png" alt="Implemented track detail actions"></figure>
+<figure><figcaption><h2>Stem controls</h2><span>Readiness follows actual audio, with per-stem level and mute.</span></figcaption><img src="renders/390x844/stems.png" alt="Implemented native stem control sheet"></figure>
+</section>
+<p class="note">These are renders of real native components using synthetic test audio. The screenshots reserve the iPhone safe areas; system status indicators are outside the app render. They are visual validation, not a recording-quality or latency benchmark.</p>
+<p>The device and simulator builds include the existing separation model for background preparation. Instant neural separation and physical-iPhone latency remain unqualified. See the build notes for exact validation scope.</p>
+<footer>Source: /Users/lillypad/Projects/StemDeck-iPhone<br>Original workspaces preserved. No release or external publication performed.</footer></main></html>
