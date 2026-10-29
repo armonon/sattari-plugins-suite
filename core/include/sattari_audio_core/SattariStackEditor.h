@@ -1,4 +1,5 @@
 #pragma once
+#include "CreativeCursor.h"
 
 #include <sattari_audio_core/SattariABRow.h>
 #include <sattari_audio_core/SattariBranding.h>
@@ -200,7 +201,9 @@ public:
     void resized() override
     {
         auto area = getLocalBounds().reduced ((int) studio::metric::outerMargin);
-        header.setBounds (area.removeFromTop (studio::metric::headerHeight));
+        auto headerArea = area.removeFromTop (studio::metric::headerHeight);
+        creativeCursor.setToggleBounds(headerArea.removeFromRight(112).reduced(2,18));
+        header.setBounds(headerArea);
 
         auto command = area.removeFromTop (studio::metric::commandHeight);
         factoryPreset.setBounds (command.removeFromLeft (190));
@@ -274,6 +277,7 @@ public:
     }
 
 private:
+    tcc::ui::CreativeCursor creativeCursor {*this};
     using ComboAttachment =
         juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment =
