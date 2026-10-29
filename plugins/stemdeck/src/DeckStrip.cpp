@@ -7,17 +7,17 @@ namespace stemdeck
 // ── Colour + type tokens ──────────────────────────────────────────────────────
 namespace tok
 {
-    static const juce::Colour bgStrip     { 0xff131316 };
-    static const juce::Colour bgControl   { 0xff1C1C20 };
-    static const juce::Colour bgHover     { 0xff242429 };
-    static const juce::Colour bgActLift   { 0xff1F1F22 };
-    static const juce::Colour border      { 0xff2A2A30 };
-    static const juce::Colour fg          { 0xffF2F2F5 };
-    static const juce::Colour warn        { 0xffFF9F43 };
+    static const juce::Colour bgStrip     { tokens::bgPanel };
+    static const juce::Colour bgControl   { tokens::bgControl };
+    static const juce::Colour bgHover     { tokens::bgControlHover };
+    static const juce::Colour bgActLift   { tokens::bgPanel2 };
+    static const juce::Colour border      { tokens::borderSubtle };
+    static const juce::Colour fg          { tokens::fgPrimary };
+    static const juce::Colour warn        { tokens::warn };
 
     static juce::Colour primary  (float a = 1.00f) { return fg.withAlpha (a); }
-    static juce::Colour secondary()                { return fg.withAlpha (0.75f); }
-    static juce::Colour tertiary ()                { return fg.withAlpha (0.55f); }
+    static juce::Colour secondary()                { return tokens::c (tokens::fgSecondary); }
+    static juce::Colour tertiary ()                { return tokens::c (tokens::fgTertiary); }
     static juce::Colour disabled ()                { return fg.withAlpha (0.30f); }
 }
 
@@ -27,10 +27,10 @@ namespace
 {
     struct StemDef { const char* label; juce::uint32 colour; int lane; };
     const std::array<StemDef, 4> kStems { {
-        { "VOX", 0xFFD44FC8, 3 },   // vocals
-        { "DRM", 0xFFE05A2B, 0 },   // drums
-        { "BAS", 0xFF4A90E2, 1 },   // bass
-        { "OTH", 0xFF5BBF7A, 2 },   // music / other
+        { "VOX", tokens::stemVox, 3 },
+        { "DRM", tokens::stemDrm, 0 },
+        { "BAS", tokens::stemBas, 1 },
+        { "OTH", tokens::stemOth, 2 },
     } };
 
     const char* quantLabel (int q)

@@ -49,6 +49,20 @@ fail() {
 [[ -d "$app" ]] || fail "missing app bundle at $app"
 [[ -x "$binary" ]] || fail "missing executable at $binary"
 [[ -f "$plist" ]] || fail "missing Info.plist at $plist"
+helper="$app/Contents/MacOS/StemDeckPluginSandbox"
+[[ -x "$helper" ]] || fail "missing executable plugin sandbox helper"
+helper_info="$(file "$helper")"
+grep -q 'Mach-O' <<<"$helper_info" || fail "plugin helper is not a Mach-O executable"
+codesign --verify --strict --verbose=2 "$helper"
+for arch in $(lipo -archs "$binary"); do
+  lipo "$helper" -verify_arch "$arch" || fail "plugin helper lacks app architecture $arch"
+done
+
+if [[ "${STEMDECK_EXPECT_MODELS:-OFF}" == ON ]]; then
+  for model in neural-model.onnx beat-model.onnx keynet.onnx; do
+    [[ -s "$app/Contents/Resources/$model" ]] || fail "missing required bundled model $model"
+  done
+fi
 
 codesign --verify --deep --strict --verbose=2 "$app"
 

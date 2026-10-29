@@ -4,7 +4,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-build_dir="${STEMDECK_GATE_BUILD_DIR:-$repo_root/build/stemdeck-release-gate}"
+build_dir="${STEMDECK_GATE_BUILD_DIR:-$repo_root/build/stemdeck-release-gate-$(date +%Y%m%d-%H%M%S)}"
 jobs="${JOBS:-3}"
 fresh="${STEMDECK_GATE_FRESH:-1}"
 
@@ -13,7 +13,9 @@ for tool in cmake ninja codesign; do
 done
 
 if [[ "$fresh" == 1 && -d "$build_dir" ]]; then
-  rm -rf "$build_dir"
+  echo "Fresh validation requires a new build directory: $build_dir already exists." >&2
+  echo "Choose an unused STEMDECK_GATE_BUILD_DIR, or set STEMDECK_GATE_FRESH=0 to reuse it." >&2
+  exit 2
 fi
 
 cmake_args=(
@@ -24,6 +26,7 @@ cmake_args=(
   -DBUILD_TESTING=ON
   -DSATTARI_USE_ONNX=ON
   -DSTEMDECK_PRODUCT_LTO=OFF
+  -DSATTARI_COPY_PLUGIN_AFTER_BUILD=OFF
 )
 if command -v ccache >/dev/null 2>&1; then
   cmake_args+=(
@@ -37,6 +40,9 @@ cmake "${cmake_args[@]}"
 cmake --build "$build_dir" --target StemDeckContractSuite \
   SattariStemDeck_Standalone SattariStemDeck_AU SattariStemDeck_VST3 -j "$jobs"
 ctest --test-dir "$build_dir" --output-on-failure -L contract -j "$jobs"
+# Match the native device's real-time scheduling class. The ordinary-thread mode
+# remains available as a scheduler-contention diagnostic; no timing gate is relaxed.
+"$build_dir/StemDeckRtSafety" --soak-seconds "${STEMDECK_SOAK_SECONDS:-120}" --audio-priority
 
 release="$build_dir/SattariStemDeck_artefacts/Release"
 stage="$build_dir/validated-stage"
@@ -60,6 +66,18 @@ if [[ -x /Applications/pluginval.app/Contents/MacOS/pluginval ]]; then
 fi
 
 if [[ "$(uname -s)" == Darwin ]]; then
+  # auval resolves by component ID, not by bundle path. Never certify a stale
+  # installed component as the just-built AU, or silently replace a user's AU.
+  installed_au="${STEMDECK_GATE_INSTALLED_AU:-$HOME/Library/Audio/Plug-Ins/Components/Sattari StemDeck.component}"
+  if [[ -d "/Library/Audio/Plug-Ins/Components/Sattari StemDeck.component" ]]; then
+    echo "AU validation ambiguous: a system-wide StemDeck AU is also installed." >&2
+    exit 2
+  fi
+  if ! cmp -s "$stage/Sattari StemDeck.component/Contents/MacOS/Sattari StemDeck" \
+               "$installed_au/Contents/MacOS/Sattari StemDeck"; then
+    echo "AU NOT VERIFIED: install the exact staged AU in an isolated test account, then rerun with STEMDECK_GATE_FRESH=0." >&2
+    exit 2
+  fi
   au_log="$build_dir/auval.log"
   /usr/bin/auval -v aumu Sd01 Satr >"$au_log" 2>&1
   grep -E 'Time to open AudioUnit|Global Scope Parameters|AU VALIDATION SUCCEEDED' "$au_log"

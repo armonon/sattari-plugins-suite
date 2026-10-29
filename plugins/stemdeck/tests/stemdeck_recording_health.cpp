@@ -6,6 +6,17 @@
 #include <cstdlib>
 #include <iostream>
 
+// Deterministically stall only this recorder's disk consumer. Never stall the
+// audio callback or rely on machine load to exercise an overflow.
+struct MasterRecorderTestAccess
+{
+    static bool pauseWriter (MasterRecorder& recorder) { return recorder.stopThread (2000); }
+    static bool resumeWriter (MasterRecorder& recorder)
+    { return recorder.startThread (juce::Thread::Priority::high); }
+    static int queued (const MasterRecorder& recorder) { return recorder.pendingFifo.getNumReady(); }
+    static int capacity() { return MasterRecorder::maxQueuedBlocks - 1; }
+};
+
 namespace
 {
 int failures = 0;
@@ -63,6 +74,51 @@ int main (int argc, char** argv)
                    .getNonexistentChildFile ("stemdeck-recording-health", {}, false);
     check (dir.createDirectory(), "temporary take directory created");
     const auto master = dir.getChildFile ("take.wav");
+
+    {
+        MasterRecorder overflow;
+        overflow.prepare (sr, 2, block);
+        const auto file = dir.getChildFile ("overflow-alignment.wav");
+        check (overflow.beginRecording (file), "overflow alignment fixture starts");
+        check (MasterRecorderTestAccess::pauseWriter (overflow), "test pauses disk consumer");
+        juce::AudioBuffer<float> signal (2, block);
+        for (int ch = 0; ch < 2; ++ch)
+            juce::FloatVectorOperations::fill (signal.getWritePointer (ch), 0.25f, block);
+        const int beforeMarker = MasterRecorderTestAccess::capacity() + 4;
+        for (int i = 0; i < beforeMarker; ++i) overflow.captureBlock (signal);
+        check (overflow.getDroppedBlockCount() == 4, "queue overflow remains an explicit fault");
+        check (MasterRecorderTestAccess::resumeWriter (overflow), "disk consumer resumes");
+        for (int i = 0; i < 200 && MasterRecorderTestAccess::queued (overflow) > 0; ++i)
+            juce::Thread::sleep (5);
+        signal.applyGain (2.0f);
+        overflow.captureBlock (signal);
+        overflow.stopRecording();
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        check (reader != nullptr && reader->lengthInSamples == (beforeMarker + 1) * block,
+               "queue drops preserve exact recorded timeline length");
+        juce::AudioBuffer<float> restored (2, (beforeMarker + 1) * block);
+        restored.clear();
+        const bool read = reader != nullptr && reader->read (&restored, 0, restored.getNumSamples(), 0, true, true);
+        check (read && restored.getMagnitude (MasterRecorderTestAccess::capacity() * block, 4 * block) == 0.0f
+                   && std::abs (restored.getSample (0, beforeMarker * block) - 0.5f) < 0.0001f,
+               "missing blocks become silence and subsequent audio retains its sample position");
+
+        const auto tail = dir.getChildFile ("dropped-tail.wav");
+        check (overflow.beginRecording (tail), "trailing-drop fixture starts");
+        juce::AudioBuffer<float> oversized (2, block + 1);
+        oversized.clear();
+        overflow.captureBlock (oversized);
+        overflow.stopRecording();
+        reader.reset (formats.createReaderFor (tail));
+        check (overflow.getDroppedBlockCount() == 1 && reader != nullptr
+                   && reader->lengthInSamples == block + 1,
+               "an oversized final callback remains reported and preserves take duration");
+        const auto preservedSize = tail.getSize();
+        check (! overflow.beginRecording (tail) && tail.getSize() == preservedSize,
+               "reusing a take path never appends an unreadable second WAV or destroys the original");
+    }
 
     const auto crashedTake = dir.getChildFile ("force-quit.wav");
     juce::ChildProcess crashedRecorder;
@@ -248,7 +304,7 @@ int main (int argc, char** argv)
             finiteAfterReconnect = finiteAfterReconnect
                                   && std::isfinite (recoveredAudio.getSample (ch, sample));
     check (finiteAfterReconnect,
-           "audio interface disconnect/reconnect resumes with finite output");
+           "simulated host stop/re-prepare resumes with finite output");
 
     if (auto* masterParam = processor.parameters().getParameter ("master"))
     {
@@ -333,6 +389,28 @@ int main (int argc, char** argv)
            && recoveredEvents.size() == checkpointEvents.size(),
            "crash-recovery checkpoint parses with every captured action");
     check (processor.getDroppedCaptureEventCount() == 0, "no capture events dropped");
+
+    const auto reconfiguredTake = dir.getChildFile ("device-change.wav");
+    processor.prepareToPlay (sr, block);
+    check (processor.beginMasterRecording (reconfiguredTake), "device-change take starts");
+    for (int i = 0; i < 8; ++i)
+    {
+        audio.clear();
+        processor.processBlock (audio, midi);
+    }
+    processor.prepareToPlay (44100.0, 256); // simulated host lifecycle, no hardware opened
+    auto oldRateReader = std::unique_ptr<juce::AudioFormatReader> (
+        crashFormats.createReaderFor (reconfiguredTake));
+    stemdeck::events::Header oldClock;
+    std::vector<stemdeck::events::Event> oldEvents;
+    check (! processor.isMasterRecording() && oldRateReader != nullptr
+               && std::abs (oldRateReader->sampleRate - sr) < 0.001
+               && oldRateReader->lengthInSamples == 8 * block,
+           "device reconfiguration finalises the old take before replacing recorder buffers");
+    check (stemdeck::events::Reader::read (processor.getLastIntentStreamFile(), oldClock, oldEvents)
+               == stemdeck::events::LoadResult::ok
+               && std::abs (oldClock.sampleRate - sr) < 0.001 && oldClock.blockSize == block,
+           "device-change recovery retains the original performance-event clock");
 
     dir.deleteRecursively();
     if (failures == 0)

@@ -118,7 +118,7 @@ inline void drawPanel (juce::Graphics& g, juce::Rectangle<int> bounds, juce::Col
     }
     else
     {
-        g.setColour (juce::Colour (sdp::borderSubtle));
+        g.setColour (juce::Colour (sdp::borderFaint));
         g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
     }
 }

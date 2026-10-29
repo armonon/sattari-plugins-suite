@@ -125,11 +125,14 @@ void RetrospectiveRecorder::captureBlock (
         pushQueue (freeFifo, freeQueue, block);
         return;
     }
-    notify();
+    // No event notification here: JUCE's signal operation takes a mutex.
+    // The history worker polls; stop/prepare may still notify off the callback.
 }
 
 void RetrospectiveRecorder::run()
 {
+    const int pollMs = juce::jlimit (1, 20, (int) (
+        preparedBlockSize * (double) queueBlocks * 250.0 / currentSampleRate));
     while (! threadShouldExit())
     {
         if (auto* block = popQueue (pendingFifo, pendingQueue))
@@ -157,7 +160,7 @@ void RetrospectiveRecorder::run()
             pushQueue (freeFifo, freeQueue, block);
             continue;
         }
-        wait (20);
+        wait (pollMs);
     }
 }
 

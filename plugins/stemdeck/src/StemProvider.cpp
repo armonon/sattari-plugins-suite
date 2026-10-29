@@ -1,4 +1,5 @@
 #include "StemProvider.h"
+#include <limits>
 
 namespace
 {
@@ -16,10 +17,11 @@ juce::var objectWith (std::initializer_list<std::pair<juce::Identifier, juce::va
 class StemProvider::StemJob final : public juce::ThreadPoolJob
 {
 public:
-    StemJob (StemProvider& owner, juce::File source, Callback cb,
-             juce::int64 playhead = 0, ProgressiveStemCallback progressive = {})
+    StemJob (StemProvider& owner, juce::File source,
+             juce::int64 playhead = 0, ProgressiveStemCallback progressive = {},
+             std::function<int64_t()> position = {})
         : ThreadPoolJob ("StemDeck offline stem cache"), provider (owner), sourceFile (std::move (source)),
-          callback (std::move (cb)), playheadSample (playhead), onProgressiveStem (std::move (progressive)) {}
+          playheadSample (playhead), onProgressiveStem (std::move (progressive)), currentPlayhead (std::move (position)) {}
 
     JobStatus runJob() override
     {
@@ -32,7 +34,7 @@ public:
             return jobHasFinished;
 
         auto result = provider.inspectCache (sourceFile);
-        provider.updateStatus (sourceFile, StemProvider::statusFromResult (result, false, true, provider.getSeparatorCommand().trim().isNotEmpty(), u8 ("Preparing premium offline stem cache\xe2\x80\xa6")));
+        provider.updateStatus (sourceFile, StemProvider::statusFromResult (result, false, true, provider.backendConfigured(), "Preparing AI stems in background; original mix remains playable."));
         if (! result.allCoreStemsReady)
         {
             juce::String message;
@@ -45,7 +47,7 @@ public:
                 done = onProgressiveStem
                      ? provider.runNeuralSeparationStreaming (sourceFile, result.cacheDirectory, playheadSample,
                                                               onProgressiveStem, message,
-                                                              [this] { return shouldExit(); })
+                                                              [this] { return shouldExit(); }, currentPlayhead)
                      : provider.runNeuralSeparation (sourceFile, result.cacheDirectory, message,
                                                      [this] { return shouldExit(); });
             if (! done && ! shouldExit())
@@ -70,23 +72,17 @@ public:
             if (message.isNotEmpty())
                 result.message = message + u8 (" \xe2\x80\xa2 ") + result.message;
         }
-        provider.updateStatus (sourceFile, StemProvider::statusFromResult (result, false, false, provider.getSeparatorCommand().trim().isNotEmpty()));
         provider.writeManifest (result);
-
-        juce::MessageManager::callAsync ([result, cb = callback]() mutable
-        {
-            if (cb)
-                cb (std::move (result));
-        });
+        provider.completeRequest (std::move (result));
         return jobHasFinished;
     }
 
 private:
     StemProvider& provider;
     juce::File sourceFile;
-    Callback callback;
     juce::int64 playheadSample = 0;
     ProgressiveStemCallback onProgressiveStem;
+    std::function<int64_t()> currentPlayhead;
 };
 
 StemProvider::StemProvider()
@@ -163,8 +159,7 @@ StemProvider::StemProvider()
         }
     }
 
-    // Resolve the model now, but load it only when the user explicitly requests a
-    // split. Model construction is both slow and memory-heavy.
+    // Resolve now; model construction stays on the serial separation worker.
     if (NeuralStemEngine::isCompiledIn())
         neuralModelFile = NeuralStemEngine::defaultModelFile();
 }
@@ -217,6 +212,8 @@ void StemProvider::cancelPending()
     // token and finish in the background; shutdown() still performs the full join.
     pool.removeAllJobs (true, 0);
     const juce::ScopedLock lock (statusLock);
+    completionWaiters.clear();
+    progressiveWaiters.clear();
     for (auto& [hash, status] : statusByHash)
     {
         juce::ignoreUnused (hash);
@@ -240,9 +237,20 @@ bool StemProvider::runNeuralSeparation (const juce::File& sourceFile, const juce
     std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (sourceFile));
     if (reader == nullptr) { message = "could not read source for neural separation"; return false; }
 
-    const int len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 600.0));
+    if (reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0
+        || reader->lengthInSamples > (juce::int64) (reader->sampleRate * 600.0)
+        || reader->lengthInSamples > std::numeric_limits<int>::max())
+    {
+        message = "On-device separation supports songs up to 10 minutes; original mix retained (no truncation).";
+        return false;
+    }
+    const int len = (int) reader->lengthInSamples;
     juce::AudioBuffer<float> input (2, juce::jmax (1, len));
-    reader->read (&input, 0, len, 0, true, true);
+    if (! reader->read (&input, 0, len, 0, true, true))
+    {
+        message = "Could not decode the complete song; original mix retained.";
+        return false;
+    }
     const double sr = reader->sampleRate;
 
     juce::AudioBuffer<float> d, b, m, v;
@@ -275,7 +283,8 @@ bool StemProvider::runNeuralSeparation (const juce::File& sourceFile, const juce
 bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, const juce::File& cacheDirectory,
                                                  juce::int64 playheadSample,
                                                  const ProgressiveStemCallback& onProgressiveStem, juce::String& message,
-                                                 const std::function<bool()>& shouldCancel)
+                                                 const std::function<bool()>& shouldCancel,
+                                                 std::function<int64_t()> currentPlayhead)
 {
     if (! neuralEngine.isAvailable()) { message = "neural model not loaded"; return false; }
 
@@ -284,17 +293,32 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
     std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (sourceFile));
     if (reader == nullptr) { message = "could not read source for neural separation"; return false; }
 
-    const int len = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 600.0));
+    if (reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0
+        || reader->lengthInSamples > (juce::int64) (reader->sampleRate * 600.0)
+        || reader->lengthInSamples > std::numeric_limits<int>::max())
+    {
+        message = "On-device separation supports songs up to 10 minutes; original mix retained (no truncation).";
+        return false;
+    }
+    const int len = (int) reader->lengthInSamples;
     juce::AudioBuffer<float> input (2, juce::jmax (1, len));
-    reader->read (&input, 0, len, 0, true, true);
+    if (! reader->read (&input, 0, len, 0, true, true))
+    {
+        message = "Could not decode the complete song; original mix retained.";
+        return false;
+    }
     const double sr = reader->sampleRate;
 
     // Full-length accumulators, silent until each playhead-first segment fills its
     // region. Neural output order drums/bass/music/vocals -> DeckPlayer stem lanes.
+    if (std::abs (sr - 44100.0) > 0.01)
+        return runNeuralSeparation (sourceFile, cacheDirectory, message, shouldCancel);
     const int laneOf[4] = { DeckPlayer::drumsStem, DeckPlayer::bassStem,
                             DeckPlayer::musicStem, DeckPlayer::vocalsStem };
     std::array<juce::AudioBuffer<float>, 4> acc;
     for (auto& a : acc) { a.setSize (2, juce::jmax (1, len)); a.clear(); }
+    auto prepared = std::make_shared<ProgressiveStemBuffer>();
+    prepared->sampleRate = sr;
 
     auto onSegment = [&] (juce::int64 startSample,
                           const juce::AudioBuffer<float>& d,
@@ -304,6 +328,15 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
     {
         const juce::AudioBuffer<float>* segs[4] = { &d, &b, &m, &v };
         const int start = (int) juce::jlimit<juce::int64> (0, len, startSample);
+        auto window = std::make_shared<ProgressiveStemBuffer::Window>();
+        window->start = start;
+        window->publishedMs = juce::Time::getMillisecondCounterHiRes();
+        for (int s = 0; s < 4; ++s) window->stems[(size_t) s] = *segs[s];
+        auto next = std::make_shared<ProgressiveStemBuffer> (*prepared);
+        next->windows.push_back (std::move (window));
+        if (next->windows.size() > ProgressiveStemBuffer::maxWindows)
+            next->windows.erase (next->windows.begin());
+        prepared = std::move (next);
         for (int s = 0; s < 4; ++s)
         {
             const int segLen = juce::jmin (segs[s]->getNumSamples(), len - start);
@@ -315,12 +348,17 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
 
             if (onProgressiveStem)
             {
-                // Immutable snapshot of what's separated so far for this lane; the deck
-                // swaps it in lock-free (atomic shared_ptr) and drops the previous one.
+                // Four lanes share one bounded set of immutable windows. Never
+                // duplicate full-song accumulators on each inference callback.
                 auto snap = std::make_shared<DeckPlayer::LoadedAudio>();
-                snap->audio = acc[(size_t) s];
+                snap->audio.setSize (2, 1);
+                snap->audio.clear();
+                snap->logicalLengthSamples = len;
+                snap->progressive = prepared;
+                snap->progressiveStem = s;
                 snap->sourceSampleRate = sr;
-                snap->path = sourceFile.getFullPathName();
+                // A live window is not a saved stem file. Do not advertise the
+                // original song as a vocal/drum path to thumbnails or exporters.
                 snap->displayName = DeckPlayer::stemLaneLabel (laneOf[s]);
                 onProgressiveStem (laneOf[s], std::move (snap));
             }
@@ -328,8 +366,13 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
     };
 
     juce::String sepMsg;
-    if (! neuralEngine.separateStreaming (input, sr, playheadSample, onSegment, nullptr, sepMsg,
-                                          shouldCancel))
+    auto progress = [this, sourceFile] (float value)
+    {
+        const juce::ScopedLock lock (statusLock);
+        statusByHash[hashForFile (sourceFile)].progress = value;
+    };
+    if (! neuralEngine.separateStreaming (input, sr, playheadSample, onSegment, progress, sepMsg,
+                                          shouldCancel, std::move (currentPlayhead)))
     {
         message = sepMsg.isNotEmpty() ? sepMsg : juce::String ("neural streaming separation failed");
         return false;
@@ -406,56 +449,85 @@ bool StemProvider::isCoreStemLane (int lane) noexcept
 
 void StemProvider::requestStemsAsync (const juce::File& sourceFile, Callback callback)
 {
-    if (! sourceFile.existsAsFile())
-        return;
-
-    // Dedupe: if a job for this exact source is already queued or running, drop the
-    // duplicate. Two jobs share the same cache + "-separating" temp dir and would
-    // race on deleteRecursively/moveFileTo. A completed job clears both flags, so
-    // re-requests after completion still work.
-    {
-        const juce::ScopedLock lock (statusLock);
-        auto it = statusByHash.find (hashForFile (sourceFile));
-        if (it != statusByHash.end() && (it->second.jobQueued || it->second.jobRunning))
-            return;
-    }
-
-    const auto result = inspectCache (sourceFile);
-    updateStatus (sourceFile, statusFromResult (result, true, false, getSeparatorCommand().trim().isNotEmpty(),
-                                                result.allCoreStemsReady ? "Premium stems already cached." : "Queued premium AI stem split."));
-    {
-        const juce::ScopedLock lock (lifecycleLock);
-        if (shuttingDown)
-            return;
-        pool.addJob (new StemJob (*this, sourceFile, std::move (callback)), true);
-    }
+    requestStemsStreamingAsync (sourceFile, 0, {}, std::move (callback));
 }
 
 void StemProvider::requestStemsStreamingAsync (const juce::File& sourceFile,
                                                juce::int64 playheadSample,
                                                ProgressiveStemCallback onProgressiveStem,
-                                               Callback onComplete)
+                                               Callback onComplete,
+                                               std::function<int64_t()> currentPlayhead)
 {
     if (! sourceFile.existsAsFile())
         return;
 
+    const juce::ScopedLock lifecycle (lifecycleLock);
+    if (shuttingDown) return;
+    const auto key = hashForFile (sourceFile);
+    const juce::ScopedLock lock (statusLock);
+    auto& waiters = completionWaiters[key];
+    if (onComplete) waiters.push_back (std::move (onComplete));
+    const bool progressive = (bool) onProgressiveStem;
+    if (onProgressiveStem) progressiveWaiters[key].push_back (std::move (onProgressiveStem));
+    const auto it = statusByHash.find (key);
+    if (it != statusByHash.end() && (it->second.jobQueued || it->second.jobRunning))
+        return; // Share one inference job, but notify EVERY waiting deck.
+    const auto result = inspectCache (sourceFile);
+    statusByHash[key] = statusFromResult (result, true, false, backendConfigured(),
+        "Automatic stem preparation queued; original mix remains playable.");
+    ProgressiveStemCallback publish;
+    if (progressive)
+        publish = [this, sourceFile] (int lane, std::shared_ptr<const DeckPlayer::LoadedAudio> audio)
+        { publishProgressive (sourceFile, lane, std::move (audio)); };
+    pool.addJob (new StemJob (*this, sourceFile, playheadSample, std::move (publish), std::move (currentPlayhead)), true);
+}
+
+void StemProvider::publishProgressive (const juce::File& file, int lane,
+                                      std::shared_ptr<const DeckPlayer::LoadedAudio> audio)
+{
+    std::vector<ProgressiveStemCallback> callbacks;
     {
         const juce::ScopedLock lock (statusLock);
-        auto it = statusByHash.find (hashForFile (sourceFile));
-        if (it != statusByHash.end() && (it->second.jobQueued || it->second.jobRunning))
-            return;
+        const auto it = progressiveWaiters.find (hashForFile (file));
+        if (it != progressiveWaiters.end()) callbacks = it->second;
     }
+    for (auto& callback : callbacks) callback (lane, audio);
+}
 
-    const auto result = inspectCache (sourceFile);
-    updateStatus (sourceFile, statusFromResult (result, true, false, getSeparatorCommand().trim().isNotEmpty(),
-                                                result.allCoreStemsReady ? juce::String ("Premium stems already cached.") : u8 ("Splitting AI stems from the playhead\xe2\x80\xa6")));
+bool StemProvider::backendConfigured() const
+{
+    return neuralModelFile.existsAsFile() || getSeparatorCommand().trim().isNotEmpty();
+}
+
+void StemProvider::reportLoadFailure (const juce::File& sourceFile)
+{
+    const juce::ScopedLock lock (statusLock);
+    auto& status = statusByHash[hashForFile (sourceFile)];
+    status.allCoreStemsReady = false;
+    status.readyCoreStems = 0;
+    status.headline = "Stem cache invalid; original mix kept";
+    status.detail = "A stem could not be decoded or did not match the song duration.";
+}
+
+void StemProvider::completeRequest (Result result)
+{
+    std::vector<Callback> callbacks;
     {
-        const juce::ScopedLock lock (lifecycleLock);
-        if (shuttingDown)
-            return;
-        pool.addJob (new StemJob (*this, sourceFile, std::move (onComplete),
-                                  playheadSample, std::move (onProgressiveStem)), true);
+        const juce::ScopedLock lock (statusLock);
+        const auto key = hashForFile (result.sourceFile);
+        progressiveWaiters.erase (key);
+        statusByHash[key] = statusFromResult (result, false, false, backendConfigured());
+        const auto it = completionWaiters.find (key);
+        if (it != completionWaiters.end())
+        {
+            callbacks = std::move (it->second);
+            completionWaiters.erase (it);
+        }
     }
+    juce::MessageManager::callAsync ([completedResult = std::move (result), waiters = std::move (callbacks)]() mutable
+    {
+        for (auto& cb : waiters) if (cb) cb (completedResult);
+    });
 }
 
 StemProvider::Result StemProvider::inspectCache (const juce::File& sourceFile) const

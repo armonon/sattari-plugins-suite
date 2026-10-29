@@ -38,6 +38,7 @@ mkdir -p "$output_dir"
 # 10.13. No shippable onnxruntime targets anything older — arm64 macOS itself
 # starts at 11.0. Ship without neural features by setting SATTARI_USE_ONNX=OFF.
 use_onnx="${SATTARI_USE_ONNX:-ON}"
+bundle_models="${STEMDECK_BUNDLE_MODELS:-$use_onnx}"
 if [[ "$use_onnx" == "ON" ]]; then
   if [[ -z "$(echo "$repo_root"/third_party/onnxruntime-osx-universal2-*/lib/libonnxruntime.dylib 2>/dev/null | grep -v '\*')" ]]; then
     echo "SATTARI_USE_ONNX=ON but no vendored ONNX Runtime found." >&2
@@ -48,10 +49,22 @@ if [[ "$use_onnx" == "ON" ]]; then
   echo "      Runtime's macOS floor. Set SATTARI_USE_ONNX=OFF to ship without them."
 fi
 
+if [[ "$bundle_models" == ON ]]; then
+  for model in neural-model.onnx beat-model.onnx keynet.onnx; do
+    [[ -s "$repo_root/models/$model" ]] || {
+      echo "Release blocked: missing models/$model. Provision approved model weights before building a neural release." >&2
+      echo "An intentionally model-free edition requires explicit STEMDECK_BUNDLE_MODELS=OFF and accurate feature labeling." >&2
+      exit 2
+    }
+  done
+fi
+
 cmake_args=(
   -S plugins/stemdeck -B "$build_dir" -G Ninja
   -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+  -DSATTARI_COPY_PLUGIN_AFTER_BUILD=OFF
   "-DSATTARI_USE_ONNX=${use_onnx}"
+  "-DSTEMDECK_BUNDLE_MODELS=${bundle_models}"
 )
 if command -v ccache >/dev/null 2>&1; then
   cmake_args+=(
@@ -64,6 +77,9 @@ cmake --build "$build_dir" --target \
   SattariStemDeck_Standalone SattariStemDeck_VST3 StemDeckContractSuite \
   -j "${JOBS:-4}"
 ctest --test-dir "$build_dir" --output-on-failure -L contract
+# Refuse to certify callback timing on an ordinary-priority command-line thread.
+# Failure to acquire audio priority fails the harness; there is no silent fallback.
+"$build_dir/StemDeckRtSafety" --soak-seconds "${STEMDECK_SOAK_SECONDS:-120}" --audio-priority
 
 release_dir="$build_dir/SattariStemDeck_artefacts/Release"
 app="$release_dir/Standalone/Sattari StemDeck.app"
@@ -75,6 +91,13 @@ vst3="$release_dir/VST3/Sattari StemDeck.vst3"
 
 sign_bundle() {
   local bundle="$1"
+  # Sign the out-of-process host before sealing its enclosing bundle. Signing
+  # only dylibs leaves this executable ad-hoc signed and fails notarization.
+  local helper="$bundle/Contents/MacOS/StemDeckPluginSandbox"
+  if [[ -f "$helper" ]]; then
+    codesign --force --options runtime --timestamp \
+      --entitlements "$entitlements" --sign "$SATTARI_DEV_APP_ID" "$helper"
+  fi
   while IFS= read -r nested; do
     codesign --force --options runtime --timestamp \
       --entitlements "$entitlements" --sign "$SATTARI_DEV_APP_ID" "$nested"
@@ -106,6 +129,21 @@ sign_bundle() {
 "$repo_root/scripts/selfcontain_onnx.sh" "$app"
 "$repo_root/scripts/selfcontain_onnx.sh" "$vst3"
 
+# Ship the project's declared license and upstream notices with both artifacts.
+for bundle in "$app" "$vst3"; do
+  notices="$bundle/Contents/Resources/Licenses"
+  mkdir -p "$notices"
+  cp "$repo_root/LICENSE" "$notices/StemDeck-LICENSE"
+  cp "$repo_root/LICENSING.md" "$notices/StemDeck-LICENSING.md"
+  cp "$repo_root/third_party/JUCE/LICENSE.md" "$notices/JUCE-LICENSE.md"
+  cp "$repo_root/third_party/rubberband/COPYING" "$notices/RubberBand-COPYING"
+  if [[ "$use_onnx" == ON ]]; then
+    for notice in LICENSE ThirdPartyNotices.txt; do
+      cp "$repo_root/third_party/onnxruntime-osx-universal2-1.22.0/$notice" "$notices/ONNX-$notice"
+    done
+  fi
+done
+
 sign_bundle "$app"
 sign_bundle "$vst3"
 
@@ -114,6 +152,7 @@ sign_bundle "$vst3"
 # Contents/Frameworks, and the @executable_path/../Frameworks rpath in place. The alpha
 # packager has always done this; the release path never did.
 EXPECTED_STEMDECK_APP_VERSION="$version" \
+  STEMDECK_EXPECT_MODELS="$bundle_models" \
   "$repo_root/scripts/validate_stemdeck_app_bundle.sh" "$app"
 
 stage="$(mktemp -d "${TMPDIR:-/tmp}/stemdeck-release.XXXXXX")"

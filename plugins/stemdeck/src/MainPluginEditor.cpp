@@ -217,7 +217,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     title.setText ("StemDeck", juce::dontSendNotification);
     title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
     title.setColour (juce::Label::textColourId, stemdeck::tokens::c (stemdeck::tokens::fgPrimary));
-    title.setJustificationType (juce::Justification::centred);
+    title.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (title);
 
     subtitle.setText (u8 ("FOUR DECKS  \xe2\x80\xa2  STEM MIXER  \xe2\x80\xa2  ARRANGEMENT"), juce::dontSendNotification);
@@ -383,6 +383,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         addAndMakeVisible (*deckWaves[(size_t) i]);
 
         deckWaveRegions[(size_t) i] = std::make_unique<stemdeck::WaveformRegion>();
+        deckWaveRegions[(size_t) i]->setComponentID (deckPrefix (i) + "-waveform");
         deckWaveRegions[(size_t) i]->onFilesDropped = [this, i] (const juce::StringArray& files)
         {
             if (! files.isEmpty()) { setFocusedDeck (i); requestDeckLoad (i, juce::File (files[0])); }
@@ -718,10 +719,18 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     setupButton (tapTempoButton);
     tapTempoButton.onClick = [this] { processorRef.tapTempo(); };
     addAndMakeVisible (tapTempoButton);
+    setupButton (masterTapButton);
+    masterTapButton.onClick = [this] { processorRef.tapTempo(); };
+    addAndMakeVisible (masterTapButton);
+    setupButton (masterKeyLockButton);
+    masterKeyLockButton.onClick = [this] { keyLockAllButton.triggerClick(); };
+    masterKeyLockButton.setTooltip ("Toggle key lock for every deck");
+    addAndMakeVisible (masterKeyLockButton);
 
     // Universal transport: one button to play / stop every deck at once. Self-paints
     // via ToolButton (pill + vector icon); `isActive` drives the STOP/playing state.
     masterPlayButton.setTooltip ("Play or stop every deck at once");
+    masterPlayButton.setComponentID ("global-play");
     masterPlayButton.isActive = [this]
     {
         for (int i = 0; i < MainPluginProcessor::numDecks; ++i)
@@ -742,6 +751,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     // Prominent top-bar REC: arm/stop capturing the performance. Turns solid red
     // while recording via `isActive`.
     topRecordButton.setTooltip ("Record your performance into the arrangement");
+    topRecordButton.setComponentID ("global-record");
     topRecordButton.isActive = [this] { return processorRef.isMasterRecording(); };
     topRecordButton.onClick = [this]
     {
@@ -879,9 +889,15 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
 
     static const char* const masterStemNames[4] = { "DRM", "BAS", "OTH", "VOX" };
     static const char* const masterStemIds[4] = { "Drums", "Bass", "Music", "Vocals" };
+    static constexpr juce::uint32 masterStemColours[] {
+        stemdeck::tokens::stemDrm, stemdeck::tokens::stemBas,
+        stemdeck::tokens::stemOth, stemdeck::tokens::stemVox
+    };
     for (int stem = 0; stem < 4; ++stem)
     {
         auto& gain = masterStemGains[(size_t) stem];
+        gain.setStemColour (stemdeck::tokens::c (masterStemColours[stem]));
+        gain.setComponentID ("master-stem-gain-" + juce::String (stem));
         gain.setRange (0.0, 300.0, 1.0);
         gain.setSkewFactorFromMidPoint (100.0);
         gain.setDoubleClickReturnValue (true, 100.0);
@@ -890,13 +906,20 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
 
         auto& mute = masterStemMutes[(size_t) stem];
         auto& solo = masterStemSolos[(size_t) stem];
+        mute.setComponentID ("master-stem-mute-" + juce::String (stem));
+        solo.setComponentID ("master-stem-solo-" + juce::String (stem));
         mute.setButtonText ("M"); solo.setButtonText ("S");
+        mute.setTooltip (juce::String (masterStemNames[stem]) + ": mute this stem across decks");
+        solo.setTooltip (juce::String (masterStemNames[stem]) + ": solo this stem across decks");
         for (auto* button : { &mute, &solo })
         {
             setupButton (*button);
             button->setClickingTogglesState (true);
             addAndMakeVisible (*button);
         }
+        // Neutral at rest: colour means muted/soloed, not merely available.
+        mute.setColour (juce::TextButton::buttonOnColourId, stemdeck::tokens::c (stemdeck::tokens::meterHot));
+        solo.setColour (juce::TextButton::buttonOnColourId, stemdeck::tokens::c (stemdeck::tokens::warn));
         const auto prefix = "masterStem" + juce::String (masterStemIds[stem]);
         masterStemGainAttachments[(size_t) stem] = std::make_unique<SliderAttachment> (
             processorRef.parameters(), prefix + "Gain", gain);
@@ -906,7 +929,8 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
             processorRef.parameters(), prefix + "Solo", solo);
     }
     setupSlider (masterBpm, false, " BPM");
-    setupSlider (master, true, "%");
+    setupSlider (master, false, "%");
+    master.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 56, 20);
     master.setDoubleClickReturnValue (true, 0.0);   // stored dB; displayed as 100%
     master.setTooltip ("Master output level. Double-click to return to unity (100%).");
     setupSlider (masterFilter, true);
@@ -918,7 +942,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     setupButton (resetOutputButton);
     resetOutputButton.setTooltip (
         "Recover sound: restore deck and output gains/EQ, clear mute/solo, centre the transition, and bypass inserts");
-    resetOutputButton.onClick = [this]
+    const auto recoverOutput = [this]
     {
         auto setRealValue = [this] (const juce::String& id, float value)
         {
@@ -984,6 +1008,18 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
             "Sound restored: unity gain, neutral EQ, mute/solo and monitor utilities cleared, inserts bypassed",
             juce::dontSendNotification);
         repaint (masterOutBounds);
+    };
+    resetOutputButton.onClick = [this, recoverOutput]
+    {
+        juce::PopupMenu confirm;
+        confirm.addSectionHeader ("Reset gains/EQ, clear mute/solo, centre mix and bypass inserts?");
+        confirm.addItem (1, "Recover Audio");
+        confirm.addItem (2, "Cancel");
+        confirm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&resetOutputButton),
+            [safe = juce::Component::SafePointer<MainPluginEditor> (this), recoverOutput] (int choice)
+            {
+                if (safe != nullptr && choice == 1) recoverOutput();
+            });
     };
     addAndMakeVisible (resetOutputButton);
 
@@ -1346,11 +1382,11 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         b->setButtonText ({});
         b->getProperties().set ("navNaked", true);
     }
-    toggleLibraryButton.setTitle ("Sets");
+    toggleLibraryButton.setTitle ("Library");
     toggleLibraryButton.setDescription ("Find music and prepare a live set");
     navDecksButton.setTitle ("Perform");
     navDecksButton.setDescription ("Play, mix, loop, add effects, and capture the set");
-    pianoRollButton.setTitle ("Replay");
+    pianoRollButton.setTitle ("Arrange");
     pianoRollButton.setDescription ("Replay, refine, and export the captured performance");
     mixerButton.setButtonText ("Mixer");
     mixerButton.setTitle ("Mixer");
@@ -1572,6 +1608,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     mixerView.toggleMute = [this] (int i) { processorRef.toggleChannelMute (i); };
     mixerView.toggleSolo = [this] (int i) { processorRef.toggleChannelSolo (i); };
     addChildComponent (mixerView);   // hidden until toggled
+    mixerView.setComponentID ("mixer-workspace");
 
     setupButton (saveProjButton);
     saveProjButton.setTooltip ("Save the arrangement + piano-roll to a .stemdeck project");
@@ -1722,6 +1759,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     arrangementView.initialise (thumbnailFormatManager, thumbnailCache);
     arrangementView.setIdle ("Hit Record to capture your set across every channel lane.");
     addAndMakeVisible (arrangementView);
+    arrangementView.setComponentID ("arrange-workspace");
 
     crossfaderAttachment = std::make_unique<SliderAttachment> (processorRef.parameters(), "crossfader", crossfader);
     transitionFromAttachment = std::make_unique<ComboBoxAttachment> (processorRef.parameters(), "transitionFrom", transitionFrom);
@@ -1868,15 +1906,15 @@ bool MainPluginEditor::keyPressed (const juce::KeyPress& key)
 
 void MainPluginEditor::setupButton (juce::Button& button)
 {
-    using namespace sattari::brand;
+    namespace T = stemdeck::tokens;
     button.setWantsKeyboardFocus (true);
-    button.setColour (juce::TextButton::buttonColourId,    juce::Colour (kPanelRaised));
-    button.setColour (juce::TextButton::buttonOnColourId,  juce::Colour (kAccent).withAlpha (0.35f).withBrightness (0.55f));
-    button.setColour (juce::TextButton::textColourOffId,   juce::Colour (kTextPrimary).withAlpha (0.9f));
-    button.setColour (juce::TextButton::textColourOnId,    juce::Colour (kTextPrimary));
-    button.setColour (juce::ToggleButton::textColourId,    juce::Colour (kTextPrimary).withAlpha (0.9f));
-    button.setColour (juce::ToggleButton::tickColourId,    juce::Colour (kAccent));
-    button.setColour (juce::ToggleButton::tickDisabledColourId, juce::Colour (kHairline));
+    button.setColour (juce::TextButton::buttonColourId,    T::c (T::bgControl));
+    button.setColour (juce::TextButton::buttonOnColourId,  T::c (T::selected));
+    button.setColour (juce::TextButton::textColourOffId,   T::c (T::fgSecondary));
+    button.setColour (juce::TextButton::textColourOnId,    T::c (T::fgPrimary));
+    button.setColour (juce::ToggleButton::textColourId,    T::c (T::fgPrimary));
+    button.setColour (juce::ToggleButton::tickColourId,    T::c (T::selected));
+    button.setColour (juce::ToggleButton::tickDisabledColourId, T::c (T::borderSubtle));
 }
 
 void MainPluginEditor::setupSlider (juce::Slider& slider, bool rotary, const juce::String& suffix)
@@ -1934,15 +1972,16 @@ void MainPluginEditor::showAddChannelMenu (juce::Component* target)
                               || processorRef.getNumTrackDecks() < MainPluginProcessor::numDecks;
 
     juce::PopupMenu m;
-    m.addSectionHeader ("Add Source");
-    m.addItem (1, "DJ Deck     Music, waveform, stems and performance controls", hasFreeDeckSlot);
-    m.addItem (2, "Software Instrument     Play from MIDI with instrument and FX controls");
+    m.addSectionHeader ("Add source");
+    m.addItem (3, "Mic     Sing or speak through a microphone");
+    m.addItem (4, "Input     Guitar, synth or audio interface");
+    m.addItem (1, "Track     Load music into a deck", hasFreeDeckSlot);
     m.addSeparator();
-    m.addItem (3, "Microphone     Vocal input, monitoring, dynamics and effects");
-    m.addItem (4, "Instrument / Line Input     Guitar, synth or external hardware");
-    m.addSeparator();
-    m.addItem (5, "Audio Track     Place recorded or imported audio in Replay");
-    m.addItem (6, "MIDI Track     Create a playable MIDI instrument source");
+    juce::PopupMenu more;
+    more.addItem (2, "Software instrument");
+    more.addItem (5, "Audio track in arrangement");
+    more.addItem (6, "MIDI instrument track");
+    m.addSubMenu ("More sources", more);
 
     auto opts = juce::PopupMenu::Options();
     if (target != nullptr) opts = opts.withTargetComponent (target);
@@ -2188,7 +2227,14 @@ void MainPluginEditor::refreshChannelStrips()
             {
                 if (auto* b = processorRef.getChannelBody (idx))
                     if (auto* in = dynamic_cast<InputBody*> (b))
+                    {
+#if JucePlugin_Build_Standalone
+                        if (!in->isMonitorEnabled())
+                            if (auto* holder = juce::StandalonePluginHolder::getInstance())
+                                holder->getMuteInputValue() = false;
+#endif
                         processorRef.setInputMonitorDispatched (idx, ! in->isMonitorEnabled());
+                    }
             };
             strip->onGainChanged = [this, idx] (float gain)
             {
@@ -2232,9 +2278,22 @@ void MainPluginEditor::refreshChannelStrips()
                 if (b == nullptr) return;
                 if (auto* in = dynamic_cast<InputBody*> (b))
                 {
-                    // -1 (auto) -> 0 -> 1 -> back to auto: the usual mono-source picks.
-                    const int next = in->getSourceChannel() >= 1 ? -1 : in->getSourceChannel() + 1;
-                    processorRef.setInputSourceDispatched (idx, next);
+                    juce::PopupMenu menu;
+                    menu.addItem (1, "Auto / stereo", true, in->getSourceChannel() < 0);
+                    for (int channel = 0; channel < processorRef.getTotalNumInputChannels(); ++channel)
+                        menu.addItem (channel + 2, "Mono input " + juce::String (channel + 1), true, in->getSourceChannel() == channel);
+                    menu.addSeparator();
+                    menu.addItem (1000, "Audio device / buffer settings...");
+                    const auto channelId = processorRef.getChannelId (idx);
+                    menu.showMenuAsync (juce::PopupMenu::Options(),
+                        [safe = juce::Component::SafePointer<MainPluginEditor> (this), channelId] (int result)
+                        {
+                            if (safe == nullptr || result == 0) return;
+                            if (result == 1000) { safe->showAudioSettings(); return; }
+                            for (int c = 0; c < safe->processorRef.getNumChannels(); ++c)
+                                if (safe->processorRef.getChannelId (c) == channelId)
+                                    safe->processorRef.setInputSourceDispatched (c, result - 2);
+                        });
                 }
                 else if (auto* mi = dynamic_cast<MidiInstrumentBody*> (b))
                     processorRef.setInstMidiChannelDispatched (
@@ -2268,14 +2327,35 @@ void MainPluginEditor::refreshChannelStrips()
         st.editorPage = processorRef.getChannelEditorPage (i);
         st.accent  = deckAccent (i % MainPluginProcessor::numDecks);
         st.focused = (i == focusedChannelIndex) && ! masterFocused;
+        channelStrips[(size_t) i]->onToggleArm = [this, i]
+        {
+            if (auto* input = dynamic_cast<InputBody*> (processorRef.getChannelBody (i)))
+            {
+#if JucePlugin_Build_Standalone
+                if (!input->isRecordArmed())
+                    if (auto* holder = juce::StandalonePluginHolder::getInstance())
+                        holder->getMuteInputValue() = false;
+#endif
+                processorRef.setInputArmedDispatched (i, !input->isRecordArmed());
+            }
+        };
+        channelStrips[(size_t) i]->onToggleLowLatency = [this, i]
+        {
+            if (auto* input = dynamic_cast<InputBody*> (processorRef.getChannelBody (i)))
+                processorRef.setInputLowLatencyDispatched (i, !input->bypassChannelLatency());
+        };
+        channelStrips[(size_t) i]->setTooltip ("Low latency bypasses input EQ, filter, inserts and channel delay compensation. Master FX and interface latency still apply. Record arm controls the channel lane; the raw safety capture is retained.");
         if (auto* b = processorRef.getChannelBody (i))
         {
             if (auto* in = dynamic_cast<InputBody*> (b))
             {
                 st.gain = in->getInputGain();
                 st.level = juce::jlimit (0.0f, 1.0f, in->getInputPeak());
-                st.clipping = in->getInputPeak() > 0.99f;
+                st.clipping = in->isClipping();
                 st.monitor = in->isMonitorEnabled();
+                st.armed = in->isRecordArmed();
+                st.lowLatency = in->bypassChannelLatency();
+                st.connected = in->isConnected();
                 st.lowDb = in->getLowDb(); st.midDb = in->getMidDb(); st.highDb = in->getHighDb();
                 st.filter = in->getFilter();
                 st.sourceChannel = in->getSourceChannel();
@@ -2362,6 +2442,8 @@ void MainPluginEditor::setupDeck (DeckControls& controls, const juce::String& pr
         button.setWantsKeyboardFocus (true);
     }
     setupButton (controls.play);
+    controls.play.setComponentID (prefix + "-play");
+    controls.cue.setComponentID (prefix + "-cue");
     controls.play.getProperties().set ("playIcon", true);
     setupButton (controls.cue);
     setupComboBox (controls.stemLane);
@@ -3026,6 +3108,12 @@ void MainPluginEditor::selectPerformanceTake (int delta)
 
 bool MainPluginEditor::recordingPreflight (const juce::File& destination)
 {
+    if (destination.existsAsFile() && destination.getSize() > 0)
+    {
+        recordStatus.setText ("Choose a new filename — the existing take is preserved.",
+                              juce::dontSendNotification);
+        return false;
+    }
     const auto sampleRate = processorRef.getRecordingSampleRate();
     const auto blockSize = processorRef.getRecordingBlockSize();
     if (sampleRate <= 0.0 || blockSize <= 0)
@@ -3393,6 +3481,14 @@ void MainPluginEditor::restoreProjectState (const juce::ValueTree& root,
                                             const juce::String& sourceLabel,
                                             const juce::File& projectFile)
 {
+    // A parseable XML document is not necessarily a StemDeck project. Reject
+    // unrelated/corrupted roots before clearing any of the open session.
+    if (! root.hasType ("STEMDECK_PROJECT"))
+    {
+        recordStatus.setText ("Invalid StemDeck project - not loaded",
+                              juce::dontSendNotification);
+        return;
+    }
     auto resolvedRoot = root.createCopy();
     const int fileVersion =
         (int) resolvedRoot.getProperty ("projectVersion", 1);
@@ -4117,27 +4213,9 @@ void MainPluginEditor::parameterChanged (const juce::String& parameterID, float 
 
 void MainPluginEditor::syncAllDecksTo (int sourceDeckIndex)
 {
-    if (! juce::isPositiveAndBelow (sourceDeckIndex, MainPluginProcessor::numDecks))
-        return;
-    auto& params = processorRef.parameters();
-    const auto src = deckPrefix (sourceDeckIndex);
-    const std::array<const char*, 4> floatParams { "Bpm", "BeatOffset", "Downbeat", "KeyTarget" };
-    for (int dst = 0; dst < MainPluginProcessor::numDecks; ++dst)
-    {
-        if (dst == sourceDeckIndex) continue;
-        const auto dstPrefix = deckPrefix (dst);
-        for (const auto* paramName : floatParams)
-        {
-            if (auto* srcParam = params.getParameter (src + paramName))
-                if (auto* dstParam = params.getParameter (dstPrefix + paramName))
-                    dstParam->setValueNotifyingHost (srcParam->getValue());
-        }
-        if (auto* sync = params.getParameter (dstPrefix + "Sync"))
-            sync->setValueNotifyingHost (1.0f);
-    }
-    recordStatus.setText ("Synced decks to Deck " + juce::String::charToString ((juce_wchar) ('A' + sourceDeckIndex))
-                          + " (BPM + grid + key target)",
-                          juce::dontSendNotification);
+    const bool ok = processorRef.matchDecksToLeader (sourceDeckIndex);
+    recordStatus.setText (ok ? "Beat alignment requested; source grids and sync modes preserved"
+                            : "Load a track in the tempo leader first", juce::dontSendNotification);
 }
 
 void MainPluginEditor::showSyncAllDecksMenu()
@@ -5096,25 +5174,7 @@ void MainPluginEditor::showKeyMenuForDeck (int deckIndex)
 
 void MainPluginEditor::syncBpmAll()
 {
-    auto& p = processorRef.parameters();
-    const auto masterLetter = juce::String::charToString ((juce_wchar) ('A' + masterDeckIndex));
-    const float refBpm = (float) p.getRawParameterValue (deckPrefix (masterDeckIndex) + "Bpm")->load();
-    if (auto* mb = p.getParameter ("masterBpm"))
-        mb->setValueNotifyingHost (mb->convertTo0to1 (refBpm));
-    for (const char* id : { "hostSync", "beatSync" })
-        if (auto* b = p.getParameter (id))
-            b->setValueNotifyingHost (1.0f);
-    // Downbeat phase-lock: force strict sync mode (choice 0) on every deck so the
-    // WarpEngine grid-aligns each deck's downbeat to the master beat position.
-    for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
-    {
-        if (auto* sm = p.getParameter (deckPrefix (d) + "SyncMode"))
-            sm->setValueNotifyingHost (sm->convertTo0to1 (0.0f));
-        if (auto* enabled = p.getParameter (deckPrefix (d) + "Sync"))
-            enabled->setValueNotifyingHost (1.0f);
-    }
-    recordStatus.setText ("BPM SYNC: all decks warped + downbeat phase-locked to Deck " + masterLetter
-                          + " (" + juce::String (refBpm, 1) + " BPM)", juce::dontSendNotification);
+    syncAllDecksTo (masterDeckIndex);
     repaint();
 }
 
@@ -5235,7 +5295,20 @@ void MainPluginEditor::showAudioSettings()
 #if JucePlugin_Build_Standalone
     if (auto* holder = juce::StandalonePluginHolder::getInstance())
     {
-        holder->showAudioSettingsDialog();
+        // JUCE's default standalone dialog caps input selection at the default
+        // stereo layout. Expose the full interface while the processor accepts
+        // up to 32 input channels and retains its stereo program output.
+        auto selector = std::make_unique<juce::AudioDeviceSelectorComponent> (
+            holder->deviceManager, 0, 32, 0, 4, true, true, false, false);
+        selector->setSize (560, 520);
+        juce::DialogWindow::LaunchOptions options;
+        options.content.setOwned (selector.release());
+        options.dialogTitle = "Audio / MIDI Setup — arm or monitor an input to enable capture";
+        options.dialogBackgroundColour = juce::Colour (0xff191d22);
+        options.escapeKeyTriggersCloseButton = true;
+        options.useNativeTitleBar = true;
+        options.resizable = true;
+        options.launchAsync();
         return;
     }
 #endif
@@ -6020,6 +6093,26 @@ void MainPluginEditor::drawNavIcon (juce::Graphics& g, int which, juce::Rectangl
 void MainPluginEditor::paint (juce::Graphics& g)
 {
     lookAndFeel.paintModernBackground (g, getLocalBounds());
+    // A fixed workspace rail keeps navigation separate from musical transport.
+    {
+        namespace T = stemdeck::tokens;
+        const auto rail = juce::Rectangle<float> (12.0f, 12.0f, 72.0f, (float) getHeight() - 24.0f);
+        g.setColour (T::c (T::bgPanel));
+        g.fillRoundedRectangle (rail, T::radiusPanel);
+        g.setColour (T::c (T::borderFaint));
+        g.drawRoundedRectangle (rail.reduced (0.5f), T::radiusPanel, 1.0f);
+        g.setColour (T::c (T::selected).withAlpha (0.10f));
+        g.fillRoundedRectangle ({ 28.0f, 28.0f, 40.0f, 40.0f }, 12.0f);
+        // Four stem bars: a small vector mark, crisp at every display scale.
+        g.setColour (T::c (T::selected));
+        const float heights[] { 12.0f, 24.0f, 18.0f, 10.0f };
+        for (int bar = 0; bar < 4; ++bar)
+            g.fillRoundedRectangle (35.0f + bar * 7.0f, 48.0f - heights[bar] * 0.5f,
+                                    4.0f, heights[bar], 2.0f);
+        g.setColour (T::c (T::fgTertiary));
+        g.setFont (T::ui (9.0f, true));
+        g.drawText ("STUDIO", juce::Rectangle<int> (16, getHeight() - 44, 64, 20), juce::Justification::centred);
+    }
     // Parent-painted deck cards are not JUCE child components, so setVisible(false)
     // cannot protect Replay from a stale rectangle published by an interrupted
     // resize. Navigation state is the final authority over whether they may paint.
@@ -6038,7 +6131,7 @@ void MainPluginEditor::paint (juce::Graphics& g)
         const auto r = headerBarBounds.toFloat().reduced (0.0f, 3.0f);
         g.setColour (juce::Colour (sdp::bgPanel));
         g.fillRoundedRectangle (r, sdp::radiusPanel);
-        g.setColour (juce::Colour (sdp::borderSubtle).withAlpha (0.88f));
+        g.setColour (juce::Colour (sdp::borderFaint));
         g.drawRoundedRectangle (r.reduced (0.5f), sdp::radiusPanel, 1.0f);
     }
 
@@ -6046,7 +6139,7 @@ void MainPluginEditor::paint (juce::Graphics& g)
     // users travel Set -> Perform -> Replay instead of guessing which of four
     // technical workspaces contains the next step.
     {
-        static const char* navLabels[3] = { "SETS", "PERFORM", "REPLAY" };
+        static const char* navLabels[3] = { "Library", "Perform", "Arrange" };
         static constexpr int navIcons[3] = { 0, 1, 3 };
         const juce::Button* navBtns[3] = { &toggleLibraryButton, &navDecksButton,
                                            &pianoRollButton };
@@ -6055,37 +6148,30 @@ void MainPluginEditor::paint (juce::Graphics& g)
             const auto cell = navRects[(size_t) i];
             if (cell.isEmpty()) continue;
             const bool active = navBtns[i]->getToggleState() || (i == 0 && browserVisible);
-            const auto accent = deckAccent (0);
-            const auto col = active ? accent : juce::Colour (stemdeck::tokens::fgSecondary);
+            const auto accent = stemdeck::tokens::c (stemdeck::tokens::selected);
+            const auto col = active ? accent : juce::Colour (stemdeck::tokens::fgTertiary);
 
             auto pill = cell.toFloat().reduced (2.0f, 5.0f);
             if (active)
             {
-                g.setColour (stemdeck::tokens::activeFill (accent));
+                g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgControl));
                 g.fillRoundedRectangle (pill, stemdeck::tokens::radiusControl);
-                g.setColour (stemdeck::tokens::activeBorder (accent));
-                g.drawRoundedRectangle (pill.reduced (0.5f), stemdeck::tokens::radiusControl, 1.0f);
             }
 
-            auto icon = juce::Rectangle<float> ((float) cell.getX() + 12.0f,
-                                                 (float) cell.getCentreY() - 8.0f,
-                                                 16.0f, 16.0f);
+            auto icon = juce::Rectangle<float> ((float) cell.getCentreX() - 9.0f,
+                                                 (float) cell.getY() + 13.0f,
+                                                 18.0f, 18.0f);
             drawNavIcon (g, navIcons[i], icon, col.withAlpha (active ? 1.0f : 0.78f));
             g.setColour (col.withAlpha (active ? 0.98f : 0.82f));
-            g.setFont (stemdeck::tokens::technical (9.0f, true).withExtraKerningFactor (0.035f));
-            const auto navLabel = (i == 0 && browserVisible) ? "EXPLORE" : navLabels[i];
-            g.drawFittedText (navLabel, cell.withTrimmedLeft (34).withTrimmedRight (5),
-                              juce::Justification::centredLeft, 1);
+            g.setFont (stemdeck::tokens::ui (12.0f, active));
+            const auto navLabel = (i == 0 && browserVisible) ? "Explore" : navLabels[i];
+            g.drawFittedText (navLabel, cell.withTrimmedTop (34).withTrimmedBottom (8),
+                              juce::Justification::centred, 1);
         }
 
         // Animated active-view underline: one accent bar that slides between
         // nav cells (position eased in timerCallback).
-        if (navUnderlineW > 1.0f && ! navRects[0].isEmpty())
-        {
-            const float y = (float) navRects[0].getBottom() - 5.0f;
-            g.setColour (deckAccent (0));
-            g.fillRoundedRectangle (navUnderlineX, y, navUnderlineW, 2.0f, 1.0f);
-        }
+        // Each rail item owns its active state; no horizontal sliding underline.
     }
 
     if (! projectToolbarBounds.isEmpty())
@@ -6147,12 +6233,8 @@ void MainPluginEditor::paint (juce::Graphics& g)
     if (paintPerformSurface && ! performanceCoachBounds.isEmpty())
     {
         const auto panel = performanceCoachBounds.toFloat();
-        const auto accent = deckAccent (juce::jlimit (0, MainPluginProcessor::numDecks - 1,
-                                                       focusedDeck));
-        g.setColour (juce::Colour (stemdeck::tokens::bgPanel));
-        g.fillRoundedRectangle (panel, stemdeck::tokens::radiusControl);
-        g.setColour (juce::Colour (stemdeck::tokens::borderSubtle).withAlpha (0.78f));
-        g.drawRoundedRectangle (panel.reduced (0.5f), stemdeck::tokens::radiusControl, 1.0f);
+        g.setColour (juce::Colour (stemdeck::tokens::borderFaint));
+        g.drawHorizontalLine ((int) panel.getBottom() - 1, panel.getX(), panel.getRight());
 
         int loaded = 0, playing = 0;
         for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
@@ -6163,17 +6245,16 @@ void MainPluginEditor::paint (juce::Graphics& g)
         }
         const bool recording = processorRef.isMasterRecording();
         juce::String objective;
-        if (recording)       objective = juce::String::fromUTF8 ("RECORDING");
-        else if (loaded == 0) objective = juce::String::fromUTF8 ("DROP A TRACK TO BEGIN");
-        else if (loaded == 1 && playing == 0) objective = juce::String::fromUTF8 ("PRESS PLAY");
-        else if (playing == 0) objective = juce::String::fromUTF8 ("READY");
-        else if (loaded == 1) objective = juce::String::fromUTF8 ("LIVE  \xe2\x80\xa2  LOAD A SECOND DECK");
-        else                  objective = juce::String::fromUTF8 ("LIVE");
+        if (recording)       objective = "Recording your performance";
+        else if (loaded == 0) objective = "Drop a track to begin";
+        else if (playing == 0) objective = "Ready to play";
+        else if (loaded == 1) objective = "Playing / Add another source to mix";
+        else                  objective = "Playing";
 
         auto row = performanceCoachBounds.reduced (14, 0);
         row.removeFromRight (250);   // Flow + live scene buttons occupy this cluster
-        g.setColour (recording ? stemdeck::tokens::c (stemdeck::tokens::meterHot) : accent);
-        g.setFont (stemdeck::tokens::technical (10.5f, true).withExtraKerningFactor (0.035f));
+        g.setColour (stemdeck::tokens::c (recording ? stemdeck::tokens::meterHot : stemdeck::tokens::fgTertiary));
+        g.setFont (stemdeck::tokens::ui (12.0f));
         g.drawFittedText (objective, row, juce::Justification::centredLeft, 1);
     }
 
@@ -6199,7 +6280,7 @@ void MainPluginEditor::paint (juce::Graphics& g)
         const auto r = tempoChipBounds.toFloat();
         g.setColour (juce::Colour (sdp::bgWell));
         g.fillRoundedRectangle (r, 6.0f);
-        g.setColour (deckAccent (0).withAlpha (0.45f));
+        g.setColour (juce::Colour (sdp::borderFaint));
         g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
         // The slider and key selector draw their own honest labels. A second
         // painted TEMPO caption here collided with GLOBAL TEMPO at compact sizes.
@@ -6240,7 +6321,7 @@ void MainPluginEditor::paint (juce::Graphics& g)
         const float dashes[] { 5.0f, 4.0f };
         juce::Path dashed;
         juce::PathStrokeType (1.2f).createDashedStroke (dashed, outline, dashes, 2);
-        g.setColour (juce::Colour (sdp::borderSubtle).withAlpha (0.9f));
+        g.setColour (juce::Colour (sdp::borderFaint));
         g.fillPath (dashed);
 
         const auto c = r.getCentre();
@@ -6341,10 +6422,8 @@ void MainPluginEditor::paint (juce::Graphics& g)
             // (this deck is the BPM/Key sync reference). Click any badge to change.
             if (i == masterDeckIndex)
             {
-                g.setColour (juce::Colours::white.withAlpha (0.55f));
-                g.drawRoundedRectangle (badge.toFloat().expanded (2.5f), 6.0f, 1.2f);
-                g.setColour (juce::Colours::white.withAlpha (0.95f));
-                g.drawRoundedRectangle (badge.toFloat().expanded (1.5f), 5.0f, 1.6f);
+                g.setColour (juce::Colours::white.withAlpha (0.8f));
+                g.drawRoundedRectangle (badge.toFloat().expanded (2.0f), 6.0f, 1.0f);
             }
 
             // The track name is HERO tier: it is the strip's identity and now owns
@@ -6673,7 +6752,7 @@ void MainPluginEditor::paint (juce::Graphics& g)
                               .getFileNameWithoutExtension();
         g.setColour (juce::Colour (stemdeck::tokens::fgPrimary).withAlpha (dim));
         g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-        g.drawText (file.isNotEmpty() ? file : juce::String ("Untitled"),
+        g.drawText (file.isNotEmpty() ? file : juce::String ("Empty deck"),
                     info.removeFromTop (18), juce::Justification::centredLeft, true);
 
         auto analysis = info.removeFromTop (18);
@@ -6768,15 +6847,14 @@ void MainPluginEditor::paint (juce::Graphics& g)
         const auto r = masterOutBounds.toFloat();
         g.setColour (juce::Colour (sdp::bgPanel));
         g.fillRoundedRectangle (r, 10.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.04f));
-        g.fillRoundedRectangle (r.withHeight (r.getHeight() * 0.35f).reduced (3.0f, 2.0f), 8.0f);
+        g.setColour (juce::Colour (sdp::borderFaint));
+        g.drawHorizontalLine (masterOutBounds.getY() + 25, r.getX() + 12, r.getRight() - 12);
         g.setColour (juce::Colour (sdp::borderSubtle).withAlpha (0.9f));
         g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
 
-        g.setColour (juce::Colour (kAccent));
+        g.setColour (juce::Colour (sdp::fgPrimary));
         g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-        g.drawText (masterFocused ? (advancedVisible ? "MASTER OUTPUT  /  STEM BUSSES" : "MASTER OUTPUT")
-                                  : "MASTER OUTPUT",
+        g.drawText (masterFocused && advancedVisible ? "Master output / Stem buses" : "Master output",
                     masterOutBounds.reduced (12, 6).withHeight (14),
                     juce::Justification::centredLeft);
         if (masterOutBounds.getWidth() > 520)
@@ -6822,10 +6900,8 @@ void MainPluginEditor::paint (juce::Graphics& g)
             const auto colour = juce::Colour (stemColours[stem]);
             g.setColour (juce::Colour (sdp::bgWell));
             g.fillRoundedRectangle (cell.toFloat(), 5.0f);
-            g.setColour (colour.withAlpha (0.26f));
-            g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), 5.0f, 1.0f);
             g.setColour (colour);
-            g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+            g.setFont (stemdeck::tokens::ui (10.0f, true));
             g.drawText (stemLabels[stem], cell.reduced (4, 2).withHeight (10),
                         juce::Justification::centred);
 
@@ -7033,6 +7109,8 @@ void MainPluginEditor::paint (juce::Graphics& g)
         }
 
     }
+
+    paintMasterOutputHealth (g);
 
     // Empty decks are already reduced to a single actionable load surface in
     // resized(). No scrim is needed: the old overlay made even the primary empty
@@ -7759,7 +7837,7 @@ void MainPluginEditor::refreshDeckStrips()
         dc.aiStems.setButtonText (processorRef.deckHasNeuralStems (i) ? "STEMS"
                                    : s.sepProgress > 0.001f && s.sepProgress < 0.999f
                                        ? "SPLIT " + juce::String ((int) std::round (s.sepProgress * 100.0f)) + "%"
-                                       : "SPLIT");
+                                       : "RETRY STEMS");
         constexpr std::array<int, 4> compactToProcessorStem {{ 3, 0, 1, 2 }};
         for (int displayStem = 0; displayStem < 4; ++displayStem)
         {
@@ -7857,7 +7935,7 @@ void MainPluginEditor::resized()
 {
     // This state can also change through the command menu and title shortcut, so
     // keep the disclosure label correct even when the button itself was not used.
-    advancedToggle.setButtonText (advancedVisible ? "Less" : "More");
+    advancedToggle.setButtonText (advancedVisible ? "Close Tools" : "Tools");
     advancedToggle.setTooltip (advancedVisible ? "Return to the focused performance surface"
                                                : "Show mixer, inspector, clock/grid setup, project I/O, plug-ins, MIDI, mic and sync utilities");
 
@@ -7874,9 +7952,11 @@ void MainPluginEditor::resized()
                         t == DeckControls::TabCue, juce::dontSendNotification);
             }
 
-    auto area = getLocalBounds().reduced (16);
-    auto header = area.removeFromTop (58);
+    auto area = getLocalBounds().reduced (12);
+    area.removeFromLeft (84);
+    auto header = area.removeFromTop (64);
     headerBarBounds = header;
+    title.setBounds (header.removeFromLeft (146).reduced (14, 0));
 
     // ── Header: ONE priority stack, left to right ────────────────────────────
     // This used to be three independent passes — removeFromLeft for the nav and
@@ -7899,9 +7979,9 @@ void MainPluginEditor::resized()
                       hTools, hSettings, hNumItems };
 
         const std::vector<L::Item> items {
-            L::Item::fixed (72, /*pri*/ 9, T::gap3),   // SETS
-            L::Item::fixed (92, /*pri*/ 10, T::gap3),  // PERFORM
-            L::Item::fixed (82, /*pri*/ 9, T::gap6),   // REPLAY
+            L::Item::fixed (0, /*pri*/ 0, 0),   // navigation lives in the rail
+            L::Item::fixed (0, /*pri*/ 0, 0),
+            L::Item::fixed (0, /*pri*/ 0, 0),
             L::Item::fixed (advancedVisible ? 94 : 0, /*pri*/ 3,
                             advancedVisible ? T::gap5 : 0), // search lives under More
             L::Item::fixed (108, /*pri*/ 10, T::gap5), // PLAY ALL
@@ -7919,7 +7999,7 @@ void MainPluginEditor::resized()
             // second add/remove pair in the header created two competing paths.
             L::Item::fixed (0, /*pri*/ 0, 0),
             L::Item::fixed (0, /*pri*/ 0, 0),
-            L::Item::fixed (58,  /*pri*/ 6, T::gap5),  // MORE
+            L::Item::fixed (80,  /*pri*/ 6, T::gap5),  // TOOLS
             L::Item::fixed (32,  /*pri*/ 6, 0),        // gear
         };
         static_assert (hNumItems == 16, "header item count must match the priority table");
@@ -7933,9 +8013,9 @@ void MainPluginEditor::resized()
                                         &pianoRollButton };
         for (int i = 0; i < 3; ++i)
         {
-            const auto cell = cells[(size_t) (hNav0 + i)];
-            const auto sized = cell.isEmpty() ? juce::Rectangle<int>()
-                                              : cell.withSizeKeepingCentre (cell.getWidth(), 48);
+            // Perform first, Arrange second, Library third; persisted view IDs stay unchanged.
+            const int railRow = i == 1 ? 0 : i == 2 ? 1 : 2;
+            const auto sized = juce::Rectangle<int> (16, 92 + railRow * 70, 64, 64);
             navRects[(size_t) i] = sized;
             navBtns[i]->setBounds (sized);
             navBtns[i]->setVisible (! sized.isEmpty());
@@ -7954,11 +8034,11 @@ void MainPluginEditor::resized()
         };
 
         place (commandButton,       hSearch,     34);
-        place (masterPlayButton,    hPlay,       38);
+        place (masterPlayButton,    hPlay,       42);
         place (mixerButton,         hMixer,      34);
         place (focusModeButton,     hFocus,      34);
         place (inspectorButton,     hInspect,    34);
-        place (topRecordButton,     hSavePreset, 38);
+        place (topRecordButton,     hSavePreset, 42);
         automixButton.setVisible (false); automixButton.setBounds ({});
         safeModeButton.setVisible (false); safeModeButton.setBounds ({});
         automixStatusLabel.setVisible (false); automixStatusLabel.setBounds ({});
@@ -7966,18 +8046,17 @@ void MainPluginEditor::resized()
         userPresets.setVisible (false); userPresets.setBounds ({});
         place (addChannelButton,    hAddCh,      30);
         place (removeChannelButton, hRemoveCh,   30);
-        place (advancedToggle,      hTools,      30);
-        place (settingsButton,      hSettings,   30);
+        place (advancedToggle,      hTools,      38);
+        place (settingsButton,      hSettings,   38);
 
-        tempoChipBounds = cells[(size_t) hTempo];
+        tempoChipBounds = cells[(size_t) hTempo].reduced (0, 8);
         tempoLabel.setVisible (false);
         tempoLabel.setBounds ({});
 
         // A Label WRAPS when its text does not fit, so a narrow title cell rendered
         // "StemDec / k PRO" across two lines rather than degrading. The wordmark is
         // the lowest-priority thing in the bar: below its legible width it goes.
-        const auto titleCell = cells[(size_t) hTitle];
-        title.setBounds (titleCell.getWidth() >= 96 ? titleCell : juce::Rectangle<int>());
+        // The flexible hTitle cell is now intentional transport breathing room.
         subtitle.setBounds ({});   // mode line retired from the header (mockup layout)
     }
 
@@ -8212,16 +8291,15 @@ void MainPluginEditor::resized()
                       || processorRef.getPadPath (pad).isNotEmpty();
 
     const bool compactHeight = getHeight() < 700;
-    const int kMasterBandH = assetWorkspace ? 82
-                             : masterFocused ? (compactHeight ? 150 : 186)
-                             : 76;
+    const int kMasterBandH = compactHeight ? 164 : 204;
     // Library/Explore keeps a compact pad dock visible.  Previously opening the
     // source browser removed every pad target, making the advertised "drag a row
     // to a deck or pad" workflow impossible without changing screens mid-drag.
     const int kPadStripH = assetWorkspace ? 42
                                           : (! anyPadAssigned ? 0
                                                                : (compactHeight ? 62 : 124));
-    const int reservedBelow = kMasterBandH + kPadStripH + stemdeck::tokens::gap6 * 2;
+    const int reservedBelow = kMasterBandH + kPadStripH + stemdeck::tokens::gap6 * 2
+                            + (advancedVisible ? 34 : 0);
     // Source workspaces share the window with a full library/browser column and
     // use monitor-style deck controls, so they can safely contract further than
     // the hands-on Perform surface. Keeping Perform's 378px floor here pushed the
@@ -8230,8 +8308,10 @@ void MainPluginEditor::resized()
     // the entire remaining height once the master and pad bands were reserved,
     // clipping both bands below the window. Compact mode keeps every live control
     // reachable and lets LayoutStack shed low-priority deck chrome first.
-    const int deckMinH = assetWorkspace ? 260 : (compactHeight ? 245 : 378);
+    const int deckMinH = juce::jmin (assetWorkspace ? 260 : (compactHeight ? 245 : 378),
+                                    juce::jmax (120, area.getHeight() - reservedBelow - 10));
     auto decksArea = area.removeFromTop (juce::jmax (deckMinH, area.getHeight() - reservedBelow));
+    const auto masterDetailArea = decksArea; // Preserve full width before deck centring/column allocation.
     const int deckGap = 10;
     // EVERY channel is a box of the same size in one row — a deck shows its stem
     // panel, an input/instrument shows its own body. Same frame, different content
@@ -8296,7 +8376,7 @@ void MainPluginEditor::resized()
     // Always-visible "+" tile at the end of the row, so the channel model is
     // discoverable in the layout instead of hidden behind a toolbar button.
     addChannelTileBounds = {};
-    if (visibleChannelCount > 0
+    if (! masterFocused && visibleChannelCount > 0
         && processorRef.getNumChannels() < MainPluginProcessor::getMaxChannels()
         && decksArea.getWidth() > 400)
     {
@@ -8387,6 +8467,10 @@ void MainPluginEditor::resized()
         const bool focused = col == focusedColumn;
         widthTargets[(size_t) col] = idle ? idleW
                                   : focused ? focusW : otherActiveW;
+        // Input monitors keep live meters and click-to-focus without claiming a full editor column.
+        if (! focused && deckSlot < 0
+            && processorRef.getChannelType (channelIndexForColumn[(size_t) col]) == ChannelType::input)
+            widthTargets[(size_t) col] = juce::jmin (widthTargets[(size_t) col], 132);
         if (focusMode)
             widthTargets[(size_t) col] = focused
                                       ? juce::jmax (1, avail - (totalColumns - 1))
@@ -8608,23 +8692,25 @@ void MainPluginEditor::resized()
 
             // The waveform's floor. Below this the four stem columns cannot show
             // envelope structure and the display stops carrying information.
-            constexpr int kWaveFloor = 110;
+            const int kWaveFloor = compactHeight ? 78 : 110;
 
-            enum { dWave, dKnobs, dTransport, dMix, dTabStrip, dTabContent, dStatus, dNumRows };
+            enum { dTransport, dWave, dKnobs, dMix, dTabStrip, dTabContent, dStatus, dNumRows };
             const std::vector<L::Item> rowSpec {
+                // Put transport next to track identity, before the waveform. Its
+                // position stays predictable as the musical content grows.
+                L::Item::fixed    (compactHeight ? 30 : 36, /*pri*/ 9, compactHeight ? 3 : T::gap6),
                 // Signature row: highest priority and a hard floor, but it ASKS for
                 // only its floor and then grows into whatever is left over. Asking
                 // for a large preferred size instead would squeeze the chrome even
                 // on a roomy window — that cost the CUE tab its intro/outro row at
                 // 1680x1050, where there was plenty of space for both.
-                L::Item::flexible (kWaveFloor, kWaveFloor, 1.0f, /*pri*/ 10, T::gap5),
-                L::Item::flexible (32, 46, 0.0f, /*pri*/ 7, T::gap5),   // stem gain knobs
-                L::Item::fixed    (28,           /*pri*/ 9, T::gap5),   // PLAY / CUE — must stay
-                L::Item::flexible (62, 78, 0.0f, /*pri*/ 8, T::gap6),   // EQ + faders
-                L::Item::fixed    (32,           /*pri*/ 6, T::gap2),   // four large action modes
+                L::Item::flexible (kWaveFloor, kWaveFloor, 1.0f, /*pri*/ 10, compactHeight ? 2 : T::gap5),
+                L::Item::flexible (compactHeight ? 24 : 32, 46, 0.0f, /*pri*/ 7, compactHeight ? 2 : T::gap5),
+                L::Item::flexible (compactHeight ? 44 : 62, 78, 0.0f, /*pri*/ 8, compactHeight ? 3 : T::gap6),
+                L::Item::fixed    (compactHeight ? 26 : 32, /*pri*/ 9, compactHeight ? 2 : T::gap2),
                 // The tab well shrinks to its first row (the 8 hot cues) before
                 // anything else is sacrificed — losing cues beats losing the wave.
-                L::Item::flexible (26, juce::jmax (52, wellH) + 2 * T::gap2, 0.0f, /*pri*/ 4, T::gap3),
+                L::Item::flexible (26, juce::jmax (52, wellH) + 2 * T::gap2, 0.0f, /*pri*/ 4, compactHeight ? 2 : T::gap3),
                 L::Item::fixed    (advancedVisible ? 13 : 0, /*pri*/ 1, 0),
             };
             jassert ((int) rowSpec.size() == dNumRows);
@@ -8697,12 +8783,12 @@ void MainPluginEditor::resized()
             auto fadersCol = mixBand.removeFromRight (faderColW * 3 + fgap * 2);
             auto eqArea = mixBand.withTrimmedRight (8);
             const int eqW = juce::jmax (26, eqArea.getWidth() / 4);
-            // Smaller knobs (was reduced(3,2)) so the rings read light and the
-            // LOW/MID/HIGH/FILT labels above have room.
-            controls.low   .setBounds (eqArea.removeFromLeft (eqW).reduced (5, 9));
-            controls.mid   .setBounds (eqArea.removeFromLeft (eqW).reduced (5, 9));
-            controls.high  .setBounds (eqArea.removeFromLeft (eqW).reduced (5, 9));
-            controls.filter.setBounds (eqArea.removeFromLeft (eqW).reduced (5, 9));
+            // Label headroom was already reserved above. Repeating it as inner
+            // padding made compact controls render as dots instead of knobs.
+            controls.low   .setBounds (eqArea.removeFromLeft (eqW).reduced (5, 2));
+            controls.mid   .setBounds (eqArea.removeFromLeft (eqW).reduced (5, 2));
+            controls.high  .setBounds (eqArea.removeFromLeft (eqW).reduced (5, 2));
+            controls.filter.setBounds (eqArea.removeFromLeft (eqW).reduced (5, 2));
             controls.volume.setBounds (fadersCol.removeFromLeft (faderColW).reduced (3, 2));
             fadersCol.removeFromLeft (fgap);
             controls.fader .setBounds (fadersCol.removeFromLeft (faderColW).reduced (3, 2));
@@ -8717,9 +8803,9 @@ void MainPluginEditor::resized()
             const int cfW = cfCol.getWidth() / 3;
             for (int s = 0; s < 3; ++s)
                 controls.cfSideBtns[(size_t) s].setBounds (cfCol.removeFromLeft (cfW).reduced (1, 3));
-            const int w = transport.getWidth();
-            controls.play.setBounds (transport.removeFromLeft (w * 58 / 100).reduced (1, 0));
-            controls.cue .setBounds (transport.reduced (1, 0));
+            controls.play.setBounds (transport.removeFromLeft (juce::jmin (68, transport.getWidth())).reduced (1, 0));
+            transport.removeFromLeft (4);
+            controls.cue .setBounds (transport.removeFromLeft (juce::jmin (76, transport.getWidth())).reduced (1, 0));
         }
 
         // ── Waveform + stem gain (§2/§3) ─────────────────────────────────────────
@@ -8942,9 +9028,9 @@ void MainPluginEditor::resized()
     // metering. Keep the diagnostic column in Tools and give its 128 px to the
     // crossfader/FX route by default.
     auto band = area.removeFromTop (kMasterBandH);
-    if (masterFocused)
-        band = decksArea.getUnion (band);
-    masterCardBounds = band;
+    masterOutBounds = band;
+    masterCardBounds = band.withHeight (24); // Only the header toggles detail, not meter/health clicks.
+    band = masterFocused ? masterDetailArea : juce::Rectangle<int>();
     const int panelGap = 8;
     scopePanelBounds = {};
     syncPanelBounds = {};
@@ -8960,11 +9046,6 @@ void MainPluginEditor::resized()
         syncPanelBounds = leftCol;
     }
     const bool expandedMaster = masterFocused;
-    const int masterOutW = expandedMaster
-                             ? juce::jlimit (340, 470, band.getWidth() * 39 / 100)
-                             : band.getWidth();
-    masterOutBounds     = expandedMaster ? band.removeFromRight (masterOutW) : band;
-    if (expandedMaster) band.removeFromRight (panelGap);
     masterFxPanelBounds = {};
     masterFxPad.setVisible (false);
     masterFxPad.setBounds ({});
@@ -8981,6 +9062,7 @@ void MainPluginEditor::resized()
     {
         auto s = syncPanelBounds.reduced (7);
         s.removeFromTop (11);   // painted "SYNC" header
+        s = s.removeFromTop (28);
         const int pw = (s.getWidth() - stemdeck::tokens::gap4) / 2;
         syncBpmButton.setBounds (s.removeFromLeft (pw));
         s.removeFromLeft (stemdeck::tokens::gap4);
@@ -9045,158 +9127,9 @@ void MainPluginEditor::resized()
         for (auto* c : mixExtras) { c->setVisible (false); c->setBounds ({}); }
     }
 
-    // MASTER STEMS + OUTPUT. The four buses take most of the panel; safety and
-    // loudness stay compact at the right edge.
-    {
-        for (juce::Component* c : { (juce::Component*) &master, (juce::Component*) &masterFilter,
-                                    (juce::Component*) &aiMasterButton, (juce::Component*) &aiMasterMode,
-                                    (juce::Component*) &aiMasterAmount, (juce::Component*) &limiter })
-            c->setVisible (true);
-
-        auto mo = masterOutBounds.reduced (10, 8);
-        mo.removeFromTop (15);   // painted "MASTER OUTPUT" title
-        if (advancedVisible && expandedMaster)
-        {
-            auto stemZone = mo.removeFromLeft (juce::jmax (190, mo.getWidth() * 58 / 100));
-            mo.removeFromLeft (8);
-            const int stemW = juce::jmax (42, stemZone.getWidth() / 4);
-            for (int stem = 0; stem < 4; ++stem)
-            {
-                auto cell = (stem < 3 ? stemZone.removeFromLeft (stemW) : stemZone).reduced (2, 0);
-                masterStemCellBounds[(size_t) stem] = cell;
-                auto controls = cell.reduced (3, 14);
-                auto switches = controls.removeFromBottom (18);
-                masterStemGains[(size_t) stem].setVisible (true);
-                masterStemMutes[(size_t) stem].setVisible (true);
-                masterStemSolos[(size_t) stem].setVisible (true);
-                masterStemGains[(size_t) stem].setBounds (controls);
-                masterStemMutes[(size_t) stem].setBounds (switches.removeFromLeft (switches.getWidth() / 2).reduced (1, 0));
-                masterStemSolos[(size_t) stem].setBounds (switches.reduced (1, 0));
-            }
-        }
-        else
-        {
-            masterStemCellBounds.fill ({});
-            for (int stem = 0; stem < 4; ++stem)
-            {
-                masterStemGains[(size_t) stem].setVisible (false);
-                masterStemMutes[(size_t) stem].setVisible (false);
-                masterStemSolos[(size_t) stem].setVisible (false);
-                masterStemGains[(size_t) stem].setBounds ({});
-                masterStemMutes[(size_t) stem].setBounds ({});
-                masterStemSolos[(size_t) stem].setBounds ({});
-            }
-        }
-
-        masterMeterBounds = mo.removeFromLeft (34).reduced (0, 2);
-        mo.removeFromLeft (8);
-        if (! expandedMaster)
-        {
-            // At rest Master is a status/control card, not a second mixer. Keep
-            // only the live safety essentials and disclose routing/AI/FX when the
-            // performer opens the card.
-            master.setBounds (mo.removeFromLeft (72).reduced (2, 0));
-            mo.removeFromLeft (8);
-            limiter.setBounds (mo.removeFromLeft (72).reduced (2, 0));
-            mo.removeFromLeft (10);
-            masterLufsBounds = mo.removeFromLeft (juce::jmin (150, mo.getWidth() / 3));
-            resetOutputButton.setVisible (true);
-            resetOutputButton.setBounds (mo.removeFromRight (82).reduced (0, 4));
-            for (auto* button : { &monitorMonoButton, &monitorDimButton,
-                                  &monitorMuteButton, &resetMetersButton })
-            {
-                button->setVisible (false);
-                button->setBounds ({});
-            }
-            masterCorrelationBounds = {};
-            masterSignalFlowBounds = {};
-            masterFilter.setVisible (false); masterFilter.setBounds ({});
-            aiMasterButton.setVisible (false); aiMasterButton.setBounds ({});
-            aiMasterMode.setVisible (false); aiMasterMode.setBounds ({});
-            aiMasterAmount.setVisible (false); aiMasterAmount.setBounds ({});
-            masterTempoBounds = {};
-        }
-        else
-        {
-            auto col = mo;   // output safety stack
-
-            // Three dense rows keep mastering controls scan-friendly even on a
-            // small laptop while the expanded card owns the primary surface.
-            const bool compactMaster = col.getHeight() < 82;
-            const int row1H = compactMaster ? 25 : 31;
-            const int rowH = compactMaster ? 18 : 21;
-            const int rowGap = compactMaster ? 2 : 3;
-            auto row1 = col.removeFromTop (row1H);
-            master.setBounds (row1.removeFromLeft (juce::jmin (48, row1.getWidth())));
-            row1.removeFromLeft (3);
-            masterFilter.setVisible (advancedVisible);
-            if (advancedVisible)
-            {
-                masterFilter.setBounds (row1.removeFromLeft (juce::jmin (34, row1.getWidth())));
-                row1.removeFromLeft (5);
-            }
-            else
-                masterFilter.setBounds ({});
-            masterTempoBounds = row1;
-
-            col.removeFromTop (rowGap);
-            auto row2 = col.removeFromTop (rowH);
-            aiMasterButton.setVisible (true);
-            aiMasterMode.setVisible (true);
-            aiMasterButton.setBounds (row2.removeFromLeft (juce::jmin (64, row2.getWidth())));
-            row2.removeFromLeft (3);
-            if (row2.getWidth() >= 70)
-            {
-                aiMasterAmount.setVisible (true);
-                aiMasterAmount.setBounds (row2.removeFromRight (rowH));
-                row2.removeFromRight (3);
-            }
-            else
-            {
-                aiMasterAmount.setVisible (false);
-                aiMasterAmount.setBounds ({});
-            }
-            aiMasterMode.setBounds (row2);
-
-            col.removeFromTop (rowGap);
-            auto row3 = col.removeFromTop (juce::jmin (rowH, col.getHeight()));
-            limiter.setBounds (row3.removeFromLeft (juce::jmin (58, row3.getWidth())));
-            row3.removeFromLeft (4);
-            resetOutputButton.setVisible (true);
-            resetOutputButton.setBounds (row3.removeFromRight (juce::jmin (82, row3.getWidth())));
-            row3.removeFromRight (4);
-            masterLufsBounds = row3;
-
-            col.removeFromTop (juce::jmax (4, rowGap));
-            auto monitorRow1 = col.removeFromTop (juce::jmin (22, col.getHeight()));
-            const int monitorHalf1 = juce::jmax (1, (monitorRow1.getWidth() - 3) / 2);
-            monitorMonoButton.setVisible (true);
-            monitorDimButton.setVisible (true);
-            monitorMonoButton.setBounds (monitorRow1.removeFromLeft (monitorHalf1));
-            monitorRow1.removeFromLeft (3);
-            monitorDimButton.setBounds (monitorRow1);
-
-            col.removeFromTop (3);
-            auto monitorRow2 = col.removeFromTop (juce::jmin (22, col.getHeight()));
-            const int monitorHalf2 = juce::jmax (1, (monitorRow2.getWidth() - 3) / 2);
-            monitorMuteButton.setVisible (true);
-            resetMetersButton.setVisible (true);
-            monitorMuteButton.setBounds (monitorRow2.removeFromLeft (monitorHalf2));
-            monitorRow2.removeFromLeft (3);
-            resetMetersButton.setBounds (monitorRow2);
-
-            col.removeFromTop (6);
-            masterCorrelationBounds = col.removeFromTop (juce::jmin (58, col.getHeight()));
-            col.removeFromTop (5);
-            masterSignalFlowBounds = col.removeFromTop (juce::jmin (34, col.getHeight()));
-        }
-
-        // Reveal / Reload are advanced-only; park them on the utility row when shown.
-        revealRecordingButton.setVisible (false); revealRecordingButton.setBounds ({});
-        reloadIntoDecksButton.setVisible (false); reloadIntoDecksButton.setBounds ({});
-    }
-
+    layoutMasterOutputDock();
     area.removeFromTop (stemdeck::tokens::gap6);
+
 
     // ── PERFORM footer: the performance pads ─────────────────────────────────
     // This strip used to be the arrangement-capture timeline. That put the
@@ -9324,7 +9257,9 @@ void MainPluginEditor::resized()
     // Anchor to the actual deck-strip top (not a hardcoded offset) so header/nav
     // stay visible even if the upper sections change height.
     const int overlayTop = deckPanelBounds[0].isEmpty() ? 252 : deckPanelBounds[0].getY();
-    const auto overlay = getLocalBounds().withTrimmedTop (overlayTop).reduced (8, 6);
+    // Overlays share the workspace inset; never cover the persistent navigation rail.
+    const auto overlay = getLocalBounds().withTrimmedLeft (88)
+                                        .withTrimmedTop (overlayTop).reduced (8, 6);
     pianoRoll.setBounds (overlay);
     mixerView.setBounds (overlay);
 
@@ -9439,6 +9374,8 @@ void MainPluginEditor::hidePerformSurface()
                                    (juce::Component*) &samplerLabel, (juce::Component*) &recordStatus })
         hide (*comp);
     hide (performanceFlowButton);
+    hide (masterTapButton);
+    hide (masterKeyLockButton);
     for (auto& button : sceneButtons) hide (button);
     performanceCoachBounds = {};
 
@@ -9967,32 +9904,6 @@ void MainPluginEditor::timerCallback()
         }
     }
 
-    // ── Motion: nav underline slides toward the active view's cell ──────────
-    {
-        const juce::Button* navBtns[3] = { &toggleLibraryButton, &navDecksButton,
-                                           &pianoRollButton };
-        int active = browserVisible ? 0 : -1;
-        for (int i = 0; i < 3; ++i)
-            if (active < 0 && navBtns[i]->getToggleState()) { active = i; break; }
-
-        float tx = navUnderlineX, tw = 0.0f;
-        if (active >= 0 && ! navRects[(size_t) active].isEmpty())
-        {
-            tx = (float) navRects[(size_t) active].getX() + 8.0f;
-            tw = (float) navRects[(size_t) active].getWidth() - 16.0f;
-        }
-        const float k  = 0.35f;   // short, responsive ease at the current UI cadence
-        const float nx = navUnderlineX < 0.0f ? tx : navUnderlineX + (tx - navUnderlineX) * k;
-        const float nw = navUnderlineW + (tw - navUnderlineW) * k;
-        if (std::abs (nx - navUnderlineX) > 0.2f || std::abs (nw - navUnderlineW) > 0.2f)
-        {
-            navUnderlineX = nx;
-            navUnderlineW = nw;
-            if (! navRects[0].isEmpty())
-                repaint (navRects[0].getX() - 4, navRects[0].getBottom() - 5,
-                         navRects[2].getRight() - navRects[0].getX() + 8, 8);
-        }
-    }
     // ── Motion: repaint decaying pad flashes ────────────────────────────────
     {
         const double nowMs = juce::Time::getMillisecondCounterHiRes();
@@ -10051,6 +9962,7 @@ void MainPluginEditor::timerCallback()
         everyKeyLocked = everyKeyLocked
                       && processorRef.parameters().getRawParameterValue (deckPrefix (d) + "KeyLock")->load() > 0.5f;
     keyLockAllButton.setToggleState (everyKeyLocked, juce::dontSendNotification);
+    masterKeyLockButton.setToggleState (everyKeyLocked, juce::dontSendNotification);
     pluginHostStatus.setText (processorRef.getPluginHostStatus(), juce::dontSendNotification);
     const bool recording = processorRef.isMasterRecording();
     arrRecordButton.setToggleState (recording, juce::dontSendNotification);
@@ -10058,8 +9970,9 @@ void MainPluginEditor::timerCallback()
                                                 : juce::String ("Record");
     if (arrRecordButton.getButtonText() != recordLabel)
         arrRecordButton.setButtonText (recordLabel);
-    // topRecordButton self-paints its active (red) state from isActive(); label pulses.
-    topRecordButton.setLabel (recording ? "Recording \xe2\x80\xa2" : "Record");
+    // State is red, action is explicit, and accessible name matches the action.
+    topRecordButton.setLabel (recording ? "Stop Rec" : "Record");
+    topRecordButton.setName (recording ? "Stop recording" : "Record performance");
 
     // Persistent recording/system-health model. Every field is sourced from the
     // corresponding engine or recorder; no badge is driven by showcase/demo state.
@@ -10107,8 +10020,12 @@ void MainPluginEditor::timerCallback()
             if (volume == juce::File())
                 volume = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
             const auto freeBytes = volume.getBytesFreeOnVolume();
+            // Master + mic, one printed file per channel, and a clean source per
+            // track deck. The previous fixed deck-count estimate omitted prints.
+            const int recordingFiles = 2 + processorRef.getNumChannels()
+                                         + processorRef.getNumTrackDecks();
             const double bytesPerSecond = juce::jmax (1.0, sr) * 2.0 * 3.0
-                                        * (double) (MainPluginProcessor::numDecks + 2);
+                                        * (double) recordingFiles;
             cachedDiskMinutes = freeBytes > 0
                               ? (int) ((double) freeBytes / bytesPerSecond / 60.0) : -1;
         }
@@ -10117,7 +10034,7 @@ void MainPluginEditor::timerCallback()
     }
 
     // Meters live in the MASTER OUTPUT panel — refresh continuously.
-    if (visualActivity && ! masterOutBounds.isEmpty()
+    if ((visualActivity || (uiTimerTick % 15) == 0) && ! masterOutBounds.isEmpty()
         && (! cpuPressureMode || (uiTimerTick % 3) == 0))
         repaint (masterOutBounds);
 
@@ -10255,12 +10172,15 @@ void MainPluginEditor::timerCallback()
         deckControls[(size_t) i].stemStatus.setText (processorRef.getDeckStemProviderStatus (i), juce::dontSendNotification);
         const float splitProgress = processorRef.getDeckStemSeparationProgress (i);
         const bool splitting = splitProgress < 0.999f;
+        const auto previewStem = processorRef.deckAt (i).getStemAudio (DeckPlayer::drumsStem);
+        const bool livePreview = previewStem && previewStem->progressive;
         deckControls[(size_t) i].aiStems.setButtonText (
-            splitting ? "CANCEL " + juce::String ((int) std::round (splitProgress * 100.0f)) + "%"
-                      : "AI SPLIT");
+            splitting ? juce::String (livePreview ? "LIVE " : "CANCEL ") + juce::String ((int) std::round (splitProgress * 100.0f)) + "%"
+                      : livePreview ? "STEM PREVIEW"
+                      : processorRef.deckHasNeuralStems (i) ? "STEMS READY" : "RETRY STEMS");
         deckControls[(size_t) i].aiStems.setTooltip (
-            splitting ? "Cancel stem separation; completed cached stems are kept"
-                      : "Create vocals, drums, bass, and other stems in the background");
+            splitting ? "Stems respond in prepared regions; unprepared positions play the original. Click to cancel all pending preparation."
+                      : "Songs separate automatically on load. Retry preparation if it failed or was cancelled.");
 
         const auto path = processorRef.getDeckPath (i);
         if (path != deckPaths[(size_t) i])

@@ -58,6 +58,53 @@ public:
 
 int main()
 {
+    {
+        ChannelGraph lifetime;
+        std::weak_ptr<const GraphSnapshot> old = lifetime.current();
+        {
+            auto audio = lifetime.readForAudio();
+            for (int i = 0; i < 20; ++i)
+                lifetime.publish (std::make_shared<GraphSnapshot>());
+            if (old.expired() || ! audio->channels.empty())
+            {
+                std::cerr << "FAIL: borrowed audio graph reclaimed during read\n";
+                return 1;
+            }
+        }
+        if (old.expired())
+        {
+            std::cerr << "FAIL: borrowed graph destroyed on audio guard release\n";
+            return 1;
+        }
+        lifetime.publish (std::make_shared<GraphSnapshot>());
+        if (! old.expired())
+        {
+            std::cerr << "FAIL: borrowed retired graph leaked after readers left\n";
+            return 1;
+        }
+    }
+    // Deterministic reclamation regression: hold one audio snapshot across
+    // several control-thread publications, then let the callback release it.
+    // The object must survive until the next control-thread collection.
+    {
+        ChannelGraph lifetime;
+        auto audioSnapshot = lifetime.current();
+        std::weak_ptr<const GraphSnapshot> retired = audioSnapshot;
+        for (int i = 0; i < 4; ++i)
+            lifetime.publish (std::make_shared<GraphSnapshot>());
+        audioSnapshot.reset();
+        if (retired.expired())
+        {
+            std::cerr << "FAIL: snapshot destroyed on reader release\n";
+            return 1;
+        }
+        lifetime.publish (std::make_shared<GraphSnapshot>());
+        if (! retired.expired())
+        {
+            std::cerr << "FAIL: unused retired snapshot was not reclaimed\n";
+            return 1;
+        }
+    }
     constexpr int block = 256, chans = 2;
     constexpr juce::int64 totalBlocks = 60000;   // ~5.8 min of audio at 44.1k/256
 
@@ -117,7 +164,7 @@ int main()
         juce::MidiBuffer midi; ctx.midi = &midi;
 
         master.clear();
-        auto snap = graph.current();                 // the one lock-free read
+        auto snap = graph.readForAudio();            // bounded, lock-free read guard
         for (auto& ch : snap->channels)
             if (ch != nullptr)
                 ch->processBlock (master, ctx);

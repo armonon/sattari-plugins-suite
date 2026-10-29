@@ -11,9 +11,8 @@
 // of the channel architecture: reverb on a live vocal is the same mechanism as
 // reverb on a deck.
 //
-// Monitoring note (honest scope): this is the COMPENSATED mix path. A true
-// low-latency monitoring path (direct/hardware monitoring) is a separate concern
-// the spec calls out in §3.3 and is NOT implemented here.
+// Low-latency mode bypasses input processing/inserts/channel compensation, not
+// master processing or physical driver latency. Hardware direct monitoring is separate.
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include <JuceHeader.h>
@@ -35,6 +34,12 @@ public:
     float getInputGain() const noexcept        { return gain.load (std::memory_order_relaxed); }
     void  setMonitorEnabled (bool on) noexcept { monitor.store (on, std::memory_order_relaxed); }
     bool  isMonitorEnabled() const noexcept    { return monitor.load (std::memory_order_relaxed); }
+    void setRecordArmed (bool on) noexcept { armed.store (on); }
+    bool isRecordArmed() const noexcept { return armed.load(); }
+    void setLowLatency (bool on) noexcept { lowLatency.store (on); }
+    bool bypassChannelLatency() const noexcept override { return lowLatency.load(); }
+    bool isConnected() const noexcept { return connected.load(); }
+    bool isClipping() const noexcept { return clipping.load(); }
     bool  contributesToMonitorMix() const noexcept override
     {
         return monitor.load (std::memory_order_relaxed);
@@ -60,7 +65,12 @@ public:
 
     void prepare (double sampleRate, int, int) override
     {
+        monitor.store (false);
+        connected.store (false);
         const double sr = sampleRate > 0.0 ? sampleRate : 44100.0;
+        clipHoldLength = (int) (sr * 2.0);
+        clipHoldRemaining = 0;
+        clipping.store (false);
         eq.prepare (sr, 2);
         filter.prepare (sr);
         eq.reset();
@@ -71,14 +81,19 @@ public:
     void processInto (juce::AudioBuffer<float>& scratch, const BlockContext& ctx) noexcept override
     {
         const auto* in = ctx.inputAudio;
-        if (in == nullptr || ctx.numSamples <= 0 || in->getNumChannels() <= 0)
-        { peak.store (0.0f, std::memory_order_relaxed); return; }
+        if (in == nullptr || ctx.numSamples <= 0 || in->getNumChannels() <= 0
+            || scratch.getNumChannels() <= 0)
+        { monitor.store (false); connected.store (false); peak.store (0.0f, std::memory_order_relaxed); return; }
 
-        const int n = juce::jmin (ctx.numSamples, in->getNumSamples());
+        const int n = juce::jmin (ctx.numSamples, in->getNumSamples(), scratch.getNumSamples());
         if (n <= 0) return;
 
         const float g   = gain.load (std::memory_order_relaxed);
         const int   src = sourceChannel.load (std::memory_order_relaxed);
+        // Never substitute a different hardware channel after a device change.
+        if (src >= in->getNumChannels())
+        { monitor.store (false); connected.store (false); peak.store (0.0f); return; }
+        connected.store (true);
 
         float blockPeak = 0.0f;
         for (int ch = 0; ch < scratch.getNumChannels(); ++ch)
@@ -88,7 +103,6 @@ public:
             const int from = src >= 0 ? juce::jlimit (0, in->getNumChannels() - 1, src)
                                       : juce::jmin (ch, in->getNumChannels() - 1);
             scratch.copyFrom (ch, 0, *in, from, 0, n);
-            blockPeak = juce::jmax (blockPeak, in->getMagnitude (from, 0, n));
         }
 
         // ── EQ + filter (same processors the decks use) ──
@@ -100,7 +114,7 @@ public:
         const bool needFilter = std::abs (fc - 0.5f) > 0.005f;
         const float bipolarFilter = (0.5f - fc) * 2.0f;
 
-        if (needEq || needFilter)
+        if (! bypassChannelLatency() && (needEq || needFilter))
         {
             auto* L = scratch.getWritePointer (0);
             auto* R = scratch.getNumChannels() > 1 ? scratch.getWritePointer (1) : L;
@@ -119,12 +133,18 @@ public:
         // decide whether it reaches the master. This keeps monitor-off recordings
         // intact instead of recording silence.
         scratch.applyGain (0, n, g);
-        peak.store (blockPeak * g, std::memory_order_relaxed);
+        for (int ch = 0; ch < scratch.getNumChannels(); ++ch)
+            blockPeak = juce::jmax (blockPeak, scratch.getMagnitude (ch, 0, n));
+        peak.store (blockPeak, std::memory_order_relaxed);
+        clipHoldRemaining = blockPeak >= 0.99f ? clipHoldLength : juce::jmax (0, clipHoldRemaining - n);
+        clipping.store (clipHoldRemaining > 0);
     }
 
 private:
     std::atomic<float> gain    { 1.0f };
-    std::atomic<bool>  monitor { true };
+    std::atomic<bool>  monitor { false };
+    std::atomic<bool> armed { false }, lowLatency { false }, connected { false }, clipping { false };
+    int clipHoldLength = 96000, clipHoldRemaining = 0;
     std::atomic<int>   sourceChannel { -1 };
     std::atomic<float> peak    { 0.0f };
     std::atomic<float> lowDb { 0.0f }, midDb { 0.0f }, highDb { 0.0f };

@@ -23,36 +23,37 @@ namespace stemdeck::tokens
 {
 
 // ── Surfaces (darkest → lightest, by nesting depth) ──────────────────────────
-inline constexpr juce::uint32 bgApp          = 0xff08090B;   // edge-to-edge performance canvas
-inline constexpr juce::uint32 bgPanel        = 0xff15171B;   // primary source surface
-inline constexpr juce::uint32 bgPanel2       = 0xff1C1F24;   // lifted contextual surface
-inline constexpr juce::uint32 bgWell         = 0xff0B0D10;   // waveform / musical content well
-inline constexpr juce::uint32 bgWell2        = 0xff060709;   // deepest meter / timeline recess
-inline constexpr juce::uint32 bgControl      = 0xff24272D;   // raised control face
-inline constexpr juce::uint32 bgControlHover = 0xff30343C;
-inline constexpr juce::uint32 bgTile         = 0xff1B1E23;   // insert tile / knob face
+inline constexpr juce::uint32 bgApp          = 0xff141416;   // graphite canvas
+inline constexpr juce::uint32 bgPanel        = 0xff202023;   // primary source surface
+inline constexpr juce::uint32 bgPanel2       = 0xff28282C;   // lifted contextual surface
+inline constexpr juce::uint32 bgWell         = 0xff19191C;   // waveform / musical content well
+inline constexpr juce::uint32 bgWell2        = 0xff111113;   // deepest meter / timeline recess
+inline constexpr juce::uint32 bgControl      = 0xff343438;   // raised control face
+inline constexpr juce::uint32 bgControlHover = 0xff444449;
+inline constexpr juce::uint32 bgTile         = 0xff2D2D31;   // insert tile / knob face
 // Not a named var in tokens.css: the reference's channel components use this inline
 // for an IDLE channel panel. Recorded here so it stays a token, not a call-site hex.
-inline constexpr juce::uint32 bgIdle         = 0xff101216;   // idle source surface
+inline constexpr juce::uint32 bgIdle         = 0xff19191C;   // idle source surface
 
 // ── Borders ──────────────────────────────────────────────────────────────────
-inline constexpr juce::uint32 borderSubtle = 0xff2B2F36;
-inline constexpr juce::uint32 borderFaint  = 0xff171A1F;     // stem-lane dividers, grid
+inline constexpr juce::uint32 borderSubtle = 0xff424247;
+inline constexpr juce::uint32 borderFaint  = 0xff303034;     // stem-lane dividers, grid
 
 // ── Foreground (opacity ladder off #F2F2F5) ──────────────────────────────────
-inline constexpr juce::uint32 fgPrimary   = 0xffF1F3F6;      // headline numerics, active
-inline constexpr juce::uint32 fgSecondary = 0xffB7BCC5;      // body copy
-inline constexpr juce::uint32 fgTertiary  = 0xff858B95;      // labels, inactive
-inline constexpr juce::uint32 fgMuted     = 0xff5C626C;      // captions, hints
-inline constexpr juce::uint32 fgFaint     = 0xff373C44;      // disabled, dividers
+inline constexpr juce::uint32 fgPrimary   = 0xffF5F5F7;      // headline numerics, active
+inline constexpr juce::uint32 fgSecondary = 0xffD1D1D6;      // body copy
+inline constexpr juce::uint32 fgTertiary  = 0xffB3B3BD;      // labels, inactive
+inline constexpr juce::uint32 fgMuted     = 0xffA1A1AA;      // captions, hints
+inline constexpr juce::uint32 fgFaint     = 0xff62626A;      // disabled, dividers
 
 // ── Warn / meter ─────────────────────────────────────────────────────────────
-inline constexpr juce::uint32 signal   = 0xff00FF87;         // active / signal present LED
-inline constexpr juce::uint32 selected = 0xff55E5D0;         // focus / primary action
+inline constexpr juce::uint32 signal   = 0xff6EE7A8;         // active / signal present LED
+inline constexpr juce::uint32 selected = 0xff8BC5FF;         // focus / primary action
 inline constexpr juce::uint32 effects  = 0xffA855F7;         // automation / effects
 inline constexpr juce::uint32 warn     = 0xffFFB800;         // solo / caution
 inline constexpr juce::uint32 warn2    = 0xffFFB800;         // take marker / caution
 inline constexpr juce::uint32 meterHot = 0xffFF3B30;         // clip / overload / record
+inline constexpr juce::uint32 recordFill = 0xffBE3044;       // white-text recording face
 
 // ── Deck accents (distinguishable under protanopia/deuteranopia) ─────────────
 inline constexpr juce::uint32 deckA = 0xff4AD9C4;   // teal
@@ -71,11 +72,11 @@ inline constexpr juce::uint32 stemOth      = 0xff888780;   // gray
 inline constexpr juce::uint32 stemOthLight = 0xffB4B2A9;
 
 // ── Radii (by nesting depth — larger outside, tighter inside) ────────────────
-inline constexpr float radiusPanel   = 18.0f;  // source / master card
-inline constexpr float radiusWell    = 13.0f;  // musical content well
-inline constexpr float radiusControl = 10.0f;  // button, stepper
-inline constexpr float radiusInner   = 8.0f;   // chip inside a control
-inline constexpr float radiusPill    = 7.0f;   // status capsule
+inline constexpr float radiusPanel   = 14.0f;  // source / master card
+inline constexpr float radiusWell    = 8.0f;   // musical content well
+inline constexpr float radiusControl = 8.0f;  // button, stepper
+inline constexpr float radiusInner   = 4.0f;   // chip inside a control
+inline constexpr float radiusPill    = 4.0f;   // status capsule
 
 // ── Spacing scale (4px rhythm — do not deviate) ──────────────────────────────
 inline constexpr int gap1 = 2, gap2 = 3, gap3 = 4;
@@ -85,10 +86,10 @@ inline constexpr int gap7 = 9;    // panel inner padding
 inline constexpr int gap8 = 11, gap9 = 12, gap10 = 14;
 
 // ── Type sizes (tabular figures required for ALL numerics) ───────────────────
-inline constexpr float tCaption   = 9.0f;    // hints
-inline constexpr float tLabel     = 10.0f;   // panel headers (uppercase + tracking)
-inline constexpr float tSmall     = 11.0f;   // secondary labels, tags
-inline constexpr float tBody      = 12.0f;   // control labels
+inline constexpr float tCaption   = 10.0f;   // hints
+inline constexpr float tLabel     = 11.0f;   // panel headers (uppercase + tracking)
+inline constexpr float tSmall     = 12.0f;   // secondary labels, tags
+inline constexpr float tBody      = 13.0f;   // control labels
 inline constexpr float tControl   = 13.0f;   // button text, values
 inline constexpr float tName      = 17.0f;   // track / instrument name
 inline constexpr float tReadout   = 18.0f;   // LUFS, gain readouts
@@ -136,7 +137,7 @@ inline juce::Font ui (float size, bool medium = false)
 
 inline juce::Font section (float size, bool bold = true)
 {
-    return juce::Font (juce::FontOptions ("Avenir Next Condensed", size,
+    return juce::Font (juce::FontOptions (size,
                                           bold ? juce::Font::bold : juce::Font::plain));
 }
 

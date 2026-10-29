@@ -25,7 +25,8 @@ public:
     juce::String    name;
     juce::Colour    accent { 0xff4AD9C4 };
     int             slotIndex = -1;                 // APVTS param-bank binding (Step 2)
-    CrossfaderSide  cfSide    = CrossfaderSide::center;
+    // Updated during render, also read during message-thread project saves.
+    std::atomic<CrossfaderSide> cfSide { CrossfaderSide::center };
 
     ChannelType type() const noexcept { return body != nullptr ? body->type() : ChannelType::trackDeck; }
     ChannelBody* getBody() const noexcept { return body.get(); }
@@ -59,6 +60,7 @@ public:
     // Total latency this channel contributes right now: cached chain + live body.
     int getTotalLatencySamples() const noexcept
     {
+        if (body != nullptr && body->bypassChannelLatency()) return 0;
         return chainLatency.load (std::memory_order_relaxed)
              + (body != nullptr ? juce::jmax (0, body->getLatencySamples()) : 0);
     }
@@ -110,10 +112,11 @@ public:
 
         // Plugin delay compensation: hold this channel back so it lands aligned with
         // the most-delayed channel. Ring-buffer, no allocation, no branching per sample.
-        applyCompensation (ctx.numSamples);
+        if (! body->bypassChannelLatency()) applyCompensation (ctx.numSamples);
 
-        float busGain = cfSide == CrossfaderSide::ac ? ctx.leftBusGain
-                      : cfSide == CrossfaderSide::bd ? ctx.rightBusGain
+        const auto side = cfSide.load (std::memory_order_relaxed);
+        float busGain = side == CrossfaderSide::ac ? ctx.leftBusGain
+                      : side == CrossfaderSide::bd ? ctx.rightBusGain
                                                      : 1.0f;   // center: unaffected by crossfader
 
         // Muted, or something else is soloed and this isn't it -> contribute nothing.

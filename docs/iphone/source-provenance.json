@@ -1,0 +1,12 @@
+{
+  "date": "2026-10-29",
+  "target": "iPhone first",
+  "native_source": "/Users/lillypad/Projects/StemDeck copy",
+  "native_revision": "7af4feb58cec6b2bd7d5772d4dacd84d655e2eb8",
+  "working_tree_included": true,
+  "ios_source": "/Users/lillypad/Projects/StemDeck",
+  "original_folders_unchanged": true,
+  "copied_source_files": 812,
+  "design_reference": "/Users/lillypad/Projects/sattari-plugins-main/deliverables/stemdeck-mobile-concepts-2026-10-29",
+  "inherited_context": "Native repository brief is historical; user now explicitly prioritizes iPhone, live vocal recording and real-time mixing."
+}

@@ -23,6 +23,7 @@ PluginSandboxClient::~PluginSandboxClient()
 
 void PluginSandboxClient::prepare (double sampleRate, int blockSize, int channels)
 {
+    const juce::ScopedLock bridgeLock (audioBridgeLock);
     preparedSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     preparedBlockSize = juce::jlimit (1, stemdeck::sandbox::maxSamples, blockSize);
     preparedChannels = juce::jlimit (1, stemdeck::sandbox::maxChannels, channels);
@@ -53,6 +54,7 @@ juce::File PluginSandboxClient::locateHelperExecutable()
 
 bool PluginSandboxClient::createSharedFile()
 {
+    const juce::ScopedLock bridgeLock (audioBridgeLock);
     sharedFile = sandboxDirectory().getNonexistentChildFile (
         "audio-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()),
         ".sdipc", false);
@@ -149,9 +151,13 @@ void PluginSandboxClient::stop()
     stopTimer();
     intentionalStop.store (true, std::memory_order_release);
     ready.store (false, std::memory_order_release);
-    if (shared != nullptr)
-        stemdeck::sandbox::atomic (shared->shutdown).store (1, std::memory_order_release);
+    {
+        const juce::ScopedLock bridgeLock (audioBridgeLock);
+        if (shared != nullptr)
+            stemdeck::sandbox::atomic (shared->shutdown).store (1, std::memory_order_release);
+    }
     killWorkerProcess();
+    const juce::ScopedLock bridgeLock (audioBridgeLock);
     shared = nullptr;
     mapping.reset();
     if (sharedFile.existsAsFile()) sharedFile.deleteFile();
@@ -161,7 +167,9 @@ void PluginSandboxClient::stop()
 void PluginSandboxClient::process (juce::AudioBuffer<float>& audio,
                                    const juce::MidiBuffer& midi) noexcept
 {
-    if (! ready.load (std::memory_order_acquire) || shared == nullptr
+    const juce::ScopedTryLock bridgeLock (audioBridgeLock);
+    if (! bridgeLock.isLocked()
+        || ! ready.load (std::memory_order_acquire) || shared == nullptr
         || audio.getNumSamples() > stemdeck::sandbox::maxSamples
         || audio.getNumChannels() > stemdeck::sandbox::maxChannels)
         return;
@@ -213,16 +221,26 @@ void PluginSandboxClient::process (juce::AudioBuffer<float>& audio,
                    == stemdeck::sandbox::outputReady)
             stemdeck::sandbox::atomic (slot.state).store (
                 stemdeck::sandbox::free, std::memory_order_release);
-    if (newest != nullptr
-        && newest->samples == (std::uint32_t) audio.getNumSamples())
+    if (newest != nullptr)
     {
-        const int channels = juce::jmin ((int) newest->channels,
-                                         audio.getNumChannels());
-        for (int ch = 0; ch < channels; ++ch)
-            juce::FloatVectorOperations::copy (
-                audio.getWritePointer (ch),
-                newest->audio + (size_t) ch * stemdeck::sandbox::maxSamples,
-                audio.getNumSamples());
+        // Validate the whole result before replacing any dry samples. A NaN in
+        // one insert must not poison other channels when they reach the master
+        // sum. Old-size results (host buffer changes) must be recycled too.
+        bool valid = newest->samples == (std::uint32_t) audio.getNumSamples()
+                  && newest->channels == (std::uint32_t) audio.getNumChannels();
+        for (int ch = 0; valid && ch < audio.getNumChannels(); ++ch)
+            for (int i = 0; i < audio.getNumSamples(); ++i)
+                if (! std::isfinite (newest->audio[(size_t) ch * stemdeck::sandbox::maxSamples + (size_t) i]))
+                {
+                    valid = false;
+                    break;
+                }
+        if (valid)
+            for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+                juce::FloatVectorOperations::copy (
+                    audio.getWritePointer (ch),
+                    newest->audio + (size_t) ch * stemdeck::sandbox::maxSamples,
+                    audio.getNumSamples());
         stemdeck::sandbox::atomic (newest->state).store (
             stemdeck::sandbox::free, std::memory_order_release);
     }

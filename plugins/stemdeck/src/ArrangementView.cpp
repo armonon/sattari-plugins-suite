@@ -7,16 +7,17 @@ using namespace stemdeck::session;
 // ── palette ──────────────────────────────────────────────────────────────────
 namespace pal
 {
-const juce::Colour bgTop   { 0xff0e1017 };
-const juce::Colour bgBot   { 0xff08090d };
-const juce::Colour panelTop{ 0xff1b1f2a };
-const juce::Colour panelBot{ 0xff12151d };
-const juce::Colour hair    { 0x14ffffff };
-const juce::Colour textHi  { 0xfff3f6fc };
-const juce::Colour textMid { 0xff828b9e };
-const juce::Colour textLo  { 0xff474e60 };
-const juce::Colour accent  { 0xff2fd8f0 };   // product cyan
-const juce::Colour amber   { 0xffffb454 };   // transitions
+namespace T = stemdeck::tokens;
+const juce::Colour bgTop   { T::bgWell };
+const juce::Colour bgBot   { T::bgWell };
+const juce::Colour panelTop{ T::bgPanel };
+const juce::Colour panelBot{ T::bgPanel };
+const juce::Colour hair    { T::borderFaint };
+const juce::Colour textHi  { T::fgPrimary };
+const juce::Colour textMid { T::fgSecondary };
+const juce::Colour textLo  { T::fgMuted };
+const juce::Colour accent  { T::selected };
+const juce::Colour amber   { T::warn };   // transitions
 }
 
 namespace stemdeck
@@ -43,14 +44,11 @@ void panel (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Col
     g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
 }
 
-// Soft glow around a rounded rect: a few expanding translucent strokes.
+// A precise selection outline, not four blurred-looking overdraw passes.
 void glowRoundedRect (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour c)
 {
-    for (int i = 4; i >= 1; --i)
-    {
-        g.setColour (c.withAlpha (0.06f * (float) i));
-        g.drawRoundedRectangle (r.expanded ((float) i * 1.6f), radius + i * 1.6f, 1.4f);
-    }
+    g.setColour (c.withAlpha (0.85f));
+    g.drawRoundedRectangle (r.expanded (1.0f), radius + 1.0f, 1.5f);
 }
 
 // Filled mirror waveform with a vertical gradient.

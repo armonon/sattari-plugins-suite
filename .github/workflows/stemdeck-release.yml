@@ -29,6 +29,23 @@ jobs:
       - name: Install build tools
         run: brew install ninja ccache
 
+      - name: Fetch pinned ONNX Runtime
+        run: scripts/fetch_onnxruntime.sh
+
+      - name: Provision approved neural weights
+        env:
+          MODEL_ARCHIVE_URL: ${{ secrets.STEMDECK_MODEL_ARCHIVE_URL }}
+          MODEL_ARCHIVE_SHA256: ${{ secrets.STEMDECK_MODEL_ARCHIVE_SHA256 }}
+        run: |
+          test -n "$MODEL_ARCHIVE_URL" && test -n "$MODEL_ARCHIVE_SHA256" || {
+            echo "::error::A neural release requires an approved model archive URL and SHA-256."
+            exit 1
+          }
+          curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \
+            "$MODEL_ARCHIVE_URL" -o "$RUNNER_TEMP/stemdeck-models.tar.gz"
+          python3 scripts/provision_stemdeck_models.py \
+            "$RUNNER_TEMP/stemdeck-models.tar.gz" "$MODEL_ARCHIVE_SHA256" models
+
       - uses: actions/cache@v4
         with:
           path: .ccache
@@ -79,3 +96,9 @@ jobs:
             build/releases/*.pkg
             build/releases/*.sha256
           if-no-files-found: error
+
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/stemdeck-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/certificate.p12"

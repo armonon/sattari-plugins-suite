@@ -366,6 +366,10 @@ struct StemDeckArrangementTestAccess
                "v1 arrangement-only projects migrate while preserving missing media for relink");
 
         const auto beforeFuture = editor.arrangementView.toState().toXmlString();
+        editor.restoreProjectState (juce::ValueTree ("UNRELATED_XML"), "wrong root fixture");
+        check (editor.arrangementView.toState().toXmlString() == beforeFuture
+                   && editor.recordStatus.getText().containsIgnoreCase ("Invalid StemDeck"),
+               "unrelated XML is rejected without erasing the open arrangement");
         juce::ValueTree futureProject ("STEMDECK_PROJECT");
         futureProject.setProperty ("projectVersion", 999, nullptr);
         futureProject.appendChild (juce::ValueTree ("ARRANGEMENT"), nullptr);

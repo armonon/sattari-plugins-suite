@@ -12,6 +12,7 @@
 #include "LayoutStack.h"
 #include "FxTargetModel.h"
 #include "StemDeckDragPayload.h"
+#include "DesignTokens.h"
 #include <iostream>
 
 namespace
@@ -281,6 +282,33 @@ void testDragPayloadRoundTrips()
 
     audio.deleteFile();
 }
+
+void testReadableThemeContrast()
+{
+    namespace T = stemdeck::tokens;
+    const auto luminance = [] (juce::uint32 argb)
+    {
+        const auto linear = [] (unsigned byte)
+        {
+            const double value = byte / 255.0;
+            return value <= 0.04045 ? value / 12.92 : std::pow ((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear ((argb >> 16) & 255)
+             + 0.7152 * linear ((argb >> 8) & 255) + 0.0722 * linear (argb & 255);
+    };
+    const auto contrast = [&] (juce::uint32 a, juce::uint32 b)
+    {
+        const double x = luminance (a), y = luminance (b);
+        return (juce::jmax (x, y) + 0.05) / (juce::jmin (x, y) + 0.05);
+    };
+    // This checks opaque design tokens, not an accessibility certification for
+    // every rendered control (alpha overlays and small text need separate QA).
+    for (const auto surface : { T::bgApp, T::bgPanel, T::bgWell, T::bgControl })
+        for (const auto text : { T::fgPrimary, T::fgSecondary, T::fgTertiary, T::fgMuted })
+            check (contrast (text, surface) >= 4.5, "small-text palette contrast >= 4.5:1");
+    check (contrast (T::bgApp, T::selected) >= 4.5, "primary action text contrast");
+    check (contrast (T::fgPrimary, T::recordFill) >= 4.5, "record action text contrast");
+}
 } // namespace
 
 int main()
@@ -296,6 +324,7 @@ int main()
     testDegenerateInputs();
     testFxTargetSelectionIsExplicitAndStable();
     testDragPayloadRoundTrips();
+    testReadableThemeContrast();
 
     if (failures == 0) std::cout << "StemDeckLayout: all checks passed\n";
     else               std::cerr << "StemDeckLayout: " << failures << " check(s) failed\n";

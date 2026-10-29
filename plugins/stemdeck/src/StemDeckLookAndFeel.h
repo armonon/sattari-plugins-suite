@@ -3,9 +3,8 @@
 // =============================================================================
 //  StemDeck — professional DAW console LookAndFeel
 // -----------------------------------------------------------------------------
-//  Deep recessed work areas, raised control faces, technical typography and
-//  restrained hardware depth. Glow is reserved for signal/state; texture and
-//  bevels establish hierarchy without turning the interface into a skin.
+//  Ink surfaces, precise flat controls and an ice-blue interaction accent.
+//  Colour identifies state, not decoration. No blur, glow or animation timers.
 // =============================================================================
 
 #include <sattari_audio_core/SattariLookAndFeel.h>
@@ -71,7 +70,47 @@ public:
         setColour (juce::Slider::trackColourId, getAccent());
         setColour (juce::Slider::rotarySliderFillColourId, getAccent());
         setColour (juce::Label::textColourId, juce::Colour (kTextPrimary));
-        setDefaultSansSerifTypefaceName ("SF Compact");
+        setColour (juce::ComboBox::backgroundColourId, T::c (T::bgControl));
+        setColour (juce::ComboBox::textColourId, T::c (T::fgPrimary));
+        setColour (juce::ComboBox::outlineColourId, T::c (T::borderSubtle));
+        setColour (juce::ComboBox::arrowColourId, T::c (T::fgTertiary));
+        setColour (juce::TextEditor::backgroundColourId, T::c (T::bgWell));
+        setColour (juce::TextEditor::textColourId, T::c (T::fgPrimary));
+        setColour (juce::TextEditor::outlineColourId, T::c (T::borderSubtle));
+        setColour (juce::TextEditor::focusedOutlineColourId, T::c (T::selected));
+        setColour (juce::TextEditor::highlightColourId, T::c (T::selected).withAlpha (0.25f));
+        setColour (juce::PopupMenu::backgroundColourId, T::c (T::bgPanel2));
+        setColour (juce::PopupMenu::textColourId, T::c (T::fgPrimary));
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, T::c (T::bgControlHover));
+        setColour (juce::PopupMenu::highlightedTextColourId, T::c (T::fgPrimary));
+        setColour (juce::Slider::textBoxTextColourId, T::c (T::fgPrimary));
+    }
+
+    void drawComboBox (juce::Graphics& g, int width, int height, bool down,
+                       int, int, int, int, juce::ComboBox& box) override
+    {
+        namespace T = stemdeck::tokens;
+        auto r = juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (0.5f);
+        const bool focused = box.hasKeyboardFocus (true);
+        g.setColour (box.findColour (juce::ComboBox::backgroundColourId)
+                        .withMultipliedAlpha (box.isEnabled() ? 1.0f : 0.4f));
+        g.fillRoundedRectangle (r, T::radiusControl);
+        g.setColour (focused ? T::c (T::selected) : box.findColour (juce::ComboBox::outlineColourId).withAlpha (0.3f));
+        g.drawRoundedRectangle (r.reduced (0.5f), T::radiusControl, focused ? 2.0f : 1.0f);
+        const float cx = (float) width - 13.0f, cy = (float) height * 0.5f;
+        juce::Path chevron;
+        chevron.startNewSubPath (cx - 3.0f, cy - 1.5f);
+        chevron.lineTo (cx, cy + 1.5f);
+        chevron.lineTo (cx + 3.0f, cy - 1.5f);
+        g.setColour (box.findColour (juce::ComboBox::arrowColourId)
+                        .withMultipliedAlpha (box.isEnabled() ? (down ? 1.0f : 0.8f) : 0.4f));
+        g.strokePath (chevron, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
+    }
+
+    juce::Font getComboBoxFont (juce::ComboBox& box) override
+    {
+        return stemdeck::tokens::ui (juce::jlimit (10.0f, 13.0f, box.getHeight() * 0.48f));
     }
 
     // Calm edge-to-edge stage canvas. Musical content supplies the structure;
@@ -82,21 +121,7 @@ public:
     {
         using namespace stemdeck::palette;
 
-        juce::ColourGradient ground (juce::Colour (kBackground).brighter (0.025f),
-                                     bounds.getCentreX(), (float) bounds.getY(),
-                                     juce::Colour (stemdeck::tokens::bgWell2),
-                                     bounds.getCentreX(), (float) bounds.getBottom(), false);
-        g.setGradientFill (ground);
-        g.fillRect (bounds);
-
-        const auto glow = juce::Colour (stemdeck::tokens::selected).withAlpha (0.028f);
-        juce::ColourGradient field (glow, (float) bounds.getCentreX(),
-                                    (float) bounds.getY() - 60.0f,
-                                    juce::Colours::transparentBlack,
-                                    (float) bounds.getCentreX(),
-                                    (float) bounds.getY() + bounds.getHeight() * 0.72f,
-                                    true);
-        g.setGradientFill (field);
+        g.setColour (juce::Colour (kBackground));
         g.fillRect (bounds);
     }
 
@@ -109,6 +134,7 @@ public:
         using namespace stemdeck::palette;
         const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (6.0f);
         const auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
+        if (radius < 4.0f) return;
         const auto centre = bounds.getCentre();
         const auto angle  = startAngle + sliderPos * (endAngle - startAngle);
         const auto lineW  = juce::jmax (2.0f, radius * 0.070f);
@@ -118,10 +144,8 @@ public:
         auto fill = slider.findColour (juce::Slider::rotarySliderFillColourId);
         if (fill.isTransparent()) fill = getAccent();
 
-        // Recess and full sweep.
-        g.setColour (juce::Colours::black.withAlpha (0.42f));
-        g.fillEllipse (juce::Rectangle<float> (bodyR * 2.18f, bodyR * 2.18f)
-                           .withCentre (centre).translated (0.0f, 1.5f));
+        // Flat full sweep; value and pointer remain readable at small sizes.
+        if (! slider.isEnabled()) fill = fill.withMultipliedAlpha (0.35f);
         juce::Path track;
         track.addCentredArc (centre.x, centre.y, arcR, arcR, 0.0f, startAngle, endAngle, true);
         g.setColour (juce::Colour (kHairline));
@@ -132,26 +156,19 @@ public:
         {
             juce::Path arc;
             arc.addCentredArc (centre.x, centre.y, arcR, arcR, 0.0f, startAngle, angle, true);
-            g.setColour (fill.withAlpha (0.20f));
-            g.strokePath (arc, juce::PathStrokeType (lineW + 4.0f,
-                                                      juce::PathStrokeType::curved,
-                                                      juce::PathStrokeType::rounded));
             g.setColour (fill);
             g.strokePath (arc, juce::PathStrokeType (lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
-        // Brushed-metal cap.
+        // Quiet matte cap; only the value arc carries the channel colour.
         const auto body = juce::Rectangle<float> (bodyR * 2.0f, bodyR * 2.0f).withCentre (centre);
-        juce::ColourGradient metal (juce::Colour (stemdeck::tokens::bgControlHover).brighter (0.12f),
-                                    body.getX(), body.getY(),
-                                    juce::Colour (stemdeck::tokens::bgTile).darker (0.30f),
-                                    body.getRight(), body.getBottom(), false);
-        g.setGradientFill (metal);
+        g.setColour (juce::Colour (stemdeck::tokens::bgControl));
         g.fillEllipse (body);
-        g.setColour (juce::Colour (kHairline));
-        g.drawEllipse (body, 1.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.045f));
-        g.drawEllipse (body.reduced (2.0f), 1.0f);
+        if (slider.hasKeyboardFocus (true))
+        {
+            g.setColour (getAccent());
+            g.drawEllipse (body, 2.0f);
+        }
 
         // Single indicator line from cap centre toward the value angle.
         const float ca = std::cos (angle - juce::MathConstants<float>::halfPi);
@@ -216,15 +233,16 @@ public:
         auto r = b.getLocalBounds().toFloat().reduced (0.5f);
         const bool on = b.getToggleState();
 
-        // Nav-bar cells: text-only hover/active wash. The active underline is
-        // painted by the editor as a single animated bar that slides between cells.
+        // The editor paints selected navigation once. Children add interaction
+        // feedback only; doubling the selected wash muddied the colour hierarchy.
         if (b.getProperties().getWithDefault ("navNaked", false))
         {
-            if (on || shouldDrawDown || shouldDrawHighlighted)
+            if (shouldDrawDown || shouldDrawHighlighted)
             {
-                g.setColour (getAccent().withAlpha (on ? 0.12f : 0.06f));
+                g.setColour (getAccent().withAlpha (0.06f));
                 g.fillRoundedRectangle (r.reduced (2.0f), 6.0f);
             }
+            drawFocusRing (g, b, r);
             return;
         }
 
@@ -245,6 +263,7 @@ public:
                 g.setColour (juce::Colour (kPanelRaised).withAlpha (shouldDrawDown ? 0.55f : 0.30f));
                 g.fillRoundedRectangle (r, T::radiusControl);
             }
+            drawFocusRing (g, b, r);
             return;
         }
 
@@ -263,8 +282,9 @@ public:
                 g.setColour (pc.withAlpha (pressed ? 0.28f : on ? 0.18f : 0.10f));
                 g.fillRoundedRectangle (r, corner);
             }
-            g.setColour (pc.withAlpha (on || pressed || shouldDrawHighlighted ? 0.95f : 0.45f));
+            g.setColour (pc.withAlpha (on || pressed || shouldDrawHighlighted ? 0.65f : 0.12f));
             g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.2f);
+            drawFocusRing (g, b, r);
             return;
         }
 
@@ -286,74 +306,25 @@ public:
         else if (isSync)          semantic = juce::Colour (T::deckA);
         else if (isAuto || isSafe) semantic = juce::Colour (T::warn);
 
-        // Pressing moves the face toward its shadow by one physical pixel. This
-        // gives immediate feedback without scaling/blurring text or icons.
+        // Stable geometry: pressing changes contrast, never layout or text size.
         const float corner = kRadius;
-        if (! shouldDrawDown)
-        {
-            g.setColour (juce::Colours::black.withAlpha (0.38f));
-            g.fillRoundedRectangle (r.translated (0.0f, 2.0f), corner);
-        }
-        if (shouldDrawDown)
-            r = r.translated (0.0f, 1.0f).withTrimmedBottom (1.0f);
 
-        const bool emphasized = isRecord || isPrimary || isPositive || isSync || isAuto || isSafe;
-        juce::Colour top = juce::Colour (kPanelRaised);
-        juce::Colour bottom = juce::Colour (stemdeck::tokens::bgTile).darker (0.10f);
-        juce::Colour border = juce::Colour (kHairline);
-        if (on)
-        {
-            top = semantic.withAlpha (isRecord ? 0.96f : 0.34f);
-            bottom = semantic.withAlpha (isRecord ? 0.70f : 0.19f);
-            border = semantic.withAlpha (0.95f);
-        }
-        else if (emphasized)
-        {
-            const float idleTop = isRecord ? 0.34f : isSync ? 0.27f : 0.23f;
-            const float idleBottom = isRecord ? 0.15f : isSync ? 0.12f : 0.10f;
-            top = semantic.withAlpha (shouldDrawHighlighted ? idleTop + 0.10f : idleTop);
-            bottom = semantic.withAlpha (shouldDrawHighlighted ? idleBottom + 0.06f : idleBottom);
-            border = semantic.withAlpha (shouldDrawHighlighted ? 0.92f : isRecord ? 0.82f : 0.66f);
-        }
-        else if (isDanger)
-        {
-            top = semantic.withAlpha (shouldDrawHighlighted ? 0.18f : 0.10f);
-            bottom = semantic.withAlpha (0.05f);
-            border = semantic.withAlpha (shouldDrawHighlighted ? 0.62f : 0.34f);
-        }
-        else if (shouldDrawDown)
-        {
-            top = juce::Colour (kControlHover).darker (0.12f);
-            bottom = juce::Colour (kPanelRaised).darker (0.18f);
-        }
-        else if (shouldDrawHighlighted)
-        {
-            top = juce::Colour (kControlHover).brighter (0.035f);
-            bottom = juce::Colour (kPanelRaised);
-            border = juce::Colour (kGlassEdge);
-        }
-
-        if (! b.isEnabled())
-        {
-            top = top.withMultipliedAlpha (0.45f);
-            bottom = bottom.withMultipliedAlpha (0.45f);
-            border = border.withMultipliedAlpha (0.45f);
-        }
-
-        g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(),
-                                                 bottom, r.getX(), r.getBottom(), false));
+        // Neutral controls form the material; colour is reserved for meaningful
+        // active state. No permanently glowing utility buttons or layered bevels.
+        auto face = juce::Colour (shouldDrawHighlighted ? kControlHover : kPanelRaised);
+        auto border = juce::Colour (kHairline).withAlpha (0.3f);
+        if (on) face = semantic.withAlpha (0.18f);
+        if (isPrimary) face = semantic;
+        if (isRecord && on) face = juce::Colour (T::recordFill);
+        if (isDanger && shouldDrawHighlighted) face = semantic.withAlpha (0.16f);
+        if (shouldDrawDown) face = face.darker (0.16f);
+        if (! b.isEnabled()) face = face.withMultipliedAlpha (0.4f);
+        g.setColour (face);
         g.fillRoundedRectangle (r, corner);
-        // One soft highlight creates separation on dark panels without becoming
-        // a glossy/skeuomorphic bezel.
-        if (! shouldDrawDown)
-        {
-            g.setColour (juce::Colours::white.withAlpha (
-                on || emphasized ? 0.11f : shouldDrawHighlighted ? 0.085f : 0.045f));
-            g.drawLine (r.getX() + corner, r.getY() + 0.75f,
-                        r.getRight() - corner, r.getY() + 0.75f, 1.0f);
-        }
-        g.setColour (border);
-        g.drawRoundedRectangle (r.reduced (0.5f), corner, kBorder);
+        // A faint inner edge is enough to distinguish a control from its parent.
+        g.setColour (border.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.4f));
+        g.drawRoundedRectangle (r.reduced (0.5f), corner, 0.5f);
+        drawFocusRing (g, b, r);
     }
 
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
@@ -362,6 +333,7 @@ public:
         if (! button.getProperties().getWithDefault ("playIcon", false))
         {
             sattari::ui::SattariLookAndFeel::drawToggleButton (g, button, over, down);
+            drawFocusRing (g, button, button.getLocalBounds().toFloat().reduced (1.0f));
             return;
         }
 
@@ -375,6 +347,7 @@ public:
         g.setColour (playing ? juce::Colour (T::selected).brighter (0.18f)
                              : juce::Colour (T::borderSubtle));
         g.drawRoundedRectangle (face.reduced (0.5f), T::radiusControl, 1.0f);
+        drawFocusRing (g, button, face);
 
         const float iconSide = face.getHeight() * 0.46f;
         auto icon = juce::Rectangle<float> (iconSide, iconSide).withCentre (face.getCentre());
@@ -477,12 +450,13 @@ public:
         else if (isSync)          semantic = juce::Colour (T::deckA);
         else if (isAuto || isSafe) semantic = juce::Colour (T::warn);
 
-        const float fs = juce::jlimit (8.5f, 12.0f, (float) b.getHeight() * 0.43f);
+        const float fs = juce::jlimit (11.0f, 13.0f, (float) b.getHeight() * 0.46f);
         g.setFont (T::ui (fs, on || isRecord || isPrimary || isSync || isAuto || isSafe));
         auto text = juce::Colour (kTextPrimary);
         if (on && isRecord) text = juce::Colours::white;
         else if (on || isRecord || isPrimary || isDanger || isPositive || isSync || isAuto || isSafe)
             text = isRecord ? juce::Colours::white.withAlpha (0.96f) : semantic.brighter (0.24f);
+        if (isPrimary) text = juce::Colour (T::bgApp);
         text = text.withMultipliedAlpha (b.isEnabled() ? (over || down ? 1.0f : 0.94f) : 0.38f);
         auto textBounds = b.getLocalBounds().reduced (8, 0);
         if (down) textBounds.translate (0, 1);
@@ -492,7 +466,8 @@ public:
         if (symbol.isNotEmpty() && textBounds.getWidth() >= 44)
         {
             auto icon = textBounds.removeFromLeft (14).withSizeKeepingCentre (12, 12);
-            drawSemanticIcon (g, icon.toFloat(), symbol, text);
+            drawSemanticIcon (g, icon.toFloat(), symbol,
+                              isRecord && ! on ? semantic.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.38f) : text);
             textBounds.removeFromLeft (4);
             g.drawFittedText (b.getButtonText(), textBounds, juce::Justification::centredLeft, 1);
         }
@@ -503,6 +478,14 @@ public:
     }
 
 private:
+    static void drawFocusRing (juce::Graphics& g, juce::Component& component,
+                               juce::Rectangle<float> bounds)
+    {
+        if (! component.isEnabled() || ! component.hasKeyboardFocus (true)) return;
+        g.setColour (stemdeck::tokens::c (stemdeck::tokens::selected));
+        g.drawRoundedRectangle (bounds.reduced (1.5f), stemdeck::tokens::radiusControl, 2.0f);
+    }
+
     static void drawSemanticIcon (juce::Graphics& g, juce::Rectangle<float> bounds,
                                   const juce::String& symbol, juce::Colour colour)
     {
@@ -555,34 +538,14 @@ private:
                                                     juce::PathStrokeType::rounded));
     }
 
-    // Slim color-coded handle: a flat block in the control's accent with one bright
-    // leading edge, so it reads as a precise handle rather than a stray white bar.
-    static void drawFaderCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Colour col)
+    // Neutral handle separates the draggable object from the coloured value.
+    // Two flat fills replace the miniature bevel and grip decoration.
+    static void drawFaderCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Colour)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.48f));
-        g.fillRoundedRectangle (cap.translated (0.0f, 1.5f), 2.0f);
-        juce::ColourGradient face (col.brighter (0.18f), cap.getX(), cap.getY(),
-                                   col.darker (0.24f), cap.getRight(), cap.getBottom(), false);
-        g.setGradientFill (face);
-        g.fillRoundedRectangle (cap, 2.0f);
-        g.setColour (juce::Colour (stemdeck::tokens::fgPrimary).withAlpha (0.92f));
-        if (cap.getWidth() >= cap.getHeight())   // horizontal handle → bright top edge
-            g.fillRect (cap.getX() + 1.5f, cap.getY() + 1.0f, cap.getWidth() - 3.0f, 1.3f);
-        else                                     // vertical handle → bright left edge
-            g.fillRect (cap.getX() + 1.0f, cap.getY() + 1.5f, 1.3f, cap.getHeight() - 3.0f);
-
-        // Two grip cuts make the cap read as a physical fader without adding noise.
-        g.setColour (juce::Colours::black.withAlpha (0.30f));
-        if (cap.getWidth() >= cap.getHeight())
-        {
-            g.drawVerticalLine ((int) cap.getCentreX() - 2, cap.getY() + 1.0f, cap.getBottom() - 1.0f);
-            g.drawVerticalLine ((int) cap.getCentreX() + 2, cap.getY() + 1.0f, cap.getBottom() - 1.0f);
-        }
-        else
-        {
-            g.drawHorizontalLine ((int) cap.getCentreY() - 2, cap.getX() + 1.0f, cap.getRight() - 1.0f);
-            g.drawHorizontalLine ((int) cap.getCentreY() + 2, cap.getX() + 1.0f, cap.getRight() - 1.0f);
-        }
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        g.fillRoundedRectangle (cap.translated (0.0f, 1.0f), 3.0f);
+        g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgPrimary));
+        g.fillRoundedRectangle (cap, 3.0f);
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StemDeckLookAndFeel)

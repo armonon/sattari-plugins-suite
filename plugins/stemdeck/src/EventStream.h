@@ -105,6 +105,7 @@ enum class ParamId : std::uint16_t
     transitionFrom, transitionTo, transitionCurve,
     masterStemGain, masterStemMute, masterStemSolo,
     chainMix, chainBypass,
+    inputArmed, inputLowLatency,
 
     count
 };

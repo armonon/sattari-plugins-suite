@@ -63,9 +63,15 @@ juce::File writeTestTrack (double seconds, int sampleRate)
 }
 } // namespace
 
+#include "auto_stem_load_contract.h"
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    if (argc == 2 && juce::String (argv[1]) == "--auto-stems")
+        return runAutoStemLoadContract();
+    if (argc == 2 && juce::String (argv[1]) == "--live-stems")
+        return runLiveStemModelContract();
 
     // Field-diagnostic mode: replay the exact processor state embedded in a recovery
     // project and verify the complete channel -> master path, not just DeckPlayer.

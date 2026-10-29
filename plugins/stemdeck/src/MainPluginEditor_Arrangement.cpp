@@ -3225,12 +3225,19 @@ void MainPluginEditor::ArrangementRecorderView::setLoopEnabled (bool shouldLoop)
 
 void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
 {
-    using namespace sattari::brand;
+    namespace T = stemdeck::tokens;
+    // The live recorder/editor is a separate surface from ArrangementView.
+    // Both must use the same palette; changing only the latter leaves Replay
+    // looking like a different application.
+    constexpr auto kAccent = T::selected, kAccentViolet = T::effects;
+    constexpr auto kDanger = T::meterHot, kHairline = T::borderFaint;
+    constexpr auto kPanelDeep = T::bgWell, kTextPrimary = T::fgPrimary;
+    constexpr auto kTextMuted = T::fgTertiary, kTextFaint = T::fgMuted;
     const auto bounds = getLocalBounds().toFloat();
 
     // Neutral, low-glare DAW canvas: dense enough for long sessions while the
     // clips and performance state carry the colour.
-    const auto panelBase = juce::Colour (0xff17191d);
+    const auto panelBase = T::c (T::bgPanel);
     g.setColour (panelBase);
     g.fillRoundedRectangle (bounds, 7.0f);
 
@@ -3259,7 +3266,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
 
     if (! toolRailBounds.isEmpty())
     {
-        g.setColour (juce::Colour (0xff10151b));
+        g.setColour (T::c (T::bgWell));
         g.fillRoundedRectangle (toolRailBounds.toFloat(), 6.0f);
         g.setColour (juce::Colour (kHairline).withAlpha (0.72f));
         g.drawRoundedRectangle (toolRailBounds.toFloat().reduced (0.5f), 6.0f, 1.0f);
@@ -3278,7 +3285,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
             toolRailButtonRects[(size_t) i] = button;
             if (active[(size_t) i])
             {
-                g.setColour (juce::Colour (0xff28323d));
+                g.setColour (T::c (T::bgControl));
                 g.fillRoundedRectangle (button.toFloat(), 6.0f);
                 g.setColour (juce::Colour (kAccent));
                 g.fillRoundedRectangle ((float) button.getX(), (float) button.getY() + 4.0f,
@@ -3353,9 +3360,9 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
     // state is the capture in?
     auto header = area.removeFromTop (28);
     auto titleBox = header.removeFromLeft (trackHeaderWidth);
-    g.setFont (stemdeck::tokens::section (14.5f));
+    g.setFont (T::section (17.0f));
     g.setColour (juce::Colour (kTextPrimary));
-    g.drawText ("ARRANGEMENT VIEW", titleBox.reduced (10, 0), juce::Justification::centredLeft);
+    g.drawText ("Arrangement", titleBox.reduced (10, 0), juce::Justification::centredLeft);
 
     const double maxLen = computeMaxLengthSeconds();
     const double projectBpm = juce::jlimit (40.0, 240.0, snapBpm > 0.0 ? snapBpm : 120.0);
@@ -3426,7 +3433,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
         0, juce::jmax (0, visibleLanes - lanesPerPage), firstVisibleLane);
 
     auto ruler = area.removeFromTop (rulerHeight);
-    g.setColour (juce::Colour (0xff202329));
+    g.setColour (T::c (T::bgPanel2));
     g.fillRect (ruler);
     auto rulerLabel = ruler.removeFromLeft (labelWidth);
     rulerBounds = ruler;   // timeline portion of the ruler — click here to seek
@@ -3468,7 +3475,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
         if (t > rulerLen) break;
         const int x = rulerTimeToX (t);
         const bool labeled = (bar % labelStep) == 0;
-        g.setColour (juce::Colour (kTextFaint).withAlpha (labeled ? 0.85f : 0.45f));
+        g.setColour (T::c (T::borderSubtle).withAlpha (labeled ? 0.85f : 0.45f));
         g.drawVerticalLine (x, (float) ruler.getY() + (labeled ? 3.0f : 8.0f), (float) ruler.getBottom());
         if (labeled)
         {
@@ -3515,7 +3522,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
 
         // Fixed track controls, visually separated from the scrolling timeline.
         auto headerCell = lane.removeFromLeft (labelWidth);
-        g.setColour (isSelected ? juce::Colour (0xff30343b) : juce::Colour (0xff272a30));
+        g.setColour (T::c (isSelected ? T::bgControl : T::bgPanel2));
         g.fillRect (headerCell);
         g.setColour (colour.withAlpha (isSelected ? 1.0f : 0.78f));
         g.fillRect (headerCell.getX(), headerCell.getY(), 5, headerCell.getHeight());
@@ -3535,7 +3542,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
         auto laneTitleBox = topLine.reduced (6, 0);
         auto typeBox = laneTitleBox.removeFromRight (58);
         g.setColour (juce::Colour (kTextPrimary).withAlpha (laneAudible (deckIndex) ? 0.96f : 0.42f));
-        g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+        g.setFont (T::ui (13.0f, true));
         g.drawText (laneTitle, laneTitleBox, juce::Justification::centredLeft, true);
         g.setColour (colour.withAlpha (0.16f));
         g.fillRoundedRectangle (typeBox.toFloat().reduced (1.0f, 3.0f), 3.0f);
@@ -3546,7 +3553,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
 
         auto drawTag = [&] (juce::Rectangle<int> r, const char* tag, bool on, juce::Colour onCol)
         {
-            g.setColour (on ? onCol.withAlpha (0.92f) : juce::Colour (0xff15171b));
+            g.setColour (on ? onCol.withAlpha (0.92f) : T::c (T::bgWell));
             g.fillRoundedRectangle (r.toFloat(), 3.0f);
             g.setColour (on ? juce::Colours::black.withAlpha (0.88f) : juce::Colour (kTextMuted));
             g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
@@ -3583,7 +3590,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
                      juce::Colour (kAccent));
 
             routeBtnRects[(size_t) deckIndex] = controls.reduced (2, 1);
-            g.setColour (juce::Colour (0xff15171b));
+            g.setColour (T::c (T::bgWell));
             g.fillRoundedRectangle (routeBtnRects[(size_t) deckIndex].toFloat(), 3.0f);
             g.setColour (juce::Colour (kTextMuted));
             g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
@@ -3609,7 +3616,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
         auto gainValue = gainRow.removeFromRight (42);
         auto gainTrack = gainRow.reduced (1, 5);
         gainSliderRects[(size_t) deckIndex] = gainTrack.expanded (0, 4);
-        g.setColour (juce::Colour (0xff111317));
+        g.setColour (T::c (T::bgWell2));
         g.fillRoundedRectangle (gainTrack.toFloat(), 2.0f);
         const float gainNorm = stemdeck::gainscale::bipolarDbToNorm (
             laneGainDb[(size_t) deckIndex]);
@@ -3634,7 +3641,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
 
         // Sunken "well": the track lane is distinctly darker than the panel around
         // it, with a top inner-shadow so it reads as recessed below the mixer.
-        g.setColour (juce::Colour (isSelected ? 0xff15181d : 0xff101216));
+        g.setColour (T::c (isSelected ? T::bgPanel : T::bgWell));
         g.fillRect (track);
         g.setColour (juce::Colours::black.withAlpha (0.55f));
         g.drawLine ((float) track.getX(), (float) track.getY() + 0.5f, (float) track.getRight(), (float) track.getY() + 0.5f, 1.0f);
@@ -3897,8 +3904,8 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
         }
         else if (! (deckIndex >= 0 && deckIndex < numEditableLanes && ! midiClips[(size_t) deckIndex].empty()))
         {
-            g.setColour (juce::Colour (kTextFaint).withAlpha (0.65f));
-            g.setFont (juce::FontOptions (10.0f));
+            g.setColour (T::c (T::fgMuted));
+            g.setFont (T::ui (11.0f));
             juce::String invitation;
             switch (trackStates[(size_t) deckIndex].type)
             {
@@ -4052,7 +4059,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
     // this panel makes the selected region's timing and fades immediately clear.
     if (! detailPanelBounds.isEmpty())
     {
-        g.setColour (juce::Colour (0xff202329));
+        g.setColour (T::c (T::bgPanel2));
         g.fillRoundedRectangle (detailPanelBounds.toFloat(), 5.0f);
         g.setColour (juce::Colours::white.withAlpha (0.07f));
         g.drawRoundedRectangle (detailPanelBounds.toFloat().reduced (0.5f), 5.0f, 1.0f);
@@ -4138,7 +4145,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
 
         auto drawInspectorTab = [&] (juce::Rectangle<int> r, const char* label, bool activeTab)
         {
-            g.setColour (activeTab ? juce::Colour (0xff28323d) : juce::Colour (0xff10151b));
+            g.setColour (T::c (activeTab ? T::bgControl : T::bgWell));
             g.fillRoundedRectangle (r.toFloat(), 5.0f);
             if (activeTab)
             {
@@ -4160,10 +4167,10 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
         {
             inspectorMuteRect = inspectorSoloRect = inspectorAutomationRect = inspectorGainTrackRect = {};
             g.setColour (juce::Colour (kTextPrimary));
-            g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-            g.drawText ("SELECT A TRACK", panel.removeFromTop (24), juce::Justification::centredLeft);
+            g.setFont (T::ui (14.0f, true));
+            g.drawText ("Select a track", panel.removeFromTop (24), juce::Justification::centredLeft);
             g.setColour (juce::Colour (kTextMuted));
-            g.setFont (juce::FontOptions (9.5f));
+            g.setFont (T::ui (12.0f));
             g.drawFittedText ("Choose a track or clip to edit its mix, automation and captured effects.",
                               panel.removeFromTop (58), juce::Justification::topLeft, 3);
         }

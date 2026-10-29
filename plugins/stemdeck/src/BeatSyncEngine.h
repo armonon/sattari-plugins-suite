@@ -84,6 +84,8 @@ public:
                                               double projectBeat,
                                               double sourceBeatLengthSamples,
                                               double sourceLengthSamples);
+    static double projectBeatForSourceSample (const TrackBeatGrid& grid, double sample,
+                                              double beatLength, double sourceLength);
 
     static PlaybackPlan makePlaybackPlan (const TransportSync::Snapshot& transport,
                                           const TrackBeatGrid& grid,

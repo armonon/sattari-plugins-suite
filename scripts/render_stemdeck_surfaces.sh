@@ -19,6 +19,9 @@ for surface in decks library mixer arranger performance; do
   "${renderer}" "${output_dir}/${surface}.png" 1680 1050 4 0 0 1 "${surface}"
 done
 "${renderer}" "${output_dir}/master-output.png" 1680 1050 4 0 0 1 performance 0 master-output
+"${renderer}" "${output_dir}/master-dock-laptop.png" 1180 760 4 0 0 1 performance 0 master-dock
+"${renderer}" "${output_dir}/master-dock-small.png" 1024 630 4 0 0 1 performance 0 master-dock
+"${renderer}" "${output_dir}/master-dock-recording.png" 1680 1050 4 0 0 1 performance 1 master-dock
 
 # Source editors are a separate performance workflow from DJ decks. Gate the
 # focused INPUT, TONE and FX states at the smallest supported working size so

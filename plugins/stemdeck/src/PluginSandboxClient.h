@@ -52,6 +52,9 @@ private:
     std::atomic<std::uint32_t> nextSequence { 1 };
     int preparedBlockSize = 512, preparedChannels = 2;
     double preparedSampleRate = 44100.0;
+    // The helper can restart independently of HostGraph's lock. Protect mapping
+    // lifetime locally; the audio thread only ever try-locks and fails dry.
+    juce::CriticalSection audioBridgeLock;
     mutable juce::CriticalSection messageLock;
     juce::String loadedName, lastMessage;
     juce::MemoryBlock latestState;

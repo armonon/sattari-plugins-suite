@@ -8,10 +8,19 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <thread>
 #include <string>
 
 struct StemDeckPluginSandboxTestAccess
 {
+    static juce::CriticalSection& bridgeLock (PluginSandboxClient& client)
+    { return client.audioBridgeLock; }
+    static void attach (PluginSandboxClient& client, stemdeck::sandbox::SharedAudio& audio)
+    {
+        client.shared = &audio;
+        client.ready.store (true, std::memory_order_release);
+    }
     static void simulateHelperCrash (PluginSandboxClient& client)
     {
         client.intentionalStop.store (false, std::memory_order_release);
@@ -136,6 +145,66 @@ void expectWarpEngineContract()
 
 void expectPluginHelperRecoveryContract()
 {
+    {
+        auto shared = std::make_unique<stemdeck::sandbox::SharedAudio>();
+        PluginSandboxClient isolated;
+        isolated.prepare (48000.0, 32, 2);
+        StemDeckPluginSandboxTestAccess::attach (isolated, *shared);
+        juce::AudioBuffer<float> signal (2, 32);
+        juce::MidiBuffer events;
+        for (int scenario = 0; scenario < 4; ++scenario)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                juce::FloatVectorOperations::fill (signal.getWritePointer (ch), 0.2f, 32);
+            for (auto& slot : shared->slots)
+                slot.state = stemdeck::sandbox::inputReady;
+            auto& result = shared->slots[0];
+            result.state = stemdeck::sandbox::outputReady;
+            result.sequence = 10;
+            result.samples = scenario == 1 ? 64 : 32;
+            result.channels = scenario == 2 ? 1 : 2;
+            for (int ch = 0; ch < 2; ++ch)
+                juce::FloatVectorOperations::fill (
+                    result.audio + (size_t) ch * stemdeck::sandbox::maxSamples, 0.7f, 64);
+            if (scenario == 3)
+                result.audio[stemdeck::sandbox::maxSamples + 31] = std::numeric_limits<float>::quiet_NaN();
+            isolated.process (signal, events);
+            const float expected = scenario == 0 ? 0.7f : 0.2f;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 32; ++i)
+                    if (! std::isfinite (signal.getSample (ch, i))
+                        || std::abs (signal.getSample (ch, i) - expected) > 1.0e-6f)
+                        fail ("sandbox result validation corrupted dry audio");
+            if (result.state != stemdeck::sandbox::free)
+                fail ("invalid/old-size sandbox result was not recycled");
+        }
+        // A restart holding the mapping lock must never stall the audio thread.
+        // Keep a valid wet result queued so this also verifies the dry fallback.
+        auto& result = shared->slots[0];
+        result.state = stemdeck::sandbox::outputReady;
+        result.channels = 2;
+        result.samples = 32;
+        for (int ch = 0; ch < 2; ++ch)
+            juce::FloatVectorOperations::fill (
+                result.audio + (size_t) ch * stemdeck::sandbox::maxSamples, 0.7f, 32);
+        std::atomic<bool> held { false }, release { false };
+        std::thread restarting ([&]
+        {
+            const juce::ScopedLock lock (StemDeckPluginSandboxTestAccess::bridgeLock (isolated));
+            held.store (true, std::memory_order_release);
+            for (int i = 0; i < 1000 && ! release.load (std::memory_order_acquire); ++i)
+                juce::Thread::sleep (1);
+        });
+        while (! held.load (std::memory_order_acquire))
+            std::this_thread::yield();
+        isolated.process (signal, events);
+        release.store (true, std::memory_order_release);
+        restarting.join();
+        if (std::abs (signal.getSample (0, 0) - 0.2f) > 1.0e-6f
+            || result.state != stemdeck::sandbox::outputReady)
+            fail ("sandbox restart contention did not immediately preserve dry audio");
+        std::cout << "Sandbox valid, non-finite and mismatched-layout result checks passed\n";
+    }
     PluginSandboxClient client;
     client.prepare (48000.0, 512, 2);
     juce::AudioBuffer<float> dry (2, 32);

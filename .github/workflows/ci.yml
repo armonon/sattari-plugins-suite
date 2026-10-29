@@ -27,6 +27,9 @@ jobs:
       - name: Source layout + truth-label gate
         run: ./scripts/validate_sources.sh
 
+      - name: Release model archive safety
+        run: python3 scripts/test_provision_stemdeck_models.py
+
       - name: Brand registry <-> Hub manifest sync
         run: python3 scripts/check_brand_registry_sync.py
 
@@ -62,7 +65,8 @@ jobs:
           - { plugin: sattari-arp,       test: SattariArpTimingContract }
           - { plugin: voxkey,            test: VoxKeyCoreContract }
           - { plugin: auto-pitch,        test: AutoPitchCoreContract, render: AutoPitchRender }
-          - { plugin: stemdeck,          test: StemDeckArchitectureContract }
+          # StemDeck's complete contracts and all formats are built below in
+          # stemdeck-dsp. Do not compile the same product again in this matrix.
           - { plugin: harmony,           test: HarmonyCoreContract, render: HarmonyRender }
           - { plugin: maqam,             test: MaqamCoreContract, render: MaqamRender }
           - { plugin: vocal-master,      test: VocalMasterCoreContract, render: VocalMasterRender }

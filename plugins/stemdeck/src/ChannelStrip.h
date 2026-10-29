@@ -25,7 +25,7 @@
 namespace stemdeck
 {
 
-class ChannelStrip : public juce::Component
+class ChannelStrip : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     struct State
@@ -40,6 +40,7 @@ public:
         bool  active  = false;   // MidiInstrument: a note is sounding
         int   midiChannel = 0;   // 0 = omni
         bool  clipping = false;
+        bool armed = true, lowLatency = false, connected = false;
         float lowDb = 0.0f, midDb = 0.0f, highDb = 0.0f;   // -24..+9.54; 0 = 100%
         float filter = 0.5f;                               // 0..1, 0.5 = bypass
         bool  muted = false;
@@ -63,6 +64,7 @@ public:
 
     // Hit targets the host wires up.
     std::function<void()>      onToggleMonitor;
+    std::function<void()>      onToggleArm, onToggleLowLatency;
     std::function<void()>      onRequestFocus;
     std::function<void(float)> onGainChanged;   // 0..3 linear
     std::function<void()>      onRemove;
@@ -87,6 +89,7 @@ public:
                           || s.monitor != state.monitor || s.active != state.active
                           || s.midiChannel != state.midiChannel
                           || s.clipping != state.clipping
+                          || s.armed != state.armed || s.lowLatency != state.lowLatency || s.connected != state.connected
                           || differs (s.lowDb, state.lowDb, 0.01f)
                           || differs (s.midDb, state.midDb, 0.01f)
                           || differs (s.highDb, state.highDb, 0.01f)
@@ -109,6 +112,7 @@ public:
         eqBounds.fill ({});
         editorTabBounds.fill ({});
         chooseBounds = removeBounds = {};
+        armBounds = latencyBounds = {};
 
         // The performance surface has one editor and many monitors. Unfocused
         // inputs/instruments retain identity, level, gain and their safety state,
@@ -171,6 +175,7 @@ public:
         body.removeFromTop (8);
 
         // Every source is a small instrument with its own vocabulary. These tabs
+        if (isInput) paintInputSafety (g, body);
         // deliberately expose only workflows that are wired today; unavailable
         // tuner/amp/plugin promises do not appear as decorative buttons.
         const std::array<juce::String, 4> pageNames = isInput
@@ -409,6 +414,8 @@ public:
                 return;
             }
         if (removeBounds.contains (p)) { if (onRemove) onRemove(); return; }
+        if (armBounds.contains (p)) { if (onToggleArm) onToggleArm(); return; }
+        if (latencyBounds.contains (p)) { if (onToggleLowLatency) onToggleLowLatency(); return; }
         if (isIdle() && chooseBounds.contains (p) && onCycleSource) { onCycleSource(); return; }
         if (muteBounds.contains (p))   { if (onToggleMute)   onToggleMute();   return; }
         if (soloBounds.contains (p))   { if (onToggleSolo)   onToggleSolo();   return; }
@@ -451,6 +458,26 @@ public:
     }
 
 private:
+    void paintInputSafety (juce::Graphics& g, juce::Rectangle<int>& body)
+    {
+        auto row = body.removeFromTop (28);
+        armBounds = row.removeFromLeft (row.getWidth() / 2).reduced (2);
+        latencyBounds = row.reduced (2);
+        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto r = i == 0 ? armBounds : latencyBounds;
+            const bool on = i == 0 ? state.armed : state.lowLatency;
+            g.setColour (on ? state.accent.withAlpha (0.2f) : juce::Colour (0xff252b33));
+            g.fillRoundedRectangle (r.toFloat(), 4.0f);
+            g.setColour (on ? state.accent : juce::Colours::lightgrey);
+            g.drawFittedText (i == 0 ? (state.armed ? "REC ARMED" : "REC OFF") : (state.lowLatency ? "LOW LAT ON" : "LOW LAT OFF"), r, juce::Justification::centred, 1);
+        }
+        auto status = body.removeFromTop (20);
+        g.setColour (state.clipping ? juce::Colours::salmon : juce::Colours::lightgrey);
+        g.drawFittedText (!state.connected ? "INPUT UNAVAILABLE" : state.clipping ? "CLIPPING" : "INPUT CONNECTED", status, juce::Justification::centred, 1);
+        body.removeFromTop (4);
+    }
 
     void paintCompact (juce::Graphics& g, juce::Rectangle<int> bounds)
     {
@@ -487,6 +514,7 @@ private:
         body.removeFromTop (8);
 
         // A tall segmented meter makes the compact object useful at a glance.
+        if (isInput) paintInputSafety (g, body);
         auto meter = body.removeFromTop (juce::jmax (80, body.getHeight() - 132));
         meter = meter.reduced (juce::jmax (8, meter.getWidth() / 5), 0);
         g.setColour (T::c (T::bgWell2));
@@ -685,6 +713,7 @@ private:
 
     State state;
     juce::Rectangle<int> gainBounds, actionBounds, filterBounds, muteBounds, soloBounds, sourceBounds;
+    juce::Rectangle<int> armBounds, latencyBounds;
     std::array<juce::Rectangle<int>, 3> eqBounds {};
     std::array<juce::Rectangle<int>, 4> editorTabBounds {};
     mutable juce::Rectangle<int> chooseBounds;

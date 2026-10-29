@@ -118,6 +118,7 @@ public:
     void triggerPad (int padIndex);
     void rewindDeck (int deckIndex);
     void seekDeckSeconds (int deckIndex, double seconds);
+    bool matchDecksToLeader (int leaderIndex, int quantumBeats = 1);
     void beatJumpDeck (int deckIndex, double bars);      // negative = back
 
     // Library audition is intentionally separate from every deck and from the
@@ -229,6 +230,11 @@ public:
         return performanceSafeMode.load (std::memory_order_acquire);
     }
     int getDroppedBufferCount() const noexcept;
+    // Keep scheduling overruns distinct from audio actually rejected by a recorder.
+    // The legacy aggregate above remains the conservative release/safety gate.
+    int getAudioDeadlineMissCount() const noexcept
+    { return audioDeadlineMisses.load (std::memory_order_relaxed); }
+    int getRecorderDroppedBlockCount() const noexcept;
     int getFaultedPluginCount() const { return hostGraph.getFaultedChainCount(); }
 
     // Quantized performance-bus looper. Commands are lock-free and are applied at
@@ -330,6 +336,8 @@ public:
     // editor emits an event instead of poking a body setter directly.
     void setInputGainDispatched      (int channelIndex, float linear);
     void setInputMonitorDispatched   (int channelIndex, bool on);
+    void setInputArmedDispatched     (int channelIndex, bool on);
+    void setInputLowLatencyDispatched (int channelIndex, bool on);
     void setInputSourceDispatched    (int channelIndex, int deviceChannel);
     void setInstGainDispatched       (int channelIndex, float linear);
     void setInstMidiChannelDispatched(int channelIndex, int midiChannel);
@@ -501,6 +509,7 @@ public:
     bool isMasterMonitorDim()  const noexcept { return masterMonitor.isDim(); }
     bool isMasterMonitorMute() const noexcept { return masterMonitor.isMute(); }
     float getMasterCorrelation() const noexcept { return masterMonitor.getCorrelation(); }
+    float getMasterRms() const noexcept { return masterMonitor.getRms(); }
     void resetMasterMetering() noexcept
     {
         liveLoudness.resetIntegration();
@@ -768,6 +777,9 @@ private:
     // are telemetry only; the gains below are applied in the render path itself.
     std::array<std::atomic<float>, 4> masterStemPeak {};
     StemProvider stemProvider;
+    friend struct StemDeckAutoStemTestAccess;
+    void loadPreparedStemSetAsync (int deckIndex, std::uint64_t sourceGeneration,
+                                   StemProvider::Result result);
 
     double currentSampleRate = 44100.0;
     int preparedBlockSize = 0;

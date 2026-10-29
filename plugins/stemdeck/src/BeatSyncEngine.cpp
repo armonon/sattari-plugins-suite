@@ -255,6 +255,25 @@ double BeatSyncEngine::wrapPositive (double value, double length) noexcept
     return wrapped;
 }
 
+double BeatSyncEngine::projectBeatForSourceSample (const TrackBeatGrid& grid,
+    double sample, double beatLength, double sourceLength)
+{
+    if (beatLength <= 1.0 || sourceLength <= 1.0) return 0;
+    sample = wrapPositive (sample, sourceLength);
+    if (grid.syncMode == SyncMode::strict || grid.syncMode == SyncMode::freeDrift)
+        return sample / beatLength;
+    double lo = 0, hi = grid.projectLengthBeats > 1.0
+        ? grid.projectLengthBeats : sourceLength / beatLength;
+    for (int i = 0; i < 48; ++i)
+    {
+        const double mid = (lo + hi) * 0.5;
+        if (mapBeatThroughWarpMarkers (grid, mid, beatLength, sourceLength,
+                                      grid.syncMode == SyncMode::groove) < sample) lo = mid;
+        else hi = mid;
+    }
+    return (lo + hi) * 0.5;
+}
+
 double BeatSyncEngine::mapBeatThroughWarpMarkers (const TrackBeatGrid& grid,
                                                   double projectBeat,
                                                   double sourceBeatLengthSamples,
@@ -274,16 +293,10 @@ double BeatSyncEngine::mapBeatThroughWarpMarkers (const TrackBeatGrid& grid,
     const WarpMarker* previous = nullptr;
     const WarpMarker* next = nullptr;
 
-    for (const auto& marker : grid.warpMarkers)
-    {
-        if (marker.projectBeat <= wrappedBeat)
-            previous = &marker;
-        else
-        {
-            next = &marker;
-            break;
-        }
-    }
+    const auto upper = std::upper_bound (grid.warpMarkers.begin(), grid.warpMarkers.end(), wrappedBeat,
+        [] (double beat, const WarpMarker& marker) { return beat < marker.projectBeat; });
+    if (upper != grid.warpMarkers.end()) next = &*upper;
+    if (upper != grid.warpMarkers.begin()) previous = &*std::prev (upper);
 
     // The analysed grid normally begins near the first audible beat and ends
     // before a trailing tail.  Treat the track edges as virtual markers so intro
@@ -328,7 +341,8 @@ BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSy
     plan.masterBpm = transport.bpm > 1.0 ? transport.bpm : 120.0;
     plan.masterBeatPosition = transport.ppqPosition;
     plan.sourceBpm = grid.effectiveSourceBpm();
-    plan.tempoRatio = juce::jlimit (0.25f, 4.0f, (float) plan.masterBpm / plan.sourceBpm);
+    plan.tempoRatio = globalBeatSyncEnabled
+        ? juce::jlimit (0.25f, 4.0f, (float) plan.masterBpm / plan.sourceBpm) : 1.0f;
     plan.syncEnabled = globalBeatSyncEnabled && transport.hostPlaying && std::isfinite (transport.ppqPosition);
 
     const double sourceBeatLength = referenceSampleRate > 1.0 && plan.sourceBpm > 1.0f
@@ -362,6 +376,20 @@ BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSy
                 plan.hasLockedSourcePosition = true;
                 break;
         }
+        if (grid.syncMode == SyncMode::anchor || grid.syncMode == SyncMode::groove)
+        {
+            // The stretcher must follow the local warp slope, not just the
+            // song-wide median BPM. Otherwise variable-tempo tracks accumulate
+            // phase error until the discontinuity recovery fires.
+            constexpr double step = 0.001;
+            const double ahead = mapBeatThroughWarpMarkers (grid, correctedProjectBeat + step,
+                sourceBeatLength, sourceLengthSamples, grid.syncMode == SyncMode::groove);
+            double delta = ahead - plan.lockedSourcePositionSamples;
+            if (delta < -sourceLengthSamples * 0.5) delta += sourceLengthSamples;
+            if (delta > 0)
+                plan.tempoRatio = juce::jlimit (0.25f, 4.0f,
+                    (float) (delta / step * plan.masterBpm / (60.0 * referenceSampleRate)));
+        }
     }
 
     // The status label is UI-only and allocates several juce::Strings; the audio
@@ -378,7 +406,9 @@ BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSy
         }
 
         plan.statusLabel = mode + u8 (" \xe2\x80\xa2 ") + juce::String (plan.sourceBpm, 1) + u8 ("\xe2\x86\x92") + juce::String (plan.masterBpm, 1) + u8 (" BPM \xe2\x80\xa2 ") + grid.interpretationLabel();
-        if (! plan.syncEnabled)
+        if (! globalBeatSyncEnabled)
+            plan.statusLabel = "Independent playback";
+        else if (! plan.syncEnabled)
             plan.statusLabel += u8 (" \xe2\x80\xa2 armed");
         else if (plan.hasLockedSourcePosition)
             plan.statusLabel += u8 (" \xe2\x80\xa2 grid-locked");

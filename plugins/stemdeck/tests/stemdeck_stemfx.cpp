@@ -11,6 +11,7 @@
 #include "TrackDeckBody.h"
 #include "MasterFx.h"
 #include "MasterMonitor.h"
+#include "InputBody.h"
 #include <iostream>
 #include <cmath>
 #include <vector>
@@ -62,12 +63,65 @@ struct DelayPlugin
 };
 } // namespace
 
+#include "progressive_stems_contract.h"
+
 int main()
 {
     std::cout << "StemFx contract\n";
+    checkProgressiveStems();
 
     constexpr double sr = 48000.0;
     constexpr int block = 512, channels = 2;
+
+    // Pin the existing transfer function while optimizing stationary controls.
+    // This independent scalar reference intentionally performs the old gain
+    // conversions every sample and includes automation/clamp changes.
+    {
+        EQProcessor eq;
+        eq.prepare (sr, 2);
+        std::array<float, 4> state {};
+        std::array<float, 4> coeff {};
+        const float hz[] { 220.0f, 350.0f, 3200.0f, 6000.0f };
+        for (size_t i = 0; i < coeff.size(); ++i)
+            coeff[i] = juce::jlimit (0.001f, 0.999f, 1.0f - std::exp (
+                -2.0f * juce::MathConstants<float>::pi * hz[i] / (float) sr));
+        float worst = 0.0f;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float source = 0.3f * std::sin ((float) i * 0.19f);
+            for (size_t band = 0; band < state.size(); ++band)
+                state[band] += coeff[band] * (source - state[band]);
+            const float loDb = i < 12000 ? 0.0f : i < 24000 ? 6.0f : -30.0f;
+            const float miDb = i < 24000 ? -3.0f : 20.0f;
+            const float hiDb = i < 36000 ? 9.0f : 0.0f;
+            const auto gain = [] (float db)
+            { return juce::Decibels::decibelsToGain (juce::jlimit (-24.0f, 12.0f, db)); };
+            const float low = state[0], mid = state[2] - state[1], high = source - state[3];
+            const float reference = low * gain (loDb)
+                + (0.65f * mid + 0.35f * (source - low - high)) * gain (miDb)
+                + high * gain (hiDb);
+            float left = source, right = source;
+            eq.processSample (left, right, loDb, miDb, hiDb);
+            worst = juce::jmax (worst, std::abs (left - reference), std::abs (right - reference));
+        }
+        check (worst < 1.0e-6f, "cached EQ matches original DSP across automation and gain clamps");
+    }
+
+    {
+        InputBody input;
+        input.prepare (sr, block, 2);
+        input.setLowDb (9.0f);
+        juce::AudioBuffer<float> source (1, block), output (2, block / 2);
+        juce::FloatVectorOperations::fill (source.getWritePointer (0), 0.05f, block);
+        output.clear();
+        BlockContext ctx;
+        ctx.inputAudio = &source;
+        ctx.numSamples = block; // destination is deliberately shorter
+        input.processInto (output, ctx);
+        check (std::abs (input.getInputPeak() - output.getMagnitude (0, output.getNumSamples())) < 1.0e-6f
+                   && input.getInputPeak() > 0.06f,
+               "input meter measures processed EQ gain and rendering respects destination capacity");
+    }
 
     // ── 1. Compensation aligns stems with unequal chain latency ──────────────
     {
@@ -189,11 +243,17 @@ int main()
             monitor.analyze (audio);
         check (monitor.getCorrelation() < -0.85f,
                "stereo-image meter exposes strongly anti-phase material");
+        check (std::abs (monitor.getRms() - 0.5f) < 1.0e-6f,
+               "master RMS measures stereo energy before monitor audition");
 
         monitor.setMono (true);
         monitor.processOutput (audio);
         check (audio.getMagnitude (0, audio.getNumSamples()) < 1.0e-6f,
                "mono audition reveals anti-phase cancellation");
+        check (std::abs (monitor.getRms() - 0.5f) < 1.0e-6f,
+               "monitor mono does not rewrite program RMS");
+        monitor.analyze (audio);
+        check (monitor.getRms() == 0.0f, "master RMS returns to silence");
 
         audio.clear();
         for (int c = 0; c < channels; ++c)
@@ -215,6 +275,11 @@ int main()
         monitor.resetMeter();
         check (std::abs (monitor.getCorrelation()) < 1.0e-6f,
                "master meter reset clears accumulated correlation");
+        juce::AudioBuffer<float> monoAudio (1, 64);
+        juce::FloatVectorOperations::fill (monoAudio.getWritePointer (0), 0.25f, 64);
+        monitor.analyze (monoAudio);
+        check (std::abs (monitor.getRms() - 0.25f) < 1.0e-6f,
+               "mono output configurations retain accurate master RMS");
     }
 
     std::cout << (failures == 0 ? "STEMFX_OK\n" : "STEMFX_FAILED\n");

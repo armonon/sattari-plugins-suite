@@ -12,6 +12,8 @@ MasterRecorder::~MasterRecorder()
 
 void MasterRecorder::prepare (double sampleRate, int numChannels, int blockSize)
 {
+    if (recording.load() || isThreadRunning())
+        stopRecording();
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     channels = juce::jmax (1, numChannels);
     if (blockSize > 0)
@@ -26,13 +28,19 @@ void MasterRecorder::rebuildPool()
     blockPool.clear();
     blockPool.reserve ((size_t) maxQueuedBlocks);
     for (int i = 0; i < maxQueuedBlocks; ++i)
-        blockPool.push_back (std::make_unique<juce::AudioBuffer<float>> (channels, block));
+    {
+        auto queued = std::make_unique<QueuedBlock>();
+        queued->audio.setSize (channels, block);
+        blockPool.push_back (std::move (queued));
+    }
+    silenceBlock.setSize (channels, block);
+    silenceBlock.clear();
     resetQueues();
 }
 
-juce::AudioBuffer<float>* MasterRecorder::popQueue (
+MasterRecorder::QueuedBlock* MasterRecorder::popQueue (
     juce::AbstractFifo& fifo,
-    std::array<juce::AudioBuffer<float>*, maxQueuedBlocks>& queue) noexcept
+    std::array<QueuedBlock*, maxQueuedBlocks>& queue) noexcept
 {
     int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
     fifo.prepareToRead (1, start1, size1, start2, size2);
@@ -46,8 +54,8 @@ juce::AudioBuffer<float>* MasterRecorder::popQueue (
 
 bool MasterRecorder::pushQueue (
     juce::AbstractFifo& fifo,
-    std::array<juce::AudioBuffer<float>*, maxQueuedBlocks>& queue,
-    juce::AudioBuffer<float>* block) noexcept
+    std::array<QueuedBlock*, maxQueuedBlocks>& queue,
+    QueuedBlock* block) noexcept
 {
     int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
     fifo.prepareToWrite (1, start1, size1, start2, size2);
@@ -79,11 +87,17 @@ void MasterRecorder::reset()
     closeWriter();
     targetFile = juce::File (juce::String{});
     droppedBlocks.store (0);
+    capturedSamples.store (0);
+    writtenSamples = 0;
 }
 
 bool MasterRecorder::beginRecording (const juce::File& destinationFile)
 {
     if (destinationFile.getFullPathName().isEmpty())
+        return false;
+    // JUCE opens existing files at EOF. Appending a second WAV header would
+    // leave players reading the OLD take. Never overwrite a take implicitly.
+    if (destinationFile.existsAsFile() && destinationFile.getSize() > 0)
         return false;
 
     reset();
@@ -115,7 +129,13 @@ bool MasterRecorder::beginRecording (const juce::File& destinationFile)
     stream.release();
     writer = std::move (newWriter);
     targetFile = destinationFile;
-    startThread (juce::Thread::Priority::normal);
+    // Disk writers must not be background-starved by analysis/UI work, but they
+    // are deliberately not real-time threads and never do I/O on the callback.
+    if (! startThread (juce::Thread::Priority::high))
+    {
+        closeWriter();
+        return false;
+    }
     recording.store (true);
     return true;
 }
@@ -129,7 +149,7 @@ juce::File MasterRecorder::stopRecording()
     return targetFile;
 }
 
-void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer)
+void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer, bool silence)
 {
     // `recording` (atomic) is the sole gate — the audio thread never touches the
     // `writer` unique_ptr, which the message thread resets in closeWriter().
@@ -140,6 +160,7 @@ void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer)
     const int srcCh = masterBuffer.getNumChannels();
     if (numSamples <= 0 || srcCh <= 0)
         return;
+    const auto startSample = capturedSamples.fetch_add (numSamples, std::memory_order_relaxed);
 
     // Never resize beyond the capacity negotiated in prepare(): that would allocate
     // on the real-time thread. A misbehaving host costs one reported dropped block,
@@ -158,19 +179,20 @@ void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer)
     }
 
     // setSize with avoidReallocating keeps the pool buffer's capacity (no RT alloc).
-    dst->setSize (channels, numSamples, false, false, true);
-    for (int ch = 0; ch < channels; ++ch)
-        dst->copyFrom (ch, 0, masterBuffer, juce::jmin (ch, srcCh - 1), 0, numSamples);
+    dst->startSample = startSample;
+    dst->audio.setSize (channels, numSamples, false, false, true);
+    if (silence) dst->audio.clear();
+    else for (int ch = 0; ch < channels; ++ch)
+        dst->audio.copyFrom (ch, 0, masterBuffer, juce::jmin (ch, srcCh - 1), 0, numSamples);
 
-    const bool writerWasIdle = pendingFifo.getNumReady() == 0;
     if (! pushQueue (pendingFifo, pendingQueue, dst))
     {
         pushQueue (freeFifo, freeQueue, dst);
         droppedBlocks.fetch_add (1);
         return;
     }
-    if (writerWasIdle)
-        notify();
+    // Thread::notify() locks JUCE's WaitableEvent mutex. Never signal it from
+    // the audio callback; the disk consumer polls at a queue-budgeted interval.
 }
 
 juce::File MasterRecorder::getTargetFile() const
@@ -178,8 +200,26 @@ juce::File MasterRecorder::getTargetFile() const
     return targetFile;
 }
 
+bool MasterRecorder::writeSilenceUntil (int64_t sample)
+{
+    while (writtenSamples < sample && writer != nullptr)
+    {
+        const auto count = (int) juce::jmin ((int64_t) silenceBlock.getNumSamples(),
+                                            sample - writtenSamples);
+        if (! writer->writeFromAudioSampleBuffer (silenceBlock, 0, count))
+        {
+            droppedBlocks.fetch_add (1, std::memory_order_relaxed);
+            return false;
+        }
+        writtenSamples += count;
+    }
+    return writtenSamples == sample;
+}
+
 void MasterRecorder::run()
 {
+    const int pollMs = juce::jlimit (1, 20, (int) (
+        poolBlockSize * (double) maxQueuedBlocks * 250.0 / currentSampleRate));
     double lastCheckpointMs = juce::Time::getMillisecondCounterHiRes();
     auto drainOne = [this] () -> bool
     {
@@ -188,8 +228,16 @@ void MasterRecorder::run()
         if (block == nullptr)
             return false;
 
-        if (block->getNumSamples() > 0 && writer)
-            writer->writeFromAudioSampleBuffer (*block, 0, block->getNumSamples());
+        if (block->audio.getNumSamples() > 0 && writer)
+        {
+            // A dropped queue block must never pull later audio earlier in time.
+            // Fill the hole on the disk thread, leaving the original fault visible.
+            if (writeSilenceUntil (block->startSample)
+                && writer->writeFromAudioSampleBuffer (block->audio, 0, block->audio.getNumSamples()))
+                writtenSamples += block->audio.getNumSamples();
+            else
+                droppedBlocks.fetch_add (1, std::memory_order_relaxed);
+        }
 
         pushQueue (freeFifo, freeQueue, block);
         return true;
@@ -205,17 +253,19 @@ void MasterRecorder::run()
         // of uncheckpointed tail. No file I/O touches the audio callback.
         if (writer != nullptr && now - lastCheckpointMs >= 1000.0)
         {
-            writer->flush();
+            if (! writer->flush()) droppedBlocks.fetch_add (1, std::memory_order_relaxed);
             lastCheckpointMs = now;
         }
         if (! wroteBlock)
-            wait (20);
+            wait (pollMs);
     }
 
     // Flush whatever remains after stop.
     while (drainOne()) {}
+    // Includes drops at the very end of a take, with no later queued block.
+    writeSilenceUntil (capturedSamples.load (std::memory_order_relaxed));
     if (writer != nullptr)
-        writer->flush();
+        if (! writer->flush()) droppedBlocks.fetch_add (1, std::memory_order_relaxed);
 }
 
 void MasterRecorder::closeWriter()

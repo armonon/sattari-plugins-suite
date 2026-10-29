@@ -121,7 +121,7 @@ int main (int argc, char** argv)
     if (scenario == "tools")
         for (int child = 0; child < ed->getNumChildComponents(); ++child)
             if (auto* button = dynamic_cast<juce::Button*> (ed->getChildComponent (child));
-                button != nullptr && button->getButtonText() == "More")
+                button != nullptr && button->getButtonText() == "Tools")
             {
                 button->triggerClick();
                 break;
@@ -232,6 +232,96 @@ int main (int argc, char** argv)
             mpe->keyPressed (juce::KeyPress ('F'));
             juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
         }
+
+    if (scenario == "master-dock" || scenario == "master-output")
+    {
+        int checked = 0;
+        for (int child = 0; child < ed->getNumChildComponents(); ++child)
+        {
+            auto* control = ed->getChildComponent (child);
+            if (! control->getComponentID().startsWith ("master-stem-")) continue;
+            ++checked;
+            if (! control->isVisible() || control->getWidth() < 18 || control->getHeight() < 18
+                || ! ed->getLocalBounds().contains (control->getBounds()))
+            {
+                std::cerr << "Master dock control missing or clipped: " << control->getComponentID() << "\n";
+                std::exit (2);
+            }
+        }
+        if (checked != 12) { std::cerr << "Expected 12 master stem controls\n"; std::exit (2); }
+        for (int child = 0; child < ed->getNumChildComponents(); ++child)
+        {
+            auto* control = ed->getChildComponent (child);
+            if (control->getComponentID() != "master-stem-gain-3") continue;
+            auto* gain = dynamic_cast<juce::Slider*> (control);
+            if (gain == nullptr) std::exit (2);
+            const auto before = gain->getValue();
+            gain->setValue (175.0, juce::sendNotificationSync);
+            const auto* parameter = proc.parameters().getRawParameterValue ("masterStemVocalsGain");
+            if (parameter == nullptr || std::abs (parameter->load() - 175.0f) > 0.01f)
+            { std::cerr << "Master vocals gain is not wired to DSP state\n"; std::exit (2); }
+            gain->setValue (before, juce::sendNotificationSync);
+        }
+    }
+
+    // Every primary surface must preserve the navigation rail. This catches an
+    // overlay laid out against the full editor instead of the workspace inset.
+    int navigationCount = 0;
+    for (int child = 0; child < ed->getNumChildComponents(); ++child)
+    {
+        auto* component = ed->getChildComponent (child);
+        if (component->getProperties().getWithDefault ("navNaked", false))
+            if (component->getTitle() == "Perform" || component->getTitle() == "Arrange"
+                || component->getTitle() == "Library")
+            {
+                ++navigationCount;
+                if (! component->isVisible() || component->getWidth() < 44
+                    || component->getHeight() < 44 || component->getRight() > 88)
+                { std::cerr << "Navigation rail control missing or clipped\n"; std::exit (2); }
+            }
+        if (component->isVisible()
+            && (component->getComponentID() == "arrange-workspace"
+                || component->getComponentID() == "mixer-workspace")
+            && component->getX() < 96)
+        { std::cerr << "Primary surface overlaps navigation rail\n"; std::exit (2); }
+    }
+    if (navigationCount != 3) { std::cerr << "Expected three workspace destinations\n"; std::exit (2); }
+
+    // Global transport must survive every surface and the minimum working size.
+    // Check the actual assembled components, not only the layout helper's math.
+    std::array<juce::Rectangle<int>, 2> transportBounds;
+    int transportCount = 0;
+    for (int child = 0; child < ed->getNumChildComponents(); ++child)
+    {
+        auto* control = ed->getChildComponent (child);
+        const auto id = control->getComponentID();
+        if (id != "global-play" && id != "global-record") continue;
+        ++transportCount;
+        if (! control->isVisible() || control->getWidth() < 90 || control->getHeight() < 40
+            || ! ed->getLocalBounds().contains (control->getBounds()))
+        { std::cerr << "Global transport missing or clipped: " << id << "\n"; std::exit (2); }
+        transportBounds[id == "global-play" ? 0 : 1] = control->getBounds();
+    }
+    if (transportCount != 2 || transportBounds[0].intersects (transportBounds[1]))
+    { std::cerr << "Global play/record overlap or are missing\n"; std::exit (2); }
+
+    // An expanded deck keeps its transport before the waveform at every tested
+    // size. Check the assembled UI so future visual passes cannot bury it again.
+    for (int child = 0; child < ed->getNumChildComponents(); ++child)
+    {
+        auto* wave = ed->getChildComponent (child);
+        const auto id = wave->getComponentID();
+        if (! wave->isVisible() || wave->getBounds().isEmpty() || ! id.endsWith ("-waveform")) continue;
+        const auto prefix = id.dropLastCharacters (9);
+        auto* play = ed->findChildWithID (prefix + "-play");
+        auto* cue = ed->findChildWithID (prefix + "-cue");
+        for (auto* control : { play, cue })
+            if (control == nullptr || ! control->isVisible() || control->getWidth() < 40
+                || control->getHeight() < 26 || control->getBottom() > wave->getY())
+            { std::cerr << "Deck transport is missing or below its waveform: " << prefix << "\n"; std::exit (2); }
+        if (play->getBounds().intersects (cue->getBounds()))
+        { std::cerr << "Deck Play/Cue overlap: " << prefix << "\n"; std::exit (2); }
+    }
 
     juce::Image img (juce::Image::ARGB, W, H, true);
     { juce::Graphics g (img); ed->paintEntireComponent (g, false); }

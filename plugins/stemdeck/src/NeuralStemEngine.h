@@ -68,7 +68,8 @@ public:
                             const SegmentCallback& onSegment,
                             const std::function<void(float)>& onProgress,
                             juce::String& message,
-                            std::function<bool()> shouldCancel = {});
+                            std::function<bool()> shouldCancel = {},
+                            std::function<int64_t()> currentPlayhead = {});
 
     // Interrupts active ONNX Session::Run calls during shutdown/cancel.
     void cancelPending() noexcept;

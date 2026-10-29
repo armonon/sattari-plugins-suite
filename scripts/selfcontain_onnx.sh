@@ -38,7 +38,8 @@ for bundle in "$@"; do
   fi
   [[ -n "$binary" ]] || { echo "no binary in $bundle" >&2; exit 1; }
 
-  if ! otool -L "$binary" | grep -q 'libonnxruntime'; then
+  binary_links="$(otool -L "$binary")"
+  if ! grep -q 'libonnxruntime' <<<"$binary_links"; then
     echo "skip (no onnx link): $bundle"
     continue
   fi
@@ -55,11 +56,13 @@ for bundle in "$@"; do
   desired_rpath="@loader_path/../Frameworks"
   if [[ "$bundle" == *.app ]]; then
     desired_rpath="@executable_path/../Frameworks"
-    if rpaths "$binary" | grep -qx "@loader_path/../Frameworks"; then
+    current_rpaths="$(rpaths "$binary")"
+    if grep -qx "@loader_path/../Frameworks" <<<"$current_rpaths"; then
       install_name_tool -delete_rpath "@loader_path/../Frameworks" "$binary"
     fi
   fi
-  rpaths "$binary" | grep -qx "$desired_rpath" \
+  current_rpaths="$(rpaths "$binary")"
+  grep -qx "$desired_rpath" <<<"$current_rpaths" \
     || install_name_tool -add_rpath "$desired_rpath" "$binary"
   while IFS= read -r rp; do
     case "$rp" in /*) install_name_tool -delete_rpath "$rp" "$binary" 2>/dev/null || true ;; esac

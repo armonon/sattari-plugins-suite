@@ -694,7 +694,7 @@ private:
     MainPluginProcessor& processorRef;
 
     // Shared suite UI + cross-plugin preset system.
-    StemDeckLookAndFeel lookAndFeel { sattari::brand::productAccent ("stemdeck") };
+    StemDeckLookAndFeel lookAndFeel { stemdeck::tokens::selected };
     stemdeck::KeyboardShortcutManager keyboardShortcuts;
     sattari::presets::SattariPresetManager presetManager;
     juce::ComboBox userPresets;
@@ -787,6 +787,9 @@ private:
     juce::Rectangle<int> fxRackPanelBounds {};   // trusted insert rack
     juce::Rectangle<int> masterFxPanelBounds {}; // retired; kept empty for state/UI compatibility
     juce::Rectangle<int> masterOutBounds {};     // master stems + output safety
+    void layoutMasterOutputDock();
+    void paintMasterOutputHealth (juce::Graphics&);
+    juce::Rectangle<int> masterRecordingBounds, masterActionsBounds, masterStemSummaryBounds;
     juce::Rectangle<int> masterMeterBounds {};  // stereo meter zone inside it
     juce::Rectangle<int> masterTempoBounds {};  // painted GLOBAL TEMPO box
     juce::Rectangle<int> masterLufsBounds {};   // live integrated LUFS + limiter GR readout
@@ -828,7 +831,8 @@ private:
     juce::ToggleButton hostSync, beatSync, micMonitor, liveMidiButton;
     juce::TextButton tapTempoButton { "Tap" };
     juce::TextButton masterDeckButton { "Tempo Lead A" };
-    juce::TextButton resetOutputButton { "Restore" };
+    juce::TextButton resetOutputButton { "Recover Audio" };
+    juce::TextButton masterTapButton { "Tap" }, masterKeyLockButton { "Key Lock" };
     juce::TextButton monitorMonoButton { "Mono" };
     juce::TextButton monitorDimButton  { "Dim -12" };
     juce::TextButton monitorMuteButton { "Mute" };
@@ -1233,7 +1237,6 @@ private:
     static int parseStemLaneFromParamID (const juce::String& id);
 
     // ── Motion state (eased in timerCallback @30Hz) ─────────────────────────
-    float navUnderlineX = -1.0f, navUnderlineW = 0.0f;      // sliding nav underline
     std::array<double, 8> padFlashMs {};                    // pad-trigger flash stamps
     juce::File pendingRecordingFile;
     juce::ValueTree pendingOverdubBase;

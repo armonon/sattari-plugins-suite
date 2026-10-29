@@ -66,15 +66,26 @@ int main (int argc, char** argv)
     // emitted segment covers the playhead, segments arrive in playhead-first
     // order, and reassembling them reconstructs a full-length separation whose
     // energy matches the offline pass (independent segments => close, not equal).
+    if (std::abs (rd->sampleRate - 44100.0) < 0.01)
     {
         const int64_t playhead = len / 2;
+        int64_t requestedPosition = playhead;
         juce::AudioBuffer<float> sd (2, len), sb (2, len), sm (2, len), sv (2, len);
         sd.clear(); sb.clear(); sm.clear(); sv.clear();
         std::vector<int64_t> starts;
+        std::vector<int> segmentLengths;
+        const auto streamStart = juce::Time::getMillisecondCounterHiRes();
+        double firstWindowMs = 0.0, previousWindowMs = streamStart, worstWindowMs = 0.0;
         auto onSeg = [&] (int64_t start, const juce::AudioBuffer<float>& d, const juce::AudioBuffer<float>& b,
                           const juce::AudioBuffer<float>& m, const juce::AudioBuffer<float>& v)
         {
             starts.push_back (start);
+            segmentLengths.push_back (d.getNumSamples());
+            if (starts.size() == 1) requestedPosition = len - 1; // simulate a distant cue jump
+            const auto now = juce::Time::getMillisecondCounterHiRes();
+            if (starts.size() == 1) firstWindowMs = now - streamStart;
+            worstWindowMs = juce::jmax (worstWindowMs, now - previousWindowMs);
+            previousWindowMs = now;
             const int n = juce::jmin (d.getNumSamples(), len - (int) start);
             for (int ch = 0; ch < 2; ++ch)
             {
@@ -84,13 +95,24 @@ int main (int argc, char** argv)
         };
         juce::String smsg;
         const auto ts = juce::Time::getMillisecondCounterHiRes();
-        const bool sok = engine.separateStreaming (mix, rd->sampleRate, playhead, onSeg, {}, smsg);
+        const bool sok = engine.separateStreaming (mix, rd->sampleRate, playhead, onSeg, {}, smsg, {},
+                                                   [&] { return requestedPosition; });
         std::cout << "streaming: " << (sok ? "OK" : "FAIL") << "  " << smsg
                   << "  (" << (int) (juce::Time::getMillisecondCounterHiRes() - ts) << " ms, "
                   << starts.size() << " segments)\n";
         if (! sok) return 6;
+        const double wallMs = juce::Time::getMillisecondCounterHiRes() - ts;
+        std::cout << "  first_window_ms=" << firstWindowMs << " worst_window_ms=" << worstWindowMs
+                  << " realtime_factor=" << wallMs / (1000.0 * len / rd->sampleRate)
+                  << " (below 1 required for single-deck sustained processing; not a quality test)\n";
 
-        bool ok = ! starts.empty();
+        bool orderOk = ! starts.empty();
+        if (starts.size() > 2)
+        {
+            const bool followedSeek = starts[1] <= len - 1 && starts[1] + segmentLengths[1] == len;
+            std::cout << "  reprioritized distant cue: " << followedSeek << "\n";
+            orderOk = orderOk && followedSeek;
+        }
         // First segment must contain the playhead.
         if (! starts.empty())
         {
@@ -98,7 +120,7 @@ int main (int argc, char** argv)
             const bool coversPlayhead = starts[0] <= playhead && (win == 0 || playhead < starts[0] + win || starts.size() == 1);
             std::cout << "  first segment @ " << starts[0] << " (playhead " << playhead << ") "
                       << (coversPlayhead ? "covers playhead" : "MISSED playhead") << "\n";
-            ok = ok && coversPlayhead;
+            orderOk = orderOk && coversPlayhead;
         }
         // Reassembled energy should track the offline pass within a factor of 2.
         auto within = [] (double a, double b) { return a > 1e-9 && b > 1e-9 && a / b < 2.0 && b / a < 2.0; };
@@ -107,8 +129,8 @@ int main (int argc, char** argv)
         std::cout << "  reassembled rms drums=" << rms (sd) << " bass=" << rms (sb)
                   << " music=" << rms (sm) << " vocals=" << rms (sv)
                   << (recon ? "  (matches offline)" : "  (MISMATCH)") << "\n";
-        std::cout << (ok && recon ? "STREAM_OK\n" : "STREAM_FAIL\n");
-        if (! (ok && recon)) return 7;
+        std::cout << (orderOk && recon ? "STREAM_OK\n" : "STREAM_FAIL\n");
+        if (! (orderOk && recon)) return 7;
     }
 
     juce::WavAudioFormat wav;

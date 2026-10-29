@@ -24,17 +24,22 @@ public:
         return correlation.load (std::memory_order_relaxed);
     }
 
+    float getRms() const noexcept { return rms.load (std::memory_order_relaxed); }
+
     // Analyze the mastered signal before monitor-only processing.
     void analyze (const juce::AudioBuffer<float>& buffer) noexcept
     {
-        if (buffer.getNumChannels() < 2 || buffer.getNumSamples() <= 0)
+        if (buffer.getNumChannels() == 0 || buffer.getNumSamples() <= 0)
         {
             correlation.store (1.0f, std::memory_order_relaxed);
+            rms.store (0.0f, std::memory_order_relaxed);
             return;
         }
 
         const auto* left = buffer.getReadPointer (0);
-        const auto* right = buffer.getReadPointer (1);
+        // Mono hosts still need an honest RMS reading. Treat the single channel
+        // as identical L/R for analysis only (no extra buffer or DSP pass).
+        const auto* right = buffer.getReadPointer (juce::jmin (1, buffer.getNumChannels() - 1));
         double cross = 0.0, leftEnergy = 0.0, rightEnergy = 0.0;
         for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
@@ -44,6 +49,8 @@ public:
             rightEnergy += r * r;
         }
 
+        rms.store ((float) std::sqrt ((leftEnergy + rightEnergy) / (2.0 * buffer.getNumSamples())),
+                   std::memory_order_relaxed);
         const double denominator = std::sqrt (leftEnergy * rightEnergy);
         const float measured = denominator > 1.0e-12
                                  ? juce::jlimit (-1.0f, 1.0f,
@@ -87,5 +94,6 @@ private:
     std::atomic<bool> dim  { false };
     std::atomic<bool> mute { false };
     std::atomic<float> correlation { 0.0f };
+    std::atomic<float> rms { 0.0f };
 };
 } // namespace stemdeck

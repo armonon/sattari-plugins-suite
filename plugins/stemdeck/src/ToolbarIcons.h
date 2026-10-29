@@ -51,33 +51,36 @@ inline void drawToolIcon (juce::Graphics& g, ToolIcon ic, juce::Rectangle<float>
     }
 }
 
-// A polished pill button: gradient fill, accent-tinted when active, icon + tracked
-// label. `active` brightens it (e.g. recording, or playing); `hover` lifts it on
-// mouse-over.
+// Calm transport: solid primary, neutral record with a red glyph, and a clear
+// stop-recording state. Colour never competes with the musical content.
 inline void drawToolButton (juce::Graphics& g, juce::Rectangle<float> r, ToolIcon ic,
                             const juce::String& label, juce::Colour accent, bool active,
                             bool hover = false, bool down = false)
 {
     const float radius = tokens::radiusControl;
-    const float lift = down ? -0.04f : (hover ? 0.08f : 0.0f);
-    const auto baseTop = tokens::c (tokens::bgControl).brighter (juce::jmax (0.0f, lift));
-    const auto baseBot = tokens::c (tokens::bgTile).darker (0.10f).brighter (juce::jmax (0.0f, lift));
-    const auto top = active ? accent.withAlpha (down ? 0.82f : 0.92f).brighter (hover ? 0.08f : 0.0f) : baseTop;
-    const auto bot = active ? accent.withAlpha (0.72f) : baseBot;
-    g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(), bot, r.getX(), r.getBottom(), false));
+    const bool transport = ic == ToolIcon::play || ic == ToolIcon::stop;
+    const bool recording = ic == ToolIcon::rec && active;
+    const bool solid = transport || active;
+    if (transport) accent = tokens::c (tokens::selected);
+    auto face = solid ? accent : tokens::c (hover ? tokens::bgControlHover : tokens::bgControl);
+    if (recording) face = tokens::c (tokens::recordFill);
+    if (down) face = face.darker (0.15f);
+    g.setColour (face);
     g.fillRoundedRectangle (r, radius);
-    g.setColour (active ? accent.brighter (0.3f) : accent.withAlpha (hover ? 0.92f : 0.66f));
-    g.drawRoundedRectangle (r.reduced (0.5f), radius, active || hover ? 1.4f : 1.2f);
+    g.setColour (tokens::c (tokens::fgPrimary).withAlpha (hover ? 0.16f : 0.06f));
+    g.drawRoundedRectangle (r.reduced (0.5f), radius, 0.5f);
 
-    const auto fg = active ? juce::Colours::white : accent.brighter (hover ? 0.3f : 0.15f);
-    auto content = r.reduced (9.0f, 0.0f);
+    const auto fg = recording ? tokens::c (tokens::fgPrimary)
+                             : solid ? tokens::c (tokens::bgApp) : accent;
+    const auto font = tokens::ui (13.0f, true);
+    const float labelWidth = juce::GlyphArrangement::getStringWidth (font, label);
+    auto content = r.withSizeKeepingCentre (juce::jmin (r.getWidth() - 18.0f, labelWidth + 21.0f), r.getHeight());
     auto iconArea = content.removeFromLeft (12.0f).withSizeKeepingCentre (12.0f, 12.0f);
-    drawToolIcon (g, ic, iconArea, fg);
+    drawToolIcon (g, recording ? ToolIcon::stop : ic, iconArea, fg);
 
     content.removeFromLeft (5.0f);
-    g.setColour (active ? juce::Colours::white
-                        : tokens::c (tokens::fgPrimary).brighter (hover ? 0.12f : 0.0f));
-    g.setFont (tokens::ui (11.0f, true));
+    g.setColour (solid && ! recording ? tokens::c (tokens::bgApp) : tokens::c (tokens::fgPrimary));
+    g.setFont (font);
     g.drawFittedText (label, content.toNearestInt(), juce::Justification::centredLeft, 1);
 }
 
@@ -90,7 +93,7 @@ public:
         : juce::Button (label), ic (icon), text (std::move (label)), col (accent) {}
 
     void setIcon (ToolIcon icon)          { if (ic != icon) { ic = icon; repaint(); } }
-    void setLabel (const juce::String& l) { if (text != l) { text = l; repaint(); } }
+    void setLabel (const juce::String& l) { if (text != l) { text = l; setName (l); repaint(); } }
     void setAccent (juce::Colour c)       { if (col != c) { col = c; repaint(); } }
 
     std::function<bool()> isActive;   // optional: true => brightened/active pill
@@ -99,6 +102,11 @@ public:
     {
         const bool active = isActive && isActive();
         drawToolButton (g, getLocalBounds().toFloat(), ic, text, col, active, over, down);
+        if (hasKeyboardFocus (true))
+        {
+            g.setColour (tokens::c (tokens::fgPrimary));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (2.5f), tokens::radiusControl, 2.0f);
+        }
     }
 
 private:

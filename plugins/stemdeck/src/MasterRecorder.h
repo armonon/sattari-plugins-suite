@@ -21,14 +21,22 @@ public:
     bool beginRecording (const juce::File& destinationFile);
     juce::File stopRecording();
 
-    void captureBlock (const juce::AudioBuffer<float>& masterBuffer);
+    void captureBlock (const juce::AudioBuffer<float>& masterBuffer, bool silence = false);
 
     bool isRecording() const noexcept { return recording.load(); }
     juce::File getTargetFile() const;
+    // Capture drops plus disk write/flush faults. Never interpret this as a
+    // sample count: missing audio is padded to preserve timeline alignment.
     int getDroppedBlockCount() const noexcept { return droppedBlocks.load (std::memory_order_relaxed); }
 
 private:
+    friend struct MasterRecorderTestAccess;
     static constexpr int maxQueuedBlocks = 128;
+    struct QueuedBlock
+    {
+        juce::AudioBuffer<float> audio;
+        int64_t startSample = 0;
+    };
 
     std::atomic<bool> recording { false };
     double currentSampleRate = 44100.0;
@@ -38,9 +46,12 @@ private:
 
     // Pool of pre-sized buffers recycled between the audio thread (fills) and the
     // writer thread (drains + returns). Owned by blockPool for stable addresses.
-    std::vector<std::unique_ptr<juce::AudioBuffer<float>>> blockPool;
-    std::array<juce::AudioBuffer<float>*, maxQueuedBlocks> freeQueue {};
-    std::array<juce::AudioBuffer<float>*, maxQueuedBlocks> pendingQueue {};
+    std::vector<std::unique_ptr<QueuedBlock>> blockPool;
+    std::array<QueuedBlock*, maxQueuedBlocks> freeQueue {};
+    std::array<QueuedBlock*, maxQueuedBlocks> pendingQueue {};
+    juce::AudioBuffer<float> silenceBlock;
+    std::atomic<int64_t> capturedSamples { 0 };
+    int64_t writtenSamples = 0; // writer thread only while recording
     // free: writer -> audio. pending: audio -> writer. Each FIFO has exactly one
     // producer and one consumer, so AbstractFifo needs no external lock.
     juce::AbstractFifo freeFifo { maxQueuedBlocks };
@@ -52,11 +63,12 @@ private:
     void closeWriter();
     void rebuildPool();
     void resetQueues() noexcept;
-    static juce::AudioBuffer<float>* popQueue (
-        juce::AbstractFifo&, std::array<juce::AudioBuffer<float>*, maxQueuedBlocks>&) noexcept;
+    bool writeSilenceUntil (int64_t sample);
+    static QueuedBlock* popQueue (
+        juce::AbstractFifo&, std::array<QueuedBlock*, maxQueuedBlocks>&) noexcept;
     static bool pushQueue (
-        juce::AbstractFifo&, std::array<juce::AudioBuffer<float>*, maxQueuedBlocks>&,
-        juce::AudioBuffer<float>*) noexcept;
+        juce::AbstractFifo&, std::array<QueuedBlock*, maxQueuedBlocks>&,
+        QueuedBlock*) noexcept;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MasterRecorder)
 };

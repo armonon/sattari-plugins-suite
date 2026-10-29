@@ -4,6 +4,7 @@
 #include <array>
 #include <functional>
 #include <map>
+#include <vector>
 #include "DeckPlayer.h"
 #include "RoadmapAdapters.h"
 #include "NeuralStemEngine.h"
@@ -43,6 +44,7 @@ public:
         bool backendConfigured = false;
         juce::String headline;
         juce::String detail;
+        float progress = 0.0f;
     };
 
     using Callback = std::function<void(Result)>;
@@ -81,10 +83,12 @@ public:
     void requestStemsStreamingAsync (const juce::File& sourceFile,
                                      juce::int64 playheadSample,
                                      ProgressiveStemCallback onProgressiveStem,
-                                     Callback onComplete);
+                                     Callback onComplete,
+                                     std::function<int64_t()> currentPlayhead = {});
 
     Result inspectCache (const juce::File& sourceFile) const;
     Status getStatusForSource (const juce::File& sourceFile) const;
+    void reportLoadFailure (const juce::File& sourceFile);
     // `shouldCancel` is polled while waiting on the external separator. When it goes
     // true the child process is KILLED and the call returns false. Without this the
     // wait is bounded only by a 45-minute timeout, so a shutdown that joins the pool
@@ -105,10 +109,10 @@ public:
     bool runNeuralSeparationStreaming (const juce::File& sourceFile, const juce::File& cacheDirectory,
                                        juce::int64 playheadSample,
                                        const ProgressiveStemCallback& onProgressiveStem, juce::String& message,
-                                       const std::function<bool()>& shouldCancel = {});
+                                       const std::function<bool()>& shouldCancel = {},
+                                       std::function<int64_t()> currentPlayhead = {});
     // Lazily loads the large neural model on the separation worker. Merely opening
-    // StemDeck or loading a song should not reserve hundreds of MB for an optional
-    // feature the performer may never use.
+    // StemDeck should not reserve model memory before a song is loaded.
     bool neuralAvailable();
 
 private:
@@ -128,6 +132,11 @@ private:
     bool shuttingDown = false;
     mutable juce::CriticalSection statusLock;
     std::map<juce::String, Status> statusByHash;
+    std::map<juce::String, std::vector<Callback>> completionWaiters;
+    std::map<juce::String, std::vector<ProgressiveStemCallback>> progressiveWaiters;
+    void publishProgressive (const juce::File&, int, std::shared_ptr<const DeckPlayer::LoadedAudio>);
+    void completeRequest (Result result);
+    bool backendConfigured() const;
 
     static juce::String hashForFile (const juce::File& sourceFile);
     static juce::String laneCacheName (int lane);

@@ -8,6 +8,7 @@
 #include "FilterProcessor.h"
 #include "TimePitchEngine.h"
 #include "TrackAnalysis.h"
+#include "ProgressiveStemBuffer.h"
 
 #ifndef SATTARI_STEMDECK_HAS_RUBBERBAND
 #define SATTARI_STEMDECK_HAS_RUBBERBAND 0
@@ -35,6 +36,9 @@ public:
     {
         juce::AudioBuffer<float> audio;
         std::shared_ptr<ChunkedAudioFile> streamed;
+        std::shared_ptr<const ProgressiveStemBuffer> progressive;
+        std::shared_ptr<const LoadedAudio> originalMix;
+        int progressiveStem = 0;
         juce::int64 logicalLengthSamples = 0;
         double sourceSampleRate = 44100.0;
         juce::String path;
@@ -63,6 +67,7 @@ public:
     void seekStart();
     void seekToSamples (double referenceSamples);   // thread-safe — queued for next process()
     double getPlayheadReferenceSamples() const noexcept;
+    double getSyncOffsetSamples() const noexcept { return publicSyncOffsetSamples.load(); }
     TrackAnalysis analyzeFullMixAroundPlayhead (double windowSeconds) const;
 
     // Loop region (reference-sample coordinates, same rate as playhead)
@@ -88,10 +93,9 @@ public:
 
     // ── Background-refined analysis (§A3 load latency) ────────────────────────
     // A deck becomes playable on the fast DSP analysis; the neural grid/key arrive
-    // later and are published here. Atomic shared_ptr swap — same lock-free idiom as
-    // the stem audio — so the hot-swap never interrupts playback.
-    void setRefinedAnalysis (std::shared_ptr<const TrackAnalysis> a) noexcept
-    { std::atomic_store (&refinedAnalysis, std::move (a)); }
+    // later and are published here. Outgoing versions are reclaimed by publishers,
+    // never by the audio thread dropping its last borrowed shared owner.
+    void setRefinedAnalysis (std::shared_ptr<const TrackAnalysis> a);
     std::shared_ptr<const TrackAnalysis> getRefinedAnalysis() const noexcept
     { return std::atomic_load (&refinedAnalysis); }
 
@@ -117,7 +121,12 @@ public:
                   juce::AudioBuffer<float>* preFaderCapture = nullptr);
 
 private:
-    static float readInterpolated (const LoadedAudio& audio, int channel, double position);
+    static float readInterpolated (const LoadedAudio& audio, int channel, double position, double nowMs = 0.0);
+    static float previewDryWeight (const LoadedAudio& mix, double position, double nowMs,
+                                  const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& lanes,
+                                  const std::array<float, numStemLanes>& gains);
+    static float playbackLaneGain (const LoadedAudio& audio, int lane,
+                                   const std::array<float, numStemLanes>& gains);
     static double wrapPosition (double position, double length);
     static float hannWindow (double phase, double size);
     static double referenceSampleRateFor (const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio);
@@ -149,7 +158,11 @@ private:
 #endif
 
     std::array<std::shared_ptr<const LoadedAudio>, numStemLanes> loadedAudio;
+    juce::CriticalSection publicationLock; // publishers only; audio never acquires it
+    std::vector<std::shared_ptr<const LoadedAudio>> retiredAudio;
+    std::vector<std::shared_ptr<const TrackAnalysis>> retiredAnalysis;
     double currentSampleRate = 44100.0;
+    double renderTimestampMs = 0.0; // captured once per block, not per sample
     double playheadSamples = 0.0;
     std::atomic<double> publicPlayheadSamples { 0.0 };
     // Latency the ACTIVE time-stretch path introduces, in reference samples.
@@ -163,6 +176,7 @@ private:
     // the master transport. Without this, the next audio block's strict sync plan
     // overwrites the seek and the waveform visibly snaps back.
     double              manualSyncOffsetSamples = 0.0; // audio thread only
+    std::atomic<double> publicSyncOffsetSamples { 0.0 };
     std::atomic<double> loopInRefSamples      { -1.0 };
     std::atomic<double> loopOutRefSamples     { -1.0 };
     std::atomic<bool>   loopActiveFlag        { false };
@@ -184,5 +198,8 @@ private:
     double rubberBandLastTempoRatio = -1.0;
     double rubberBandLastPitchRatio = -1.0;
     bool rubberBandNeedsReset = true;
+    bool rubberBandActive = false;
+    bool rubberBandNeedsPrime = true;
+    int rubberBandDiscard = 0;
 #endif
 };

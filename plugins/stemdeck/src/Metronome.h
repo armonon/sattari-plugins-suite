@@ -21,14 +21,20 @@ public:
     // Audio thread. @p pos is the block's start sample on the arrangement timeline.
     void process (juce::AudioBuffer<float>& out, juce::int64 pos, int n)
     {
+        const double b = bpm.load (std::memory_order_relaxed);
+        processBeats (out, (double) pos * b / (60.0 * sr), b, n);
+    }
+
+    void processBeats (juce::AudioBuffer<float>& out, double beatPosition, double tempo, int n)
+    {
         if (! enabled.load (std::memory_order_relaxed)) { clickRemaining = 0; return; }
-        const double spb = 60.0 / bpm.load (std::memory_order_relaxed) * sr;
+        const double spb = 60.0 / tempo * sr;
         if (spb <= 1.0) return;
 
         // The first beat boundary at or after pos, if it lands in this block.
-        const juce::int64 firstBeat = (juce::int64) std::ceil ((double) pos / spb - 1.0e-6);
-        const juce::int64 beatSample = (juce::int64) std::llround ((double) firstBeat * spb);
-        const int startOffset = (beatSample >= pos && beatSample < pos + n) ? (int) (beatSample - pos) : -1;
+        const juce::int64 firstBeat = (juce::int64) std::ceil (beatPosition - 1.0e-8);
+        const int beatOffset = (int) std::llround (((double) firstBeat - beatPosition) * spb);
+        const int startOffset = beatOffset >= 0 && beatOffset < n ? beatOffset : -1;
         const bool accent = (firstBeat % 4) == 0;
 
         const int clickLen = (int) (0.035 * sr);

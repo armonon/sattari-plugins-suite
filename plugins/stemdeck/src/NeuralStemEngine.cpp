@@ -125,16 +125,30 @@ struct NeuralStemEngine::Impl
         try
         {
             Ort::SessionOptions opts;
-            opts.SetIntraOpNumThreads (juce::SystemStats::getNumCpus());
+            // Automatic preparation shares the machine with playback and plugins.
+            // Keep inference bounded rather than occupying every available core.
+            opts.SetIntraOpNumThreads (juce::jlimit (1, 2, juce::SystemStats::getNumCpus() / 2));
+            opts.AddConfigEntry ("session.intra_op.allow_spinning", "0");
             opts.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
             // CoreML runs the graph in fp16 on the ANE/GPU, which overflows the
             // wide DFT reductions in the STFT/ISTFT and yields NaNs. Default to the
             // fp32 CPU EP for correctness; CoreML is opt-in once validated per model.
             usingCpu = true;
-            const bool wantCoreML = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_NEURAL_COREML", {}).isNotEmpty();
+            const auto coreMLMode = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_NEURAL_COREML", {}).trim();
+            const bool wantCoreML = coreMLMode == "1" || coreMLMode == "mlprogram";
             if (wantCoreML)
             {
-                try { Ort::ThrowOnError (OrtSessionOptionsAppendExecutionProvider_CoreML (opts, 0)); usingCpu = false; }
+                try
+                {
+                    if (coreMLMode == "mlprogram")
+                        opts.AppendExecutionProvider ("CoreML", {
+                            { "ModelFormat", "MLProgram" }, { "MLComputeUnits", "ALL" },
+                            { "RequireStaticInputShapes", "1" },
+                            { "AllowLowPrecisionAccumulationOnGPU", "0" } });
+                    else
+                        Ort::ThrowOnError (OrtSessionOptionsAppendExecutionProvider_CoreML (opts, 0));
+                    usingCpu = false;
+                }
                 catch (...) { usingCpu = true; }
             }
 
@@ -198,8 +212,10 @@ struct NeuralStemEngine::Impl
         if (outputs.empty()) return false;
 
         // Output layout: [1, sources, channels, samples].
-        const float* od = outputs[0].GetTensorData<float>();
         const auto os   = outputs[0].GetTensorTypeAndShapeInfo().GetShape();
+        if (os.size() != 4 || os[0] != 1 || os[1] != 4 || os[2] != 2 || os[3] != n)
+            throw std::runtime_error ("Separator output must be [1,4,2,window]");
+        const float* od = outputs[0].GetTensorData<float>();
         const int64_t sources = os.size() >= 4 ? os[1] : numSources;
         const int64_t chans   = os.size() >= 4 ? os[2] : 2;
         const int64_t samps   = os.size() >= 4 ? os[3] : n;
@@ -213,6 +229,8 @@ struct NeuralStemEngine::Impl
             {
                 const float l = od[((srcIdx * chans + 0) * samps) + i];
                 const float r = chans > 1 ? od[((srcIdx * chans + 1) * samps) + i] : l;
+                if (! std::isfinite (l) || ! std::isfinite (r))
+                    throw std::runtime_error ("Separator returned non-finite audio; unsafe result rejected");
                 outWin[(size_t) s][(size_t) i]       = l;
                 outWin[(size_t) s][(size_t) (n + i)] = r;
             }
@@ -256,7 +274,40 @@ void NeuralStemEngine::cancelPending() noexcept
         impl->cancelPending();
 }
 
-bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double /*sampleRate*/,
+namespace
+{
+juce::AudioBuffer<float> convertStemRate (const juce::AudioBuffer<float>& input,
+                                         double from, double to, int count)
+{
+    struct ReadOnlySource final : juce::AudioSource
+    {
+        explicit ReadOnlySource (const juce::AudioBuffer<float>& audio) : data (audio) {}
+        const juce::AudioBuffer<float>& data;
+        int position = 0;
+        void prepareToPlay (int, double) override { position = 0; }
+        void releaseResources() override {}
+        void getNextAudioBlock (const juce::AudioSourceChannelInfo& info) override
+        {
+            info.clearActiveBufferRegion();
+            const int count = juce::jmax (0, juce::jmin (info.numSamples, data.getNumSamples() - position));
+            for (int channel = 0; channel < info.buffer->getNumChannels(); ++channel)
+                info.buffer->copyFrom (channel, info.startSample, data,
+                                      juce::jmin (channel, data.getNumChannels() - 1), position, count);
+            position += count;
+        }
+    } memory (input);
+    juce::ResamplingAudioSource converter (&memory, false, 2);
+    converter.setResamplingRatio (from / to);
+    converter.prepareToPlay (4096, to);
+    juce::AudioBuffer<float> output (2, count);
+    for (int offset = 0; offset < count; offset += 4096)
+        converter.getNextAudioBlock ({ &output, offset, juce::jmin (4096, count - offset) });
+    converter.releaseResources();
+    return output;
+}
+}
+
+bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double sampleRate,
                                  juce::AudioBuffer<float>& outDrums,
                                  juce::AudioBuffer<float>& outBass,
                                  juce::AudioBuffer<float>& outMusic,
@@ -266,6 +317,24 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double /
                                  std::function<bool()> shouldCancel)
 {
     if (! isAvailable()) { message = "Neural engine has no model loaded"; return false; }
+    if (! std::isfinite (sampleRate) || sampleRate < 8000.0 || sampleRate > 192000.0
+        || input.getNumChannels() < 1)
+    { message = "Unsupported separator input format"; return false; }
+    // The shipped model was trained at 44.1 kHz. Passing 48/96 kHz samples
+    // directly changes its frequency interpretation even if WAV headers match.
+    if (std::abs (sampleRate - 44100.0) > 0.01)
+    {
+        const auto count = (int) std::ceil (input.getNumSamples() * 44100.0 / sampleRate);
+        const auto normalized = convertStemRate (input, sampleRate, 44100.0, count);
+        juce::AudioBuffer<float> d, b, m, v;
+        if (! separate (normalized, 44100.0, d, b, m, v, onProgress, message, shouldCancel)) return false;
+        if (shouldCancel && shouldCancel()) { message = "Neural separation cancelled"; return false; }
+        outDrums = convertStemRate (d, 44100.0, sampleRate, input.getNumSamples());
+        outBass = convertStemRate (b, 44100.0, sampleRate, input.getNumSamples());
+        outMusic = convertStemRate (m, 44100.0, sampleRate, input.getNumSamples());
+        outVocals = convertStemRate (v, 44100.0, sampleRate, input.getNumSamples());
+        return true;
+    }
     impl->beginOperation();
 
     const int total = input.getNumSamples();
@@ -359,14 +428,17 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double /
     return true;
 }
 
-bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input, double /*sampleRate*/,
+bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input, double sampleRate,
                                           int64_t playheadSample,
                                           const SegmentCallback& onSegment,
                                           const std::function<void(float)>& onProgress,
                                           juce::String& message,
-                                          std::function<bool()> shouldCancel)
+                                          std::function<bool()> shouldCancel,
+                                          std::function<int64_t()> currentPlayhead)
 {
     if (! isAvailable()) { message = "Neural engine has no model loaded"; return false; }
+    if (std::abs (sampleRate - 44100.0) > 0.01 || ! std::isfinite (sampleRate))
+    { message = "Progressive preview requires 44.1 kHz; use resampled full preparation"; return false; }
     impl->beginOperation();
 
     const int64_t total = input.getNumSamples();
@@ -395,6 +467,14 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
         for (size_t k = 0; k < order.size(); ++k)
         {
             if (shouldCancel && shouldCancel()) { message = "Neural streaming separation cancelled"; return false; }
+            // A cue jump changes the next job, not only the initial ordering.
+            // Already completed segments are not recomputed by this pass.
+            if (currentPlayhead)
+            {
+                const auto wanted = juce::jlimit<int64_t> (0, numSegs - 1, currentPlayhead() / win);
+                const auto next = std::find (order.begin() + (std::ptrdiff_t) k, order.end(), wanted);
+                if (next != order.end()) std::iter_swap (order.begin() + (std::ptrdiff_t) k, next);
+            }
             const int64_t segStart = order[k] * win;
             const int64_t n = juce::jmin (win, total - segStart);   // last segment is short
             for (int64_t i = 0; i < win; ++i)
@@ -466,7 +546,7 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>&, double,
 bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>&, double, int64_t,
                                           const SegmentCallback&,
                                           const std::function<void(float)>&, juce::String& message,
-                                          std::function<bool()>)
+                                          std::function<bool()>, std::function<int64_t()>)
 { message = "Built without ONNX Runtime"; return false; }
 void NeuralStemEngine::cancelPending() noexcept {}
 

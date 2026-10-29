@@ -34,8 +34,8 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     table.setColour (juce::TableListBox::backgroundColourId, tokens::c (tokens::bgWell));
     table.setColour (juce::TableListBox::outlineColourId, tokens::c (tokens::borderSubtle));
     table.setMultipleSelectionEnabled (true);
-    table.setRowHeight (30);
-    table.setHeaderHeight (30);
+    table.setRowHeight (38);
+    table.setHeaderHeight (34);
     auto& header = table.getHeader();
     header.addColumn ("#",      colIndex,  34,  28,  48,  juce::TableHeaderComponent::notResizableOrSortable);
     header.addColumn ("Title",  colTitle,  150, 100, 600, juce::TableHeaderComponent::defaultFlags);
@@ -1762,7 +1762,7 @@ void MusicLibraryView::resized()
     area.removeFromBottom (tokens::gap6);
 
     auto prep = area.removeFromBottom (30);
-    favouriteButton.setBounds (prep.removeFromLeft (86));
+    favouriteButton.setBounds (prep.removeFromLeft (120));
     prep.removeFromLeft (tokens::gap4);
     ratingBox.setBounds (prep.removeFromLeft (92));
     prep.removeFromLeft (tokens::gap4);

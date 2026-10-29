@@ -6,33 +6,34 @@
 
 :root {
   /* ---- Surfaces (darkest → lightest, by nesting depth) ---- */
-  --bg-app:            #08090B;   /* edge-to-edge performance canvas */
-  --bg-panel:          #15171B;   /* primary source surface */
-  --bg-panel-2:        #1C1F24;   /* lifted contextual surface */
-  --bg-well:           #0B0D10;   /* waveform / musical content well */
-  --bg-well-2:         #060709;   /* deepest meter / timeline recess */
-  --bg-control:        #24272D;   /* raised control face */
-  --bg-control-hover:  #30343C;
-  --bg-tile:           #1B1E23;   /* insert tile / knob face */
+  --bg-app:            #141416;   /* graphite canvas */
+  --bg-panel:          #202023;   /* primary source surface */
+  --bg-panel-2:        #28282C;   /* lifted contextual surface */
+  --bg-well:           #19191C;   /* waveform / musical content well */
+  --bg-well-2:         #111113;   /* deepest meter / timeline recess */
+  --bg-control:        #343438;   /* raised control face */
+  --bg-control-hover:  #444449;
+  --bg-tile:           #2D2D31;   /* insert tile / knob face */
 
   /* ---- Borders ---- */
-  --border-subtle:     #2B2F36;
-  --border-faint:      #171A1F;   /* stem-lane dividers, grid lines */
+  --border-subtle:     #424247;
+  --border-faint:      #303034;   /* stem-lane dividers, grid lines */
 
   /* ---- Foreground (opacity ladder off #F2F2F5) ---- */
-  --fg-primary:        #F1F3F6;   /* headline numerics, active labels */
-  --fg-secondary:      #B7BCC5;   /* body copy */
-  --fg-tertiary:       #858B95;   /* labels, inactive */
-  --fg-muted:          #5C626C;   /* captions, hints */
-  --fg-faint:          #373C44;   /* disabled, dividers */
+  --fg-primary:        #F5F5F7;   /* headline numerics, active labels */
+  --fg-secondary:      #D1D1D6;   /* body copy */
+  --fg-tertiary:       #B3B3BD;   /* labels, inactive */
+  --fg-muted:          #A1A1AA;   /* captions, hints */
+  --fg-faint:          #62626A;   /* disabled, dividers */
 
   /* ---- Warn / meter ---- */
-  --signal:            #00FF87;   /* active / signal-present LED */
-  --selected:          #55E5D0;   /* focused control / primary action */
+  --signal:            #6EE7A8;   /* active / signal-present LED */
+  --selected:          #8BC5FF;   /* focused control / primary action */
   --effects:           #A855F7;   /* automation / effects */
   --warn:              #FFB800;   /* solo / caution */
   --warn-2:            #FFB800;   /* take marker / caution */
   --meter-hot:         #FF3B30;   /* meter clip / overload / record */
+  --record-fill:       #BE3044;   /* white-text recording face */
 
   /* ---- Deck accents (distinguishable under protanopia/deuteranopia) ---- */
   --deck-a:            #4AD9C4;   /* teal */
@@ -54,11 +55,11 @@
   /* pattern: rgba(<accent>, 0.12) fill + 0.5px solid rgba(<accent>, 0.4) border */
 
   /* ---- Radii (by nesting depth — larger outside, tighter inside) ---- */
-  --radius-panel:      18px;  /* a source / master card */
-  --radius-well:       13px;  /* musical content well */
-  --radius-control:    10px;  /* a button, a stepper */
-  --radius-inner:      8px;   /* a chip inside a control */
-  --radius-pill:       7px;   /* status capsule */
+  --radius-panel:      14px;  /* a source / master card */
+  --radius-well:       8px;   /* musical content well */
+  --radius-control:    8px;   /* a button, a stepper */
+  --radius-inner:      4px;   /* a chip inside a control */
+  --radius-pill:       4px;   /* status capsule */
 
   /* ---- Spacing scale (4px rhythm — do not deviate) ---- */
   --gap-1:  2px;
@@ -74,10 +75,10 @@
 
   /* ---- Type sizes (accessibility floor — tabular figures required
           for all numerics: BPM, dB, gain, tempo, LUFS, loop/jump) ---- */
-  --t-caption:  9px;   /* hints, "click to jump" */
-  --t-label:    10px;  /* panel headers (letter-spacing 0.06em, uppercase) */
-  --t-small:    11px;  /* secondary labels, tags */
-  --t-body:     12px;  /* control labels */
+  --t-caption:  10px;  /* hints, "click to jump" */
+  --t-label:    11px;  /* panel headers (letter-spacing 0.06em, uppercase) */
+  --t-small:    12px;  /* secondary labels, tags */
+  --t-body:     13px;  /* control labels */
   --t-control:  13px;  /* button text, values */
   --t-name:     17px;  /* track name, instrument name */
   --t-readout:  18px;  /* LUFS, gain readouts */
@@ -102,7 +103,7 @@
 /* Base rules every component assumes */
 * { box-sizing: border-box; }
 body {
-  font-family: "SF Compact", -apple-system, "Inter", system-ui, sans-serif;
+  font-family: -apple-system, "Inter", system-ui, sans-serif;
   font-feature-settings: "tnum" 1;   /* tabular figures globally */
   background: var(--bg-app);
   color: var(--fg-primary);

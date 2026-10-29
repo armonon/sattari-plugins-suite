@@ -24,6 +24,96 @@ int main()
     constexpr int blockSize = 256;
 
     std::cout << "Channel identity and live-input routing contract\n";
+    {
+        auto body = std::make_unique<InputBody>();
+        auto* input = body.get();
+        Channel channel (99, std::move (body));
+        channel.prepare (sampleRate, blockSize, 2);
+        check (!input->isMonitorEnabled(), "new inputs never auto-monitor");
+        juce::AudioBuffer<float> device (8, blockSize), output (2, blockSize);
+        device.clear(); output.clear(); device.setSample (7, 0, 0.25f);
+        BlockContext context; context.numSamples = blockSize; context.inputAudio = &device;
+        input->setSourceChannel (7); input->setMonitorEnabled (true);
+        channel.setCompensationSamples (512);
+        input->setLowLatency (true);
+        channel.processBlock (output, context);
+        check (std::abs (output.getSample (0, 0) - 0.25f) < 0.0001f,
+               "input 8 low-latency path bypasses 512-sample channel compensation");
+        input->setSourceChannel (8); output.clear(); channel.processBlock (output, context);
+        check (output.getMagnitude (0, blockSize) == 0.0f && !input->isConnected(),
+               "missing hardware channel is silent, never substituted");
+        check (!input->isMonitorEnabled(), "missing hardware channel disables monitoring");
+        input->setSourceChannel (7); output.clear(); channel.processBlock (output, context);
+        check (input->isConnected() && output.getMagnitude (0, blockSize) == 0.0f,
+               "reconnected source meters without automatically opening speakers");
+        input->setRecordArmed (false);
+        check (!input->isRecordArmed(), "record arm is independent of connectivity");
+    }
+
+    // Exercise the actual processor bus mapping, not just InputBody's copy.
+    {
+        MainPluginProcessor multi;
+        multi.setPlayConfigDetails (8, 2, sampleRate, blockSize);
+        multi.prepareToPlay (sampleRate, blockSize);
+        const int channel = multi.addChannel (ChannelType::input);
+        multi.setInputSourceDispatched (channel, 7);
+        multi.setInputMonitorDispatched (channel, true);
+        juce::AudioBuffer<float> device (8, blockSize); device.clear();
+        for (int n = 0; n < blockSize; ++n)
+            device.setSample (7, n, 0.05f * std::sin ((float) n * 0.13f));
+        juce::MidiBuffer midi;
+        multi.processBlock (device, midi);
+        check (multi.getTotalNumInputChannels() == 8 && device.getMagnitude (0, 0, blockSize) > 0.02f,
+               "eight-channel processor input reaches the stereo master from selected channel 8");
+    }
+    {
+        MainPluginProcessor monoProcessor;
+        monoProcessor.setPlayConfigDetails (1, 2, sampleRate, blockSize);
+        monoProcessor.prepareToPlay (sampleRate, blockSize);
+        auto* monitor = monoProcessor.parameters().getParameter ("micMonitor");
+        monitor->setValueNotifyingHost (1.0f);
+        juce::AudioBuffer<float> monoDevice (2, blockSize);
+        juce::MidiBuffer monoMidi;
+        auto fillInput = [&]
+        {
+            for (int i = 0; i < blockSize; ++i)
+            {
+                monoDevice.setSample (0, i, 0.05f);
+                monoDevice.setSample (1, i, -0.7f); // output-only storage is NOT input
+            }
+        };
+        fillInput();
+        monoProcessor.processBlock (monoDevice, monoMidi);
+        bool equalSides = true;
+        for (int i = 0; i < blockSize; ++i)
+            equalSides = equalSides && std::abs (monoDevice.getSample (0, i)
+                                                - monoDevice.getSample (1, i)) < 1.0e-6f;
+        check (equalSides && monoDevice.getMagnitude (0, 0, blockSize) > 0.01f,
+               "mono hardware input duplicates only the real input to stereo output");
+
+        monitor->setValueNotifyingHost (0.0f);
+        const auto takeDir = juce::File::getSpecialLocation (juce::File::tempDirectory)
+            .getNonexistentChildFile ("stemdeck-monitor-off", {}, false);
+        check (takeDir.createDirectory(), "monitor-off recording directory created");
+        check (monoProcessor.beginMasterRecording (takeDir.getChildFile ("take.wav")),
+               "legacy monitor-off recording starts");
+        const auto micFile = monoProcessor.getMicRecordingTarget();
+        fillInput();
+        monoMidi.clear();
+        monoProcessor.processBlock (monoDevice, monoMidi);
+        check (monoDevice.getMagnitude (0, blockSize) < 1.0e-6f,
+               "starting recording does not enable legacy microphone monitoring");
+        monoProcessor.stopMasterRecording();
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        const auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (micFile));
+        juce::AudioBuffer<float> raw (1, blockSize);
+        raw.clear();
+        const bool read = reader != nullptr && reader->read (&raw, 0, blockSize, 0, true, false);
+        check (read && raw.getMagnitude (0, blockSize) > 0.049f,
+               "monitor-off still preserves the raw microphone safety take");
+        takeDir.deleteRecursively();
+    }
 
     const auto shortcutFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
         .getNonexistentChildFile ("stemdeck-shortcut-contract", ".json", false);
@@ -189,6 +279,11 @@ int main()
     {
         processor.setChannelName (persistedInputIndex, "Lead Vocal");
         processor.setChannelEditorPage (persistedInputIndex, 2);
+        processor.setInputGainDispatched (persistedInputIndex, 0.5f);
+        processor.setInputSourceDispatched (persistedInputIndex, 1);
+        processor.setInputArmedDispatched (persistedInputIndex, false);
+        processor.setInputLowLatencyDispatched (persistedInputIndex, true);
+        processor.setInputMonitorDispatched (persistedInputIndex, true);
     }
 
     // Persist a deliberately unsafe live state. Loading a project/preset must keep
@@ -214,6 +309,12 @@ int main()
            "state restore preserves master-stem gain and solo intent");
     check (restored.getNumChannels() == processor.getNumChannels(),
            "state restore preserves the dynamic channel count");
+    for (int i = 0; i < restored.getNumChannels(); ++i)
+        if (auto* input = dynamic_cast<InputBody*> (restored.getChannelBody (i)))
+            check (std::abs (input->getInputGain() - 0.5f) < 0.001f
+                   && input->getSourceChannel() == 1 && !input->isRecordArmed()
+                   && input->bypassChannelLatency() && !input->isMonitorEnabled(),
+                   "input settings survive reopen with monitoring forcibly off");
     for (int i = 0; i < restored.getNumChannels(); ++i)
     {
         check (restored.getChannelId (i) == ids[(size_t) i],

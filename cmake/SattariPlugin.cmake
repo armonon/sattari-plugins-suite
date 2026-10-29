@@ -88,6 +88,7 @@ function(sattari_add_plugin)
         list(APPEND _sattari_icon_args ICON_SMALL "${SAP_ICON_SMALL}")
     endif()
 
+    option(SATTARI_COPY_PLUGIN_AFTER_BUILD "Install plugin bundles into this user's hosts after building" ON)
     juce_add_plugin(${SAP_TARGET}
         COMPANY_NAME                "${SAP_COMPANY_NAME}"
         IS_SYNTH                    ${IS_SYNTH_VAL}
@@ -95,7 +96,7 @@ function(sattari_add_plugin)
         NEEDS_MIDI_OUTPUT           ${NEEDS_MIDI_OUTPUT_VAL}
         IS_MIDI_EFFECT              ${IS_MIDI_EFFECT_VAL}
         EDITOR_WANTS_KEYBOARD_FOCUS ${EDITOR_WANTS_KEYBOARD_FOCUS_VAL}
-        COPY_PLUGIN_AFTER_BUILD     TRUE
+        COPY_PLUGIN_AFTER_BUILD     ${SATTARI_COPY_PLUGIN_AFTER_BUILD}
         PLUGIN_MANUFACTURER_CODE    ${SAP_MANUFACTURER_CODE}
         PLUGIN_CODE                 ${SAP_PLUGIN_CODE}
         FORMATS                     ${SAP_FORMATS}

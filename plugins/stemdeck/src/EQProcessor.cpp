@@ -45,9 +45,13 @@ float EQProcessor::processOne (float input, ChannelState& s, float lowGain, floa
 
 void EQProcessor::processSample (float& left, float& right, float lowDb, float midDb, float highDb)
 {
-    const float lowGain = dbToGain (lowDb);
-    const float midGain = dbToGain (midDb);
-    const float highGain = dbToGain (highDb);
-    left = processOne (left, state[0], lowGain, midGain, highGain);
-    right = processOne (right, state[1], lowGain, midGain, highGain);
+    const std::array<float, 3> values { lowDb, midDb, highDb };
+    for (size_t band = 0; band < values.size(); ++band)
+        if (std::abs (values[band] - cachedDb[band]) > 0.0f)
+        {
+            cachedDb[band] = values[band];
+            cachedGain[band] = dbToGain (values[band]);
+        }
+    left = processOne (left, state[0], cachedGain[0], cachedGain[1], cachedGain[2]);
+    right = processOne (right, state[1], cachedGain[0], cachedGain[1], cachedGain[2]);
 }

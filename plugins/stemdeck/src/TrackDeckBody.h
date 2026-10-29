@@ -19,6 +19,7 @@
 #include <JuceHeader.h>
 #include <array>
 #include <bit>
+#include <algorithm>
 #include "ChannelBody.h"
 #include "DeckPlayer.h"
 #include "DeckFX.h"
@@ -146,8 +147,8 @@ public:
                 {
                     // HOLD the published grid rather than copying it: assigning to
                     // cachedGrid copies its vectors, which allocates — the very thing
-                    // publishing was meant to avoid. A shared_ptr assignment is just a
-                    // refcount bump.
+                    // publishing was meant to avoid. Retired grids remain owned by
+                    // the publisher so this assignment cannot free their vectors.
                     heldGrid  = std::move (pub);
                     cachedKey = key;
                     gridDirty = false;
@@ -436,12 +437,21 @@ public:
                                              BeatSyncEngine::tempoInterpretationFromChoice (tempoInterp),
                                              BeatSyncEngine::syncModeFromChoice (syncMode));
         BeatSyncEngine::applyUserWarpMarkers (pg->grid, userMarkers);
-        std::atomic_store (&publishedGrid, std::shared_ptr<const PublishedGrid> (std::move (pg)));
+        // Grid edits and background neural refinement can publish concurrently.
+        // Only publishers lock; the callback never touches this retirement list.
+        const juce::ScopedLock lock (gridPublicationLock);
+        retiredGrids.emplace_back();
+        retiredGrids.back() = std::atomic_exchange (
+            &publishedGrid, std::shared_ptr<const PublishedGrid> (std::move (pg)));
+        retiredGrids.erase (std::remove_if (retiredGrids.begin(), retiredGrids.end(),
+            [] (const auto& grid) { return ! grid || grid.use_count() == 1; }), retiredGrids.end());
     }
 
 private:
+    juce::CriticalSection gridPublicationLock;
     std::shared_ptr<const PublishedGrid> publishedGrid;   // message thread publishes
     std::shared_ptr<const PublishedGrid> heldGrid;        // audio thread holds (no copy)
+    std::vector<std::shared_ptr<const PublishedGrid>> retiredGrids; // reclaimed by publisher
     bool    gridDirty = true;
     double  preparedRate = 44100.0;
     int     preparedChannels = 2;

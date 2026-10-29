@@ -47,6 +47,9 @@ public:
     // mix. Input channels use this to keep recording and metering alive while monitor
     // is off; capture happens before Channel consults this flag.
     virtual bool contributesToMonitorMix() const noexcept { return true; }
+    // Live-input fast path: bypass input inserts and their alignment delay.
+    // Master processing and physical interface latency still apply.
+    virtual bool bypassChannelLatency() const noexcept { return false; }
 
     // Latency this body introduces right now, in samples (e.g. a time-stretcher).
     // Read on the audio thread each block, so implementations must be RT-safe.

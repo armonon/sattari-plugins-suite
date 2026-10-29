@@ -99,6 +99,9 @@ if(STEMDECK_TEST_LTO)
     list(APPEND STEMDECK_TEST_LTO_FLAGS juce::juce_recommended_lto_flags)
 endif()
 
+# Validation builds must not overwrite the user's installed AU/VST3. Installation
+# is an explicit packaging step; developers can opt back into JUCE's copy action.
+option(SATTARI_COPY_PLUGIN_AFTER_BUILD "Install plugin bundles into this user's hosts after building" OFF)
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariPlugin.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariRubberBand.cmake)
 
@@ -201,16 +204,18 @@ target_link_libraries(StemDeckPluginSandbox PRIVATE
     juce::juce_audio_utils
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
-if(TARGET SattariStemDeck_Standalone)
-    add_dependencies(SattariStemDeck_Standalone StemDeckPluginSandbox)
+foreach(format Standalone AU VST3)
+  if(TARGET SattariStemDeck_${format})
+    add_dependencies(SattariStemDeck_${format} StemDeckPluginSandbox)
     if(APPLE)
-        add_custom_command(TARGET SattariStemDeck_Standalone POST_BUILD
+        add_custom_command(TARGET SattariStemDeck_${format} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                     $<TARGET_FILE:StemDeckPluginSandbox>
-                    $<TARGET_BUNDLE_DIR:SattariStemDeck_Standalone>/Contents/MacOS/StemDeckPluginSandbox
+                    $<TARGET_BUNDLE_DIR:SattariStemDeck_${format}>/Contents/MacOS/StemDeckPluginSandbox
             VERBATIM)
     endif()
-endif()
+  endif()
+endforeach()
 
 sattari_enable_rubberband(SattariStemDeck SATTARI_STEMDECK_HAS_RUBBERBAND)
 # Arrangement playback, MIDI and clip editing now use StemDeck's internal
@@ -937,6 +942,15 @@ sattari_enable_rubberband(StemDeckIntentClock SATTARI_STEMDECK_HAS_RUBBERBAND)
 stemdeck_enable_onnx(StemDeckIntentClock)
 
 # Recording button -> deterministic intent stream + health telemetry contract.
+add_executable(StemDeckSyncAudio EXCLUDE_FROM_ALL tests/stemdeck_sync_audio.cpp)
+target_include_directories(StemDeckSyncAudio PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckSyncAudio PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckSyncAudio PRIVATE SattariStemDeck)
+stemdeck_link_tracktion(StemDeckSyncAudio)
+sattari_enable_rubberband(StemDeckSyncAudio SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckSyncAudio)
+
 add_executable(StemDeckRecordingHealth EXCLUDE_FROM_ALL tests/stemdeck_recording_health.cpp)
 target_include_directories(StemDeckRecordingHealth PRIVATE
     src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
@@ -1067,11 +1081,11 @@ option(STEMDECK_BUNDLE_MODELS "Copy the ONNX models into the app/plugin bundle R
 if(STEMDECK_BUNDLE_MODELS)
     set(_sd_model_dir "${CMAKE_CURRENT_LIST_DIR}/../../models")
     set(_sd_models "")
-    foreach(_m "neural-model.onnx" "beat-model.onnx")
+    foreach(_m "neural-model.onnx" "beat-model.onnx" "keynet.onnx")
         if(EXISTS "${_sd_model_dir}/${_m}")
             list(APPEND _sd_models "${_sd_model_dir}/${_m}")
         else()
-            message(WARNING "StemDeck: STEMDECK_BUNDLE_MODELS=ON but ${_m} is missing from ${_sd_model_dir} — the app will fall back to the ~/Library install or the DSP path.")
+            message(FATAL_ERROR "StemDeck: model bundling requested but ${_m} is missing from ${_sd_model_dir}. Do not ship an incomplete model bundle.")
         endif()
     endforeach()
 
@@ -1084,14 +1098,16 @@ if(STEMDECK_BUNDLE_MODELS)
                     "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources"
             COMMENT "StemDeck: bundling ONNX models into the standalone app")
 
-        if(TARGET SattariStemDeck_VST3)
-            add_custom_command(TARGET SattariStemDeck_VST3 POST_BUILD
+        foreach(format VST3 AU)
+          if(TARGET SattariStemDeck_${format})
+            add_custom_command(TARGET SattariStemDeck_${format} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E make_directory
-                        "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_VST3>/Resources"
+                        "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_sd_models}
-                        "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_VST3>/Resources"
-                COMMENT "StemDeck: bundling ONNX models into the VST3")
-        endif()
+                        "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources"
+                COMMENT "StemDeck: bundling ONNX models into ${format}")
+          endif()
+        endforeach()
         message(STATUS "StemDeck: model bundling ENABLED (${_sd_models})")
     endif()
 endif()
@@ -1287,6 +1303,7 @@ endif()
 if(BUILD_TESTING)
     set(STEMDECK_CONTRACT_TESTS
         StemDeckArchitectureContract
+        StemDeckSyncAudio
         StemDeckBeatDetectTest
         StemDeckBeatGridDecoderTest
         StemDeckKeyDetectTest
@@ -1353,6 +1370,17 @@ if(BUILD_TESTING)
             endif()
         endif()
     endforeach()
+
+    if(TARGET StemDeckLoadLatency)
+        add_test(NAME StemDeckAutoStemLoad
+                 COMMAND $<TARGET_FILE:StemDeckLoadLatency> --auto-stems)
+        # Orchestration uses a deterministic local separator fixture. Keep real
+        # model inference out of this contract and the cold-load timing gate.
+        set_tests_properties(StemDeckAutoStemLoad StemDeckLoadLatency PROPERTIES
+            ENVIRONMENT "SATTARI_STEMDECK_NEURAL_MODEL=${CMAKE_CURRENT_BINARY_DIR}/missing-test-model.onnx;SATTARI_STEMDECK_BEAT_MODEL=${CMAKE_CURRENT_BINARY_DIR}/missing-test-model.onnx;SATTARI_STEMDECK_KEY_MODEL=${CMAKE_CURRENT_BINARY_DIR}/missing-test-model.onnx")
+        set_tests_properties(StemDeckAutoStemLoad PROPERTIES
+            LABELS "stemdeck;contract" TIMEOUT 120 RUN_SERIAL TRUE)
+    endif()
 
     # The corpus gate itself needs private audio and stays opt-in, but its
     # generated-fixture DETECTOR carries a claim ("real music only") and must stay
