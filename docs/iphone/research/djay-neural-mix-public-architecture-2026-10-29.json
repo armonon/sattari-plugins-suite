@@ -1,0 +1,411 @@
+{
+  "title": "djay Neural Mix: public architecture evidence and an iPhone StemDeck investigation plan",
+  "researched_at": "2026-10-29",
+  "scope": {
+    "performed": [
+      "Read current Algoriddim, AudioShake and Apple public documentation and dated vendor announcements.",
+      "Read published US11740862B1 and US10887033B1 text; visually inspect their relevant diagrams.",
+      "Cross-check the separate local StemDeck model audit and authorized installed-package metadata audit."
+    ],
+    "not_performed": [
+      "No djay binary disassembly, model decryption, weight extraction or private-user-data access.",
+      "No djay performance experiment, AudioShake SDK evaluation, new model inference benchmark or physical-iPhone roundtrip measurement.",
+      "No vendor contact, SDK purchase or licensing commitment."
+    ],
+    "confidence_labels": {
+      "confirmed_public": "Explicit statement in an identified vendor document or published patent; product claims remain vendor claims.",
+      "observed_local": "Direct local source/metadata evidence, version-specific.",
+      "inference": "Reasoned explanation compatible with evidence, not confirmed shipped internals.",
+      "proposal": "Recommended StemDeck design or experiment, not implemented or measured by this research."
+    }
+  },
+  "decision_summary": [
+    {
+      "status": "inference",
+      "statement": "The useful target is a coordinated audio system: a specialized separator, hardware-specific execution, preparation before a performance gesture, bounded buffering, and a mixer whose already-ready controls do not wait for inference. No public evidence identifies a single secret switch that makes an arbitrary offline model instant.",
+      "evidence": [
+        "algoriddim_neuralmix",
+        "algoriddim_quality",
+        "historical_support_2024",
+        "sdk_api",
+        "patent_live"
+      ]
+    },
+    {
+      "status": "proposal",
+      "statement": "Prioritize the concrete inefficiency in our model export: replace dense artificial Fourier transforms with native float32 DSP while retaining the learned hybrid model. In parallel, evaluate a compact streaming music model or AudioShake SDK on the same physical iPhone. Retain high-quality offline separation as a separate mode.",
+      "evidence": [
+        "local_native_audit",
+        "local_export",
+        "apple_fft",
+        "sdk_overview"
+      ]
+    },
+    {
+      "status": "proposal",
+      "statement": "Keep vocal recording and monitoring independent of track separation. Capture the dry microphone continuously, use bounded conventional monitoring effects, and only enable neural monitoring after its actual signal delay and sustained compute are qualified. Prepared-song playback can read future samples; a microphone cannot."
+    }
+  ],
+  "sources": [
+    {
+      "id": "algoriddim_neuralmix",
+      "url": "https://www.algoriddim.com/neural-mix",
+      "publisher": "Algoriddim",
+      "date": "Undated current page, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "Algoriddim says AudioShake source-separation technology was embedded into djay Pro 5 through close engineering collaboration and made capable of running on mobile. The page describes real-time control of music stems.",
+      "limits": "Does not disclose model topology, weights, context length, callback architecture or microphone latency."
+    },
+    {
+      "id": "audioshake_collaboration",
+      "url": "https://audioshake.ai/case-studies/algoriddim",
+      "publisher": "AudioShake",
+      "date": "Undated current case study, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "AudioShake describes more than a year of collaboration integrating its separation technology with Neural Mix.",
+      "limits": "The public SDK is not established to be identical to djay's exclusive integration or model configuration."
+    },
+    {
+      "id": "algoriddim_quality",
+      "url": "https://help.algoriddim.com/topic/using-djay/neuralmix-compatibility",
+      "publisher": "Algoriddim Support",
+      "date": "Undated current page, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "Neural Mix uses Apple's Neural Engine and automatically selects a hardware-appropriate quality level. Maximum 100% includes iPhone 11 and later and SE second generation and later; older devices have lower tiers.",
+      "limits": "The percentages are product quality settings, not objective accuracy scores. This does not establish every operation executes on the ANE."
+    },
+    {
+      "id": "djay_releases",
+      "url": "https://cdn.algoriddim.com/djay-ios/releasenotes",
+      "publisher": "Algoriddim",
+      "date": "Latest listed: 5.6.10, 2026-10-19",
+      "status": "confirmed_public",
+      "findings": "Latest listed iOS version is 5.6.10, with improved Neural Mix support for iPhone 18 Pro. Installed local version 5.6.1 corresponds to 2025-12-18. The 5.4 notes in July 2025 explicitly discuss improved key-lock latency for scrubbing, beat jumps and Neural Mix routed effects.",
+      "limits": "Installed 5.6.1 metadata and older forum behavior cannot be represented as observations of 5.6.10."
+    },
+    {
+      "id": "historical_support_2021",
+      "url": "https://community.algoriddim.com/t/neural-mix-delay/13112",
+      "publisher": "Algoriddim Community, support response by Guillermo",
+      "date": "2021-02-15",
+      "status": "confirmed_public",
+      "findings": "Support recommends activating Neural Mix on initial song load so separation is cached before performance or cue use.",
+      "limits": "Historical advice. Does not prove current persistent disk caching, whole-track preparation or any particular cache format."
+    },
+    {
+      "id": "historical_support_2024",
+      "url": "https://community.algoriddim.com/t/neural-mix-mute-solo-latency-when-keylock-is-on/26204",
+      "publisher": "Algoriddim Community, responses by Slak_Jaw",
+      "date": "2024-04-22 and 2024-04-23; thread discusses djay 5.1.5/5.1.6",
+      "status": "confirmed_public",
+      "findings": "Posts 8 and 10 state separation was triggered by a Neural Mix control or multitrack view, and analysis repeated on each song load. Post 19 acknowledges a then-current mute/solo limitation with key-lock enabled.",
+      "limits": "Do not generalize this to all current versions. Later release notes describe latency improvements. A patent describing storage is not evidence that these historical versions retained it across song loads."
+    },
+    {
+      "id": "algoriddim_patent_registry",
+      "url": "https://www.algoriddim.com/patents",
+      "publisher": "Algoriddim",
+      "date": "Retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "The official registry associates djay with US11740862, accelerated decomposition using intermediate data, and US10887033, live decomposition of mixed audio data.",
+      "limits": "A listed patent does not identify which embodiments or numeric examples a shipping version implements."
+    },
+    {
+      "id": "patent_intermediate",
+      "url": "https://patents.google.com/patent/US11740862B1/en",
+      "pdf_url": "https://patentimages.storage.googleapis.com/b0/5e/5f/024df509f9cc9d/US11740862.pdf",
+      "local_pdf": "/Users/lillypad/Projects/StemDeck-iPhone/docs/iphone/research/sources/US11740862B1.pdf",
+      "publisher": "Published US patent; Google Patents mirror",
+      "date": "Filed 2022-11-22; published/granted 2023-08-29",
+      "status": "confirmed_public",
+      "findings": "Correct suffix is B1, not B2. The disclosure splits heavy AI processing from lighter synthesis. An example intermediate representation is a song/position-indexed time-frequency separation mask. Figure 2 shows AI generating a mask, then the original spectrogram multiplied by it and converted back to audio. Figures 1 and 3 permit preparation on another device and transmission of intermediate data. Figures 5 and 6 show a single device retrieving stored intermediate data or generating it on a cache miss. The text treats STFT/ISTFT and matrix operations as comparatively inexpensive relative to AI inference.",
+      "limits": "Embodiments are not implementation proof. This does not establish current djay uses remote precomputation, persistent mask caching, a particular model, or generic hidden-layer feature reuse. The concrete mask is not necessarily raw cached PCM stems. No legal scope or licensing conclusion is made.",
+      "visual_check": "PDF pages 4, 5, 7 and 8: Figures 2, 3, 5 and 6 inspected."
+    },
+    {
+      "id": "patent_live",
+      "url": "https://patents.google.com/patent/US10887033B1/en",
+      "pdf_url": "https://patentimages.storage.googleapis.com/88/dd/fa/6805e502591bce/US10887033.pdf",
+      "local_pdf": "/Users/lillypad/Projects/StemDeck-iPhone/docs/iphone/research/sources/US10887033B1.pdf",
+      "publisher": "Published US patent; Google Patents mirror",
+      "date": "Filed 2020-05-29; published/granted 2021-01-05",
+      "status": "confirmed_public",
+      "findings": "Describes processing a rolling input-history buffer, initially padded with reference data such as silence. Each short incoming chunk updates the larger buffer; the system decomposes that buffer and emits the corresponding newest output chunk. Figure 7 depicts this progression. The disclosure also describes a bypass branch with timing compensation when combining it with separated output. Chunk size is chosen relative to actual inference time, with headroom. Numerical examples and latency preferences are illustrative.",
+      "limits": "Not a measured djay implementation, proof of trained-model causality, or guarantee of acceptable singer-monitoring delay. Reprocessing history is distinct from reusing neural hidden states.",
+      "visual_check": "PDF page 8, Figure 7 inspected."
+    },
+    {
+      "id": "sdk_overview",
+      "url": "https://developer.audioshake.ai/sdk/overview",
+      "publisher": "AudioShake Developers",
+      "date": "Undated current documentation, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "Native Local Inference SDK runs separation on-device and claims no network/cloud processing. File interface is SourceSeparationTask; raw-buffer interface is AudioShakeSeparator. iOS and macOS list Metal, Neural Engine and CPU support. Models arrive encrypted as .crypt files with issued Client ID and Secret for authentication/decryption.",
+      "limits": "Audio remaining local does not establish commercial redistribution terms or every authentication/offline lifecycle detail. Access, credentials and models were not obtained."
+    },
+    {
+      "id": "sdk_requirements",
+      "url": "https://developer.audioshake.ai/sdk/requirements",
+      "publisher": "AudioShake Developers",
+      "date": "Undated current documentation, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "Requires ARM64, iOS 17.6 or newer, Metal compatibility and lists 512 MB RAM per model; Neural Engine is optional. GPU is the default with a CPU-only option. macOS minimum is 14.6.",
+      "limits": "512 MB is a documented requirement, not measured resident memory for the desired model. StemDeck's current iOS 16 floor would need reconsideration or a conditional alternative."
+    },
+    {
+      "id": "sdk_quickstart",
+      "url": "https://developer.audioshake.ai/sdk/quickstart",
+      "publisher": "AudioShake Developers",
+      "date": "Undated current documentation, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "Streaming example uses input/output ring buffers. Approximate model-dependent chunk durations range from 3 seconds through 1.5 seconds, 750 ms, 375 ms, 185 ms, 92 ms and 46 ms. Smaller chunks increase compute overhead.",
+      "limits": "Chunk duration is not an end-to-end latency measurement or a universal four-stem iPhone guarantee. Example ring-buffer capacity 4096 is not proof of exact pipeline delay."
+    },
+    {
+      "id": "sdk_api",
+      "url": "https://developer.audioshake.ai/sdk/api-reference",
+      "publisher": "AudioShake Developers",
+      "date": "Undated current documentation, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "AudioShakeSeparator exposes backend name, version, stem/channel/rate metadata and getFramesNeeded(). process() may return zero until enough input arrives. prepareForNewContent() resets source state without rebuilding the separator. Each instance runs single-threaded; multiple instances may run in parallel. Configuration includes GPU/CPU choice and chunk tradeoffs.",
+      "limits": "Single-threaded processing does not prove audio-callback safety. The reference does not specify a strict worst-case deadline, complete lookahead/priming contract, or a guaranteed model/device latency."
+    },
+    {
+      "id": "sdk_product",
+      "url": "https://audioshake.ai/products/sdk",
+      "publisher": "AudioShake",
+      "date": "Undated current product page, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "Markets on-device SDK access and music/dialogue capabilities, including low-latency examples.",
+      "limits": "Marketing throughput and latency examples must be tied to the named model, hardware and measurement method. Public pricing or unrestricted redistribution terms were not established."
+    },
+    {
+      "id": "dialogue_rt",
+      "url": "https://audioshake.ai/post/dialogue-rt-live-dialogue-isolation-launch",
+      "publisher": "AudioShake",
+      "date": "2026-04-14",
+      "status": "confirmed_public",
+      "findings": "Dialogue RT advertises 11 ms end-to-end latency and separate dialogue/background streams. Its hardware description identifies NVIDIA DGX Spark and Blackwell-family GPUs.",
+      "limits": "This is not an iPhone four-stem music benchmark and is not evidence for an 11 ms singing-vocal monitor."
+    },
+    {
+      "id": "apple_fft",
+      "url": "https://developer.apple.com/documentation/accelerate/fast-fourier-transforms",
+      "related_url": "https://developer.apple.com/documentation/accelerate/performing-fourier-transforms-on-interleaved-complex-data",
+      "publisher": "Apple",
+      "date": "Current documentation, retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "vDSP supplies setup/execution routines for Fourier transforms and split/interleaved complex layouts. Its DFT interface uses FFT algorithms where supported by transform length.",
+      "limits": "Using the API does not by itself preserve this model's windowing, padding, scaling or reconstruction behavior; those require parity tests.",
+      "retrieval_note": "Apple's HTML points to a Markdown representation; that representation was fetched read-only when the web renderer could not parse its content type."
+    },
+    {
+      "id": "apple_coreml",
+      "url": "https://developer.apple.com/videos/play/wwdc2024/10161/",
+      "publisher": "Apple WWDC24",
+      "date": "2024",
+      "status": "confirmed_public",
+      "findings": "Core ML tooling provides performance analysis and MLComputePlan information about operation support, preferred compute devices and cost. Placement and memory can be inspected when optimizing a converted model.",
+      "limits": "Successful conversion or a CoreML provider label does not prove all operations run on the Neural Engine or that the chosen route is faster."
+    },
+    {
+      "id": "apple_bnns",
+      "url": "https://developer.apple.com/videos/play/wwdc2024/10211/",
+      "publisher": "Apple WWDC24",
+      "date": "2024",
+      "status": "confirmed_public",
+      "findings": "BNNSGraph supports CPU inference with preallocated workspace, no runtime memory allocation and single-thread execution aimed at real-time audio/signal processing.",
+      "limits": "This supports a possible compact CPU-model path; it is not evidence that the current HTDemucs graph meets an audio deadline."
+    },
+    {
+      "id": "apple_audio_preferences",
+      "url": "https://developer.apple.com/library/archive/qa/qa1631/_index.html",
+      "publisher": "Apple",
+      "date": "Archived technical note; retrieved 2026-10-29",
+      "status": "confirmed_public",
+      "findings": "Requested audio-session sample rate and buffer duration are preferences; actual values should be queried after activation.",
+      "limits": "A requested buffer size is not a measured roundtrip latency."
+    }
+  ],
+  "local_evidence": [
+    {
+      "id": "local_native_audit",
+      "path": "/Users/lillypad/Projects/StemDeck-iPhone/docs/iphone/research/native-inference-audit-2026-10-29.txt",
+      "status": "observed_local",
+      "provenance": "Separate read-only engine audit by /root/engine_audit; source commit d5de8e4ff36342c02d8c547b1c8caaeb5a6253cd",
+      "model_path": "/Users/lillypad/Projects/StemDeck-iPhone/models/neural-model.onnx",
+      "model_sha256": "9a3e2d4105dd2e331c7b1d2cbc6eb21dd45f591f8d2c13b431019e101a809ea7",
+      "fixed_input": [
+        1,
+        2,
+        308224
+      ],
+      "sample_rate_hz": 44100,
+      "window_seconds": 6.989206349206349,
+      "file_bytes": 370159002,
+      "artificial_transform_bytes": 201392128,
+      "artificial_transform_share_percent": 54.407,
+      "findings": "Five dense Fourier/identity tensors alone occupy 192.0625 MiB. The default engine is CPU float32 with at most two intra-op threads. CoreML is opt-in and existing finite-output guards matter. Whole-song allocation and song-level serial scheduling also block mobile scaling.",
+      "limits": "Storage fraction is not execution-time fraction. No new physical-phone measurement; compilation and model-disabled engine tests do not establish neural throughput."
+    },
+    {
+      "id": "local_export",
+      "path": "/Users/lillypad/Projects/StemDeck-iPhone/tools/demucs_onnx/patch_and_export.py",
+      "status": "observed_local",
+      "locations": {
+        "constant_construction": 16,
+        "analysis_transform": 35,
+        "synthesis_transform": 60,
+        "fixed_input": 89
+      },
+      "findings": "Export replaces STFT/ISTFT with constant sine/cosine convolution kernels, dense inverse matrices and an identity transposed convolution. Our model is hybrid waveform plus complex spectral output, so a replacement must retain both branches; it is not interchangeable with the patent's simple multiplicative-mask example."
+    },
+    {
+      "id": "local_djay_metadata",
+      "path": "/Users/lillypad/Projects/StemDeck-iPhone/docs/iphone/research/djay-5.6.1-package-metadata-2026-10-29.txt",
+      "status": "observed_local",
+      "version": "macOS installed djay Pro 5.6.1 build 65608",
+      "findings": "Package metadata shows encrypted ARUnmixer2 variants named SuperLight, Light and Medium with sizes 8,182,848, 17,881,344 and 34,204,272 bytes. The main executable links CoreML/Accelerate and imports MLModel and vDSP transform/window functions. Unmixer initialization and processing-log symbols exist.",
+      "limits": "No encrypted content inspected. Asset size is not parameter count, peak RAM or latency. FFT imports could serve another audio path. These facts support multiple variants and Apple integration, not a specific separator architecture or proof that these are public SDK model files."
+    }
+  ],
+  "architecture_reasoning": {
+    "status": "inference",
+    "three_independent_timings": [
+      "Control response: time from a gain/mute gesture to a change in already-prepared audio.",
+      "Readiness: decode, model setup, first relevant inference and publication before usable stems exist.",
+      "Signal delay: elapsed time from a new physical input sample to its monitored output, including required future context and buffering."
+    ],
+    "why_long_context_can_still_stream": "A prerecorded file supplies future context immediately. A rolling-history system can also feed a fixed-size network with previous samples plus startup padding and emit a small tail. Therefore a 6.989-second input shape alone proves neither a 6.989-second latency nor causality. Whether tail-only output is acceptable depends on the trained model, boundary behavior, compute and measured listening quality.",
+    "repeated_work_calculation": {
+      "assumption": "Illustrative naive full-window inference every 46 ms, without reuse or incremental graph execution.",
+      "context_seconds": 6.989206349206349,
+      "emitted_hop_seconds": 0.046,
+      "context_to_hop_ratio": 151.93926846100757,
+      "interpretation": "About 152 context-seconds would be submitted per emitted second. This is a redundant-work ratio, not a measured runtime multiplier or djay setting."
+    },
+    "compute_constraints": [
+      "For a worker emitting hop H seconds, average computation per hop must stay below H with safety margin; multiple decks and playback-speed changes contribute concurrent demand.",
+      "Tail latency and occasional long stalls matter even if average throughput is fast. Cold initialization, memory pressure and thermal throttling need separate measurements.",
+      "128 frames at 48 kHz gives a 2.667 ms render-block interval; 256 frames gives 5.333 ms. Neither is total hardware roundtrip.",
+      "An accelerator can reduce computation time; it cannot supply future microphone samples that a noncausal algorithm requires."
+    ],
+    "patent_interpretation": "The two patents disclose different mechanisms: reusing completed intermediate separation data, and repeatedly decomposing rolling history. Neither disclosure alone proves neural-state reuse, the current proprietary network, a remote service dependency or a measured latency. Treat them as hypotheses to test, not a blueprint known to match today's app."
+  },
+  "proposed_stemdeck_pipeline": {
+    "status": "proposal",
+    "render_path": "Use the shared audio clock for deck playback, bounded gain/FX/mix and microphone routing. Read ready immutable regions through bounded queues. Copy raw microphone blocks into a preallocated recording queue. File writes, decoding, model initialization and general inference stay on workers.",
+    "separation_path": "Decode only required context; resample with preserved state; run native STFT and the learned inference graph; synthesize with exact inverse normalization; publish all stems together with position, source/model identity and generation. Maintain bounded memory independent of song duration.",
+    "scheduler": "Prewarm when a local track is selected or queued. Prioritize audible deck coverage and imminent cue regions. Yield between windows, cancel obsolete generations on seek, and keep each deck's needs independent even when sharing a model instance or source.",
+    "readiness": "Distinguish original playable, preparing, region ready and fully prepared. Avoid implying an entire track is ready from its first chunk. Align source and stems to the same timeline and crossfade publication.",
+    "unready_cut_policy": "Do not silently restore a vocal the user has intentionally muted. Show missing coverage and preserve the chosen safe policy; offer an explicit return-to-original action. Seamless prepared playback requires ahead-of-time coverage, not hiding an underrun.",
+    "persistence": "Version region caches by content identity, model revision, quality, rate/channel policy and range. Set a disk quota and reclaim policy. Cache design here is our proposal, not a confirmed djay feature.",
+    "live_vocal_path": "Always preserve dry takes. Monitor with the low-latency path independently from backing-track stem generation. Add a dedicated causal or bounded-lookahead vocal cleanup model only after measured route latency, quality and worst-case execution pass; run higher-quality cleanup after the take if needed.",
+    "native_fft_work": "Move analysis/synthesis outside the exported network while retaining hybrid branches. Match Hann window, hop, reflection padding, cropping, complex ordering, scaling and overlap normalization exactly. Compare reconstructed samples and listening quality against the existing baseline before performance claims."
+  },
+  "discriminating_experiments": {
+    "status": "proposal_not_run",
+    "common_setup": "Use owned or licensed local recordings. Record app/model version, device, OS, quality tier, sample rate, actual buffer duration, route and temperature. Measure audio through wired loopback with a timestamped trigger when possible. Repeat cold and warm cases at least 20 times; report median, p95 and maximum. Screen recording is useful for UI behavior but is not sample-accurate timing.",
+    "tests": [
+      {
+        "id": "E1",
+        "question": "Is first-use delay dominated by lazy initialization or separation?",
+        "procedure": "Compare fresh launch plus first stem toggle, loaded-but-idle track, preactivated Neural Mix view, second toggle, and a different unprocessed track.",
+        "discriminates": "Only the first operation being slow favors model warmup. Improvement after per-track preactivation favors preparation ahead of the gesture. Both may coexist."
+      },
+      {
+        "id": "E2",
+        "question": "How far does ready coverage extend?",
+        "procedure": "Compare repeated toggles at the same region with a jump to a distant unvisited cue, then revisit earlier regions after waiting or playing for different durations.",
+        "discriminates": "Fast revisits but slow far cues favor a local rolling/region cache; uniformly fast long-distance jumps after enough idle time favor broader preparation. File decode and storage caching are confounders."
+      },
+      {
+        "id": "E3",
+        "question": "Does reuse survive unload or restart?",
+        "procedure": "Unload/reload an owned track, restart the app, then test offline with both known and genuinely new audio. Compare renamed identical content and a reencoded copy.",
+        "discriminates": "Persistence across process restart supports durable reuse; path-sensitive differences suggest identity choices. Offline success alone cannot distinguish local inference from previously prepared data. Account authentication and model downloads must be controlled."
+      },
+      {
+        "id": "E4",
+        "question": "Is processing bounded by a region or the whole track?",
+        "procedure": "Append a long tail to identical initial audio and compare time to first usable stems and memory while the initial playhead stays fixed.",
+        "discriminates": "First-ready time and memory that stay nearly constant support bounded preparation. Growth with duration supports whole-file work or allocation. Whole-file normalization and metadata scans can also contribute."
+      },
+      {
+        "id": "E5",
+        "question": "Does emitted output depend on future audio?",
+        "procedure": "Use paired fixtures identical up to a chosen boundary but different afterward; compare aligned output before that boundary. Repeat after reset and with multiple boundary distances.",
+        "discriminates": "A reproducible pre-boundary output difference demonstrates future dependence in the tested pipeline. No difference does not prove full causality. Global normalization, nondeterminism and compression must be controlled."
+      },
+      {
+        "id": "E6",
+        "question": "Are short gestures hiding throughput or thermal failures?",
+        "procedure": "Run two decks plus recording for 30 minutes, at supported tempo extremes and quality settings, then repeat seek/loop/toggle cases.",
+        "discriminates": "Separates cold-start and burst speed from sustainable throughput. Log queue coverage, dropouts, memory and thermal state; compare one deck and two."
+      },
+      {
+        "id": "E7",
+        "question": "Is latency coming from separation or time-stretch/transport?",
+        "procedure": "Compare key-lock off/on, original tempo and changed tempo, loop entry, reverse/scratch and cue jumps using the same ready audio.",
+        "discriminates": "Extra delay only under time-stretch or transport changes identifies downstream alignment or processing costs rather than necessarily a slower separator."
+      },
+      {
+        "id": "E8",
+        "question": "Is this actually a live microphone capability?",
+        "procedure": "First establish whether the tested product route supports separation of external live input. If supported, inject a known pulse/chirp and measure physical input-to-output timing. For StemDeck compare dry monitoring, effects and neural monitoring independently.",
+        "discriminates": "Separates prerecorded deck behavior from true live-input performance. Never infer microphone latency from an instantaneous stem mute on a loaded song."
+      },
+      {
+        "id": "E9",
+        "question": "Does speed preserve usable separation and continuity?",
+        "procedure": "Measure aligned unity-stem reconstruction, audible leaks, phase behavior, transients and chunk seams with reference stems and blind listening across genres.",
+        "discriminates": "Detects a fast implementation that is unusable because of spectral artifacts, cancellations, inconsistent delay or poor tail quality."
+      },
+      {
+        "id": "E10",
+        "question": "Which runtime is actually faster on our target?",
+        "procedure": "Benchmark current export, native-FFT split and SDK/compact candidates on the same physical phone with identical owned audio. Use Core ML performance tools and Instruments to observe placement; log backend, required frames, init, first output, every window, peak RSS and battery/thermal behavior.",
+        "discriminates": "Distinguishes a provider label from measured acceleration and shows where initialization, transform work, network inference or publication dominates."
+      }
+    ]
+  },
+  "sdk_evaluation_questions": {
+    "status": "unresolved_requirements_no_contact_made",
+    "questions": [
+      "Which singing/music models and stem groupings are licensed for iOS, and how do they differ from Dialogue RT or djay's integration?",
+      "For each model and chunk flag, what are required past context, future lookahead, startup priming, output alignment, valid tail behavior and quality tradeoffs?",
+      "What exact model/backend/device benchmarks exist for one deck, two decks and sustained microphone-plus-deck operation?",
+      "What are resident weights, activations and per-instance state; can instances share immutable weights safely?",
+      "What are reset/seek, cancellation, threading, allocation and worst-case execution guarantees?",
+      "What are SDK distribution, model update, offline authentication, credential protection, cache/output retention and commercial terms?",
+      "Can the iOS deployment floor or fallback route satisfy our supported-device policy?"
+    ]
+  },
+  "next_actions": [
+    {
+      "priority": 1,
+      "action": "Add stage timing and per-deck coverage/utilization telemetry to the separator boundary; establish a real-device baseline before choosing a replacement.",
+      "acceptance": "Cold readiness, warm readiness, prepared control response, signal delay and peak memory reported separately."
+    },
+    {
+      "priority": 2,
+      "action": "Prototype the native FFT/learned-network split and test numerical parity while retaining current high-quality output as the reference.",
+      "acceptance": "Finite outputs, reconstruction/boundary parity, supported rates and preserved hybrid branches before speed claims."
+    },
+    {
+      "priority": 3,
+      "action": "Evaluate a compact music separator and, once legitimately available, the AudioShake SDK against the same phone/fixtures.",
+      "acceptance": "Choose using sustained two-deck headroom, memory, quality and cold/warm latency, not a desktop marketing number."
+    },
+    {
+      "priority": 4,
+      "action": "Replace whole-song work ownership with bounded per-region scheduling and versioned caches.",
+      "acceptance": "Cue jumps and two-deck loads do not wait behind unrelated full-song work; stale completions cannot publish."
+    },
+    {
+      "priority": 5,
+      "action": "Qualify live monitoring separately and keep raw capture reliable throughout.",
+      "acceptance": "Measured wired/built-in route latency and exact uninterrupted take capture; device interruptions recover cleanly."
+    }
+  ]
+}

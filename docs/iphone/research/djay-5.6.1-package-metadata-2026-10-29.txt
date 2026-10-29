@@ -1,0 +1,162 @@
+djay installed-package metadata audit — 2026-10-29
+Scope: installed macOS app version only; metadata, declared dependencies and public symbols. No encrypted asset contents, private user data or model weights read/copied. No execution timing inferred.
+
+CFBundleName: djay Pro
+CFBundleIdentifier: com.algoriddim.djay-iphone-free
+CFBundleShortVersionString: 5.6.1
+CFBundleVersion: 65608
+LSMinimumSystemVersion: 10.15
+
+Relevant packaged assets (filesystem names and byte sizes only):
+Contents/Resources/ARDeepBeatTrackerModel1011_9.mlmodel.crypt | 328752 bytes
+Contents/Resources/ARSegmentBoundaryDetectorModel.mlmodel.crypt | 6062608 bytes
+Contents/Resources/ARUnmixer2Light.crypt | 17881344 bytes
+Contents/Resources/ARUnmixer2Medium.crypt | 34204272 bytes
+Contents/Resources/ARUnmixer2SuperLight.crypt | 8182848 bytes
+
+Embedded framework names:
+ARCore.framework
+ARGLKit.framework
+ARGLVisualsKit.framework
+ARMediaLibrary.framework
+ARMediaLibraryCore.framework
+ARMediaLibraryData.framework
+ARUtilities.framework
+AppsFlyerLib.framework
+EyeTunes.framework
+FirebaseAnalytics.framework
+GoogleAppMeasurement.framework
+GoogleAppMeasurementIdentitySupport.framework
+Sentry.framework
+YapDatabase.framework
+
+Code signature metadata:
+Executable=/Applications/djay Pro.app/Contents/MacOS/djay Pro
+Identifier=com.algoriddim.djay-iphone-free
+Format=app bundle with Mach-O universal (x86_64 arm64)
+CodeDirectory v=20500 size=208043 flags=0x10000(runtime) hashes=6490+7 location=embedded
+VersionPlatform=1
+VersionMin=720896
+VersionSDK=1703936
+Hash type=sha256 size=32
+CandidateCDHash sha1=d6f9b3ee2b51240e8591ec1766122d2b8bf00ed1
+CandidateCDHashFull sha1=d6f9b3ee2b51240e8591ec1766122d2b8bf00ed1
+CandidateCDHash sha256=af9f8037ce92c24e3a5d43a8753761e8ba7d32c1
+CandidateCDHashFull sha256=af9f8037ce92c24e3a5d43a8753761e8ba7d32c1b9b285ed83360c48f07a4b2b
+Hash choices=sha1,sha256
+CMSDigest=a48d926ef7687667ebcf6c1de523c0716f2e0946186e26f8562d2d2f522ba57d
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=22544384
+Executable Segment flags=0x1
+Page size=4096
+CDHash=af9f8037ce92c24e3a5d43a8753761e8ba7d32c1
+Signature size=4791
+Authority=Apple Mac OS Application Signing
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+Info.plist entries=49
+TeamIdentifier=VJXTL73S8G
+Runtime Version=26.0.0
+Sealed Resources version=2 rules=13 files=737
+Internal requirements count=1 size=232
+
+Binary: /Applications/djay Pro.app/Contents/MacOS/djay Pro
+Relevant arm64 dependencies (command exit 0, 4 matches):
+	/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate (compatibility version 1.0.0, current version 4.0.0)
+	/System/Library/Frameworks/CoreML.framework/Versions/A/CoreML (compatibility version 1.0.0, current version 1.0.0)
+	/usr/lib/swift/libswiftMetal.dylib (compatibility version 1.0.0, current version 370.63.1, weak)
+	/usr/lib/swift/libswiftMetalKit.dylib (compatibility version 1.0.0, current version 1.2.0, weak)
+Relevant exported symbols (command exit 0, 12 matches):
+0000000100f45710 T __ZN17ARDeepBeatTrackerILm22050EE26calculateMagnitudeSpectrumEP14ARFFTProcessorPfmS3_
+0000000101819738 D __ZN23ARUnmixerInitialization9_instanceE
+0000000100f521f4 T __ZN35ARDeepBeatTrackerModelWrapperCoreMLILm22050EE30GetOutputsFromInputSpectrogramEPfmS1_S1_S1_
+0000000100f52170 T __ZN35ARDeepBeatTrackerModelWrapperCoreMLILm22050EEC1ENSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE
+0000000100f51e0c T __ZN35ARDeepBeatTrackerModelWrapperCoreMLILm22050EEC2ENSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE
+0000000100f521b4 T __ZN35ARDeepBeatTrackerModelWrapperCoreMLILm22050EED0Ev
+0000000100f52174 T __ZN35ARDeepBeatTrackerModelWrapperCoreMLILm22050EED1Ev
+0000000101817c60 D __ZN9ARUnmixer12AUMUnmixerV119_logProcessingTimesE
+0000000101817c61 D __ZN9ARUnmixer12AUMUnmixerV219_logProcessingTimesE
+00000001015fa460 S __ZTI35ARDeepBeatTrackerModelWrapperCoreMLILm22050EE
+00000001013af8c4 S __ZTS35ARDeepBeatTrackerModelWrapperCoreMLILm22050EE
+00000001015fa408 S __ZTV35ARDeepBeatTrackerModelWrapperCoreMLILm22050EE
+Relevant imported symbols (command exit 0, 64 matches):
+_OBJC_CLASS_$_MLModel
+_OBJC_CLASS_$_MLModelAsset
+_OBJC_CLASS_$_MLModelConfiguration
+__swift_FORCE_LOAD_$_swiftMetal
+__swift_FORCE_LOAD_$_swiftMetalKit
+_vDSP_conv
+_vDSP_create_fftsetup
+_vDSP_ctoz
+_vDSP_destroy_fftsetup
+_vDSP_dotpr
+_vDSP_fft_zrip
+_vDSP_hamm_window
+_vDSP_hann_window
+_vDSP_maxmgv
+_vDSP_maxv
+_vDSP_maxvi
+_vDSP_meanv
+_vDSP_measqv
+_vDSP_minv
+_vDSP_minvi
+_vDSP_mmul
+_vDSP_mtrans
+_vDSP_normalize
+_vDSP_rmsqv
+_vDSP_sve
+_vDSP_svesq
+_vDSP_vabs
+_vDSP_vadd
+_vDSP_vasm
+_vDSP_vclip
+_vDSP_vclr
+_vDSP_vdbcon
+_vDSP_vdiv
+_vDSP_vfill
+_vDSP_vflt32
+_vDSP_vlint
+_vDSP_vma
+_vDSP_vmax
+_vDSP_vmsa
+_vDSP_vmul
+_vDSP_vneg
+_vDSP_vramp
+_vDSP_vrampmul
+_vDSP_vrampmul2
+_vDSP_vrampmuladd
+_vDSP_vrvrs
+_vDSP_vsadd
+_vDSP_vsbsm
+_vDSP_vsdiv
+_vDSP_vsma
+_vDSP_vsmsa
+_vDSP_vsmsma
+_vDSP_vsmul
+_vDSP_vsq
+_vDSP_vsub
+_vDSP_vthrsc
+_vDSP_zrvmul
+_vDSP_ztoc
+_vDSP_zvabs
+_vDSP_zvadd
+_vDSP_zvma
+_vDSP_zvmul
+_vDSP_zvphas
+_vDSP_zvsub
+
+Binary: /Applications/djay Pro.app/Contents/Frameworks/ARCore.framework/ARCore
+Relevant arm64 dependencies (command exit 0, 0 matches):
+<no matching names>
+Relevant exported symbols (command exit 0, 0 matches):
+<no matching names>
+Relevant imported symbols (command exit 0, 0 matches):
+<no matching names>
+
+Interpretation limits:
+The Unmixer asset names and different sizes support an inference of multiple packaged variants, consistent with public hardware quality tiers. Encryption/compression/other runtime assets prevent deriving parameter counts, model architecture or runtime RAM from these file sizes.
+CoreML/Accelerate dependencies and MLModel imports show linked Apple ML/DSP facilities. They do not identify which operation runs on CPU, GPU or Neural Engine, or measure performance. Beat-tracker CoreML exports describe the beat path, not proof of the separator backend.
+ARUnmixerInitialization and AUMUnmixerV1/V2 logging symbols establish an unmixer abstraction exists. They do not disclose queue/chunk sizes or active algorithms.
+No separately named AudioShake framework/asset or matching public symbol appeared in the inspected main executable and ARCore framework. Static linking, stripped names, wrappers or other components mean this is not evidence AudioShake is absent.
+Installed 5.6.1 must not be treated as the latest release or its behavior generalized to current djay.

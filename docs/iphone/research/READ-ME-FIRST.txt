@@ -1,0 +1,47 @@
+StemDeck / What we learned from djay Pro
+29 October 2026
+
+The practical answer
+
+djay combines a specialized separator, hardware-specific execution and preparation with a responsive mixer. We should treat first usable stems, a ready stem control responding, and microphone input-to-output delay as three separate measurements. An immediate vocal mute on an already loaded track does not establish equally fast processing of a live microphone.
+
+Confirmed public information
+
+Algoriddim says AudioShake's separation technology was integrated into djay Pro 5 through a close engineering collaboration. Its support documentation describes Apple Neural Engine use and quality tiers chosen for the device. These are vendor statements, not our own performance measurements.
+https://www.algoriddim.com/neural-mix
+https://help.algoriddim.com/topic/using-djay/neuralmix-compatibility
+
+Two published Algoriddim patents reveal useful design approaches. US11740862B1 separates expensive AI processing from lighter playback using reusable intermediate data, such as separation masks indexed by track and position. US10887033B1 processes rolling audio history and emits short new chunks, with timing compensation for bypass audio. These are disclosed designs; they do not establish the current shipping implementation, exact model, cache format or latency.
+https://patents.google.com/patent/US11740862B1/en
+https://patents.google.com/patent/US10887033B1/en
+
+What the installed app reveals
+
+The installed macOS djay Pro 5.6.1 package contains encrypted SuperLight, Light and Medium Unmixer variants of approximately 8.2, 17.9 and 34.2 MB. Its executable links Core ML and Accelerate and imports Apple model and Fourier-transform interfaces. This is consistent with compact variants and native Apple processing. File sizes do not establish model parameters, runtime memory, quality, active hardware placement or speed. This installed release is older than the current release. Only package metadata, dependencies and exposed symbols were inspected; encrypted model contents were not accessed.
+
+What is holding our engine back
+
+Our model file is 353 MiB. Five artificial transform tensors account for 192 MiB, or 54.4% of it. They implement Fourier transforms using large dense matrices and convolutions. Moving that work into native DSP is a concrete optimization opportunity. The percentage describes storage, not a promised speedup.
+
+The default path waits for whole-song separation. The experimental preview path still allocates whole-song audio and schedules one song at a time. Five minutes of stereo audio needs roughly 505–555 MiB in the explicit preparation buffers alone, before model and runtime memory. A second deck can wait behind the first track. These behaviors are poor fits for an iPhone performance instrument.
+
+Recommended implementation order
+
+1. Measure cold startup, warm first-region readiness, per-window processing, ready-control response and peak memory separately on a physical iPhone.
+2. Replace the artificial Fourier-transform graph with native float32 transforms, preserving both the waveform and spectral branches. Prove reconstruction and listening parity before judging speed.
+3. Process bounded regions around each deck. Prepare ahead, prioritize audible and upcoming cue positions, yield between windows, cancel per deck and cache completed regions using versioned content identities.
+4. Compare the optimized model with a compact music model and an AudioShake SDK evaluation using the same phone and audio. Select on sustained two-deck performance, sound quality and memory.
+5. Keep dry vocal capture and low-latency monitoring independent from separation. Qualify any neural live-vocal processing separately. Run two decks plus recording through a 30-minute thermal and interruption test.
+
+AudioShake offers a native on-device SDK with streaming buffers and model-dependent chunk choices down to approximately 46 ms. That number is not an end-to-end iPhone latency guarantee. Evaluation requires vendor-issued credentials and models; the public requirements list iOS 17.6+ and 512 MB RAM per model. Our current iOS 16 target would need a compatibility decision.
+https://developer.audioshake.ai/sdk/quickstart
+https://developer.audioshake.ai/sdk/requirements
+
+Scope and supporting evidence
+
+This investigation did not change the inference engine or benchmark djay or StemDeck on a physical iPhone. It identifies actionable work and experiments, not achieved performance parity.
+
+native-inference-audit-2026-10-29.txt: exact source locations, model metadata, memory calculations and proposed acceptance gates.
+djay-5.6.1-package-metadata-2026-10-29.txt: installed-package evidence and interpretation limits.
+djay-neural-mix-public-architecture-2026-10-29.json: 19 sources, evidence classifications, proposed pipeline and 10 experiments.
+sources/: the two public patent PDFs.

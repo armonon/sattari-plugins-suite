@@ -1,0 +1,149 @@
+StemDeck iPhone inference audit and proposed instant-stem architecture
+Date: 2026-10-29
+Source checkout: /Users/lillypad/Projects/StemDeck-iPhone
+Source commit: d5de8e4ff36342c02d8c547b1c8caaeb5a6253cd
+Scope: read-only source/model-metadata analysis. No engine code changed. No new inference benchmark or physical-iPhone latency measurement performed. Historical observations, calculated storage and proposed targets are identified separately.
+
+MAIN FINDING
+The present implementation is an offline whole-song separator with an experimental chunk-publication option. It is not a qualified low-latency mobile separator. The most concrete problems are a large fixed-window model whose export includes expensive dense Fourier-transform tensors, whole-song allocations, and song-level rather than deadline-based multi-deck scheduling. Moving a slider faster cannot resolve these costs.
+
+Separate three timings:
+1. Original song playback: decode enough audio, play on the shared audio clock.
+2. Stem readiness: cold model setup + first relevant inference + publication.
+3. Control response once ready: stem gain changes on the next audio block.
+A ~7-second input window does NOT itself impose seven seconds of waiting for a prerecorded file: those future samples can be read immediately. It does require processing that much context per invocation. For live input, actual algorithmic delay depends on causal design, rolling history, startup padding and required future context; the input shape alone cannot establish a seven-second delay. Vocals should be monitored and recorded through the independent live-input path; prerecorded track separation must not sit on that path.
+
+1. VERIFIED CURRENT MODEL
+Artifact: /Users/lillypad/Projects/StemDeck-iPhone/models/neural-model.onnx
+SHA-256: 9a3e2d4105dd2e331c7b1d2cbc6eb21dd45f591f8d2c13b431019e101a809ea7
+File size: 370,159,002 bytes = 353.011 MiB.
+Read-only protobuf metadata: input mix [1,2,308224], float32; 4545 unoptimized graph nodes; 540 initializers containing 369,362,720 raw bytes. Output shape metadata is symbolic; runtime explicitly requires [1,4,2,window].
+At the code's 44,100 Hz model rate, the fixed input spans 6.989206 seconds. This differs from the earlier web product's approximately 172 MiB model and must not be conflated with it.
+
+Five exported transform tensors alone:
+  m._eye      [4096,1,4096]  67,108,864 bytes
+  m._kre      [2049,1,4096]  33,570,816 bytes
+  m._kim      [2049,1,4096]  33,570,816 bytes
+  m._icosT    [2049,4096]    33,570,816 bytes
+  m._isinT    [2049,4096]    33,570,816 bytes
+Total: 201,392,128 bytes = 192.0625 MiB = 54.407% of the entire ONNX file.
+These are not learned separation weights: the exporter constructs sine/cosine DFT matrices and a 4096-by-4096 identity tensor to express transforms as convolution/matrix multiplication/transposed convolution. This is a concrete export/model-boundary optimization opportunity. Removing these constants is not, by itself, a measured speedup or evidence the remaining neural network will meet phone deadlines.
+Sources:
+  tools/demucs_onnx/patch_and_export.py:16 (constant construction)
+  tools/demucs_onnx/patch_and_export.py:35 (analysis transforms)
+  tools/demucs_onnx/patch_and_export.py:60 (synthesis transforms)
+  tools/demucs_onnx/patch_and_export.py:89 (fixed approximately seven-second input)
+  tools/demucs_onnx/patch_and_export.py:113 (fixed-shape opset-17 export)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:216 (runtime output-shape validation)
+All relative paths in this report resolve against the checkout above.
+
+2. DEFAULT PATH WAITS FOR THE WHOLE SONG
+Loading the original queues separation automatically, after it is playable. The progressive callback is supplied only when SATTARI_STEMDECK_LIVE_STEMS=1. Otherwise the request selects the full separator, writes four complete WAVs, decodes those files, waits for playback coverage, and publishes all four lanes together.
+Sources:
+  plugins/stemdeck/src/MainPluginProcessor.cpp:3308 (automatic request after load)
+  plugins/stemdeck/src/MainPluginProcessor.cpp:2953 (preview qualification gate)
+  plugins/stemdeck/src/StemProvider.cpp:46 (full vs progressive dispatch)
+  plugins/stemdeck/src/StemProvider.cpp:263 (full separation; progress callback is nullptr)
+  plugins/stemdeck/src/StemProvider.cpp:267 (four complete WAV writes)
+  plugins/stemdeck/src/MainPluginProcessor.cpp:3016 (decode/validate/publish full set)
+The full path currently discards model progress by passing nullptr; the UI can remain at zero percent until completion. Correct UI states exist, but a stage/progress feed is still needed for the default preparation path.
+
+3. WINDOWING AND SEEK BEHAVIOR
+Full quality: fixed 308224-sample windows, 25% overlap, hop 231168 samples / 5.241905 seconds, Hann weighting followed by explicit normalization. The normalization matters: the nearby comment about 50% constant-overlap-add does not describe the actual 25% hop setting.
+Preview: independent nonoverlapping 6.989-second windows. A seek changes the next unprocessed window; it cannot make the currently executing model call finish sooner. Only four immutable published windows are retained. Publication fades in over 30 ms and coverage edges fade over 25 ms. These fades are not overlapping context reconstruction.
+At unity, preview uses the original plus gain corrections and preserves the original. If a stem is cut, an uncovered seek fades the whole deck to silence instead of leaking the cut stem back. This is explicit fail-closed behavior, not seamless DJ playback. A previously completed but evicted window is not immediately restored from the full accumulation buffer while the job is running. The scheduler only selects remaining unprocessed segments.
+Sources:
+  plugins/stemdeck/src/NeuralStemEngine.cpp:320 (full window/hop)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:400 (preview path)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:436 (reprioritize between model calls)
+  plugins/stemdeck/src/StemPreparationSchedule.h:13
+  plugins/stemdeck/src/StemProvider.cpp:340 (window publication and eviction)
+  plugins/stemdeck/src/ProgressiveStemBuffer.h:19 (four-window bound)
+  plugins/stemdeck/src/ProgressiveStemBuffer.h:32 (edge/publication fades)
+  plugins/stemdeck/src/DeckPlayer.cpp:222 (original-plus-correction law)
+  plugins/stemdeck/src/DeckPlayer.cpp:231 (unprepared cut behavior)
+
+4. MEMORY IS NOT BOUNDED BY THE PREVIEW RING
+Both paths decode the entire song. Preview also allocates four full-length stereo accumulation buffers; full preparation allocates four output buffers plus a full-length normalization array. The 10-minute duration cap is not a mobile RAM budget.
+Calculated buffer sizes for 44.1-kHz stereo float audio (not measured RSS):
+  5-minute song, input plus four stem accumulators: 504.684 MiB.
+  5-minute full path including normalization: 555.153 MiB.
+  10-minute song: 1009.369 / 1110.306 MiB respectively.
+  Four complete preview windows: another 37.625 MiB.
+These exclude neural weights, ONNX graph/activation workspace, per-window input/output copies, source playback, UI, analysis, and temporary WAV/decode structures.
+48/96-kHz sources correctly use full preparation with conversion to 44.1 kHz and exact-length conversion back. They do not currently get progressive preview. The recent fix avoids a redundant initial decode before this fallback, but source input, normalized input, normalized four-stem outputs and converted four-stem outputs still coexist during return conversion. At 48 kHz for five minutes those explicit arrays can account for about 1054.001 MiB before model/runtime memory. Model file size must not be treated as a direct RSS measurement.
+Sources:
+  plugins/stemdeck/src/StemProvider.cpp:247,255 (duration cap and full decode)
+  plugins/stemdeck/src/StemProvider.cpp:307,317,327 (rate fallback, preview input/accumulators)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:294 (whole-buffer rate conversion)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:312,324 (outputs and normalization)
+
+5. SCHEDULING AND CACHE LIMITS
+One shared inference session is sensibly kept off the audio callback, with a one-thread job pool. But each job owns an entire song: loading track B can wait behind all remaining work for track A. Same-source requests share one job and progressive notifications, but the job carries the original request's single playhead callback, so two decks playing the same song at different positions are not independently deadline-scheduled. Cancelling one deck currently cancels the shared provider queue and invalidates stem completions for all decks.
+The cache key hashes path, size and modification time. It is not a content fingerprint and does not include model version or quality settings. Duplicate audio at a new path repeats work; a model upgrade can reuse old results without distinguishing their generator.
+Sources:
+  plugins/stemdeck/src/StemProvider.h:127 (serial pool)
+  plugins/stemdeck/src/StemProvider.cpp:478 (deduplication/job lifetime)
+  plugins/stemdeck/src/StemProvider.cpp:444 (cache identity)
+  plugins/stemdeck/src/MainPluginProcessor.cpp:3009 (single playhead callback)
+  plugins/stemdeck/src/MainPluginProcessor.cpp:3102 (global cancellation)
+
+6. RUNTIME AND NUMERICS
+The normal execution provider is CPU fp32, with at most two intra-op threads and spinning disabled. CoreML is explicitly opt-in. The code documents nonfinite output in the fp16 transform reductions; runWindow rejects NaNs/infinities before publication.
+The mlprogram option requests CoreML MLProgram, ALL compute units, static input shapes and disabled low-precision GPU accumulation. A successful provider append sets a 'CoreML' label, but that label does not measure node placement, ANE use, fallback partitions or acceleration. Provider-append exceptions leave the CPU option; a later CoreML session creation/inference failure does not automatically retry a fresh CPU session in the same engine. Desktop may fall back to an external separator; iPhone explicitly cannot. It retains playable original/imported/cached audio and reports the failure.
+Sources:
+  plugins/stemdeck/src/NeuralStemEngine.cpp:132 (thread cap/optimization)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:137 (CoreML opt-in/configuration)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:157 (session construction)
+  plugins/stemdeck/src/NeuralStemEngine.cpp:234 (finite output validation)
+  plugins/stemdeck/src/StemProvider.cpp:53 (platform fallback)
+  plugins/stemdeck/mobile/CMakeLists.txt:73 (optional ONNX Runtime1.24.2 integration)
+
+7. BENCHMARK EVIDENCE — HISTORICAL, NOT NEW IPHONE RESULTS
+plugins/stemdeck/LIVE_STEMS_QUALIFICATION.md:46 records an end-to-end generated 30-second test on a heavily loaded M3/24-GB Mac:
+  First published playable preview: 42,585.7 ms.
+  Completion: 115,133 ms.
+  Functional test passed; performance qualification explicitly failed.
+  Whole-test real-time factor: 115.133/30 = 3.838, including non-inference stages.
+These cannot be called isolated per-window model timings, music-quality scores or iPhone estimates. A separate MLProgram experiment was stopped after more than four minutes still compiling. Its reported29 partitions/1177 of1538 supported optimized nodes do not establish speed or sound quality. The inspected unoptimized file has4545 nodes; optimized and original graph counts are different measures.
+The new mobile build passes204 engine assertions with neural models deliberately disabled, plus library/workflow checks. Device and simulator builds compiling successfully prove packaging, not on-device model throughput. See docs/iphone/BUILD_AND_REVIEW.txt:44.
+
+8. INSTALLED DJAY EVIDENCE
+See djay-5.6.1-package-metadata-2026-10-29.txt in this directory. Installed macOS djay Pro5.6.1 build65608 is not the latest release. It packages encrypted Unmixer2 SuperLight(8,182,848bytes), Light(17,881,344) and Medium(34,204,272) assets, links CoreML/Accelerate, imports MLModel-related classes, imports vDSP FFT setup/execution and windowing functions, and exports an Unmixer initialization abstraction and V1/V2 processing-log symbols. FFT imports are not attributable to a specific processing path from symbols alone. This supports multiple variants and Apple ML/DSP integration; it does not reveal the active model, parameters, chunk duration, backend placement or performance. No encrypted asset contents, private user data or proprietary weights were inspected or copied.
+
+9. PROPOSED IMPLEMENTATION ORDER — NOT CLAIMS ABOUT DJAY INTERNALS
+A. Establish a measured separator interface before replacing models.
+   Expose prepare(model, deviceTier), requiredContext/latency, renderNextWindow, resetForSeek, providerName, memoryUse and readyCoverage. Emit timestamps for request/decode/model-load/inference/publication separately. Keep microphone monitoring/capture and the shared playback clock independent of this interface. Never load, compile or infer in the audio callback.
+B. Remove the artificial transform graph from our own model export.
+   Perform the same STFT/ISTFT with native float32 DSP; export the learned hybrid network around its waveform/spectral inputs and outputs. Preserve window/hop/padding/complex packing/scaling and inverse overlap normalization exactly. First prove numerical and perceptual parity, then profile CPU/CoreML routes. This targets the192.0625MiB of artificial transform constants and the dense transform work; no speedup factor is promised. Do not blindly convert the entire current graph to fp16 given the existing NaN evidence.
+C. Benchmark a compact music model and an AudioShake SDK evaluation as separate candidates.
+   Public SDK documentation provides streaming/chunk controls and reset-without-reconstruction APIs; it does not publish djay's exact music configuration. Its public512MB-per-model requirement also needs a two-deck memory evaluation. A commercial integration requires access/credentials, and is not implemented by this audit. Keep an offline high-quality export model separate from the live model if needed.
+D. Replace full-song job ownership with bounded deadline scheduling.
+   Decode only the context needed around each deck's current position. Retain per-deck overlap/history state and a bounded lookahead ring. One shared model worker should select the soonest uncovered audio deadline across both decks, yield between windows, and preempt speculative work on a cue jump. A source used by two decks must contribute both playhead demands. Cancel by job/deck generation, not the whole provider. Persist completed regions incrementally so evicted seek-history windows can reload without rerunning the song.
+E. Separate cold readiness from ready control response.
+   Play the original immediately; prewarm opportunistically when a song is selected/queued. Publish atomic four-stem coverage, phase-aligned fades and actual ready-range feedback. Allow restoring original playback when cuts reach unprepared coverage. No zero-progress spinner for the entire default job; report actual stages and progress. Activation, seek and track replacement must never resurrect stale stems.
+F. Version the cache and budget it.
+   Key by media content identity + model/revision + quality + source-rate policy + region. Add disk quotas and eviction. Keep PCM inference memory bounded independently of song duration. A30-minute input should not require30times the memory of a1-minute input.
+
+10. PROPOSED ACCEPTANCE GATES — TO MEASURE ON REAL PHONES
+These are starting product targets, not achieved values or claims about djay:
+  - Prepared stem controls respond in the next audio block; no inference on the callback.
+  - Original playback p95 <=150ms from an already local selection under the tested library conditions.
+  - Warm first usable stem region p95 <=500ms; cold <=1s aspirational target to compare candidates, reported separately if unattainable.
+  - Two active decks at maximum supported tempo: combined worker utilization <=50% over sustained runs, with bounded worst-window times. For each deck i, estimate utilization as speed_i * computeTime_i / playableHop_i; sum across decks, and verify against actual underruns. Average speed alone is insufficient.
+  - 128frames/48k gives a2.667ms callback budget; target substantial headroom, measure p99/max rather than only mean. Hardware roundtrip is a separate wired/built-in/Bluetooth route measurement; do not infer it from this budget.
+  - Fixed-memory inference/PCM rings independent of track duration; record real peak RSS and memory-pressure behavior. Set model/device budgets after measurement, including two-deck state and OS headroom.
+  -30-minute thermal/battery soak, repeated seeks, loops, track changes, interruptions and recording; zero unreported dropped audio, exact aligned take lengths and successful recovery.
+  - Finite outputs, source-rate correctness, overlap/boundary continuity, preserved mutes, cancellation isolation and deterministic publication tests.
+  - Licensed real-music listening and objective reference tests across genres, dense bass, transients, reverb, distortion and quiet passages. Synthetic fixtures establish mechanics, not separation quality.
+
+PRIMARY TECHNICAL REFERENCES VERIFIED BY THE RESEARCH AGENT
+Apple native DSP / transforms:
+  https://developer.apple.com/documentation/accelerate/performing-fourier-transforms-on-interleaved-complex-data
+  https://developer.apple.com/documentation/accelerate/vdsp_fftm_zop
+ONNX CoreML execution-provider capabilities and partitioning:
+  https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html
+AudioShake public SDK interface / platform requirements:
+  https://developer.audioshake.ai/sdk/api-reference
+  https://developer.audioshake.ai/sdk/requirements
+Public vendor/model claims must remain separate from the installed-package observations and our own measured implementation.
