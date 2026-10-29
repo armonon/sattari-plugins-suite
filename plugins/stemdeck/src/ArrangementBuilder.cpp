@@ -90,7 +90,8 @@ juce::var ArrangementBuilder::buildEventLogJson (const std::vector<PerformanceEv
             { "slotIndex", i },
             { "sourcePath", sourceDeckFiles[(size_t) i].getFullPathName() },
             { "printedPath", printedDeckFiles[(size_t) i].getFullPathName() },
-            { "captureStage", "pre_fader_pre_insert" }
+            { "captureStage", channelTypes[(size_t)i]=="input" || channelTypes[(size_t)i]=="midiInstrument"
+                                  ? "post_fx" : "pre_fader_pre_insert" }
         }));
 
     return objectWith ({
@@ -203,7 +204,8 @@ juce::var ArrangementBuilder::buildArrangementJson (const std::vector<Performanc
             { "slotIndex", deckIndex },
             { "renderedAudio", sourceDeckFiles[(size_t) deckIndex].getFullPathName() },
             { "printedAudio", printedDeckFiles[(size_t) deckIndex].getFullPathName() },
-            { "captureStage", "pre_fader_pre_insert" },
+            { "captureStage", channelType=="input" || channelType=="midiInstrument"
+                                  ? "post_fx" : "pre_fader_pre_insert" },
             { "editable", true },
             { "clips", clips },
             { "automationLanes", automation }

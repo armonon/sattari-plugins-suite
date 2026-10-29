@@ -3,6 +3,7 @@
 namespace { juce::AudioDeviceManager* manager = nullptr; }
 
 void MobileAudioSession::attach (juce::AudioDeviceManager* next) { manager = next; }
+juce::AudioDeviceManager* MobileAudioSession::getDeviceManager() { return manager; }
 
 void MobileAudioSession::preferInteractiveBuffer()
 {
@@ -50,3 +51,11 @@ juce::String MobileAudioSession::getRouteDescription()
             return device->getName();
     return "Audio preview";
 }
+
+#if ! JUCE_IOS
+juce::BorderSize<int> MobileAudioSession::getSafeAreaInsets(juce::Component& component)
+{
+    if(auto* display=juce::Desktop::getInstance().getDisplays().getDisplayForRect(component.getScreenBounds()))return display->safeAreaInsets;
+    return {};
+}
+#endif

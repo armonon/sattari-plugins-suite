@@ -1,6 +1,7 @@
 #include "MainPluginProcessor.h"
 #include "MobilePluginEditor.h"
 #include "MobileLibrary.h"
+#include "MobileArrangement.h"
 #include <iostream>
 #include <cstdlib>
 
@@ -46,13 +47,24 @@ int main (int argc, char** argv)
     const auto v = makeFixture (media,"Take 03 - After hours",2);
     MainPluginProcessor processor;
     processor.prepareToPlay (48000,128);
+    const auto voice=processor.addChannel(ChannelType::input);
+    processor.setChannelName(voice,"Voice");processor.setInputLowLatencyDispatched(voice,false);
     processor.loadDeckFileAsync(0,a,false); processor.loadDeckFileAsync(1,b,false);
     for(int lane=1;lane<=4;++lane)
         processor.loadDeckStemFileAsync(0,lane,lane==DeckPlayer::vocalsStem?v:a,false);
     {
         MobileLibraryStore store (data);store.addFile(a);store.addFile(b);store.addFile(v,"take");
         for(int i=0;i<50;++i) juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+        store.createCollection("Night drive");
+        for(const auto& entry:store.getEntries())
+        {
+            store.updateMetadata(entry.id,{entry.title,"Sattari","Night drive","Am",122});
+            if(entry.file==a){store.setFavorite(entry.id,true);store.enqueue(entry.id);}
+            for(const auto& crate:store.getCollections())store.setCollectionMembership(crate.id,entry.id,true);
+        }
     }
+    processor.setHotCue(0,0,1.0);processor.setHotCue(0,1,8.0);processor.setHotCue(0,2,14.0);
+    processor.setDeckLoopSeconds(0,8.0,12.0);processor.setDeckLoopActive(0,true);
     MobilePluginEditor editor(processor);
     editor.setSize(width,height);
     editor.setVisible(true);
@@ -72,10 +84,34 @@ int main (int argc, char** argv)
     bool ok=true;
     editor.setRootTabForPreview(0);ok &= render("bounce");
     editor.openLibraryEntryForPreview(a);ok &= render("bounce-detail");
+    std::function<MobileLibraryView*(juce::Component&)> findLibrary=[&](juce::Component& c)->MobileLibraryView*
+    {if(auto* v=dynamic_cast<MobileLibraryView*>(&c))return v;for(auto* child:c.getChildren())if(auto* v=findLibrary(*child))return v;return nullptr;};
+    if(auto* library=findLibrary(editor)){library->editMetadata(a);ok &= render("metadata");library->showLibrary();}
     editor.setRootTabForPreview(1);editor.setStudioModeForPreview(0);ok &= render("record");
     editor.setStudioModeForPreview(1);ok &= render("mix");
     editor.openStemSheetForPreview(0);ok &= render("stems");
-    editor.setStudioModeForPreview(2);editor.openAudioInEditor(v);ok &= render("edit");
+    editor.revealPerformanceSectionForPreview("Cues");ok &= render("cues");
+    editor.revealPerformanceSectionForPreview("Loop");ok &= render("loops");
+    editor.revealPerformanceSectionForPreview("FX");ok &= render("effects");
+    editor.openVoiceToolsForPreview();editor.revealPerformanceSectionForPreview("Comp");ok &= render("voice-fx");
+    editor.openPadsForPreview();ok &= render("pads");
+    editor.revealPerformanceSectionForPreview("XY");ok &= render("xy");
+    editor.openMasterForPreview();ok &= render("master");
+    editor.setStudioModeForPreview(2);editor.openAudioInEditor(v);editor.openAudioInEditor(a);
+    // Use the implemented editing commands to create a realistic review fixture.
+    std::function<MobileArrangementView*(juce::Component&)> arrangement=[&](juce::Component& c)->MobileArrangementView*
+    {if(auto* a=dynamic_cast<MobileArrangementView*>(&c))return a;for(auto* child:c.getChildren())if(auto* a=arrangement(*child))return a;return nullptr;};
+    if(auto* edit=arrangement(editor))
+    {
+        edit->selectClip(0,0);edit->setCursorSeconds(8);edit->perform(MobileArrangementView::Action::split);
+        edit->setSelectedRegion(0,8,8,12,.3,.8,-2);
+        juce::MemoryBlock state;processor.getStateInformation(state);MobileLibraryStore store(data);
+        for(const auto& project:store.listProjects())if(project.name=="After hours session")project.file.deleteFile();
+        store.saveProject("After hours session",state,edit->captureState());
+    }
+    // Let transient add-audio feedback expire before capturing the stable UI.
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(6600);
+    ok &= render("edit");
     editor.setRootTabForPreview(2);ok &= render("projects");
     processor.releaseResources();
     return ok?0:1;

@@ -37,6 +37,21 @@ bool click (juce::Component& parent, const juce::String& title)
     return true;
 }
 
+bool chooseFirstMenuItem (juce::Component& parent, const juce::String& title)
+{
+    auto* button=dynamic_cast<juce::Button*>(findComponent(parent,title));
+    if(!button||!button->isVisible()||!button->isEnabled()||!button->onClick)return false;
+    // A background test process loses popup focus at the next timer tick.
+    // Invoke the real button action, then select the live menu synchronously.
+    button->onClick();
+    auto* menu = juce::Component::getCurrentlyModalComponent();
+    if (menu == nullptr) { std::cerr << "No menu for " << title << "\n"; return false; }
+    menu->keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+    menu->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    pump (150);
+    return true;
+}
+
 juce::File makeAudio (const juce::File& root)
 {
     const auto file = root.getChildFile ("Workflow source.wav");
@@ -111,10 +126,10 @@ int main()
         MainPluginProcessor processor;
         processor.prepareToPlay (48000, 128);
         MobilePluginEditor editor (processor);
-        editor.setSize (390, 844); editor.setVisible (true);
+        editor.setSize (390, 844); editor.addToDesktop(juce::ComponentPeer::windowIsTemporary); editor.setVisible (true);
         editor.openAudioInEditor (source); pump (100);
 
-        ok &= click (editor, "Play timeline");
+        ok &= click (editor, "Play arrangement");
         for (int i = 0; i < 500 && ! processor.isArrangementPlaying(); ++i) pump (10);
         juce::AudioBuffer<float> block (2, 128); juce::MidiBuffer midi;
         float peak = 0;
@@ -127,40 +142,48 @@ int main()
         {
             std::cerr << "Arrangement UI playback did not produce audio\n"; ok = false;
         }
-        ok &= click (editor, "Play timeline");
+        ok &= click (editor, "Play arrangement");
 
-        auto* timeline = findComponent (editor, "Audio timeline. Select clips or drag their edges to trim.");
+        // Paint the real canvas before sending touch input: its clip hit regions
+        // are deliberately generated from the same geometry as its drawing.
+        editor.createComponentSnapshot (editor.getLocalBounds());
+        auto* timeline = findComponent (editor, "Arrangement timeline");
         if (timeline == nullptr) { std::cerr << "No timeline\n"; ok = false; }
         else
         {
-            // Four seconds of source on the timeline's eight-second minimum
-            // ruler: this real mouse/touch path selects and seeks to two seconds.
-            const juce::Point<float> point (52.0f + (timeline->getWidth() - 64.0f) * .25f, 80.0f);
-            const auto now = juce::Time::getCurrentTime();
-            juce::MouseEvent event (juce::Desktop::getInstance().getMainMouseSource(), point,
-                juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier), 1, 0, 0, 0, 0,
-                timeline, timeline, now, point, now, 1, false);
-            timeline->mouseDown (event); timeline->mouseUp (event);
-            ok &= click (editor, "Split");
-            ok &= click (editor, "Level");
-            auto* level = dynamic_cast<juce::Slider*> (findComponent (editor, "Selected clip adjustment"));
+            const float x = 68.0f + (timeline->getWidth() - 68.0f) * (2.0f / 4.4f);
+            const auto tap = [&] (juce::Point<float> point)
+            {
+                const auto now = juce::Time::getCurrentTime();
+                juce::MouseEvent event (juce::Desktop::getInstance().getMainMouseSource(), point,
+                    juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier), 1, 0, 0, 0, 0,
+                    timeline, timeline, now, point, now, 1, false);
+                timeline->mouseDown (event); timeline->mouseUp (event); pump (30);
+            };
+            tap ({x, 60.0f}); // Select the clip body.
+            tap ({x, 16.0f}); // Seek to two seconds on the ruler.
+            ok &= chooseFirstMenuItem (editor, "Edit clip or track"); // Split.
+            editor.createComponentSnapshot(editor.getLocalBounds());
+            tap({68.0f+(timeline->getWidth()-68.0f)*(3.0f/4.4f),60.0f});
+            auto* level = dynamic_cast<juce::Slider*> (findComponent (editor, "Selected clip level"));
             if (level == nullptr) ok = false;
             else
             {
                 if (level->onDragStart) level->onDragStart();
                 level->setValue (-6.0, juce::sendNotificationSync);
+                if (level->onDragEnd) level->onDragEnd();
             }
         }
         MobileLibraryStore store (root);
         auto recordings = store.recordingsDirectory();
         const int before = recordings.findChildFiles (juce::File::findFiles, false, "*.wav").size();
-        ok &= click (editor, "Export WAV to Bounce");
+        ok &= chooseFirstMenuItem (editor, "Export mix or aligned tracks");
         const auto first = waitForExport (recordings, before);
         ok &= checkExport (first, std::pow (10.0, -6.0 / 20.0));
         editor.setStudioModeForPreview (2);
         ok &= click (editor, "Undo edit");
         const int beforeUndo = recordings.findChildFiles (juce::File::findFiles, false, "*.wav").size();
-        ok &= click (editor, "Export WAV to Bounce");
+        ok &= chooseFirstMenuItem (editor, "Export mix or aligned tracks");
         const auto second = waitForExport (recordings, beforeUndo);
         ok &= checkExport (second, 1.0);
         processor.releaseResources();

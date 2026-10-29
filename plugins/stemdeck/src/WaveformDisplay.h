@@ -97,6 +97,7 @@ public:
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override { mouseDown (e); }
     void mouseDoubleClick (const juce::MouseEvent& e) override;   // toggle full-mix / stem view
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
 

@@ -44,6 +44,7 @@
 #endif
 
 struct StemDeckArrangementTestAccess;
+class MobileArrangementView;
 
 class MainPluginEditor final : public juce::AudioProcessorEditor,
                                public juce::DragAndDropContainer,
@@ -87,6 +88,7 @@ public:
     void setMasterDetailVisible (bool visible, bool showAdvanced = true);
 
 private:
+    friend class MobileArrangementView;
     friend struct StemDeckArrangementTestAccess;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
@@ -374,12 +376,39 @@ private:
         // then call commitEdit() after the edit completes to push it onto the stack.
         // A snapshot captures the whole lane (its full clip vector) so split / delete
         // round-trip cleanly.
+        struct CapturedDspAutomation
+        {
+            std::vector<std::pair<double, float>> lowDb, midDb, highDb, filter,
+                                                          reverbMix, echoMix;
+            bool empty() const noexcept
+            {
+                return lowDb.empty() && midDb.empty()
+                    && highDb.empty() && filter.empty()
+                    && reverbMix.empty() && echoMix.empty();
+            }
+        };
+        struct CapturedMasterAutomation
+        {
+            std::vector<std::pair<double, float>> gainDb, fxX, fxY,
+                                                          smartAmount,
+                                                          smartMode,
+                                                          smartOn,
+                                                          limiterCeilingDb;
+            bool empty() const noexcept
+            {
+                return gainDb.empty() && fxX.empty() && fxY.empty()
+                    && smartAmount.empty() && smartMode.empty()
+                    && smartOn.empty() && limiterCeilingDb.empty();
+            }
+        };
         struct LaneSnapshot
         {
             int lane = -1;
             std::vector<LaneClip> state;
             bool full = false;
             LaneClips allState;
+            std::array<CapturedDspAutomation, numLanes> allCapturedDsp;
+            CapturedMasterAutomation allCapturedMaster;
             std::array<std::vector<MidiClipData>, numEditableLanes> allMidi;
             // Mix, loop and complete editable automation state ride along so every
             // audible arranger edit—not only clip geometry—round-trips through undo.
@@ -501,37 +530,12 @@ private:
             return juce::isPositiveAndBelow (lane, numLanes)
                        ? &editAuto[(size_t) lane] : nullptr;
         }
-        struct CapturedDspAutomation
-        {
-            std::vector<std::pair<double, float>> lowDb, midDb, highDb, filter,
-                                                          reverbMix, echoMix;
-            bool empty() const noexcept
-            {
-                return lowDb.empty() && midDb.empty()
-                    && highDb.empty() && filter.empty()
-                    && reverbMix.empty() && echoMix.empty();
-            }
-        };
         const CapturedDspAutomation* capturedDspForLane (
             int lane) const noexcept
         {
             return juce::isPositiveAndBelow (lane, numLanes)
                        ? &capturedDsp[(size_t) lane] : nullptr;
         }
-        struct CapturedMasterAutomation
-        {
-            std::vector<std::pair<double, float>> gainDb, fxX, fxY,
-                                                          smartAmount,
-                                                          smartMode,
-                                                          smartOn,
-                                                          limiterCeilingDb;
-            bool empty() const noexcept
-            {
-                return gainDb.empty() && fxX.empty() && fxY.empty()
-                    && smartAmount.empty() && smartMode.empty()
-                    && smartOn.empty() && limiterCeilingDb.empty();
-            }
-        };
         const CapturedMasterAutomation& capturedMasterAutomation() const noexcept
         {
             return capturedMaster;
@@ -574,6 +578,7 @@ private:
         void filesDropped  (const juce::StringArray& files, int x, int y) override;
 
     private:
+        friend class ::MobileArrangementView;
         friend struct ::StemDeckArrangementTestAccess;
         void changeListenerCallback (juce::ChangeBroadcaster*) override;
         void loadThumbnail (juce::AudioThumbnail& thumb, const juce::File& file);

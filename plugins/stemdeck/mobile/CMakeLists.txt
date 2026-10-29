@@ -103,6 +103,7 @@ if(STEMDECK_MOBILE_BUNDLE_MODEL)
     set_source_files_properties("${model}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    target_sources(StemDeckNativeMobile PRIVATE MobileInsets.mm)
     set_target_properties(StemDeckNativeMobile_Standalone PROPERTIES
         XCODE_ATTRIBUTE_CODE_SIGN_STYLE Automatic
         XCODE_ATTRIBUTE_SUPPORTED_PLATFORMS "iphoneos iphonesimulator")
@@ -112,6 +113,9 @@ else()
     foreach(pair
         "StemDeckMobileRender|stemdeck_mobile_render.cpp"
         "StemDeckMobileLibraryContract|stemdeck_mobile_library.cpp"
+        "StemDeckMobileLibraryCarryover|stemdeck_mobile_library_carryover.cpp"
+        "StemDeckMobileArrangementContract|stemdeck_mobile_arrangement.cpp"
+        "StemDeckMobileVoiceFx|stemdeck_mobile_voice_fx.cpp"
         "StemDeckMobileWorkflow|stemdeck_mobile_workflow.cpp"
         "StemDeckRecordingHealth|stemdeck_recording_health.cpp"
         "StemDeckChannelIdentity|stemdeck_channel_identity.cpp"

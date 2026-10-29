@@ -16,11 +16,23 @@ class MobileLibraryStore final : public juce::ChangeBroadcaster
 public:
     struct Entry
     {
-        juce::String id, title, kind;
+        juce::String id, title, kind, artist, album, key;
+        double bpm = 0.0; // 0 means unknown; this is user metadata, not an analysis claim.
+        bool favorite = false;
         juce::File file;
         double durationSeconds = 0.0;
         juce::int64 addedAt = 0;
         std::array<float, 48> waveform {};
+    };
+    struct Metadata { juce::String title, artist, album, key; double bpm = 0.0; };
+    struct Collection { juce::String id, name; juce::StringArray entryIds; };
+    struct QueueItem { juce::String id, entryId; };
+    enum class Sort { recent, title, artist, album, bpm, key };
+    struct Query
+    {
+        juce::String text, kind, collectionId;
+        bool favoritesOnly = false;
+        Sort sort = Sort::recent;
     };
     struct Project
     {
@@ -35,6 +47,20 @@ public:
     juce::File recordingsDirectory() const;
     juce::File projectsDirectory() const;
     std::vector<Entry> getEntries() const;
+    std::vector<Entry> queryEntries (const Query&) const;
+    std::vector<Collection> getCollections() const;
+    std::vector<QueueItem> getQueue() const;
+    // Atomic durable mutations. Call on a worker when a catalog may be large.
+    juce::Result updateMetadata (const juce::String& entryId, const Metadata&);
+    juce::Result setFavorite (const juce::String& entryId, bool);
+    juce::Result createCollection (const juce::String& name);
+    juce::Result renameCollection (const juce::String& id, const juce::String& name);
+    juce::Result deleteCollection (const juce::String& id);
+    juce::Result setCollectionMembership (const juce::String& collectionId, const juce::String& entryId, bool);
+    juce::Result enqueue (const juce::String& entryId);
+    juce::Result moveQueueItem (const juce::String& queueId, int newIndex);
+    juce::Result removeQueueItem (const juce::String& queueId);
+    juce::Result clearQueue();
     juce::String getLastError() const;
     // Register an existing, durable local recording or imported file. Metadata and
     // waveform reads happen on a worker; external picker URLs must use importAudio.
@@ -49,12 +75,19 @@ public:
     juce::Result restoreProject (const juce::File&, juce::MemoryBlock& processorState,
                                  juce::var& editState,
                                  juce::StringPairArray* mediaRelocations = nullptr) const;
+    // .stemdeck ZIP bundles include the saved project and every referenced audio
+    // file. These synchronous helpers belong on a worker; URL access preserves
+    // Files security-scoped permission while the import is being copied.
+    juce::Result exportPortableProject (const juce::File& project, juce::File& archive) const;
+    juce::Result importPortableProject (const juce::URL&, juce::File& project);
 
 private:
     struct State;
     std::shared_ptr<State> state;
     std::shared_ptr<std::atomic<bool>> alive;
     void notifyLater();
+    juce::Result checkPortableAdmission (size_t additionalFiles) const;
+    juce::Result registerPortableAudio (const juce::File&, const juce::var& metadata);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MobileLibraryStore)
 };
 
@@ -65,10 +98,12 @@ public:
     ~MobileLibraryView() override;
     std::function<void (juce::File, int)> onLoadDeck;
     std::function<void (juce::File)> onRecordOver, onEditFile;
+    std::function<void (juce::File)> onExportAudio;
     std::function<void()> onShowProjects;
     void refresh();
     void importAudio();
     void showEntry (const juce::File&);
+    void editMetadata (const juce::File&);
     void showLibrary();
     void resized() override;
     void paint (juce::Graphics&) override;

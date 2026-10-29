@@ -1,6 +1,7 @@
 #include "MobileLibrary.h"
 #include "MainPluginProcessor.h"
 #include "MobileDesignTokens.h"
+#include "MobileLibraryTransfer.h"
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -119,6 +120,8 @@ struct MobileLibraryStore::State
     juce::File root;
     mutable std::mutex entriesMutex, saveMutex;
     std::vector<Entry> entries;
+    std::vector<Collection> collections;
+    std::vector<QueueItem> queue;
     juce::StringArray hiddenRecordings;
     juce::String lastError;
     bool writeBlocked = false;
@@ -195,15 +198,18 @@ struct MobileLibraryStore::State
             else
             {
                 entry.id = found->id; entry.addedAt = found->addedAt;
+                entry.title = found->title; entry.artist = found->artist; entry.album = found->album;
+                entry.key = found->key; entry.bpm = found->bpm; entry.favorite = found->favorite; entry.kind = found->kind;
                 *found = std::move (entry);
             }
-            if (encode (candidate, hidden).getNumBytesAsUTF8() > (size_t) maxCatalogBytes) return capacityMessage;
+            if (encode (candidate, hidden, collections, queue).getNumBytesAsUTF8() > (size_t) maxCatalogBytes) return capacityMessage;
             entries = std::move (candidate); hiddenRecordings = std::move (hidden);
         }
         return {};
     }
 
-    juce::String encode (const std::vector<Entry>& values, const juce::StringArray& hidden) const
+    juce::String encode (const std::vector<Entry>& values, const juce::StringArray& hidden,
+                         const std::vector<Collection>& crates, const std::vector<QueueItem>& upcoming) const
     {
         juce::Array<juce::var> rows;
         for (const auto& e : values)
@@ -211,13 +217,28 @@ struct MobileLibraryStore::State
             auto* row = new juce::DynamicObject();
             row->setProperty ("id", e.id); row->setProperty ("title", e.title);
             row->setProperty ("kind", e.kind);
+            row->setProperty ("artist", e.artist); row->setProperty ("album", e.album);
+            row->setProperty ("key", e.key); row->setProperty ("bpm", e.bpm); row->setProperty ("favorite", e.favorite);
             row->setProperty ("path", pathKey (e.file));
             row->setProperty ("owned", e.file.isAChildOf (root));
             row->setProperty ("duration", e.durationSeconds); row->setProperty ("addedAt", e.addedAt);
             juce::Array<juce::var> peaks; for (float v : e.waveform) peaks.add (v);
             row->setProperty ("waveform", peaks); rows.add (juce::var (row));
         }
-        auto* doc = new juce::DynamicObject(); doc->setProperty ("version", 1); doc->setProperty ("entries", rows);
+        auto* doc = new juce::DynamicObject(); doc->setProperty ("version", 2); doc->setProperty ("entries", rows);
+        juce::Array<juce::var> crateRows, queueRows;
+        for (const auto& c : crates)
+        {
+            auto* row = new juce::DynamicObject(); row->setProperty ("id", c.id); row->setProperty ("name", c.name);
+            juce::Array<juce::var> ids; for (const auto& id : c.entryIds) ids.add (id);
+            row->setProperty ("entries", ids); crateRows.add (juce::var (row));
+        }
+        for (const auto& q : upcoming)
+        {
+            auto* row = new juce::DynamicObject(); row->setProperty ("id", q.id); row->setProperty ("entryId", q.entryId);
+            queueRows.add (juce::var (row));
+        }
+        doc->setProperty ("collections", crateRows); doc->setProperty ("queue", queueRows);
         juce::Array<juce::var> ignored; for (const auto& path : hidden) ignored.add (path);
         doc->setProperty ("hiddenRecordings", ignored);
         return juce::JSON::toString (juce::var (doc), true);
@@ -239,7 +260,7 @@ struct MobileLibraryStore::State
         {
             const std::lock_guard lock (entriesMutex);
             if (writeBlocked) return false;
-            json = encode (entries, hiddenRecordings);
+            json = encode (entries, hiddenRecordings, collections, queue);
         }
         return write (json);
     }
@@ -253,9 +274,30 @@ struct MobileLibraryStore::State
         candidate.erase (std::remove_if (candidate.begin(), candidate.end(), [&] (const Entry& e) { return e.file == file; }), candidate.end());
         auto hidden = hiddenRecordings;
         if (file.isAChildOf (root.getChildFile ("Recordings"))) hidden.addIfNotAlreadyThere (pathKey (file));
-        if (! write (encode (candidate, hidden))) return "Could not update Bounce. Check available storage and try again.";
-        entries = std::move (candidate); hiddenRecordings = std::move (hidden); lastError.clear();
+        auto crates = collections; auto upcoming = queue;
+        for (const auto& e : entries) if (e.file == file)
+        {
+            for (auto& c : crates) c.entryIds.removeString (e.id);
+            upcoming.erase (std::remove_if (upcoming.begin(), upcoming.end(), [&] (const QueueItem& q) { return q.entryId == e.id; }), upcoming.end());
+        }
+        if (! write (encode (candidate, hidden, crates, upcoming))) return "Could not update Bounce. Check available storage and try again.";
+        entries = std::move (candidate); hiddenRecordings = std::move (hidden);
+        collections = std::move (crates); queue = std::move (upcoming); lastError.clear();
         return {};
+    }
+
+    juce::Result mutate (const std::function<juce::Result (std::vector<Entry>&, std::vector<Collection>&, std::vector<QueueItem>&)>& action)
+    {
+        const std::lock_guard saveLock (saveMutex);
+        const std::lock_guard lock (entriesMutex);
+        if (writeBlocked) return juce::Result::fail (lastError);
+        auto candidate = entries; auto crates = collections; auto upcoming = queue;
+        const auto result = action (candidate, crates, upcoming);
+        if (result.failed()) return result;
+        if (! write (encode (candidate, hiddenRecordings, crates, upcoming)))
+            return juce::Result::fail ("Could not save this change. Check available storage and try again.");
+        entries = std::move (candidate); collections = std::move (crates); queue = std::move (upcoming); lastError.clear();
+        return juce::Result::ok();
     }
 
     void load()
@@ -269,7 +311,8 @@ struct MobileLibraryStore::State
             return;
         }
         const auto doc = juce::JSON::parse (file);
-        if ((int) doc.getProperty ("version", 0) != 1 || ! doc.getProperty ("entries", {}).isArray())
+        if (((int) doc.getProperty ("version", 0) != 1 && (int) doc.getProperty ("version", 0) != 2)
+            || ! doc.getProperty ("entries", {}).isArray())
         {
             writeBlocked = true;
             lastError = "This library could not be opened. Its saved files are unchanged. Restore your library file from a backup in Files.";
@@ -299,6 +342,12 @@ struct MobileLibraryStore::State
                 e.id = row.getProperty ("id", {}).toString();
                 e.title = row.getProperty ("title", e.file.getFileNameWithoutExtension()).toString();
                 e.kind = row.getProperty ("kind", "track").toString();
+                e.artist = row.getProperty ("artist", {}).toString().substring (0, 200);
+                e.album = row.getProperty ("album", {}).toString().substring (0, 200);
+                e.key = row.getProperty ("key", {}).toString().substring (0, 24);
+                e.bpm = (double) row.getProperty ("bpm", 0.0);
+                if (! std::isfinite (e.bpm) || e.bpm < 0 || e.bpm > 400) e.bpm = 0;
+                e.favorite = (bool) row.getProperty ("favorite", false);
                 e.durationSeconds = (double) row.getProperty ("duration", 0.0);
                 if (! std::isfinite (e.durationSeconds)) e.durationSeconds = 0;
                 e.addedAt = (juce::int64) row.getProperty ("addedAt", 0);
@@ -311,6 +360,24 @@ struct MobileLibraryStore::State
                     }
                 entries.push_back (std::move (e));
             }
+        auto known = [this] (const juce::String& id) { return std::any_of (entries.begin(), entries.end(), [&] (const Entry& e) { return e.id == id; }); };
+        auto savedCrates = doc.getProperty ("collections", {});
+        if (auto* rows = savedCrates.getArray()) for (const auto& row : *rows)
+        {
+            if (collections.size() >= 128) break;
+            Collection c; c.id = row.getProperty ("id", {}).toString(); c.name = row.getProperty ("name", {}).toString().trim().substring (0, 80);
+            if (c.id.isEmpty() || c.name.isEmpty()) continue;
+            auto ids = row.getProperty ("entries", {});
+            if (auto* values = ids.getArray()) for (const auto& id : *values) if (known (id.toString())) c.entryIds.addIfNotAlreadyThere (id.toString());
+            collections.push_back (std::move (c));
+        }
+        auto savedQueue = doc.getProperty ("queue", {});
+        if (auto* rows = savedQueue.getArray()) for (const auto& row : *rows)
+        {
+            if (queue.size() >= 1000) break;
+            QueueItem q { row.getProperty ("id", {}).toString(), row.getProperty ("entryId", {}).toString() };
+            if (q.id.isNotEmpty() && known (q.entryId)) queue.push_back (std::move (q));
+        }
         if (entries.size() >= maxLibraryEntries) lastError = capacityMessage;
     }
 };
@@ -338,6 +405,132 @@ juce::File MobileLibraryStore::recordingsDirectory() const { return state->root.
 juce::File MobileLibraryStore::projectsDirectory() const { return state->root.getChildFile ("Projects"); }
 std::vector<MobileLibraryStore::Entry> MobileLibraryStore::getEntries() const { return state->snapshot(); }
 juce::String MobileLibraryStore::getLastError() const { return state->error(); }
+
+std::vector<MobileLibraryStore::Collection> MobileLibraryStore::getCollections() const
+{ const std::lock_guard lock (state->entriesMutex); return state->collections; }
+std::vector<MobileLibraryStore::QueueItem> MobileLibraryStore::getQueue() const
+{ const std::lock_guard lock (state->entriesMutex); return state->queue; }
+
+std::vector<MobileLibraryStore::Entry> MobileLibraryStore::queryEntries (const Query& query) const
+{
+    auto values = getEntries();
+    juce::StringArray ids;
+    if (query.collectionId.isNotEmpty())
+        for (const auto& c : getCollections()) if (c.id == query.collectionId) ids = c.entryIds;
+    const auto words = juce::StringArray::fromTokens (query.text.trim().toLowerCase(), " \t", "\"");
+    values.erase (std::remove_if (values.begin(), values.end(), [&] (const Entry& e)
+    {
+        if (query.kind.isNotEmpty() && e.kind != query.kind) return true;
+        if (query.favoritesOnly && ! e.favorite) return true;
+        if (query.collectionId.isNotEmpty() && ! ids.contains (e.id)) return true;
+        const auto haystack = (e.title + " " + e.artist + " " + e.album + " " + e.key + " " + (e.bpm > 0 ? juce::String (e.bpm, 1) : juce::String())).toLowerCase();
+        for (const auto& word : words) if (! haystack.contains (word)) return true;
+        return false;
+    }), values.end());
+    std::stable_sort (values.begin(), values.end(), [&] (const Entry& a, const Entry& b)
+    {
+        if (query.sort == Sort::recent) return a.addedAt > b.addedAt;
+        if (query.sort == Sort::bpm && a.bpm != b.bpm) return a.bpm > 0 && (b.bpm == 0 || a.bpm < b.bpm);
+        const auto first = query.sort == Sort::artist ? a.artist : query.sort == Sort::album ? a.album : query.sort == Sort::key ? a.key : a.title;
+        const auto second = query.sort == Sort::artist ? b.artist : query.sort == Sort::album ? b.album : query.sort == Sort::key ? b.key : b.title;
+        const int order = first.compareIgnoreCase (second);
+        return order != 0 ? order < 0 : a.title.compareIgnoreCase (b.title) < 0;
+    });
+    return values;
+}
+
+juce::Result MobileLibraryStore::updateMetadata (const juce::String& id, const Metadata& metadata)
+{
+    if (metadata.title.trim().isEmpty() || metadata.title.length() > 200 || metadata.artist.length() > 200
+        || metadata.album.length() > 200 || metadata.key.length() > 24 || ! std::isfinite (metadata.bpm)
+        || metadata.bpm < 0 || metadata.bpm > 400)
+        return juce::Result::fail ("Enter a title and a tempo from 0 to 400 BPM. Use 0 for an unknown tempo.");
+    auto result = state->mutate ([&] (auto& entries, auto&, auto&)
+    {
+        for (auto& e : entries) if (e.id == id)
+        { e.title = metadata.title.trim(); e.artist = metadata.artist.trim(); e.album = metadata.album.trim(); e.key = metadata.key.trim(); e.bpm = metadata.bpm; return juce::Result::ok(); }
+        return juce::Result::fail ("This audio is no longer in Bounce.");
+    });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::setFavorite (const juce::String& id, bool value)
+{
+    auto result = state->mutate ([&] (auto& entries, auto&, auto&)
+    { for (auto& e : entries) if (e.id == id) { e.favorite = value; return juce::Result::ok(); } return juce::Result::fail ("This audio is no longer in Bounce."); });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::createCollection (const juce::String& name)
+{
+    auto result = state->mutate ([&] (auto&, auto& crates, auto&)
+    {
+        const auto title = name.trim();
+        if (title.isEmpty() || title.length() > 80) return juce::Result::fail ("Choose a crate name from 1 to 80 characters.");
+        if (crates.size() >= 128) return juce::Result::fail ("You can keep up to 128 crates.");
+        for (const auto& c : crates) if (c.name.equalsIgnoreCase (title)) return juce::Result::fail ("A crate with this name already exists.");
+        crates.push_back ({ juce::Uuid().toString(), title, {} }); return juce::Result::ok();
+    });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::renameCollection (const juce::String& id, const juce::String& name)
+{
+    auto result = state->mutate ([&] (auto&, auto& crates, auto&)
+    {
+        const auto title = name.trim();
+        if (title.isEmpty() || title.length() > 80) return juce::Result::fail ("Choose a crate name from 1 to 80 characters.");
+        for (const auto& c : crates) if (c.id != id && c.name.equalsIgnoreCase (title)) return juce::Result::fail ("A crate with this name already exists.");
+        for (auto& c : crates) if (c.id == id) { c.name = title; return juce::Result::ok(); }
+        return juce::Result::fail ("This crate is no longer available.");
+    });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::deleteCollection (const juce::String& id)
+{
+    auto result = state->mutate ([&] (auto&, auto& crates, auto&)
+    { crates.erase (std::remove_if (crates.begin(), crates.end(), [&] (const Collection& c) { return c.id == id; }), crates.end()); return juce::Result::ok(); });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::setCollectionMembership (const juce::String& crateId, const juce::String& entryId, bool value)
+{
+    auto result = state->mutate ([&] (auto& entries, auto& crates, auto&)
+    {
+        if (std::none_of (entries.begin(), entries.end(), [&] (const Entry& e) { return e.id == entryId; })) return juce::Result::fail ("This audio is no longer in Bounce.");
+        for (auto& c : crates) if (c.id == crateId)
+        { if (value) c.entryIds.addIfNotAlreadyThere (entryId); else c.entryIds.removeString (entryId); return juce::Result::ok(); }
+        return juce::Result::fail ("This crate is no longer available.");
+    });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::enqueue (const juce::String& id)
+{
+    auto result = state->mutate ([&] (auto& entries, auto&, auto& queue)
+    {
+        if (queue.size() >= 1000) return juce::Result::fail ("The queue holds up to 1,000 tracks.");
+        if (std::none_of (entries.begin(), entries.end(), [&] (const Entry& e) { return e.id == id; })) return juce::Result::fail ("This audio is no longer in Bounce.");
+        queue.push_back ({ juce::Uuid().toString(), id }); return juce::Result::ok();
+    });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::moveQueueItem (const juce::String& id, int index)
+{
+    auto result = state->mutate ([&] (auto&, auto&, auto& queue)
+    {
+        auto found = std::find_if (queue.begin(), queue.end(), [&] (const QueueItem& q) { return q.id == id; });
+        if (found == queue.end() || ! juce::isPositiveAndBelow (index, (int) queue.size())) return juce::Result::fail ("This queue position is unavailable.");
+        auto item = *found; queue.erase (found); queue.insert (queue.begin() + index, std::move (item)); return juce::Result::ok();
+    });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::removeQueueItem (const juce::String& id)
+{
+    auto result = state->mutate ([&] (auto&, auto&, auto& queue)
+    { queue.erase (std::remove_if (queue.begin(), queue.end(), [&] (const QueueItem& q) { return q.id == id; }), queue.end()); return juce::Result::ok(); });
+    if (result.wasOk()) notifyLater(); return result;
+}
+juce::Result MobileLibraryStore::clearQueue()
+{
+    auto result = state->mutate ([] (auto&, auto&, auto& queue) { queue.clear(); return juce::Result::ok(); });
+    if (result.wasOk()) notifyLater(); return result;
+}
 
 void MobileLibraryStore::notifyLater()
 {
@@ -462,6 +655,30 @@ void MobileLibraryStore::refreshRecordings()
     });
 }
 
+juce::Result MobileLibraryStore::checkPortableAdmission (size_t additionalFiles) const
+{
+    const std::lock_guard lock (state->entriesMutex);
+    if (state->writeBlocked) return juce::Result::fail (state->lastError);
+    if (state->entries.size() + additionalFiles > maxLibraryEntries) return juce::Result::fail (capacityMessage);
+    return juce::Result::ok();
+}
+
+juce::Result MobileLibraryStore::registerPortableAudio (const juce::File& file, const juce::var& metadata)
+{
+    auto error = state->index (file, metadata.getProperty ("kind", "track").toString());
+    if (error.isNotEmpty()) return juce::Result::fail (error);
+    const auto entries = getEntries();
+    for (const auto& e : entries) if (e.file == file)
+    {
+        Metadata m { metadata.getProperty ("title", e.title).toString(), metadata.getProperty ("artist", {}).toString(),
+                     metadata.getProperty ("album", {}).toString(), metadata.getProperty ("key", {}).toString(), (double) metadata.getProperty ("bpm", 0.0) };
+        auto result = updateMetadata (e.id, m);
+        if (result.failed()) return result;
+        return setFavorite (e.id, (bool) metadata.getProperty ("favorite", false));
+    }
+    return juce::Result::fail ("The imported audio could not be indexed.");
+}
+
 std::vector<MobileLibraryStore::Project> MobileLibraryStore::listProjects() const
 {
     std::vector<Project> result;
@@ -523,50 +740,40 @@ juce::Result MobileLibraryStore::restoreProject (const juce::File& file,
         return juce::Result::fail ("The session data in this project could not be read.");
     auto restoredEdits = doc.getProperty ("editState", {});
     juce::StringPairArray replacements;
-    const auto oldRootPath = doc.getProperty ("libraryRoot", {}).toString();
-    if (juce::File::isAbsolutePath (oldRootPath) && oldRootPath != state->root.getFullPathName())
+    const auto root = state->root;
+    auto explicitMappings = doc.getProperty ("mediaRelocations", {});
+    if (auto* rows = explicitMappings.getArray()) for (const auto& row : *rows)
     {
-        const juce::File oldRoot (oldRootPath);
-        auto media = doc.getProperty ("mediaPaths", {});
-        if (const auto* paths = media.getArray())
-            for (const auto& pathValue : *paths)
-            {
-                const auto relative = pathValue.toString();
-                if (relative.isEmpty() || juce::File::isAbsolutePath (relative)) continue;
-                const auto relocated = state->root.getChildFile (relative);
-                if (relocated.isAChildOf (state->root))
-                    replacements.set (oldRoot.getChildFile (relative).getFullPathName(), relocated.getFullPathName());
-            }
-        // Edit clips may have been saved before their waveform indexing finished.
-        // Remap owned path strings recursively, leaving external media untouched.
-        auto remapEdits = [&] (auto&& self, juce::var& value) -> void
+        const auto old = row.getProperty ("source", {}).toString(), relative = row.getProperty ("relative", {}).toString();
+        if (juce::File::isAbsolutePath (old) && relative.isNotEmpty() && ! juce::File::isAbsolutePath (relative))
         {
-            if (value.isString())
-            {
-                const auto path = value.toString();
-                if (juce::File::isAbsolutePath (path))
-                {
-                    const juce::File original (path);
-                    if (original.isAChildOf (oldRoot))
-                    {
-                        const auto relocated = state->root.getChildFile (original.getRelativePathFrom (oldRoot));
-                        replacements.set (path, relocated.getFullPathName()); value = relocated.getFullPathName();
-                    }
-                }
-            }
-            else if (auto* array = value.getArray()) for (auto& child : *array) self (self, child);
-            else if (auto* object = value.getDynamicObject())
-            {
-                auto& properties = object->getProperties();
-                for (int i = 0; i < properties.size(); ++i)
-                {
-                    auto child = properties.getValueAt (i); self (self, child);
-                    properties.set (properties.getName (i), child);
-                }
-            }
-        };
-        remapEdits (remapEdits, restoredEdits);
+            const auto target = root.getChildFile (relative);
+            if (target.isAChildOf (root)) replacements.set (old, target.getFullPathName());
+        }
     }
+    const auto oldRootPath = doc.getProperty ("libraryRoot", {}).toString();
+    const auto relocate = [&] (const juce::String& path)
+    {
+        if (replacements.containsKey (path)) return replacements.getValue (path, path);
+        if (juce::File::isAbsolutePath (oldRootPath) && juce::File::isAbsolutePath (path))
+        {
+            const juce::File oldRoot (oldRootPath), original (path);
+            if (original.isAChildOf (oldRoot))
+            {
+                const auto target = root.getChildFile (original.getRelativePathFrom (oldRoot)).getFullPathName();
+                replacements.set (path, target); return target;
+            }
+        }
+        return path;
+    };
+    auto media = doc.getProperty ("mediaPaths", {});
+    if (juce::File::isAbsolutePath (oldRootPath)) if (const auto* paths = media.getArray())
+        for (const auto& p : *paths) if (p.toString().isNotEmpty() && ! juce::File::isAbsolutePath (p.toString()))
+            relocate (juce::File (oldRootPath).getChildFile (p.toString()).getFullPathName());
+    stemdeck::mobile::transformMediaStrings (restoredEdits, relocate);
+    // Gather engine references too, including recordings not yet indexed in Bounce.
+    if (auto xml = juce::AudioProcessor::getXmlFromBinary (decoded.getData(), (int) decoded.getSize()))
+        stemdeck::mobile::transformMediaXml (*xml, relocate);
     processorState = std::move (decoded); editState = std::move (restoredEdits);
     if (mediaRelocations != nullptr) *mediaRelocations = replacements;
     return juce::Result::ok();
@@ -578,38 +785,41 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
 {
     struct Row final : public juce::Component
     {
-        explicit Row (Impl& p) : parent (p), open ("Open track"), play ({}, Icon::play)
+        explicit Row (Impl& p) : parent (p), open ("Open track"), play ({}, Icon::play), more ({}, Icon::more)
         {
-            addAndMakeVisible (open); addAndMakeVisible (play);
+            addAndMakeVisible (open); addAndMakeVisible (play); addAndMakeVisible (more);
+            more.quiet = true; more.setTitle ("Track actions"); more.onClick = [this] { parent.trackMenu (entry, &more, queueId); };
             play.circular = true;
             open.onClick = [this] { parent.select (entry); };
-            play.onClick = [this] { parent.processor.toggleLibraryPreview (entry.file); };
+            play.onClick = [this] { parent.queuePlayingId = queueId; parent.processor.toggleLibraryPreview (entry.file); };
         }
-        void update (MobileLibraryStore::Entry value)
+        void update (MobileLibraryStore::Entry value, juce::String qid = {})
         {
-            entry = std::move (value); open.setTitle ("Open " + entry.title);
-            play.setTitle ("Preview " + entry.title);
+            entry = std::move (value); queueId = std::move (qid); open.setTitle ("Open " + entry.title);
+            play.setTitle ("Preview " + entry.title); more.setTitle ("Actions for " + entry.title);
+            open.setDescription (kindName (entry.kind) + ". " + entry.artist + ". " + (entry.bpm > 0 ? juce::String (entry.bpm,1) + " beats per minute. " : juce::String()) + entry.key + (entry.favorite ? ". Favorite." : juce::String()));
             const auto state = parent.processor.getLibraryPreviewState();
             play.icon = state.file == entry.file && state.playing ? Icon::pause : Icon::play;
             play.repaint(); repaint();
         }
         void resized() override
         {
-            play.setBounds (getWidth() - 48, 15, 44, 44);
-            open.setBounds (0, 0, getWidth() - 54, getHeight());
+            more.setBounds (getWidth() - 44, 15, 44, 44);
+            play.setBounds (getWidth() - 88, 15, 44, 44);
+            open.setBounds (0, 0, getWidth() - 92, getHeight());
         }
         void paint (juce::Graphics& g) override
         {
             const auto a = getLocalBounds().toFloat();
             artwork (g, { 0, 9, 56, 56 }, entry.title, entry.kind);
-            label (g, entry.title, { 68, 9, a.getWidth() - 126, 23 }, 15, text, true);
-            label (g, kindName (entry.kind), { 68, 33, a.getWidth() - 126, 18 }, 12, muted);
-            label (g, stemdeck::mobile::time (entry.durationSeconds) + "  /  On device",
-                   { 68, 51, a.getWidth() - 126, 16 }, 11, muted);
+            label (g, entry.title, { 68, 9, a.getWidth() - 160, 23 }, 15, text, true);
+            label (g, entry.artist.isNotEmpty() ? entry.artist : kindName (entry.kind), { 68, 33, a.getWidth() - 160, 18 }, 12, muted);
+            label (g, (entry.favorite ? "Favorite / " : "") + (entry.bpm > 0 ? juce::String (entry.bpm, 0) + " BPM / " : juce::String()) + (entry.key.isNotEmpty() ? entry.key : stemdeck::mobile::time (entry.durationSeconds)),
+                   { 68, 51, a.getWidth() - 160, 16 }, 11, muted);
             g.setColour (line.withAlpha (.7f)); g.drawHorizontalLine (getHeight()-1, 0.f, a.getWidth());
         }
         Impl& parent; MobileLibraryStore::Entry entry;
-        HitButton open; TouchButton play;
+        HitButton open; TouchButton play, more; juce::String queueId;
     };
 
     Impl (MobileLibraryView& parent, MainPluginProcessor& engine, MobileLibraryStore& library)
@@ -620,9 +830,10 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
         preview.setTitle ("Play or pause track preview"); miniPlay.setTitle ("Play or pause library preview");
         for (auto* c : std::initializer_list<juce::Component*> { &search, &import, &tracks, &stems, &takes, &sets,
                                                                 &list, &back, &more, &preview, &seek, &deckA, &deckB, &record, &edit,
-                                                                &miniPlay, &miniOpen, &status }) owner.addAndMakeVisible (c);
+                                                                &miniPlay, &miniOpen, &status, &scopeButton, &sortButton, &metadataViewport, &saveDetails }) owner.addAndMakeVisible (c);
         search.setTextToShowWhenEmpty ("Search your music", muted); search.setFont (font (15));
         search.setIndents (14, 13); search.onTextChange = [this] { rebuild(); };
+        search.onReturnKey = [this] { search.giveAwayKeyboardFocus(); };
         import.filled = true; import.onClick = [this] { chooseImport(); };
         list.setRowHeight (78); list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
         list.setOutlineThickness (0); list.setMultipleSelectionEnabled (false);
@@ -633,28 +844,26 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
         };
         configureFilter (tracks, "track"); configureFilter (stems, "stem");
         configureFilter (takes, "take"); configureFilter (sets, "set");
-        back.quiet = true; back.onClick = [this] { detailed = false; layout(); owner.repaint(); };
+        back.quiet = true; back.onClick = [this] { for (auto& field : fields) field.giveAwayKeyboardFocus(); metadataEditing = false; detailed = false; layout(); owner.repaint(); };
         more.quiet = true; more.setTitle ("More track actions");
-        more.onClick = [this]
+        more.onClick = [this] { trackMenu (selected, &more); };
+        scopeButton.onClick = [this] { scopeMenu(); }; sortButton.onClick = [this] { sortMenu(); };
+        metadataViewport.setTitle ("Edit track details"); saveDetails.setTitle ("Save track details");
+        metadataViewport.setViewedComponent (&metadataBody, false); metadataViewport.setScrollBarsShown (true, false);
+        metadataViewport.getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, mint.withAlpha (.45f));
+        metadataViewport.getVerticalScrollBar().setColour (juce::ScrollBar::backgroundColourId, juce::Colours::transparentBlack);
+        const juce::StringArray names { "Title", "Artist", "Album", "BPM (blank if unknown)", "Musical key" };
+        for (size_t i = 0; i < fields.size(); ++i)
         {
-            juce::PopupMenu menu; menu.addItem (1, "Remove from Bounce (keep audio file)");
-            const auto file = selected.file;
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&more),
-                [safe = juce::Component::SafePointer<MobileLibraryView> (&owner), file] (int result)
-                {
-                    if (result != 1 || ! safe) return;
-                    auto& p = *safe->impl;
-                    if (p.processor.getLibraryPreviewState().file == file) p.processor.stopLibraryPreview();
-                    p.store.removeFile (file, [safe] (juce::String error)
-                    {
-                        if (! safe) return;
-                        auto& p = *safe->impl;
-                        p.status.setText (error.isEmpty() ? "Removed from Bounce. Audio file kept." : error, juce::dontSendNotification);
-                        if (error.isEmpty()) { p.detailed = false; p.rebuild(); }
-                    });
-                });
-        };
-        preview.circular = true; preview.onClick = [this] { if (selected.file != juce::File()) processor.toggleLibraryPreview (selected.file); };
+            metadataBody.addAndMakeVisible (fields[i]); metadataBody.addAndMakeVisible (fieldLabels[i]);
+            fields[i].setFont (font (15)); fields[i].setIndents (12, 12); fields[i].setTitle (names[(int) i]);
+            fields[i].setInputRestrictions (i == 4 ? 24 : i == 3 ? 7 : 200, i == 3 ? "0123456789." : "");
+            if (i == 3) fields[i].setKeyboardType (juce::TextInputTarget::decimalKeyboard);
+            fields[i].onReturnKey = [this, i] { if (i + 1 < fields.size()) fields[i+1].grabKeyboardFocus(); else saveMetadata(); };
+            fieldLabels[i].setText (names[(int) i], juce::dontSendNotification); fieldLabels[i].setFont (font (12)); fieldLabels[i].setColour (juce::Label::textColourId, muted);
+        }
+        saveDetails.filled = true; saveDetails.onClick = [this] { saveMetadata(); };
+        preview.circular = true; preview.onClick = [this] { queuePlayingId.clear(); if (selected.file != juce::File()) processor.toggleLibraryPreview (selected.file); };
         seek.onSeek = [this] (float position)
         {
             const auto current = processor.getLibraryPreviewState();
@@ -683,7 +892,131 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
         status.setText (store.getLastError(), juce::dontSendNotification);
         store.addChangeListener (this); rebuild(); startTimerHz (8);
     }
-    ~Impl() override { stopTimer(); store.removeChangeListener (this); }
+    ~Impl() override { stopTimer(); store.removeChangeListener (this); jobs.removeAllJobs (true, -1); }
+
+    void task (std::function<juce::Result()> action, juce::String success, std::function<void(bool)> completion = {})
+    {
+        jobs.addJob ([this, safe = juce::Component::SafePointer<MobileLibraryView> (&owner), action = std::move (action), success, completion]
+        {
+            const auto result = action();
+            juce::MessageManager::callAsync ([safe, result, success, completion]
+            {
+                if (! safe) return;
+                auto& p = *safe->impl; p.status.setText (result.wasOk() ? success : result.getErrorMessage(), juce::dontSendNotification);
+                if (result.failed()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Bounce", result.getErrorMessage(), "OK", safe.getComponent());
+                if (completion) completion (result.wasOk());
+                p.rebuild();
+            });
+        });
+    }
+    void askCrateName (juce::String crateId = {}, juce::String initial = {})
+    {
+        namePrompt = std::make_unique<juce::AlertWindow> (crateId.isEmpty() ? "New crate" : "Rename crate", "Keep a collection of tracks for your next session.", juce::MessageBoxIconType::NoIcon);
+        namePrompt->addTextEditor ("name", initial, "Name"); namePrompt->addButton ("Save", 1); namePrompt->addButton ("Cancel", 0);
+        namePrompt->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MobileLibraryView> (&owner), crateId] (int choice)
+        {
+            if (! safe || choice != 1) return; auto& p = *safe->impl;
+            const auto title = p.namePrompt->getTextEditorContents ("name");
+            p.task ([&store = p.store, crateId, title] { return crateId.isEmpty() ? store.createCollection (title) : store.renameCollection (crateId, title); }, "Crate saved.");
+        }), false);
+    }
+    void scopeMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addItem (1, "All music", true, scope == "all"); menu.addItem (2, "Favorites", true, scope == "favorites");
+        menu.addItem (3, "Play queue", true, scope == "queue"); menu.addSeparator();
+        auto crates = store.getCollections(); int number = 100;
+        for (const auto& c : crates) menu.addItem (number++, c.name + " (" + juce::String (c.entryIds.size()) + ")", true, scope == c.id);
+        menu.addSeparator(); menu.addItem (4, "New crate...");
+        if (scope != "all" && scope != "favorites" && scope != "queue") { menu.addItem (5, "Rename this crate..."); menu.addItem (6, "Delete this crate (keep music)"); }
+        if (scope == "queue") menu.addItem (7, "Clear queue", ! store.getQueue().empty());
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&scopeButton), [safe = juce::Component::SafePointer<MobileLibraryView> (&owner), crates] (int result)
+        {
+            if (! safe || result == 0) return; auto& p = *safe->impl;
+            if (result == 1) p.scope = "all"; else if (result == 2) p.scope = "favorites"; else if (result == 3) p.scope = "queue";
+            else if (result >= 100 && result - 100 < (int) crates.size()) p.scope = crates[(size_t) result - 100].id;
+            else if (result == 4) p.askCrateName();
+            else if (result == 5) { for (const auto& c : crates) if (c.id == p.scope) p.askCrateName (c.id, c.name); }
+            else if (result == 6) { const auto id = p.scope; p.scope = "all"; p.task ([&store = p.store, id] { return store.deleteCollection (id); }, "Crate deleted. Music kept."); }
+            else if (result == 7) p.task ([&store = p.store] { return store.clearQueue(); }, "Queue cleared.");
+            p.rebuild();
+        });
+    }
+    void sortMenu()
+    {
+        juce::PopupMenu menu; const juce::StringArray names { "Recently added", "Title", "Artist", "Album", "BPM", "Key" };
+        for (int i = 0; i < names.size(); ++i) menu.addItem (i + 1, names[i], true, i == (int) sort);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sortButton), [safe = juce::Component::SafePointer<MobileLibraryView> (&owner)] (int result)
+        { if (safe && result > 0) { safe->impl->sort = (MobileLibraryStore::Sort) (result - 1); safe->impl->rebuild(); } });
+    }
+    void shareAudio (const juce::File& file)
+    {
+        if (owner.onExportAudio) { owner.onExportAudio (file); return; }
+        if (! file.existsAsFile()) { status.setText ("This audio file is missing.", juce::dontSendNotification); return; }
+        share = juce::ContentSharer::shareFilesScoped ({ juce::URL (file) }, [safe = juce::Component::SafePointer<MobileLibraryView> (&owner)] (bool ok, const juce::String& error)
+        { if (safe) safe->impl->status.setText (ok ? "Audio shared." : error, juce::dontSendNotification); }, &owner);
+    }
+    void trackMenu (MobileLibraryStore::Entry entry, juce::Component* anchor, juce::String queueId = {})
+    {
+        juce::PopupMenu menu; menu.addItem (1, entry.favorite ? "Remove favorite" : "Add to favorites");
+        menu.addItem (2, "Add to play queue"); menu.addItem (3, "Edit track details..."); menu.addItem (4, "Share audio...");
+        const auto crates = store.getCollections(); juce::PopupMenu crateMenu; int number = 100;
+        for (const auto& c : crates) crateMenu.addItem (number++, c.name, true, c.entryIds.contains (entry.id));
+        crateMenu.addSeparator(); crateMenu.addItem (5, "Create a crate..."); menu.addSubMenu ("Crates", crateMenu);
+        if (queueId.isNotEmpty())
+        {
+            auto q = store.getQueue(); auto found = std::find_if (q.begin(), q.end(), [&] (const auto& item) { return item.id == queueId; });
+            const auto index = (int) std::distance (q.begin(), found);
+            menu.addSeparator(); menu.addItem (10, "Move to top", index > 0); menu.addItem (11, "Move up", index > 0);
+            menu.addItem (12, "Move down", index + 1 < (int) q.size()); menu.addItem (13, "Remove from queue");
+        }
+        menu.addSeparator(); menu.addItem (9, "Remove from Bounce (keep audio)");
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [safe = juce::Component::SafePointer<MobileLibraryView> (&owner), entry, crates, queueId] (int choice)
+        {
+            if (! safe || choice == 0) return; auto& p = *safe->impl;
+            if (choice == 1) p.task ([&s = p.store, entry] { return s.setFavorite (entry.id, ! entry.favorite); }, entry.favorite ? "Favorite removed." : "Added to favorites.");
+            else if (choice == 2) p.task ([&s = p.store, entry] { return s.enqueue (entry.id); }, "Added to queue.");
+            else if (choice == 3) p.beginMetadata (entry);
+            else if (choice == 4) p.shareAudio (entry.file);
+            else if (choice == 5) p.askCrateName();
+            else if (choice >= 100 && choice - 100 < (int) crates.size())
+            {
+                const auto crate = crates[(size_t) choice - 100];
+                p.task ([&s = p.store, crate, entry] { return s.setCollectionMembership (crate.id, entry.id, ! crate.entryIds.contains (entry.id)); }, "Crate updated.");
+            }
+            else if (choice >= 10 && choice <= 13)
+            {
+                auto queue = p.store.getQueue(); auto it = std::find_if (queue.begin(), queue.end(), [&] (const auto& q) { return q.id == queueId; });
+                const int index = (int) std::distance (queue.begin(), it);
+                p.task ([&s = p.store, queueId, choice, index] { return choice == 13 ? s.removeQueueItem (queueId) : s.moveQueueItem (queueId, choice == 10 ? 0 : index + (choice == 11 ? -1 : 1)); }, "Queue updated.");
+            }
+            else if (choice == 9)
+            {
+                if (p.processor.getLibraryPreviewState().file == entry.file) p.processor.stopLibraryPreview();
+                p.store.removeFile (entry.file, [safe] (juce::String error)
+                { if (safe) { auto& v = *safe->impl; v.status.setText (error.isEmpty() ? "Removed from Bounce. Audio kept." : error, juce::dontSendNotification); v.detailed = false; v.rebuild(); } });
+            }
+        });
+    }
+    void beginMetadata (const MobileLibraryStore::Entry& entry)
+    {
+        selected = entry; metadataEditing = true; detailed = false;
+        const juce::StringArray values { entry.title, entry.artist, entry.album, entry.bpm > 0 ? juce::String (entry.bpm, 2) : juce::String(), entry.key };
+        for (size_t i = 0; i < fields.size(); ++i) fields[i].setText (values[(int) i], false);
+        layout(); owner.repaint();
+    }
+    void saveMetadata()
+    {
+        const auto bpmText = fields[3].getText().trim();
+        if (bpmText.isNotEmpty() && (! bpmText.containsOnly ("0123456789.") || bpmText.length() - bpmText.removeCharacters (".").length() > 1))
+        { status.setText ("Enter a numeric BPM from 0 to 400.", juce::dontSendNotification); return; }
+        MobileLibraryStore::Metadata metadata { fields[0].getText(), fields[1].getText(), fields[2].getText(), fields[4].getText(), bpmText.getDoubleValue() };
+        if (metadata.title.trim().isEmpty() || metadata.bpm > 400) { status.setText ("Enter a title and BPM from 0 to 400.", juce::dontSendNotification); return; }
+        const auto id = selected.id;
+        task ([&s = store, id, metadata] { return s.updateMetadata (id, metadata); }, "Track details saved.",
+            [safe = juce::Component::SafePointer<MobileLibraryView> (&owner)] (bool ok)
+            { if (safe && ok) { auto& p = *safe->impl; for (auto& field : p.fields) field.giveAwayKeyboardFocus(); p.metadataEditing = false; p.detailed = true; p.layout(); safe->repaint(); } });
+    }
 
     void chooseImport()
     {
@@ -717,13 +1050,26 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
     }
     void select (const MobileLibraryStore::Entry& entry)
     {
-        selected = entry; detailed = true; layout(); owner.repaint();
+        selected = entry; metadataEditing = false; detailed = true; layout(); owner.repaint();
     }
     void rebuild()
     {
-        const auto term = search.getText().trim(); visible.clear();
-        for (const auto& entry : store.getEntries())
-            if (entry.kind == filter && (term.isEmpty() || entry.title.containsIgnoreCase (term))) visible.push_back (entry);
+        visible.clear(); visibleQueueIds.clear();
+        MobileLibraryStore::Query query; query.text = search.getText(); query.kind = filter; query.sort = sort;
+        query.favoritesOnly = scope == "favorites";
+        if (scope != "all" && scope != "favorites" && scope != "queue") query.collectionId = scope;
+        if (scope == "queue")
+        {
+            query.kind.clear(); auto all = store.queryEntries (query);
+            for (const auto& item : store.getQueue()) for (const auto& entry : all) if (entry.id == item.entryId)
+            { visible.push_back (entry); visibleQueueIds.push_back (item.id); break; }
+        }
+        else visible = store.queryEntries (query);
+        scopeLabel = scope == "all" ? "All music" : scope == "favorites" ? "Favorites" : scope == "queue" ? "Play queue" : "Crate";
+        for (const auto& c : store.getCollections()) if (c.id == scope) scopeLabel = c.name;
+        scopeButton.setCaption (scopeLabel); sortButton.setEnabled (scope != "queue");
+        for (auto* button : { &tracks, &stems, &takes, &sets }) button->setEnabled (scope != "queue");
+        for (const auto& entry : store.getEntries()) if (entry.id == selected.id) { selected = entry; break; }
         tracks.setToggleState (filter == "track", juce::dontSendNotification);
         stems.setToggleState (filter == "stem", juce::dontSendNotification);
         takes.setToggleState (filter == "take", juce::dontSendNotification);
@@ -737,7 +1083,7 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
         auto* component = dynamic_cast<Row*> (existing);
         if (! juce::isPositiveAndBelow (row, (int) visible.size())) { delete component; return nullptr; }
         if (! component) component = new Row (*this);
-        component->update (visible[(size_t) row]); return component;
+        component->update (visible[(size_t) row], scope == "queue" ? visibleQueueIds[(size_t) row] : juce::String()); return component;
     }
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override
     {
@@ -753,13 +1099,44 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
         if (error.isNotEmpty()) { status.setText (error, juce::dontSendNotification); status.setTooltip (error); }
         rebuild();
     }
+    int unobscuredHeight() const
+    {
+        if (owner.getHeight() < 120) return owner.getHeight();
+       #if JUCE_IOS
+        if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (owner.getScreenBounds()))
+            if (display->keyboardInsets.getBottom() > 0)
+                return juce::jlimit (120, owner.getHeight(), display->totalArea.getBottom() - display->keyboardInsets.getBottom() - owner.getScreenY());
+       #endif
+        return owner.getHeight();
+    }
     void timerCallback() override
     {
+        const int visibleHeight = unobscuredHeight();
+        const bool keyboardChanged = visibleHeight != lastVisibleHeight;
+        if (keyboardChanged) { lastVisibleHeight = visibleHeight; layout(); owner.repaint(); }
+        if (metadataEditing)
+        {
+            int focus = -1; for (size_t i = 0; i < fields.size(); ++i) if (fields[i].hasKeyboardFocus (true)) focus = (int)i;
+            if (focus >= 0 && (focus != lastFieldFocus || keyboardChanged))
+            {
+                const auto& field = fields[(size_t)focus]; const int top = metadataViewport.getViewPositionY();
+                if (field.getBottom()+8 > top+metadataViewport.getViewHeight()) metadataViewport.setViewPosition (0, field.getBottom()+8-metadataViewport.getViewHeight());
+                else if (field.getY()-25 < top) metadataViewport.setViewPosition (0, juce::jmax (0,field.getY()-25));
+            }
+            lastFieldFocus = focus;
+        }
         const auto s = processor.getLibraryPreviewState();
         if (pendingSeekFile != juce::File() && s.file == pendingSeekFile && ! s.loading)
         {
             if (! s.failed) processor.seekLibraryPreviewSeconds (pendingSeekSeconds);
             pendingSeekFile = juce::File();
+        }
+        if (wasPlaying && ! s.playing && ! s.loading && ! s.failed && s.durationSeconds > 0
+            && s.positionSeconds >= s.durationSeconds - .15 && queuePlayingId.isNotEmpty())
+        {
+            const auto queue = store.getQueue(); const auto entries = store.getEntries();
+            for (size_t i = 0; i + 1 < queue.size(); ++i) if (queue[i].id == queuePlayingId)
+            { for (const auto& e : entries) if (e.id == queue[i+1].entryId) { queuePlayingId = queue[i+1].id; processor.toggleLibraryPreview (e.file); break; } break; }
         }
         preview.icon = s.file == selected.file && s.playing ? Icon::pause : Icon::play;
         miniPlay.icon = s.playing ? Icon::pause : Icon::play;
@@ -768,18 +1145,37 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
         if (s.failed && ! previewFailed) status.setText ("This audio could not be previewed.", juce::dontSendNotification);
         previewFailed = s.failed;
         preview.repaint(); miniPlay.repaint();
-        if (s.playing || s.loading || wasPlaying) { owner.repaint(); list.updateContent(); }
+        if ((s.playing || s.loading || wasPlaying) && ! metadataEditing)
+        {
+            if (detailed) owner.repaint (seek.getBounds());
+            else if (miniPlay.isVisible()) owner.repaint (miniBounds.toNearestInt());
+        }
+        if (s.playing != wasPlaying || s.file != previousPreviewFile) list.updateContent();
+        previousPreviewFile = s.file;
         wasPlaying = s.playing;
     }
     void layout()
     {
         auto a = owner.getLocalBounds().reduced (20, 0);
-        const int w = a.getWidth(), h = owner.getHeight();
+        const int w = a.getWidth(), h = unobscuredHeight();
+        metadataViewport.setVisible (metadataEditing); saveDetails.setVisible (metadataEditing);
+        if (metadataEditing)
+        {
+            for (auto* c : std::initializer_list<juce::Component*> { &search, &tracks, &stems, &takes, &sets, &list, &import, &more, &preview, &seek, &deckA, &deckB, &record, &edit, &miniPlay, &miniOpen, &scopeButton, &sortButton }) c->setVisible (false);
+            for (auto& b : recent) b->setVisible (false);
+            back.setVisible (true); back.setBounds (14, 6, 44, 44); saveDetails.setBounds (owner.getWidth()-106, 6, 86, 44);
+            metadataViewport.setBounds (20, 68, w, juce::jmax (44, h-106));
+            const int step = owner.getHeight() < 550 ? 72 : 80;
+            metadataBody.setSize (w-10, step*5+10);
+            for (size_t i=0; i<fields.size(); ++i) { fieldLabels[i].setBounds (0, (int)i*step, w-16, 24); fields[i].setBounds (0, (int)i*step+25, w-16, 46); }
+            status.setBounds (20, h-32, w, 28); return;
+        }
+        scopeButton.setVisible (! detailed); sortButton.setVisible (! detailed);
         for (auto* c : std::initializer_list<juce::Component*> { &search, &tracks, &stems, &takes, &sets, &list }) c->setVisible (! detailed);
         import.setVisible (! detailed); back.setVisible (detailed); more.setVisible (detailed);
         for (auto* c : std::initializer_list<juce::Component*> { &preview, &seek, &deckA, &deckB, &record, &edit }) c->setVisible (detailed);
         miniPlay.setVisible (! detailed && showMini); miniOpen.setVisible (! detailed && showMini);
-        for (auto& b : recent) b->setVisible (! detailed && ! visible.empty() && h >= 580);
+        for (auto& b : recent) b->setVisible (! detailed && ! visible.empty() && h >= 690);
         status.setBounds (20, h - 30, w, 26);
         if (detailed)
         {
@@ -787,29 +1183,40 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
             more.setBounds (owner.getWidth() - 58, 6, 44, 44);
             const int art = juce::jlimit (32, 196, h - 460);
             artBounds = { (owner.getWidth() - art) / 2.f, 12.f, (float) art, (float) art };
-            const int playY = art + 112;
+            const bool compact = h < 470;
+            const int playY = compact ? 105 : art + 112;
             preview.setBounds (20, playY, 48, 48);
             seek.setBounds (82, playY, owner.getWidth() - 106, 56);
-            const int actionY = playY + 100;
+            const int actionY = compact ? 170 : playY + 100;
+            const int gap = compact ? 4 : 5;
             const int rowH = juce::jlimit (44, 54, (h - actionY - 60) / 4);
-            record.setBounds (20, actionY, w, rowH); deckA.setBounds (20, actionY + rowH + 5, w, rowH);
-            deckB.setBounds (20, actionY + (rowH + 5) * 2, w, rowH); edit.setBounds (20, actionY + (rowH + 5) * 3, w, rowH);
+            record.setBounds (20, actionY, w, rowH); deckA.setBounds (20, actionY + rowH + gap, w, rowH);
+            deckB.setBounds (20, actionY + (rowH + gap) * 2, w, rowH); edit.setBounds (20, actionY + (rowH + gap) * 3, w, rowH);
         }
         else
         {
+            if (h < owner.getHeight() && search.hasKeyboardFocus (true))
+            {
+                import.setVisible (false); scopeButton.setVisible (false); sortButton.setVisible (false);
+                for (auto* b : { &tracks, &stems, &takes, &sets }) b->setVisible (false);
+                for (auto& b : recent) b->setVisible (false);
+                miniPlay.setVisible (false); miniOpen.setVisible (false); status.setBounds (0,0,0,0);
+                search.setBounds (20,8,w,46); listTop=92; list.setBounds (20,listTop,w,juce::jmax (44,h-listTop-8)); return;
+            }
             import.setBounds (owner.getWidth() - 66, 8, 46, 46);
             search.setBounds (20, 83, w, 46);
             const int chip = (w - 18) / 4;
             tracks.setBounds (20, 140, chip, 44); stems.setBounds (26 + chip, 140, chip, 44);
             takes.setBounds (32 + chip * 2, 140, chip, 44); sets.setBounds (38 + chip * 3, 140, chip, 44);
-            const bool recentVisible = ! visible.empty() && h >= 580;
-            recentY = 222; const int cw = (w - 20) / 3;
+            const bool recentVisible = ! visible.empty() && h >= 690;
+            scopeButton.setBounds (20, 189, w-80, 44); sortButton.setBounds (owner.getWidth()-94, 189, 74, 44);
+            recentY = 272; const int cw = (w - 20) / 3;
             for (size_t i = 0; i < recent.size(); ++i)
             {
                 recent[i]->setVisible (recentVisible && i < visible.size());
                 recent[i]->setBounds (20 + (cw + 10) * (int) i, recentY, cw, cw + 36);
             }
-            const int listY = recentVisible ? recentY + cw + 76 : 224;
+            const int listY = recentVisible ? recentY + cw + 76 : 272;
             listTop = listY;
             const int bottom = showMini ? 104 : 32;
             list.setBounds (20, listY, w, juce::jmax (44, h - listY - bottom));
@@ -822,28 +1229,34 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
     {
         const float w = (float) owner.getWidth(); g.fillAll (bg);
         const auto state = processor.getLibraryPreviewState();
+        if (metadataEditing) { label (g, "Track details", { 66, 6, w-178, 44 }, 18, text, true); return; }
         if (detailed)
         {
             artwork (g, artBounds, selected.title, selected.kind);
             const auto bottom = artBounds.getBottom();
-            label (g, selected.title, { 20, bottom + 12, w - 40, 36 }, 26, text, true, juce::Justification::centred);
-            label (g, kindName (selected.kind) + "  /  " + stemdeck::mobile::time (selected.durationSeconds),
-                   { 20, bottom + 48, w - 40, 23 }, 13, muted, false, juce::Justification::centred);
-            label (g, "On device", { w/2-50, bottom+73, 100, 20 }, 11, mint, false, juce::Justification::centred);
+            const bool compact = owner.getHeight() < 470;
+            label (g, selected.title, { 20, bottom + (compact ? 8.f : 12.f), w - 40, compact ? 30.f : 36.f }, compact ? 22 : 26, text, true, juce::Justification::centred);
+            label (g, (selected.artist.isNotEmpty() ? selected.artist : kindName (selected.kind)) + " / " + stemdeck::mobile::time (selected.durationSeconds),
+                   { 20, bottom + (compact ? 38.f : 48.f), w - 40, 23 }, 13, muted, false, juce::Justification::centred);
+            if (! compact) label (g, (selected.bpm > 0 ? juce::String(selected.bpm, 0) + " BPM  " : juce::String()) + selected.key + (selected.favorite ? "  /  Favorite" : "  /  On device"), { 20, bottom+73, w-40, 20 }, 11, mint, false, juce::Justification::centred);
             const float y = (float) preview.getY();
             const float progress = state.file == selected.file && selected.durationSeconds > 0 ? (float) (state.positionSeconds / selected.durationSeconds) : 0;
             drawWaveform (g, { 82, y+4, w-106, 32 }, selected.waveform, progress);
             label (g, state.file == selected.file && state.loading ? "Loading preview..." : "Tap waveform to seek",
                    { 82, y+35, w-106, 20 }, 11, muted);
-            label (g, "Create with this track", { 20, (float) record.getY()-31, w-40, 25 }, 18, text, true);
+            if (! compact) label (g, "Create with this track", { 20, (float) record.getY()-31, w-40, 25 }, 18, text, true);
         }
         else
         {
-            label (g, "Bounce", { 20, 4, w-100, 47 }, 36, text, true);
-            label (g, "Your music, ready to create.", { 20, 51, w-40, 25 }, 16, muted);
-            if (! visible.empty() && owner.getHeight() >= 580)
+            const bool searchKeyboard = search.hasKeyboardFocus (true) && unobscuredHeight() < owner.getHeight();
+            if (! searchKeyboard)
             {
-                label (g, "Recently added", { 20, 192, w-40, 26 }, 18, text, true);
+                label (g, "Bounce", { 20, 4, w-100, 47 }, 36, text, true);
+                label (g, "Your music, ready to create.", { 20, 51, w-40, 25 }, 16, muted);
+            }
+            if (! visible.empty() && recent[0]->isVisible())
+            {
+                label (g, "Recently added", { 20, 240, w-40, 26 }, 18, text, true);
                 for (size_t i = 0; i < recent.size() && i < visible.size(); ++i)
                 {
                     const auto r = recent[i]->getBounds().toFloat();
@@ -852,18 +1265,18 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
                     label (g, kindName (visible[i].kind), { r.getX(), r.getY()+r.getWidth()+22, r.getWidth(), 16 }, 10, muted);
                 }
             }
-            const juce::String heading = filter == "track" ? "Your tracks" : filter == "stem" ? "Your stems" : filter == "take" ? "Your takes" : "Recorded sets";
+            const juce::String heading = scope == "queue" ? "Up next" : scope == "favorites" ? "Favorite music" : scope != "all" ? scopeLabel : filter == "track" ? "Your tracks" : filter == "stem" ? "Your stems" : filter == "take" ? "Your takes" : "Recorded sets";
             label (g, heading, { 20, (float) listTop-32, w-40, 27 }, 18, text, true);
             if (visible.empty())
             {
                 auto area = list.getBounds().toFloat();
                 drawIcon (g, filter == "take" ? Icon::mic : Icon::music, area.withSizeKeepingCentre (24,24).translated (0,-40), mint);
-                label (g, filter == "take" ? "Your recordings will appear here" : filter == "set" ? "Your recorded mixes live here" : "Bring your music into Bounce",
+                label (g, scope == "queue" ? "Build your next listening session" : scope == "favorites" ? "Keep your favorites close" : scope != "all" ? "Make this crate your own" : filter == "take" ? "Your recordings will appear here" : filter == "set" ? "Your recorded mixes live here" : "Bring your music into Bounce",
                        area.withHeight (24).withY (area.getCentreY()-12), 16, text, true, juce::Justification::centred);
-                label (g, filter == "track" || filter == "stem" ? "Tap + to add audio from Files" : "Make something in Studio to get started",
+                label (g, scope != "all" ? "Use a track's More menu to add it here" : filter == "track" || filter == "stem" ? "Tap + to add audio from Files" : "Make something in Studio to get started",
                        area.withHeight (22).withY (area.getCentreY()+18), 12, muted, false, juce::Justification::centred);
             }
-            if (showMini)
+            if (miniPlay.isVisible())
             {
                 card (g, miniBounds, 14);
                 auto title = state.file.getFileNameWithoutExtension();
@@ -875,7 +1288,19 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
         }
     }
     MobileLibraryView& owner; MainPluginProcessor& processor; MobileLibraryStore& store;
+    juce::ThreadPool jobs { 1 };
     RoundedTextEditor search;
+    TouchButton scopeButton { "All music", Icon::folder }, sortButton { "Sort" }, saveDetails { "Save" };
+    juce::Viewport metadataViewport; juce::Component metadataBody;
+    std::array<RoundedTextEditor,5> fields; std::array<juce::Label,5> fieldLabels;
+    std::unique_ptr<juce::AlertWindow> namePrompt;
+    juce::ScopedMessageBox share;
+    bool metadataEditing = false;
+    int lastVisibleHeight = -1, lastFieldFocus = -1;
+    juce::String scope { "all" }, scopeLabel { "All music" }, queuePlayingId;
+    MobileLibraryStore::Sort sort = MobileLibraryStore::Sort::recent;
+    std::vector<juce::String> visibleQueueIds;
+    juce::File previousPreviewFile;
     TouchButton import { {}, Icon::plus }, tracks { "Tracks" }, stems { "Stems" }, takes { "Takes" }, sets { "Sets" };
     juce::ListBox list;
     TouchButton back { {}, Icon::back }, more { {}, Icon::more }, preview { {}, Icon::play }, deckA { "Load Deck A", Icon::layers }, deckB { "Load Deck B", Icon::layers };
@@ -906,38 +1331,83 @@ void MobileLibraryView::showEntry (const juce::File& f)
 {
     for (const auto& entry : impl->store.getEntries()) if (entry.file == f) { impl->select (entry); return; }
 }
-void MobileLibraryView::showLibrary() { impl->detailed = false; impl->layout(); repaint(); }
+void MobileLibraryView::editMetadata (const juce::File& file)
+{
+    for (const auto& entry : impl->store.getEntries()) if (entry.file == file) { impl->beginMetadata (entry); return; }
+}
+void MobileLibraryView::showLibrary() { impl->metadataEditing = false; impl->detailed = false; impl->layout(); repaint(); }
 
 struct MobileProjectsView::Impl final : private juce::ListBoxModel, private juce::ChangeListener
 {
     struct Row final : juce::Component
     {
-        explicit Row (Impl& p) : parent (p), open ("Open project")
-        { addAndMakeVisible (open); open.onClick = [this] { if (parent.owner.onOpenRequested) parent.owner.onOpenRequested (project.file); }; }
-        void resized() override { open.setBounds (getLocalBounds()); }
+        explicit Row (Impl& p) : parent (p), open ("Open project"), more ({}, Icon::share)
+        {
+            addAndMakeVisible (open); addAndMakeVisible (more); more.quiet = true; more.setTitle ("Export project with audio");
+            open.onClick = [this] { if (parent.owner.onOpenRequested) parent.owner.onOpenRequested (project.file); };
+            more.onClick = [this] { parent.exportProject (project.file); };
+        }
+        void resized() override { open.setBounds (0,0,getWidth()-48,getHeight()); more.setBounds (getWidth()-48,16,44,44); }
         void paint (juce::Graphics& g) override
         {
             card (g, getLocalBounds().toFloat().reduced (0,4), 14);
             drawIcon (g, Icon::folder, { 16,22,24,24 }, mint);
-            label (g, project.name, { 54,12,(float)getWidth()-95,25 }, 16, text, true);
+            label (g, project.name, { 54,12,(float)getWidth()-106,25 }, 16, text, true);
             label (g, juce::Time (project.modifiedAt).formatted ("%b %d, %Y  /  %H:%M"),
-                   {54,39,(float)getWidth()-95,20}, 12, muted);
-            drawIcon (g, Icon::chevronRight, {(float)getWidth()-34,22,24,24}, muted);
+                   {54,39,(float)getWidth()-106,20}, 12, muted);
+
         }
-        Impl& parent; MobileLibraryStore::Project project; HitButton open;
+        Impl& parent; MobileLibraryStore::Project project; HitButton open; TouchButton more;
     };
     Impl (MobileProjectsView& o, MobileLibraryStore& s) : owner (o), store (s), list ("Saved projects", this)
     {
         name.setTitle ("Session name");
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &save, &list, &status }) owner.addAndMakeVisible (c);
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &save, &list, &status, &import }) owner.addAndMakeVisible (c);
         name.setTextToShowWhenEmpty ("Name this session", muted); name.setIndents (13,13); name.setFont (font (15));
         save.filled = true; save.onClick = [this] { if (owner.onSaveRequested) owner.onSaveRequested (name.getText()); };
         name.onReturnKey = [this] { save.triggerClick(); };
+        import.setTitle ("Import portable project"); import.onClick = [this] { importProject(); };
         list.setRowHeight (76); list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack); list.setOutlineThickness (0);
         status.setFont (font (12)); status.setColour (juce::Label::textColourId, muted);
         store.addChangeListener (this); refresh();
     }
-    ~Impl() override { store.removeChangeListener (this); }
+    ~Impl() override { store.removeChangeListener (this); jobs.removeAllJobs (true, -1); }
+    void exportProject (const juce::File& file)
+    {
+        status.setText ("Packaging project and audio...", juce::dontSendNotification);
+        jobs.addJob ([this, safe = juce::Component::SafePointer<MobileProjectsView> (&owner), file]
+        {
+            juce::File archive; const auto result = store.exportPortableProject (file, archive);
+            juce::MessageManager::callAsync ([safe, result, archive]
+            {
+                if (! safe) return; auto& p = *safe->impl;
+                p.status.setText (result.wasOk() ? "Project is ready to share." : result.getErrorMessage(), juce::dontSendNotification);
+                if (result.failed()) { juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Could not export project", result.getErrorMessage(), "OK", safe.getComponent()); return; }
+                p.share = juce::ContentSharer::shareFilesScoped ({ juce::URL (archive) }, [safe] (bool ok, const juce::String& error)
+                { if (safe) safe->impl->status.setText (ok ? "Project shared with its audio." : error, juce::dontSendNotification); }, safe.getComponent());
+            });
+        });
+    }
+    void importProject()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Import a StemDeck project", juce::File(), "*.stemdeck", true);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [safe = juce::Component::SafePointer<MobileProjectsView> (&owner)] (const juce::FileChooser& picker)
+            {
+                if (! safe) return; const auto url = picker.getURLResult(); if (url.isEmpty()) return;
+                auto& p = *safe->impl; p.import.setEnabled (false); p.status.setText ("Importing project and audio...", juce::dontSendNotification);
+                p.jobs.addJob ([&p, safe, url]
+                {
+                    juce::File file; const auto result = p.store.importPortableProject (url, file);
+                    juce::MessageManager::callAsync ([safe, result, file]
+                    {
+                        if (! safe) return; auto& v = *safe->impl; v.import.setEnabled (true); v.refresh();
+                        v.status.setText (result.wasOk() ? "Project imported. Tap it to open." : result.getErrorMessage(), juce::dontSendNotification);
+                        if (result.failed()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Could not import project", result.getErrorMessage(), "OK", safe.getComponent());
+                    });
+                });
+            });
+    }
     void refresh() { projects = store.listProjects(); list.updateContent(); owner.repaint(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
     int getNumRows() override { return (int) projects.size(); }
@@ -947,12 +1417,14 @@ struct MobileProjectsView::Impl final : private juce::ListBoxModel, private juce
         auto* row = dynamic_cast<Row*> (old);
         if (! juce::isPositiveAndBelow (n, (int) projects.size())) { delete row; return nullptr; }
         if (! row) row = new Row (*this);
-        row->project = projects[(size_t)n]; row->open.setTitle ("Open " + row->project.name); row->repaint(); return row;
+        row->project = projects[(size_t)n]; row->open.setTitle ("Open " + row->project.name); row->more.setTitle ("Share " + row->project.name + " with audio"); row->repaint(); return row;
     }
     void returnKeyPressed (int n) override
     { if (juce::isPositiveAndBelow (n, (int) projects.size()) && owner.onOpenRequested) owner.onOpenRequested (projects[(size_t)n].file); }
     MobileProjectsView& owner; MobileLibraryStore& store;
-    RoundedTextEditor name; TouchButton save { "Save session", Icon::plus };
+    juce::ThreadPool jobs { 1 };
+    std::unique_ptr<juce::FileChooser> chooser; juce::ScopedMessageBox share;
+    RoundedTextEditor name; TouchButton save { "Save session", Icon::plus }, import { {}, Icon::folder };
     juce::ListBox list; juce::Label status;
     std::vector<MobileLibraryStore::Project> projects;
 };
@@ -963,6 +1435,7 @@ void MobileProjectsView::setStatus (const juce::String& value) { impl->status.se
 void MobileProjectsView::resized()
 {
     const int w = getWidth()-40;
+    impl->import.setBounds (getWidth()-66,8,46,46);
     impl->name.setBounds (20,89,w,48); impl->save.setBounds (20,148,w,48);
     impl->list.setBounds (20,242,w,juce::jmax (44,getHeight()-284));
     impl->status.setBounds (20,getHeight()-35,w,28);
@@ -970,8 +1443,8 @@ void MobileProjectsView::resized()
 void MobileProjectsView::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
-    label (g,"Projects",{20,4,(float)getWidth()-40,47},36,text,true);
-    label (g,"Keep every idea. Pick up where you left off.",{20,51,(float)getWidth()-40,25},14,muted);
+    label (g,"Projects",{20,4,(float)getWidth()-100,47},36,text,true);
+    label (g,"Your sessions, with every sound.",{20,51,(float)getWidth()-40,25},14,muted);
     label (g,"Saved sessions",{20,209,(float)getWidth()-40,27},18,text,true);
     if (impl->projects.empty())
         label (g,"Your saved sessions will appear here",impl->list.getBounds().toFloat(),14,muted,false,juce::Justification::centred);

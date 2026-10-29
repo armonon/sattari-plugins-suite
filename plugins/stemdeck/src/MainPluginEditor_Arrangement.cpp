@@ -550,6 +550,13 @@ bool MainPluginEditor::ArrangementRecorderView::setArrangementFromCapture (
             loadThumbnail (*deckThumbs[(size_t) lane], rendered);
 
         std::vector<std::pair<double, float>> performedFader;
+        // Input/instrument source files are aligned post-FX prints, including
+        // built-in voice dynamics. Older captures mislabeled these as pre-FX.
+        // Never apply their printed processing or an unused deck bank a second
+        // time. Their raw mic safety lane remains separately available.
+        const bool reconstructCapturedDsp = type != "input_lane" && type != "instrument_lane"
+            && laneVar.getProperty("captureStage",{}).toString()=="pre_fader_pre_insert";
+        if (reconstructCapturedDsp)
         if (const auto* automation =
                 laneVar.getProperty ("automationLanes", {}).getArray())
         {
@@ -619,8 +626,7 @@ bool MainPluginEditor::ArrangementRecorderView::setArrangementFromCapture (
         // arrangement playback matches the take, while every fader move remains
         // changeable. v2 printed captures deliberately skip this to avoid applying
         // their already-baked fader a second time.
-        if (laneVar.getProperty ("captureStage", {}).toString()
-                == "pre_fader_pre_insert")
+        if (reconstructCapturedDsp)
         {
             auto sortPoints = [] (auto& points)
             {
@@ -2671,6 +2677,8 @@ MainPluginEditor::ArrangementRecorderView::captureFullState() const
     LaneSnapshot s;
     s.full = true;
     s.allState = clips;
+    s.allCapturedDsp = capturedDsp;
+    s.allCapturedMaster = capturedMaster;
     s.allMidi  = midiClips;
     for (int i = 0; i < numLanes; ++i)
     {
@@ -2710,6 +2718,8 @@ void MainPluginEditor::ArrangementRecorderView::undo()
     {
         redoEntry = captureFullState();
         clips     = entry.allState;
+        capturedDsp = entry.allCapturedDsp;
+        capturedMaster = entry.allCapturedMaster;
         midiClips = entry.allMidi;
         for (int i = 0; i < numLanes; ++i)
         {
@@ -2764,6 +2774,8 @@ void MainPluginEditor::ArrangementRecorderView::redo()
     {
         undoEntry = captureFullState();
         clips     = entry.allState;
+        capturedDsp = entry.allCapturedDsp;
+        capturedMaster = entry.allCapturedMaster;
         midiClips = entry.allMidi;
         for (int i = 0; i < numLanes; ++i)
         {

@@ -1,21 +1,35 @@
 #include "WaveformDisplay.h"
 #include "DesignTokens.h"
 #include <sattari_audio_core/SattariBranding.h>
+#if SATTARI_STEMDECK_NATIVE_MOBILE
+ #include "MobileDesignTokens.h"
+#endif
 
 namespace
 {
 juce::Colour accentForTitle (const juce::String& title)
 {
     const auto deck = title.trim().getLastCharacter();
+   #if SATTARI_STEMDECK_NATIVE_MOBILE
+    return deck == 'B' ? stemdeck::mobile::lilac : stemdeck::mobile::mint;
+   #else
     if (deck >= 'A' && deck <= 'H')
         return stemdeck::tokens::deckAccent ((int) (deck - 'A'));
     return stemdeck::tokens::deckAccent (0);
+   #endif
 }
 
+#if SATTARI_STEMDECK_NATIVE_MOBILE
+static const juce::Colour kDrumsColour  { stemdeck::mobile::blue };
+static const juce::Colour kBassColour   { stemdeck::mobile::mint };
+static const juce::Colour kMusicColour  { stemdeck::mobile::lilac };
+static const juce::Colour kVocalsColour { stemdeck::mobile::coral };
+#else
 static const juce::Colour kDrumsColour  { stemdeck::tokens::stemDrm };
 static const juce::Colour kBassColour   { stemdeck::tokens::stemBas };
 static const juce::Colour kMusicColour  { stemdeck::tokens::stemOth };
 static const juce::Colour kVocalsColour { stemdeck::tokens::stemVox };
+#endif
 
 // Standard 8-cue colours (Pioneer-style)
 static const std::array<juce::Colour, 8> kCueColours {{
@@ -100,7 +114,7 @@ void WaveformDisplay::setPlaybackState (double positionSeconds, double totalSeco
     const double oldTotal    = playbackTotalSeconds;
     const bool playingChanged = playing != isPlaying;
     const bool totalChanged   = std::abs (totalSeconds    - playbackTotalSeconds)    > 0.05;
-    const bool posChanged     = std::abs (positionSeconds - playbackPositionSeconds) > 0.10;
+    const bool posChanged     = std::abs (positionSeconds - playbackPositionSeconds) > 0.00001;
 
     playbackPositionSeconds = positionSeconds;
     playbackTotalSeconds    = totalSeconds;

@@ -39,6 +39,9 @@ private:
         {
            #if JUCE_IOS
             setUsingNativeTitleBar (false);
+            setTitleBarHeight (0);
+            setTitleBarButtonsRequired (0, false);
+            setDropShadowEnabled (false);
            #else
             setUsingNativeTitleBar (true);
            #endif

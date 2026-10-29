@@ -433,6 +433,12 @@ void MainPluginProcessor::restoreChannelsFromState()
                 input->setMidDb ((float) c.getProperty ("inputMid", 0.0f));
                 input->setHighDb ((float) c.getProperty ("inputHigh", 0.0f));
                 input->setFilter ((float) c.getProperty ("inputFilter", 0.5f));
+                input->setReverbMix ((float) c.getProperty ("inputReverb", 0.0f));
+                input->setEchoMix ((float) c.getProperty ("inputEcho", 0.0f));
+                input->setCompThreshold ((float)c.getProperty("inputCompThreshold",-18.0f));
+                input->setCompRatio ((float)c.getProperty("inputCompRatio",1.0f));
+                input->setCompAttack ((float)c.getProperty("inputCompAttack",5.0f));
+                input->setCompRelease ((float)c.getProperty("inputCompRelease",100.0f));
                 input->setMonitorEnabled (false); // restoring a set must never open speakers
             }
             ch->cfSide = (CrossfaderSide) (int) c.getProperty (
@@ -851,6 +857,23 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
                          ? (int) e.scope.channel
                          : targetChannel != nullptr
                                ? targetChannel->slotIndex : -1;
+    // Input strips share the same captured EQ/FX parameter language as decks,
+    // but their DSP belongs to the body, not an unused deck parameter bank.
+    if (e.scope.kind == ScopeKind::channel && targetChannel != nullptr)
+        if (auto* input = dynamic_cast<InputBody*> (targetChannel->getBody()))
+        {
+            const float value = (float) e.param.value;
+            switch (e.param.id)
+            {
+                case ParamId::eqLow: input->setLowDb (value); return;
+                case ParamId::eqMid: input->setMidDb (value); return;
+                case ParamId::eqHigh: input->setHighDb (value); return;
+                case ParamId::filter: input->setFilter ((1.0f - value) * 0.5f); return;
+                case ParamId::reverbMix: input->setReverbMix (value); return;
+                case ParamId::echoMix: input->setEchoMix (value); return;
+                default: break;
+            }
+        }
     switch (e.param.id)
     {
         case ParamId::channelMute:
@@ -936,6 +959,10 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
             if (juce::isPositiveAndBelow ((int) e.param.index, PadBank::numPads))
                 padBank.triggerPad ((int) e.param.index);
             break;
+        case ParamId::padStop:
+            if (juce::isPositiveAndBelow ((int)e.param.index,PadBank::numPads))
+                padBank.stopPad((int)e.param.index);
+            break;
 
         // ── Input / instrument channels ──────────────────────────────────────
         // No APVTS parameter behind these: they live on the channel BODY, so they
@@ -955,6 +982,20 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
                 else if (e.param.id == ParamId::inputArmed) in->setRecordArmed (e.param.value > 0.5);
                 else if (e.param.id == ParamId::inputLowLatency) in->setLowLatency (e.param.value > 0.5);
                 else                                          in->setSourceChannel ((int) e.param.value);
+            }
+            break;
+
+        case ParamId::inputCompThreshold:
+        case ParamId::inputCompRatio:
+        case ParamId::inputCompAttack:
+        case ParamId::inputCompRelease:
+            if (auto* input = targetChannel != nullptr ? dynamic_cast<InputBody*>(targetChannel->getBody()) : nullptr)
+            {
+                const float value=(float)e.param.value;
+                if(e.param.id==ParamId::inputCompThreshold) input->setCompThreshold(value);
+                else if(e.param.id==ParamId::inputCompRatio) input->setCompRatio(value);
+                else if(e.param.id==ParamId::inputCompAttack) input->setCompAttack(value);
+                else input->setCompRelease(value);
             }
             break;
 
@@ -1600,6 +1641,28 @@ void MainPluginProcessor::setInputLowLatencyDispatched (int c, bool on)
 
 void MainPluginProcessor::setInputSourceDispatched (int c, int deviceChannel)
 { eventDispatcher->dispatchParam (channelScope (channelIdForIndex (c)), stemdeck::events::ParamId::inputSource, (double) deviceChannel); }
+
+void MainPluginProcessor::setInputEqDispatched (int c, int band, float db)
+{
+    constexpr std::array ids { stemdeck::events::ParamId::eqLow,
+                              stemdeck::events::ParamId::eqMid,
+                              stemdeck::events::ParamId::eqHigh };
+    if (juce::isPositiveAndBelow (band, 3))
+        eventDispatcher->dispatchParam (channelScope (channelIdForIndex (c)), ids[(size_t) band], db);
+}
+void MainPluginProcessor::setInputFilterDispatched (int c, float normalized)
+{ eventDispatcher->dispatchParam (channelScope (channelIdForIndex (c)), stemdeck::events::ParamId::filter, (0.5 - normalized) * 2.0); }
+void MainPluginProcessor::setInputReverbDispatched (int c, float wet)
+{ eventDispatcher->dispatchParam (channelScope (channelIdForIndex (c)), stemdeck::events::ParamId::reverbMix, wet); }
+void MainPluginProcessor::setInputEchoDispatched (int c, float wet)
+{ eventDispatcher->dispatchParam (channelScope (channelIdForIndex (c)), stemdeck::events::ParamId::echoMix, wet); }
+void MainPluginProcessor::setInputCompressorDispatched (int c,int control,float value)
+{
+    constexpr std::array ids {stemdeck::events::ParamId::inputCompThreshold,stemdeck::events::ParamId::inputCompRatio,
+                              stemdeck::events::ParamId::inputCompAttack,stemdeck::events::ParamId::inputCompRelease};
+    if(juce::isPositiveAndBelow(control,4))
+        eventDispatcher->dispatchParam(channelScope(channelIdForIndex(c)),ids[(size_t)control],value);
+}
 
 void MainPluginProcessor::setInstGainDispatched (int c, float linear)
 { eventDispatcher->dispatchParam (channelScope (channelIdForIndex (c)), stemdeck::events::ParamId::instGain, (double) linear); }
@@ -2247,6 +2310,8 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
             p->liveKeyConfidence = liveKeyConfidence[(size_t) slot].load (std::memory_order_relaxed);
         }
 
+        if (body->type()==ChannelType::input)
+            static_cast<InputBody*>(body)->setPerformanceFxBypassed(safePerformance);
         ch->processBlock (buffer, blockCtx);
     }
 
@@ -3428,6 +3493,14 @@ void MainPluginProcessor::triggerPad (int padIndex)
         scope, stemdeck::events::ParamId::padTrigger, 1.0,
         stemdeck::events::GestureFlag::none, (std::uint32_t) padIndex);
     logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), "pad_trigger", {}, "pad", juce::String (padIndex + 1), getPadPath (padIndex));
+}
+
+void MainPluginProcessor::stopPad (int padIndex)
+{
+    if(!juce::isPositiveAndBelow(padIndex,PadBank::numPads))return;
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::master;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::padStop,1.0,
+        stemdeck::events::GestureFlag::none,(std::uint32_t)padIndex);
 }
 
 void MainPluginProcessor::rewindDeck (int deckIndex)
@@ -5282,6 +5355,12 @@ void MainPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             c.setProperty ("inputMid", input->getMidDb(), nullptr);
             c.setProperty ("inputHigh", input->getHighDb(), nullptr);
             c.setProperty ("inputFilter", input->getFilter(), nullptr);
+            c.setProperty ("inputReverb", input->getReverbMix(), nullptr);
+            c.setProperty ("inputEcho", input->getEchoMix(), nullptr);
+            c.setProperty ("inputCompThreshold",input->getCompThreshold(),nullptr);
+            c.setProperty ("inputCompRatio",input->getCompRatio(),nullptr);
+            c.setProperty ("inputCompAttack",input->getCompAttack(),nullptr);
+            c.setProperty ("inputCompRelease",input->getCompRelease(),nullptr);
         }
         chTree.appendChild (c, nullptr);
     }

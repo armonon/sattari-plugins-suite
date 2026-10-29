@@ -38,20 +38,39 @@ Output apps:
 
 Physical installation requires an Apple development team and provisioning in
 the generated Xcode project. The unsigned build has not been installed on a
-physical iPhone. The simulator app installed and launched; interactive inspection
-was unavailable because the Mac was locked.
+physical iPhone. The simulator app installed and launched. Interactive audio-route inspection
+and physical-device microphone tests remain outside this run.
 
-TEST SCOPE
-Passed: 204 engine assertions and 39 library assertions, plus the real native
-playback/split/level/export/undo workflow. Device and simulator arm64 builds
-both compile successfully with the existing model bundled.
+TEST SCOPE — CONSOLIDATED MOBILE FEATURES
+All 10 CTest suites pass: library, library carryovers/portable/Ableton, arrangement,
+voice FX, actual UI workflow, recording health, channel identity, original-audio
+load timing, stem effects, and fixed-control/capture layout.
 
-qa-*.txt contains captured test results. Audio fixtures are synthetic. The host
-test suite disables neural models and external separation commands so it tests
-the engine's correctness independently of model quality or inference speed.
-Automatic-stem orchestration uses a controlled fake separator in its own test.
-Load timings measure when original audio becomes playable on this Mac; they
-are not separation timings, phone startup timings, or microphone latency.
+The arrangement contract has 46 assertions, including actual rendered WAV signal
+levels, fader automation, master processing applied once, take comping, pre-take
+edit recovery, undo of captured DSP, muted-lane export, equal-length float tracks,
+exact streaming ZIP payloads and real deck+voice capture import.
+The focused voice contract has 36 assertions, including effects/compression,
+low-latency bypass, captured intent, state restore and dry/processed WAV alignment.
+The layout contract checks 45 conditions across 320x568, 390x844 and 430x932.
+The actual GUI workflow plays audio, selects/splits clips, changes level, exports
+24-bit WAV and undoes the edit. Background GUI tests select native popup items
+synchronously before the host dismisses them due to the test app lacking focus.
+
+See qa-carryovers.txt for the exact combined run and qa-mobile-arrangement.txt for
+individual arrangement checks. Fixture audio is synthetic. Tests disable neural
+models and external separation commands; they do not establish inference speed,
+separation quality, acoustic latency or physical-iPhone responsiveness.
+
+Device and simulator arm64 builds compile with the existing model bundled.
+The updated simulator app is installed and launched on the available iPhone 17 Pro
+simulator. Native Mix/tool navigation and the close control were inspected there.
+That inspection exposed desktop window chrome and zero safe insets from JUCE's
+temporary-window query. The final build removes that chrome and reads the actual
+UIKit peer's safe-area insets, including changes after attachment/rotation.
+The Mac locked before this final visual recheck; the fix compiles for both targets
+and the host layout contract still passes. These are unsigned development artifacts;
+no App Store release.
 
 REMAINING DEVICE QUALIFICATION
 The current large model is wired into the native iOS build for background
@@ -65,8 +84,24 @@ roundtrip latency depends on input/output hardware and is not yet measured.
 Test wired/USB audio, built-in microphone, route changes, interruptions,
 background recording, VoiceOver and long sessions on a real iPhone.
 
-The mobile editor currently provides two decks, a voice input, nondestructive
-split/trim/fade/level edits, undo, project snapshots and WAV export. The full
-desktop plugin host, comping, free clip movement, pinch/zoom and automation
-editing are not exposed in this first mobile version. Large-library scrolling
-and project load/save performance have not been qualified on a physical phone.
+FEATURE COVERAGE
+See feature-homes.txt for the implemented navigation and source map. Studio now
+contains the canonical editor, takes/comping, fader automation, cues/loops/FX,
+pads and master controls. Bounce adds favorites, crates, queue and metadata.
+Projects include portable audio bundles; Edit exports WAV/aligned tracks/Live 12.
+
+Vocal effects are preserved in the printed input lane, with a separate dry safety
+recording. Individual compressor automation is not editable in the timeline.
+The desktop plug-in host is intentionally not compiled into iOS. Per-deck
+headphone cue mixing is not implemented; existing library cue routing is real.
+The current native model remains a background-preparation path, not a qualified
+instant-stems implementation. Large libraries, long sessions and acoustic latency
+still require physical-device measurement.
+
+MARKETING PAGE
+The existing owner-private Site was refreshed with 15 actual native screens and
+an accessible tool explorer, preserving its audience and unrelated homepage.
+Deployment succeeded: https://sattari-audio-studio.armonon.chatgpt.site/stemdeck.html
+Marketing source commit: abf168f732938e2e9fe39f0e6ecdeef6aeb0065e
+Mobile 390px browser check: no horizontal overflow or broken visible images;
+selector switched to Edit with the expected caption and image. Full site build passed.

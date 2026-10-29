@@ -116,6 +116,7 @@ public:
     void clearDeck (int deckIndex);
     void loadPadFileAsync (int padIndex, const juce::File& file);
     void triggerPad (int padIndex);
+    void stopPad (int padIndex);
     void rewindDeck (int deckIndex);
     void seekDeckSeconds (int deckIndex, double seconds);
     bool matchDecksToLeader (int leaderIndex, int quantumBeats = 1);
@@ -339,6 +340,12 @@ public:
     void setInputArmedDispatched     (int channelIndex, bool on);
     void setInputLowLatencyDispatched (int channelIndex, bool on);
     void setInputSourceDispatched    (int channelIndex, int deviceChannel);
+    void setInputEqDispatched        (int channelIndex, int band, float decibels);
+    void setInputFilterDispatched    (int channelIndex, float normalized);
+    void setInputReverbDispatched    (int channelIndex, float wet);
+    void setInputEchoDispatched      (int channelIndex, float wet);
+    // control 0=threshold dB, 1=ratio, 2=attack ms, 3=release ms.
+    void setInputCompressorDispatched(int channelIndex, int control, float value);
     void setInstGainDispatched       (int channelIndex, float linear);
     void setInstMidiChannelDispatched(int channelIndex, int midiChannel);
     void setStemMutedDispatched      (int deckIndex, int stemIndex, bool muted);

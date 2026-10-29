@@ -22,6 +22,7 @@
 #include "EQProcessor.h"
 #include "GainScale.h"
 #include "FilterProcessor.h"
+#include "DeckFX.h"
 
 class InputBody : public ChannelBody
 {
@@ -39,6 +40,7 @@ public:
     bool isRecordArmed() const noexcept { return armed.load(); }
     void setLowLatency (bool on) noexcept { lowLatency.store (on); }
     bool bypassChannelLatency() const noexcept override { return lowLatency.load(); }
+    void setPerformanceFxBypassed (bool bypassed) noexcept { performanceFxBypassed.store(bypassed,std::memory_order_relaxed); }
     bool isConnected() const noexcept { return connected.load(); }
     bool isClipping() const noexcept { return clipping.load(); }
     bool  contributesToMonitorMix() const noexcept override
@@ -64,7 +66,20 @@ public:
     void  setFilter (float f) noexcept { filterControl.store (bounded (f, 0.0f, 1.0f, 0.5f), std::memory_order_relaxed); }
     float getFilter() const noexcept   { return filterControl.load (std::memory_order_relaxed); }
 
-    void prepare (double sampleRate, int, int) override
+    void setReverbMix (float value) noexcept { reverbMix.store (bounded (value, 0.0f, 1.0f, 0.0f)); }
+    void setEchoMix (float value) noexcept { echoMix.store (bounded (value, 0.0f, 1.0f, 0.0f)); }
+    float getReverbMix() const noexcept { return reverbMix.load(); }
+    float getEchoMix() const noexcept { return echoMix.load(); }
+    void setCompThreshold (float value) noexcept { compThreshold.store (bounded(value,-60.0f,0.0f,-18.0f)); }
+    void setCompRatio (float value) noexcept { compRatio.store (bounded(value,1.0f,20.0f,1.0f)); }
+    void setCompAttack (float value) noexcept { compAttack.store (bounded(value,0.1f,100.0f,5.0f)); }
+    void setCompRelease (float value) noexcept { compRelease.store (bounded(value,5.0f,500.0f,100.0f)); }
+    float getCompThreshold() const noexcept { return compThreshold.load(); }
+    float getCompRatio() const noexcept { return compRatio.load(); }
+    float getCompAttack() const noexcept { return compAttack.load(); }
+    float getCompRelease() const noexcept { return compRelease.load(); }
+
+    void prepare (double sampleRate, int blockSize, int channels) override
     {
         monitor.store (false);
         connected.store (false);
@@ -76,6 +91,10 @@ public:
         filter.prepare (sr);
         eq.reset();
         filter.reset();
+        voiceFx.prepare (sr, blockSize);
+        voiceFxWasBypassed = false;
+        compressor.prepare ({sr, (juce::uint32)juce::jmax(1,blockSize), (juce::uint32)juce::jmax(1,channels)});
+        compressor.reset();
     }
 
     // AUDIO THREAD — RT-safe: a bounded copy, no allocation, no locks.
@@ -120,7 +139,8 @@ public:
         const bool needFilter = std::abs (fc - 0.5f) > 0.005f;
         const float bipolarFilter = (0.5f - fc) * 2.0f;
 
-        if (! bypassChannelLatency() && (needEq || needFilter))
+        const bool bypassInputFx=bypassChannelLatency()||performanceFxBypassed.load(std::memory_order_relaxed);
+        if (! bypassInputFx && (needEq || needFilter))
         {
             auto* L = scratch.getWritePointer (0);
             auto* R = scratch.getNumChannels() > 1 ? scratch.getWritePointer (1) : L;
@@ -139,6 +159,38 @@ public:
         // decide whether it reaches the master. This keeps monitor-off recordings
         // intact instead of recording silence.
         scratch.applyGain (0, n, g);
+        // The dry safety recorder reads device input before this body. Only the
+        // armed channel print/monitor receives these built-in vocal effects.
+        // Sample processing respects the actual host block length even when the
+        // channel scratch has a larger prepared capacity.
+        const bool bypass = bypassInputFx;
+        if (bypass && ! voiceFxWasBypassed) { voiceFx.reset(); compressor.reset(); }
+        voiceFxWasBypassed = bypass;
+        if (! bypass)
+        {
+            const float ratio = compRatio.load (std::memory_order_relaxed);
+            if (ratio > 1.001f)
+            {
+                compressor.setThreshold (compThreshold.load (std::memory_order_relaxed));
+                compressor.setRatio (ratio);
+                compressor.setAttack (compAttack.load (std::memory_order_relaxed));
+                compressor.setRelease (compRelease.load (std::memory_order_relaxed));
+                for (int channel = 0; channel < scratch.getNumChannels(); ++channel)
+                    for (int sample = 0; sample < n; ++sample)
+                        scratch.setSample (channel, sample, compressor.processSample(channel,scratch.getSample(channel,sample)));
+            }
+            const float rev = reverbMix.load (std::memory_order_relaxed);
+            const float echo = echoMix.load (std::memory_order_relaxed);
+            if (rev > 0.001f || echo > 0.001f)
+                for (int sample = 0; sample < n; ++sample)
+                {
+                    float left = scratch.getSample (0, sample);
+                    float right = scratch.getNumChannels() > 1 ? scratch.getSample (1, sample) : left;
+                    voiceFx.processSample (left, right, rev, echo);
+                    scratch.setSample (0, sample, left);
+                    if (scratch.getNumChannels() > 1) scratch.setSample (1, sample, right);
+                }
+        }
         for (int ch = 0; ch < scratch.getNumChannels(); ++ch)
             blockPeak = juce::jmax (blockPeak, scratch.getMagnitude (ch, 0, n));
         peak.store (blockPeak, std::memory_order_relaxed);
@@ -155,6 +207,7 @@ private:
     std::atomic<float> gain    { 1.0f };
     std::atomic<bool>  monitor { false };
     std::atomic<bool> armed { false }, lowLatency { false }, connected { false }, clipping { false };
+    std::atomic<bool> performanceFxBypassed{false};
     int clipHoldLength = 96000, clipHoldRemaining = 0;
     std::atomic<int>   sourceChannel { -1 };
     std::atomic<float> peak    { 0.0f };
@@ -162,6 +215,11 @@ private:
     std::atomic<float> filterControl { 0.5f };
     EQProcessor     eq;
     FilterProcessor filter;
+    DeckFX voiceFx;
+    std::atomic<float> reverbMix { 0.0f }, echoMix { 0.0f };
+    bool voiceFxWasBypassed = false; // audio thread only
+    juce::dsp::Compressor<float> compressor;
+    std::atomic<float> compThreshold{-18.0f}, compRatio{1.0f}, compAttack{5.0f}, compRelease{100.0f};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InputBody)
 };

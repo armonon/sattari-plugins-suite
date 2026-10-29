@@ -17,6 +17,10 @@ public:
     void openStemSheetForPreview (int deck);
     void openAudioInEditor (const juce::File&);
     void openLibraryEntryForPreview (const juce::File&);
+    void openVoiceToolsForPreview();
+    void openPadsForPreview();
+    void openMasterForPreview();
+    void revealPerformanceSectionForPreview(const juce::String&);
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;

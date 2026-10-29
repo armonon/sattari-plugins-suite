@@ -1,0 +1,47 @@
+PASS valid source and distinct master reference fixtures
+PASS audio import creates one editable source region
+PASS split makes adjacent source references
+PASS move between tracks with trim, fades and clip level
+PASS timeline move does not rewrite source offset
+PASS out-of-source trim is rejected
+PASS duplicate preserves original clip
+PASS copy and paste place a clip at the playhead
+PASS delete removes only the selected region
+PASS undo restores deletion
+PASS redo reapplies deletion
+PASS fader automation accepts finite values and rejects NaN
+PASS full canonical edit state round-trips
+PASS invalid restore leaves existing arrangement intact
+PASS mobile arrangement paints at supported phone width
+PASS mobile arrangement paints at supported phone width
+PASS canonical capture loads clean source and separate master reference
+PASS performed fader arrives as editable points
+PASS captured master automation survives import
+PASS pre-capture edits survive as a full recoverable arrangement
+PASS undo full restore reinstates captured master processing
+PASS take drawer retains separate captures and previous edit snapshot
+PASS undo capture import restores all clip and captured DSP automation
+PASS alternate take can replace a selected loop region
+PASS comp preserves both surrounding regions and substitutes only selection
+PASS one undo restores original take before comp
+PASS restore first take for audio parity checks
+PASS offline mix export completes through a drained worker
+PASS edited mix export is 24-bit integer WAV
+PASS mix applies captured master gain once and excludes printed reference
+PASS export replays performed fader automation sample-accurately
+PASS editing fader changes rendered audio rather than only the curve display
+PASS aligned export creates a shareable session ZIP even with source lane muted
+PASS aligned export keeps master reference in a separate file
+PASS all exported tracks align at zero with equal duration and floating-point level preservation
+PASS bounded streaming ZIP preserves every rendered WAV byte
+PASS ZIP32 overflow is rejected before reading large source audio
+PASS real performance deck loads without neural inference
+PASS actual multi-source performance recording starts
+PASS recorder publishes real audio and canonical arrangement
+PASS last actual captured session opens in mobile editor
+PASS recorded voice, clean deck and printed reference remain separate editable lanes
+PASS full take drawer refuses import without replacing current edits
+PASS removing saved snapshot preserves audio and the current arrangement
+PASS latest captured session can be recovered after freeing a take slot
+PASS all edits and exports preserve original audio
+Failures: 0

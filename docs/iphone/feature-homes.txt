@@ -1,0 +1,63 @@
+StemDeck mobile feature homes — 2026-10-29
+
+STUDIO / RECORD
+Vocal input, microphone permission, backing track, monitoring, direct low-latency
+mode and metronome. The recording button stays outside the scrolling content.
+A fixed stop strip remains reachable on Bounce, Studio and Projects while recording.
+The input's raw microphone recording is retained alongside the performed mix.
+
+STUDIO / MIX / CHANNEL TOOLS
+Each channel's more button opens Wave, Cues, Loop, FX, Stems, Tempo and Grid.
+Real waveform thumbnails, cue markers and loop boundaries replace decorative data.
+Eight hot cues; loops, rolls and beat jumps; stem gain/mute/solo; EQ/filter/reverb/
+echo; key lock; tempo sync; warp anchors, downbeats and beat-grid undo/redo.
+Fixed crossfader and capture controls; scrollable decks on compact screens.
+
+STUDIO / TOOLS
+Voice/input: routing, gain, monitor/arm, direct mode, tone, reverb, echo, compressor.
+Pads: imported samples, trigger/stop, XY effects, scenes and live looper.
+Master: gain/ceiling, meters, recording health, monitoring, FX and mastering.
+Save last 30 seconds recovers the engine's retrospective audio while not recording.
+Device changes are disabled during capture. Headphone routing reflects the actual
+configured route; this version does not invent independent per-deck cue buses.
+
+STUDIO / EDIT
+Reuses the canonical native ArrangementRecorderView model, including captured
+lanes, automation, master reference and take comping. Touch canvas supports move,
+trim/fade, pinch zoom, panning, clip gain, split/duplicate/delete/copy/paste,
+track mute/solo, loops, snap, editable fader points, undo and redo.
+The Takes drawer preserves earlier captures and pre-capture edits.
+Printed input lanes retain performed voice effects without processing them twice;
+dry microphone audio remains separately available. This does not add editable
+compressor automation curves to the arrangement.
+
+BOUNCE
+Favorites, named crates, ordered queue, multiword search, title/artist/album/
+BPM/key sorting, editable metadata, preview, share and durable Files import.
+Crates and queue refer to the same library entries, without duplicating audio.
+
+PROJECTS / SHARING
+Atomic local snapshots, post-recording recovery, portable .stemdeck ZIP imports
+and exports with referenced media, including nested arrangement/take paths.
+Edit exports 24-bit WAV mixes, aligned 32-bit float tracks and Ableton Live 12 ZIPs.
+The Ableton Set uses the older web export templates with rendered unwarped lane
+WAVs; master reference is muted. It does not recreate third-party device chains.
+Archive export streams audio in bounded chunks rather than buffering entire files.
+
+SOURCE OWNERSHIP
+MobilePluginEditor.cpp: shell, recording flow, fixed controls, project persistence.
+MobileArrangement.cpp: mobile controls around the original arrangement model.
+MainPluginEditor_Arrangement.cpp: shared canonical edit/capture/comping behavior.
+ArrangementMixdownJob.h: shared desktop/mobile offline renderer.
+MobilePerformance.cpp: phone homes for the existing performance engine.
+InputBody.h / MainPluginProcessor.cpp / EventStream.h: real voice effects and intent.
+MobileLibrary.cpp: durable library/catalog and phone views.
+MobileLibraryTransfer.cpp: portable project/media relocation.
+MobileExport.cpp / MobileAbletonTemplates.h: restored Ableton export.
+WaveformDisplay.cpp: shared real audio thumbnails and markers.
+
+SCOPE
+The desktop plug-in host and desktop workspace chrome are not compiled into iOS.
+Older engine implementations have been reused where appropriate rather than
+activating multiple competing engines. Background stem separation is available;
+instant iPhone inference and physical-device performance are not qualified.
