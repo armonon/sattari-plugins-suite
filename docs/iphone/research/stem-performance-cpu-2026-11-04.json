@@ -1,0 +1,50 @@
+{
+  "schema": "StemDeck.stem-performance.v1",
+  "utc": "2026-11-04T22:48:25.322911+00:00",
+  "fixture": "generated stereo; no musical separation quality claim",
+  "cold_definition": "new engine/session, not a cold OS/file cache or reboot",
+  "hardware": {
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "memory_bytes": "25769803776",
+    "swap_before": "total = 16896.00M  used = 15726.81M  free = 1169.19M  (encrypted)"
+  },
+  "model": {
+    "file": "neural-model.onnx",
+    "bytes": 370159002,
+    "sha256": "9a3e2d4105dd2e331c7b1d2cbc6eb21dd45f591f8d2c13b431019e101a809ea7"
+  },
+  "configuration": {
+    "provider_requested": "cpu",
+    "passes": 2,
+    "frames": 308224,
+    "sample_rate": 44100,
+    "timeout_seconds": 75.0,
+    "max_rss_mib": 2560.0
+  },
+  "free_bytes_before": 442142720,
+  "events": [
+    {
+      "event": "start",
+      "compiled": true,
+      "fixture": "synthetic; no quality claim",
+      "model_bytes": 370159002,
+      "frames": 308224,
+      "sample_rate": 44100.0,
+      "passes": 2,
+      "requested_coreml": "0"
+    },
+    {
+      "event": "loaded",
+      "load_ms": 541.1019999980927,
+      "message": "Neural model loaded (neural-model.onnx, CPU fp32)"
+    }
+  ],
+  "exit_code": -15,
+  "stopped_by_guard": "rss_limit",
+  "wall_seconds": 3.5078634590026923,
+  "peak_process_rss_bytes": 2687696896,
+  "free_bytes_after": 441937920,
+  "swap_after": "total = 16896.00M  used = 15727.06M  free = 1168.94M  (encrypted)",
+  "complete": false
+}

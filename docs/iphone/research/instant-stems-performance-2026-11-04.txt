@@ -1,0 +1,166 @@
+StemDeck: instant-separation investigation
+2026-11-04 | canonical checkout: /Users/lillypad/Projects/StemDeck-iPhone
+Production baseline: a698487. Investigation adds diagnostics; app behavior is unchanged.
+
+DECISION
+The current model/path is not qualified for instant iPhone separation. Prioritize
+a smaller, acceleration-friendly separator plus bounded, per-region scheduling.
+Do not enable experimental previews by default or promise speed from a CoreML flag.
+Keep the microphone monitor/recorder independent of background track separation.
+
+NEW MEASUREMENT, NOT A COMPLETED SPEED BENCHMARK
+Actual shipped ONNX model, CPU fp32, generated stereo fixture of 308224 frames
+(6.989206 seconds at 44.1 kHz), two requested passes, one new engine/session.
+Host: M3, 24 GiB, macOS 26.5.1; heavily loaded, approximately 15.7 GB of swap
+already in use and only 442 MB free disk. This is not representative phone data.
+
+  Model load/session creation:              541.102 ms
+  Highest sampled child-process RSS:        2563.1875 MiB (2.503 GiB)
+  Guard termination, total runner wall:     3.508 seconds
+  Recorded segment events:                 0
+  Cold/warm inference throughput:          NOT MEASURED TO COMPLETION
+
+The 2560-MiB RSS guard terminated the process before any segment output was reported. This
+is a resource-limit result, not an out-of-memory crash or a three-second inference
+result. RSS is sampled approximately every 250 ms and may miss higher peaks; it
+includes the process, not just weights, and excludes separate accelerator services.
+Session-cold does not mean cold OS/file cache. No audio hardware was exercised.
+We did not increase the cap or run a CoreML compilation on this constrained host.
+
+Raw evidence (same directory):
+  stem-performance-cpu-2026-11-04.json
+  stem-performance-cpu-2026-11-04.jsonl
+The JSON's peak_process_rss_bytes field is a sampled peak, not an exact maximum.
+The runner now spells this out as sampled_peak_process_rss_bytes and cleans up
+the child on interruption/monitor failure. The archived run predates that naming
+and cleanup refinement; its original values are preserved.
+
+Model hash recomputed this run:
+  9a3e2d4105dd2e331c7b1d2cbc6eb21dd45f591f8d2c13b431019e101a809ea7
+File size: 370159002 bytes (353.011 MiB).
+A paired iPhone 16 / iOS 26.5 was discovered but not reachable. No physical-iPhone
+inference, audio latency, thermal, power, or quality result is claimed.
+
+WHAT CURRENT CODE CONFIRMS
+1. Default waits for the complete song: decode, every inference window, four WAV
+   writes, four decodes, then activation. Incremental publication requires the
+   experimental SATTARI_STEMDECK_LIVE_STEMS=1 switch. Full preparation discards
+   progress callbacks. MainPluginProcessor.cpp:3175; StemProvider.cpp:255.
+2. CPU fp32 is the default. CoreML is opt-in because earlier dense-transform
+   calculations produced nonfinite samples. Provider registration does not prove
+   ANE placement or acceleration. NeuralStemEngine.cpp:129.
+3. The fixed input [1,2,308224] requires almost seven seconds of context per Run.
+   The previous metadata audit found 192.0625 MiB of artificial dense Fourier/
+   identity constants, 54.4% of the entire model. Native FFT around an exported
+   learned network is a specific candidate optimization, not a measured speedup.
+   tools/demucs_onnx/patch_and_export.py:16; native-inference-audit-2026-10-29.txt.
+4. A single worker owns a whole song; deck B and even cache-hit requests can wait
+   behind deck A. Cancellation affects all decks. Scheduling needs to yield per
+   region and track each active playhead. StemProvider.h:127; StemProvider.cpp:483;
+   MainPluginProcessor.cpp:3321.
+5. Progressive preview still allocates the full input and four full-song outputs.
+   Calculated five-minute 44.1-kHz storage is about 505 MiB before model workspace,
+   playback, or UI. This is calculated buffer storage, not measured RSS. At 48/96
+   kHz the current path falls back to complete preparation. StemProvider.cpp:311.
+6. Four preview windows survive. Completed-but-evicted regions cannot be restored
+   immediately, and cuts on uncovered seeks silence the deck. Window-edge fades
+   are not overlap reconstruction. StemProvider.cpp:340; DeckPlayer.cpp:231;
+   ProgressiveStemBuffer.h:32. This needs correctness work before default enablement.
+
+Code references above resolve under plugins/stemdeck/src unless stated otherwise.
+The existing RealTimeStemSeparator is heuristic filtering/mid-side processing,
+not the neural separator. Its responsiveness does not establish AI readiness.
+
+HISTORICAL EVIDENCE, KEPT SEPARATE
+plugins/stemdeck/LIVE_STEMS_QUALIFICATION.md records 42.586 seconds to first
+preview and 115.133 seconds to complete a generated 30-second track on a loaded
+M3 Mac. That is end-to-end functional evidence with failed performance qualification,
+not today's isolated inference time and not an iPhone estimate. The earlier CoreML
+MLProgram attempt exceeded four minutes in compilation without qualified output.
+
+There is also an existing, separate Rapidly demo evaluation dated 2026-10-04:
+two paced streams used 36.95 MiB peak RSS and approximately 33.7% of one CPU core;
+first output was approximately 82-84 ms. But feed calls exceeded the 5.333-ms
+budget in 3517/22500 iterations, the audio was watermarked, and the inspected API
+returned a weighted mix rather than simultaneous isolated PCM buses. These are
+historical desktop candidate results, not production integration, quality approval,
+phone results, or comparable measurements against the current ONNX run.
+See plugins/stemdeck/RAPIDLY_EVALUATION.txt and
+plugins/stemdeck/validation/rapidly-evaluation-2026-10-04.json.
+Those pre-existing evaluation files were not changed by this investigation.
+
+WHAT DJAY PUBLICLY CONFIRMS
+Algoriddim identifies AudioShake technology in djay Pro 5 and Apple Core ML /
+Neural Engine integration. Its support matrix describes automatic device quality
+tiers. Public documentation does not disclose its precise current scheduler,
+model configuration, partition placement, or live-microphone separation delay.
+  https://www.algoriddim.com/neural-mix
+  https://help.algoriddim.com/topic/using-djay/neuralmix-compatibility
+
+AudioShake now documents a native on-device SDK with ring-buffer streaming and
+chunk choices from approximately three seconds down to 46 ms. Smaller chunks
+increase overhead. 46 ms is a chunk option, NOT measured end-to-end latency or
+proof of djay's configuration. iOS requirements currently include ARM64, iOS17.6+,
+Metal and 512 MB RAM per model, with optional Neural Engine acceleration. Access
+requires vendor credentials and an encrypted model; no access or licence assumed.
+  https://developer.audioshake.ai/sdk/quickstart
+  https://developer.audioshake.ai/sdk/requirements
+  https://developer.audioshake.ai/sdk/api-reference
+
+ENGINEERING PLAN
+A. Separate three user timings: original playback, first usable stems, and control
+   response once stems are ready. A prerecorded song's future samples are already
+   available. Live microphone samples are not; microphone algorithmic delay must
+   be measured separately. Recording a clean microphone does not require splitting
+   it into four stems. Preserve its direct monitoring, FX and recording path.
+B. Compare two serious model paths: an AudioShake native SDK evaluation, and our
+   own hybrid-model export with exact native float32 STFT/ISTFT boundaries. Preserve
+   padding, window/hop, scaling and complex layout; prove output parity before
+   acceleration. Also consider a compact streaming model if the learned network
+   remains too expensive. Keep high-quality offline rendering as a separate tier.
+C. Feed one bounded worker from each deck's upcoming audio deadlines. Stream
+   decode/resample, yield between regions, reload completed seek regions, cancel
+   by request, and persist regions with content + model/version + quality identity.
+   Serve cache hits independently of expensive inference jobs. Fixed PCM memory
+   must not grow with track duration. Support 48-kHz sources progressively.
+D. Reconstruct overlapping context before publishing an aligned four-stem set.
+   Ensure cuts survive transitions and seeks without unintended content leakage.
+   Expose actual ready coverage and preparation stages. Prewarm and read ahead
+   from selected/queued tracks only while respecting playback and memory budgets.
+
+QUALIFICATION BEFORE AN 'INSTANT' CLAIM
+Proposed targets, NOT measured achievements: prepared controls respond in the
+next audio block; warm first usable stems p95 <=500 ms; cold readiness <=1 second
+as an initial comparison target. Change targets explicitly if candidates cannot
+meet them. Do not substitute original playback timing for stem readiness.
+
+Measure model load/compile, each window, queue wait and publication separately.
+Include cache hits, cold starts, warm misses, two active decks, maximum tempo,
+48-kHz inputs, repeated distant seeks and loops. For a shared worker, estimate
+sum(playbackSpeed * computeTime / playableHop), then validate worst-case deadlines
+under a 30-minute recording/FX/thermal soak; average RTF alone cannot qualify it.
+Record sampled and device memory pressure, underruns, callbacks and recovery.
+128 frames at 48 kHz gives a 2.667-ms callback budget, not physical roundtrip.
+Measure wired/USB microphone roundtrip separately, using an actual loopback.
+
+Use licensed full-length music and reference multitracks for bleed, transients,
+reverb, boundary artifacts and SDR/SI-SDR; synthetic signals do not qualify sound.
+The 13 existing mobile CTests disable neural models. NeuralSmoke's streaming
+measurement follows a full pass and is warm. Cancellation smoke can succeed
+without models and its start-progress callback precedes Run. None is a phone
+inference performance gate. The new diagnostic is deliberately outside CTest.
+
+REPRODUCE THE BOUNDED DESKTOP DIAGNOSTIC
+From the canonical checkout, after configuring the ONNX-enabled mobile preview:
+  cmake --build build/mobile-preview --target StemDeckStemPerformanceProbe -j 1
+  python3 scripts/benchmark_stemdeck_stems.py --output /tmp/stemdeck-stems.json
+Defaults: CPU, 2 passes, 308224 frames, 75-second wall guard, 2560-MiB sampled RSS
+guard. It writes JSON/JSONL and stderr only, not full-song WAV files. Do not pass
+--provider mlprogram expecting automatic speedup; compilation and numerics remain
+unqualified. Window timing includes engine buffer handling; it is not pure ORT Run.
+
+Diagnostics validation: target built; actual model/session loaded; RSS guard
+terminated the measured run. CTest inventory remains 13 tests; no production
+engine or UI changed. See raw evidence for the deliberately incomplete run.
+Runner checks with an inert child passed: nonfinite limit rejection, timeout
+termination, interrupt termination, and confirmation that children were reaped.

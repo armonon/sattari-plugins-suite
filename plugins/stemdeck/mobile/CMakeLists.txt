@@ -112,6 +112,7 @@ else()
     enable_testing()
     foreach(pair
         "StemDeckMobileRender|stemdeck_mobile_render.cpp"
+        "StemDeckStemPerformanceProbe|stemdeck_stem_performance_probe.cpp"
         "StemDeckMobileLibraryContract|stemdeck_mobile_library.cpp"
         "StemDeckMobileLibraryCarryover|stemdeck_mobile_library_carryover.cpp"
         "StemDeckMobileArrangementContract|stemdeck_mobile_arrangement.cpp"
@@ -132,7 +133,7 @@ else()
             add_executable(${target} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_LIST_DIR}/../tests/${source}")
             target_include_directories(${target} PRIVATE "${STEMDECK_ROOT}/third_party/JUCE/modules")
             target_link_libraries(${target} PRIVATE StemDeckNativeMobile)
-            if(NOT target STREQUAL "StemDeckMobileRender")
+            if(NOT target STREQUAL "StemDeckMobileRender" AND NOT target STREQUAL "StemDeckStemPerformanceProbe")
                 add_test(NAME ${target} COMMAND ${target})
                 set_tests_properties(${target} PROPERTIES
                     ENVIRONMENT "SATTARI_STEMDECK_NEURAL_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_BEAT_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_KEY_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_SEPARATOR_CMD=/usr/bin/false"

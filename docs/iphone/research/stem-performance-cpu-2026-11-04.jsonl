@@ -1,0 +1,2 @@
+{"event": "start", "compiled": true, "fixture": "synthetic; no quality claim", "model_bytes": 370159002, "frames": 308224, "sample_rate": 44100.0, "passes": 2, "requested_coreml": "0"}
+{"event": "loaded", "load_ms": 541.101999998092651, "message": "Neural model loaded (neural-model.onnx, CPU fp32)"}
