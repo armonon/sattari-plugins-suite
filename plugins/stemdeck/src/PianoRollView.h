@@ -20,6 +20,7 @@ public:
         double startBeats  = 0.0;   // position from the clip start, in beats
         double lengthBeats = 1.0;
         int    velocity    = 100;   // 1..127
+        int channel = 1, releaseVelocity = 0;
     };
 
     PianoRollView() { setOpaque (true); }
@@ -47,6 +48,8 @@ public:
             nt.setProperty ("start", n.startBeats,  nullptr);
             nt.setProperty ("len",   n.lengthBeats, nullptr);
             nt.setProperty ("vel",   n.velocity,    nullptr);
+            nt.setProperty ("channel", n.channel, nullptr);
+            nt.setProperty ("releaseVelocity", n.releaseVelocity, nullptr);
             root.appendChild (nt, nullptr);
         }
         return root;
@@ -67,6 +70,8 @@ public:
             n.startBeats  = nt.getProperty ("start", 0.0);
             n.lengthBeats = nt.getProperty ("len",   1.0);
             n.velocity    = nt.getProperty ("vel",   100);
+            n.channel = juce::jlimit(1,16,(int)nt.getProperty("channel",1));
+            n.releaseVelocity = juce::jlimit(0,127,(int)nt.getProperty("releaseVelocity",0));
             notes.push_back (n);
         }
         repaint();

@@ -683,6 +683,51 @@ bool MainPluginEditor::ArrangementRecorderView::setArrangementFromCapture (
         }
     }
 
+    // MIDI intent replaces its instrument print only when it is usable. The
+    // printed master remains an independent comparison, never a second voice.
+    if (const auto* captures=json.getProperty("midiCapture",{}).getArray())
+    for (const auto& capture:*captures)
+    {
+        const int lane=(int)capture.getProperty("slotIndex",-1);
+        if(!juce::isPositiveAndBelow(lane,numLanes))continue;
+        MidiClipData midi; midi.active=true;
+        midi.samplerFile=juce::File(capture.getProperty("samplerFile",{}).toString());
+        midi.rootNote=juce::jlimit(0,127,(int)capture.getProperty("rootNote",60));
+        midi.oneShot=(bool)capture.getProperty("oneShot",false);
+        if(midi.samplerFile!=juce::File{}&&!midi.samplerFile.existsAsFile())continue;
+        if(const auto* notes=capture.getProperty("notes",{}).getArray())
+        for(const auto& value:*notes)
+        {
+            MidiNote n;n.pitch=(int)value.getProperty("pitch",60);n.startBeats=(double)value.getProperty("startBeats",0.0);n.lengthBeats=(double)value.getProperty("lengthBeats",0.0);n.velocity=(int)value.getProperty("velocity",100);n.channel=(int)value.getProperty("channel",1);n.releaseVelocity=(int)value.getProperty("releaseVelocity",0);
+            if(n.pitch<0||n.pitch>127||n.channel<1||n.channel>16||!std::isfinite(n.startBeats)||!std::isfinite(n.lengthBeats)||n.startBeats<0||n.lengthBeats<=0)continue;
+            n.velocity=juce::jlimit(1,127,n.velocity);n.releaseVelocity=juce::jlimit(0,127,n.releaseVelocity);midi.notes.push_back(n);
+        }
+        if(midi.notes.empty())continue;
+        if(const auto* events=capture.getProperty("expression",{}).getArray())
+        for(const auto& value:*events){stemdeck::midi::Expression e{(double)value.getProperty("timeBeats",0.0),(int)value.getProperty("status",0),(int)value.getProperty("data1",0),(int)value.getProperty("data2",0)};if(stemdeck::midi::validExpression(e))midi.expression.push_back(e);}
+        const bool printedFallback=(bool)capture.getProperty("usePrintedAudio",false)&&!clips[(size_t)lane].empty();
+        midi.usePrintedAudio=printedFallback;midi.active=!printedFallback;
+        if(printedFallback)midi.printedFile=deckFiles[(size_t)lane];
+        if(!printedFallback){clips[(size_t)lane].clear();deckFiles[(size_t)lane]=juce::File{};}
+        capturedDsp[(size_t)lane]={};editAuto[(size_t)lane]={};
+        auto importCurve=[&](const char* key,auto& out,float initial){out.emplace_back(0.0,initial);if(const auto* array=capture.getProperty(key,{}).getArray()){out.clear();for(const auto& p:*array){double t=(double)p.getProperty("timeSeconds",0.0);float v=(float)p.getProperty("value",initial);if(std::isfinite(t)&&std::isfinite(v)&&t>=0)out.emplace_back(t,v);}if(out.empty())out.emplace_back(0.0,initial);std::stable_sort(out.begin(),out.end(),[](const auto& a,const auto& b){return a.first<b.first;});}};
+        auto& dsp=capturedDsp[(size_t)lane];importCurve("lowAutomation",dsp.lowDb,(float)capture.getProperty("lowDb",0.f));importCurve("midAutomation",dsp.midDb,(float)capture.getProperty("midDb",0.f));importCurve("highAutomation",dsp.highDb,(float)capture.getProperty("highDb",0.f));importCurve("filterAutomation",dsp.filter,(.5f-(float)capture.getProperty("filterControl",.5f))*2.f);
+        std::vector<std::pair<double,float>> gains;importCurve("gainAutomation",gains,(float)capture.getProperty("gain",1.f));for(const auto& p:gains)editAuto[(size_t)lane].pointsForTarget(volumeAuto).emplace_back(p.first,stemdeck::gainscale::linearToControlNorm(p.second));
+        editAuto[(size_t)lane].visible=true;
+        midi.capturedAutomation=midiLaneAutomation(lane);midiClips[(size_t)lane].push_back(std::move(midi));
+        if(printedFallback){capturedDsp[(size_t)lane]={};editAuto[(size_t)lane]={};}
+        trackStates[(size_t)lane].type=TrackType::Midi;trackStates[(size_t)lane].inputRoute="Captured MIDI";
+        if(laneDisplayNames[(size_t)lane].isEmpty()||laneDisplayNames[(size_t)lane].startsWith("Track"))laneDisplayNames[(size_t)lane]="Instrument "+juce::String(lane+1);
+        trackStates[(size_t)lane].name=laneDisplayNames[(size_t)lane];highestUsedLane=juce::jmax(highestUsedLane,lane);reservedChannelLanes[(size_t)lane]=true;
+    }
+    const juce::File sendReturn(json.getProperty("sendReturnFile",{}).toString());
+    const double sendDuration=durationFor(sendReturn);
+    if(sendDuration>0)
+    {
+        int lane=0;while(lane<numLanes&&(reservedChannelLanes[(size_t)lane]||!clips[(size_t)lane].empty()||!midiClips[(size_t)lane].empty()))++lane;
+        if(lane<numLanes){clips[(size_t)lane].push_back(LaneClip{sendReturn,sendDuration,0.0,sendDuration,0.0,0.0,0.0,false,"Recorded send return"});deckFiles[(size_t)lane]=sendReturn;laneDisplayNames[(size_t)lane]="SEND RETURN";trackStates[(size_t)lane].name="Send return";trackStates[(size_t)lane].type=TrackType::Audio;highestUsedLane=juce::jmax(highestUsedLane,lane);if(deckThumbs[(size_t)lane])loadThumbnail(*deckThumbs[(size_t)lane],sendReturn);}
+    }
+
     auto sortMasterPoints = [] (auto& points)
     {
         std::sort (points.begin(), points.end(),
@@ -1882,6 +1927,17 @@ juce::ValueTree MainPluginEditor::ArrangementRecorderView::toState() const
         {
             juce::ValueTree mt ("MIDICLIP");
             mt.setProperty ("tlStart", mc.timelineStartSeconds, nullptr);
+            mt.setProperty ("active", mc.active, nullptr);
+            mt.setProperty ("usePrintedAudio", mc.usePrintedAudio, nullptr);
+            mt.setProperty ("printedFile", mc.printedFile.getFullPathName(), nullptr);
+            juce::ValueTree replay("MIDIREPLAY");
+            const auto& replayCurves=mc.capturedAutomation;
+            auto saveReplay=[&](const char* name,const auto& points){for(const auto& p:points){juce::ValueTree point(name);point.setProperty("t",p.first,nullptr);point.setProperty("v",p.second,nullptr);replay.appendChild(point,nullptr);}};
+            saveReplay("GAIN",replayCurves.gainAutomation);saveReplay("LOW",replayCurves.lowAutomation);saveReplay("MID",replayCurves.midAutomation);saveReplay("HIGH",replayCurves.highAutomation);saveReplay("FILTER",replayCurves.filterAutomation);saveReplay("REVERB",replayCurves.reverbAutomation);saveReplay("ECHO",replayCurves.echoAutomation);mt.appendChild(replay,nullptr);
+            mt.setProperty ("samplerFile", mc.samplerFile.getFullPathName(), nullptr);
+            mt.setProperty ("rootNote", mc.rootNote, nullptr);
+            mt.setProperty ("oneShot", mc.oneShot, nullptr);
+            for (const auto& e : mc.expression) mt.appendChild (stemdeck::midi::expressionState(e), nullptr);
             for (const auto& nn : mc.notes)
             {
                 juce::ValueTree nt ("MNOTE");
@@ -1889,6 +1945,8 @@ juce::ValueTree MainPluginEditor::ArrangementRecorderView::toState() const
                 nt.setProperty ("start", nn.startBeats,  nullptr);
                 nt.setProperty ("len",   nn.lengthBeats, nullptr);
                 nt.setProperty ("vel",   nn.velocity,    nullptr);
+                nt.setProperty ("channel", nn.channel, nullptr);
+                nt.setProperty ("releaseVelocity", nn.releaseVelocity, nullptr);
                 mt.appendChild (nt, nullptr);
             }
             lt.appendChild (mt, nullptr);
@@ -2175,12 +2233,23 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
             const auto mt = lt.getChild (kc);
             if (! mt.hasType ("MIDICLIP")) continue;
             MidiClipData mc;
-            mc.active = true;
+            mc.active = (bool)mt.getProperty("active",true);
+            mc.usePrintedAudio=(bool)mt.getProperty("usePrintedAudio",false);
+            mc.printedFile=juce::File(mt.getProperty("printedFile",{}).toString());
+            auto& replay=mc.capturedAutomation;replay.lane=lane;
+            for(const auto point:mt.getChildWithName("MIDIREPLAY"))
+            {double t=(double)point.getProperty("t",0.0);float v=(float)point.getProperty("v",0.f);if(!std::isfinite(t)||!std::isfinite(v)||t<0)continue;
+             auto* dest=point.hasType("GAIN")?&replay.gainAutomation:point.hasType("LOW")?&replay.lowAutomation:point.hasType("MID")?&replay.midAutomation:point.hasType("HIGH")?&replay.highAutomation:point.hasType("FILTER")?&replay.filterAutomation:point.hasType("REVERB")?&replay.reverbAutomation:point.hasType("ECHO")?&replay.echoAutomation:nullptr;if(dest)dest->emplace_back(t,v);}
             mc.timelineStartSeconds = juce::jmax (
                 0.0, finiteOr ((double) mt.getProperty ("tlStart", 0.0), 0.0));
+            mc.samplerFile = juce::File(mt.getProperty("samplerFile", {}).toString());
+            mc.rootNote = juce::jlimit(0,127,(int)mt.getProperty("rootNote",60));
+            mc.oneShot = (bool)mt.getProperty("oneShot",false);
             for (int k = 0; k < mt.getNumChildren(); ++k)
             {
                 const auto nt = mt.getChild (k);
+                if (nt.hasType("EXPRESSION"))
+                {auto e=stemdeck::midi::expressionFromState(nt);if(stemdeck::midi::validExpression(e))mc.expression.push_back(e);continue;}
                 if (! nt.hasType ("MNOTE")) continue;
                 MidiNote nn;
                 nn.pitch = juce::jlimit (
@@ -2192,6 +2261,8 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
                     finiteOr ((double) nt.getProperty ("len", 1.0), 1.0));
                 nn.velocity = juce::jlimit (
                     1, 127, (int) nt.getProperty ("vel", 100));
+                nn.channel = juce::jlimit(1,16,(int)nt.getProperty("channel",1));
+                nn.releaseVelocity = juce::jlimit(0,127,(int)nt.getProperty("releaseVelocity",0));
                 mc.notes.push_back (nn);
             }
             midiClips[(size_t) lane].push_back (std::move (mc));
@@ -2352,13 +2423,40 @@ void MainPluginEditor::ArrangementRecorderView::setMidiClipNotes (int lane, int 
                 return left.pitch == right.pitch
                     && std::abs (left.startBeats - right.startBeats) < 1.0e-9
                     && std::abs (left.lengthBeats - right.lengthBeats) < 1.0e-9
-                    && left.velocity == right.velocity;
+                    && left.velocity == right.velocity && left.channel == right.channel
+                    && left.releaseVelocity == right.releaseVelocity;
             });
     if (unchanged) return;
     auto before = captureFullState();
+    activateMidiClip(lane,idx);
     midiClips[(size_t) lane][(size_t) idx].notes = std::move (notes);
     commitEdit (std::move (before));
     repaint();
+}
+
+void MainPluginEditor::ArrangementRecorderView::setMidiClipData(int lane,int index,MidiClipData data)
+{
+    if(!midiClipData(lane,index))return;auto before=captureFullState();midiClips[(size_t)lane][(size_t)index]=std::move(data);commitEdit(std::move(before));repaint();
+}
+
+bool MainPluginEditor::ArrangementRecorderView::activateMidiClip(int lane,int index)
+{
+    if(!midiClipData(lane,index))return false;auto& clip=midiClips[(size_t)lane][(size_t)index];const bool changed=!clip.active||clip.usePrintedAudio;clip.active=true;
+    if(clip.usePrintedAudio)
+    {for(auto& audio:clips[(size_t)lane])if(clip.printedFile==juce::File{}||audio.file==clip.printedFile)audio.active=false;const auto& a=clip.capturedAutomation;auto& d=capturedDsp[(size_t)lane];d.lowDb=a.lowAutomation;d.midDb=a.midAutomation;d.highDb=a.highAutomation;d.filter=a.filterAutomation;d.reverbMix=a.reverbAutomation;d.echoMix=a.echoAutomation;
+     auto& points=editAuto[(size_t)lane].pointsForTarget(volumeAuto);points.clear();for(const auto& p:a.gainAutomation)points.emplace_back(p.first,stemdeck::gainscale::linearToControlNorm(p.second));clip.usePrintedAudio=false;}
+    return changed;
+}
+
+MidiClipPlayer::LaneAutomation MainPluginEditor::ArrangementRecorderView::midiLaneAutomation(int lane) const
+{
+    MidiClipPlayer::LaneAutomation result;result.lane=lane;
+    if(!juce::isPositiveAndBelow(lane,numLanes))return result;
+    const auto& dsp=capturedDsp[(size_t)lane];result.lowAutomation=dsp.lowDb;result.midAutomation=dsp.midDb;result.highAutomation=dsp.highDb;result.filterAutomation=dsp.filter;result.reverbAutomation=dsp.reverbMix;result.echoAutomation=dsp.echoMix;
+    const auto& curves=editAuto[(size_t)lane].curves;
+    auto convert=[&](int target,auto& destination,auto map){if(curves[(size_t)target].empty())return;destination.clear();for(const auto& p:curves[(size_t)target])destination.emplace_back(p.first,map(p.second));};
+    auto eq=[](float value){return stemdeck::gainscale::normToBipolarDb(value,-24.f,24.f);};auto identity=[](float value){return juce::jlimit(0.f,1.f,value);};
+    convert(volumeAuto,result.gainAutomation,stemdeck::gainscale::controlNormToLinear);convert(lowAuto,result.lowAutomation,eq);convert(midAuto,result.midAutomation,eq);convert(highAuto,result.highAutomation,eq);convert(filterAuto,result.filterAutomation,[](float value){return juce::jmap(value,-1.f,1.f);});convert(reverbAuto,result.reverbAutomation,identity);convert(echoAuto,result.echoAutomation,identity);return result;
 }
 
 MainPluginEditor::ArrangementRecorderView::MidiRef

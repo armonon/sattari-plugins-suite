@@ -6,6 +6,7 @@
 #include "MainPluginEditor.h"
 #include "ArrangementMixdownJob.h"
 #include "ArrangementComping.h"
+#include "MobileMidiGrid.h"
 #include <map>
 #include <optional>
 
@@ -43,6 +44,9 @@ struct MobileArrangementView::Impl : private juce::Timer
     std::vector<Take> takes;
     std::optional<Clip> clipboard;
     Tool tool = Tool::move;
+    int automationKind = Model::volumeAuto;
+    bool preparingPerformance = false, externalTransport = false;
+    unsigned int performanceGeneration=0;
     double viewStart = 0.0, viewSpan = 12.0;
     int firstLane = 0;
     bool exporting = false, referenceOnly = false, adjusting = false, sliderDragging = false;
@@ -55,11 +59,13 @@ struct MobileArrangementView::Impl : private juce::Timer
     juce::Slider level;
     juce::Label info, position;
     juce::Rectangle<int> footer;
+    MobileMidiGrid midiEditor;
+    int midiLane=-1,midiClip=-1;
 
     struct Canvas final : juce::Component
     {
         Impl& ui;
-        struct Hit { int lane = -1, index = -1; juce::Rectangle<float> rect; };
+        struct Hit { int lane = -1, index = -1; juce::Rectangle<float> rect; bool midi=false; };
         std::vector<Hit> hits;
         std::map<int, juce::Point<float>> fingers;
         Model::LaneSnapshot before;
@@ -149,9 +155,20 @@ struct MobileArrangementView::Impl : private juce::Timer
                     if(selected && (ui.tool==Tool::trim || ui.tool==Tool::fade))
                     {g.setColour(colour);g.fillRoundedRectangle(cr.getX()+2,cr.getCentreY()-12,4,24,2);g.fillRoundedRectangle(cr.getRight()-6,cr.getCentreY()-12,4,24,2);}
                 }
+                for(int ci=0;ci<(int)ui.model.midiClips[(size_t)lane].size();++ci)
+                {
+                    const auto& c=ui.model.midiClips[(size_t)lane][(size_t)ci];
+                    double beats=4;for(const auto& n:c.notes)beats=juce::jmax(beats,n.startBeats+n.lengthBeats);
+                    const float left=xAt(c.timelineStartSeconds),right=xAt(c.timelineStartSeconds+beats*60/ui.model.snapBpm);
+                    auto cr=juce::Rectangle<float>(juce::jmax(header+2,left),body.getY(),juce::jmin(width-2,right)-juce::jmax(header+2,left),body.getHeight());if(cr.getWidth()<1)continue;
+                    hits.push_back({lane,ci,cr,true});g.setColour(mobile::lilac.withAlpha(.2f));g.fillRoundedRectangle(cr,8);g.setColour(mobile::lilac);g.drawRoundedRectangle(cr,8,1);
+                    mobile::label(g,(c.active?"MIDI / ":"MIDI / printed take / ")+juce::String((int)c.notes.size())+" notes",cr.reduced(7,2).withHeight(18),10,mobile::lilac,true);
+                    juce::Graphics::ScopedSaveState save(g);g.reduceClipRegion(cr.toNearestInt());
+                    for(const auto& n:c.notes){const auto x=xAt(c.timelineStartSeconds+n.startBeats*60/ui.model.snapBpm);const auto w=juce::jmax(3.0f,xAt(c.timelineStartSeconds+(n.startBeats+n.lengthBeats)*60/ui.model.snapBpm)-x);g.fillRoundedRectangle(x,cr.getY()+24+(127-n.pitch)*.18f,w,3,1);}
+                }
                 if(ui.tool==Tool::automation && lane<Model::numLanes)
                 {
-                    const auto& points=ui.model.editAuto[(size_t)lane].curves[Model::volumeAuto];
+                    const auto& points=ui.model.editAuto[(size_t)lane].curves[ui.automationKind];
                     juce::Graphics::ScopedSaveState save(g);g.reduceClipRegion(body.toNearestInt());
                     juce::Path path;bool started=false;
                     for(const auto& [t,v]:points){const float x=xAt(t),y=body.getBottom()-v*body.getHeight();
@@ -189,19 +206,19 @@ struct MobileArrangementView::Impl : private juce::Timer
             if(ui.tool==Tool::automation && downLane>=0 && downLane<Model::numLanes)
             {
                 ui.model.selectedLane=downLane;
-                auto& points=ui.model.editAuto[(size_t)downLane].curves[Model::volumeAuto];
+                auto& points=ui.model.editAuto[(size_t)downLane].curves[ui.automationKind];
                 for(int i=0;i<(int)points.size();++i)if(std::abs(xAt(points[(size_t)i].first)-down.x)<18){activePoint=i;break;}
                 if(activePoint<0){if(points.size()>=4096){ui.say("This curve has reached 4096 points");return;}points.emplace_back(ui.quantize(atX(down.x)),.5f);activePoint=(int)points.size()-1;}
                 updateAutomation(e.position);return;
             }
             for(auto it=hits.rbegin();it!=hits.rend();++it)if(it->rect.contains(down))
-            {downLane=it->lane;downClip=it->index;ui.owner.selectClip(downLane,downClip);original=ui.model.clips[(size_t)downLane][(size_t)downClip];
+            {if(it->midi){ui.owner.showMidiEditor(it->lane,it->index);return;}downLane=it->lane;downClip=it->index;ui.owner.selectClip(downLane,downClip);original=ui.model.clips[(size_t)downLane][(size_t)downClip];
                 draggingClip=!original.locked;endHandle=down.x>it->rect.getCentreX();return;}
             panning=true;
         }
         void updateAutomation (juce::Point<float> p)
         {
-            auto& points=ui.model.editAuto[(size_t)downLane].curves[Model::volumeAuto];
+            auto& points=ui.model.editAuto[(size_t)downLane].curves[ui.automationKind];
             if(!juce::isPositiveAndBelow(activePoint,(int)points.size()))return;
             const auto r=rowFor(downLane).withTrimmedLeft(header).reduced(3,6);
             points[(size_t)activePoint]={ui.quantize(atX(p.x)),juce::jlimit(0.0f,1.0f,(r.getBottom()-p.y)/r.getHeight())};
@@ -249,7 +266,7 @@ struct MobileArrangementView::Impl : private juce::Timer
                     {auto moved=ui.model.clips[(size_t)downLane][(size_t)downClip];ui.model.clips[(size_t)downLane].erase(ui.model.clips[(size_t)downLane].begin()+downClip);
                         ui.model.clips[(size_t)destination].push_back(moved);ui.model.selectedLane=destination;ui.model.selectedClip=(int)ui.model.clips[(size_t)destination].size()-1;}
                 }
-                if(activePoint>=0){auto& p=ui.model.editAuto[(size_t)downLane].curves[Model::volumeAuto];std::stable_sort(p.begin(),p.end(),[](auto a,auto b){return a.first<b.first;});}
+                if(activePoint>=0){auto& p=ui.model.editAuto[(size_t)downLane].curves[ui.automationKind];std::stable_sort(p.begin(),p.end(),[](auto a,auto b){return a.first<b.first;});}
                 ui.model.commitEdit(std::move(before));ui.edited();
             }
             draggingClip=draggingLoop=panning=changed=false;activePoint=-1;
@@ -257,7 +274,7 @@ struct MobileArrangementView::Impl : private juce::Timer
         void mouseDoubleClick(const juce::MouseEvent& e) override
         {
             const int lane=laneAt(e.position.y);if(ui.tool!=Tool::automation||lane<0||lane>=Model::numLanes)return;
-            auto& points=ui.model.editAuto[(size_t)lane].curves[Model::volumeAuto];
+            auto& points=ui.model.editAuto[(size_t)lane].curves[ui.automationKind];
             auto it=std::find_if(points.begin(),points.end(),[&](auto p){return std::abs(xAt(p.first)-e.position.x)<18;});
             if(it==points.end())return;auto saved=ui.model.captureFullState();points.erase(it);ui.model.commitEdit(std::move(saved));ui.edited();
         }
@@ -288,10 +305,13 @@ struct MobileArrangementView::Impl : private juce::Timer
         formats.registerBasicFormats();model.initialise(formats,thumbnails);model.setVisibleLanes(2);model.setShowDemoBlocks(false);
         model.snapBpm=120;model.snapBeatGrid=.25;owner.setLookAndFeel(&look);
         for(auto* b:{&play,&add,&exportButton,&move,&trim,&fade,&automate,&more,&undo,&redo,&snap,&zoomOut,&zoomIn,&takeButton})owner.addAndMakeVisible(*b);
-        owner.addAndMakeVisible(canvas);owner.addAndMakeVisible(info);owner.addAndMakeVisible(position);owner.addAndMakeVisible(level);owner.addChildComponent(drawer);
+        owner.addAndMakeVisible(canvas);owner.addAndMakeVisible(info);owner.addAndMakeVisible(position);owner.addAndMakeVisible(level);owner.addChildComponent(drawer);owner.addChildComponent(midiEditor);
+        midiEditor.onPlay=[this]{togglePlayback();};
+        midiEditor.onExpressionChange=[this](const auto& points){if(!juce::isPositiveAndBelow(midiLane,Model::numLanes)||!juce::isPositiveAndBelow(midiClip,(int)model.midiClips[(size_t)midiLane].size()))return;auto before=model.captureFullState();if(model.activateMidiClip(midiLane,midiClip))say("Edited MIDI now plays; the original printed take is kept inactive");model.midiClips[(size_t)midiLane][(size_t)midiClip].expression=points;model.commitEdit(std::move(before));edited();};
+        midiEditor.onChange=[this](const auto& notes){if(!juce::isPositiveAndBelow(midiLane,Model::numLanes)||!juce::isPositiveAndBelow(midiClip,(int)model.midiClips[(size_t)midiLane].size()))return;auto before=model.captureFullState();if(model.activateMidiClip(midiLane,midiClip))say("Edited MIDI now plays; the original printed take is kept inactive");auto& clip=model.midiClips[(size_t)midiLane][(size_t)midiClip];clip.notes.clear();for(const auto& n:notes)clip.notes.push_back({n.pitch,n.start,n.length,n.velocity,n.channel,n.releaseVelocity});model.commitEdit(std::move(before));edited();};
         play.setTitle("Play arrangement");play.filled=true;add.setTitle("Add audio from Bounce");exportButton.setTitle("Export mix or aligned tracks");undo.setTitle("Undo edit");redo.setTitle("Redo edit");more.setTitle("Edit clip or track");zoomOut.setTitle("Zoom out timeline");zoomIn.setTitle("Zoom in timeline");takeButton.setTitle("Open take drawer");
         play.onClick=[this]{togglePlayback();};add.onClick=[this]{if(owner.onAddAudio)owner.onAddAudio();};exportButton.onClick=[this]{exportMenu();};
-        move.onClick=[this]{tool=Tool::move;refresh();};trim.onClick=[this]{tool=Tool::trim;refresh();};fade.onClick=[this]{tool=Tool::fade;refresh();};automate.onClick=[this]{tool=Tool::automation;say("Tap or drag the fader curve; double-tap a point to remove it");refresh();};more.onClick=[this]{editMenu();};
+        move.onClick=[this]{tool=Tool::move;refresh();};trim.onClick=[this]{tool=Tool::trim;refresh();};fade.onClick=[this]{tool=Tool::fade;refresh();};automate.onClick=[this]{automationMenu();};more.onClick=[this]{editMenu();};
         undo.onClick=[this]{owner.perform(Action::undo);};redo.onClick=[this]{owner.perform(Action::redo);};snap.onClick=[this]{snapMenu();};
         zoomIn.onClick=[this]{zoomBy(.65,model.cursorSeconds);};zoomOut.onClick=[this]{zoomBy(1.5,model.cursorSeconds);};takeButton.onClick=[this]{owner.showTakes();};
         level.setSliderStyle(juce::Slider::LinearHorizontal);level.setTextBoxStyle(juce::Slider::TextBoxRight,false,68,24);level.setRange(-60,12,.1);level.setTextValueSuffix(" dB");level.setTitle("Selected clip level");level.setViewportIgnoreDragFlag(true);
@@ -305,11 +325,48 @@ struct MobileArrangementView::Impl : private juce::Timer
     ~Impl() override {stopTimer();jobs.removeAllJobs(true,10000);owner.setLookAndFeel(nullptr);}
     Clip* selected() {if(!juce::isPositiveAndBelow(model.selectedLane,Model::numEditableLanes))return nullptr;auto& clips=model.clips[(size_t)model.selectedLane];return juce::isPositiveAndBelow(model.selectedClip,(int)clips.size())?&clips[(size_t)model.selectedClip]:nullptr;}
     std::vector<int> displayLanes() const {std::vector<int> result;for(int i=0;i<model.visibleLanes;++i)result.push_back(i);if(!model.clips[Model::masterLane].empty())result.push_back(Model::masterLane);return result;}
-    double length() const {double end=0;for(const auto& lane:model.clips)for(const auto& c:lane)end=juce::jmax(end,c.timelineEndSeconds());return end;}
+    double length() const {double end=0;for(const auto& lane:model.clips)for(const auto& c:lane)end=juce::jmax(end,c.timelineEndSeconds());
+        for(const auto& lane:model.midiClips)for(const auto& c:lane)if(c.active)for(const auto& n:c.notes)end=juce::jmax(end,c.timelineStartSeconds+(n.startBeats+n.lengthBeats)*60.0/model.snapBpm);return end;}
+    struct MidiSequence {juce::String error;std::vector<MidiClipPlayer::SourceNote> notes;std::vector<MidiClipPlayer::SourceExpression> expression;std::vector<MidiClipPlayer::LaneInstrument> instruments;std::vector<MidiClipPlayer::LaneAutomation> automation;};
+    MidiSequence midiSequence(int onlyLane=-1,bool includeMuted=false,bool auditionReference=true) const
+    {
+        MidiSequence result;
+        if(auditionReference && referenceOnly && onlyLane<0 && !includeMuted)return result;
+        for(int lane=0;lane<Model::numLanes;++lane)
+        {
+            if((onlyLane>=0&&lane!=onlyLane)||(!includeMuted&&!model.laneAudible(lane)))continue;
+            MidiClipPlayer::LaneAutomation automation;automation.lane=lane;const auto& dsp=model.capturedDsp[(size_t)lane];
+            automation.lowAutomation=dsp.lowDb;automation.midAutomation=dsp.midDb;automation.highAutomation=dsp.highDb;automation.filterAutomation=dsp.filter;automation.reverbAutomation=dsp.reverbMix;automation.echoAutomation=dsp.echoMix;
+            const auto& curves=model.editAuto[(size_t)lane].curves;
+            auto convert=[](const auto& source,auto map){std::vector<std::pair<double,float>> points;for(const auto& p:source)points.emplace_back(p.first,map(p.second));return points;};
+            auto eq=[](float x){return stemdeck::gainscale::normToBipolarDb(x,-24,24);};
+            if(!curves[Model::volumeAuto].empty())automation.gainAutomation=convert(curves[Model::volumeAuto],stemdeck::gainscale::controlNormToLinear);
+            if(!curves[Model::lowAuto].empty())automation.lowAutomation=convert(curves[Model::lowAuto],eq);if(!curves[Model::midAuto].empty())automation.midAutomation=convert(curves[Model::midAuto],eq);if(!curves[Model::highAuto].empty())automation.highAutomation=convert(curves[Model::highAuto],eq);
+            if(!curves[Model::filterAuto].empty())automation.filterAutomation=convert(curves[Model::filterAuto],[](float x){return juce::jmap(x,-1.0f,1.0f);});
+            if(!curves[Model::reverbAuto].empty())automation.reverbAutomation=curves[Model::reverbAuto];if(!curves[Model::echoAuto].empty())automation.echoAutomation=curves[Model::echoAuto];
+            if(!model.midiClips[(size_t)lane].empty())result.automation.push_back(std::move(automation));
+            bool instrumentAdded=false,toneSet=false;juce::File laneSample;int laneRoot=60;bool laneOneShot=false;
+            for(const auto& c:model.midiClips[(size_t)lane])if(c.active)
+            {
+                if(!c.notes.empty()){if(toneSet&&(c.samplerFile!=laneSample||c.rootNote!=laneRoot||c.oneShot!=laneOneShot)){result.error="Move MIDI clips with different sampler sounds onto separate tracks";return result;}toneSet=true;laneSample=c.samplerFile;laneRoot=c.rootNote;laneOneShot=c.oneShot;}
+                if(c.samplerFile!=juce::File{}&&!c.samplerFile.existsAsFile()){result.error="A sampler source is unavailable. Reconnect its audio in Bounce";return result;}
+                const double offset=c.timelineStartSeconds*model.snapBpm/60.0;
+                for(const auto& n:c.notes)result.notes.push_back({lane,n.pitch,offset+n.startBeats,n.lengthBeats,n.velocity,n.channel,n.releaseVelocity});
+                for(const auto& e:c.expression)result.expression.push_back({lane,offset+e.timeBeats,e.status,e.data1,e.data2});
+                if(!instrumentAdded&&!c.notes.empty()&&c.samplerFile.existsAsFile()){result.instruments.push_back({lane,c.samplerFile,c.rootNote,c.oneShot});instrumentAdded=true;}
+            }
+        }
+        return result;
+    }
+    static stemdeck::offline::MixdownClip offlineClip(const Spec& s,float gain=1.0f)
+    {
+        stemdeck::offline::MixdownClip c;c.file=s.file;c.timelineStart=s.timelineStartSeconds;c.sourceStart=s.sourceStartSeconds;c.length=s.lengthSeconds;c.fadeIn=s.fadeInSeconds;c.fadeOut=s.fadeOutSeconds;c.gain=s.gain*gain;
+        c.gainAutomation=s.gainAutomation;c.lowAutomation=s.lowAutomation;c.midAutomation=s.midAutomation;c.highAutomation=s.highAutomation;c.filterAutomation=s.filterAutomation;c.reverbAutomation=s.reverbAutomation;c.echoAutomation=s.echoAutomation;return c;
+    }
     double quantize(double t) const {return juce::jmax(0.0,model.snapEnabled?std::round(t/(60/model.snapBpm*model.snapBeatGrid))*(60/model.snapBpm*model.snapBeatGrid):t);}
     void say(juce::String s){status=std::move(s);if(owner.onStatus)owner.onStatus(status);refresh(false);}
     void zoomBy(double factor,double anchor){const double relative=(anchor-viewStart)/viewSpan;viewSpan=juce::jlimit(.5,7200.0,viewSpan*factor);viewStart=juce::jmax(0.0,anchor-relative*viewSpan);canvas.repaint();}
-    void syncLaneGains(){for(int i=0;i<Model::numEditableLanes;++i)processor.setArrangementLaneGain(i,model.laneAudible(i)?model.laneGainLinear(i):0.0f);}
+    void syncLaneGains(){for(int i=0;i<Model::numEditableLanes;++i){const auto gain=model.laneAudible(i)?model.laneGainLinear(i):0.0f;processor.setArrangementLaneGain(i,gain);if(i<MidiClipPlayer::numLanes)processor.setMidiLaneGain(i,gain);}}
     void refresh(bool inspector=true)
     {
         play.icon=processor.isArrangementPlaying()?mobile::Icon::pause:mobile::Icon::play;play.repaint();
@@ -347,19 +404,20 @@ struct MobileArrangementView::Impl : private juce::Timer
         };
         if(!reference)for(int i=0;i<Model::numLanes;++i)appendLane(i);
         bool hasSource=false;for(int lane=0;lane<Model::numLanes;++lane)for(const auto& c:model.clips[(size_t)lane])hasSource=hasSource||(c.active&&c.file.existsAsFile()&&c.lengthSeconds()>.001);
-        if(reference||(!hasSource&&specs.empty()))appendLane(Model::masterLane);
+        if(reference||(!hasSource&&specs.empty()&&midiSequence().notes.empty()))appendLane(Model::masterLane);
         return specs;
     }
     bool usesReference(const std::vector<Spec>& specs) const {return !specs.empty()&&std::all_of(specs.begin(),specs.end(),[](const auto& s){return s.lane==Model::masterLane;});}
     void startPlayback()
     {
-        auto specs=specifications(referenceOnly);if(specs.empty()){processor.stopArrangement();say(length()>0?"No source tracks are audible":"Add audio before playing");return;}
+        auto specs=specifications(referenceOnly);auto midi=midiSequence();if(midi.error.isNotEmpty()){say(midi.error);return;}if(specs.empty()&&midi.notes.empty()){processor.stopArrangement();say(length()>0?"No source tracks are audible":"Add audio before playing");return;}
         processor.stopLibraryPreview();
         for(int deck=0;deck<MainPluginProcessor::numDecks;++deck)
             if(auto* parameter=processor.parameters().getParameter("deck"+juce::String::charToString((juce_wchar)('A'+deck))+"Play"))parameter->setValueNotifyingHost(0);
         MainPluginProcessor::ArrangementMasterAutomationSpec master;
         if(!usesReference(specs)){const auto& m=model.capturedMaster;master.gainDb=m.gainDb;master.fxX=m.fxX;master.fxY=m.fxY;master.smartAmount=m.smartAmount;master.smartMode=m.smartMode;master.smartOn=m.smartOn;master.limiterCeilingDb=m.limiterCeilingDb;}
         else{master.gainDb={{0,0}};master.fxX={{0,.5f}};master.fxY={{0,0}};master.smartAmount={{0,0}};master.smartOn={{0,0}};master.limiterCeilingDb={{0,0}};}
+        processor.setMidiSequence(std::move(midi.notes),std::move(midi.expression),model.snapBpm,std::move(midi.instruments),std::move(midi.automation));
         syncLaneGains();if(usesReference(specs))processor.setArrangementLaneGain(Model::masterLane,1.0f);processor.buildAndStartArrangement(std::move(specs),length(),model.cursorSeconds,std::move(master));processor.setArrangementLoop(model.loopStartSeconds,model.loopEndSeconds,model.loopEnabled);refresh();
     }
     void togglePlayback(){if(processor.isArrangementPlaying())processor.stopArrangement();else startPlayback();refresh();}
@@ -371,14 +429,26 @@ struct MobileArrangementView::Impl : private juce::Timer
         menu.addItem(8,"Mute track",model.selectedLane>=0,model.isLaneMuted(model.selectedLane));menu.addItem(9,"Solo track",model.selectedLane>=0,model.isLaneSoloed(model.selectedLane));
         menu.addItem(10,"Add empty track",model.visibleLanes<Model::numLanes);menu.addItem(11,"Fit arrangement");menu.addItem(12,"Set loop start here");menu.addItem(13,"Set loop end here");menu.addItem(14,"Clear selected fader curve",model.selectedLane>=0&&model.selectedLane<Model::numLanes);
         menu.addItem(15,"Listen to master reference",!model.clips[Model::masterLane].empty(),referenceOnly);
+        menu.addSeparator();menu.addItem(16,"Open MIDI note editor");
+        juce::PopupMenu pads,scenes;for(int i=0;i<8;++i){pads.addItem(100+i,"Pad "+juce::String(i+1));scenes.addItem(200+i,"Scene "+juce::String(i+1));}
+        menu.addSubMenu("Send phrase to pad",pads,!preparingPerformance&&length()>0);
+        menu.addSubMenu("Make scene from section",scenes,!preparingPerformance&&length()>0);
         menu.showMenuAsync(juce::PopupMenu::Options().withStandardItemHeight(44).withTargetComponent(&more),[safe=juce::Component::SafePointer<MobileArrangementView>(&owner)](int id)
         {if(!safe)return;auto& u=*safe->impl;const Action actions[]={Action::split,Action::duplicate,Action::copy,Action::paste,Action::remove,Action::loopSelection,Action::toggleLoop,Action::muteLane,Action::soloLane};
          if(id>=1&&id<=9)safe->perform(actions[id-1]);else if(id==10){u.model.addTrack(Model::TrackType::Audio);u.refresh();}
          else if(id==11){u.viewStart=0;u.viewSpan=juce::jmax(4.0,u.length()*1.08);u.refresh();}
          else if(id==12||id==13){auto before=u.model.captureFullState();if(id==12)u.model.loopStartSeconds=u.quantize(u.model.cursorSeconds);else u.model.loopEndSeconds=u.quantize(u.model.cursorSeconds);u.model.loopEnabled=u.model.loopEndSeconds>u.model.loopStartSeconds;u.model.commitEdit(std::move(before));u.edited();}
-         else if(id==14){auto before=u.model.captureFullState();u.model.editAuto[(size_t)u.model.selectedLane].curves[Model::volumeAuto].clear();u.model.commitEdit(std::move(before));u.edited();}
+         else if(id==14){auto before=u.model.captureFullState();u.model.editAuto[(size_t)u.model.selectedLane].curves[u.automationKind].clear();u.model.commitEdit(std::move(before));u.edited();}
+         else if(id==16)safe->showMidiEditor();else if(id>=100&&id<108)safe->sendSelectionToPad(id-100);else if(id>=200&&id<208)safe->createSceneFromSelection(id-200);
          else if(id==15){u.referenceOnly=!u.referenceOnly;if(u.processor.isArrangementPlaying())u.startPlayback();u.say(u.referenceOnly?"Listening to the recorded master":"Listening to editable tracks");}});
     }
+    void automationMenu()
+    {
+        juce::PopupMenu menu;const char* labels[]={"Volume","Low EQ","Mid EQ","High EQ","Filter","Reverb","Echo"};
+        for(int i=0;i<7;++i)menu.addItem(i+1,labels[i],true,automationKind==i);
+        menu.showMenuAsync(juce::PopupMenu::Options().withStandardItemHeight(44).withTargetComponent(&automate),[safe=juce::Component::SafePointer<MobileArrangementView>(&owner)](int id){if(safe&&id>=1&&id<=7)safe->setAutomation((Automation)(id-1));});
+    }
+    void prepareMaterial(int kind,int slot);
     void snapMenu()
     {
         juce::PopupMenu m;m.addItem(1,"Snap off",true,!model.snapEnabled);m.addItem(2,"1 bar");m.addItem(3,"1 beat");m.addItem(4,"1/2 beat");m.addItem(5,"1/4 beat");
@@ -391,16 +461,84 @@ struct MobileArrangementView::Impl : private juce::Timer
     {auto state=model.toState();if(takeKnown(state)||takes.size()>=32)return;takes.push_back({std::move(name),std::move(state)});}
 };
 
+void MobileArrangementView::Impl::prepareMaterial(int kind,int slot)
+{
+    if(preparingPerformance||exporting){say("Finish the current render before preparing another phrase");return;}
+    if(slot<0||slot>=8)return;
+    auto* chosen=selected();
+    const Model::MidiClipData* chosenMidi=nullptr;
+    if(!chosen&&model.selectedLane==midiLane&&juce::isPositiveAndBelow(midiLane,Model::numLanes)
+       &&juce::isPositiveAndBelow(midiClip,(int)model.midiClips[(size_t)midiLane].size()))chosenMidi=&model.midiClips[(size_t)midiLane][(size_t)midiClip];
+    double midiBeats=4;if(chosenMidi){for(const auto& n:chosenMidi->notes)midiBeats=juce::jmax(midiBeats,n.startBeats+n.lengthBeats);for(const auto& e:chosenMidi->expression)midiBeats=juce::jmax(midiBeats,e.timeBeats);}
+    const int phraseLane=chosen?model.selectedLane:chosenMidi?midiLane:-1;
+    const bool loop=model.loopEnabled&&model.loopEndSeconds>model.loopStartSeconds;
+    const double start=loop?model.loopStartSeconds:chosen?chosen->timelineStartSeconds:chosenMidi?chosenMidi->timelineStartSeconds:0.0;
+    const double end=loop?model.loopEndSeconds:chosen?chosen->timelineEndSeconds():chosenMidi?chosenMidi->timelineStartSeconds+midiBeats*60/model.snapBpm:length();
+    const double duration=end-start;
+    if(!std::isfinite(duration)||duration<=.001||duration>60.0){say("Select a phrase or loop up to 60 seconds");return;}
+    auto specs=specifications(false);auto sequence=midiSequence(-1,false,false);if(sequence.error.isNotEmpty()){say(sequence.error);return;}
+    std::map<int,std::vector<stemdeck::offline::MixdownClip>> groups;
+    for(const auto& s:specs)
+    {
+        const auto wet=[](const auto& points){return !points.empty()&&points.back().second>.0005f;};
+        const double tail=wet(s.reverbAutomation)||wet(s.echoAutomation)?6.0:0.0;
+        if(s.lane==Model::masterLane||s.timelineStartSeconds>=end||s.timelineStartSeconds+s.lengthSeconds+tail<=start)continue;
+        if(kind==0&&phraseLane>=0&&s.lane!=phraseLane)continue;
+        groups[kind==0?0:s.lane].push_back(offlineClip(s,model.laneGainLinear(s.lane)));
+    }
+    for(const auto& n:sequence.notes)
+        if((kind!=0||phraseLane<0||n.lane==phraseLane)&&n.startBeats*60.0/model.snapBpm<end)
+            groups.try_emplace(kind==0?0:n.lane);
+    if(groups.empty()){say("No audible source in this section");return;}
+    if(kind==1&&groups.size()>MainPluginProcessor::numDecks){say("Choose a section with up to eight audible tracks");return;}
+    const double rate=processor.getRecordingSampleRate()>0?processor.getRecordingSampleRate():48000;
+    const long double memory=std::ceil(duration*rate)*2*4*groups.size();
+    if(kind==1&&memory>128*1024*1024){say("This scene exceeds 128 MB. Choose a shorter section");return;}
+    auto folder=library.recordingsDirectory();if(folder.createDirectory().failed()||folder.getBytesFreeOnVolume()<memory+32*1024*1024){say("Free space is needed to prepare this section");return;}
+    struct Pending {int left=0;bool failed=false;std::vector<MainPluginProcessor::SceneClip> clips;std::vector<juce::File> files;};
+    auto pending=std::make_shared<Pending>();pending->left=(int)groups.size();
+    const auto name=(kind==0?"Phrase ":"Scene ")+juce::Time::getCurrentTime().formatted("%Y-%m-%d %H-%M-%S");
+    const auto bpm=model.snapBpm;const auto generation=++performanceGeneration;int channel=0;
+    preparingPerformance=true;say(kind==0?"Preparing playable phrase...":"Preparing scene tracks...");
+    for(auto& [lane,audio]:groups)
+    {
+        auto midi=midiSequence(kind==0?phraseLane:lane,false,false);
+        auto file=folder.getNonexistentChildFile(name+" - "+juce::String(channel+1),".wav",false);
+        MainPluginProcessor::SceneClip scene;scene.channelSlot=channel++;scene.file=file;scene.lengthSeconds=duration;scene.loop=true;
+        scene.clipId=juce::Uuid().toString();pending->clips.push_back(scene);pending->files.push_back(file);
+        stemdeck::offline::MixdownMasterSettings master;master.limiterCeilingDb=0;
+        std::array<float,MidiClipPlayer::numLanes> gains;gains.fill(1);for(int i=0;i<Model::numLanes;++i)gains[(size_t)i]=model.laneGainLinear(i);
+        jobs.addJob(new stemdeck::offline::ArrangementMixdownJob(file,rate,std::move(audio),std::move(midi.notes),bpm,gains,master,
+            [safe=juce::Component::SafePointer<MobileArrangementView>(&owner),pending,kind,slot,bpm,name,generation](bool ok,juce::File,float)
+            {
+                if(!safe)return;auto& u=*safe->impl;pending->failed|=!ok;
+                if(--pending->left!=0)return;if(generation!=u.performanceGeneration){for(const auto& f:pending->files)f.deleteFile();return;}u.preparingPerformance=false;
+                if(pending->failed){for(const auto& f:pending->files)f.deleteFile();u.say("Phrase render failed; your original edits are safe");return;}
+                for(const auto& f:pending->files)u.library.addFile(f,kind==0?"sample":"loop");
+                if(kind==0)u.processor.loadPadFileAsync(slot,pending->files.front());
+                else if(!u.processor.storeMusicalScene(slot,name,pending->clips,bpm)){u.say("Rendered tracks saved to Bounce; scene could not be stored");return;}
+                u.say(kind==0?"Edited phrase saved to Bounce and loading into pad":"Scene rendered; preparing it for quantized launch");
+                if(safe->onPerformanceMaterialReady)safe->onPerformanceMaterialReady(kind,slot);
+            },0.0,true,std::move(midi.expression),start,duration,std::move(midi.instruments),std::move(midi.automation)),true);
+    }
+}
+void MobileArrangementView::sendSelectionToPad(int pad){impl->prepareMaterial(0,pad);}
+void MobileArrangementView::createSceneFromSelection(int scene){impl->prepareMaterial(1,scene);}
+bool MobileArrangementView::isPreparingPerformanceMaterial()const{return impl->preparingPerformance;}
+
 MobileArrangementView::MobileArrangementView(MainPluginProcessor& p,MobileLibraryStore& l):impl(std::make_unique<Impl>(*this,p,l)){}
 MobileArrangementView::~MobileArrangementView()=default;
 void MobileArrangementView::paint(juce::Graphics& g){g.fillAll(mobile::bg);mobile::label(g,impl->status,impl->footer.toFloat(),10,mobile::muted);}
 void MobileArrangementView::resized()
 {
-    auto r=getLocalBounds().reduced(12,4);auto top=r.removeFromTop(44);impl->play.setBounds(top.removeFromLeft(44));top.removeFromLeft(8);impl->exportButton.setBounds(top.removeFromRight(44));top.removeFromRight(6);impl->add.setBounds(top.removeFromRight(44));impl->position.setBounds(top);
+    auto r=getLocalBounds().reduced(12,4);auto top=r.removeFromTop(44);impl->play.setVisible(!impl->externalTransport);if(!impl->externalTransport){impl->play.setBounds(top.removeFromLeft(44));top.removeFromLeft(8);}impl->exportButton.setBounds(top.removeFromRight(44));top.removeFromRight(6);impl->add.setBounds(top.removeFromRight(44));impl->position.setBounds(top);
     r.removeFromTop(8);auto tools=r.removeFromTop(44);const int cell=(tools.getWidth()-4*4)/5;for(auto* b:{&impl->move,&impl->trim,&impl->fade,&impl->automate,&impl->more}){b->setBounds(tools.removeFromLeft(cell));tools.removeFromLeft(4);}
     impl->footer=r.removeFromBottom(18);auto bottom=r.removeFromBottom(44);const int bcell=(bottom.getWidth()-5*3)/6;for(auto* b:{&impl->undo,&impl->redo,&impl->snap,&impl->zoomOut,&impl->zoomIn,&impl->takeButton}){b->setBounds(bottom.removeFromLeft(bcell));bottom.removeFromLeft(3);}
-    r.removeFromBottom(6);impl->level.setBounds(r.removeFromBottom(44));impl->info.setBounds(r.removeFromBottom(23));r.removeFromTop(8);r.removeFromBottom(5);impl->canvas.setBounds(r);impl->drawer.setBounds(getLocalBounds().withTrimmedTop(juce::jmax(0,getHeight()/5)));
+    r.removeFromBottom(6);impl->level.setBounds(r.removeFromBottom(44));impl->info.setBounds(r.removeFromBottom(23));r.removeFromTop(8);r.removeFromBottom(5);impl->canvas.setBounds(r);impl->drawer.setBounds(getLocalBounds().withTrimmedTop(juce::jmax(0,getHeight()/5)));impl->midiEditor.setBounds(getLocalBounds());
 }
+void MobileArrangementView::togglePlayback(){impl->togglePlayback();}
+bool MobileArrangementView::isPlaying() const{return impl->processor.isArrangementPlaying();}
+void MobileArrangementView::setExternalTransport(bool enabled){impl->externalTransport=enabled;impl->midiEditor.setExternalTransport(enabled);resized();}
 bool MobileArrangementView::hasContent() const {return impl->length()>0;}
 void MobileArrangementView::openFile(const juce::File& file,bool voiceTake)
 {
@@ -418,7 +556,7 @@ bool MobileArrangementView::openCapturedSession(const juce::File& file)
     auto& u=*impl;if(!file.existsAsFile()||file.getSize()>8*1024*1024){u.say("Capture document is unavailable or too large");return false;}
     const auto before=u.model.toState();const bool preserve=u.length()>0&&!u.takeKnown(before);
     if(u.takes.size()+(preserve?2:1)>32){u.say("Save project and remove a saved take to make room.");return false;}
-    auto undoBefore=u.model.captureFullState();auto history=std::move(u.model.undoStack);auto redo=std::move(u.model.redoStack);u.processor.stopArrangement();
+    auto undoBefore=u.model.captureFullState();auto history=std::move(u.model.undoStack);auto redo=std::move(u.model.redoStack);u.processor.stopArrangement();u.midiEditor.setVisible(false);u.midiLane=u.midiClip=-1;
     if(!u.model.setArrangementFromCapture(file,"Editable performance capture")){u.model.fromState(before);u.model.undoStack=std::move(history);u.model.redoStack=std::move(redo);u.say("Could not open this capture");return false;}
     if(preserve)u.takes.push_back({"Edit before take "+juce::String((int)u.takes.size()+1),before});
     u.model.undoStack=std::move(history);u.model.commitEdit(std::move(undoBefore));
@@ -441,16 +579,46 @@ bool MobileArrangementView::setSelectedRegion(int lane,double start,double sourc
     if(lane==u.model.selectedLane)*c=copy;else{auto& old=u.model.clips[(size_t)u.model.selectedLane];old.erase(old.begin()+u.model.selectedClip);u.model.clips[(size_t)lane].push_back(copy);u.model.selectedLane=lane;u.model.selectedClip=(int)u.model.clips[(size_t)lane].size()-1;u.model.ensureVisibleLanes(lane+1);}
     u.model.commitEdit(std::move(before));u.edited();return true;
 }
-bool MobileArrangementView::setFaderPoint(int lane,double seconds,float normalized)
+void MobileArrangementView::setAutomation(Automation kind)
+{auto& u=*impl;u.automationKind=juce::jlimit(0,6,(int)kind);u.tool=Impl::Tool::automation;const char* labels[]={"Fader","Low","Mid","High","Filter","Reverb","Echo"};u.automate.setButtonText(labels[u.automationKind]);u.say("Drag automation; double-tap a point to remove it");u.refresh();}
+bool MobileArrangementView::setFaderPoint(int lane,double seconds,float normalized){return setAutomationPoint(lane,Automation::volume,seconds,normalized);}
+bool MobileArrangementView::setAutomationPoint(int lane,Automation kind,double seconds,float normalized)
 {
     auto& u=*impl;if(!juce::isPositiveAndBelow(lane,Impl::Model::numLanes)||!std::isfinite(seconds)||!std::isfinite(normalized)||seconds<0)return false;
-    auto& points=u.model.editAuto[(size_t)lane].curves[Impl::Model::volumeAuto];if(points.size()>=4096){u.say("This fader curve has reached 4096 points");return false;}
+    auto& points=u.model.editAuto[(size_t)lane].curves[juce::jlimit(0,6,(int)kind)];if(points.size()>=4096){u.say("This fader curve has reached 4096 points");return false;}
     auto before=u.model.captureFullState();auto it=std::find_if(points.begin(),points.end(),[seconds](auto p){return std::abs(p.first-seconds)<.00001;});if(it==points.end())points.emplace_back(seconds,juce::jlimit(0.0f,1.0f,normalized));else it->second=juce::jlimit(0.0f,1.0f,normalized);
     std::stable_sort(points.begin(),points.end(),[](auto a,auto b){return a.first<b.first;});u.model.commitEdit(std::move(before));u.edited();return true;
+}
+bool MobileArrangementView::addMidiNote(int lane,int pitch,double start,double length,int velocity,int channel)
+{
+    auto& u=*impl;if(!juce::isPositiveAndBelow(lane,Impl::Model::numLanes)||pitch<0||pitch>127||!std::isfinite(start)||!std::isfinite(length)||start<0||length<=0||length>1024||channel<1||channel>16||velocity<1||velocity>127)return false;
+    auto& clips=u.model.midiClips[(size_t)lane];if(!clips.empty()&&clips.front().notes.size()>=8192)return false;
+    auto before=u.model.captureFullState();if(clips.empty()){Impl::Model::MidiClipData c;c.active=true;c.timelineStartSeconds=0;clips.push_back(c);}
+    u.model.activateMidiClip(lane,0);clips.front().notes.push_back({pitch,start,length,velocity,channel,0});u.model.mode=Impl::Model::Mode::Finished;u.referenceOnly=false;u.model.ensureVisibleLanes(lane+1);u.model.selectedLane=lane;u.model.selectedClip=-1;u.model.commitEdit(std::move(before));u.edited();return true;
+}
+bool MobileArrangementView::setMidiNote(int lane,int clip,int note,int pitch,double start,double length,int velocity,int channel)
+{
+    auto& u=*impl;if(!juce::isPositiveAndBelow(lane,Impl::Model::numLanes)||!juce::isPositiveAndBelow(clip,(int)u.model.midiClips[(size_t)lane].size())||pitch<0||pitch>127||!std::isfinite(start)||!std::isfinite(length)||start<0||length<=0||length>1024||channel<1||channel>16||velocity<1||velocity>127)return false;
+    auto& notes=u.model.midiClips[(size_t)lane][(size_t)clip].notes;if(!juce::isPositiveAndBelow(note,(int)notes.size()))return false;auto before=u.model.captureFullState();u.model.activateMidiClip(lane,clip);auto& n=notes[(size_t)note];n.pitch=pitch;n.startBeats=start;n.lengthBeats=length;n.velocity=velocity;n.channel=channel;u.model.commitEdit(std::move(before));u.edited();return true;
+}
+bool MobileArrangementView::removeMidiNote(int lane,int clip,int note)
+{
+    auto& u=*impl;if(!juce::isPositiveAndBelow(lane,Impl::Model::numLanes)||!juce::isPositiveAndBelow(clip,(int)u.model.midiClips[(size_t)lane].size()))return false;
+    auto& notes=u.model.midiClips[(size_t)lane][(size_t)clip].notes;if(!juce::isPositiveAndBelow(note,(int)notes.size()))return false;auto before=u.model.captureFullState();u.model.activateMidiClip(lane,clip);notes.erase(notes.begin()+note);u.model.commitEdit(std::move(before));u.edited();return true;
+}
+void MobileArrangementView::showMidiEditor(int lane,int clip)
+{
+    auto& u=*impl;if(lane<0)lane=juce::jlimit(0,Impl::Model::numLanes-1,u.model.selectedLane);if(lane>=Impl::Model::numLanes)return;
+    auto& clips=u.model.midiClips[(size_t)lane];
+    if(clips.empty()){auto before=u.model.captureFullState();Impl::Model::MidiClipData c;c.active=true;c.timelineStartSeconds=u.model.cursorSeconds;clips.push_back(c);u.model.mode=Impl::Model::Mode::Finished;u.referenceOnly=false;u.model.ensureVisibleLanes(lane+1);u.model.commitEdit(std::move(before));}
+    clip=juce::jlimit(0,(int)clips.size()-1,clip<0?0:clip);u.midiLane=lane;u.midiClip=clip;u.model.selectedLane=lane;u.model.selectedClip=-1;
+    std::vector<MobileMidiGrid::Note> notes;for(const auto& n:clips[(size_t)clip].notes)notes.push_back({n.pitch,n.startBeats,n.lengthBeats,n.velocity,n.channel,n.releaseVelocity});
+    u.midiEditor.expression=clips[(size_t)clip].expression;u.midiEditor.setNotes(std::move(notes));u.midiEditor.setVisible(true);u.midiEditor.toFront(true);
 }
 bool MobileArrangementView::perform(Action action)
 {
     auto& u=*impl;auto& m=u.model;const bool clip=u.selected()!=nullptr;
+    if(action==Action::undo||action==Action::redo){u.midiEditor.setVisible(false);u.midiLane=u.midiClip=-1;}
     if(action==Action::undo){if(!m.canUndo())return false;m.undo();}
     else if(action==Action::redo){if(!m.canRedo())return false;m.redo();}
     else if(action==Action::copy){if(!clip)return false;u.clipboard=*u.selected();u.say("Clip copied");return true;}
@@ -551,7 +719,7 @@ juce::Result MobileArrangementView::restoreState(const juce::var& state)
     std::vector<Impl::Take> takes;
     if(const auto* list=state.getProperty("takes",{}).getArray())
     {if(list->size()>32)return juce::Result::fail("This project has more than 32 takes");for(const auto& take:*list){auto t=parse(take);if(!validate(t))return juce::Result::fail("A saved take is invalid");takes.push_back({take.getProperty("name","Take").toString(),std::move(t)});}}
-    auto& u=*impl;u.processor.stopArrangement();u.model.fromState(tree);u.model.undoStack.clear();u.model.redoStack.clear();u.takes=std::move(takes);
+    auto& u=*impl;u.midiEditor.setVisible(false);u.midiLane=u.midiClip=-1;++u.performanceGeneration;u.preparingPerformance=false;u.processor.stopArrangement();u.model.fromState(tree);u.model.undoStack.clear();u.model.redoStack.clear();u.takes=std::move(takes);
     const auto number=[](const juce::var& v,double fallback){const double n=v;return std::isfinite(n)?n:fallback;};
     u.viewStart=juce::jmax(0.0,number(state.getProperty("viewStart",0.0),0));u.viewSpan=juce::jlimit(.5,7200.0,number(state.getProperty("viewSpan",12.0),12));u.firstLane=juce::jlimit(0,Impl::Model::numLanes-1,(int)state.getProperty("firstLane",0));
     u.model.selectedLane=-1;u.model.selectedClip=-1;selectClip((int)state.getProperty("selectedLane",0),(int)state.getProperty("selectedClip",0));u.referenceOnly=(bool)state.getProperty("referenceOnly",false);
@@ -563,7 +731,7 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
     aligned=aligned||ableton;
     auto& u=*impl;if(u.exporting){u.say("An export is already running");return;}
     // A listening reference selection must never collapse a multitrack export.
-    auto specs=u.specifications(aligned?false:u.referenceOnly,aligned);if(specs.empty()){u.say("No available audio to export");return;}
+    auto specs=u.specifications(aligned?false:u.referenceOnly,aligned);auto allMidi=u.midiSequence(-1,aligned);if(allMidi.error.isNotEmpty()){u.say(allMidi.error);return;}if(specs.empty()&&allMidi.notes.empty()){u.say("No available audio to export");return;}
     if(specs.size()>128){u.say("Export supports up to 128 audio regions; bounce a section first");return;}
     using namespace stemdeck::offline;
     std::map<int,std::vector<MixdownClip>> groups;
@@ -573,6 +741,7 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
         c.gainAutomation=s.gainAutomation;c.lowAutomation=s.lowAutomation;c.midAutomation=s.midAutomation;c.highAutomation=s.highAutomation;c.filterAutomation=s.filterAutomation;c.reverbAutomation=s.reverbAutomation;c.echoAutomation=s.echoAutomation;
         groups[aligned?s.lane:0].push_back(std::move(c));
     }
+    for(const auto& n:allMidi.notes)groups.try_emplace(aligned?n.lane:0);
     if(aligned&&!u.usesReference(specs))
     {
         // Keep the printed master as a separately named reference, never a second
@@ -593,6 +762,14 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
     }
     else{master.gainDb=0;master.fxX=.5f;master.fxY=0;master.smartOn=false;master.smartAmount=0;master.limiterCeilingDb=0;}
     double commonLength=u.length();
+    if(!allMidi.notes.empty())
+    {
+        double midiEnd=0;for(const auto& n:allMidi.notes)midiEnd=juce::jmax(midiEnd,(n.startBeats+n.lengthBeats)*60/u.model.snapBpm);
+        for(const auto& e:allMidi.expression)midiEnd=juce::jmax(midiEnd,e.timeBeats*60/u.model.snapBpm);
+        const auto wet=[](const auto& points){return std::any_of(points.begin(),points.end(),[](const auto& p){return p.second>.0005f;});};
+        bool tail=false;for(const auto& lane:allMidi.automation)tail|=wet(lane.reverbAutomation)||wet(lane.echoAutomation);
+        commonLength=juce::jmax(commonLength,midiEnd+.5+(tail?6.0:0.0));
+    }
     if(aligned)for(const auto& entry:groups)for(const auto& c:entry.second)
         if((!c.reverbAutomation.empty()&&c.reverbAutomation.back().second>.0005f)||(!c.echoAutomation.empty()&&c.echoAutomation.back().second>.0005f))commonLength=juce::jmax(commonLength,c.timelineStart+c.length+6.0);
     const double rate=u.processor.getRecordingSampleRate()>0?u.processor.getRecordingSampleRate():48000.0;
@@ -614,14 +791,15 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
     if(folder.getBytesFreeOnVolume()<needed){u.say("Free "+juce::File::descriptionOfSizeInBytes(needed)+" for the rendered audio and export archive");return;}
     if(aligned&&target.createDirectory().failed()){u.say("Could not create the export folder");return;}
     struct Pending{int left=0;bool failed=false;std::vector<mobile::AbletonLane> lanes;};auto pending=std::make_shared<Pending>();pending->left=(int)groups.size();
-    std::array<float,MidiClipPlayer::numLanes> gains;gains.fill(1.0f);
+    std::array<float,MidiClipPlayer::numLanes> gains;gains.fill(1.0f);for(int i=0;i<Impl::Model::numLanes;++i)gains[(size_t)i]=u.model.laneGainLinear(i);
     u.exporting=true;u.say(aligned?"Rendering aligned tracks...":"Rendering the edited mix...");u.refresh();
     for(auto& entry:groups)
     {
         const auto name=entry.first==Impl::Model::masterLane?juce::String("Master Reference"):"Track "+juce::String(entry.first+1)+" "+u.model.getTrackState(entry.first).name;
         const auto out=aligned?target.getChildFile(juce::File::createLegalFileName(name)+".wav"):target;
         pending->lanes.push_back({name,out,laneColour(entry.first),entry.first==Impl::Model::masterLane||!u.model.laneAudible(entry.first)});
-        u.jobs.addJob(new ArrangementMixdownJob(out,u.processor.getRecordingSampleRate(),std::move(entry.second),{},u.model.snapBpm,gains,master,
+        auto midi=entry.first==Impl::Model::masterLane?Impl::MidiSequence{}:u.midiSequence(aligned?entry.first:-1,aligned);
+        u.jobs.addJob(new ArrangementMixdownJob(out,rate,std::move(entry.second),std::move(midi.notes),u.model.snapBpm,gains,master,
             [safe=juce::Component::SafePointer<MobileArrangementView>(this),pending,target,aligned,ableton](bool ok,juce::File file,float)
             {if(!safe)return;auto& ui=*safe->impl;if(!ok){pending->failed=true;file.deleteFile();}else if(!aligned)ui.library.addFile(file,"set");
              if(--pending->left==0)
@@ -646,6 +824,6 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
                  }
                  else{ui.exporting=false;ui.say(pending->failed?"Export failed. Original recordings are safe.":aligned?"Aligned tracks exported with original levels":"Edited mix exported to Bounce");ui.refresh();if(!pending->failed&&safe->onExport)safe->onExport(target);}
              }},
-            aligned?commonLength:0.0,aligned),true);
+            aligned?commonLength:0.0,aligned,std::move(midi.expression),0.0,0.0,std::move(midi.instruments),std::move(midi.automation)),true);
     }
 }

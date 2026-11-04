@@ -1,5 +1,6 @@
 #include "MainPluginProcessor.h"
 #include "MobileAudioSession.h"
+#include "MobileAudioBusAdapter.h"
 
 class StemDeckMobileApplication final : public juce::JUCEApplication
 {
@@ -10,21 +11,25 @@ public:
     void initialise (const juce::String&) override
     {
         processor = std::make_unique<MainPluginProcessor>();
-        player.setProcessor (processor.get());
+        deviceAdapter=std::make_unique<MobileAudioBusAdapter>(*processor);
+        player.setProcessor (deviceAdapter.get());
         // Browsing and playback do not request microphone access.
         deviceManager.initialise (0, 2, nullptr, true);
         MobileAudioSession::attach (&deviceManager);
         MobileAudioSession::preferInteractiveBuffer();
         deviceManager.addAudioCallback (&player);
+        deviceManager.addMidiInputDeviceCallback({},&player);
         window = std::make_unique<Window> (*processor);
     }
     void shutdown() override
     {
         window.reset();
+        deviceManager.removeMidiInputDeviceCallback({},&player);
         deviceManager.removeAudioCallback (&player);
         player.setProcessor (nullptr);
         MobileAudioSession::attach (nullptr);
         if (processor && processor->isMasterRecording()) processor->stopMasterRecording();
+        deviceAdapter.reset();
         processor.reset();
         deviceManager.closeAudioDevice();
     }
@@ -50,7 +55,7 @@ private:
             setFullScreen (true);
            #else
             setResizable (true, false);
-            setResizeLimits (320, 568, 1024, 1366);
+            setResizeLimits (320, 568, 2560, 1600);
             centreWithSize (390, 844);
            #endif
             setVisible (true);
@@ -60,6 +65,7 @@ private:
     juce::AudioDeviceManager deviceManager;
     juce::AudioProcessorPlayer player;
     std::unique_ptr<MainPluginProcessor> processor;
+    std::unique_ptr<MobileAudioBusAdapter> deviceAdapter;
     std::unique_ptr<Window> window;
 };
 START_JUCE_APPLICATION (StemDeckMobileApplication)

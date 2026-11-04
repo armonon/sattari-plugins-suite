@@ -571,8 +571,9 @@ void MainPluginEditor::exportArrangementMixdown()
         }
     }
 
+    bool hasEditableMidi=false;for(int lane=0;lane<ArrangementRecorderView::numEditableLanes;++lane)hasEditableMidi|=arrangementView.laneAudible(lane)&&arrangementView.numMidiClips(lane)>0;
     bool usingPrintedMaster = false;
-    if (clips.empty()
+    if (!hasEditableMidi && clips.empty()
         && arrangementView.laneAudible (
             ArrangementRecorderView::masterLane))
     {
@@ -610,6 +611,9 @@ void MainPluginEditor::exportArrangementMixdown()
             .getRawParameterValue ("masterBpm")->load());
     const double secsPerBeat = 60.0 / midiBpm;
     std::vector<MidiClipPlayer::SourceNote> midiNotes;
+    std::vector<MidiClipPlayer::SourceExpression> midiExpression;
+    std::vector<MidiClipPlayer::LaneInstrument> midiInstruments;
+    std::vector<MidiClipPlayer::LaneAutomation> midiAutomation;
     std::array<float, MidiClipPlayer::numLanes> midiGains {};
     midiGains.fill (1.0f);
     for (int lane = 0;
@@ -622,18 +626,22 @@ void MainPluginEditor::exportArrangementMixdown()
         }
         midiGains[(size_t) lane] =
             arrangementView.laneGainLinear (lane);
+        midiAutomation.push_back(arrangementView.midiLaneAutomation(lane));
         for (int clip = 0;
              clip < arrangementView.numMidiClips (lane); ++clip)
         {
             const double startBeats =
                 arrangementView.midiClipStart (lane, clip)
                 / secsPerBeat;
+            if(const auto* data=arrangementView.midiClipData(lane,clip);data&&!data->active)continue;
+            if(const auto* data=arrangementView.midiClipData(lane,clip))
+            {for(const auto& e:data->expression)midiExpression.push_back({lane,startBeats+e.timeBeats,e.status,e.data1,e.data2});if(data->samplerFile!=juce::File{})midiInstruments.push_back({lane,data->samplerFile,data->rootNote,data->oneShot});}
             for (const auto& note :
                  arrangementView.midiClipNotes (lane, clip))
                 midiNotes.push_back ({
                     lane, note.pitch,
                     startBeats + note.startBeats,
-                    note.lengthBeats, note.velocity
+                    note.lengthBeats, note.velocity, note.channel, note.releaseVelocity
                 });
         }
     }
@@ -698,7 +706,7 @@ void MainPluginEditor::exportArrangementMixdown()
             | juce::FileBrowserComponent::warnAboutOverwriting,
         [safe = juce::Component::SafePointer<MainPluginEditor> (this),
          chooser, exportedClips = std::move (clips),
-         exportedMidiNotes = std::move (midiNotes), midiBpm, midiGains, mixdownMaster]
+         exportedMidiNotes = std::move (midiNotes), midiBpm, midiGains, mixdownMaster, midiExpression=std::move(midiExpression), midiInstruments=std::move(midiInstruments), midiAutomation=std::move(midiAutomation)]
         (const juce::FileChooser& fc) mutable
         {
             if (safe == nullptr) return;
@@ -734,7 +742,7 @@ void MainPluginEditor::exportArrangementMixdown()
                                 : "Final mix export failed",
                             juce::dontSendNotification);
                         if (ok) file.revealToUser();
-                    }),
+                    },0,false,std::move(midiExpression),0,0,std::move(midiInstruments),std::move(midiAutomation)),
                 true);
         });
 }

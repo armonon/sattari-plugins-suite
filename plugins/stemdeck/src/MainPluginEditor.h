@@ -13,6 +13,7 @@
 #include "ToolbarIcons.h"
 #include "MusicLibraryView.h"
 #include "PianoRollView.h"
+#include "MidiPerformance.h"
 #include "DrumExtractor.h"
 #include "MelodyExtractor.h"
 #include "NeuralTranscriber.h"
@@ -270,8 +271,12 @@ private:
         using LaneClips = std::array<std::vector<LaneClip>, numEditableLanes>;
 
         // A per-lane MIDI clip: notes positioned (in beats) from its timeline start.
-        struct MidiNote { int pitch = 60; double startBeats = 0.0; double lengthBeats = 1.0; int velocity = 100; };
-        struct MidiClipData { bool active = false; double timelineStartSeconds = 0.0; std::vector<MidiNote> notes; };
+        struct MidiNote { int pitch = 60; double startBeats = 0.0; double lengthBeats = 1.0; int velocity = 100; int channel = 1, releaseVelocity = 0; };
+        struct MidiClipData { bool active = false; double timelineStartSeconds = 0.0; std::vector<MidiNote> notes; std::vector<stemdeck::midi::Expression> expression; juce::File samplerFile; int rootNote = 60; bool oneShot = false; bool usePrintedAudio = false; MidiClipPlayer::LaneAutomation capturedAutomation; juce::File printedFile; };
+        const MidiClipData* midiClipData(int lane,int index) const noexcept {return juce::isPositiveAndBelow(lane,numEditableLanes)&&juce::isPositiveAndBelow(index,(int)midiClips[(size_t)lane].size())?&midiClips[(size_t)lane][(size_t)index]:nullptr;}
+        MidiClipPlayer::LaneAutomation midiLaneAutomation(int lane) const;
+        void setMidiClipData(int lane,int index,MidiClipData data);
+        bool activateMidiClip(int lane,int index); // Caller owns the undo snapshot.
 
         ArrangementRecorderView();
         ~ArrangementRecorderView() override;

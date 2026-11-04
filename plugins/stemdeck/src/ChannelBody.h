@@ -6,7 +6,8 @@
 //
 //   TrackDeck   → stem playback (DeckPlayer + RTSS + deckFX)
 //   Input       → live audio-interface input (Step 3)
-//   MidiInstrument / Sampler / PluginHost → later steps
+//   MidiInstrument -> fixed polyphonic expressive synth
+//   Sampler        -> resident pitched sample voices
 //
 // The body renders its audio into a scratch buffer the Channel provides. The
 // Channel then applies the shared frame (FX chain, gain, crossfader bus) and sums

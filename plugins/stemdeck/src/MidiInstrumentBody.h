@@ -17,7 +17,7 @@
 #include <JuceHeader.h>
 #include <atomic>
 #include "ChannelBody.h"
-#include "MidiClipPlayer.h"
+#include "MidiVoiceEngine.h"
 #include "EQProcessor.h"
 #include "GainScale.h"
 #include "FilterProcessor.h"
@@ -30,7 +30,7 @@ public:
     ChannelType type() const noexcept override { return ChannelType::midiInstrument; }
 
     // Message thread; read on the audio thread → atomic.
-    void  setGain (float linear) noexcept { gain.store (juce::jlimit (0.0f, stemdeck::gainscale::kMaxLinear, linear), std::memory_order_relaxed); }
+    void  setGain (float linear) noexcept { gain.store (std::isfinite(linear)?juce::jlimit (0.0f, stemdeck::gainscale::kMaxLinear, linear):0.f, std::memory_order_relaxed); }
     float getGain() const noexcept        { return gain.load (std::memory_order_relaxed); }
     // Only respond to one MIDI channel (1-16); 0 = omni.
     void  setMidiChannel (int ch) noexcept { midiChannel.store (juce::jlimit (0, 16, ch), std::memory_order_relaxed); }
@@ -54,52 +54,32 @@ public:
     void prepare (double sampleRate, int blockSize, int) override
     {
         const double sr = sampleRate > 0.0 ? sampleRate : 44100.0;
-        synth.prepare (sr, juce::jmax (1, blockSize));
-        // A dense MIDI block can outgrow 256 bytes and force addEvent() below to
-        // reallocate on the audio thread, silently invalidating this class's own
-        // "RT-safe" comment on processInto().
-        filtered.ensureSize (4096);
+        synth.prepare (sr);
         eq.prepare (sr, 2);
         filter.prepare (sr);
         eq.reset();
         filter.reset();
     }
 
-    void release() override { synth.liveAllNotesOff(); active.store (false, std::memory_order_relaxed); }
+    void release() override { synth.allNotesOff(); active.store (false, std::memory_order_relaxed); }
 
-    // AUDIO THREAD — RT-safe. MidiBuffer::ensureSize was done in prepare(), and
-    // addEvent below reuses that capacity for the small number of events per block.
+    // AUDIO THREAD: incoming raw events are filtered directly, with a fixed budget.
     void processInto (juce::AudioBuffer<float>& scratch, const BlockContext& ctx) noexcept override
     {
-        if (ctx.midi == nullptr || ctx.numSamples <= 0)
+        if (ctx.numSamples <= 0)
             return;
 
         const int wantChannel = midiChannel.load (std::memory_order_relaxed);
 
-        const juce::MidiBuffer* source = ctx.midi;
-        if (wantChannel > 0)
-        {
-            // Channel filter: keep only events for this instrument's MIDI channel.
-            filtered.clear();
-            for (const auto meta : *ctx.midi)
-            {
-                const auto m = meta.getMessage();
-                if (m.getChannel() == wantChannel)
-                    filtered.addEvent (m, meta.samplePosition);
-                    // RT-safe: a relaxed one-way latch, never cleared on the audio thread.
-                    if (m.isNoteOn()) everPlayed.store (true, std::memory_order_relaxed);
-            }
-            source = &filtered;
-        }
-
-        bool sawNoteOn = false;
-        for (const auto meta : *source)
-            if (meta.getMessage().isNoteOn()) { sawNoteOn = true; break; }
-        if (sawNoteOn) active.store (true, std::memory_order_relaxed);
+        if(wantChannel!=lastChannel){synth.allNotesOff();lastChannel=wantChannel;}
+        const auto& source=ctx.midi?*ctx.midi:emptyMidi;
+        int inspected=0;
+        for(const auto meta:source)
+        {if(++inspected>4096)break;if(meta.numBytes==3&&(meta.data[0]&0xf0)==0x90&&meta.data[2]>0&&(wantChannel==0||(meta.data[0]&15)+1==wantChannel)){everPlayed.store(true);break;}}
 
         // Mute/solo are frame-level (Channel), so the body always renders — that
         // keeps meters live and makes un-muting click-free.
-        synth.processLive (scratch, *source, ctx.numSamples, gain.load (std::memory_order_relaxed));
+        synth.processMidi (scratch, source, ctx.numSamples, gain.load (std::memory_order_relaxed), wantChannel);
 
         // EQ + filter, same processors as a deck.
         const float lo = lowDb.load (std::memory_order_relaxed);
@@ -124,13 +104,13 @@ public:
         }
 
         // Activity clears once the buffer goes quiet (voices released).
-        if (scratch.getMagnitude (0, ctx.numSamples) < 1.0e-5f)
-            active.store (false, std::memory_order_relaxed);
+        active.store(synth.isActive(),std::memory_order_relaxed);
     }
 
 private:
-    MidiClipPlayer     synth;      // reuses the in-tree 16-voice live synth
-    juce::MidiBuffer   filtered;   // pre-sized in prepare(); channel-filtered events
+    MidiVoiceEngine    synth;      // fixed 24-voice engine, no arrangement buffers
+    juce::MidiBuffer emptyMidi; // Never mutated or allocated in the audio callback.
+    int lastChannel=0;
     std::atomic<float> gain        { 1.0f };
     std::atomic<int>   midiChannel { 0 };   // 0 = omni
     std::atomic<bool>  active      { false };

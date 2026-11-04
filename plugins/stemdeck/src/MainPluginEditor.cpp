@@ -1350,7 +1350,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     {
         std::vector<ArrangementRecorderView::MidiNote> notes;
         for (const auto& n : pianoRoll.getNotes())
-            notes.push_back ({ n.pitch, n.startBeats, n.lengthBeats, n.velocity });
+            notes.push_back ({ n.pitch, n.startBeats, n.lengthBeats, n.velocity, n.channel, n.releaseVelocity });
         arrangementView.setMidiClipNotes (pianoRollLane, pianoRollClip, std::move (notes));
     };
     pianoRoll.setBars (8);
@@ -2892,9 +2892,9 @@ void MainPluginEditor::toggleRecording()
                 notes.reserve (captured.size());
                 for (const auto& c : captured)
                 {
-                    notes.push_back ({ c.pitch, c.startBeats, c.lengthBeats, c.velocity });
+                    notes.push_back ({ c.pitch, c.startBeats, c.lengthBeats, c.velocity, c.channel, c.releaseVelocity });
                     capturedMidi.push_back ({ c.pitch, c.startBeats,
-                                              c.lengthBeats, c.velocity });
+                                              c.lengthBeats, c.velocity, c.channel, c.releaseVelocity });
                 }
 
                 pianoRoll.setBpm (bpm > 1.0 ? bpm : 120.0);
@@ -2914,6 +2914,8 @@ void MainPluginEditor::toggleRecording()
         if (pendingOverdubBase.isValid())
         {
             const auto capturedLanes = arrangementView.getClips();
+            std::array<std::vector<ArrangementRecorderView::MidiClipData>,ArrangementRecorderView::numEditableLanes> capturedMidiClips;
+            for(int lane=0;lane<ArrangementRecorderView::numEditableLanes;++lane)for(int index=0;index<arrangementView.numMidiClips(lane);++index)if(const auto* data=arrangementView.midiClipData(lane,index))capturedMidiClips[(size_t)lane].push_back(*data);
             arrangementView.fromState (pendingOverdubBase);
             int addedLayers = 0;
             for (int lane = 0; lane < arrangementView.getVisibleLanes(); ++lane)
@@ -2923,11 +2925,10 @@ void MainPluginEditor::toggleRecording()
                 if (track.type == ArrangementRecorderView::TrackType::Midi
                     && ! capturedMidi.empty())
                 {
-                    const int clip = arrangementView.addMidiClip (
-                        lane, pendingOverdubStartSeconds);
-                    arrangementView.setMidiClipNotes (
-                        lane, clip, capturedMidi);
-                    ++addedLayers;
+                    int sourceLane=lane;
+                    if(track.inputRoute.startsWith("Channel "))sourceLane=track.inputRoute.fromFirstOccurrenceOf("Channel ",false,false).getIntValue()-1;
+                    if(juce::isPositiveAndBelow(sourceLane,ArrangementRecorderView::numEditableLanes))for(auto data:capturedMidiClips[(size_t)sourceLane])
+                    {if(data.usePrintedAudio&&data.printedFile.existsAsFile()){juce::StringArray source;source.add(data.printedFile.getFullPathName());arrangementView.importAudioFiles(lane,source,pendingOverdubStartSeconds);}const int clip=arrangementView.addMidiClip(lane,pendingOverdubStartSeconds);data.timelineStartSeconds+=pendingOverdubStartSeconds;arrangementView.setMidiClipData(lane,clip,std::move(data));++addedLayers;}
                 }
                 else if (track.type
                             == ArrangementRecorderView::TrackType::LiveInput
@@ -3311,8 +3312,9 @@ void MainPluginEditor::toggleArrangementPlayback()
         }
     }
 
+    bool hasEditableMidi=false;for(int lane=0;lane<ArrangementRecorderView::numEditableLanes;++lane)hasEditableMidi|=arrangementView.laneAudible(lane)&&arrangementView.numMidiClips(lane)>0;
     bool usingPrintedMaster = false;
-    if (specs.empty()
+    if (!hasEditableMidi && specs.empty()
         && arrangementView.laneAudible (ArrangementRecorderView::masterLane))
     {
         for (const auto& clip : clips[(size_t) ArrangementRecorderView::masterLane])
@@ -3347,17 +3349,24 @@ void MainPluginEditor::toggleArrangementPlayback()
         (double) processorRef.parameters().getRawParameterValue ("masterBpm")->load());   // project tempo
     const double secsPerBeat = 60.0 / midiBpm;
     std::vector<MidiClipPlayer::SourceNote> midiNotes;
+    std::vector<MidiClipPlayer::SourceExpression> midiExpression;
+    std::vector<MidiClipPlayer::LaneInstrument> midiInstruments;
+    std::vector<MidiClipPlayer::LaneAutomation> midiAutomation;
     double midiLenSec = 0.0;
     for (int lane = 0; lane < ArrangementRecorderView::numEditableLanes; ++lane)
     {
         if (lane < MainPluginProcessor::numDecks && ! arrangementView.laneAudible (lane)) continue;   // mute/solo
+        midiAutomation.push_back(arrangementView.midiLaneAutomation(lane));
         for (int ci = 0; ci < arrangementView.numMidiClips (lane); ++ci)
         {
             const double clipStartBeats = arrangementView.midiClipStart (lane, ci) / secsPerBeat;
+            if(const auto* clip=arrangementView.midiClipData(lane,ci);clip&&!clip->active)continue;
+            if(const auto* clip=arrangementView.midiClipData(lane,ci))
+            {for(const auto& e:clip->expression)midiExpression.push_back({lane,clipStartBeats+e.timeBeats,e.status,e.data1,e.data2});if(clip->samplerFile!=juce::File{})midiInstruments.push_back({lane,clip->samplerFile,clip->rootNote,clip->oneShot});}
             for (const auto& n : arrangementView.midiClipNotes (lane, ci))
             {
                 const double absStartBeats = clipStartBeats + n.startBeats;
-                midiNotes.push_back ({ lane, n.pitch, absStartBeats, n.lengthBeats, n.velocity });
+                midiNotes.push_back ({ lane, n.pitch, absStartBeats, n.lengthBeats, n.velocity, n.channel, n.releaseVelocity });
                 midiLenSec = juce::jmax (midiLenSec, (absStartBeats + n.lengthBeats) * secsPerBeat);
             }
         }
@@ -3377,7 +3386,7 @@ void MainPluginEditor::toggleArrangementPlayback()
         return;
     }
 
-    processorRef.setMidiNotes (midiNotes, midiBpm);
+    processorRef.setMidiSequence (midiNotes, midiExpression, midiBpm, midiInstruments, midiAutomation);
     processorRef.setMetronomeBpm (midiBpm);
 
     MainPluginProcessor::ArrangementMasterAutomationSpec masterAutomation;
@@ -3412,7 +3421,7 @@ void MainPluginEditor::openPianoRollForClip (int lane, int clip)
 
     std::vector<PianoRollView::Note> notes;
     for (const auto& n : arrangementView.midiClipNotes (lane, clip))
-        notes.push_back ({ n.pitch, n.startBeats, n.lengthBeats, n.velocity });
+        notes.push_back ({ n.pitch, n.startBeats, n.lengthBeats, n.velocity, n.channel, n.releaseVelocity });
     pianoRoll.setNotes (std::move (notes));
 
     mixerButton.setToggleState (false, juce::dontSendNotification);

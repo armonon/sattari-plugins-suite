@@ -41,7 +41,10 @@ public:
         juce::int64 modifiedAt = 0;
     };
 
-    explicit MobileLibraryStore (juce::File root = {});
+    // Admission uses the real volume by default. Tests may inject a deterministic
+    // budget; providers must be thread-safe because imports run on a worker.
+    using FreeSpaceProvider = std::function<juce::int64 (const juce::File&)>;
+    explicit MobileLibraryStore (juce::File root = {}, FreeSpaceProvider = {});
     ~MobileLibraryStore() override;
     juce::File mediaDirectory() const;
     juce::File recordingsDirectory() const;
@@ -87,6 +90,7 @@ private:
     std::shared_ptr<std::atomic<bool>> alive;
     void notifyLater();
     juce::Result checkPortableAdmission (size_t additionalFiles) const;
+    juce::int64 availableSpace (const juce::File&) const;
     juce::Result registerPortableAudio (const juce::File&, const juce::var& metadata);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MobileLibraryStore)
 };
@@ -105,6 +109,7 @@ public:
     void showEntry (const juce::File&);
     void editMetadata (const juce::File&);
     void showLibrary();
+    void setLoadTarget (int sourceSlot);
     void resized() override;
     void paint (juce::Graphics&) override;
 private:

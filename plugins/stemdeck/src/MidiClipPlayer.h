@@ -1,219 +1,118 @@
 #pragma once
-
 #include <JuceHeader.h>
+#include "MidiVoiceEngine.h"
+#include "MidiRealtimePublication.h"
+#include "MidiSampleData.h"
+#include "EQProcessor.h"
+#include "FilterProcessor.h"
+#include "DeckFX.h"
 #include <array>
 #include <atomic>
-#include <memory>
 #include <vector>
 
-/**
- * Built-in synth + MIDI scheduler for the per-lane piano-roll clips.
- *
- * One small polyphonic sine synth per editable lane, so each lane's MIDI can be
- * scaled by its own gain (independent of note velocity) and summed into the
- * output. The editor pushes a flat lane-tagged note list via setNotes(); per-lane
- * gain is a live atomic. RT-safe schedule swap via a brief SpinLock.
- */
+// Immutable schedules are built off the audio thread. Rendering uses fixed voice
+// storage, a bounded event budget and precomputed seek checkpoints.
 class MidiClipPlayer
 {
+    struct Schedule;
 public:
-    // Must cover every arranger lane. The previous five-lane allocation silently
-    // truncated higher MIDI tracks and made gain-array writes unsafe.
-    static constexpr int numLanes = 17;
-
-    struct SourceNote { int lane = 0; int pitch = 60; double startBeats = 0.0; double lengthBeats = 1.0; int velocity = 100; };
-
-    void prepare (double sampleRate, int blockSize)
+    static constexpr int numLanes=17;
+    struct SourceNote {int lane=0,pitch=60;double startBeats=0,lengthBeats=1;int velocity=100,channel=1,releaseVelocity=0;};
+    struct SourceExpression {int lane=0;double timeBeats=0;int status=0xb0,data1=0,data2=0;};
+    struct LaneInstrument {int lane=0;juce::File sampleFile;int rootNote=60;bool oneShot=false;};
+    struct LaneAutomation {int lane=0;std::vector<std::pair<double,float>> gainAutomation,lowAutomation,midAutomation,highAutomation,filterAutomation,reverbAutomation,echoAutomation;};
+    using PreparedSequence=std::shared_ptr<const Schedule>;
+    void prepare(double sampleRate,int blockSize)
+    {sr=std::isfinite(sampleRate)&&sampleRate>0?sampleRate:44100;for(auto& synth:synths)synth.prepare(sr);live.prepare(sr);for(auto& g:laneGain)g.store(1);expectedPos=-1;for(auto& d:dsp){d.buffer.setSize(2,juce::jmax(1,blockSize));d.eq.prepare(sr,2);d.filter.prepare(sr);d.fx.prepare(sr,blockSize);}}
+    void processLive(juce::AudioBuffer<float>& out,const juce::MidiBuffer& midi,int n,float gain,int channelFilter=0) noexcept
+    {live.processMidi(out,midi,n,gain,channelFilter);}
+    bool liveIsActive() const noexcept{return live.isActive();}
+    void liveAllNotesOff() noexcept{live.allNotesOff();}
+    void setLaneGain(int lane,float value) noexcept{if(juce::isPositiveAndBelow(lane,numLanes))laneGain[(size_t)lane].store(std::isfinite(value)?juce::jlimit(0.f,3.f,value):0.f);}
+    void setNotes(const std::vector<SourceNote>& notes,double bpm){setSequence(notes,{},bpm);}
+    bool setSequence(const std::vector<SourceNote>& notes,const std::vector<SourceExpression>& expression,double bpm,const std::vector<LaneInstrument>& instruments={},const std::vector<LaneAutomation>& automation={})
+    {auto result=buildSequence(notes,expression,bpm,instruments,automation);if(!result)return false;publishSequence(std::move(result));return true;}
+    void publishSequence(PreparedSequence sequence){schedules.publish(std::move(sequence));}
+    PreparedSequence buildSequence(const std::vector<SourceNote>& notes,const std::vector<SourceExpression>& expression,double bpm,const std::vector<LaneInstrument>& instruments={},const std::vector<LaneAutomation>& automation={})
     {
-        sr = sampleRate > 0.0 ? sampleRate : 44100.0;
-        for (auto& s : synths)
+        if(!std::isfinite(bpm)||bpm<=0||notes.size()*2+expression.size()>131072)return {};
+        auto built=std::make_shared<Schedule>();built->generation=++generation;const double factor=sr*60/bpm;
+        for(const auto& instrument:instruments)
         {
-            s.setCurrentPlaybackSampleRate (sr);
-            if (s.getNumSounds() == 0)
+            if(!juce::isPositiveAndBelow(instrument.lane,numLanes))return {};
+            auto& lane=built->lanes[(size_t)instrument.lane];lane.root=juce::jlimit(0,127,instrument.rootNote);lane.oneShot=instrument.oneShot;
+            if(instrument.sampleFile!=juce::File{}){lane.sample=MidiSampleData::load(instrument.sampleFile);if(!lane.sample)return {};}
+        }
+        for(const auto& note:notes)
+        {
+            if(!juce::isPositiveAndBelow(note.lane,numLanes)||note.pitch<0||note.pitch>127||note.channel<1||note.channel>16
+               ||!std::isfinite(note.startBeats)||!std::isfinite(note.lengthBeats)||note.startBeats<0||note.lengthBeats<=0||note.startBeats+note.lengthBeats>1000000)return {};
+            auto& events=built->lanes[(size_t)note.lane].events;const int ch=note.channel-1;
+            events.push_back({(juce::int64)std::llround(note.startBeats*factor),0x90+ch,note.pitch,juce::jlimit(1,127,note.velocity)});
+            events.push_back({(juce::int64)std::llround((note.startBeats+note.lengthBeats)*factor),0x80+ch,note.pitch,juce::jlimit(0,127,note.releaseVelocity)});
+        }
+        for(const auto& event:expression)
+        {if(!juce::isPositiveAndBelow(event.lane,numLanes)||!stemdeck::midi::validExpression({event.timeBeats,event.status,event.data1,event.data2})||event.timeBeats>1000000)return {};
+         built->lanes[(size_t)event.lane].events.push_back({(juce::int64)std::llround(event.timeBeats*factor),event.status,event.data1,event.data2});}
+        for(auto curves:automation){if(!juce::isPositiveAndBelow(curves.lane,numLanes))return {};for(auto* points:{&curves.gainAutomation,&curves.lowAutomation,&curves.midAutomation,&curves.highAutomation,&curves.filterAutomation,&curves.reverbAutomation,&curves.echoAutomation}){if(points->size()>65536)return {};for(const auto& p:*points)if(!std::isfinite(p.first)||!std::isfinite(p.second)||p.first<0)return {};std::stable_sort(points->begin(),points->end(),[](const auto& a,const auto& b){return a.first<b.first;});}built->lanes[(size_t)curves.lane].automation=std::move(curves);}
+        for(auto& lane:built->lanes)
+        {
+            const auto order=[](const Event& e){const int type=e.status&0xf0;return type==0x80?0:type==0x90?2:1;};
+            std::stable_sort(lane.events.begin(),lane.events.end(),[&](const auto& a,const auto& b){return a.sample!=b.sample?a.sample<b.sample:order(a)<order(b);});
+            MidiVoiceEngine chase;chase.prepare(sr);chase.setSampleView(view(lane));juce::int64 position=0;
+            lane.checkpoints.push_back({0,0,chase.snapshot()});
+            for(size_t i=0;i<lane.events.size();++i){const auto& e=lane.events[i];chase.advanceWithoutAudio(e.sample-position);position=e.sample;chase.handle(e.status,e.a,e.b);if((i+1)%128==0)lane.checkpoints.push_back({position,i+1,chase.snapshot()});}
+            if(!lane.events.empty())built->end=juce::jmax(built->end,lane.events.back().sample);
+        }
+        return built;
+    }
+    double lengthSeconds() const {auto p=schedules.getOnMessageThread();return p?p->end/sr:0;}
+    bool didEventBudgetOverflow() const noexcept{return overflow.load();}
+    void process(juce::AudioBuffer<float>& out,juce::int64 pos,int n) noexcept
+    {
+        if(n<=0)return;n=juce::jmin(n,out.getNumSamples());if(n>dsp[0].buffer.getNumSamples()){overflow.store(true);allNotesOff();return;}const auto* schedule=schedules.pin();
+        if(!schedule){schedules.unpin();return;}
+        const bool seek=pos!=expectedPos||schedule->generation!=activeGeneration;
+        activeGeneration=schedule->generation;expectedPos=pos+n;int budget=4096;
+        for(int index=0;index<numLanes;++index)
+        {
+            auto& synth=synths[(size_t)index];const auto& lane=schedule->lanes[(size_t)index];synth.setSampleView(view(lane));auto& cursor=indices[(size_t)index];auto& processing=dsp[(size_t)index];processing.buffer.clear();
+            if(seek)
             {
-                // Eight voices per timeline lane is ample for performance clips
-                // and keeps sixteen-track projects materially lighter than the
-                // old 16-voices-per-lane allocation.
-                for (int i = 0; i < 8; ++i) s.addVoice (new Voice());
-                s.addSound (new Sound());
+                processing.eq.reset();processing.filter.reset();processing.fx.reset();
+                auto cp=std::lower_bound(lane.checkpoints.begin(),lane.checkpoints.end(),pos,[](const auto& a,auto value){return a.sample<value;});
+                if(cp!=lane.checkpoints.begin())--cp;synth.restore(cp->state);cursor=cp->next;auto last=cp->sample;
+                int chased=0;while(cursor<lane.events.size()&&lane.events[cursor].sample<pos)
+                {if(++chased>256){overflow.store(true);synth.allNotesOff();cursor=(size_t)std::distance(lane.events.begin(),std::lower_bound(lane.events.begin(),lane.events.end(),pos,[](const auto& e,auto p){return e.sample<p;}));break;}const auto& e=lane.events[cursor++];synth.advanceWithoutAudio(e.sample-last);last=e.sample;synth.handle(e.status,e.a,e.b);}
+                synth.advanceWithoutAudio(pos-last);
             }
+            int offset=0;const float gain=laneGain[(size_t)index].load();
+            while(cursor<lane.events.size()&&lane.events[cursor].sample<pos+n)
+            {
+                if(--budget<0){overflow.store(true);for(auto& s:synths)s.allNotesOff();schedules.unpin();return;}
+                const auto& e=lane.events[cursor++];const int at=(int)juce::jlimit<juce::int64>(0,n,e.sample-pos);
+                if(at>offset)synth.render(processing.buffer,offset,at-offset);offset=at;synth.handle(e.status,e.a,e.b);
+            }
+            if(offset<n&&synth.isActive())synth.render(processing.buffer,offset,n-offset);
+            if(!lane.events.empty())for(int frame=0;frame<n;++frame)
+            {const double time=(pos+frame)/sr;const auto& a=lane.automation;const float sourceGain=juce::jlimit(0.f,3.f,value(a.gainAutomation,time,1));float l=processing.buffer.getSample(0,frame)*sourceGain,r=processing.buffer.getSample(1,frame)*sourceGain;
+             const float low=value(a.lowAutomation,time,0),mid=value(a.midAutomation,time,0),high=value(a.highAutomation,time,0),filter=value(a.filterAutomation,time,0);
+             if(std::abs(low)+std::abs(mid)+std::abs(high)>.001f)processing.eq.processSample(l,r,low,mid,high);if(std::abs(filter)>.001f)processing.filter.processSample(l,r,filter);
+             processing.fx.processSample(l,r,value(a.reverbAutomation,time,0),value(a.echoAutomation,time,0));const float amplitude=gain;
+             if(out.getNumChannels()==1)out.addSample(0,frame,(l+r)*.5f*amplitude);else if(out.getNumChannels()>1){out.addSample(0,frame,l*amplitude);out.addSample(1,frame,r*amplitude);}}
         }
-        liveSynth.setCurrentPlaybackSampleRate (sr);   // built-in live-MIDI instrument
-        if (liveSynth.getNumSounds() == 0)
-        {
-            for (int i = 0; i < 16; ++i) liveSynth.addVoice (new Voice());
-            liveSynth.addSound (new Sound());
-        }
-        for (auto& g : laneGain) g.store (1.0f, std::memory_order_relaxed);
-        scratch.setSize (2, juce::jmax (16, blockSize));
+        schedules.unpin();
     }
-
-    // Audio thread. Render live incoming MIDI through the built-in synth, mixed into
-    // @p out at @p gain. This is the "plug in a controller and play" instrument — it
-    // works even with no plugin loaded and no clip scheduled.
-    void processLive (juce::AudioBuffer<float>& out, const juce::MidiBuffer& midi, int n, float gain)
-    {
-        if (n <= 0) return;
-        scratch.setSize (juce::jmax (1, out.getNumChannels()), n, false, false, true);
-        scratch.clear();
-        liveSynth.renderNextBlock (scratch, midi, 0, n);
-        for (int ch = 0; ch < out.getNumChannels(); ++ch)
-            out.addFrom (ch, 0, scratch, juce::jmin (ch, scratch.getNumChannels() - 1), 0, n, gain);
-    }
-
-    void liveAllNotesOff() { liveSynth.allNotesOff (1, false); }
-
-    void setLaneGain (int lane, float g) noexcept
-    {
-        if (juce::isPositiveAndBelow (lane, numLanes)) laneGain[(size_t) lane].store (g, std::memory_order_relaxed);
-    }
-
-    // Message thread. Safe any time (brief locked pointer swap per lane).
-    void setNotes (const std::vector<SourceNote>& notes, double bpm)
-    {
-        const double secsPerBeat = 60.0 / (bpm > 0.0 ? bpm : 120.0);
-        std::array<std::shared_ptr<std::vector<Evt>>, numLanes> built;
-        for (auto& b : built) b = std::make_shared<std::vector<Evt>>();
-        for (const auto& n : notes)
-        {
-            const int lane = juce::jlimit (0, numLanes - 1, n.lane);
-            Evt e;
-            e.pitch    = n.pitch;
-            e.velocity = juce::jlimit (1, 127, n.velocity);
-            e.on       = (juce::int64) std::llround (n.startBeats * secsPerBeat * sr);
-            e.off      = (juce::int64) std::llround ((n.startBeats + juce::jmax (0.02, n.lengthBeats)) * secsPerBeat * sr);
-            built[(size_t) lane]->push_back (e);
-        }
-        const juce::SpinLock::ScopedLockType l (lock);
-        for (int i = 0; i < numLanes; ++i) active[(size_t) i] = built[(size_t) i];
-    }
-
-    double lengthSeconds() const
-    {
-        std::array<std::shared_ptr<const std::vector<Evt>>, numLanes> sched;
-        { const juce::SpinLock::ScopedLockType l (lock); for (int i = 0; i < numLanes; ++i) sched[(size_t) i] = active[(size_t) i]; }
-        juce::int64 maxOff = 0;
-        for (const auto& s : sched)
-            if (s != nullptr)
-                for (const auto& e : *s) maxOff = juce::jmax (maxOff, e.off);
-        return (double) maxOff / sr;
-    }
-
-    // Audio thread. Renders each lane's synth (scaled by its gain) into @p out.
-    void process (juce::AudioBuffer<float>& out, juce::int64 pos, int n)
-    {
-        std::array<std::shared_ptr<const std::vector<Evt>>, numLanes> sched;
-        { const juce::SpinLock::ScopedLockType l (lock); for (int i = 0; i < numLanes; ++i) sched[(size_t) i] = active[(size_t) i]; }
-
-        if (scratch.getNumSamples() < n) scratch.setSize (2, n, false, false, true);
-        const int outCh = out.getNumChannels();
-        const int scrCh = scratch.getNumChannels();
-
-        // Discontinuity guard: on any transport jump (loop wrap / manual seek) the
-        // note windows shift, so kill sounding notes to avoid stuck/skipped-off notes.
-        if (pos != expectedPos)
-            for (auto& s : synths) s.allNotesOff (1, false);
-        expectedPos = pos + n;
-
-        for (int lane = 0; lane < numLanes; ++lane)
-        {
-            const auto& events = sched[(size_t) lane];
-            bool sounding = false;
-            for (int voice = 0; voice < synths[(size_t) lane].getNumVoices(); ++voice)
-                if (auto* v = synths[(size_t) lane].getVoice (voice);
-                    v != nullptr && v->isVoiceActive())
-                {
-                    sounding = true;
-                    break;
-                }
-            if ((events == nullptr || events->empty()) && ! sounding)
-                continue;
-
-            laneMidi.clear();   // reuse — MidiBuffer::clear keeps capacity (no RT alloc)
-            if (events != nullptr)
-                for (const auto& e : *events)
-                {
-                    if (e.on  >= pos && e.on  < pos + n) laneMidi.addEvent (juce::MidiMessage::noteOn  (1, e.pitch, (juce::uint8) e.velocity), (int) (e.on  - pos));
-                    if (e.off >= pos && e.off < pos + n) laneMidi.addEvent (juce::MidiMessage::noteOff (1, e.pitch), (int) (e.off - pos));
-                }
-
-            for (int ch = 0; ch < scrCh; ++ch) scratch.clear (ch, 0, n);
-            synths[(size_t) lane].renderNextBlock (scratch, laneMidi, 0, n);
-
-            const float g = laneGain[(size_t) lane].load (std::memory_order_relaxed);
-            for (int ch = 0; ch < outCh; ++ch)
-                out.addFrom (ch, 0, scratch, juce::jmin (ch, scrCh - 1), 0, n, g);
-        }
-    }
-
-    void allNotesOff() { for (auto& s : synths) s.allNotesOff (1, false); }
-
+    void allNotesOff() noexcept{for(auto& synth:synths)synth.allNotesOff();expectedPos=-1;}
 private:
-    struct Evt { int pitch = 0; int velocity = 0; juce::int64 on = 0; juce::int64 off = 0; };
-
-    struct Sound : public juce::SynthesiserSound
-    {
-        bool appliesToNote (int) override    { return true; }
-        bool appliesToChannel (int) override { return true; }
-    };
-
-    struct Voice : public juce::SynthesiserVoice
-    {
-        bool canPlaySound (juce::SynthesiserSound* s) override { return dynamic_cast<Sound*> (s) != nullptr; }
-
-        void startNote (int midiNote, float velocity, juce::SynthesiserSound*, int) override
-        {
-            phase = 0.0;
-            freq  = juce::MidiMessage::getMidiNoteInHertz (midiNote);
-            level = juce::jlimit (0.05f, 1.0f, velocity) * 0.16f;
-            env.noteOn();
-        }
-        void stopNote (float, bool allowTailOff) override
-        {
-            if (allowTailOff) env.noteOff();
-            else              { env.reset(); clearCurrentNote(); }
-        }
-        void pitchWheelMoved (int) override {}
-        void controllerMoved (int, int) override {}
-
-        void setCurrentPlaybackSampleRate (double newRate) override
-        {
-            juce::SynthesiserVoice::setCurrentPlaybackSampleRate (newRate);
-            if (newRate > 0.0)
-            {
-                env.setSampleRate (newRate);
-                env.setParameters ({ 0.005f, 0.09f, 0.7f, 0.13f });
-            }
-        }
-
-        void renderNextBlock (juce::AudioBuffer<float>& out, int startSample, int numSamples) override
-        {
-            if (! env.isActive()) return;
-            const double inc = freq / getSampleRate();
-            for (int i = 0; i < numSamples; ++i)
-            {
-                const float e = env.getNextSample();
-                const float s = (float) std::sin (juce::MathConstants<double>::twoPi * phase) * level * e;
-                for (int ch = out.getNumChannels(); --ch >= 0;)
-                    out.addSample (ch, startSample + i, s);
-                phase += inc;
-                if (phase >= 1.0) phase -= 1.0;
-                if (! env.isActive()) { clearCurrentNote(); break; }
-            }
-        }
-
-        double phase = 0.0, freq = 440.0;
-        float  level = 0.1f;
-        juce::ADSR env;
-    };
-
-    double sr = 44100.0;
-    std::array<juce::Synthesiser, numLanes> synths;
-    juce::Synthesiser liveSynth;   // built-in instrument for live MIDI input
-    std::array<std::atomic<float>, numLanes> laneGain;
-    std::array<std::shared_ptr<const std::vector<Evt>>, numLanes> active;
-    juce::AudioBuffer<float> scratch;
-    juce::MidiBuffer laneMidi;            // reused per lane/block — no RT alloc
-    juce::int64 expectedPos = -1;         // detects transport jumps for note-off
-    juce::SpinLock lock;
+    struct Event {juce::int64 sample=0;int status=0,a=0,b=0;};
+    struct Checkpoint {juce::int64 sample=0;size_t next=0;MidiVoiceEngine::Snapshot state;};
+    struct Lane {std::vector<Event> events;std::vector<Checkpoint> checkpoints;std::shared_ptr<const MidiSampleData> sample;int root=60;bool oneShot=false;LaneAutomation automation;};
+    struct Schedule {std::array<Lane,numLanes> lanes;juce::int64 end=0;juce::uint64 generation=0;};
+    static MidiVoiceEngine::SampleView view(const Lane& lane) noexcept{return {lane.sample?&lane.sample->audio:nullptr,lane.sample?lane.sample->sampleRate:44100,lane.root,lane.oneShot};}
+    static float value(const std::vector<std::pair<double,float>>& points,double time,float fallback) noexcept{if(points.empty())return fallback;if(time<=points.front().first)return points.front().second;if(time>=points.back().first)return points.back().second;const auto b=std::upper_bound(points.begin(),points.end(),time,[](double t,const auto& p){return t<p.first;});const auto& a=*(b-1);return juce::jmap((float)((time-a.first)/juce::jmax(1.e-9,b->first-a.first)),a.second,b->second);}
+    struct LaneDsp{juce::AudioBuffer<float> buffer;EQProcessor eq;FilterProcessor filter;DeckFX fx;};std::array<LaneDsp,numLanes> dsp;
+    double sr=44100;std::array<MidiVoiceEngine,numLanes> synths;MidiVoiceEngine live;
+    MidiRealtimePublication<Schedule> schedules;std::array<std::atomic<float>,numLanes> laneGain{};std::array<size_t,numLanes> indices{};
+    juce::int64 expectedPos=-1;std::atomic<juce::uint64> generation{0};juce::uint64 activeGeneration=0;std::atomic<bool> overflow{false};
 };

@@ -110,6 +110,9 @@ enum class ParamId : std::uint16_t
     // Mobile built-in input dynamics. Append only: existing event numbers are stable.
     inputCompThreshold, inputCompRatio, inputCompAttack, inputCompRelease,
     padStop,
+    musicalSceneQueue, musicalSceneCancel, channelCue, channelSend, sendReturn,
+    samplerRoot,
+    performanceTransport,
 
     count
 };

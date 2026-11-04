@@ -116,8 +116,11 @@ public:
 
 struct MobileLibraryStore::State
 {
-    explicit State (juce::File folder) : root (std::move (folder)) {}
+    State (juce::File folder, FreeSpaceProvider provider)
+        : root (std::move (folder)), freeSpace (provider ? std::move (provider)
+            : FreeSpaceProvider ([] (const juce::File& file) { return file.getBytesFreeOnVolume(); })) {}
     juce::File root;
+    const FreeSpaceProvider freeSpace;
     mutable std::mutex entriesMutex, saveMutex;
     std::vector<Entry> entries;
     std::vector<Collection> collections;
@@ -382,7 +385,7 @@ struct MobileLibraryStore::State
     }
 };
 
-MobileLibraryStore::MobileLibraryStore (juce::File root)
+MobileLibraryStore::MobileLibraryStore (juce::File root, FreeSpaceProvider freeSpace)
     : alive (std::make_shared<std::atomic<bool>> (true))
 {
     if (root == juce::File())
@@ -396,7 +399,7 @@ MobileLibraryStore::MobileLibraryStore (juce::File root)
                   .getChildFile ("Sattari").getChildFile ("StemDeck").getChildFile ("Mobile");
        #endif
     }
-    state = std::make_shared<State> (std::move (root));
+    state = std::make_shared<State> (std::move (root), std::move (freeSpace));
     state->load();
 }
 MobileLibraryStore::~MobileLibraryStore() { alive->store (false); }
@@ -405,6 +408,8 @@ juce::File MobileLibraryStore::recordingsDirectory() const { return state->root.
 juce::File MobileLibraryStore::projectsDirectory() const { return state->root.getChildFile ("Projects"); }
 std::vector<MobileLibraryStore::Entry> MobileLibraryStore::getEntries() const { return state->snapshot(); }
 juce::String MobileLibraryStore::getLastError() const { return state->error(); }
+juce::int64 MobileLibraryStore::availableSpace(const juce::File& file) const
+{ return juce::jmax ((juce::int64) 0, state->freeSpace(file)); }
 
 std::vector<MobileLibraryStore::Collection> MobileLibraryStore::getCollections() const
 { const std::lock_guard lock (state->entriesMutex); return state->collections; }
@@ -564,7 +569,7 @@ void MobileLibraryStore::importAudio (juce::URL source,
         if (auto admission = shared->admissionError(); admission.isNotEmpty()) error = admission;
         else if (! source.isLocalFile()) error = "Choose an audio document from Files.";
         else if (directory.createDirectory().failed()) error = "Could not create the audio folder.";
-        else if (directory.getBytesFreeOnVolume() < maxEncodedBytes + reserveBytes)
+        else if (shared->freeSpace(directory) < maxEncodedBytes + reserveBytes)
             error = "Import needs 1 GB free so there is room for your recording.";
         else
         {
@@ -876,7 +881,14 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
                 if (current.file != selected.file || current.failed) processor.toggleLibraryPreview (selected.file);
             }
         };
-        deckA.onClick = [this] { load (0); }; deckB.onClick = [this] { load (1); };
+        deckA.onClick = [this] { load (loadTarget); };
+        deckB.setCaption("Load another source");
+        deckB.onClick = [this]
+        {
+            juce::PopupMenu menu;for(int slot=0;slot<4;++slot)menu.addItem(slot+1,"Source "+juce::String::charToString((juce::juce_wchar)('A'+slot)));
+            auto safe=juce::Component::SafePointer<MobileLibraryView>(&owner);
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&deckB),[safe](int result){if(safe&&result>=1&&result<=4)safe->impl->load(result-1);});
+        };
         record.onClick = [this] { processor.stopLibraryPreview(); if (owner.onRecordOver) owner.onRecordOver (selected.file); };
         edit.onClick = [this] { processor.stopLibraryPreview(); if (owner.onEditFile) owner.onEditFile (selected.file); };
         miniPlay.circular = true; miniPlay.onClick = [this] { const auto s = processor.getLibraryPreviewState(); if (s.file != juce::File()) processor.toggleLibraryPreview (s.file); };
@@ -1304,6 +1316,7 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
     TouchButton import { {}, Icon::plus }, tracks { "Tracks" }, stems { "Stems" }, takes { "Takes" }, sets { "Sets" };
     juce::ListBox list;
     TouchButton back { {}, Icon::back }, more { {}, Icon::more }, preview { {}, Icon::play }, deckA { "Load Deck A", Icon::layers }, deckB { "Load Deck B", Icon::layers };
+    int loadTarget=0;
     TouchButton record { "Record vocals", Icon::mic }, edit { "Open in editor", Icon::scissors }, miniPlay { {}, Icon::play };
     HitButton miniOpen { "Open previewing track" };
     SeekSurface seek;
@@ -1336,6 +1349,11 @@ void MobileLibraryView::editMetadata (const juce::File& file)
     for (const auto& entry : impl->store.getEntries()) if (entry.file == file) { impl->beginMetadata (entry); return; }
 }
 void MobileLibraryView::showLibrary() { impl->metadataEditing = false; impl->detailed = false; impl->layout(); repaint(); }
+void MobileLibraryView::setLoadTarget(int slot)
+{
+    impl->loadTarget=juce::jlimit(0,3,slot);
+    impl->deckA.setCaption("Load source "+juce::String::charToString((juce::juce_wchar)('A'+impl->loadTarget)));
+}
 
 struct MobileProjectsView::Impl final : private juce::ListBoxModel, private juce::ChangeListener
 {

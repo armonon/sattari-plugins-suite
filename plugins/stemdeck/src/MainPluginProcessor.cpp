@@ -338,6 +338,7 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
         case ChannelType::midiInstrument:
             body = std::make_unique<MidiInstrumentBody>(); defaultName = "Instrument"; break;
         case ChannelType::sampler:
+            body = std::make_unique<SamplerBody>(); defaultName = "Sampler"; break;
         case ChannelType::pluginHost:
             return {}; // reserved schema values have no renderable body yet
         case ChannelType::trackDeck:
@@ -358,6 +359,11 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
             tdb->onPreFaderCapture = [this, deckSlot] (
                 juce::AudioBuffer<float>& source, int numSamples)
             {
+                // Track cue is true pre-fader audition: turning the channel
+                // fader down must not prevent preparation in headphones.
+                if(currentCueOutput&&channelCue[(size_t)deckSlot].load()&&!musicalScenes.ownsChannel(deckSlot))
+                    for(int c=0;c<juce::jmin(source.getNumChannels(),currentCueOutput->getNumChannels());++c)
+                        currentCueOutput->addFrom(c,0,source,c,0,numSamples,.7f);
                 if (captureCurrentBlock && juce::isPositiveAndBelow (deckSlot, kMaxChannels))
                     deckSourceRecorders[(size_t) deckSlot].captureBlock (source, false, numSamples);
             };
@@ -377,9 +383,14 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
 
     const int i = index;
     const auto* inputBody = type == ChannelType::input ? static_cast<InputBody*> (ch->getBody()) : nullptr;
-    ch->onPostBody = [this, i, inputBody] (juce::AudioBuffer<float>& buf, int numSamples)
+    ch->onPostBody = [this, i, inputBody, assignedId, type] (juce::AudioBuffer<float>& buf, int numSamples)
     {
-        if (currentBlockMidi != nullptr
+        // A phrase can claim a microphone slot without opening the live input.
+        // Before its exact launch boundary, monitored-off input stays silent.
+        if(inputBody&&!inputBody->contributesToMonitorMix()&&musicalScenes.ownsChannel(i))buf.clear(0,numSamples);
+        const bool phrase = musicalScenes.renderChannel(i,assignedId,buf);
+        if (phrase && captureCurrentBlock) sceneTouchedTake[(size_t)i].store(true);
+        if (!phrase && currentBlockMidi != nullptr
             && (inputBody == nullptr || ! inputBody->bypassChannelLatency())
             && i < HostGraph::kNumChannelChains)
             hostGraph.processChain (
@@ -387,9 +398,24 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
 
         if (i < kMaxChannels)
         {
+            if (currentCueOutput != nullptr && channelCue[(size_t)i].load() && (type!=ChannelType::trackDeck||phrase))
+                for(int c=0;c<juce::jmin(currentCueOutput->getNumChannels(),buf.getNumChannels());++c)
+                    currentCueOutput->addFrom(c,0,buf,c,0,numSamples,.7f);
+            const float send=channelSend[(size_t)i].load()*currentSendGain[(size_t)i];
+            if(send>0 && sendBus.getNumSamples()>=numSamples)
+                for(int c=0;c<juce::jmin(sendBus.getNumChannels(),buf.getNumChannels());++c)
+                    sendBus.addFrom(c,0,buf,c,0,numSamples,send);
             if (captureCurrentBlock)
-                deckPrintedRecorders[(size_t) i].captureBlock (
+            {
+                if(type!=ChannelType::input||phrase)
+                {
+                    for(int c=0;c<juce::jmin(buf.getNumChannels(),printedRouteScratch.getNumChannels());++c)
+                        printedRouteScratch.copyFrom(c,0,buf.getReadPointer(c),numSamples,currentSendGain[(size_t)i]);
+                    deckPrintedRecorders[(size_t)i].captureBlock(printedRouteScratch,false,numSamples);
+                }
+                else deckPrintedRecorders[(size_t) i].captureBlock (
                     buf, inputBody != nullptr && ! inputBody->isRecordArmed(), numSamples);
+            }
             for (int c = 0; c < 2 && c < buf.getNumChannels(); ++c)
             {
                 const float blockPeak = buf.getMagnitude (c, 0, numSamples);
@@ -421,8 +447,23 @@ void MainPluginProcessor::restoreChannelsFromState()
             auto ch = makeChannel (slot,
                                    channelTypeFromId (c.getProperty ("type", "trackDeck").toString()),
                                    id);
+            if(!ch)continue;
             const auto name = c.getProperty ("name").toString();
             if (name.isNotEmpty()) ch->name = name;
+            channelCue[(size_t)slot].store((bool)c.getProperty("cue",false));
+            channelSend[(size_t)slot].store(juce::jlimit(0.f,1.f,(float)c.getProperty("send",0.f)));
+            if(auto* sampler=dynamic_cast<SamplerBody*>(ch->getBody()))
+            {
+                sampler->setRootNote((int)c.getProperty("samplerRoot",60));
+                sampler->setMidiChannel((int)c.getProperty("instMidiChannel",0));
+                sampler->setGain((float)c.getProperty("instGain",1.f));
+                sampler->setOneShot((bool)c.getProperty("samplerOneShot",false));
+            }
+            if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(ch->getBody()))
+            {
+                instrument->setMidiChannel((int)c.getProperty("instMidiChannel",0));
+                instrument->setGain((float)c.getProperty("instGain",1.f));
+            }
             if (auto* input = dynamic_cast<InputBody*> (ch->getBody()))
             {
                 input->setInputGain ((float) c.getProperty ("inputGain", 1.0f));
@@ -556,11 +597,11 @@ void MainPluginProcessor::refreshLatencyCompensation()
 
 int MainPluginProcessor::addChannel (ChannelType type)
 {
+    if(isMasterRecording())return -1; // capture file/identity layout is pinned for the take
     // These enum values are reserved in the session schema but do not yet have
     // concrete ChannelBody implementations. Refuse them instead of silently
     // constructing a TrackDeckBody and persisting the wrong type.
-    if (type == ChannelType::sampler
-        || type == ChannelType::pluginHost)
+    if (type == ChannelType::pluginHost)
         return -1;
 
     if ((int) channels.size() >= kMaxChannels)
@@ -616,6 +657,7 @@ int MainPluginProcessor::addChannel (ChannelType type)
 
 bool MainPluginProcessor::removeChannel (int index)
 {
+    if(isMasterRecording())return false;
     if (! juce::isPositiveAndBelow (index, (int) channels.size()) || channels.size() <= 1)
         return false;   // always keep at least one channel
 
@@ -718,10 +760,11 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
                 return;   // malformed replay: two channels cannot own one bank
         auto channel = makeChannel (
             slot, type, (ChannelID) e.channelAdd.id);
+        if (!channel) return;
         channel->prepare (
             currentSampleRate > 0.0 ? currentSampleRate : 44100.0,
-            juce::jmax (1, getBlockSize()),
-            juce::jmax (1, getTotalNumOutputChannels()));
+            juce::jmax (1, preparedBlockSize),
+            juce::jmax (1, getChannelCountOfBus(false,0)));
         channels.push_back (std::move (channel));
         publishChannels();
         refreshLatencyCompensation();
@@ -860,6 +903,18 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
     // Input strips share the same captured EQ/FX parameter language as decks,
     // but their DSP belongs to the body, not an unused deck parameter bank.
     if (e.scope.kind == ScopeKind::channel && targetChannel != nullptr)
+        if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(targetChannel->getBody()))
+        {
+            switch(e.param.id)
+            {
+                case ParamId::eqLow:instrument->setLowDb((float)e.param.value);return;
+                case ParamId::eqMid:instrument->setMidDb((float)e.param.value);return;
+                case ParamId::eqHigh:instrument->setHighDb((float)e.param.value);return;
+                case ParamId::filter:instrument->setFilter((1.f-(float)e.param.value)*.5f);return;
+                default:break;
+            }
+        }
+    if (e.scope.kind == ScopeKind::channel && targetChannel != nullptr)
         if (auto* input = dynamic_cast<InputBody*> (targetChannel->getBody()))
         {
             const float value = (float) e.param.value;
@@ -876,6 +931,32 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
         }
     switch (e.param.id)
     {
+        case ParamId::musicalSceneQueue:
+            if(e.param.stableId!=0)
+            {
+                const auto* prepared=musicalScenes.prepared((int)e.param.index);
+                if(!prepared||(std::uint64_t)prepared->id.hashCode64()!=e.param.stableId)break;
+            }
+            musicalScenes.setRunning(true);
+            musicalScenes.queue((int)e.param.index,(int)e.param.value); break;
+        case ParamId::musicalSceneCancel:
+            if(e.param.index>=numMusicalScenes) musicalScenes.stop();
+            else musicalScenes.cancel((int)e.param.index); break;
+        case ParamId::channelCue:
+            if(juce::isPositiveAndBelow(slot,kMaxChannels))channelCue[(size_t)slot].store(e.param.value>.5);break;
+        case ParamId::channelSend:
+            if(juce::isPositiveAndBelow(slot,kMaxChannels))channelSend[(size_t)slot].store(std::isfinite(e.param.value)?juce::jlimit(0.f,1.f,(float)e.param.value):0.f);break;
+        case ParamId::sendReturn:
+            sendReturnLevel.store(std::isfinite(e.param.value)?juce::jlimit(0.f,1.f,(float)e.param.value):0.f);break;
+        case ParamId::samplerRoot:
+            if(auto* sampler=targetChannel?dynamic_cast<SamplerBody*>(targetChannel->getBody()):nullptr)
+            {
+                if(isMasterRecording()&&sampler->getRootNote()!=juce::jlimit(0,127,(int)e.param.value))midiRoutingPrinted[(size_t)slot].store(true);
+                sampler->setRootNote((int)e.param.value);
+            }
+            break;
+        case ParamId::performanceTransport:
+            performanceTransportRunning.store(e.param.value>.5);musicalScenes.setRunning(e.param.value>.5);break;
         case ParamId::channelMute:
             if (targetChannel != nullptr)
                 targetChannel->setMuted (e.param.value > 0.5);
@@ -1001,6 +1082,7 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
 
         case ParamId::instGain:
         case ParamId::instMidiChannel:
+            if(isMasterRecording()&&e.param.id==ParamId::instMidiChannel&&juce::isPositiveAndBelow(slot,kMaxChannels))midiRoutingPrinted[(size_t)slot].store(true);
             if (auto* mi = targetChannel != nullptr
                                ? dynamic_cast<MidiInstrumentBody*> (
                                      targetChannel->getBody())
@@ -1008,6 +1090,11 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
             {
                 if (e.param.id == ParamId::instGain) mi->setGain ((float) e.param.value);
                 else                                 mi->setMidiChannel ((int) e.param.value);
+            }
+            else if(auto* sampler=targetChannel?dynamic_cast<SamplerBody*>(targetChannel->getBody()):nullptr)
+            {
+                if(e.param.id==ParamId::instGain)sampler->setGain((float)e.param.value);
+                else sampler->setMidiChannel((int)e.param.value);
             }
             break;
 
@@ -1950,6 +2037,15 @@ void MainPluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     padBank.prepare (sampleRate);
     liveLooper.prepare (sampleRate, samplesPerBlock, outputChannels);
     masterRecorder.prepare (sampleRate, outputChannels, samplesPerBlock);
+    sendReturnRecorder.prepare(sampleRate,outputChannels,samplesPerBlock);
+    sendBus.setSize(outputChannels,samplesPerBlock);sendBus.clear();
+    printedRouteScratch.setSize(outputChannels,samplesPerBlock);
+    sendReverb.setSampleRate(sampleRate);
+    juce::Reverb::Parameters sendParameters;sendParameters.roomSize=.68f;sendParameters.damping=.5f;
+    sendParameters.wetLevel=1;sendParameters.dryLevel=0;sendParameters.width=1;
+    sendReverb.setParameters(sendParameters);sendReverb.reset();
+    for(auto& events:channelMidi)events.ensureSize(16384);
+    for(auto& events:targetedMidi)events.ensureSize(16384);
     retrospectiveRecorder.prepare (sampleRate, outputChannels,
                                    samplesPerBlock, 60.0);
     micRecorder.prepare (sampleRate, getTotalNumInputChannels() > 0 ? getTotalNumInputChannels() : outputChannels, samplesPerBlock);
@@ -2030,6 +2126,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     auto cueBuffer = hasCueOutput ? getBusBuffer (deviceBuffer, false, 1)
                                   : juce::AudioBuffer<float> {};
     juce::AudioBuffer<float>* cueOutput = hasCueOutput ? &cueBuffer : nullptr;
+    currentCueOutput=cueOutput;
 
     // ── Hardware MIDI controller mapping ──────────────────────────────────────
     // CC messages are applied to mapped parameters inside processBlock();
@@ -2112,13 +2209,14 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     if (cueOutput != nullptr)
         cueOutput->clear();
     buffer.clear();
+    sendBus.clear();
 
     const float masterBpm = juce::jlimit (40.0f, 240.0f, getFloatParam ("masterBpm"));
     bool anyDeckPlaying = false;
     for (int i = 0; i < numDecks; ++i)
         anyDeckPlaying = anyDeckPlaying || getBoolParam (deckIds[(size_t) i].play);   // cached id — no RT alloc
     const auto syncSnapshot = sync.update (getBoolParam ("hostSync") ? getPlayHead() : nullptr,
-        masterBpm, anyDeckPlaying, buffer.getNumSamples(), currentSampleRate);
+        masterBpm, performanceTransportRunning.load() || anyDeckPlaying || (musicalScenes.hasActivity()&&musicalScenes.isRunning()), buffer.getNumSamples(), currentSampleRate);
     const int64_t blockRecordingStart = recordingSampleCounter.load (std::memory_order_relaxed);
     // Publish the master clock to the intent dispatcher so events::Event::atSample is a
     // real timeline position rather than 0. Dispatcher::setClockSamples had NO production
@@ -2137,6 +2235,19 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     if (isCapturingPerformance)
         updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
     const bool safePerformance = performanceSafeMode.load (std::memory_order_acquire);
+    musicalScenes.beginBlock(buffer.getNumSamples(),currentSampleRate,syncSnapshot.bpm,syncSnapshot.ppqPosition,
+                             transportSampleCounter,blockRecordingStart,isCapturingPerformance);
+    for(auto& events:targetedMidi)events.clear();
+    auto midiRead=queuedMidiRead.load();const auto midiWrite=queuedMidiWrite.load();
+    while(midiRead!=midiWrite)
+    {
+        const auto& item=queuedMidi[midiRead%queuedMidi.size()];
+        for(int slot=0;slot<kMaxChannels;++slot)
+            if(channelIdBySlot[(size_t)slot].load()==item.channel)
+            {targetedMidi[(size_t)slot].addEvent(item.bytes.data(),item.size,0);break;}
+        ++midiRead;
+    }
+    queuedMidiRead.store(midiRead);
 
     float crossfader = getFloatParam ("crossfader");
     float automixProgress = 0.0f;
@@ -2221,7 +2332,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
 
         for (auto& ch : channelSnapshot->channels)
             if (ch != nullptr)
-                ch->setCompensationSamples (ch->type() == ChannelType::input
+                ch->setCompensationSamples (ch->type() == ChannelType::input || musicalScenes.ownsChannel(ch->slotIndex)
                                             ? 0 : maxLat - ch->getTotalLatencySamples());
     }
 
@@ -2229,6 +2340,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     for (auto& ch : channelSnapshot->channels)
         if (ch != nullptr && ch->isSoloed()) { blockCtx.anySoloed = true; break; }
 
+    bool capturedTypedMidi=false;
     for (int i = 0; i < (int) channelSnapshot->channels.size(); ++i)
     {
         auto& ch = channelSnapshot->channels[(size_t) i];
@@ -2250,13 +2362,39 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         if (body == nullptr)
             continue;
 
+        auto& perChannelMidi=channelMidi[(size_t)slot];perChannelMidi.clear();
+        int midiBytes=0;
+        for(const auto metadata:midi)
+        {
+            if(metadata.numBytes>3||midiBytes+metadata.numBytes+8>12000)continue;
+            perChannelMidi.addEvent(metadata.data,metadata.numBytes,metadata.samplePosition);midiBytes+=metadata.numBytes+8;
+        }
+        perChannelMidi.addEvents(targetedMidi[(size_t)slot],0,buffer.getNumSamples(),0);
+        blockCtx.midi=&perChannelMidi;
+        currentBlockMidi=&perChannelMidi;
+        if(isCapturingPerformance&&(body->type()==ChannelType::sampler||body->type()==ChannelType::midiInstrument))
+        {
+            const int filter=body->type()==ChannelType::sampler?static_cast<SamplerBody*>(body)->getMidiChannel()
+                                                                         :static_cast<MidiInstrumentBody*>(body)->getMidiChannel();
+            auto& captured=targetedMidi[(size_t)slot];captured.clear();
+            for(const auto metadata:perChannelMidi)
+                if(metadata.numBytes>0&&(filter==0||(metadata.data[0]&15)+1==filter))
+                    captured.addEvent(metadata.data,metadata.numBytes,metadata.samplePosition);
+            midiCapture.captureBlock(captured,blockRecordingStart,slot);capturedTypedMidi=true;
+        }
+        currentSendGain[(size_t)slot]=(ch->isMuted()||(blockCtx.anySoloed&&!ch->isSoloed())
+            ||(!body->contributesToMonitorMix()&&!musicalScenes.ownsChannel(slot)))?0.f
+            :ch->cfSide.load()==CrossfaderSide::ac?leftBusGain:ch->cfSide.load()==CrossfaderSide::bd?rightBusGain:1.f;
+        if(isCapturingPerformance&&std::abs(currentSendGain[(size_t)slot]-1.f)>.00001f)
+            midiRoutingPrinted[(size_t)slot].store(true);
+
         if (auto* p = body->trackDeckParams())
         {
             if (! juce::isPositiveAndBelow (slot, kMaxChannels))
                 continue;   // beyond the parameter pool
 
             const auto& ids = deckIds[(size_t) slot];   // pre-concatenated ids — no RT alloc
-            p->play        = getBoolParam  (ids.play);
+            p->play        = getBoolParam  (ids.play) && !musicalScenes.ownsChannel(slot);
             p->volume      = getFloatParam (ids.volume);
             p->fader       = getFloatParam (ids.fader);
             p->low         = getFloatParam (ids.low);
@@ -2312,8 +2450,19 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
 
         if (body->type()==ChannelType::input)
             static_cast<InputBody*>(body)->setPerformanceFxBypassed(safePerformance);
-        ch->processBlock (buffer, blockCtx);
+        ch->processBlock (buffer, blockCtx, musicalScenes.ownsChannel(slot));
     }
+    currentBlockMidi=&midi;
+    musicalScenes.endBlock();
+    // One shared wet-only reverb return. It follows channel mute/solo/crossfader,
+    // remains outside headphone cue, and is captured separately for later editing.
+    const int sendSamples=buffer.getNumSamples();
+    if(sendBus.getNumChannels()>1)sendReverb.processStereo(sendBus.getWritePointer(0),sendBus.getWritePointer(1),sendSamples);
+    else if(sendBus.getNumChannels()==1)sendReverb.processMono(sendBus.getWritePointer(0),sendSamples);
+    sendBus.applyGain(safePerformance?0.f:sendReturnLevel.load());
+    if(isCapturingPerformance)sendReturnRecorder.captureBlock(sendBus,false,sendSamples);
+    for(int c=0;c<juce::jmin(buffer.getNumChannels(),sendBus.getNumChannels());++c)
+        buffer.addFrom(c,0,sendBus,c,0,sendSamples);
 
     // Decayed contribution telemetry. Where only a full mix exists this is an
     // energy estimate; once separated files/RTSS are active the same controls still
@@ -2495,7 +2644,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         masterRecorder.captureBlock (buffer);
     retrospectiveRecorder.captureBlock (buffer);
     // Live MIDI played during the take (RT-safe ring; converted to beats on read).
-    if (isCapturingPerformance)
+    if (isCapturingPerformance && !capturedTypedMidi)
         midiCapture.captureBlock (midi, blockRecordingStart);
     if (isCapturingPerformance)
         recordingSampleCounter.fetch_add (buffer.getNumSamples(), std::memory_order_relaxed);
@@ -2504,6 +2653,11 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // Browser audition is monitoring-only: add it after every capture tap so
     // previewing a candidate never contaminates the performance or master file.
     renderLibraryPreview (cueOutput != nullptr ? *cueOutput : buffer);
+    if(cueOutput!=nullptr)
+        for(int c=0;c<cueOutput->getNumChannels();++c)
+            for(int s=0;s<cueOutput->getNumSamples();++s)
+                cueOutput->setSample(c,s,juce::jlimit(-.98f,.98f,cueOutput->getSample(c,s)));
+    currentCueOutput=nullptr;
 
     // Control-room utilities are deliberately post-capture. Mono compatibility,
     // Dim and Mute change the speakers/headphones, never the recorded or exported
@@ -3592,6 +3746,11 @@ void MainPluginProcessor::buildAndStartArrangement (
     {
         std::vector<ArrangementClipSpec> clips;
         ArrangementMasterAutomationSpec master;
+        std::vector<MidiClipPlayer::SourceNote> notes;
+        std::vector<MidiClipPlayer::SourceExpression> expression;
+        std::vector<MidiClipPlayer::LaneInstrument> instruments;
+        std::vector<MidiClipPlayer::LaneAutomation> midiAutomation;
+        double midiBpm=120;
         double totalLen = 0, startSecs = 0, engineSr = 44100;
     };
     auto payload = std::make_shared<ArrPayload>();
@@ -3600,6 +3759,9 @@ void MainPluginProcessor::buildAndStartArrangement (
     payload->totalLen = totalLen;
     payload->startSecs = startSeconds;
     payload->engineSr = engineSr;
+    payload->notes=pendingMidiNotes;payload->expression=pendingMidiExpression;
+    payload->instruments=pendingMidiInstruments;payload->midiAutomation=pendingMidiAutomation;
+    payload->midiBpm=pendingMidiBpm;
 
     if (loadPool == nullptr)
         return;
@@ -3701,12 +3863,21 @@ void MainPluginProcessor::buildAndStartArrangement (
         copyMasterAutomation (payload->master.limiterCeilingDb,
                               master->limiterCeilingDb);
 
-        juce::MessageManager::callAsync ([this, sched, master, payload,
+        MidiClipPlayer::PreparedSequence midiSchedule;
+        {
+            const std::lock_guard<std::mutex> buildLock(midiBuildMutex);
+            if(!alive->load()||arrangementBuildGeneration.load()!=buildGeneration)return juce::ThreadPoolJob::jobHasFinished;
+            midiSchedule=midiClipPlayer.buildSequence(payload->notes,payload->expression,payload->midiBpm,
+                                                       payload->instruments,payload->midiAutomation);
+        }
+        if(!midiSchedule)return juce::ThreadPoolJob::jobHasFinished;
+        juce::MessageManager::callAsync ([this, sched, master, payload, midiSchedule,
                                           buildGeneration, alive]
         {
             if (! alive->load (std::memory_order_acquire)
                 || arrangementBuildGeneration.load (std::memory_order_relaxed) != buildGeneration)
                 return;
+            midiClipPlayer.publishSequence(midiSchedule);
             arrangementPlayer.setSchedule (sched);
             arrangementPlayer.setMasterAutomation (master);
             arrangementPlayer.setLengthSeconds (payload->totalLen);
@@ -3720,8 +3891,139 @@ void MainPluginProcessor::buildAndStartArrangement (
 void MainPluginProcessor::setMidiNotes (const std::vector<MidiClipPlayer::SourceNote>& notes, double bpm)
 {
     pendingMidiNotes = notes;
+    pendingMidiExpression.clear();
+    pendingMidiInstruments.clear();pendingMidiAutomation.clear();
     pendingMidiBpm   = bpm;
-    midiClipPlayer.setNotes (notes, bpm);   // keep non-TE path in sync
+    // The matching arrangement build prepares MIDI and samples on its worker,
+    // then publishes both schedules together before starting the transport.
+}
+
+void MainPluginProcessor::setMidiSequence(const std::vector<MidiClipPlayer::SourceNote>& notes,
+    const std::vector<MidiClipPlayer::SourceExpression>& expression,double bpm,
+    const std::vector<MidiClipPlayer::LaneInstrument>& instruments,
+    const std::vector<MidiClipPlayer::LaneAutomation>& automation)
+{
+    pendingMidiNotes=notes;pendingMidiExpression=expression;pendingMidiBpm=bpm;
+    pendingMidiInstruments=instruments;pendingMidiAutomation=automation;
+}
+
+std::vector<MidiCapture::CapturedExpression> MainPluginProcessor::getCapturedMidiExpression(double bpm) const
+{ return midiCapture.takeExpression(currentSampleRate,bpm>1?bpm:120); }
+
+bool MainPluginProcessor::setChannelType(int index,ChannelType type)
+{
+    if(isMasterRecording()||musicalScenes.hasActivity()||!juce::isPositiveAndBelow(index,(int)channels.size())
+       ||type==ChannelType::pluginHost)return false;
+    auto old=channels[(size_t)index];if(!old)return false;
+    if(old->type()==type)return true;
+    const int slot=old->slotIndex;
+    if(type==ChannelType::trackDeck&&slot>=numDecks)return false;
+    auto replacement=makeChannel(slot,type,old->id);if(!replacement)return false;
+    replacement->name=old->name;
+    replacement->prepare(currentSampleRate,juce::jmax(1,preparedBlockSize),juce::jmax(1,getChannelCountOfBus(false,0)));
+    if(slot<numDecks)
+    {
+        for(auto& generation:deckLoadGeneration[(size_t)slot])generation.fetch_add(1);
+        if(auto* p=apvts.getParameter(deckPrefix(slot)+"Play"))p->setValueNotifyingHost(0);
+        setStatePathProperty(deckPathProperty(slot),{});
+        for(int lane=1;lane<DeckPlayer::numStemLanes;++lane)setStatePathProperty(deckStemPathProperty(slot,lane),{});
+    }
+    ++samplerLoadGeneration[(size_t)slot];
+    channelCue[(size_t)slot].store(false);channelSend[(size_t)slot].store(0);
+    channels[(size_t)index]=std::move(replacement);publishChannels();refreshLatencyCompensation();return true;
+}
+
+void MainPluginProcessor::setPerformanceTransportPlaying(bool playing)
+{
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::master;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::performanceTransport,playing?1:0);
+    if(playing)stopArrangement();
+    for(const auto& channel:channels)
+        if(channel&&channel->type()==ChannelType::trackDeck&&channel->slotIndex<numDecks)
+            if(auto* p=apvts.getParameter(deckPrefix(channel->slotIndex)+"Play"))
+                p->setValueNotifyingHost(playing&&deckAt(channel->slotIndex).getLoadedAudio()?1.f:0.f);
+}
+bool MainPluginProcessor::isPerformanceTransportPlaying() const
+{
+    if(performanceTransportRunning.load())return true;
+    if(musicalScenes.hasActivity()&&musicalScenes.isRunning())return true;
+    for(int i=0;i<numDecks;++i)if(getBoolParam(deckIds[(size_t)i].play))return true;
+    return false;
+}
+bool MainPluginProcessor::hasDedicatedCueOutput() const noexcept
+{return getBusCount(false)>1&&getChannelCountOfBus(false,1)>=2;}
+void MainPluginProcessor::setChannelCueEnabled(int index,bool enabled)
+{
+    auto id=channelIdForIndex(index);if(id<0)return;
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::channel;scope.channel=id;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::channelCue,enabled?1:0);
+}
+bool MainPluginProcessor::isChannelCueEnabled(int index) const
+{const int slot=getChannelSlot(index);return slot>=0&&channelCue[(size_t)slot].load();}
+void MainPluginProcessor::setChannelSendLevel(int index,float level)
+{
+    auto id=channelIdForIndex(index);if(id<0)return;
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::channel;scope.channel=id;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::channelSend,level);
+}
+float MainPluginProcessor::getChannelSendLevel(int index) const
+{const int slot=getChannelSlot(index);return slot>=0?channelSend[(size_t)slot].load():0;}
+void MainPluginProcessor::setSendReturnLevel(float level)
+{
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::master;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::sendReturn,level);
+}
+bool MainPluginProcessor::queueChannelMidi(int index,const juce::MidiMessage& message)
+{
+    const auto id=channelIdForIndex(index);const int size=message.getRawDataSize();
+    if(id<0||size<1||size>3||message.isSysEx())return false;
+    const auto write=queuedMidiWrite.load();if(write-queuedMidiRead.load()>=queuedMidi.size())return false;
+    auto& item=queuedMidi[write%queuedMidi.size()];item.channel=id;item.size=size;
+    std::copy_n(message.getRawData(),size,item.bytes.begin());queuedMidiWrite.store(write+1);return true;
+}
+juce::String MainPluginProcessor::getSamplerPath(int index) const
+{if(auto* s=dynamic_cast<SamplerBody*>(getChannelBody(index)))return s->getPath();return {};}
+juce::String MainPluginProcessor::getSamplerLoadStatus(int index) const
+{const auto slot=getChannelSlot(index);return slot>=0?samplerLoadStatus[(size_t)slot]:juce::String{};}
+void MainPluginProcessor::setSamplerRootNote(int index,int note)
+{
+    auto id=channelIdForIndex(index);if(id<0)return;
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::channel;scope.channel=id;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::samplerRoot,juce::jlimit(0,127,note));
+}
+void MainPluginProcessor::setSamplerMidiChannel(int index,int channel)
+{setInstMidiChannelDispatched(index,channel);}
+void MainPluginProcessor::loadSamplerFileAsync(int index,const juce::File& file)
+{
+    const auto id=channelIdForIndex(index);const int slot=getChannelSlot(index);
+    if(slot<0||!dynamic_cast<SamplerBody*>(getChannelBody(index)))return;
+    if(isMasterRecording()){samplerLoadStatus[(size_t)slot]="Stop capture before replacing a sample";return;}
+    if(!file.existsAsFile()){samplerLoadStatus[(size_t)slot]="Sample file is missing";return;}
+    samplerLoadStatus[(size_t)slot]="Loading sample (maximum 60 seconds / 64 MiB)";
+    const auto generation=++samplerLoadGeneration[(size_t)slot];
+    loadPool->addJob(std::function<juce::ThreadPoolJob::JobStatus()>([this,id,slot,file,generation,alive=aliveFlag]
+    {
+        juce::AudioFormatManager formats;formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+        std::shared_ptr<DeckPlayer::LoadedAudio> audio;
+        if(reader&&reader->sampleRate>0&&reader->lengthInSamples>1&&reader->lengthInSamples/reader->sampleRate<=60
+           &&reader->lengthInSamples*2*sizeof(float)<=64*1024*1024)
+        {
+            audio=std::make_shared<DeckPlayer::LoadedAudio>();audio->audio.setSize(2,(int)reader->lengthInSamples);
+            audio->sourceSampleRate=reader->sampleRate;audio->path=file.getFullPathName();audio->displayName=file.getFileNameWithoutExtension();
+            if(!reader->read(&audio->audio,0,audio->audio.getNumSamples(),0,true,true))audio.reset();
+        }
+        juce::MessageManager::callAsync([this,id,slot,generation,audio,alive]
+        {
+            if(!alive->load()||samplerLoadGeneration[(size_t)slot]!=generation)return;
+            if(!audio){samplerLoadStatus[(size_t)slot]="Could not decode sample: maximum 60 seconds / 64 MiB";return;}
+            if(isMasterRecording()){samplerLoadStatus[(size_t)slot]="Capture started; previous sample retained. Load again after capture.";return;}
+            const int indexNow=channelIndexForId(id);
+            if(auto* sampler=dynamic_cast<SamplerBody*>(getChannelBody(indexNow)))
+                samplerLoadStatus[(size_t)slot]=sampler->setLoadedAudio(audio)?"Ready: "+audio->displayName:"Sample could not be prepared";
+        });
+        return juce::ThreadPoolJob::jobHasFinished;
+    }));
 }
 
 void MainPluginProcessor::stopArrangement()
@@ -3732,6 +4034,7 @@ void MainPluginProcessor::stopArrangement()
 
 void MainPluginProcessor::serviceDeferredActions()
 {
+    serviceSceneLaunches();
     const auto now = juce::Time::currentTimeMillis();
     std::erase_if (retiredLibraryPreviews,
                    [now] (const RetiredPreview& retired)
@@ -4372,6 +4675,21 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
     for (auto& recorder : deckPrintedRecorders) recorder.reset();
     lastDeckSourceTargets.fill ({});
     lastDeckPrintedTargets.fill ({});
+    sendReturnRecorder.reset();
+    if(!sendReturnRecorder.beginRecording(withSuffix(destinationFile,"-send-return")))
+    {masterRecorder.stopRecording();micRecorder.stopRecording();return false;}
+    lastSendReturnFile=juce::File{};
+    capturedSceneLaunches.clear();
+    for(auto& touched:sceneTouchedTake)touched.store(false);
+    for(auto& routed:midiRoutingPrinted)routed.store(false);
+    for(auto& state:capturedMidiInitial)state={};
+    for(const auto& channel:channels)if(channel)
+    {
+        auto& state=capturedMidiInitial[(size_t)channel->slotIndex];
+        if(auto* sampler=dynamic_cast<SamplerBody*>(channel->getBody()))state.gain=sampler->getGain();
+        if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(channel->getBody()))
+        {state.gain=instrument->getGain();state.low=instrument->getLowDb();state.mid=instrument->getMidDb();state.high=instrument->getHighDb();state.filter=instrument->getFilter();}
+    }
 
     for (int i = 0; i < numDecks; ++i)
     {
@@ -4399,6 +4717,7 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         {
             masterRecorder.stopRecording();
             micRecorder.stopRecording();
+            sendReturnRecorder.stopRecording();
             for (int j = 0; j <= i; ++j)
             {
                 deckSourceRecorders[(size_t) j].stopRecording();
@@ -4433,6 +4752,10 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         // Every file and event buffer is ready before capture begins. All audio
         // taps use one snapshot of this gate for the entire next callback.
         const juce::ScopedLock callbackBoundary (getCallbackLock());
+        capturedInitialScenePositions.fill(-1);
+        for(int slot=0;slot<numMusicalScenes;++slot)
+            if(musicalScenes.getState(slot)==SceneLaunchState::playing)
+                capturedInitialScenePositions[(size_t)slot]=musicalScenes.positionSeconds(slot);
         recordingSessionActive.store (true, std::memory_order_release);
     }
     return true;
@@ -4453,6 +4776,8 @@ juce::File MainPluginProcessor::stopMasterRecording()
     eventDispatcher->endCapture();
     const auto masterFile = masterRecorder.stopRecording();
     const auto micFile = micRecorder.stopRecording();
+    lastSendReturnFile=sendReturnRecorder.stopRecording();
+    serviceSceneLaunches();
     std::array<juce::File, numDecks> sourceDeckFiles;
     std::array<juce::File, numDecks> printedDeckFiles;
     for (int i = 0; i < numDecks; ++i)
@@ -4465,6 +4790,7 @@ juce::File MainPluginProcessor::stopMasterRecording()
         // tap. Their per-channel print is still the editable aligned lane.
         if (sourceDeckFiles[(size_t) i].getFullPathName().isEmpty())
             sourceDeckFiles[(size_t) i] = printedDeckFiles[(size_t) i];
+        if(sceneTouchedTake[(size_t)i].load())sourceDeckFiles[(size_t)i]=printedDeckFiles[(size_t)i];
     }
     for (int i = 0; i < numDecks; ++i)
     {
@@ -4495,6 +4821,91 @@ juce::File MainPluginProcessor::stopMasterRecording()
         endSample, masterFile, micFile, sourceDeckFiles,
         printedDeckFiles, channelNames, channelTypes, channelIds);
     lastPerformanceEventLogFile = performanceRecorder.getEventLogFile();
+    // Persist launch result separately from button intent: these are the actual
+    // sample-clock boundaries, and immutable media IDs/edits used by this take.
+    auto arrangement=juce::JSON::parse(lastArrangementFile);
+    if(auto* object=arrangement.getDynamicObject())
+    {
+        juce::Array<juce::var> launches;
+        for(const auto& launch:capturedSceneLaunches)
+        {
+            auto item=std::make_unique<juce::DynamicObject>();item->setProperty("slot",launch.slot);
+            item->setProperty("sample",launch.atSample);item->setProperty("beat",launch.beat);
+            item->setProperty("sceneId",getMusicalSceneDefinition(launch.slot).getProperty("id"));
+            launches.add(juce::var(item.release()));
+        }
+        object->setProperty("sceneLaunches",launches);
+        juce::Array<juce::var> initialScenes;
+        for(int slot=0;slot<numMusicalScenes;++slot)if(capturedInitialScenePositions[(size_t)slot]>=0)
+        {
+            auto item=std::make_unique<juce::DynamicObject>();item->setProperty("slot",slot);
+            item->setProperty("positionSeconds",capturedInitialScenePositions[(size_t)slot]);
+            item->setProperty("sceneId",getMusicalSceneDefinition(slot).getProperty("id"));initialScenes.add(juce::var(item.release()));
+        }
+        object->setProperty("sceneInitialState",initialScenes);
+        object->setProperty("sceneDefinitionsXml",apvts.state.getChildWithName("MUSICAL_SCENES").toXmlString());
+        object->setProperty("sendReturnFile",lastSendReturnFile.getFullPathName());
+        object->setProperty("sendReturnCaptureStage","post_fx_pre_master");
+        if(auto* lanes=object->getProperty("lanes").getArray())
+            for(auto& lane:*lanes)
+                if(auto* data=lane.getDynamicObject())
+                {
+                    if(data->getProperty("channelType").toString()=="sampler")data->setProperty("captureStage","post_fx");
+                    const int slot=(int)data->getProperty("slotIndex");
+                    if(data->hasProperty("slotIndex")&&juce::isPositiveAndBelow(slot,numDecks)&&sceneTouchedTake[(size_t)slot].load())
+                    {
+                        data->setProperty("captureStage","post_fx");data->setProperty("scenePrinted",true);
+                        // The old deck's play/stop regions do not describe scene
+                        // audio. Use the aligned print as one editable take lane.
+                        auto clip=std::make_unique<juce::DynamicObject>();
+                        clip->setProperty("startSeconds",0.0);clip->setProperty("endSeconds",(double)endSample/currentSampleRate);
+                        clip->setProperty("source",printedDeckFiles[(size_t)slot].getFullPathName());
+                        juce::Array<juce::var> clips;clips.add(juce::var(clip.release()));data->setProperty("clips",clips);
+                    }
+                }
+        lastArrangementFile.replaceWithText(juce::JSON::toString(arrangement,true));
+    }
+    bool includeUnscoped=true;
+    for(const auto& channel:channels)
+        if(channel&&!sceneTouchedTake[(size_t)channel->slotIndex].load()
+           &&(channel->type()==ChannelType::midiInstrument||channel->type()==ChannelType::sampler))
+        {
+            auto* sampler=dynamic_cast<SamplerBody*>(channel->getBody());
+            midiCapture.appendToArrangement(lastArrangementFile,currentSampleRate,getFloatParam("masterBpm"),endSample,
+                channel->slotIndex,sampler?juce::File(sampler->getPath()):juce::File{},sampler?sampler->getRootNote():60,
+                sampler?sampler->isOneShot():false,includeUnscoped);
+            includeUnscoped=false;
+        }
+    auto captured=juce::JSON::parse(lastArrangementFile);
+    if(auto* captures=captured.getProperty("midiCapture",{}).getArray())
+    {
+        const auto events=eventDispatcher->takeRecorded();
+        for(auto& entry:*captures)if(auto* data=entry.getDynamicObject())
+        {
+            const int slot=(int)data->getProperty("slotIndex");if(!juce::isPositiveAndBelow(slot,kMaxChannels))continue;
+            const auto& initial=capturedMidiInitial[(size_t)slot];
+            data->setProperty("usePrintedAudio",midiRoutingPrinted[(size_t)slot].load());
+            data->setProperty("gain",initial.gain);data->setProperty("lowDb",initial.low);data->setProperty("midDb",initial.mid);
+            data->setProperty("highDb",initial.high);data->setProperty("filterControl",initial.filter);
+            using P=stemdeck::events::ParamId;
+            const std::array<P,5> ids{P::instGain,P::eqLow,P::eqMid,P::eqHigh,P::filter};
+            const std::array<const char*,5> keys{"gainAutomation","lowAutomation","midAutomation","highAutomation","filterAutomation"};
+            const std::array<float,5> first{initial.gain,initial.low,initial.mid,initial.high,(1.f-2.f*initial.filter)};
+            for(size_t kind=0;kind<ids.size();++kind)
+            {
+                juce::Array<juce::var> points;
+                auto append=[&](double t,float value){auto point=std::make_unique<juce::DynamicObject>();point->setProperty("timeSeconds",t);point->setProperty("value",value);points.add(juce::var(point.release()));};
+                append(0,first[kind]);
+                for(const auto& e:events)if(e.type==stemdeck::events::EventType::param&&e.scope.channel==channelIdForSlot(slot)&&e.param.id==ids[kind])
+                    append((double)e.atSample/currentSampleRate,(float)e.param.value);
+                data->setProperty(keys[kind],points);
+            }
+        }
+        lastArrangementFile.replaceWithText(juce::JSON::toString(captured,true));
+    }
+    if(midiCapture.getNumEvents()>0)
+        midiCapture.exportMidi(masterFile.getSiblingFile(masterFile.getFileNameWithoutExtension()+"-performance.mid"),
+                               currentSampleRate,getFloatParam("masterBpm"),endSample);
     return masterFile;
 }
 
@@ -4506,7 +4917,7 @@ int MainPluginProcessor::getDroppedBufferCount() const noexcept
 int MainPluginProcessor::getRecorderDroppedBlockCount() const noexcept
 {
     int total = masterRecorder.getDroppedBlockCount()
-              + micRecorder.getDroppedBlockCount();
+              + micRecorder.getDroppedBlockCount()+sendReturnRecorder.getDroppedBlockCount();
     for (const auto& recorder : deckSourceRecorders)
         total += recorder.getDroppedBlockCount();
     for (const auto& recorder : deckPrintedRecorders)
@@ -5320,6 +5731,14 @@ void MainPluginProcessor::restoreFileAssignmentsFromState()
         if (path.isNotEmpty())
             loadPadFileAsync (i, juce::File (path));
     }
+    const auto savedChannels=apvts.state.getChildWithName("CHANNELS");
+    for(int i=0;i<savedChannels.getNumChildren();++i)
+    {
+        const auto channel=savedChannels.getChild(i);
+        const auto path=channel.getProperty("samplerFile").toString();
+        if(path.isNotEmpty())loadSamplerFileAsync(channelIndexForId((juce::int64)channel.getProperty("id",-1)),juce::File(path));
+    }
+    for(int slot=0;slot<numMusicalScenes;++slot)prepareMusicalSceneAsync(slot);
 }
 
 void MainPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
@@ -5327,6 +5746,7 @@ void MainPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto state = apvts.copyState();
     state.setProperty ("midiMap", midiMapping.serialize(), nullptr);
     state.setProperty ("stateVersion", kStateVersion, nullptr);
+    state.setProperty("sendReturnLevel",sendReturnLevel.load(),nullptr);
 
     // ── Channel list ────────────────────────────────────────────────────────
     // Persist which channels exist (type + slot + name + routing). Versioned
@@ -5345,6 +5765,16 @@ void MainPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         c.setProperty ("slot",   ch->slotIndex,            nullptr);
         c.setProperty ("name",   ch->name,                 nullptr);
         c.setProperty ("cfSide", (int) ch->cfSide.load (std::memory_order_relaxed), nullptr);
+        c.setProperty("cue",channelCue[(size_t)ch->slotIndex].load(),nullptr);
+        c.setProperty("send",channelSend[(size_t)ch->slotIndex].load(),nullptr);
+        if(auto* sampler=dynamic_cast<SamplerBody*>(ch->getBody()))
+        {
+            c.setProperty("samplerFile",sampler->getPath(),nullptr);c.setProperty("samplerRoot",sampler->getRootNote(),nullptr);
+            c.setProperty("samplerOneShot",sampler->isOneShot(),nullptr);c.setProperty("instMidiChannel",sampler->getMidiChannel(),nullptr);
+            c.setProperty("instGain",sampler->getGain(),nullptr);
+        }
+        if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(ch->getBody()))
+        {c.setProperty("instMidiChannel",instrument->getMidiChannel(),nullptr);c.setProperty("instGain",instrument->getGain(),nullptr);}
         if (const auto* input = dynamic_cast<InputBody*> (ch->getBody()))
         {
             c.setProperty ("inputGain", input->getInputGain(), nullptr);
@@ -5388,7 +5818,7 @@ bool MainPluginProcessor::capturePerformanceScene (int sceneIndex)
 
     juce::ValueTree scene ("SCENE");
     scene.setProperty ("slot", sceneIndex, nullptr);
-    scene.setProperty ("name", "Scene " + juce::String (sceneIndex + 1), nullptr);
+    scene.setProperty ("name", "Snapshot " + juce::String (sceneIndex + 1), nullptr);
     scene.setProperty ("capturedAt", juce::Time::getCurrentTime().toISO8601 (true), nullptr);
     for (auto* parameter : getParameters())
     {
@@ -5625,6 +6055,11 @@ void MainPluginProcessor::setStateInformation (const void* data, int sizeInBytes
     forceMomentaryParameterOff ("micMonitor");
 
     apvts.replaceState (tree);
+    {const juce::ScopedLock callbackBoundary(getCallbackLock());musicalScenes.reset();}
+    performanceTransportRunning.store(false);
+    for(auto& generation:musicalSceneGeneration)++generation;
+    for(auto& generation:samplerLoadGeneration)++generation;
+    sendReturnLevel.store(juce::jlimit(0.f,1.f,(float)tree.getProperty("sendReturnLevel",.35f)));
     beatGridUndo.clearUndoHistory();
     restoreChannelsFromState();
     hostGraph.restoreState (tree.getChildWithName ("HOST_GRAPH"));
@@ -5963,4 +6398,163 @@ void MainPluginProcessor::updatePerformanceCaptureState (int64_t blockStartSampl
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new MainPluginProcessor();
+}
+
+juce::ValueTree MainPluginProcessor::getMusicalSceneDefinition(int slot) const
+{
+    const auto scenes=apvts.state.getChildWithName("MUSICAL_SCENES");
+    for(int i=0;i<scenes.getNumChildren();++i)
+        if((int)scenes.getChild(i).getProperty("slot",-1)==slot)return scenes.getChild(i).createCopy();
+    return {};
+}
+
+bool MainPluginProcessor::storeMusicalScene(int slot,const juce::String& name,
+                                           const std::vector<SceneClip>& clips,double bpm)
+{
+    if(isMasterRecording()||!juce::isPositiveAndBelow(slot,numMusicalScenes)||!musicalScenes.canReplace(slot)
+       ||clips.empty()||clips.size()>numDecks||!std::isfinite(bpm)||bpm<40||bpm>240)return false;
+    std::uint32_t mask=0;
+    for(const auto& clip:clips)
+    {
+        if(!juce::isPositiveAndBelow(clip.channelSlot,numDecks)||channelIdForSlot(clip.channelSlot)<0
+           ||(mask&(1u<<(unsigned)clip.channelSlot))||!clip.file.existsAsFile()
+           ||!std::isfinite(clip.sourceStartSeconds)||clip.sourceStartSeconds<0
+           ||!std::isfinite(clip.lengthSeconds)||clip.lengthSeconds<0||clip.lengthSeconds>60
+           ||!std::isfinite(clip.gain))return false;
+        mask|=1u<<(unsigned)clip.channelSlot;
+    }
+    auto scenes=apvts.state.getChildWithName("MUSICAL_SCENES");
+    if(!scenes.isValid()){scenes=juce::ValueTree("MUSICAL_SCENES");scenes.setProperty("version",1,nullptr);apvts.state.appendChild(scenes,nullptr);}
+    for(int i=scenes.getNumChildren();--i>=0;)if((int)scenes.getChild(i).getProperty("slot",-1)==slot)scenes.removeChild(i,nullptr);
+    juce::ValueTree scene("SCENE");scene.setProperty("slot",slot,nullptr);
+    scene.setProperty("id",juce::Uuid().toString(),nullptr);scene.setProperty("name",name.trim().substring(0,64),nullptr);
+    scene.setProperty("bpm",bpm,nullptr);scene.setProperty("renderMode","printed_rate_playback",nullptr);
+    for(const auto& clip:clips)
+    {
+        juce::ValueTree item("CLIP");item.setProperty("channelSlot",clip.channelSlot,nullptr);
+        item.setProperty("channelId",channelIdForSlot(clip.channelSlot),nullptr);
+        item.setProperty("clipId",clip.clipId.isNotEmpty()?clip.clipId:juce::Uuid().toString(),nullptr);
+        item.setProperty("mediaId",clip.mediaId,nullptr);item.setProperty("file",clip.file.getFullPathName(),nullptr);
+        item.setProperty("sourceStartSeconds",clip.sourceStartSeconds,nullptr);item.setProperty("lengthSeconds",clip.lengthSeconds,nullptr);
+        item.setProperty("loop",clip.loop,nullptr);item.setProperty("gain",juce::jlimit(0.f,2.f,clip.gain),nullptr);
+        scene.appendChild(item,nullptr);
+    }
+    scenes.appendChild(scene,nullptr);prepareMusicalSceneAsync(slot);return true;
+}
+
+void MainPluginProcessor::prepareMusicalSceneAsync(int slot)
+{
+    if(!juce::isPositiveAndBelow(slot,numMusicalScenes)||!musicalScenes.canReplace(slot))return;
+    auto definition=getMusicalSceneDefinition(slot);if(!definition.isValid())return;
+    const auto generation=++musicalSceneGeneration[(size_t)slot];
+    musicalScenes.setState(slot,SceneLaunchState::preparing);musicalSceneDetails[(size_t)slot]="Decoding phrase audio";
+    const size_t available=128u*1024u*1024u-std::min<size_t>(128u*1024u*1024u,musicalScenes.residentBytesExcluding(slot));
+    loadPool->addJob(std::function<juce::ThreadPoolJob::JobStatus()>([this,slot,generation,definition,available,alive=aliveFlag]() mutable
+    {
+        auto prepared=std::make_shared<stemdeck::MusicalSceneEngine::Prepared>();
+        prepared->slot=slot;prepared->id=definition.getProperty("id").toString();prepared->name=definition.getProperty("name").toString();
+        prepared->bpm=(double)definition.getProperty("bpm",120.0);
+        juce::String failure;
+        if(!std::isfinite(prepared->bpm)||prepared->bpm<40||prepared->bpm>240
+           ||definition.getNumChildren()>numDecks)failure="Invalid scene tempo or channel count";
+        juce::AudioFormatManager formats;formats.registerBasicFormats();
+        for(int i=0;i<definition.getNumChildren()&&failure.isEmpty();++i)
+        {
+            if(!alive->load())return juce::ThreadPoolJob::jobHasFinished;
+            auto item=definition.getChild(i);juce::File file(item.getProperty("file").toString());
+            std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+            if(!reader||reader->sampleRate<=0){failure="A scene source is missing or unreadable";break;}
+            const double startSeconds=(double)item.getProperty("sourceStartSeconds",0.0);
+            if(!std::isfinite(startSeconds)||startSeconds<0||startSeconds>(double)reader->lengthInSamples/reader->sampleRate)
+            {failure="Invalid scene source range";break;}
+            const auto start=(juce::int64)std::llround(startSeconds*reader->sampleRate);
+            double seconds=(double)item.getProperty("lengthSeconds",0.0);
+            if(seconds<=0)seconds=(double)(reader->lengthInSamples-start)/reader->sampleRate;
+            if(!std::isfinite(seconds)||seconds<=0||seconds>60){failure="Scene phrases must be between zero and 60 seconds";break;}
+            const auto length=(juce::int64)std::llround(seconds*reader->sampleRate);
+            if(!std::isfinite(seconds)||seconds>60||start<0||length<2||start+length>reader->lengthInSamples
+               ||prepared->bytes+(size_t)length*2*sizeof(float)>available)
+            {failure="Scenes allow 60 seconds per phrase and 128 MiB total resident audio";break;}
+            stemdeck::MusicalSceneEngine::Clip clip;
+            clip.channelSlot=(int)item.getProperty("channelSlot",-1);clip.channelId=(juce::int64)item.getProperty("channelId",-1);
+            if(!juce::isPositiveAndBelow(clip.channelSlot,numDecks)){failure="Invalid scene channel";break;}
+            clip.clipId=item.getProperty("clipId").toString();clip.mediaId=AnalysisCache::hashFile(file);
+            const auto expected=item.getProperty("mediaId").toString();
+            if(expected.isNotEmpty()&&expected!=clip.mediaId){failure="Scene source changed; choose the new media explicitly";break;}
+            item.setProperty("mediaId",clip.mediaId,nullptr);
+            clip.path=file.getFullPathName();clip.sampleRate=reader->sampleRate;clip.loop=(bool)item.getProperty("loop",true);
+            clip.gain=juce::jlimit(0.f,2.f,(float)item.getProperty("gain",1.f));clip.audio.setSize(2,(int)length);
+            if(!std::isfinite(clip.gain)){failure="Invalid scene clip gain";break;}
+            if(!reader->read(&clip.audio,0,(int)length,start,true,true)){failure="Scene audio decode failed";break;}
+            prepared->mask|=1u<<(unsigned)clip.channelSlot;prepared->bytes+=(size_t)length*2*sizeof(float);
+            prepared->clips.push_back(std::move(clip));
+        }
+        if(prepared->clips.empty()&&failure.isEmpty())failure="Scene has no clips";
+        juce::MessageManager::callAsync([this,slot,generation,prepared,definition,failure,alive]
+        {
+            if(!alive->load()||musicalSceneGeneration[(size_t)slot]!=generation)return;
+            if(failure.isNotEmpty()){musicalScenes.setState(slot,SceneLaunchState::failed);musicalSceneDetails[(size_t)slot]=failure;return;}
+            if(prepared->bytes+musicalScenes.residentBytesExcluding(slot)>128u*1024u*1024u
+               ||!musicalScenes.publish(slot,prepared))
+            {musicalScenes.setState(slot,SceneLaunchState::failed);musicalSceneDetails[(size_t)slot]="Scene memory busy; prepare again";return;}
+            const auto scenes=apvts.state.getChildWithName("MUSICAL_SCENES");
+            for(int i=0;i<scenes.getNumChildren();++i)if((int)scenes.getChild(i).getProperty("slot",-1)==slot)
+            {
+                auto scene=scenes.getChild(i);
+                for(int c=0;c<scene.getNumChildren()&&c<definition.getNumChildren();++c)
+                    scene.getChild(c).setProperty("mediaId",definition.getChild(c).getProperty("mediaId"),nullptr);
+            }
+            musicalSceneDetails[(size_t)slot]="Prepared - tempo changes repitch this printed phrase";
+        });
+        return juce::ThreadPoolJob::jobHasFinished;
+    }));
+}
+
+bool MainPluginProcessor::queueMusicalScene(int slot,int quantum)
+{
+    const auto s=musicalScenes.getState(slot);
+    if(s!=SceneLaunchState::prepared&&s!=SceneLaunchState::cancelled)return false;
+    const auto* prepared=musicalScenes.prepared(slot);if(!prepared)return false;
+    for(const auto& clip:prepared->clips)
+        if(channelIdForSlot(clip.channelSlot)!=clip.channelId)return false;
+    stopArrangement();
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::master;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::musicalSceneQueue,juce::jlimit(1,32,quantum),
+                                  stemdeck::events::GestureFlag::none,(std::uint32_t)slot,(std::uint64_t)prepared->id.hashCode64());
+    logPerformanceEvent(recordingSampleCounter.load(),"scene_queue",{},"slot",juce::String(slot),{},prepared->id);
+    return musicalScenes.getState(slot)==SceneLaunchState::queued;
+}
+void MainPluginProcessor::cancelMusicalScene(int slot)
+{
+    if(!juce::isPositiveAndBelow(slot,numMusicalScenes))return;
+    if(musicalScenes.getState(slot)==SceneLaunchState::preparing)
+    {
+        ++musicalSceneGeneration[(size_t)slot];musicalScenes.publish(slot,{});
+        musicalScenes.setState(slot,SceneLaunchState::cancelled);musicalSceneDetails[(size_t)slot]="Preparation cancelled";
+    }
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::master;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::musicalSceneCancel,1,stemdeck::events::GestureFlag::none,(std::uint32_t)slot);
+}
+void MainPluginProcessor::stopMusicalScenes()
+{
+    stemdeck::events::Scope scope;scope.kind=stemdeck::events::ScopeKind::master;
+    eventDispatcher->dispatchParam(scope,stemdeck::events::ParamId::musicalSceneCancel,1,stemdeck::events::GestureFlag::none,numMusicalScenes);
+}
+MainPluginProcessor::MusicalSceneState MainPluginProcessor::getMusicalSceneState(int slot) const
+{
+    MusicalSceneState result;if(!juce::isPositiveAndBelow(slot,numMusicalScenes))return result;
+    const auto scene=getMusicalSceneDefinition(slot);result.state=musicalScenes.getState(slot);
+    result.name=scene.getProperty("name").toString();result.clipCount=scene.getNumChildren();
+    result.detail=musicalSceneDetails[(size_t)slot];result.launchSample=musicalScenes.launchSample(slot);return result;
+}
+void MainPluginProcessor::serviceSceneLaunches()
+{
+    musicalScenes.collectRetired();
+    stemdeck::MusicalSceneEngine::Launch launch;
+    while(musicalScenes.popLaunch(launch))
+    {
+        capturedSceneLaunches.push_back(launch);
+        logPerformanceEvent(launch.atSample,"scene_launch",{},"slot",juce::String(launch.slot),{},
+                            "beat="+juce::String(launch.beat,9));
+    }
 }

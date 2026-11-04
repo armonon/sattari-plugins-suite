@@ -7,6 +7,9 @@
 namespace
 {
 int failures = 0;
+// Admission budget for tiny fixtures, independent of host recording capacity. Real writes
+// and ZIP byte/flush checks still use the filesystem and can fail normally.
+juce::int64 fixtureSpace(const juce::File&) { return 4LL * 1024 * 1024 * 1024; }
 void expect (bool ok, const char* text) { std::cout << (ok ? "PASS " : "FAIL ") << text << '\n'; if (! ok) ++failures; }
 bool wait (const std::function<bool()>& test)
 {
@@ -40,7 +43,7 @@ int main()
     expect(audio(first,.2f)&&audio(second,.4f),"create real 24-bit audio fixtures");
     juce::String firstId,secondId,crateId;juce::File project,portable;
     {
-        MobileLibraryStore store(root);store.addFile(first,"stem");store.addFile(second,"take");
+        MobileLibraryStore store (root, fixtureSpace);store.addFile(first,"stem");store.addFile(second,"take");
         expect(wait([&]{return store.getEntries().size()==2;}),"both files index asynchronously");
         for(const auto& e:store.getEntries())(e.file==first?firstId:secondId)=e.id;
         expect(store.updateMetadata(firstId,{"Midnight & Light","Ada","Night Shift","F#m",124.5}).wasOk(),"musical metadata saves");
@@ -71,13 +74,22 @@ int main()
         juce::ZipFile zip(portable);expect(zip.getNumEntries()==3,"portable bundle includes only two referenced audio files and manifest");
     }
     {
-        MobileLibraryStore reopened(root);auto entries=reopened.getEntries();
+        MobileLibraryStore reopened (root, fixtureSpace);auto entries=reopened.getEntries();
         for(const auto& e:entries)if(e.id==firstId)expect(e.title=="Midnight & Light"&&e.artist=="Ada"&&e.favorite&&e.kind=="stem"&&e.bpm==124.5,"reindex/restart preserve edited metadata, kind and favorite");
         expect(reopened.getCollections().size()==1&&reopened.getCollections().front().name=="Opening set"&&reopened.getQueue().size()==2,"crates and queue survive restart");
     }
     const auto importedRoot=sandbox.getChildFile("Imported");juce::File importedProject;
     {
-        MobileLibraryStore imported(importedRoot);const auto result=imported.importPortableProject(juce::URL(portable),importedProject);
+        MobileLibraryStore lowSpace(sandbox.getChildFile("LowPortableSpace"),
+            [](const juce::File&)->juce::int64{return 512LL*1024*1024-1;});
+        juce::File unchanged=project;const auto result=lowSpace.importPortableProject(juce::URL(portable),unchanged);
+        expect(result.failed()&&result.getErrorMessage().containsIgnoreCase("free")&&unchanged==project,
+               "injected low storage rejects portable import without replacing the current project");
+        expect(portable.existsAsFile()&&lowSpace.getEntries().empty()&&lowSpace.listProjects().empty(),
+               "low-storage portable rejection preserves the archive and publishes no media or project");
+    }
+    {
+        MobileLibraryStore imported (importedRoot, fixtureSpace);const auto result=imported.importPortableProject(juce::URL(portable),importedProject);
         expect(result.wasOk()&&importedProject.existsAsFile(),"portable project imports into independent library");if(result.failed())std::cout<<result.getErrorMessage()<<'\n';
         juce::MemoryBlock state;juce::var edit;juce::StringPairArray paths;
         expect(imported.restoreProject(importedProject,state,edit,&paths).wasOk()&&paths.size()>=2,"restored bundle supplies engine source relocations");
@@ -113,7 +125,7 @@ int main()
     const auto relativeProject=importedProject.getRelativePathFrom(importedRoot);
     expect(importedRoot.moveFileTo(movedImported),"move imported app container");
     {
-        MobileLibraryStore moved(movedImported);juce::MemoryBlock state;juce::var edit;juce::StringPairArray paths;
+        MobileLibraryStore moved (movedImported, fixtureSpace);juce::MemoryBlock state;juce::var edit;juce::StringPairArray paths;
         const auto result=moved.restoreProject(movedImported.getChildFile(relativeProject),state,edit,&paths);
         const auto relocated=paths.getValue(second.getFullPathName(),{});const auto xml=juce::parseXML(edit.getProperty("arrangementXml",{}).toString());
         expect(result.wasOk()&&juce::File(relocated).isAChildOf(movedImported)&&juce::File(relocated).existsAsFile()&&xml&&xml->getChildElement(0)->getStringAttribute("file")==relocated,"portable XML/take relocation survives a later app-container move");

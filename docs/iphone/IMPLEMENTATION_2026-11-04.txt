@@ -1,0 +1,87 @@
+StemDeck performance/editor implementation — November 4, 2026
+Canonical source: /Users/lillypad/Projects/StemDeck-iPhone
+
+IMPLEMENTED
+
+One native workspace
+Perform / Edit / Mix share the existing processor, arrangement model and project.
+Four compact source selectors focus Track, Voice, Instrument or Sampler controls.
+The desktop layout adds a wider source overview and inspector. Transport, capture,
+Voice and Bounce remain reachable while editing, browsing and opening tools.
+Focused tool categories replace the previous long, mixed control pages.
+
+Performance becomes editable
+The capture keeps printed source lanes, master reference, a separate wet reverb
+return, source identities, MIDI notes and expression, and actual scene launch sample
+positions. Headphone cue stays outside the recorded master.
+MIDI preserves channel, release velocity, sustain, pitch bend, pressure and CCs.
+The shared MIDI renderer applies source gain and edited EQ/filter/reverb/echo.
+Routed performances that cannot be reconstructed exactly retain their printed
+sound by default and keep the MIDI intent. Editing those notes activates MIDI and
+disables only that capture's printed audio; the original file remains available.
+
+Edits become playable
+Edit > more > Send phrase to pad renders the selected phrase/loop into real audio,
+adds it to Bounce and loads the chosen pad. Make scene from section renders
+separate audible lanes and prepares a musical scene. Rendering preserves absolute
+fade, automation and DSP history. It does not rewrite source files or flatten the
+original arrangement. Obsolete render completions cannot overwrite a newly opened
+project's performance material.
+
+Musical scenes
+Eight scene slots store media, stable source identity, loop flags, tempo and clips.
+Preparation/queue/play/cancel/failure are distinct states. Prepared audio launches
+on the musical clock, including a boundary inside an audio callback. Scene changes
+stop omitted clips; Stop releases the scene's source ownership. Existing parameter
+recalls remain available separately as Snapshots.
+
+MIDI and sampler
+The touch piano roll edits note pitch, placement, length, velocity and MIDI channel.
+Its value selector edits bend, pressure, modulation and sustain at the selected
+note's start. Recorded expression remains in the clip and MIDI export.
+The pitched sampler loads real audio off the callback and supports root-note
+transposition, held notes, channel routing and expression. Live touch keys drive
+real voices and record into the capture. Voice/event storage is bounded.
+
+Routing
+Per-source cue uses a dedicated stereo output when the audio device exposes one.
+A wet-only shared reverb send/return is independently recorded and imported as a
+separate editable audio lane. Ordinary two-output routes do not pretend to provide
+independent headphones.
+
+PROJECT COMPATIBILITY
+The canonical arrangement XML retains MIDI, expression, inactive printed fallback
+clips and sampler media. Scene and sampler paths participate in the existing
+recursive portable-media relocation. Earlier project schemas retain defaults.
+Legacy cue, looping, stem, voice FX, pad, master, Bounce, take-comping, recovery,
+WAV/aligned-track/Ableton export paths remain in the app.
+
+HOW TO TRY THE MAIN WORKFLOW
+1. Open Bounce and load a song into source A.
+2. Choose Instrument or Sampler for C; for Sampler, load a short sample.
+3. Open Voice for microphone input. Capture records the set; use wired monitoring.
+4. Stop capture and open Edit. Trim audio, change notes or draw automation.
+5. Select a phrase or loop. In the more menu, send it to a pad or make a scene.
+6. Return to Perform. Launch the prepared scene on the next beat/bar or play the pad.
+7. Save a project, reopen it, and export a WAV or aligned tracks.
+
+BOUNDS AND QUALIFICATION
+Prepared scene phrases are at most 60 seconds each and all resident scene audio is
+limited to 128 MiB. Scene tempo currently uses rate playback: changing tempo also
+changes pitch. It is not pitch-preserving time stretch.
+Sampler assets are at most 60 seconds / 64 MiB. One sampler source/root is supported
+per arrangement lane; differing sounds require separate lanes. Missing sampler
+sources produce an explicit error instead of silently playing a synthesizer.
+There is no third-party plugin host in the iPhone target.
+Background stem separation remains available. These changes do not establish
+instant neural separation, physical round-trip latency, thermal stability, battery
+life or long-session reliability on an iPhone. Those require actual device/audio
+interface and music qualification. No proprietary Algoriddim code is used.
+
+VERIFICATION
+All 13 automated suites pass. macOS standalone and unsigned iOS Release builds
+succeed. Desktop editor/export translation units pass syntax checks.
+See qa-implementation-2026-11-04.txt for complete output and test conditions.
+The native preview gallery uses actual JUCE component renders and synthetic audio,
+including 320x568, 390x844 (safe areas) and 1280x800 desktop layouts.
+The iOS build is unsigned; it is not an installed or device-qualified release.

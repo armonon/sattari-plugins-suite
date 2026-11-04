@@ -23,6 +23,14 @@ public:
     std::function<void()> onAddAudio;
     std::function<void (juce::String)> onStatus;
     std::function<void (juce::File)> onExport;
+    // Completion reports a real prepared asset: kind 0 = pad, 1 = scene.
+    std::function<void (int kind, int slot)> onPerformanceMaterialReady;
+    void sendSelectionToPad (int padIndex);
+    void createSceneFromSelection (int sceneIndex);
+    bool isPreparingPerformanceMaterial() const;
+    void togglePlayback();
+    bool isPlaying() const;
+    void setExternalTransport (bool);
 
     enum class Action { split, duplicate, remove, copy, paste, undo, redo,
                         muteLane, soloLane, loopSelection, toggleLoop };
@@ -34,6 +42,15 @@ public:
                             double length, double fadeIn, double fadeOut,
                             float gainDb);
     bool setFaderPoint (int lane, double seconds, float normalized);
+    enum class Automation { volume, low, mid, high, filter, reverb, echo };
+    void setAutomation (Automation);
+    bool setAutomationPoint (int lane, Automation, double seconds, float normalized);
+    bool addMidiNote (int lane, int pitch, double startBeats, double lengthBeats,
+                      int velocity = 100, int channel = 1);
+    bool setMidiNote (int lane, int clip, int note, int pitch,
+                      double startBeats, double lengthBeats, int velocity, int channel);
+    bool removeMidiNote (int lane, int clip, int note);
+    void showMidiEditor (int lane = -1, int clip = -1);
     bool compFromTake (int index);
     bool restoreTake (int index);
     bool removeSavedTake (int index);

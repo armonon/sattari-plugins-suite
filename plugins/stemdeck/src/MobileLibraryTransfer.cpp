@@ -102,7 +102,7 @@ juce::Result MobileLibraryStore::exportPortableProject (const juce::File& projec
     }
     const auto root = mediaDirectory().getParentDirectory();
     const auto exportDir = root.getChildFile ("Exports");
-    if (exportDir.createDirectory().failed() || exportDir.getBytesFreeOnVolume() < total + projectLimit)
+    if (exportDir.createDirectory().failed() || availableSpace(exportDir) < total + projectLimit)
         return juce::Result::fail ("There is not enough free space to package this project.");
     const auto staging = exportDir.getChildFile (juce::Uuid().toString()); staging.createDirectory();
     struct Cleanup { juce::File file; ~Cleanup() { file.deleteRecursively(); } } cleanup { staging };
@@ -133,7 +133,7 @@ juce::Result MobileLibraryStore::exportPortableProject (const juce::File& projec
     zip.push_back ({ manifestFile, "project.json" });
     const auto target = exportDir.getNonexistentChildFile (juce::File::createLegalFileName (doc.getProperty ("name", "StemDeck project").toString()), ".stemdeck");
     const auto required = stemdeck::mobile::streamingZipSize (zip);
-    if (required < 0 || exportDir.getBytesFreeOnVolume() < required) return juce::Result::fail ("There is not enough free space for this portable project.");
+    if (required < 0 || availableSpace(exportDir) < required) return juce::Result::fail ("There is not enough free space for this portable project.");
     result = stemdeck::mobile::writeStreamingZip (zip, target); if (result.failed()) return result;
     archive = target; return juce::Result::ok();
 }
@@ -149,7 +149,7 @@ juce::Result MobileLibraryStore::importPortableProject (const juce::URL& source,
     auto input = source.createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress));
     auto output = archive.createOutputStream();
     if (! input || ! output) return juce::Result::fail ("Could not read this document. Download it in Files and try again.");
-    if (input->getTotalLength() > archiveLimit + projectLimit || staging.getBytesFreeOnVolume() < reserve + juce::jmax ((juce::int64) 0, input->getTotalLength()) * 2)
+    if (input->getTotalLength() > archiveLimit + projectLimit || availableSpace(staging) < reserve + juce::jmax ((juce::int64) 0, input->getTotalLength()) * 2)
         return juce::Result::fail ("This project is too large or there is not enough free space.");
     auto result = copyBounded (*input, *output, archiveLimit + projectLimit, input->getTotalLength());
     if (result.failed()) return result; input.reset(); output.reset();
@@ -164,7 +164,7 @@ juce::Result MobileLibraryStore::importPortableProject (const juce::URL& source,
         total += entry->uncompressedSize; if (total > archiveLimit + projectLimit) return juce::Result::fail ("The expanded project is larger than 2 GB.");
         if (entry->filename == "project.json") { manifestIndex = i; if (entry->uncompressedSize > projectLimit) return juce::Result::fail ("The project information is too large."); }
     }
-    if (manifestIndex < 0 || staging.getBytesFreeOnVolume() < total + reserve) return juce::Result::fail ("The project manifest is missing or storage is full.");
+    if (manifestIndex < 0 || availableSpace(staging) < total + reserve) return juce::Result::fail ("The project manifest is missing or storage is full.");
     std::unique_ptr<juce::InputStream> manifestStream (zip.createStreamForEntry (manifestIndex));
     if (! manifestStream) return juce::Result::fail ("The project information could not be read.");
     juce::MemoryOutputStream manifestBytes;

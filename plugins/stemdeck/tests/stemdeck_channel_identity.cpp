@@ -352,9 +352,23 @@ int main()
     const int next = restored.addChannel (ChannelType::input);
     check (next >= 0 && restored.getChannelId (next) == 6,
            "ID allocation continues monotonically after state restore");
-    check (restored.addChannel (ChannelType::sampler) < 0
-               && restored.addChannel (ChannelType::pluginHost) < 0,
-           "reserved channel kinds fail explicitly until they have real bodies");
+    const int samplerIndex=restored.addChannel(ChannelType::sampler);
+    auto* sampler=samplerIndex>=0?dynamic_cast<SamplerBody*>(restored.getChannelBody(samplerIndex)):nullptr;
+    check(sampler!=nullptr&&restored.getChannelType(samplerIndex)==ChannelType::sampler,
+          "sampler channel has its own implemented render body");
+    if(sampler)
+    {
+        sampler->prepare(sampleRate,blockSize,2);
+        auto sample=std::make_shared<DeckPlayer::LoadedAudio>();sample->sourceSampleRate=sampleRate;sample->audio.setSize(2,2048);
+        for(int c=0;c<2;++c)for(int s=0;s<2048;++s)sample->audio.setSample(c,s,.2f);
+        check(sampler->setLoadedAudio(sample),"sampler accepts immutable bounded resident source audio");
+        juce::AudioBuffer<float> rendered(2,blockSize);rendered.clear();juce::MidiBuffer notes;
+        notes.addEvent(juce::MidiMessage::noteOn(1,60,(juce::uint8)100),0);
+        BlockContext context;context.numSamples=blockSize;context.midi=&notes;sampler->processInto(rendered,context);
+        check(rendered.getMagnitude(0,blockSize)>.001f,"sampler note events produce actual source audio");
+    }
+    check(restored.addChannel(ChannelType::pluginHost)<0,
+          "unsupported plugin-host channel still fails explicitly");
 
     // Editable lane volume is evaluated by the audio schedule itself, not a UI
     // timer. A 0→1 ramp must be audible within one render block.

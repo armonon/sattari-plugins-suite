@@ -13,9 +13,13 @@ public:
     ~MobilePerformancePanel() override;
     void showDeck (int deckIndex);
     void showVoice (int channelIndex);
+    void showInstrument (int channelIndex);
     void showPads();
+    void showPad (int padIndex);
+    void showScene (int sceneIndex);
     void showMaster();
     void revealSection (const juce::String& section);
+    void setEmbedded (bool);
     void setLibraryStore (MobileLibraryStore*);
     std::function<void()> onClose;
     void resized() override;

@@ -89,7 +89,8 @@ public:
 
     // AUDIO THREAD — RT-safe. Render the body, apply the crossfader-bus gain for this
     // channel's side, and sum into the master output. No allocation/locks/IO here.
-    void processBlock (juce::AudioBuffer<float>& masterOut, const BlockContext& ctx) noexcept
+    void processBlock (juce::AudioBuffer<float>& masterOut, const BlockContext& ctx,
+                       bool preparedSourceOverridesMonitor = false) noexcept
     {
         if (body == nullptr || ctx.numSamples <= 0)
             return;
@@ -123,7 +124,7 @@ public:
         // The body still ran above, so meters stay live and un-soloing is click-free.
         if (frameMuted.load (std::memory_order_relaxed)
             || (ctx.anySoloed && ! soloed.load (std::memory_order_relaxed))
-            || ! body->contributesToMonitorMix())
+            || (! preparedSourceOverridesMonitor && ! body->contributesToMonitorMix()))
             busGain = 0.0f;
 
         if (busGain <= 0.0f)

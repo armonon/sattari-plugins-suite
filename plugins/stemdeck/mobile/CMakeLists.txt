@@ -121,7 +121,10 @@ else()
         "StemDeckChannelIdentity|stemdeck_channel_identity.cpp"
         "StemDeckLoadLatency|stemdeck_loadlatency.cpp"
         "StemDeckStemFx|stemdeck_stemfx.cpp"
-        "StemDeckMobileLayout|stemdeck_mobile_layout.cpp")
+        "StemDeckMobileLayout|stemdeck_mobile_layout.cpp"
+        "StemDeckMidiExpressionContract|stemdeck_midi_expression.cpp"
+        "StemDeckMusicalScenes|stemdeck_musical_scenes.cpp"
+        "StemDeckPerformanceReuse|stemdeck_performance_reuse.cpp")
         string(REPLACE "|" ";" fields "${pair}")
         list(GET fields 0 target)
         list(GET fields 1 source)

@@ -3,9 +3,11 @@
 #include "MobileAudioSession.h"
 #include "MobileDesignTokens.h"
 #include "MobileLibrary.h"
+#include "SamplerBody.h"
 #include "WaveformDisplay.h"
 #include <array>
 #include <map>
+#include <set>
 
 namespace m = stemdeck::mobile;
 namespace
@@ -80,7 +82,7 @@ public:
     void resized() override
     {
         const int count = (int) buttons.size(); if (count == 0) return;
-        const int gap = 6, width = (getWidth() - (count - 1) * gap) / count;
+        const int gap = count>4?4:6, width = (getWidth() - (count - 1) * gap) / count;
         for (int i = 0; i < count; ++i) buttons[(size_t) i]->setBounds (i * (width + gap), 0, width, getHeight());
     }
 };
@@ -138,7 +140,7 @@ private:
 
 struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
 {
-    enum class Page { deck, voice, pads, master, device };
+    enum class Page { deck, voice, instrument, pads, master, device };
     MobilePerformancePanel& owner;
     MainPluginProcessor& processor;
     m::LookAndFeel look;
@@ -148,6 +150,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     juce::Component navigationContent;
     std::vector<std::unique_ptr<m::TouchButton>> navigationButtons;
     std::map<juce::String,juce::Component*> anchors;
+    juce::String selectedSection;
     m::TouchButton close {"",m::Icon::close};
     juce::String title, status;
     struct Section { std::unique_ptr<juce::Component> item; int height; };
@@ -161,11 +164,12 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     std::unique_ptr<MobileLibraryStore> fallbackImports;
     MobileLibraryStore* library=nullptr;
     std::unique_ptr<juce::FileChooser> chooser;
-    int deck=0, channel=-1, cueMode=0, selectedPad=0, ticks=0;
+    int deck=0, channel=-1, cueMode=0, selectedPad=0, ticks=0, selectedScene=0, sceneQuantum=4, octave=4;
+    std::set<int> heldNotes;
     double pendingLoopIn=0, loopBeats=4;
     float waveZoom=1;
     Page page=Page::deck;
-    bool rolling=false, sceneStore=false, forceRefresh=false;
+    bool rolling=false, sceneStore=false, forceRefresh=false, embedded=false;
     MainPluginProcessor::StemReadiness readiness;
 
     Impl (MobilePerformancePanel& o, MainPluginProcessor& p) : owner(o),processor(p)
@@ -174,15 +178,17 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         addAndMakeVisible (close); close.setTitle("Close performance tools");
         close.onClick=[this]{releaseRoll();if(owner.onClose)owner.onClose();};
         addAndMakeVisible(viewport);viewport.setViewedComponent(&content,false);viewport.setScrollBarsShown(true,false);
+        viewport.setScrollBarThickness(3);
         viewport.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::nonHover);
         addAndMakeVisible(navigation);navigation.setViewedComponent(&navigationContent,false);navigation.setScrollBarsShown(false,false);
         navigation.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::nonHover);
         startTimerHz(12);
     }
-    ~Impl() override { stopTimer();releaseRoll();viewport.setViewedComponent(nullptr,false);navigation.setViewedComponent(nullptr,false);sections.clear();setLookAndFeel(nullptr); }
+    ~Impl() override { stopTimer();releaseRoll();releaseKeys();viewport.setViewedComponent(nullptr,false);navigation.setViewedComponent(nullptr,false);sections.clear();setLookAndFeel(nullptr); }
     InputBody* input() const { return dynamic_cast<InputBody*>(processor.getChannelBody(channel)); }
     void releaseRoll() { if(rolling){processor.endDeckLoopRoll(deck);rolling=false;} }
-    void note(juce::String value){status=std::move(value);repaint();}
+    void note(juce::String value){status=std::move(value);resized();repaint();}
+    void releaseKeys(){for(int note:heldNotes)processor.queueChannelMidi(channel,juce::MidiMessage::noteOff(1,note));heldNotes.clear();}
     template<class T> T& add(std::unique_ptr<T> item,int height)
     { auto& ref=*item;content.addAndMakeVisible(ref);sections.push_back({std::move(item),height});return ref; }
     TextRow& text(juce::String value,int height=40,bool heading=false)
@@ -222,14 +228,15 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     }
     void begin(Page next,juce::String name)
     {
-        releaseRoll();page=next;title=std::move(name);refreshers.clear();anchors.clear();navigationButtons.clear();sections.clear();waveform=nullptr;
+        releaseRoll();releaseKeys();page=next;title=std::move(name);refreshers.clear();anchors.clear();selectedSection.clear();navigationButtons.clear();sections.clear();waveform=nullptr;
         waveNote=syncNote=voiceNote=padNote=masterNote=loopNote=nullptr;wavePaths.fill({});status.clear();viewport.setViewPosition(0,0);
     }
     void finish()
     {
-        const juce::StringArray categories=page==Page::deck?juce::StringArray{"Wave","Cues","Loop","FX","Stems","Tempo","Grid"}
-            :page==Page::voice?juce::StringArray{"Input","Tone","FX","Comp"}
-            :page==Page::pads?juce::StringArray{"Samples","XY","Scenes","Loop"}
+        const juce::StringArray categories=page==Page::deck?juce::StringArray{"Wave","Cues","Loop","Level","EQ","FX","Stems","Tempo","Grid","Routing"}
+            :page==Page::voice?juce::StringArray{"Input","Tone","FX","Comp","Routing"}
+            :page==Page::instrument?juce::StringArray{"Play","Sound","Routing"}
+            :page==Page::pads?juce::StringArray{"Samples","XY","Scenes","Loop","Snapshots"}
             :page==Page::master?juce::StringArray{"Level","Monitor","FX","Mastering"}:juce::StringArray{};
         for(const auto& category:categories)
         {
@@ -237,13 +244,17 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
             auto button=std::make_unique<m::TouchButton>(category);button->segment=true;
             button->onClick=[this,category]{reveal(category);};navigationContent.addAndMakeVisible(*button);navigationButtons.push_back(std::move(button));
         }
-        navigation.setViewPosition(0,0);resized();forceRefresh=true;timerCallback();
+        navigation.setViewPosition(0,0);
+        if(!navigationButtons.empty())selectedSection=navigationButtons.front()->caption.toLowerCase();
+        reveal(selectedSection);resized();forceRefresh=true;timerCallback();
     }
     void reveal(const juce::String& key)
     {
         auto found=anchors.find(key.toLowerCase());if(found==anchors.end())return;
-        viewport.setViewPosition(0,juce::jmax(0,found->second->getY()-8));
+        releaseRoll();releaseKeys();selectedSection=key.toLowerCase();viewport.setViewPosition(0,0);resized();
         for(auto& button:navigationButtons)button->setToggleState(button->caption.equalsIgnoreCase(key),juce::dontSendNotification);
+        for(auto& button:navigationButtons)if(button->getToggleState())
+            navigation.setViewPosition(juce::jmax(0,button->getX()-12),0);
     }
     double beatSeconds() const {return 60.0/juce::jmax(40.f,readParameter(processor,deckPrefix(deck)+"Bpm"));}
     void makeLoop(double beats)
@@ -279,8 +290,10 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         auto& jumps=buttons();jumps.add("-4 beats",[this]{processor.beatJumpDeck(deck,-1);});jumps.add("+4 beats",[this]{processor.beatJumpDeck(deck,1);});
         auto& rolls=buttons();for(double beats:{.25,1.0,4.0}){auto& b=rolls.add("Roll "+juce::String(beats,beats<1?2:0),[]{});b.setViewportIgnoreDragFlag(true);b.onStateChange=[this,beats,&b]{if(b.isDown()&&!rolling){processor.beginDeckLoopRoll(deck,beats*beatSeconds());rolling=true;}else if(!b.isDown())releaseRoll();};}
         text("Hold a Roll pad. Release to return to the running track.",36);
-        heading("Mix + effects","FX");parameter("Channel level",prefix+"Volume"," dB");parameter("Channel fader",prefix+"Fader",{},1);
+        heading("Channel level","Level");parameter("Channel trim",prefix+"Volume"," dB");parameter("Performance fader",prefix+"Fader",{},1);
+        heading("Channel tone","EQ");
         parameter("Low",prefix+"Low"," dB");parameter("Mid",prefix+"Mid"," dB");parameter("High",prefix+"High"," dB");
+        heading("Filter + space","FX");
         parameter("Filter",prefix+"Filter");parameter("Reverb",prefix+"RevMix");parameter("Echo",prefix+"EchoMix");
         heading("Stems");auto& stemActions=buttons();auto& prepare=stemActions.add("Prepare stems",[this]{processor.requestDeckAiStemsAsync(deck);});refreshers.push_back([this,&prepare]{prepare.setEnabled(readiness.canPrepare);});stemActions.add("Restore mix",[this,prefix]{for(int i=0;i<4;++i){processor.setStemMutedDispatched(deck,i,false);processor.setStemSoloedDispatched(deck,i,false);writeParameter(processor,prefix+"Stem"+DeckPlayer::stemLaneId(i+1)+"Gain",100);}});
         for(int lane:{4,1,2,3})
@@ -302,6 +315,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         auto& markers=buttons();markers.add("Add anchor",[this]{processor.beginDeckBeatGridEdit(deck,"Add phone warp anchor");processor.addDeckUserWarpMarker(deck,processor.getDeckPlayheadSeconds(deck));});markers.add("Clear anchors",[this]{processor.beginDeckBeatGridEdit(deck,"Clear phone warp anchors");processor.clearDeckUserWarpMarkers(deck);});
         auto& undo=buttons();undo.add("Undo grid",[this]{processor.undoDeckBeatGridEdit();});undo.add("Redo grid",[this]{processor.redoDeckBeatGridEdit();});
         auto& dj=buttons();dj.add("Intro end here",[this]{processor.setIntroEnd(deck,processor.getDeckPlayheadSeconds(deck));});dj.add("Outro here",[this]{processor.setOutroStart(deck,processor.getDeckPlayheadSeconds(deck));});
+        heading("Output + sends","Routing");for(int i=0;i<processor.getNumChannels();++i)if(processor.getChannelSlot(i)==deck){buildRouting(i);break;}
         finish();
     }
     void requestInput(std::function<void()> action)
@@ -342,6 +356,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         }
         text("Effects reach the monitored mix and printed input channel. The dry microphone safety recording stays separate.",56);
         auto& reset=buttons();reset.add("Reset voice effects",[this]{for(int b=0;b<3;++b)processor.setInputEqDispatched(channel,b,0);processor.setInputFilterDispatched(channel,.5f);processor.setInputReverbDispatched(channel,0);processor.setInputEchoDispatched(channel,0);for(int c=0;c<4;++c)processor.setInputCompressorDispatched(channel,c,std::array<float,4>{-18,1,5,100}[(size_t)c]);});
+        heading("Output + sends","Routing");buildRouting(channel);
         finish();
     }
     void buildDevice()
@@ -355,6 +370,56 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         }
         else text("Audio devices are managed by the host in this build.",60);
         finish();
+    }
+    void buildInstrument(int index)
+    {
+        begin(Page::instrument,"Playable source");channel=index;
+        if(channel<0||channel>=processor.getNumChannels()){text("Choose a source first.");finish();return;}
+        const bool sampler=processor.getChannelType(channel)==ChannelType::sampler;
+        title=sampler?"Sampler":"Instrument";
+        auto& description=text(sampler?"Load a sample, then play it chromatically.":"Polyphonic instrument / touch keys or connect MIDI",40);anchors["play"]=&description;
+        if(sampler)refreshers.push_back([this,&description]{const auto path=processor.getSamplerPath(channel);const auto state=processor.getSamplerLoadStatus(channel);description.value=(path.isEmpty()?"Choose a sample to begin.":juce::File(path).getFileNameWithoutExtension())+(state.isEmpty()?juce::String{}:"\n"+state);description.repaint();});
+        for(int row=0;row<2;++row)
+        {
+            auto& keys=buttons(56);
+            for(int col=0;col<6;++col)
+            {
+                const int semitone=row*6+col;auto& key=keys.add({},[]{});key.setViewportIgnoreDragFlag(true);key.accent=std::array<juce::Colour,4>{m::mint,m::blue,m::lilac,m::coral}[(size_t)(col%4)];
+                key.onStateChange=[this,semitone,&key]{const int noteNumber=juce::jlimit(0,127,12*(octave+1)+semitone);if(key.isDown()&&heldNotes.count(noteNumber)==0){if(processor.queueChannelMidi(channel,juce::MidiMessage::noteOn(1,noteNumber,(juce::uint8)105)))heldNotes.insert(noteNumber);}else if(!key.isDown()&&heldNotes.erase(noteNumber)>0)processor.queueChannelMidi(channel,juce::MidiMessage::noteOff(1,noteNumber));};
+                refreshers.push_back([this,semitone,&key]{const auto name=juce::MidiMessage::getMidiNoteName(12*(octave+1)+semitone,true,true,4);if(key.caption!=name)key.setCaption(name);});
+            }
+        }
+        auto& octaves=buttons();octaves.add("Octave -",[this]{releaseKeys();octave=juce::jmax(0,octave-1);});octaves.add("Octave +",[this]{releaseKeys();octave=juce::jmin(8,octave+1);});octaves.add("All notes off",[this]{releaseKeys();processor.queueChannelMidi(channel,juce::MidiMessage::allNotesOff(1));});
+        heading("Source sound","Sound");
+        if(sampler)
+        {
+            auto& load=buttons();auto& loadButton=load.add("Load sample from Files",[this]{importSampler();});
+            refreshers.push_back([this,&loadButton]{loadButton.setEnabled(!processor.isMasterRecording());});
+            auto& loadState=text({},52);refreshers.push_back([this,&loadState]{loadState.value=processor.getSamplerLoadStatus(channel);loadState.repaint();});
+            control("Root note",0,127,1,60,[this]{auto* body=dynamic_cast<SamplerBody*>(processor.getChannelBody(channel));return body?body->getRootNote():60;},[this](double value){processor.setSamplerRootNote(channel,(int)value);});
+            text("Root note plays the original pitch. Other notes transpose it. Samples can be up to 60 seconds and 64 MiB decoded.",64);
+        }
+        else text("Built-in polyphonic instrument. Notes, velocity and expression use the same performance capture path.",64);
+        heading("Channel routing","Routing");buildRouting(channel);
+        finish();
+    }
+    void importSampler()
+    {
+        if(chooser||library==nullptr)return;
+        chooser=std::make_unique<juce::FileChooser>("Choose a sampler sound",juce::File{},"*.wav;*.aif;*.aiff;*.mp3;*.m4a;*.flac");
+        auto safe=juce::Component::SafePointer<Impl>(this);const int target=channel;
+        chooser->launchAsync(juce::FileBrowserComponent::openMode|juce::FileBrowserComponent::canSelectFiles,[safe,target](const juce::FileChooser& picker){if(!safe)return;auto url=picker.getURLResult();safe->chooser.reset();if(url.isEmpty())return;
+            safe->library->importAudio(url,[safe,target](juce::File file,juce::String error){if(!safe)return;if(error.isNotEmpty())safe->note(error);else{safe->processor.loadSamplerFileAsync(target,file);safe->note({});}},"sample");});
+    }
+    void buildRouting(int index)
+    {
+        if(processor.getChannelType(index)==ChannelType::sampler||processor.getChannelType(index)==ChannelType::midiInstrument)
+            control("Source gain",0,3,.01,1,[this,index]{auto* body=processor.getChannelBody(index);if(auto* sampler=dynamic_cast<SamplerBody*>(body))return (double)sampler->getGain();if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(body))return (double)instrument->getGain();return 1.;},[this,index](double value){processor.setInstGainDispatched(index,(float)value);});
+        auto& route=buttons();auto& cue=toggle(route,"Headphone cue",[this,index]{return processor.isChannelCueEnabled(index);},[this,index](bool on){processor.setChannelCueEnabled(index,on);});
+        refreshers.push_back([this,&cue]{cue.setEnabled(processor.hasDedicatedCueOutput());});
+        text(processor.hasDedicatedCueOutput()?"Cue uses dedicated output channels 3 / 4.":"Connect an output with channels 3 / 4 to use independent headphone cue.",48);
+        control("FX send",0,1,.005,0,[this,index]{return processor.getChannelSendLevel(index);},[this,index](double value){processor.setChannelSendLevel(index,(float)value);});
+        control("FX return",0,1,.005,1,[this]{return processor.getSendReturnLevel();},[this](double value){processor.setSendReturnLevel((float)value);});
     }
     void importAudioURL(const juce::URL& url,int target,bool pad)
     {
@@ -384,12 +449,45 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         control("Pad level",-60,stemdeck::gainscale::kMaxDb,.1,0,[this]{return readParameter(processor,"pad"+juce::String(selectedPad+1)+"Gain");},[this](double v){writeParameter(processor,"pad"+juce::String(selectedPad+1)+"Gain",(float)v);}," dB");
         heading("Master XY","XY");add(std::make_unique<MasterXY>(processor),230);text("Touches shape the full mix and are captured as editable control events.",40);
         auto& reset=buttons();reset.add("Reset master effects",[this]{writeParameter(processor,"masterFxX",.5f);writeParameter(processor,"masterFxY",0);});
-        heading("Performance scenes","Scenes");auto& mode=buttons();toggle(mode,"Store mode",[this]{return sceneStore;},[this](bool on){sceneStore=on;});text("Store remembers mixer controls. Recall changes controls; it does not load tracks.",42);
-        auto& scenes=buttons();for(int i=0;i<MainPluginProcessor::numPerformanceScenes;++i){auto& b=scenes.add(juce::String(i+1),[this,i]{if(sceneStore){processor.capturePerformanceScene(i);note("Scene "+juce::String(i+1)+" stored.");}else if(!processor.recallPerformanceScene(i))note("Enable Store mode to save this scene first.");});refreshers.push_back([this,i,&b]{b.setToggleState(processor.hasPerformanceScene(i),juce::dontSendNotification);});}
+        heading("Musical scenes","Scenes");
+        choice("Launch on",{"Now","Next beat","Next bar","Every 2 bars"},[this]{return sceneQuantum==0?0:sceneQuantum==1?1:sceneQuantum==4?2:3;},[this](int value){sceneQuantum=std::array<int,4>{0,1,4,8}[(size_t)juce::jlimit(0,3,value)];});
+        for(int row=0;row<2;++row)
+        {
+            auto& scenes=buttons(52);
+            for(int col=0;col<4;++col)
+            {
+                const int index=row*4+col;auto& button=scenes.add(juce::String(index+1),[this,index]{selectedScene=index;const auto state=processor.getMusicalSceneState(index);
+                    if(state.state==MainPluginProcessor::SceneLaunchState::queued){processor.cancelMusicalScene(index);note("Scene launch cancelled.");}
+                    else if(!processor.queueMusicalScene(index,sceneQuantum))note(state.detail.isNotEmpty()?state.detail:"Save a section from Edit or store the current tracks first.");});
+                refreshers.push_back([this,index,&button]{const auto state=processor.getMusicalSceneState(index);const bool queued=state.state==MainPluginProcessor::SceneLaunchState::queued,playing=state.state==MainPluginProcessor::SceneLaunchState::playing;button.accent=queued?m::coral:m::mint;button.setToggleState(queued||playing,juce::dontSendNotification);const auto caption=juce::String(index+1)+(queued?" Wait":playing?" Live":"");if(button.caption!=caption)button.setCaption(caption);});
+            }
+        }
+        auto& sceneInfo=text({},60);refreshers.push_back([this,&sceneInfo]{const auto state=processor.getMusicalSceneState(selectedScene);sceneInfo.value="Scene "+juce::String(selectedScene+1)+" / "+state.name+"\n"+state.detail;sceneInfo.repaint();});
+        auto& sceneActions=buttons();sceneActions.add("Store tracks here",[this]{storeTrackScene();});sceneActions.add("Stop scenes",[this]{processor.stopMusicalScenes();});
+        text("Save edited sections to a scene in Edit. Scenes retain their audio identities and launch on the session clock.",48);
         heading("Live loop","Loop");loopNote=&text({},40);auto& capture=buttons();for(int bars:{1,2,4})capture.add(juce::String(bars)+" bar"+(bars>1?"s":""),[this,bars]{processor.requestLiveLoopCapture(bars);note("Live loop capture requested on the performance clock.");});
         auto& looper=buttons();auto& loopPlay=looper.add("Play / stop",[this]{processor.toggleLiveLoopPlayback();});auto& overdub=looper.add("Overdub",[this]{processor.toggleLiveLoopOverdub();});looper.add("Clear",[this]{processor.clearLiveLoop();});
         refreshers.push_back([this,&loopPlay,&overdub]{loopPlay.setEnabled(processor.hasLiveLoop());overdub.setEnabled(processor.hasLiveLoop());overdub.setToggleState(processor.getLiveLooperState()==stemdeck::LiveLooper::State::overdubbing,juce::dontSendNotification);});
+        heading("Control snapshots","Snapshots");auto& mode=buttons();toggle(mode,"Store mode",[this]{return sceneStore;},[this](bool on){sceneStore=on;});text("Snapshots recall mixer settings only. Use Scenes to launch musical material.",48);
+        auto& snapshots=buttons();for(int i=0;i<MainPluginProcessor::numPerformanceScenes;++i){auto& b=snapshots.add(juce::String(i+1),[this,i]{if(sceneStore){processor.capturePerformanceScene(i);note("Snapshot "+juce::String(i+1)+" stored.");}else if(!processor.recallPerformanceScene(i))note("Enable Store mode to save this snapshot first.");});refreshers.push_back([this,i,&b]{b.setToggleState(processor.hasPerformanceScene(i),juce::dontSendNotification);});}
         finish();
+    }
+    void storeTrackScene()
+    {
+        std::vector<MainPluginProcessor::SceneClip> clips;
+        for(int slot=0;slot<4;++slot)
+        {
+            bool track=false;for(int ch=0;ch<processor.getNumChannels();++ch)if(processor.getChannelSlot(ch)==slot)track=processor.getChannelType(ch)==ChannelType::trackDeck;
+            const juce::File file(processor.getDeckPath(slot));if(!track||!file.existsAsFile())continue;
+            MainPluginProcessor::SceneClip clip;clip.channelSlot=slot;clip.file=file;
+            const bool loop=processor.isDeckLoopActive(slot);clip.sourceStartSeconds=loop?processor.getDeckLoopInSeconds(slot):0.;
+            clip.lengthSeconds=(loop?processor.getDeckLoopOutSeconds(slot):processor.getDeckTotalSeconds(slot))-clip.sourceStartSeconds;
+            clip.loop=loop;clip.clipId=juce::Uuid().toString();
+            if(clip.lengthSeconds>0)clips.push_back(std::move(clip));
+        }
+        if(clips.empty()){note("Load a track or send a section from Edit first.");return;}
+        if(!processor.storeMusicalScene(selectedScene,"Scene "+juce::String(selectedScene+1),clips,readParameter(processor,"masterBpm"))){note("This scene could not be saved.");return;}
+        note("Preparing scene "+juce::String(selectedScene+1)+" with its source audio.");
     }
     void buildMaster()
     {
@@ -402,7 +500,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         toggle(monitor,"Dim",[this]{return processor.isMasterMonitorDim();},[this](bool on){processor.setMasterMonitorDim(on);});
         toggle(monitor,"Mute",[this]{return processor.isMasterMonitorMute();},[this](bool on){processor.setMasterMonitorMute(on);});
         text("Monitor controls change what you hear. Recorded audio stays unchanged.",40);
-        text(processor.getLibraryPreviewState().routedToDedicatedCue?"Bounce previews use the separate cue output.":"Bounce previews use this device's main output. A separate deck headphone mix is not configured.",56);
+        text(processor.hasDedicatedCueOutput()?"Source headphone cue uses outputs 3 / 4. Main playback uses outputs 1 / 2.":"Main playback uses outputs 1 / 2. Connect a four-output interface for independent source headphone cue.",56);
         auto& route=buttons();auto& setup=route.add("Audio output + buffer",[this]{if(!processor.isMasterRecording()){juce::Component::SafePointer<Impl> safe(this);juce::MessageManager::callAsync([safe]{if(safe)safe->buildDevice();});}});
         refreshers.push_back([this,&setup]{setup.setEnabled(!processor.isMasterRecording());});
         heading("Master effects","FX");parameter("Filter","masterFxX",{},.5);parameter("Space + echo","masterFxY");
@@ -454,23 +552,35 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         }
         if(page==Page::device)for(auto& section:sections)if(dynamic_cast<juce::AudioDeviceSelectorComponent*>(section.item.get()))section.item->setEnabled(!processor.isMasterRecording());
     }
-    void visibilityChanged() override {if(!isShowing())releaseRoll();}
+    void visibilityChanged() override {if(!isShowing()){releaseRoll();releaseKeys();}}
     void resized() override
     {
         close.setBounds(getWidth()-60,10,48,48);
-        const bool hasNavigation=!navigationButtons.empty();navigation.setVisible(hasNavigation);navigation.setBounds(12,68,getWidth()-24,48);
+        const int header=embedded?0:68;
+        const bool hasNavigation=!navigationButtons.empty();navigation.setVisible(hasNavigation);navigation.setBounds(12,header,getWidth()-24,48);
         int navX=0;for(auto& button:navigationButtons){const int width=juce::jmax(60,button->caption.length()*9+24);button->setBounds(navX,0,width,44);navX+=width+4;}
         navigationContent.setSize(navX,44);
-        const int top=hasNavigation?124:68;viewport.setBounds(0,top,getWidth(),juce::jmax(0,getHeight()-top-48));
+        const int top=header+(hasNavigation?54:0);viewport.setBounds(0,top,getWidth(),juce::jmax(0,getHeight()-top-(status.isEmpty()?0:44)));
         const int width=juce::jmax(0,viewport.getMaximumVisibleWidth()-32);int y=8;
-        for(auto& section:sections){section.item->setBounds(16,y,width,section.height);y+=section.height+8;}
+        // A category is a focused page, not an anchor into an ever-growing
+        // settings document. Keep every real control, and only lay out the
+        // selected category; scrolling is local to that category on small phones.
+        juce::String category=navigationButtons.empty()?juce::String{}:navigationButtons.front()->caption.toLowerCase();
+        for(auto& section:sections)
+        {
+            for(const auto& anchor:anchors)if(anchor.second==section.item.get())category=anchor.first;
+            const bool visible=selectedSection.isEmpty()||category==selectedSection;
+            section.item->setVisible(visible);
+            if(visible){section.item->setBounds(16,y,width,section.height);y+=section.height+8;}
+            else section.item->setBounds(0,0,0,0);
+        }
         content.setSize(viewport.getMaximumVisibleWidth(),y+16);
-        close.setVisible(true);close.toFront(false);
+        close.setVisible(!embedded);close.toFront(false);
     }
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(m::bg);m::label(g,title,{18,10,(float)juce::jmax(0,getWidth()-88),48},20,m::text,true);
-        g.setColour(m::line);g.drawHorizontalLine(66,16.f,(float)getWidth()-16);
+        g.fillAll(m::bg);if(!embedded){m::label(g,title,{18,10,(float)juce::jmax(0,getWidth()-88),48},20,m::text,true);
+        g.setColour(m::line);g.drawHorizontalLine(66,16.f,(float)getWidth()-16);}
         g.setColour(m::muted);g.setFont(m::font(12));g.drawFittedText(status,getLocalBounds().removeFromBottom(46).reduced(16,4),juce::Justification::centredLeft,2);
     }
 };
@@ -479,9 +589,13 @@ MobilePerformancePanel::MobilePerformancePanel(MainPluginProcessor& p):impl(std:
 MobilePerformancePanel::~MobilePerformancePanel()=default;
 void MobilePerformancePanel::showDeck(int index){impl->buildDeck(index);}
 void MobilePerformancePanel::showVoice(int index){impl->buildVoice(index);}
+void MobilePerformancePanel::showInstrument(int index){impl->buildInstrument(index);}
 void MobilePerformancePanel::showPads(){impl->buildPads();}
+void MobilePerformancePanel::showPad(int index){impl->selectedPad=juce::jlimit(0,PadBank::numPads-1,index);impl->buildPads();impl->reveal("Samples");}
+void MobilePerformancePanel::showScene(int index){impl->selectedScene=juce::jlimit(0,MainPluginProcessor::numMusicalScenes-1,index);impl->buildPads();impl->reveal("Scenes");}
 void MobilePerformancePanel::showMaster(){impl->buildMaster();}
 void MobilePerformancePanel::revealSection(const juce::String& section){impl->reveal(section);}
+void MobilePerformancePanel::setEmbedded(bool embedded){impl->embedded=embedded;impl->resized();impl->repaint();}
 void MobilePerformancePanel::setLibraryStore(MobileLibraryStore* store){impl->library=store;}
 void MobilePerformancePanel::resized(){impl->setBounds(getLocalBounds());}
 void MobilePerformancePanel::paint(juce::Graphics& g){g.fillAll(m::bg);}

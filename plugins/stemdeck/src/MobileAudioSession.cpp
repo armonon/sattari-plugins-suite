@@ -31,7 +31,19 @@ void MobileAudioSession::requestMicrophone (std::function<void (bool)> completio
         { if (completion) completion (true); return; }
         // Re-open only on the first explicit mic action. Never change the route
         // during an already active capture just because the Record view opened.
-        const auto error = manager->initialise (1, 2, nullptr, true);
+        auto setup=manager->getAudioDeviceSetup();
+        // Preserve a deliberately selected four-output interface and its channel
+        // mask. Enabling the microphone must never collapse headphones to stereo.
+        const int outputs=device?juce::jmax(2,device->getActiveOutputChannels().countNumberOfSetBits()):2;
+        setup.inputChannels.clear();setup.inputChannels.setBit(0);setup.useDefaultInputChannels=false;
+        if(setup.inputDeviceName.isEmpty())
+            if(auto* type=manager->getCurrentDeviceTypeObject())
+            {
+                const auto names=type->getDeviceNames(true);
+                const int preferred=type->getDefaultDeviceIndex(true);
+                if(juce::isPositiveAndBelow(preferred,names.size()))setup.inputDeviceName=names[preferred];
+            }
+        const auto error = manager->initialise (1, outputs, nullptr, true, {}, &setup);
         if (error.isNotEmpty()) { if (completion) completion (false); return; }
         preferInteractiveBuffer();
         device = manager->getCurrentAudioDevice();

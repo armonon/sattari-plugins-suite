@@ -1,4 +1,14 @@
-StemDeck mobile feature homes — 2026-10-29
+StemDeck mobile feature homes — updated 2026-11-04
+
+CURRENT WORKSPACE
+Perform / Edit / Mix now share persistent transport/capture and four focused
+Track/Voice/Instrument/Sampler sources. Musical Scenes are distinct from parameter
+Snapshots. Edit can send rendered phrases to Pads and sections to Scenes. MIDI
+notes/expression and seven automation lanes are editable. Cue uses a real dedicated
+output; the shared wet send return is captured separately. See
+IMPLEMENTATION_2026-11-04.txt for the current workflow, bounds and verification.
+
+PRESERVED FEATURE HOMES (original inventory follows)
 
 STUDIO / RECORD
 Vocal input, microphone permission, backing track, monitoring, direct low-latency
@@ -11,7 +21,7 @@ Each channel's more button opens Wave, Cues, Loop, FX, Stems, Tempo and Grid.
 Real waveform thumbnails, cue markers and loop boundaries replace decorative data.
 Eight hot cues; loops, rolls and beat jumps; stem gain/mute/solo; EQ/filter/reverb/
 echo; key lock; tempo sync; warp anchors, downbeats and beat-grid undo/redo.
-Fixed crossfader and capture controls; scrollable decks on compact screens.
+Fixed crossfader and capture controls; focused source card on compact screens.
 
 STUDIO / TOOLS
 Voice/input: routing, gain, monitor/arm, direct mode, tone, reverb, echo, compressor.
@@ -19,7 +29,7 @@ Pads: imported samples, trigger/stop, XY effects, scenes and live looper.
 Master: gain/ceiling, meters, recording health, monitoring, FX and mastering.
 Save last 30 seconds recovers the engine's retrospective audio while not recording.
 Device changes are disabled during capture. Headphone routing reflects the actual
-configured route; this version does not invent independent per-deck cue buses.
+configured route; dedicated stereo headphone buses support per-source cue.
 
 STUDIO / EDIT
 Reuses the canonical native ArrangementRecorderView model, including captured

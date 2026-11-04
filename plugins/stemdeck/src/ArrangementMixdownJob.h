@@ -62,7 +62,11 @@ public:
         std::array<float, MidiClipPlayer::numLanes> sourceMidiGains,
         MixdownMasterSettings sourceMaster,
         std::function<void (bool, juce::File, float)> completionCallback,
-        double minimumLengthSeconds = 0.0, bool floatingPointOutput = false)
+        double minimumLengthSeconds = 0.0, bool floatingPointOutput = false,
+        std::vector<MidiClipPlayer::SourceExpression> sourceExpression = {},
+        double renderStartSeconds = 0.0, double renderDurationSeconds = 0.0,
+        std::vector<MidiClipPlayer::LaneInstrument> sourceInstruments = {},
+        std::vector<MidiClipPlayer::LaneAutomation> sourceAutomation = {})
         : ThreadPoolJob ("StemDeck arrangement mixdown"),
           destination (std::move (destinationFile)),
           sampleRate (outputSampleRate > 0.0 ? outputSampleRate : 48000.0),
@@ -73,7 +77,12 @@ public:
           master (sourceMaster),
           completion (std::move (completionCallback)),
           minimumLength (juce::jmax (0.0, minimumLengthSeconds)),
-          floatOutput (floatingPointOutput)
+          floatOutput (floatingPointOutput),
+          midiExpression (std::move (sourceExpression)),
+          renderStart (juce::jmax (0.0, renderStartSeconds)),
+          renderDuration (juce::jmax (0.0, renderDurationSeconds)),
+          midiInstruments (std::move (sourceInstruments)),
+          midiAutomation (std::move (sourceAutomation))
     {
     }
 
@@ -154,13 +163,16 @@ public:
 
         MidiClipPlayer midiPlayer;
         midiPlayer.prepare (sampleRate, blockSize);
-        midiPlayer.setNotes (midiNotes, midiBpm);
+        if (! midiPlayer.setSequence (midiNotes, midiExpression, midiBpm, midiInstruments, midiAutomation))
+            return finish (false, 0.0f);
         for (int lane = 0; lane < MidiClipPlayer::numLanes; ++lane)
             midiPlayer.setLaneGain (lane, midiGains[(size_t) lane]);
+        const bool midiCanRing = std::any_of(midiAutomation.begin(), midiAutomation.end(), [](const auto& lane)
+        {const auto wet=[](const auto& points){return std::any_of(points.begin(),points.end(),[](const auto& p){return p.second>.0005f;});};return wet(lane.reverbAutomation)||wet(lane.echoAutomation);});
         totalSamples = juce::jmax (
             totalSamples,
             (juce::int64) std::llround (
-                (midiPlayer.lengthSeconds() + (midiNotes.empty() ? 0.0 : 0.5))
+                (midiPlayer.lengthSeconds() + (midiNotes.empty() ? 0.0 : 0.5 + (midiCanRing ? 6.0 : 0.0)))
                 * sampleRate));
         const bool masterCanRing = master.fxY > 0.0005f
             || std::any_of (
@@ -170,9 +182,12 @@ public:
             totalSamples += (juce::int64) std::llround (6.0 * sampleRate);
 
         totalSamples = juce::jmax (totalSamples, (juce::int64) std::llround (minimumLength * sampleRate));
+        const auto firstOutputSample = (juce::int64) std::llround (renderStart * sampleRate);
+        if (renderDuration > 0.0)
+            totalSamples = firstOutputSample + (juce::int64) std::llround (renderDuration * sampleRate);
 
         if ((runtime.empty() && midiNotes.empty())
-            || totalSamples <= 0 || shouldExit())
+            || totalSamples <= firstOutputSample || shouldExit())
             return finish (false, 0.0f);
 
         juce::AudioBuffer<float> block (2, blockSize);
@@ -370,11 +385,12 @@ public:
             const int count = (int) juce::jmin<juce::int64> (
                 blockSize, totalSamples - pos);
             renderBlock (pos, count);
-            peak = juce::jmax (
-                peak, juce::jmax (
-                    block.getMagnitude (0, count),
-                    block.getMagnitude (1, count)));
-            for (int sample = 0; sample < count; ++sample)
+            // Warm the same DSP state as full-session playback, but measure and
+            // write only the selected region. Envelopes keep absolute timing.
+            const int offset = (int) juce::jlimit<juce::int64> (0, count, firstOutputSample - pos);
+            if (offset < count)
+                peak = juce::jmax (peak, block.getMagnitude (offset, count - offset));
+            for (int sample = offset; sample < count; ++sample)
             {
                 const double seconds = (double) (pos + sample) / sampleRate;
                 const float ceiling = juce::Decibels::decibelsToGain (
@@ -427,8 +443,9 @@ public:
                 blockSize, totalSamples - pos);
             renderBlock (pos, count);
             block.applyGain (0, count, outputGain);
-            if (! writer->writeFromAudioSampleBuffer (
-                    block, 0, count))
+            const int offset = (int) juce::jlimit<juce::int64> (0, count, firstOutputSample - pos);
+            if (offset < count && ! writer->writeFromAudioSampleBuffer (
+                    block, offset, count - offset))
                 return finish (false, peak);
         }
         // Finish the WAV header and surface late flush/disk-full errors before
@@ -465,5 +482,9 @@ private:
     std::function<void (bool, juce::File, float)> completion;
     double minimumLength = 0.0;
     bool floatOutput = false;
+    std::vector<MidiClipPlayer::SourceExpression> midiExpression;
+    double renderStart = 0.0, renderDuration = 0.0;
+    std::vector<MidiClipPlayer::LaneInstrument> midiInstruments;
+    std::vector<MidiClipPlayer::LaneAutomation> midiAutomation;
 };
 } // namespace stemdeck::offline

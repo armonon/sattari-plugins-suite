@@ -129,7 +129,7 @@ int main()
         editor.setSize (390, 844); editor.addToDesktop(juce::ComponentPeer::windowIsTemporary); editor.setVisible (true);
         editor.openAudioInEditor (source); pump (100);
 
-        ok &= click (editor, "Play arrangement");
+        ok &= click (editor, "Play or pause session");
         for (int i = 0; i < 500 && ! processor.isArrangementPlaying(); ++i) pump (10);
         juce::AudioBuffer<float> block (2, 128); juce::MidiBuffer midi;
         float peak = 0;
@@ -142,7 +142,7 @@ int main()
         {
             std::cerr << "Arrangement UI playback did not produce audio\n"; ok = false;
         }
-        ok &= click (editor, "Play arrangement");
+        ok &= click (editor, "Play or pause session");
 
         // Paint the real canvas before sending touch input: its clip hit regions
         // are deliberately generated from the same geometry as its drawing.

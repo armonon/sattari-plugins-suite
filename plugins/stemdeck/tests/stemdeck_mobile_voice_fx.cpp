@@ -34,7 +34,7 @@ bool phoneTargetsFit(juce::Component& component)
 {
     if(auto* button=dynamic_cast<stemdeck::mobile::TouchButton*>(&component))
         if(button->getWidth()<44||button->getHeight()<44)return false;
-    for(auto* child:component.getChildren())if(!phoneTargetsFit(*child))return false;
+    for(auto* child:component.getChildren())if(child->isVisible()&&!phoneTargetsFit(*child))return false;
     return true;
 }
 }
@@ -130,7 +130,14 @@ int main(int argc,char** argv)
             {
                 if(page==0)panel.showDeck(0);else if(page==1)panel.showVoice(index);else if(page==2)panel.showPads();else panel.showMaster();
                 juce::Image screenshot(juce::Image::ARGB,width,740,true);juce::Graphics graphics(screenshot);panel.paintEntireComponent(graphics,true);
-                check(phoneTargetsFit(panel),"phone tools preserve 44-point buttons at supported widths");
+                // Inactive categories intentionally have no layout. Visit every
+                // real page rather than measuring hidden, zero-sized controls.
+                const auto sections=page==0?juce::StringArray{"Wave","Cues","Loop","Level","EQ","FX","Stems","Tempo","Grid","Routing"}
+                    :page==1?juce::StringArray{"Input","Tone","FX","Comp","Routing"}
+                    :page==2?juce::StringArray{"Samples","XY","Scenes","Loop","Snapshots"}
+                    :juce::StringArray{"Level","Monitor","FX","Mastering"};
+                for(const auto& section:sections){panel.revealSection(section);check(phoneTargetsFit(panel),"every focused phone tools page preserves 44-point buttons at supported widths");}
+                panel.revealSection(sections[0]);
                 if(argc>1)
                 {
                     const juce::File output(argv[1]);output.createDirectory();

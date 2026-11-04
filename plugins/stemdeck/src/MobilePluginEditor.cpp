@@ -20,6 +20,8 @@ const std::array<juce::String, 4> stemNames { "Vocal", "Drums", "Bass", "Music" 
 const std::array<juce::Colour, 4> stemColours { m::coral, m::blue, m::mint, m::lilac };
 const std::array<m::Icon, 4> stemIcons { m::Icon::mic, m::Icon::drums, m::Icon::bass, m::Icon::music };
 juce::String prefix (int deck) { return "deck" + juce::String::charToString ((juce::juce_wchar) ('A' + deck)); }
+juce::String sourceLetter(int deck){return juce::String::charToString((juce::juce_wchar)('A'+deck));}
+juce::Colour sourceColour(int deck){return std::array<juce::Colour,4>{m::mint,m::blue,m::lilac,m::coral}[(size_t)juce::jlimit(0,3,deck)];}
 float parameter (MainPluginProcessor& p, const juce::String& id)
 {
     if (auto* value = p.parameters().getRawParameterValue (id)) return value->load();
@@ -125,11 +127,11 @@ class DeckCard final : public juce::Component
 {
 public:
     DeckCard(MainPluginProcessor& p,int d,juce::AudioFormatManager& f,juce::AudioThumbnailCache& c)
-        : processor(p),deck(d),wave(f,c,"Deck "+juce::String(d==0?"A":"B")),play({},m::Icon::play),cue("CUE"),more({},m::Icon::more),load({},m::Icon::plus)
+        : processor(p),deck(d),wave(f,c,"Source "+sourceLetter(d)),play("Launch"),cue("Start"),more({},m::Icon::more),load({},m::Icon::plus)
     {
         addAndMakeVisible(wave);wave.setOnSeekRequest([this](double seconds){processor.seekDeckSeconds(deck,seconds);});wave.setOnBrowseRequest([this]{if(onLoad)onLoad(deck);});wave.setShowDropHint(false);wave.setViewportIgnoreDragFlag(true);wave.setTitle("Deck waveform. Drag to seek. Open tools for stems, cues and loops.");
         for(auto* button:{&play,&cue,&more,&load})addAndMakeVisible(button);
-        play.setTitle("Play or pause deck "+juce::String(deck==0?"A":"B"));cue.setTitle("Return to the start");more.setTitle("Open deck "+juce::String(deck==0?"A":"B")+" tools");load.setTitle("Choose a track");
+        play.setTitle("Launch or pause source "+sourceLetter(d));cue.setTitle("Return source to the start");more.setTitle("Open source "+sourceLetter(d)+" tools");load.setTitle("Choose a track");
         play.filled=true;play.accent=deck==0?m::mint:m::lilac;play.onClick=[this]{playDeck(processor,deck);refresh();};
         cue.onClick=[this]{setParameter(processor,prefix(deck)+"Play",0);processor.rewindDeck(deck);};
         more.quiet=true;more.onClick=[this]{if(onMore)onMore(deck);};
@@ -141,6 +143,12 @@ public:
         }
     }
     std::function<void(int)> onMore,onLoad;
+    void setDeck(int next)
+    {
+        if(deck==next)return;deck=juce::jlimit(0,MainPluginProcessor::numDecks-1,next);path.clear();wave.setFile({});lastMarkers=0;
+        play.accent=sourceColour(deck);play.setTitle("Launch or pause source "+sourceLetter(deck));
+        more.setTitle("Open source "+sourceLetter(deck)+" tools");refresh();repaint();
+    }
     void refresh()
     {
         const auto next=processor.getDeckPath(deck);
@@ -149,7 +157,8 @@ public:
         const auto now=juce::Time::getMillisecondCounter();
         if(now-lastMarkers>400){lastMarkers=now;wave.setBeatGridSeconds(processor.getDeckBeatGridSeconds(deck));std::array<WaveformDisplay::HotCue,8> cues;for(int i=0;i<8;++i){cues[(size_t)i].seconds=processor.getHotCue(deck,i);cues[(size_t)i].colour=stemColours[(size_t)(i%4)];}wave.setHotCues(cues);wave.setLoopRegion(processor.getDeckLoopInSeconds(deck),processor.getDeckLoopOutSeconds(deck),processor.isDeckLoopActive(deck));}
         const bool playing=parameter(processor,prefix(deck)+"Play")>.5f;
-        if((play.icon==m::Icon::pause)!=playing){play.icon=playing?m::Icon::pause:m::Icon::play;play.repaint();}
+        const auto playLabel=playing?"Pause":"Launch";
+        if(play.caption!=playLabel){play.setCaption(playLabel);play.setTitle("Launch or pause source "+sourceLetter(deck));}
         const auto state=processor.getDeckStemReadiness(deck);
         if(status!=state.detail){status=state.detail;repaint();}
         play.setEnabled(state.sourcePlayable);cue.setEnabled(state.sourcePlayable);
@@ -158,16 +167,16 @@ public:
     void paint(juce::Graphics& g) override
     {
         auto a=getLocalBounds().toFloat();m::card(g,a);
-        const auto accent=deck==0?m::mint:m::lilac;
+        const auto accent=sourceColour(deck);
         const bool compact=getHeight()<210;const float badgeY=compact?7.f:14.f;
         g.setColour(accent.withAlpha(.15f));g.fillRoundedRectangle(14,badgeY,30,30,9);
-        m::label(g,deck==0?"A":"B",{14,badgeY,30,30},16,accent,true,juce::Justification::centred);
+        m::label(g,sourceLetter(deck),{14,badgeY,30,30},16,accent,true,juce::Justification::centred);
         m::label(g,path.isNotEmpty()?juce::File(path).getFileNameWithoutExtension():"Add a track",{54,11,(float)getWidth()-145,24},16,m::text,true);
         if(!compact)m::label(g,path.isNotEmpty()?deckInfo(processor,deck):"Your next idea starts here",{54,35,(float)getWidth()-125,17},11,m::muted);
         m::label(g,m::time(processor.getDeckPlayheadSeconds(deck))+"  /  "+m::time(processor.getDeckTotalSeconds(deck)),{16, (float)getHeight()-49,(float)getWidth()-172,18},11,m::muted);
         const auto state=processor.getDeckStemReadiness(deck);
         auto detail=state.state==MainPluginProcessor::StemReadinessState::preparing?"Preparing stems / "+juce::String((int)(state.progress*100))+"%":state.controlsReady?"4 stems ready":state.sourcePlayable?(state.state==MainPluginProcessor::StemReadinessState::partial?"Preparing this position":"Original audio / stems not ready"):"Ready when you are";
-        m::label(g,detail,{16,(float)getHeight()-28,(float)getWidth()-155,18},10,state.controlsReady?m::mint:m::muted);
+        m::label(g,detail,{16,(float)getHeight()-28,(float)getWidth()-175,18},10,state.controlsReady?m::mint:m::muted);
     }
     void resized() override
     {
@@ -176,7 +185,7 @@ public:
         wave.setBounds(14,compact?44:49,w-28,juce::jmax(44,getHeight()-166));
         const int y=getHeight()-(compact?105:111),gap=6,width=(w-28-3*gap)/4;
         for(int i=0;i<4;++i)stems[(size_t)i].setBounds(14+i*(width+gap),y,width,compact?44:48);
-        cue.setBounds(w-136,getHeight()-51,62,44);play.setBounds(w-68,getHeight()-51,54,44);
+        cue.setBounds(w-156,getHeight()-51,62,44);play.setBounds(w-88,getHeight()-51,74,44);
     }
 private:
     MainPluginProcessor& processor;int deck;
@@ -185,6 +194,30 @@ private:
     m::TouchButton play,cue,more,load;
     std::array<m::TouchButton,4> stems;
     juce::String path,status;
+};
+
+// Source identity is deliberately separate from stem colours. A-D remain in
+// view while the phone devotes its playing surface to one source at a time.
+class SourceTile final : public juce::Button
+{
+public:
+    SourceTile(MainPluginProcessor& p,int slot):juce::Button("Source "+sourceLetter(slot)),processor(p),deck(slot)
+    {setTitle("Focus source "+sourceLetter(slot));}
+    juce::String kind="Track",name;
+    bool selected=false,playing=false;
+    void paintButton(juce::Graphics& g,bool hover,bool down) override
+    {
+        auto r=getLocalBounds().toFloat().reduced(1);auto colour=sourceColour(deck);
+        g.setColour(selected?m::raised:m::panel);g.fillRoundedRectangle(r,12);
+        g.setColour(selected?colour:m::line);g.drawRoundedRectangle(r.reduced(.5f),12,selected?1.5f:1.f);
+        if(down||hover){g.setColour(colour.withAlpha(.06f));g.fillRoundedRectangle(r,12);}
+        m::label(g,sourceLetter(deck),r.reduced(10,5).withHeight(22),16,colour,true);
+        if(playing){g.setColour(colour);g.fillEllipse(r.getRight()-16,r.getY()+13,5,5);}
+        m::label(g,name.isNotEmpty()?name:kind,{r.getX()+10,r.getY()+(getHeight()<50?26:29),r.getWidth()-20,getHeight()<50?15.f:20.f},getHeight()<50?10.f:11.f,m::muted);
+        if(getHeight()>80)m::label(g,kind,{r.getX()+10,r.getY()+53,r.getWidth()-20,18},10,m::muted);
+    }
+private:
+    MainPluginProcessor& processor;int deck;
 };
 
 }
@@ -196,14 +229,20 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
           deckA(p,0,formats,cache),deckB(p,1,formats,cache),backingWave(formats,cache)
     {
         formats.registerBasicFormats();setLookAndFeel(&look);
-        for(auto* c:std::initializer_list<juce::Component*>{&library,&projects,&arrangement,&viewport,&mixDock,&projectButton,&settings,&stopCapture})addAndMakeVisible(c);
+        for(auto* c:std::initializer_list<juce::Component*>{&library,&projects,&arrangement,&viewport,&mixDock,&projectButton,&settings,&stopCapture,&sessionPlay,&sourceType,&sourceActions,&masterQuick})addAndMakeVisible(c);
         addChildComponent(performance);performance.setLibraryStore(&store);
         performance.onClose=[this]{panelOpen=false;resized();repaint();};
+        for(int i=0;i<4;++i){sourceTiles[(size_t)i]=std::make_unique<SourceTile>(processor,i);sourceTiles[(size_t)i]->onClick=[this,i]{focusSource(i);};addAndMakeVisible(*sourceTiles[(size_t)i]);}
         for(int i=0;i<3;++i)
         {
             auto& b=nav[(size_t)i];b.setCaption(juce::StringArray{"Bounce","Studio","Projects"}[i]);b.icon=std::array<m::Icon,3>{m::Icon::music,m::Icon::waveform,m::Icon::folder}[(size_t)i];b.stacked=true;b.quiet=true;b.navigation=true;b.onClick=[this,i]{setTab(i);};addAndMakeVisible(b);
-            auto& modeButton=modes[(size_t)i];modeButton.setCaption(juce::StringArray{"Record","Mix","Edit"}[i]);modeButton.quiet=true;modeButton.segment=true;modeButton.onClick=[this,i]{setMode(i);};addAndMakeVisible(modeButton);
+            auto& modeButton=modes[(size_t)i];modeButton.setCaption(juce::StringArray{"Perform","Edit","Mix"}[i]);modeButton.quiet=true;modeButton.segment=true;modeButton.onClick=[this,i]{setMode(i+1);};addAndMakeVisible(modeButton);
         }
+        sessionPlay.filled=true;sessionPlay.setTitle("Play or pause session");sessionPlay.onClick=[this]{toggleSession();};
+        sourceType.setCaption("Track");sourceType.setTitle("Choose source type");sourceType.onClick=[this]{chooseSourceType();};
+        masterQuick.onClick=[this]{performance.showMaster();openPanel();};
+        const juce::StringArray actions{"Cues","Loop","Stems","FX","Pads","Scenes"};
+        for(int i=0;i<6;++i){auto& b=quickTools[(size_t)i];b.setCaption(actions[i]);b.onClick=[this,i]{if(i>=4){performance.showPads();performance.revealSection(i==4?"Samples":"Scenes");openPanel();}else{openDeckTools(focusedSource);performance.revealSection(juce::StringArray{"Cues","Loop","Stems","FX"}[i]);}};sourceActions.addAndMakeVisible(b);}
         projectButton.quiet=true;projectButton.setTitle("Open projects");projectButton.onClick=[this]{setTab(2);};
         settings.quiet=true;settings.setTitle("Studio tools and audio settings");settings.onClick=[this]{showToolsMenu();};
         record.circular=true;record.filled=true;record.accent=m::coral;record.setTitle("Record voice");record.onClick=[this]{toggleRecording(true);};
@@ -219,47 +258,109 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
         pads.onClick=[this]{performance.showPads();openPanel();};
         recordSet.accent=m::coral;recordSet.filled=true;recordSet.onClick=[this]{toggleRecording(false);};
         addVoice.onClick=[this]{withMicrophone([this]{setMode(0);});};
-        configureSlider(crossfader,0,1,.001);crossfader.setName("Crossfader");crossfader.setTitle("Crossfader between A and B");crossfader.onValueChange=[this]{if(!updating)setParameter(processor,"crossfader",(float)crossfader.getValue());};
+        configureSlider(crossfader,0,1,.001);crossfader.setName("Crossfader");crossfader.setTitle("Crossfader between A and B");crossfader.setDescription("Crossfade between the A/C and B/D source buses; centre-assigned sources are unaffected.");crossfader.onValueChange=[this]{if(!updating)setParameter(processor,"crossfader",(float)crossfader.getValue());};
         deckA.onMore=deckB.onMore=[this](int deck){openDeckTools(deck);};
-        deckA.onLoad=deckB.onLoad=[this](int deck){setTab(0);showStatus("Choose audio for Deck "+juce::String(deck==0?"A":"B"));};
-        library.onLoadDeck=[this](juce::File file,int deck){if(addingToEdit){addingToEdit=false;openFile(file);return;}processor.loadDeckFileAsync(deck,file);setMode(1);};
-        library.onRecordOver=[this](juce::File file){addingToEdit=false;processor.loadDeckFileAsync(0,file);setMode(0);};
+        deckA.onLoad=deckB.onLoad=[this](int deck){focusedSource=juce::jlimit(0,3,deck);library.setLoadTarget(focusedSource);setTab(0);showStatus("Choose audio for source "+sourceLetter(focusedSource));};
+        library.onLoadDeck=[this](juce::File file,int deck){if(addingToEdit){addingToEdit=false;openFile(file);return;}focusedSource=juce::jlimit(0,3,deck);const int channel=ensureFocusedChannel();if(channel<0){showStatus("This source is unavailable.");return;}if(processor.getChannelType(channel)!=ChannelType::trackDeck&&!processor.setChannelType(channel,ChannelType::trackDeck)){showStatus("Finish capture before replacing this source.");return;}processor.loadDeckFileAsync(focusedSource,file);deckA.setDeck(focusedSource);setMode(1);};
+        library.onRecordOver=[this](juce::File file){addingToEdit=false;focusedSource=0;const int channel=ensureFocusedChannel();if(channel<0||(processor.getChannelType(channel)!=ChannelType::trackDeck&&!processor.setChannelType(channel,ChannelType::trackDeck))){showStatus("Finish capture before replacing the backing source.");return;}processor.loadDeckFileAsync(0,file);setMode(0);};
         library.onEditFile=[this](juce::File file){addingToEdit=false;openFile(file);};
         library.onShowProjects=[this]{setTab(2);};
         arrangement.onAddAudio=[this]{addingToEdit=true;setTab(0);showStatus("Choose audio to add to your timeline");};
         arrangement.onStatus=[this](juce::String text){showStatus(text);};
+        arrangement.setExternalTransport(true);
         arrangement.onExport=[this](juce::File file){if(file.hasFileExtension("wav")){store.addFile(file,"set");setTab(0);library.showEntry(file);showStatus("Export saved to Bounce");}else shareExport(file);};
+        arrangement.onPerformanceMaterialReady=[this](int kind,int slot){setMode(1);if(kind==0)performance.showPad(slot);else performance.showScene(slot);openPanel();};
         projects.onSaveRequested=[this](juce::String name){saveProject(name);};projects.onOpenRequested=[this](juce::File file){restoreProject(file);};
         studio.draw=[this](juce::Graphics& g){paintStudio(g);};
         mixDock.draw=[this](juce::Graphics& g){paintMixDock(g);};
         viewport.setViewedComponent(&studio,false);viewport.setScrollBarsShown(true,false);viewport.setScrollBarThickness(3);viewport.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::nonHover);
         for(auto* c:std::initializer_list<juce::Component*>{&deckA,&deckB,&backingWave,&liveWave,&monitor,&latency,&metronome,&voiceFx,&backing,&backingPlay,&sync,&pads})studio.addAndMakeVisible(c);
-        for(auto* c:std::initializer_list<juce::Component*>{&record,&recordSet,&addVoice,&crossfader})mixDock.addAndMakeVisible(c);
-        setMode(0);startTimerHz(30);
+        for(auto* c:std::initializer_list<juce::Component*>{&record,&recordSet,&addVoice,&crossfader})addAndMakeVisible(c);
+        setMode(1);startTimerHz(30);
     }
     ~Impl() override{stopTimer();projectJobs.removeAllJobs(true,-1);setLookAndFeel(nullptr);}
     void setTab(int next)
     {
         rootTab=juce::jlimit(0,2,next);panelOpen=false;
         for(int i=0;i<3;++i)nav[(size_t)i].setToggleState(rootTab==i,juce::dontSendNotification);
-        if(rootTab==0)library.refresh();if(rootTab==2)projects.refresh();resized();repaint();
+        if(rootTab==0){library.setLoadTarget(focusedSource);library.refresh();}if(rootTab==2)projects.refresh();resized();repaint();
     }
     void setMode(int next)
     {
-        mode=juce::jlimit(0,2,next);setTab(1);
-        for(int i=0;i<3;++i)modes[(size_t)i].setToggleState(mode==i,juce::dontSendNotification);
+        mode=juce::jlimit(0,3,next);setTab(1);
+        for(int i=0;i<3;++i)modes[(size_t)i].setToggleState(mode==i+1||(mode==0&&i==0),juce::dontSendNotification);
+        if(mode==3||mode==1)prepareFocusedTools();
         if(mode==1){recordSet.setCaption(processor.isMasterRecording()?"Stop recording":"Record set");recordSet.icon=processor.isMasterRecording()?m::Icon::stop:m::Icon::mic;}
         viewport.setViewPosition(0,0);resized();repaint();
     }
-    void openPanel(){panelOpen=true;resized();performance.toFront(false);repaint();}
+    void openPanel(){panelOpen=true;performance.setEmbedded(false);resized();performance.toFront(false);repaint();}
+    void focusSource(int source)
+    {
+        focusedSource=juce::jlimit(0,3,source);deckA.setDeck(focusedSource);
+        if(mode==3)prepareFocusedTools();
+        else setMode(1);resized();repaint();
+    }
+    void toggleSession()
+    {
+        processor.stopLibraryPreview();
+        if(arrangement.isPlaying()){arrangement.togglePlayback();return;}
+        if(processor.isPerformanceTransportPlaying()){processor.setPerformanceTransportPlaying(false);return;}
+        if(mode==2&&arrangement.hasContent()){arrangement.togglePlayback();return;}
+        processor.setPerformanceTransportPlaying(true);
+    }
+    int focusedChannel() const
+    {
+        for(int i=0;i<processor.getNumChannels();++i)if(processor.getChannelSlot(i)==focusedSource)return i;
+        return -1;
+    }
+    int ensureFocusedChannel()
+    {
+        int found=focusedChannel();
+        if(found>=0||processor.isMasterRecording())return found;
+        // Older saved sessions may contain fewer than the default four sources.
+        // Only an explicit load/type choice adds the missing source slots.
+        for(int attempt=0;attempt<4&&found<0;++attempt)
+        {if(processor.addChannel(ChannelType::trackDeck)<0)break;found=focusedChannel();}
+        return found;
+    }
+    ChannelType focusedType() const {const int ch=focusedChannel();return ch>=0?processor.getChannelType(ch):ChannelType::trackDeck;}
+    static juce::String typeName(ChannelType type)
+    {
+        switch(type){case ChannelType::input:return "Voice";case ChannelType::sampler:return "Sampler";case ChannelType::midiInstrument:return "Instrument";default:return "Track";}
+    }
+    void prepareFocusedTools()
+    {
+        const int channel=focusedChannel();const auto type=focusedType();
+        if(type==ChannelType::input){performance.showVoice(channel);if(mode==3)performance.revealSection("Tone");}
+        else if(type==ChannelType::sampler||type==ChannelType::midiInstrument){performance.showInstrument(channel);if(mode==3)performance.revealSection("Routing");}
+        else{performance.showDeck(focusedSource);performance.revealSection(mode==3?"Level":"Cues");}
+        sourceType.setCaption(typeName(type));
+    }
+    void chooseSourceType()
+    {
+        juce::PopupMenu menu;const bool enabled=!processor.isMasterRecording();
+        menu.addItem(1,"Track",enabled,focusedType()==ChannelType::trackDeck);menu.addItem(2,"Voice / microphone",enabled,focusedType()==ChannelType::input);
+        menu.addItem(3,"Sampler",enabled,focusedType()==ChannelType::sampler);menu.addItem(4,"Instrument",enabled,focusedType()==ChannelType::midiInstrument);
+        if(!enabled)menu.addSectionHeader("Finish capture before changing source type");
+        auto safe=juce::Component::SafePointer<Impl>(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(sourceType.isVisible()?&sourceType:&settings),[safe](int choice){if(!safe||choice<1||choice>4)return;
+            const auto type=std::array<ChannelType,4>{ChannelType::trackDeck,ChannelType::input,ChannelType::sampler,ChannelType::midiInstrument}[(size_t)choice-1];
+            auto change=[safe,type]{if(!safe)return;const int ch=safe->ensureFocusedChannel();if(ch<0||!safe->processor.setChannelType(ch,type)){safe->showStatus("Finish capture before changing this source.");return;}
+                safe->processor.setChannelName(ch,typeName(type));
+                if(type==ChannelType::input){safe->processor.setInputSourceDispatched(ch,0);safe->processor.setInputLowLatencyDispatched(ch,true);}
+                safe->prepareFocusedTools();safe->resized();safe->repaint();};
+            if(type==ChannelType::input)MobileAudioSession::requestMicrophone([safe,change](bool granted){if(granted)change();else if(safe)safe->showStatus("Allow microphone access in Settings.");});else change();
+        });
+    }
     void openDeckTools(int deck){performance.showDeck(deck);openPanel();}
     void openVoiceTools(){withMicrophone([this]{performance.showVoice(inputIndex);openPanel();});}
     void showToolsMenu()
     {
-        juce::PopupMenu menu;menu.addItem(1,"Voice & input");menu.addItem(2,"Master & monitoring");menu.addItem(3,"Performance pads");menu.addSeparator();menu.addItem(4,"Deck A — cues, loops, effects");menu.addItem(5,"Deck B — cues, loops, effects");
+        juce::PopupMenu menu;menu.addItem(1,"Voice & input");menu.addItem(2,"Master & monitoring");menu.addItem(3,"Performance pads");menu.addSeparator();menu.addItem(4,"Source "+sourceLetter(focusedSource)+" tools");menu.addItem(5,"Musical scenes");
         menu.addSeparator();menu.addItem(6,"Save the last 30 seconds",processor.getRetrospectiveSecondsAvailable()>.1&&!processor.isMasterRecording());
+        menu.addItem(7,"Change source "+sourceLetter(focusedSource)+" type",!processor.isMasterRecording());
         auto safe=juce::Component::SafePointer<Impl>(this);
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&settings),[safe](int choice){if(!safe)return;switch(choice){case 1:safe->openVoiceTools();break;case 2:safe->performance.showMaster();safe->openPanel();break;case 3:safe->performance.showPads();safe->openPanel();break;case 4:safe->openDeckTools(0);break;case 5:safe->openDeckTools(1);break;case 6:safe->saveRetrospective();break;default:break;}});
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&settings),[safe](int choice){if(!safe)return;switch(choice){case 1:safe->openVoiceTools();break;case 2:safe->performance.showMaster();safe->openPanel();break;case 3:safe->performance.showPads();safe->openPanel();break;case 4:safe->prepareFocusedTools();safe->openPanel();break;case 5:safe->performance.showScene(0);safe->openPanel();break;case 6:safe->saveRetrospective();break;case 7:safe->chooseSourceType();break;default:break;}});
     }
     void saveRetrospective()
     {
@@ -329,7 +430,7 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
     }
     void persistProject(juce::String title,juce::MemoryBlock state,juce::var edit,bool recovery)
     {
-        ++projectSavesInFlight;projects.setStatus("Saving project…");
+        ++projectSavesInFlight;projects.setStatus("Saving project...");
         auto safe=juce::Component::SafePointer<Impl>(this);
         projectJobs.addJob([this,safe,title,state=std::move(state),edit=std::move(edit),recovery]
         {
@@ -374,7 +475,15 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
        #endif
         findInput();const auto* input=inputBody();const bool recording=processor.isMasterRecording();
         if(recordingVisible!=recording){recordingVisible=recording;resized();}
-        if(recording)repaint(0,contentBottom,getWidth(),navTop-contentBottom);
+        const auto transportIcon=(arrangement.isPlaying()||processor.isPerformanceTransportPlaying())?m::Icon::pause:m::Icon::play;
+        if(sessionPlay.icon!=transportIcon){sessionPlay.icon=transportIcon;sessionPlay.repaint();}
+        mixDock.repaint();
+        for(int i=0;i<4;++i)
+        {
+            auto& tile=*sourceTiles[(size_t)i];tile.playing=parameter(processor,prefix(i)+"Play")>.5f;tile.name=juce::File(processor.getDeckPath(i)).getFileNameWithoutExtension();
+            for(int ch=0;ch<processor.getNumChannels();++ch)if(processor.getChannelSlot(ch)==i){const auto type=processor.getChannelType(ch);tile.kind=typeName(type);if(type!=ChannelType::trackDeck)tile.name=processor.getChannelName(ch);tile.playing=tile.playing||processor.getChannelActivity(ch)>.001f;}
+            tile.repaint();
+        }
         if(rootTab==1&&!panelOpen)
         {
             if(mode==0)
@@ -387,28 +496,27 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
             }
             else if(mode==1)
             {
-                deckA.refresh();deckB.refresh();updating=true;crossfader.setValue(parameter(processor,"crossfader"),juce::dontSendNotification);updating=false;
+                deckA.refresh();updating=true;crossfader.setValue(parameter(processor,"crossfader"),juce::dontSendNotification);updating=false;
                 const auto caption=recording?"Stop recording":"Record set";if(recordSet.caption!=caption){recordSet.setCaption(caption);recordSet.icon=recording?m::Icon::stop:m::Icon::mic;}
                 mixDock.repaint(10,44,mixDock.getWidth()-20,12);
             }
         }
         if(status.isNotEmpty()&&juce::Time::getMillisecondCounterHiRes()>statusUntil){status.clear();repaint();}
     }
+    bool compactLayout() const {return getHeight()<700&&getWidth()<600;}
     void paint(juce::Graphics& g) override
     {
         g.fillAll(m::bg);
         if(rootTab==1)
         {
-            m::label(g,"S T E M D E C K",{64,(float)safeTop+5,(float)getWidth()-128,24},15,m::text,true,juce::Justification::centred);
-            m::label(g,projectTitle,{64,(float)safeTop+31,(float)getWidth()-128,23},12,m::muted,false,juce::Justification::centred);
-            auto r=juce::Rectangle<float>(16,(float)safeTop+64,(float)getWidth()-32,48);g.setColour(m::panel);g.fillRoundedRectangle(r,14);g.setColour(m::line);g.drawRoundedRectangle(r,14,1);
-        }
-        if(recordingVisible)
-        {
-            auto r=juce::Rectangle<float>(0,(float)contentBottom,(float)getWidth(),(float)navTop-contentBottom);g.setColour(m::panel);g.fillRect(r);g.setColour(m::coral);g.fillEllipse(16,r.getY()+15,7,7);
-            const auto rate=processor.getRecordingSampleRate();const auto seconds=rate>0?processor.getRecordedSamples()/rate:0;
-            m::label(g,"Recording  "+m::time(seconds),{30,r.getY()+3,(float)getWidth()-130,27},13,m::coral,true);
-            const int dropped=processor.getRecorderDroppedBlockCount();m::label(g,dropped>0?"Audio drops: "+juce::String(dropped):"Separate tracks + mix",{16,r.getY()+29,(float)getWidth()-100,17},10,dropped>0?m::coral:m::muted);
+            m::label(g,"S T E M D E C K",{64,(float)safeTop+1,(float)getWidth()-128,23},14,m::text,true,juce::Justification::centred);
+            m::label(g,projectTitle,{64,(float)safeTop+25,(float)getWidth()-128,19},11,m::muted,false,juce::Justification::centred);
+            auto r=juce::Rectangle<float>(16,(float)safeTop+(compactLayout()?42:52),(float)getWidth()-32,48);g.setColour(m::panel);g.fillRoundedRectangle(r,14);
+            if((mode==1||mode==3)&&!panelOpen)
+            {
+                if(!compactLayout())m::label(g,"SOURCE "+sourceLetter(focusedSource),{18,(float)sourceHeadingY,80,44},11,sourceColour(focusedSource),true);
+                if(mode==1&&focusedType()==ChannelType::trackDeck){m::label(g,"A/C",{10,(float)contentBottom-50,32,44},10,m::muted,true);m::label(g,"B/D",{(float)getWidth()-40,(float)contentBottom-50,32,44},10,m::muted,true);}
+            }
         }
         g.setColour(m::panel);g.fillRect(0,navTop,getWidth(),getHeight()-navTop);g.setColour(m::line);g.drawHorizontalLine(navTop,0,(float)getWidth());
     }
@@ -434,7 +542,7 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
             m::label(g,"Voice",{(float)voiceRect.getX()+48,(float)voiceRect.getY()+11,90,23},16,m::text,true);
             const auto* input=inputBody();m::label(g,input&&input->isConnected()?MobileAudioSession::getRouteDescription():"Tap record to connect your microphone",{(float)voiceRect.getX()+16,(float)voiceRect.getY()+41,(float)voiceRect.getWidth()-32,18},11,m::muted);
             const float peak=input?input->getInputPeak():0;auto meter=voiceRect.toFloat().reduced(16).withTrimmedTop(49).withHeight(7);g.setColour(m::line);g.fillRoundedRectangle(meter,3);g.setColour(input&&input->isClipping()?m::coral:m::mint);g.fillRoundedRectangle(meter.withWidth(meter.getWidth()*juce::jlimit(0.f,1.f,std::sqrt(peak))),3);
-            m::label(g,input&&input->isClipping()?"Clipping — lower input":"INPUT",{(float)voiceRect.getX()+16,(float)voiceRect.getBottom()-18,180,12},9,input&&input->isClipping()?m::coral:m::muted);
+            m::label(g,input&&input->isClipping()?"Clipping / lower input":"INPUT",{(float)voiceRect.getX()+16,(float)voiceRect.getBottom()-18,180,12},9,input&&input->isClipping()?m::coral:m::muted);
             m::card(g,backingRect.toFloat());m::drawIcon(g,m::Icon::music,{(float)backingRect.getX()+14,(float)backingRect.getY()+12,24,24},m::mint);
             const auto path=processor.getDeckPath(0);m::label(g,path.isNotEmpty()?juce::File(path).getFileNameWithoutExtension():"Add a backing track",{(float)backingRect.getX()+46,(float)backingRect.getY()+10,(float)backingRect.getWidth()-114,22},14,m::text,true);
             m::label(g,path.isNotEmpty()?deckInfo(processor,0):"Choose a track from Bounce",{(float)backingRect.getX()+46,(float)backingRect.getY()+32,(float)backingRect.getWidth()-114,16},10,m::muted);
@@ -442,56 +550,80 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
     }
     void paintMixDock(juce::Graphics& g)
     {
-        g.fillAll(m::bg);const int w=mixDock.getWidth();
-        if(mode==0)
-        {
-            m::label(g,processor.isMasterRecording()?"Finish recording to edit every part":"Record your voice. Keep the moment.",{16,82,(float)w-32,18},11,m::muted,false,juce::Justification::centred);
-            return;
-        }
-        m::label(g,"A",{16,0,22,44},14,m::mint,true,juce::Justification::centred);m::label(g,"B",{(float)w-38,0,22,44},14,m::lilac,true,juce::Justification::centred);
-        const float peak=juce::jmax(processor.getMasterPeak(0),processor.getMasterPeak(1));auto meter=juce::Rectangle<float>(45,48,(float)w-90,3);g.setColour(m::line);g.fillRoundedRectangle(meter,1.5f);g.setColour(peak>=.99f?m::coral:m::mint);g.fillRoundedRectangle(meter.withWidth(meter.getWidth()*juce::jlimit(0.f,1.f,std::sqrt(peak))),1.5f);
+        g.fillAll(m::panel);g.setColour(m::line);g.drawHorizontalLine(0,0.f,(float)getWidth());
+        const auto clock=processor.getTransportSnapshot();
+        const auto seconds=processor.getRecordedSamples()/juce::jmax(1.,processor.getRecordingSampleRate());
+        const auto caption=processor.isMasterRecording()?"CAPTURING  "+m::time(seconds):juce::String(clock.bpm,0)+" BPM   /   "+((arrangement.isPlaying()||processor.isPerformanceTransportPlaying())?"PLAYING":"SESSION READY");
+        m::label(g,caption,{16,2,(float)getWidth()-32,20},10,processor.isMasterRecording()?m::coral:m::muted,true);
+        auto meter=juce::Rectangle<float>((float)getWidth()-96,10,80,3);g.setColour(m::line);g.fillRoundedRectangle(meter,1);
+        const float peak=juce::jmax(processor.getMasterPeak(0),processor.getMasterPeak(1));g.setColour(peak>.99?m::coral:m::mint);g.fillRoundedRectangle(meter.withWidth(meter.getWidth()*juce::jlimit(0.f,1.f,std::sqrt(peak))),1);
     }
     void resized() override
     {
         if(getWidth()<=0||getHeight()<=0)return;safeTop=10;int safeBottom=10;
        #if JUCE_IOS
-        lastSafeInsets=MobileAudioSession::getSafeAreaInsets(*this);safeTop=juce::jmax(10,lastSafeInsets.getTop());safeBottom=juce::jmax(10,lastSafeInsets.getBottom());
+        lastSafeInsets=MobileAudioSession::getSafeAreaInsets(*this);safeTop=juce::jmax(10,lastSafeInsets.getTop());safeBottom=juce::jmax(0,lastSafeInsets.getBottom());
        #else
         const auto previewTop=juce::SystemStats::getEnvironmentVariable("STEMDECK_PREVIEW_SAFE_TOP",{}),previewBottom=juce::SystemStats::getEnvironmentVariable("STEMDECK_PREVIEW_SAFE_BOTTOM",{});if(previewTop.isNotEmpty())safeTop=juce::jlimit(0,100,previewTop.getIntValue());if(previewBottom.isNotEmpty())safeBottom=juce::jlimit(0,80,previewBottom.getIntValue());
        #endif
-        const int w=getWidth();navTop=getHeight()-68-safeBottom;contentBottom=navTop-(recordingVisible?52:0);
-        for(int i=0;i<3;++i){nav[(size_t)i].setBounds(12+i*(w-24)/3,navTop+4,(w-24)/3,60);modes[(size_t)i].setVisible(rootTab==1&&!panelOpen);modes[(size_t)i].setBounds(20+i*(w-40)/3,safeTop+66,(w-40)/3,44);}
-        stopCapture.setVisible(recordingVisible);stopCapture.setBounds(w-85,contentBottom+4,73,44);
-        library.setVisible(rootTab==0&&!panelOpen);projects.setVisible(rootTab==2&&!panelOpen);settings.setVisible(rootTab==1&&!panelOpen);projectButton.setVisible(rootTab==1&&!panelOpen);projectButton.setBounds(12,safeTop+7,44,44);settings.setBounds(w-60,safeTop+7,44,44);
+        const int w=getWidth();const bool wide=w>=900,compact=compactLayout();const int dockHeight=compact?64:76;navTop=getHeight()-(compact?48:64)-safeBottom;
+        contentBottom=navTop-dockHeight;const int transportY=contentBottom+(compact?18:25);
+        mixDock.setVisible(true);mixDock.setBounds(0,contentBottom,w,dockHeight);
+        sessionPlay.setBounds(16,transportY,54,44);
+        sessionPlay.setVisible(true);
+        recordSet.setVisible(mode!=0&&!recordingVisible);recordSet.setBounds(78,transportY,w-152,44);
+        record.setVisible(mode==0&&!recordingVisible);record.setBounds(78,transportY,w-152,44);record.circular=false;record.setCaption("Record voice");
+        stopCapture.setVisible(recordingVisible);stopCapture.setBounds(78,transportY,w-152,44);
+        stopCapture.setCaption("Finish capture");stopCapture.setTitle("Stop recording and open editable take");
+        addVoice.setVisible(true);addVoice.setBounds(w-66,transportY,50,44);addVoice.setCaption("Voice");addVoice.icon=m::Icon::mic;addVoice.stacked=true;addVoice.setTitle("Record a voice performance");
+        for(int i=0;i<3;++i){nav[(size_t)i].setBounds(12+i*(w-24)/3,navTop,(w-24)/3,compact?44:60);modes[(size_t)i].setVisible(rootTab==1&&!panelOpen);modes[(size_t)i].setBounds(20+i*(w-40)/3,safeTop+(compact?44:54),(w-40)/3,44);}
+        library.setVisible(rootTab==0&&!panelOpen);projects.setVisible(rootTab==2&&!panelOpen);
+        settings.setVisible(rootTab==1&&!panelOpen);projectButton.setVisible(rootTab==1&&!panelOpen);projectButton.setBounds(12,safeTop,44,44);settings.setBounds(w-60,safeTop,44,44);
         library.setBounds(0,safeTop,w,contentBottom-safeTop);projects.setBounds(0,safeTop,w,contentBottom-safeTop);
-        const int top=safeTop+114,available=juce::jmax(1,contentBottom-top-8);
-        arrangement.setVisible(rootTab==1&&mode==2&&!panelOpen);arrangement.setBounds(0,top,w,available);
-        const int dockHeight=mode==1?120:110;
-        viewport.setVisible(rootTab==1&&mode!=2&&!panelOpen);viewport.setBounds(0,top,w,juce::jmax(1,available-dockHeight));
-        mixDock.setVisible(rootTab==1&&mode!=2&&!panelOpen);mixDock.setBounds(0,contentBottom-dockHeight,w,dockHeight-8);
-        const int h=mode==1?juce::jmax(viewport.getHeight(),440):juce::jmax(viewport.getHeight(),385);studio.setSize(w,h);
-        auto visible=[&](juce::Component& c,int target){c.setVisible(rootTab==1&&mode==target&&!panelOpen);};
-        for(auto* c:std::initializer_list<juce::Component*>{&deckA,&deckB,&crossfader,&sync,&pads,&recordSet,&addVoice})visible(*c,1);
-        for(auto* c:std::initializer_list<juce::Component*>{&liveWave,&backingWave,&record,&monitor,&latency,&metronome,&voiceFx,&backing,&backingPlay})visible(*c,0);
+        const bool sourceView=rootTab==1&&(mode==1||mode==3)&&!panelOpen;
+        const bool trackSource=focusedType()==ChannelType::trackDeck;
+        const int sourceY=safeTop+(compact?92:108),tileHeight=wide?90:compact?44:56;
+        for(int i=0;i<4;++i){auto& tile=*sourceTiles[(size_t)i];tile.setVisible(sourceView);tile.selected=focusedSource==i;tile.setBounds(16+i*(w-26)/4,sourceY,(w-50)/4,tileHeight);}
+        sourceHeadingY=sourceY+tileHeight+4;
+        sourceType.setVisible(sourceView&&!compact);sourceType.setBounds(w-128,sourceHeadingY,112,44);
+        masterQuick.setVisible(sourceView&&!compact);masterQuick.setBounds(100,sourceHeadingY,84,44);
+        const bool cross=sourceView&&mode==1&&trackSource;crossfader.setVisible(cross);crossfader.setBounds(44,contentBottom-50,w-88,44);
+        const int bodyTop=sourceHeadingY+(compact?0:48),bodyBottom=contentBottom-(cross?(compact?50:54):4);
+        const int focusWidth=wide?(w-36)*3/5:w;
+        viewport.setVisible(rootTab==1&&(mode==0||(mode==1&&trackSource))&&!panelOpen);
+        const int top=mode==0?safeTop+(compact?96:108):bodyTop;
+        viewport.setBounds(0,top,focusWidth,juce::jmax(1,(mode==1?bodyBottom-50:contentBottom)-top));
+        studio.setSize(focusWidth,mode==0?juce::jmax(viewport.getHeight(),385):juce::jmax(viewport.getHeight(),198));
+        deckA.setVisible(sourceView&&mode==1&&trackSource);deckB.setVisible(false);sync.setVisible(false);pads.setVisible(false);
+        deckA.setBounds(16,0,focusWidth-32,studio.getHeight());
+        sourceActions.setVisible(sourceView&&mode==1&&trackSource);sourceActions.setBounds(16,bodyBottom-46,focusWidth-32,44);
+        const int actionWidth=(sourceActions.getWidth()-20)/6;for(int i=0;i<6;++i)quickTools[(size_t)i].setBounds(i*(actionWidth+4),0,actionWidth,44);
+        for(auto* c:std::initializer_list<juce::Component*>{&liveWave,&backingWave,&monitor,&latency,&metronome,&voiceFx,&backing,&backingPlay})c->setVisible(rootTab==1&&mode==0&&!panelOpen);
         if(mode==0)
         {
-            liveWave.setBounds(16,61,w-32,juce::jmax(44,h-340));const int y=liveWave.getBottom()+10;voiceRect={16,y,w-32,90};backingRect={16,y+100,w-32,94};voiceFx.setBounds(w-92,y+3,72,44);
+            const int h=studio.getHeight();liveWave.setBounds(16,61,w-32,juce::jmax(44,h-340));const int y=liveWave.getBottom()+10;voiceRect={16,y,w-32,90};backingRect={16,y+100,w-32,94};voiceFx.setBounds(w-92,y+3,72,44);
             backing.setBounds(18,backingRect.getY()+2,w-90,49);backingPlay.setBounds(w-74,backingRect.getY()+9,44,44);backingWave.setBounds(30,backingRect.getY()+50,w-60,44);
-            const int optionY=backingRect.getBottom()+10,gap=8,optionW=(w-48)/3;monitor.setBounds(16,optionY,optionW,62);latency.setBounds(24+optionW,optionY,optionW,62);metronome.setBounds(32+2*optionW,optionY,optionW,62);record.setBounds(w/2-36,4,72,72);
+            const int optionY=backingRect.getBottom()+10,optionW=(w-48)/3;monitor.setBounds(16,optionY,optionW,62);latency.setBounds(24+optionW,optionY,optionW,62);metronome.setBounds(32+2*optionW,optionY,optionW,62);
         }
-        else if(mode==1)
-        {
-            const int cardH=(h-48)/2;deckA.setBounds(16,0,w-32,cardH);deckB.setBounds(16,cardH+48,w-32,cardH);
-            sync.setBounds(16,cardH+2,(w-40)*2/3,44);pads.setBounds(24+(w-40)*2/3,cardH+2,(w-40)/3,44);
-            crossfader.setBounds(43,0,w-86,44);recordSet.setBounds(16,58,(w-40)/2,50);addVoice.setBounds(24+(w-40)/2,58,(w-40)/2,50);
-        }
-        performance.setVisible(panelOpen);performance.setBounds(0,safeTop,w,contentBottom-safeTop);if(panelOpen)performance.toFront(false);if(recordingVisible)stopCapture.toFront(false);
+        arrangement.setVisible(rootTab==1&&mode==2&&!panelOpen);arrangement.setBounds(0,safeTop+(compact?96:108),w,juce::jmax(1,contentBottom-safeTop-(compact?100:112)));
+        const bool inspector=sourceView&&(mode==3||wide||!trackSource);
+        performance.setVisible(panelOpen||inspector);
+        performance.setEmbedded(!panelOpen);
+        if(panelOpen)performance.setBounds(0,safeTop,w,contentBottom-safeTop);
+        else if(inspector){const bool full=mode==3||!trackSource;performance.setBounds(full?0:focusWidth,bodyTop,full?w:w-focusWidth,juce::jmax(1,bodyBottom-bodyTop));}
+        if(panelOpen)performance.toFront(false);
+        mixDock.toFront(false);sessionPlay.toFront(false);recordSet.toFront(false);record.toFront(false);stopCapture.toFront(false);addVoice.toFront(false);
     }
     struct Surface final:juce::Component{std::function<void(juce::Graphics&)> draw;void paint(juce::Graphics& g)override{if(draw)draw(g);}};
     MainPluginProcessor& processor;m::LookAndFeel look;juce::AudioFormatManager formats;juce::AudioThumbnailCache cache{64};
     MobileLibraryStore store;juce::ThreadPool projectJobs{1};MobileLibraryView library;MobileProjectsView projects;MobileArrangementView arrangement;MobilePerformancePanel performance;
     Surface studio,mixDock;juce::Viewport viewport;DeckCard deckA,deckB;Waveform backingWave;LiveWaveform liveWave;
     std::array<m::TouchButton,3> nav,modes;
+    std::array<std::unique_ptr<SourceTile>,4> sourceTiles;
+    std::array<m::TouchButton,6> quickTools;
+    m::TouchButton sourceType,masterQuick{"Master"},sessionPlay{{},m::Icon::play};
+    Surface sourceActions;
+    int focusedSource=0,sourceHeadingY=0;
     m::TouchButton projectButton{{},m::Icon::folder},settings{{},m::Icon::settings},record{{},m::Icon::mic},monitor{"Monitor"},latency{"Direct"},metronome{"Metronome"},voiceFx{"FX",m::Icon::fx},backing,backingPlay{{},m::Icon::play};
     m::TouchButton sync{"Sync A to B",m::Icon::link},pads{"Pads"},recordSet{"Record set",m::Icon::mic},addVoice{"Add voice",m::Icon::plus},stopCapture{"Stop",m::Icon::stop};
     juce::Slider crossfader;juce::ScopedMessageBox shareDialog;juce::Rectangle<int> voiceRect,backingRect;
@@ -517,7 +649,8 @@ void MobilePluginEditor::resized()
 }
 void MobilePluginEditor::setRootTabForPreview(int tab){impl->setTab(tab);}
 void MobilePluginEditor::setStudioModeForPreview(int mode){impl->setMode(mode);}
-void MobilePluginEditor::openStemSheetForPreview(int deck){impl->setMode(1);impl->openDeckTools(juce::jlimit(0,1,deck));impl->performance.revealSection("Stems");}
+void MobilePluginEditor::focusSourceForPreview(int slot){impl->focusSource(slot);}
+void MobilePluginEditor::openStemSheetForPreview(int deck){impl->setMode(1);impl->openDeckTools(juce::jlimit(0,3,deck));impl->performance.revealSection("Stems");}
 void MobilePluginEditor::openAudioInEditor(const juce::File& file){impl->openFile(file);}
 void MobilePluginEditor::openLibraryEntryForPreview(const juce::File& file){impl->setTab(0);impl->library.showEntry(file);}
 void MobilePluginEditor::openVoiceToolsForPreview(){impl->findInput();impl->performance.showVoice(impl->inputIndex);impl->openPanel();}

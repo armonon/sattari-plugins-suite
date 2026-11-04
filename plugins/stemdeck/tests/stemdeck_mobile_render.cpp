@@ -112,7 +112,27 @@ int main (int argc, char** argv)
     // Let transient add-audio feedback expire before capturing the stable UI.
     juce::MessageManager::getInstance()->runDispatchLoopUntil(6600);
     ok &= render("edit");
+    if(auto* edit=arrangement(editor))
+    {
+        edit->addMidiNote(2,60,0,1,105,1);
+        edit->addMidiNote(2,64,1,1,94,1);
+        edit->addMidiNote(2,67,2,1.5,112,1);
+        edit->showMidiEditor(2,0);ok &= render("midi");
+    }
     editor.setRootTabForPreview(2);ok &= render("projects");
+    editor.setStudioModeForPreview(3);ok &= render("mixer");
+    processor.capturePerformanceScene(0);
+    MainPluginProcessor::SceneClip sceneA;sceneA.channelSlot=0;sceneA.file=a;sceneA.lengthSeconds=8;sceneA.clipId="render-phrase-a";
+    MainPluginProcessor::SceneClip sceneB;sceneB.channelSlot=1;sceneB.file=b;sceneB.lengthSeconds=8;sceneB.clipId="render-phrase-b";
+    processor.storeMusicalScene(0,"After hours / chorus",{sceneA,sceneB},122);
+    for(int i=0;i<100&&processor.getMusicalSceneState(0).state==MainPluginProcessor::SceneLaunchState::preparing;++i)juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+    editor.openPadsForPreview();editor.revealPerformanceSectionForPreview("Scenes");ok &= render("scenes");
+    editor.revealPerformanceSectionForPreview("Snapshots");ok &= render("snapshots");
+    processor.setChannelType(2,ChannelType::midiInstrument);
+    editor.setStudioModeForPreview(1);editor.focusSourceForPreview(2);ok &= render("instrument");
+    processor.setChannelType(3,ChannelType::sampler);processor.loadSamplerFileAsync(3,b);
+    for(int i=0;i<100&&processor.getSamplerPath(3).isEmpty();++i)juce::MessageManager::getInstance()->runDispatchLoopUntil(20);
+    editor.focusSourceForPreview(3);ok &= render("sampler");
     processor.releaseResources();
     return ok?0:1;
 }

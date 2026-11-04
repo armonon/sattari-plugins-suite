@@ -14,6 +14,7 @@ public:
     // Render harness navigation only: these use the same real surfaces as taps.
     void setRootTabForPreview (int tab);
     void setStudioModeForPreview (int mode);
+    void focusSourceForPreview (int sourceSlot);
     void openStemSheetForPreview (int deck);
     void openAudioInEditor (const juce::File&);
     void openLibraryEntryForPreview (const juce::File&);

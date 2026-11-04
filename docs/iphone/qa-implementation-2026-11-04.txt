@@ -1,0 +1,778 @@
+StemDeck implementation verification — 2026-11-04
+
+Host build: PASS, macOS arm64, native shared engine + standalone + 13 test targets.
+iPhone build: PASS, Release arm64, configured iOS device target, unsigned.
+Desktop editor/export translation units: clang syntax checks PASS.
+Tests use synthetic audio. Neural inference is intentionally disabled for contracts.
+No physical iPhone, USB interface, acoustic latency, thermal or battery measurement.
+
+Storage qualification:
+The two library suites inject explicit space budgets for deterministic admission
+checks, including low-space rejection. Their real audio/ZIP writes still use disk.
+Production defaults continue to query the real volume and retain existing reserves.
+This Mac remains low on free space; production imports may require freeing space.
+Only obsolete generated simulator build output was removed, no source or recordings.
+
+Build commands:
+cmake --build build/mobile-preview --target StemDeckNativeMobile_Standalone [test targets] -j 1
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer cmake --build build/native-ios-device --config Release --target StemDeckNativeMobile_Standalone --parallel 1 -- CODE_SIGNING_ALLOWED=NO
+ctest --test-dir build/mobile-preview --output-on-failure -j 1
+
+Final CTest summary:
+Test project /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+      Start  1: StemDeckMobileLibraryContract
+ 1/13 Test  #1: StemDeckMobileLibraryContract .......   Passed    2.52 sec
+      Start  2: StemDeckMobileLibraryCarryover
+ 2/13 Test  #2: StemDeckMobileLibraryCarryover ......   Passed    1.77 sec
+      Start  3: StemDeckMobileArrangementContract
+ 3/13 Test  #3: StemDeckMobileArrangementContract ...   Passed    2.22 sec
+      Start  4: StemDeckMobileVoiceFx
+ 4/13 Test  #4: StemDeckMobileVoiceFx ...............   Passed    1.20 sec
+      Start  5: StemDeckMobileWorkflow
+ 5/13 Test  #5: StemDeckMobileWorkflow ..............   Passed    5.83 sec
+      Start  6: StemDeckRecordingHealth
+ 6/13 Test  #6: StemDeckRecordingHealth .............   Passed    2.73 sec
+      Start  7: StemDeckChannelIdentity
+ 7/13 Test  #7: StemDeckChannelIdentity .............   Passed    1.82 sec
+      Start  8: StemDeckLoadLatency
+ 8/13 Test  #8: StemDeckLoadLatency .................   Passed    7.63 sec
+      Start  9: StemDeckStemFx
+ 9/13 Test  #9: StemDeckStemFx ......................   Passed    0.51 sec
+      Start 10: StemDeckMobileLayout
+10/13 Test #10: StemDeckMobileLayout ................   Passed    5.85 sec
+      Start 11: StemDeckMidiExpressionContract
+11/13 Test #11: StemDeckMidiExpressionContract ......   Passed    1.00 sec
+      Start 12: StemDeckMusicalScenes
+12/13 Test #12: StemDeckMusicalScenes ...............   Passed    2.52 sec
+      Start 13: StemDeckPerformanceReuse
+13/13 Test #13: StemDeckPerformanceReuse ............   Passed    2.12 sec
+
+100% tests passed, 0 tests failed out of 13
+
+Total Test time (real) =  37.72 sec
+
+Detailed contract output:
+Start testing: Nov 04 13:47 PST
+----------------------------------------------------------
+1/13 Testing: StemDeckMobileLibraryContract
+1/13 Test: StemDeckMobileLibraryContract
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMobileLibraryContract"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMobileLibraryContract" start time: Nov 04 13:47 PST
+Output:
+----------------------------------------------------------
+PASS create readable source fixture
+PASS low-storage admission completes asynchronously
+PASS injected low storage rejects audio import without publishing a library entry
+PASS low-storage rejection preserves the selected source and creates no audio copy
+PASS import completes asynchronously
+PASS valid local audio imports successfully
+PASS picker source survives and import owns a durable local copy
+PASS durable copy preserves encoded audio bytes
+PASS imported stem is discoverable in its real category
+PASS duration comes from decoded audio
+PASS waveform reflects actual audio amplitude
+PASS invalid audio reports a failed import
+PASS invalid import completes
+PASS invalid import preserves its source and never enters the catalog
+PASS project saves atomically
+PASS empty processor state is rejected
+PASS saved project appears in Projects
+PASS saved project reopens
+PASS project restores exact engine state and edit metadata
+PASS invalid project cannot overwrite a caller's current state
+PASS library survives a fresh store instance
+PASS move simulated app container
+PASS owned library paths remain valid when app container moves
+PASS project edit clips follow a moved app container
+PASS project exposes exact replacements for engine state paths
+PASS capacity boundary loads every existing entry
+PASS full library rejects imports with actionable status
+PASS capacity rejection completes without copying audio
+PASS capacity rejection preserves existing catalog and source
+PASS registering an existing recording also respects capacity
+PASS removing an entry frees catalog capacity
+PASS catalog removal completes
+PASS import succeeds after freeing an entry
+PASS replacement import completes
+PASS serialized catalog respects the same read-size and entry bounds
+PASS full persisted catalog reopens without dropping entries
+PASS oversized existing catalog enters explicit recovery state
+PASS recovery state never overwrites an oversized existing catalog
+PASS recording enters Bounce
+PASS recording can be removed from Bounce
+PASS removal keeps the recorded audio file intact
+PASS recording exclusions survive restart and recovery scanning
+0 failure(s)
+<end of output>
+Test time =   2.52 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMobileLibraryContract" end time: Nov 04 13:47 PST
+"StemDeckMobileLibraryContract" time elapsed: 00:00:02
+----------------------------------------------------------
+
+2/13 Testing: StemDeckMobileLibraryCarryover
+2/13 Test: StemDeckMobileLibraryCarryover
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMobileLibraryCarryover"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMobileLibraryCarryover" start time: Nov 04 13:47 PST
+Output:
+----------------------------------------------------------
+PASS create real 24-bit audio fixtures
+PASS both files index asynchronously
+PASS musical metadata saves
+PASS favorite persists
+PASS crate names are unique without case ambiguity
+PASS crate membership is idempotent
+PASS crate can be renamed
+PASS queue supports deliberate repeated tracks
+PASS queue reorder preserves item identity
+PASS queue item removes without deleting music
+PASS search matches artist and key inside favorites/crates
+PASS invalid metadata cannot alter persisted catalog
+PASS project saves nested takes and canonical arrangement XML
+PASS portable project packages engine and take audio
+PASS portable bundle includes only two referenced audio files and manifest
+PASS reindex/restart preserve edited metadata, kind and favorite
+PASS crates and queue survive restart
+PASS injected low storage rejects portable import without replacing the current project
+PASS low-storage portable rejection preserves the archive and publishes no media or project
+PASS portable project imports into independent library
+PASS restored bundle supplies engine source relocations
+PASS portable take retains exact audio bytes in owned storage
+PASS canonical arrangement XML follows imported media
+PASS nested take clip paths follow imported media
+PASS portable import preserves musical metadata and favorite
+PASS invalid portable archive cannot replace a current project
+PASS invalid portable archive cannot replace a current project
+PASS invalid portable archive cannot replace a current project
+PASS invalid portable archive cannot replace a current project
+PASS ambiguous duplicate source mappings are rejected
+PASS rejected archives publish no project and cannot escape import folder
+PASS move imported app container
+PASS portable XML/take relocation survives a later app-container move
+PASS Ableton archive builds from rendered aligned WAV lanes
+PASS Live Set is valid gzip XML
+PASS Live clip relative sample reference resolves inside ZIP
+PASS Live clip relative sample reference resolves inside ZIP
+PASS Live Set carries every rendered lane at time zero and project BPM
+PASS Live automation and modulation target IDs remain unique
+PASS Live reference track mute and arrangement tempo envelope are explicit
+PASS Ableton ZIP retains exact rendered WAV bytes without re-encoding
+PASS invalid Ableton export leaves prior output untouched
+0 failure(s)
+<end of output>
+Test time =   1.77 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMobileLibraryCarryover" end time: Nov 04 13:47 PST
+"StemDeckMobileLibraryCarryover" time elapsed: 00:00:01
+----------------------------------------------------------
+
+3/13 Testing: StemDeckMobileArrangementContract
+3/13 Test: StemDeckMobileArrangementContract
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMobileArrangementContract"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMobileArrangementContract" start time: Nov 04 13:47 PST
+Output:
+----------------------------------------------------------
+PASS valid source and distinct master reference fixtures
+PASS audio import creates one editable source region
+PASS split makes adjacent source references
+PASS move between tracks with trim, fades and clip level
+PASS timeline move does not rewrite source offset
+PASS out-of-source trim is rejected
+PASS duplicate preserves original clip
+PASS copy and paste place a clip at the playhead
+PASS delete removes only the selected region
+PASS undo restores deletion
+PASS redo reapplies deletion
+PASS fader automation accepts finite values and rejects NaN
+PASS full canonical edit state round-trips
+PASS invalid restore leaves existing arrangement intact
+PASS mobile arrangement paints at supported phone width
+PASS mobile arrangement paints at supported phone width
+PASS canonical capture loads clean source and separate master reference
+PASS performed fader arrives as editable points
+PASS captured master automation survives import
+PASS pre-capture edits survive as a full recoverable arrangement
+PASS undo full restore reinstates captured master processing
+PASS take drawer retains separate captures and previous edit snapshot
+PASS undo capture import restores all clip and captured DSP automation
+PASS alternate take can replace a selected loop region
+PASS comp preserves both surrounding regions and substitutes only selection
+PASS one undo restores original take before comp
+PASS restore first take for audio parity checks
+PASS offline mix export completes through a drained worker
+PASS edited mix export is 24-bit integer WAV
+PASS mix applies captured master gain once and excludes printed reference
+PASS export replays performed fader automation sample-accurately
+PASS editing fader changes rendered audio rather than only the curve display
+PASS aligned export creates a shareable session ZIP even with source lane muted
+PASS aligned export keeps master reference in a separate file
+PASS all exported tracks align at zero with equal duration and floating-point level preservation
+PASS bounded streaming ZIP preserves every rendered WAV byte
+PASS ZIP32 overflow is rejected before reading large source audio
+PASS real performance deck loads without neural inference
+PASS actual multi-source performance recording starts
+PASS recorder publishes real audio and canonical arrangement
+PASS last actual captured session opens in mobile editor
+PASS recorded voice, clean deck and printed reference remain separate editable lanes
+PASS full take drawer refuses import without replacing current edits
+PASS removing saved snapshot preserves audio and the current arrangement
+PASS latest captured session can be recovered after freeing a take slot
+PASS all edits and exports preserve original audio
+Failures: 0
+<end of output>
+Test time =   2.22 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMobileArrangementContract" end time: Nov 04 13:47 PST
+"StemDeckMobileArrangementContract" time elapsed: 00:00:02
+----------------------------------------------------------
+
+4/13 Testing: StemDeckMobileVoiceFx
+4/13 Test: StemDeckMobileVoiceFx
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMobileVoiceFx"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMobileVoiceFx" start time: Nov 04 13:47 PST
+Output:
+----------------------------------------------------------
+ok   voice effects respect actual callback length
+ok   voice render remains finite
+ok   built-in voice effects produce an audible delayed tail
+ok   voice effects respect actual callback length
+ok   voice render remains finite
+ok   low-latency input bypasses all voice effect tails
+ok   voice effects respect actual callback length
+ok   voice render remains finite
+ok   mono voice routes receive real effects
+ok   malformed wet controls fall back to dry
+ok   voice compressor reduces sustained peaks according to threshold and ratio
+ok   low-latency mode bypasses compressor without attenuating dry input
+ok   performance safety bypass also releases the input compressor
+ok   voice channel can be created
+ok   voice intent capture begins
+ok   all ten input EQ/FX/compressor gestures enter the stable-channel intent stream
+ok   pad stop is captured as an indexed replayable intent
+ok   dry safety and processed input takes share the same captured sample length
+ok   dry mic safety file preserves the device impulse before vocal processing
+ok   armed input print contains actual voice processing independently of dry safety
+ok   canonical capture marks the processed voice lane as post-FX
+ok   processed voice take opens in the canonical phone arrangement
+ok   printed vocal processing is not applied a second time by arrangement DSP automation
+ok   captured input events reach the actual input DSP
+ok   voice EQ and built-in wet effects survive session restore
+ok   restoring vocal effects never turns monitoring on
+ok   compressor controls survive session restore
+ok   captured vocal EQ/FX replay to the same input body
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+ok   every focused phone tools page preserves 44-point buttons at supported widths
+Failures: 0
+<end of output>
+Test time =   1.20 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMobileVoiceFx" end time: Nov 04 13:47 PST
+"StemDeckMobileVoiceFx" time elapsed: 00:00:01
+----------------------------------------------------------
+
+5/13 Testing: StemDeckMobileWorkflow
+5/13 Test: StemDeckMobileWorkflow
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMobileWorkflow"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMobileWorkflow" start time: Nov 04 13:47 PST
+Output:
+----------------------------------------------------------
+PASS native mobile edit/playback/split/level/undo/WAV workflow
+<end of output>
+Test time =   5.83 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMobileWorkflow" end time: Nov 04 13:48 PST
+"StemDeckMobileWorkflow" time elapsed: 00:00:05
+----------------------------------------------------------
+
+6/13 Testing: StemDeckRecordingHealth
+6/13 Test: StemDeckRecordingHealth
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckRecordingHealth"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckRecordingHealth" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+Recording health / intent-stream integration
+  ok   host exposes only reachable A-H deck parameters (<=330 total)
+  ok   processor construction remains below the 1.5s cold-start ceiling
+  info  processor construction 28.6611 ms, 330 parameters
+  ok   audio callback heartbeat starts at zero before the first block
+  ok   temporary take directory created
+  ok   Bounce audition fixture is saved
+  ok   phone audition uses the normal two-channel output
+  ok   Bounce audition becomes playable asynchronously
+  ok   recording starts during library audition
+  ok   library audition is audible without a dedicated cue output
+  ok   44.1 kHz audition preserves exact elapsed time through 48 kHz callbacks
+  ok   audition stops at end of file
+  ok   replaying a finished library preview restarts from its beginning
+  ok   audition output never leaks into the recorded master
+  ok   stopping audition immediately clears its audible output
+  ok   recording can start while callbacks continue
+  ok   variable callbacks keep master, dry microphone, source and channel print sample-aligned
+  ok   capture gate and intent stream close before writers drain
+  ok   overflow alignment fixture starts
+  ok   test pauses disk consumer
+  ok   queue overflow remains an explicit fault
+  ok   disk consumer resumes
+  ok   queue drops preserve exact recorded timeline length
+  ok   missing blocks become silence and subsequent audio retains its sample position
+  ok   variable device block fixture starts
+  ok   oversized callbacks retain every sample across preallocated recording slots
+  ok   reusing a take path never appends an unreadable second WAV or destroys the original
+  ok   force-quit leaves a checkpointed, readable WAV take
+  ok   recording starts
+  ok   deterministic intent capture starts with recording
+  ok   HUD reports complete capture coverage for the expanded live surface
+  ok   take number advances
+  ok   performance scene captures the complete control surface
+  ok   performance scene recall restores normalized values through dispatch
+  ok   controller layer covers master, decks, stems, hot cues, pads and safety
+  ok   expanded targets preserve the historical index bank for old projects
+  ok   MIDI learn records the controller channel as well as its number
+  ok   legacy index-based project mappings still load as any-channel bindings
+  ok   named controller preset round-trips by target identity
+  ok   a learned CC ignores the same controller number on another MIDI channel
+  ok   mapped CC never notifies a host parameter from the audio path
+  ok   the processor services mapped CC movement on the message-thread path
+  ok   relearning a physical control replaces its old target instead of duplicating it
+  ok   a note trigger ignores the mapped note on another MIDI channel
+  ok   mapped deck Sync triggers without requiring an open editor
+  ok   mapped host-visible triggers send channel-correct LED feedback
+  ok   channel-aware controller assignments survive project-state round-trip
+  ok   retrospective master history saves a valid WAV tail
+  ok   active take exposes a crash-recovery checkpoint
+  ok   active intent checkpoint writes before Stop
+  ok   audio callback heartbeat advances only when real blocks are processed
+  ok   intent capture stops with recording
+  ok   elapsed sample clock is exact
+  ok   simulated host stop/re-prepare resumes with finite output
+  ok   corrupted processor state is rejected without replacing the live set
+  ok   missing audio is ignored safely and remains available for project relink
+  ok   recorded take loads for warp editing
+  ok   multiple-marker warp map accepts a user anchor
+  ok   warp anchor moves without changing its musical beat
+  ok   beat-grid edit undo restores the previous source transient
+  ok   beat-grid edit redo restores the corrected marker
+  ok   user warp anchors persist in the project state
+  ok   warp anchor removal updates the editable map
+  ok   region comp resolves exact source bounds from another take
+  ok   region comp rejects a take that does not cover the whole edit
+  ok   binary .sdev intent stream persisted
+  ok   persisted intent stream parses
+  ok   persisted intent stream contains the performed change
+  ok   intent stream pins recording sample rate and block size
+  ok   crash-recovery checkpoint parses with every captured action
+  ok   no capture events dropped
+  ok   device-change take starts
+  ok   device reconfiguration finalises the old take before replacing recorder buffers
+  ok   device-change recovery retains the original performance-event clock
+RECORDING_HEALTH_OK
+<end of output>
+Test time =   2.73 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckRecordingHealth" end time: Nov 04 13:48 PST
+"StemDeckRecordingHealth" time elapsed: 00:00:02
+----------------------------------------------------------
+
+7/13 Testing: StemDeckChannelIdentity
+7/13 Test: StemDeckChannelIdentity
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckChannelIdentity"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckChannelIdentity" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+Channel identity and live-input routing contract
+  ok   new inputs never auto-monitor
+  ok   input 8 low-latency path bypasses 512-sample channel compensation
+  ok   missing hardware channel is silent, never substituted
+  ok   missing hardware channel disables monitoring
+  ok   reconnected source meters without automatically opening speakers
+  ok   record arm is independent of connectivity
+  ok   invalid input settings and device samples cannot poison vocal monitoring
+  ok   healthy input remains audible on the block after invalid device samples
+  ok   eight-channel processor input reaches the stereo master from selected channel 8
+  ok   mono hardware input duplicates only the real input to stereo output
+  ok   monitor-off recording directory created
+  ok   legacy monitor-off recording starts
+  ok   starting recording does not enable legacy microphone monitoring
+  ok   monitor-off still preserves the raw microphone safety take
+  ok   global shortcut dispatches on the Perform surface
+  ok   Replay shortcut overrides the same global key contextually
+  ok   a live command accepts a custom shortcut
+  ok   same-scope conflicts are detected before replacement
+  ok   confirmed replacement unassigns the previous action
+  ok   custom and removed shortcuts persist across launches
+  ok   all defaults can be restored without touching a project
+  ok   future channel parameter banks are host-visible
+  ok   automation in unused channel banks cannot cross-route
+  ok   a typed live-input channel can be added
+  ok   the first dynamic channel receives the next permanent ID
+  ok   the first dynamic channel owns the first free parameter/FX slot
+  ..   monitored peak 0.0499994
+  ok   typed input reaches the monitor exactly once (no legacy-mic doubling)
+  ok   monitor-off silences only the live mix path
+  ..   monitor-off activity 0.0499997
+  ok   monitor-off input still runs through capture and metering
+  ok   transition and master-stem controls are host-visible parameters
+  ok   track gain and EQ remain host-visible parameters
+  ok   100% unity is physically centred for track gain and EQ
+  ok   stem gain spans 0..300% with 100% physically centred
+  ok   a channel can be removed from the middle
+  ok   an instrument channel can be added after removal
+  ok   removed channel IDs are never reused
+  ok   a free processing slot is reused without colliding with another channel
+  ok   the live input keeps its permanent identity after reordering
+  ok   state restore never auto-starts a saved deck transport
+  ok   state restore never auto-enables microphone monitoring
+  ok   state restore preserves arbitrary transition endpoints
+  ok   state restore preserves master-stem gain and solo intent
+  ok   state restore preserves the dynamic channel count
+  ok   input settings survive reopen with monitoring forcibly off
+  ok   state restore preserves permanent channel ID 0
+  ok   state restore preserves processing slot 0
+  ok   state restore preserves permanent channel ID 2
+  ok   state restore preserves processing slot 2
+  ok   state restore preserves permanent channel ID 3
+  ok   state restore preserves processing slot 3
+  ok   state restore preserves permanent channel ID 4
+  ok   state restore preserves processing slot 4
+  ok   state restore preserves permanent channel ID 5
+  ok   state restore preserves processing slot 1
+  ok   state restore preserves source identity and its last-open editor tab
+  ok   ID allocation continues monotonically after state restore
+  ok   sampler channel has its own implemented render body
+  ok   sampler accepts immutable bounded resident source audio
+  ok   sampler note events produce actual source audio
+  ok   unsupported plugin-host channel still fails explicitly
+  ok   arrangement volume automation changes audio sample-accurately
+  ok   arrangement publishes captured master gain automation
+  ok   arrangement uses stepped state for captured master toggles
+  ok   captured master gain interpolates at arrangement sample time
+  ok   captured master toggle changes exactly at its event sample
+  ok   arrangement lane fader changes audio without rebuilding the schedule
+  ok   arrangement lane mute takes effect on the next block
+  ok   arrangement loops wrap sample-accurately inside a host block
+  ok   arrangement loop playhead preserves the post-wrap remainder
+  ok   arrangement duration includes captured clip-effect tails
+  ok   captured echo decays after the source region instead of being cut off
+  ok   captured filter automation uses the realtime deck DSP in arrangement playback
+  ok   portable package rewrites opaque processor media state
+  ok   moved package resolves its mapped media path
+CHANNEL_IDENTITY_OK
+<end of output>
+Test time =   1.82 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckChannelIdentity" end time: Nov 04 13:48 PST
+"StemDeckChannelIdentity" time elapsed: 00:00:01
+----------------------------------------------------------
+
+8/13 Testing: StemDeckLoadLatency
+8/13 Test: StemDeckLoadLatency
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckLoadLatency"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckLoadLatency" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+A3 time-to-playable (bound: 200 ms)
+   30.0s track   playable 25.3 ms  [ok]   refined 30.2 ms
+  120.0s track   playable 21.8 ms  [ok]   refined 29.0 ms   stream [bounded][audible]
+  300.0s track   playable 12.3 ms  [ok]   refined 22.5 ms   stream [bounded][audible]
+  replacement mix   [full mix audible]
+  source replacement [old stems detached]
+  rapid A->B load   [newest wins]
+  load->clear race  [stays clear]
+A3_PLAYABLE_OK
+<end of output>
+Test time =   7.63 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckLoadLatency" end time: Nov 04 13:48 PST
+"StemDeckLoadLatency" time elapsed: 00:00:07
+----------------------------------------------------------
+
+9/13 Testing: StemDeckStemFx
+9/13 Test: StemDeckStemFx
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckStemFx"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckStemFx" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+StemFx contract
+  ok   model sample-rate boundary preserves pitch, stereo mapping and source duration at 48000 Hz
+  ok   model sample-rate boundary preserves pitch, stereo mapping and source duration at 96000 Hz
+  ok   distant seek prepares the new playhead next
+  ok   already prepared playhead prioritizes forward coverage before stale earlier work
+  ok   preparation wraps after the forward region is covered
+  ok   cue reprioritization neither repeats nor loses a segment
+  ok   progressive fixture produces audio
+  ok   progressive unity exactly preserves original (no doubling)
+  ok   prepared drum mute removes only isolated drums
+  ok   all-stem mute also removes reconstruction residual
+  ok   distant seek at unity retains original audio
+  ok   unprepared seek never resurrects a muted drum stem
+  ok   all-stem mute stays silent outside preview coverage
+  ok   unprepared seek never resurrects a muted drum stem
+  ok   all-stem mute stays silent outside preview coverage
+  ok   coverage fade never leaks the original through all-stem mute
+  ok   full-mix mute remains respected during preview
+  ok   key-lock unity does not double progressive audio
+  ok   new windows fade at publication and coverage edges
+  ok   cached EQ matches original DSP across automation and gain clamps
+  ok   input meter measures processed EQ gain and rendering respects destination capacity
+  ok   max stem latency reports the slowest stem
+  ok   impulse was injected
+  ok   every stem produced its impulse
+  ok   all four stems land on the SAME sample after compensation (got 680/680/680/680)
+  ok   the whole deck is delayed by exactly the slowest stem
+  ok   no stem chains -> zero latency
+  ok   zero-latency path passes stems through untouched
+  ok   master space send arms a bounded tail on signal
+  ok   master space processing sleeps after eight seconds of digital silence
+  ok   new master signal wakes the space processor
+  ok   hard-bypassing the send clears its tail instead of preserving stale audio
+  ok   stereo-image meter exposes strongly anti-phase material
+  ok   master RMS measures stereo energy before monitor audition
+  ok   mono audition reveals anti-phase cancellation
+  ok   monitor mono does not rewrite program RMS
+  ok   master RMS returns to silence
+  ok   monitor Dim applies exactly -12 dB
+  ok   monitor Mute silences the hardware-output buffer
+  ok   master meter reset clears accumulated correlation
+  ok   mono output configurations retain accurate master RMS
+STEMFX_OK
+<end of output>
+Test time =   0.51 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckStemFx" end time: Nov 04 13:48 PST
+"StemDeckStemFx" time elapsed: 00:00:00
+----------------------------------------------------------
+
+10/13 Testing: StemDeckMobileLayout
+10/13 Test: StemDeckMobileLayout
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMobileLayout"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMobileLayout" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+110 layout/capture checks, 0 failures
+<end of output>
+Test time =   5.85 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMobileLayout" end time: Nov 04 13:48 PST
+"StemDeckMobileLayout" time elapsed: 00:00:05
+----------------------------------------------------------
+
+11/13 Testing: StemDeckMidiExpressionContract
+11/13 Test: StemDeckMidiExpressionContract
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMidiExpressionContract"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMidiExpressionContract" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+PASS capture pairs equal pitches independently by MIDI channel and preserves release velocity
+PASS capture preserves sustain, bend, channel pressure, poly pressure and source slot
+PASS standard MIDI file exports
+PASS MIDI file readback retains expression and distinct note channels
+PASS rendered pitch bend raises actual fundamental by two semitones
+PASS CC11 changes rendered level
+PASS channel pressure audibly changes instrument response
+PASS sustain holds sound after key release
+PASS pedal release ends sustained voice without stuck notes
+PASS instrument channel filter rejects wrong-channel notes and activity
+PASS sampler decodes resident source off audio thread
+PASS sampler accepts bounded resident audio
+PASS pitched sampler note transposes source octave and preserves source reference
+PASS immutable note/controller schedule builds
+PASS seek chases held pedal voice and controller state
+PASS seek after pedal release contains no stale note
+PASS MIDI arrangement applies captured lane gain once
+PASS capture appends portable notes/controllers/source metadata
+PASS canonical capture import and XML save/reopen preserve notes, expression, channels and sampler reference
+PASS routed take defaults to preserved print, survives reopen, and explicit MIDI activation replaces print once
+Failures: 0
+<end of output>
+Test time =   1.00 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMidiExpressionContract" end time: Nov 04 13:48 PST
+"StemDeckMidiExpressionContract" time elapsed: 00:00:00
+----------------------------------------------------------
+
+12/13 Testing: StemDeckMusicalScenes
+12/13 Test: StemDeckMusicalScenes
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckMusicalScenes"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckMusicalScenes" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+PASS immutable synthetic phrase prepared
+PASS prepared scene accepts quantized launch
+PASS queued media cannot be replaced before launch
+PASS launch changes audio at exact sample 37 within callback
+PASS actual launch captures exact take and device clock samples
+PASS queued scene becomes playing after audio boundary
+PASS reused slot with different stable channel identity cannot receive old media
+PASS audio callback acknowledges cancellation and releases source safely
+PASS second scene prepares independently
+PASS cancel before quantized boundary prevents sound
+PASS one-shot scene setup
+PASS one-shot scene finishes and returns to prepared
+PASS outgoing scene storage stays alive while an audio block owns its raw view
+PASS retired scene storage is reclaimed later on control thread
+PASS scene switching stops omitted clips instead of reviving underlying live decks
+PASS global pause silences and holds prepared scene playback without dropping identity
+PASS synthetic audio source written
+PASS dedicated four-output cue bus enabled
+PASS processor decodes phrase asynchronously into prepared media
+PASS scene persists stable clip identity and source content hash
+PASS capture starts with separated cue and wet return recorders
+PASS source type cannot change in the middle of a take
+PASS recording pins scene definitions against media replacement
+PASS scene launch intent accepted during capture
+PASS muted source auditions on headphones without entering main mix
+PASS scene preparation and launch never replace deck source assignment
+PASS capture stores actual scene launch with take-relative sample boundary
+PASS scene take lane is explicitly printed once, avoiding duplicate deck effects
+PASS scene queue enters typed capture intent stream
+PASS headphone cue is absent from recorded master
+PASS restored scene prepares asynchronously without auto-playing
+PASS restoring session never launches saved scene implicitly
+PASS scene media content identity survives state roundtrip
+PASS headphone assignment and send/return levels survive state roundtrip
+PASS restoring and loading scene sources leaves captured media unchanged
+PASS explicit transport runs a clock even with no playing deck
+PASS second capture opens an independent wet return lane
+PASS shared reverb return produces real audio tail after source stops
+PASS wet return recording stays sample-aligned with master capture
+PASS two-output route reports no dedicated headphones
+PASS unavailable per-channel headphones never leak a monitored-off input to speakers
+PASS printed scene can prepare on an input-typed source slot
+PASS input-slot scene plays its prepared phrase without enabling or leaking live microphone monitoring
+PASS stopping input-slot scene returns to the unchanged monitor-off live source
+PASS standalone hardware adapter maps four selected outputs to stereo main plus stereo cue
+PASS standalone hardware adapter sends cue to device outputs three/four without speaker leakage
+PASS two-output route restores stereo-only engine without enabling channel cue fallback
+PASS source slot can become a real sampler while idle
+PASS source type changes preserve stable channel identity
+PASS typed live instrument capture begins
+PASS live/export parity fixture captures without disk FIFO drops
+PASS final capture preserves source instrument, gain and MIDI performance metadata
+PASS captured typed MIDI opens in actual mobile arrangement
+synthetic live instrument RMS=0.0253778 edited export RMS=0.0253778
+PASS live touch instrument -> capture -> mobile import -> export retains RMS within 2 percent
+54 passed, 0 failed (synthetic fixtures; no hardware latency claim)
+<end of output>
+Test time =   2.52 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckMusicalScenes" end time: Nov 04 13:48 PST
+"StemDeckMusicalScenes" time elapsed: 00:00:02
+----------------------------------------------------------
+
+13/13 Testing: StemDeckPerformanceReuse
+13/13 Test: StemDeckPerformanceReuse
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckPerformanceReuse"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckPerformanceReuse" start time: Nov 04 13:48 PST
+Output:
+----------------------------------------------------------
+PASS editable phrase has real trim/gain/fades
+PASS performance phrase retains lane automation
+PASS edited audio renders asynchronously into a real pad asset
+PASS rendered phrase finishes loading into pad
+PASS pad contains the exact four-second rendered phrase
+PASS timeline loop becomes a musical scene
+PASS scene media is prepared before live launch
+Scene detail: Prepared - tempo changes repitch this printed phrase state=2
+PASS scene phrase length matches the loop sample count
+PASS section rendering preserves original automation and DSP timing
+PASS scene media references survive processor save and reopen
+PASS rendering never rewrites the original recording
+PASS mobile editor creates channel-aware MIDI notes
+PASS mobile note edits change pitch, length, velocity and channel
+PASS MIDI edit state survives save/reopen
+PASS MIDI note deletion has real undo
+PASS MIDI lane accepts performed fader automation
+PASS MIDI-only arrangement exports through the shared renderer
+PASS MIDI export contains synthesized audio
+PASS MIDI export applies edited fader automation to instrument audio
+PASS mixed audio/MIDI arrangement exports aligned tracks
+PASS MIDI release/effect tails and audio tracks have equal aligned render lengths
+PASS selected MIDI phrase renders despite a long song and reference audition
+PASS MIDI selection constrains phrase duration and source lane
+PASS audio tails beginning before the selected region are retained
+PASS rendered phrase contains the preceding reverb tail
+PASS sustain-held notes preceding the selection remain render candidates
+PASS selected phrase preserves held sustain after physical note-off
+PASS sampler lane with an empty earlier clip exports
+PASS empty sampler clips never change the sound of later notes
+PASS touch MIDI editor paints at small phone dimensions
+<end of output>
+Test time =   2.12 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckPerformanceReuse" end time: Nov 04 13:48 PST
+"StemDeckPerformanceReuse" time elapsed: 00:00:02
+----------------------------------------------------------
+
+End testing: Nov 04 13:48 PST

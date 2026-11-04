@@ -39,6 +39,8 @@
 #include "AnalysisCache.h"
 #include "EventDispatcher.h"
 #include "RetrospectiveRecorder.h"
+#include "MusicalSceneEngine.h"
+#include "SamplerBody.h"
 
 class MainPluginProcessor final : public juce::AudioProcessor,
                                   private juce::AsyncUpdater,
@@ -99,13 +101,58 @@ public:
         juce::MemoryBlock& stateData,
         const juce::StringPairArray& replacements) const;
 
-    // Four instant performance scenes. Scenes store normalized control values,
+    // Four instant parameter Snapshots (legacy API names retained). These store control values,
     // not media paths or audio, so recalling one is fast and safely enters the
     // same deterministic intent stream as moving the controls by hand.
     static constexpr int numPerformanceScenes = 4;
     bool capturePerformanceScene (int sceneIndex);
     bool recallPerformanceScene (int sceneIndex);
     bool hasPerformanceScene (int sceneIndex) const;
+
+    static constexpr int numMusicalScenes = stemdeck::MusicalSceneEngine::slots;
+    using SceneLaunchState = stemdeck::MusicalSceneEngine::State;
+    struct SceneClip
+    {
+        int channelSlot = 0;
+        juce::File file;
+        double sourceStartSeconds = 0, lengthSeconds = 0;
+        bool loop = true;
+        juce::String clipId, mediaId;
+        float gain = 1;
+    };
+    struct MusicalSceneState
+    {
+        SceneLaunchState state = SceneLaunchState::empty;
+        juce::String name, detail;
+        juce::int64 launchSample = -1;
+        int clipCount = 0;
+    };
+    // Message-thread commands. Scenes use immutable resident printed phrases;
+    // tempo adaptation is rate playback, not pitch-preserving time stretch.
+    bool storeMusicalScene(int slot,const juce::String& name,const std::vector<SceneClip>& clips,double bpm);
+    void prepareMusicalSceneAsync(int slot);
+    bool queueMusicalScene(int slot,int quantumBeats=4);
+    void cancelMusicalScene(int slot);
+    void stopMusicalScenes();
+    MusicalSceneState getMusicalSceneState(int slot) const;
+    juce::ValueTree getMusicalSceneDefinition(int slot) const;
+    void setPerformanceTransportPlaying(bool playing);
+    bool isPerformanceTransportPlaying() const;
+    bool setChannelType(int channelIndex,ChannelType type);
+    void setChannelCueEnabled(int channelIndex,bool enabled);
+    bool isChannelCueEnabled(int channelIndex) const;
+    bool hasDedicatedCueOutput() const noexcept;
+    void setChannelSendLevel(int channelIndex,float level);
+    float getChannelSendLevel(int channelIndex) const;
+    void setSendReturnLevel(float level);
+    float getSendReturnLevel() const noexcept { return sendReturnLevel.load(); }
+    juce::File getLastSendReturnRecordingFile() const { return lastSendReturnFile; }
+    void loadSamplerFileAsync(int channelIndex,const juce::File& file);
+    juce::String getSamplerPath(int channelIndex) const;
+    juce::String getSamplerLoadStatus(int channelIndex) const;
+    void setSamplerRootNote(int channelIndex,int midiNote);
+    void setSamplerMidiChannel(int channelIndex,int midiChannel);
+    bool queueChannelMidi(int channelIndex,const juce::MidiMessage& message);
 
     void loadDeckFileAsync (int deckIndex, const juce::File& file,
                             bool allowNeuralRefinement = true);
@@ -292,6 +339,7 @@ public:
     // Runs alongside master recording; notes are timestamped in samples and
     // converted to beats on read, so a later tempo change re-renders correctly.
     std::vector<MidiCapture::CapturedNote> getCapturedMidiNotes (double bpm) const;
+    std::vector<MidiCapture::CapturedExpression> getCapturedMidiExpression(double bpm) const;
     int  getCapturedMidiEventCount() const noexcept { return midiCapture.getNumEvents(); }
     bool didMidiCaptureOverflow() const noexcept    { return midiCapture.overflowed(); }
 
@@ -577,6 +625,10 @@ public:
         ArrangementMasterAutomationSpec masterAutomation = {});
     void stopArrangement();
     void setMidiNotes (const std::vector<MidiClipPlayer::SourceNote>& notes, double bpm);
+    void setMidiSequence(const std::vector<MidiClipPlayer::SourceNote>& notes,
+                         const std::vector<MidiClipPlayer::SourceExpression>& expression,double bpm,
+                         const std::vector<MidiClipPlayer::LaneInstrument>& instruments={},
+                         const std::vector<MidiClipPlayer::LaneAutomation>& automation={});
     // Real-time per-lane volume for the internal arrangement scheduler.
     void setArrangementLaneGain (int lane, float gainLinear) noexcept
     { arrangementPlayer.setLaneGain (lane, gainLinear); }
@@ -662,6 +714,10 @@ private:
 
     // MIDI notes staged by setMidiNotes() for the internal piano-roll synth.
     std::vector<MidiClipPlayer::SourceNote> pendingMidiNotes;
+    std::vector<MidiClipPlayer::SourceExpression> pendingMidiExpression;
+    std::vector<MidiClipPlayer::LaneInstrument> pendingMidiInstruments;
+    std::vector<MidiClipPlayer::LaneAutomation> pendingMidiAutomation;
+    std::mutex midiBuildMutex; // worker threads only; audio never acquires this
     double pendingMidiBpm = 120.0;
 
     // audio→message: defer a MIDI-triggered Play toggle. processBlock() used to
@@ -693,6 +749,34 @@ private:
     juce::AudioProcessorValueTreeState apvts;
     RetrospectiveRecorder retrospectiveRecorder;
     juce::AudioFormatManager formatManager;
+    stemdeck::MusicalSceneEngine musicalScenes;
+    std::array<unsigned int,numMusicalScenes> musicalSceneGeneration{};
+    std::array<juce::String,numMusicalScenes> musicalSceneDetails;
+    std::vector<stemdeck::MusicalSceneEngine::Launch> capturedSceneLaunches;
+    std::array<double,numMusicalScenes> capturedInitialScenePositions{};
+    void serviceSceneLaunches();
+    std::array<std::atomic<bool>,kMaxChannels> channelCue{};
+    std::array<std::atomic<float>,kMaxChannels> channelSend{};
+    std::array<float,kMaxChannels> currentSendGain{};
+    std::array<std::atomic<bool>,kMaxChannels> sceneTouchedTake{};
+    juce::AudioBuffer<float>* currentCueOutput=nullptr;
+    juce::AudioBuffer<float> sendBus;
+    juce::Reverb sendReverb;
+    std::atomic<float> sendReturnLevel{.35f};
+    std::atomic<bool> performanceTransportRunning{false};
+    juce::AudioBuffer<float> printedRouteScratch;
+    MasterRecorder sendReturnRecorder;
+    juce::File lastSendReturnFile;
+    struct QueuedMidi { ChannelID channel=-1; std::array<juce::uint8,3> bytes{}; int size=0; };
+    std::array<QueuedMidi,256> queuedMidi{};
+    std::atomic<unsigned int> queuedMidiRead{0},queuedMidiWrite{0};
+    std::array<juce::MidiBuffer,kMaxChannels> channelMidi;
+    std::array<juce::MidiBuffer,kMaxChannels> targetedMidi;
+    std::array<unsigned int,kMaxChannels> samplerLoadGeneration{};
+    std::array<juce::String,kMaxChannels> samplerLoadStatus;
+    std::array<std::atomic<bool>,kMaxChannels> midiRoutingPrinted{};
+    struct MidiInitialState { float gain=1,low=0,mid=0,high=0,filter=.5f; };
+    std::array<MidiInitialState,kMaxChannels> capturedMidiInitial{};
     // Owned explicitly so the destructor can destroy the worker threads while the
     // neural engines they invoke are still alive.
     // Two workers are enough to keep decode + analysis responsive. Four per plugin

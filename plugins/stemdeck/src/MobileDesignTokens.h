@@ -111,10 +111,11 @@ public:
         const bool selected=getToggleState();
         if(navigation)
         {
+            const bool compact=a.getHeight()<50;
             if(selected){g.setColour(accent);g.fillRoundedRectangle(a.getCentreX()-20,a.getY()+1,40,3,1.5f);}
             if(down){g.setColour(raised);g.fillRoundedRectangle(a.reduced(4),12);}
-            drawIcon(g,icon,{a.getCentreX()-12,a.getY()+11,24,24},selected?accent:muted);
-            label(g,caption,{a.getX(),a.getY()+39,a.getWidth(),18},12,selected?accent:muted,selected,juce::Justification::centred);
+            drawIcon(g,icon,{a.getCentreX()-(compact?9.f:12.f),a.getY()+(compact?5.f:11.f),compact?18.f:24.f,compact?18.f:24.f},selected?accent:muted);
+            label(g,caption,{a.getX(),a.getY()+(compact?25.f:39.f),a.getWidth(),compact?16.f:18.f},compact?10.f:12.f,selected?accent:muted,selected,juce::Justification::centred);
             return;
         }
         if(segment)

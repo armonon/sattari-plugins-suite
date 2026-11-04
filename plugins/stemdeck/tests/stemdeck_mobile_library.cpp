@@ -5,6 +5,9 @@
 namespace
 {
 int failures = 0;
+// Admission budget for tiny fixtures, independent of host recording capacity. Real writes
+// and ZIP byte/flush checks still use the filesystem and can fail normally.
+juce::int64 fixtureSpace(const juce::File&) { return 4LL * 1024 * 1024 * 1024; }
 struct ChangeProbe final : juce::ChangeListener
 {
     bool changed = false;
@@ -47,9 +50,21 @@ int main()
     const auto root = sandbox.getChildFile ("Library");
     const auto source = sandbox.getChildFile ("picker-source.wav");
     expect (writeFixture (source), "create readable source fixture");
+    {
+        MobileLibraryStore lowSpace (sandbox.getChildFile("LowSpace"),
+            [] (const juce::File&) -> juce::int64 { return 512LL * 1024 * 1024 - 1; });
+        bool completed = false;juce::String error;juce::File rejected;
+        lowSpace.importAudio(juce::URL(source),[&](juce::File file,juce::String failure)
+        {rejected=file;error=failure;completed=true;});
+        expect(waitUntil([&]{return completed;}),"low-storage admission completes asynchronously");
+        expect(rejected==juce::File()&&error.containsIgnoreCase("free")&&lowSpace.getEntries().empty(),
+               "injected low storage rejects audio import without publishing a library entry");
+        expect(source.existsAsFile()&&lowSpace.mediaDirectory().findChildFiles(juce::File::findFiles,true,"*.wav").isEmpty(),
+               "low-storage rejection preserves the selected source and creates no audio copy");
+    }
     juce::File imported;
     {
-        MobileLibraryStore store (root);
+        MobileLibraryStore store (root, fixtureSpace);
         bool completed = false;
         juce::String error;
         store.importAudio (juce::URL (source), [&] (juce::File file, juce::String failure)
@@ -93,7 +108,7 @@ int main()
         }
     }
     {
-        MobileLibraryStore reopened (root);
+        MobileLibraryStore reopened (root, fixtureSpace);
         const auto entries = reopened.getEntries();
         expect (entries.size() == 1 && entries.front().file == imported && entries.front().kind == "stem",
                 "library survives a fresh store instance");
@@ -101,7 +116,7 @@ int main()
     const auto movedRoot = sandbox.getChildFile ("RelocatedLibrary");
     expect (root.moveFileTo (movedRoot), "move simulated app container");
     {
-        MobileLibraryStore relocated (movedRoot);
+        MobileLibraryStore relocated (movedRoot, fixtureSpace);
         const auto entries = relocated.getEntries();
         expect (entries.size() == 1 && entries.front().file.existsAsFile()
                 && entries.front().file.isAChildOf (movedRoot),
@@ -130,7 +145,7 @@ int main()
         doc->setProperty ("entries", rows);
         const auto catalog = fullRoot.getChildFile ("library.json");
         const auto original = juce::JSON::toString (juce::var (doc), true); catalog.replaceWithText (original);
-        MobileLibraryStore full (fullRoot);
+        MobileLibraryStore full (fullRoot, fixtureSpace);
         expect (full.getEntries().size() == 5000, "capacity boundary loads every existing entry");
         bool completed = false;
         full.importAudio (juce::URL (source), [&] (juce::File file, juce::String error)
@@ -151,14 +166,14 @@ int main()
         expect (waitUntil ([&] { return completed; }), "replacement import completes");
         expect (catalog.getSize() <= 8 * 1024 * 1024 && full.getEntries().size() == 5000,
                 "serialized catalog respects the same read-size and entry bounds");
-        MobileLibraryStore reopened (fullRoot);
+        MobileLibraryStore reopened (fullRoot, fixtureSpace);
         expect (reopened.getEntries().size() == 5000, "full persisted catalog reopens without dropping entries");
     }
     {
         const auto damagedRoot = sandbox.getChildFile ("OversizeLibrary"); damagedRoot.createDirectory();
         const auto catalog = damagedRoot.getChildFile ("library.json");
         const auto original = juce::String::repeatedString ("x", 8 * 1024 * 1024 + 1); catalog.replaceWithText (original);
-        MobileLibraryStore protectedStore (damagedRoot);
+        MobileLibraryStore protectedStore (damagedRoot, fixtureSpace);
         ChangeProbe probe; protectedStore.addChangeListener (&probe); protectedStore.addFile (source);
         expect (waitUntil ([&] { return probe.changed; }) && protectedStore.getLastError().isNotEmpty(),
                 "oversized existing catalog enters explicit recovery state");
@@ -170,7 +185,7 @@ int main()
         const auto recordingRoot = sandbox.getChildFile ("RecordingLibrary");
         juce::File take;
         {
-            MobileLibraryStore store (recordingRoot);
+            MobileLibraryStore store (recordingRoot, fixtureSpace);
             take = store.recordingsDirectory().getChildFile ("Voice session-mic.wav"); writeFixture (take);
             ChangeProbe probe; store.addChangeListener (&probe); store.addFile (take, "take");
             expect (waitUntil ([&] { return probe.changed; }), "recording enters Bounce"); store.removeChangeListener (&probe);
@@ -180,7 +195,7 @@ int main()
             expect (waitUntil ([&] { return completed; }) && take.existsAsFile() && store.getEntries().empty(),
                     "removal keeps the recorded audio file intact");
         }
-        MobileLibraryStore reopened (recordingRoot);
+        MobileLibraryStore reopened (recordingRoot, fixtureSpace);
         ChangeProbe probe; reopened.addChangeListener (&probe); reopened.refreshRecordings();
         expect (waitUntil ([&] { return probe.changed; }) && reopened.getEntries().empty() && take.existsAsFile(),
                 "recording exclusions survive restart and recovery scanning");
