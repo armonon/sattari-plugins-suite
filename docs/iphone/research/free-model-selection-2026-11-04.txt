@@ -1,0 +1,94 @@
+StemDeck free-model selection | 2026-11-04
+
+Decision: select SCNet base as the primary model for the next native iPhone
+loaded-track separation prototype. Keep Spleeter 4-stem as the comparison/fallback.
+This is an engineering selection, not an achieved instant-separation claim.
+No production model was replaced, downloaded, converted or benchmarked this turn.
+
+User constraint: no paid separator SDK or per-track inference fees. Prefer an
+on-device model whose code AND released checkpoints have an explicit permissive
+grant, suitable for a product. AudioShake and Rapidly are not the selected route.
+
+WHY SCNET BASE
+- Native four-source target: drums, bass, other, vocals; stereo 44.1 kHz.
+- Official base configuration: dims [4,32,64,128], 4096-point STFT, hop1024,
+  six dual-path layers, 11-second training segments. Approximately10.08M parameters.
+- Source licence is MIT. On July17,2026 the author separately confirmed the
+  released SCNet and SCNet-large weights are MIT, including converted redistribution.
+  Retain the copyright and licence notices. This is the publisher's explicit
+  model grant, not an assertion that a code licence automatically covers weights.
+- The original paper reports base9.00dB average SDR and CPU RTF0.669 against
+  HTDemucs1.38 in its single-thread Xeon8372HC experiment. Those are author results
+  under that protocol, not our measurements or iPhone predictions.
+
+Sources:
+  https://github.com/starrytong/SCNet
+  https://github.com/starrytong/SCNet/issues/35
+  https://raw.githubusercontent.com/starrytong/SCNet/main/LICENSE
+  https://raw.githubusercontent.com/starrytong/SCNet/main/conf/config.yaml
+  https://arxiv.org/pdf/2401.13276
+
+LIMITS THAT AFFECT IMPLEMENTATION
+SCNet base is noncausal. It can read ahead in a loaded song, but is not a
+low-latency microphone model. Bidirectional LSTMs, sequence-wide normalization,
+and internal Fourier transforms require care. Moving only the outer STFT/ISTFT
+to native DSP does not automatically make the whole network CoreML/ANE-friendly.
+Benchmark the actual graph placement and state/memory costs; do not recreate the
+existing large dense-DFT export or assume a smaller file means lower latency.
+
+The audiojs conversion is useful comparative work, not an approved replacement:
+12.9MB storage, but weights expand and execution remains float32; its fixed run
+spans11seconds. Its reported conversion/preview quality tests are different from
+the original paper. Do not describe it as12.9MB runtime RAM, int8 acceleration,
+or proof of subsecond first output. Begin from a pinned, hashed upstream checkpoint
+and numerical baseline; evaluate FP16/quantization only against that baseline.
+  https://huggingface.co/audiojs/scnet/blob/main/README.md
+  https://raw.githubusercontent.com/starrytong/SCNet/main/scnet/separation.py
+
+ALTERNATIVES
+Spleeter4: explicit MIT for both source and pretrained models in the authors'
+paper. CNN structure makes it a useful alternative conversion target. Published
+GPU throughput is batch/buffered; the authors explicitly distinguish it from
+live real-time operation. No qualified iPhone timing found. Compare sound on the
+same tracks; do not turn unrelated paper metrics into a device ranking.
+  https://raw.githubusercontent.com/deezer/spleeter/master/paper.md
+
+Demucs/HTDemucs: do not treat pretrained weights as MIT merely because code is.
+The maintainer's response to the explicit htdemucsv4 commercial-use question says
+weights are supplied for research. Existing StemDeck binary provenance also lacks
+a checkpoint/licence manifest. This replaces the previous tentative suggestion
+to retain those weights as a product HQ tier without further rights clarification.
+  https://github.com/facebookresearch/demucs/issues/508
+
+StemgenRT0.7/0.8: actual stateful streaming checkpoint and Apple desktop evidence,
+but the explicit weights grant is CC BY-NC-SA4.0. Its MIT code does not remove
+that restriction. Exclude from the free commercial-product shortlist.
+  https://raw.githubusercontent.com/sweetspotsoundsystem/stemgen-rt/main/licenses/WEIGHTS-LICENSE.md
+
+HS-TasNet, RT-STT, Band-SCNet: promising low-delay research; no author-released
+checkpoint plus sufficiently clear product-use grant was verified in this search.
+A paper's algorithmic delay or GPU result is not an available mobile engine.
+  https://arxiv.org/abs/2402.17701
+  https://arxiv.org/abs/2511.13146
+  https://www.isca-archive.org/interspeech_2025/yang25d_interspeech.pdf
+
+PROTOTYPE / DECISION GATES
+1. Freeze official base checkpoint, config, hash and notices; implement a separate
+   model adapter. The current waveform-input/output Demucs adapter is incompatible
+   with the spectral graph and must not silently accept the new file.
+2. Establish reference output; evaluate CoreML and CPU execution with native DSP,
+   preserving all windowing, normalization, padding and source ordering.
+3. Compare context lengths experimentally; shorter segments may harm quality.
+   Publish aligned regions from a bounded worker, prioritize both playheads,
+   cache completed regions and support progressive48kHz resampling.
+4. Compare SCNet and Spleeter4 on the same licensed songs, same iPhone and audio
+   route. Measure first usable output separately from playback start; include
+   two decks, distant seeks, peak memory and30-minute recording/thermal soak.
+   Warm first-regionp95<=500ms remains a proposed target, not an expected result.
+5. If SCNet misses the target, use the measured Spleeter result to decide whether
+   its sound/speed tradeoff is acceptable. If neither passes, a compact causal
+   model trained on appropriately licensed material is a separate R&D project,
+   not a free pretrained substitute that this investigation has already found.
+
+Vocal monitoring and capture stay on the direct input/FX path. Local inference
+removes per-use API fees; it does not remove device-compute or engineering costs.
