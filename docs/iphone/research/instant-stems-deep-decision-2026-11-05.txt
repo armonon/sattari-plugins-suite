@@ -262,6 +262,55 @@ competitor follow-up.
 
 FREE MODEL SHORTLIST AND REJECTIONS
 
+USER-SUGGESTED COMMERCIAL REFERENCES: PEEL STEMS 2 / VIRTUALDJ
+Primary-source review on November 5, 2026; no installation or runtime tests.
+
+PEEL STEMS2 specifies four sources and245ms plug-in latency at44.1kHz
+(238ms at48/96/192kHz;385ms at44.1kHz on IntelMac). Its proprietary engine is
+called STEMS LOW LATENCY. Published platforms are Windows/macOS, not a verified
+iOS build. These are vendor specifications, not our first-ready measurements.
+https://products.zplane.de/products/peel-stems
+https://products.zplane.de/uploads/Installers-Manuals/PEEL-STEMS2/PEEL-STEMS-2-User-Manual.pdf
+
+zplane offers commercial technology licensing, with fees for distribution
+inside another product. Public STEMS PRO/EFFICIENT documentation describes
+different modes (including2.8/12-second delays); those numbers must not be
+assigned to PEEL2. No public LOW LATENCY SDK/iOS guarantee matching PEEL2 was
+verified. A retail plug-in/demo does not supply an embedding license.
+https://licensing.zplane.de/licensing
+https://licensing.zplane.de/technology/stems
+
+Delay compensation aligns tracks; it does not eliminate a live microphone's
+processing delay. Keep vocal monitoring separate. Plug-in delay, warm model
+call time and first usable loaded-file output are different measurements.
+https://help.ableton.com/hc/en-us/articles/209072249-Reduced-Latency-When-Monitoring-FAQ
+
+VirtualDJ documents analysis on load, on demand, prepared stems, persistent
+results and reduced-quality fallback using its older Stems1.0 algorithm.
+Its GPU-accelerated desktop workflow therefore need not wait for high-quality
+analysis before exposing a lower-quality result. That does not establish
+instant uncached high-quality readiness or phone performance.
+https://virtualdj.com/manuals/virtualdj/interface/stems2.html
+
+Five named controls areVocal/Instru/Bass/Kick/HiHat; Rhythm combinesKick+HiHat.
+They do not disclose the network's learned output structure. Its scripting
+API explicitly checks readiness at the current playing position with
+has_stems "ready", supporting our region-readiness design.
+https://virtualdj.com/manuals/virtualdj/appendix/vdjscriptverbs.html
+
+VirtualDJ's published mobile product is a remote for the desktop application.
+Its extension SDK does not document a reusable separator engine; no free
+checkpoint or embedding license was verified. Free product use is distinct.
+https://virtualdj.com/products/vdjremote.html
+https://virtualdj.com/wiki/Developers.html
+https://virtualdj.com/products/virtualdj/price.html
+
+Decision: retain zplane as a commercial licensing lead and VirtualDJ as a
+scheduling/cache/quality-tier reference. Neither replaces the free shortlist.
+Fast ALL-FOUR preview followed by higher quality is worth evaluating against
+the listening floor; this is a research proposal, not user acceptance of
+degraded quality, a vocals-first fallback, or proven iPhone feasibility.
+
 USER-SUGGESTED LIVE WRAPPER: nnyj/python-audio-separator-live
 Inspected November 5, 2026 at09fd56980e44997f796269f0d48f70d36084ac84.
 Static source/configuration audit only; no dependencies installed, model
