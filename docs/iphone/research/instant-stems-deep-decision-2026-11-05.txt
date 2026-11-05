@@ -262,6 +262,46 @@ competitor follow-up.
 
 FREE MODEL SHORTLIST AND REJECTIONS
 
+USER-SUGGESTED LIVE WRAPPER: nnyj/python-audio-separator-live
+Inspected November 5, 2026 at09fd56980e44997f796269f0d48f70d36084ac84.
+Static source/configuration audit only; no dependencies installed, model
+weights downloaded or project code executed.
+https://github.com/nnyj/python-audio-separator-live/tree/09fd56980e44997f796269f0d48f70d36084ac84
+
+Decision: useful reference, not a replacement candidate meeting our requirement.
+It wraps audio-separator models for buffered device-to-device playback. Its
+README reports approximately1.7s latency on anRTX5080, with0.10s MelBand or
+0.18s MDX demix calls for1.6s windows. These are author results, not ours.
+The quoted model quality score does not validate shortened streaming context.
+
+The code plays one selected stereo output. Fourteen100ms input blocks feed
+each cycle, with previous context and trimmed edges. The first batch yields
+12 output blocks but playback requires >12; source analysis therefore predicts
+waiting for a second cycle, roughly2.8s acquisition plus processing/device
+delay. This is an inference, not measured acoustic latency. Shared mutable
+buffers and a new thread per cycle also need overload protection. The startup
+benchmark times one warm demix call on zeros, not full device latency.
+https://github.com/nnyj/python-audio-separator-live/blob/09fd56980e44997f796269f0d48f70d36084ac84/live.py
+
+Current upstream at4dd3477c0a8f5bfb0fb053c6ed444bb935cb150e preserves output
+length and returns vocals plus residual for the default single-target model;
+do not claim the default accompaniment selection is broken. It supports MPS,
+so the wrapper's no-CUDA/CPU message does not prove CPU-only Mac execution.
+Neither supplies verified native iPhone performance. Dependencies are unpinned,
+so current source is not proof of the author's benchmark dependency version.
+https://github.com/nomadkaraoke/python-audio-separator/blob/4dd3477c0a8f5bfb0fb053c6ed444bb935cb150e/audio_separator/separator/architectures/mdxc_separator.py
+
+Wrapper code is MIT. The default Kimberley Jensen vocal model also has an
+author-published MIT model card; do not label all these weights unlicensed.
+Its configuration has one learned vocal target plus accompaniment, not four
+instrument sources. Download-mirror equivalence to original weights was not
+hashed here. Different selected models need their own provenance checks.
+https://huggingface.co/KimberleyJSN/melbandroformer
+
+The useful experiment is shorter-context separation with measured quality,
+bounded native workers and aligned publication. This project does not remove
+the four-source model, mobile deployment or immediate-first-output gates.
+
 SCNet official base: four stems; official source and released weights have an
 explicit MIT grant from the owner. Strongest full-band quality challenger in
 this audit, with a viable native export. No qualified iPhone latency yet.
