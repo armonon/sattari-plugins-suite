@@ -1,0 +1,316 @@
+SCNet / Spleeter: adversarial deployment architecture audit
+2026-11-04 | canonical project: StemDeck-iPhone
+
+Scope and evidence
+Read-only inspection of small upstream source/configuration files and model cards.
+No weights downloaded by this audit, no inference, export, build, or app changes.
+Later, read-only metadata inspection also used a precompiled Core ML artifact
+downloaded by the parent investigation; its weights were not read here.
+Arithmetic below is calculated from source shapes, not measured time or RSS.
+Parent investigation may add separately identified runtime measurements.
+
+DECISION
+Do not commit the app to the audiojs SCNet ONNX artifact merely because it is
+12.9 MB. It is an offline, fixed 11-second, float32-compute graph containing
+12 bidirectional LSTMs and dense internal Fourier transforms. The current
+ONNX Runtime 1.24.2 CoreML provider does not register an LSTM implementation.
+
+GO for a small, isolated comparison of direct native Core ML SCNet and correctly
+converted Spleeter 4-stem. NO-GO for production integration or an instant-iPhone
+claim until first-usable-output, peak memory, quality and two-deck throughput
+are measured on a physical phone. Neither inspected model is a causal live-mic
+separator. Prerecorded-file playback can read future context immediately; that
+does not eliminate inference cost, startup, seeking or coverage deadlines.
+
+Pinned source identities
+[S] Original SCNet: starrytong/SCNet
+    5d95bf96b19c3eede63248d171efeca8e3abb948
+[M] MSST implementation used by audiojs: ZFTurbo/Music-Source-Separation-Training
+    84b1eac0887756b4f1a9d7a1ff49105939749ed2
+[A] audiojs/neural: 3ef9c0469766ddf98592a80338435ac8f4a693a9
+[H] audiojs/scnet model card: e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46
+[D] demixr/scnet-executorch: 89f043bb939eb8726e9875d05e480b2a007fabc0
+[P] Official deezer/spleeter: 6f2c8a2e283914faa544631430f65b793f1b1218
+[Q] madewith-bestpractice/spleeter-4stems-onnx:
+    f59d8480fbf5e5bb20dece0cb1eab02adb725af2
+[O] microsoft/onnxruntime: release tag v1.24.2 (version-pinned, not a commit SHA).
+Source links with line anchors appear at the end. No checkpoint bytes were
+independently compared against their claimed provenance in this sub-audit.
+
+1. WHICH SCNET ARE WE ACTUALLY COMPARING?
+Original base SCNet has widths [4,32,64,128], six dual-path layers, stereo input,
+four output sources, FFT4096/hop1024 and an 11-second training segment [S1,S2].
+The base name does not mean a causal or mobile-trained network. The author paper's
+speed comparison with HTDemucs is not a physical-iPhone deadline guarantee.
+
+The audiojs card identifies a particular MSST checkpoint, not merely a model
+family: scnet_checkpoint_musdb18.ckpt from release v.1.0.6, reported SHA256
+1bc0d1abb20bfdf966dcd07637bafd03e4bc13653d09ef18bc9b3e342eafe2aa. Its published
+ONNX checksum is 98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845.
+Those are publisher assertions here, not hashes independently checked by this
+audit. The model card gives approximately10.1M parameters and 12,900,277 bytes.
+
+Do not mix these preprocessing variants:
+  - Original SCNet.forward computes a mean and sample standard deviation over
+    the entire complex input spectrum C/F/T, normalizes before the encoder,
+    and reverses that normalization before iSTFT [S1:335-364].
+  - The pinned MSST forward omits that spectral normalization [M1:343-368].
+    audiojs exports this MSST core; its surrounding JS separately standardizes
+    the whole input waveform using the mono channel mean/deviation [A3:695-708,
+    827-838]. It leaves the mixture DC in the residual rather than adding it to
+    every source. Its verification is against its corresponding MSST forward.
+  - The demixr direct Core ML route loads the official checkpoint's best_state
+    and implements the original spectral normalization in the host [D2:131-140,
+    159-202]. Its output shape also differs from audiojs.
+Same tensor dimensions do not establish interchangeable checkpoint/preprocessing
+semantics. A port must pin source implementation, checkpoint, normalization,
+source order, transforms, segmentation and reconstruction as one contract.
+
+2. NONCAUSALITY IS THROUGHOUT THE NETWORK
+SCNet is not made streaming by preserving only LSTM hidden states:
+  a. Six DualPathRNN modules each have a frequency-path and time-path LSTM.
+     Both are bidirectional, and their hidden/cell states are not exposed as
+     streaming inputs/outputs. Each call starts these recurrent operations anew
+     [S3:44-78; M2:47-81].
+  b. GroupNorm(1,C) in the dual-path modules reduces across C/F/T for each sample.
+     Encoder convolutions also use GroupNorm over C/T for each reshaped frequency
+     position. Therefore future frames affect earlier normalized features even
+     before the bidirectional time LSTM [S1:29-40,203-212; S3:53,64-75].
+  c. Every dual-path module is followed by a transform across the entire time
+     dimension, alternating rFFT and irFFT. This globally mixes the window and
+     changes its temporal-frequency resolution when the window changes [S3:18-31,
+     100-110]. These are internal feature transforms, not the outer audio STFT.
+  d. The centered outer STFT also uses future samples; symmetric convolution
+     padding adds local context. Making the STFT causal alone changes only one
+     of several dependencies.
+
+The original PyTorch architecture can accept shorter lengths after its even-frame
+padding. There are no learned fixed-T positional parameters in the inspected
+layers. But the hosted audiojs artifact is statically exported for476frames and
+includes matrices specialized to that length. A shorter input requires another
+export, not changing a session argument. Re-exporting the same weights at1s is
+technically plausible; preserving its11s quality is not established. Window
+statistics, backward recurrence, temporal Fourier bins and edge context change.
+
+Rolling past-context plus zero padding and emitting a short tail is another
+possible wrapper, not proof of equivalent sound. It recomputes expensive context
+at each hop. Inference on every1024-sample hop is a very different cost from
+one11s inference every2.75s. The parent's separate Sept2026 streaming-paper review
+should be considered alongside this structural result, not substituted for phone
+measurements. A genuinely causal redesign would change training/normalization,
+recurrent directionality and feature-conversion strategy, not just file format.
+
+3. SMALL DOWNLOAD, LARGE FLOAT ACTIVATIONS AND WORK
+audiojs's int8 means storage compaction. It inserts Cast and scale operations
+which reconstruct float32 weights; the publisher says ORT folds these at load.
+It is not an int8-activation/QLinear neural execution graph. Five sensitive
+decoder weights are stored in fp16 instead [A2:1-27,90-107; H]. The exporter was
+verified with ORT1.30/PyTorch2.14, not our ORT1.24.2 [A1:27-33]. Opset17 alone
+does not prove identical optimization, numerical behavior or placement.
+
+For the fixed11s graph, T=476 and frequency dimensions compress 2049->616->186->57.
+Calculated float32 tensor payloads:
+  input [1,4,2049,476]                 14.882 MiB
+  output [1,16,2049,476]               59.529 MiB
+  encoder skip [1,32,616,476]          35.793 MiB
+  encoder skip [1,64,186,476]          21.615 MiB
+  encoder skip [1,128,57,476]          13.248 MiB
+  transformed feature [1,256,57,239]  13.304 MiB
+The three skips remain until their decoder uses them. This is not a measured
+peak: input/output/skips have different live intervals and a runtime may reuse
+buffers. Additional recurrent outputs/gates, transposes, normalization temporaries,
+weights, providers and host FFT/PCM buffers also consume memory. File size is
+therefore a particularly poor RAM estimate.
+
+Structural operation estimates (multiply-accumulate counts, not timing/FLOPs):
+For width C, hidden size C, two bidirectional LSTMs plus their2C->C projections
+use approximately36*C*C*F*T MACs per dual-path layer, excluding bias/nonlinearities.
+Three layers use C128,T; three use C256,K=T/2+1; F=57. The six dense feature
+transforms together cost approximately6*2*128*57*T*K MACs.
+  context  T     LSTM+linear GMAC   dense feature-transform GMAC
+  11.0s   476       144.431                   9.960
+   7.8s   338       102.675                   5.031
+   3.0s   132        40.344                   0.774
+   1.0s    46        14.322                   0.097
+   0.5s    24         7.665                   0.027
+This omits encoder/decoder convolution and normalization, and is not an ORT
+profiler result. It explains why10M parameters does not mean little arithmetic.
+Shorter windows reduce first-window work and peak tensors; most recurrent work
+per second of context remains. Maintaining the same fractional overlap repeats
+that work. A four-way overlap means roughly4x window work per song second.
+
+4. THE DENSE-DFT PROBLEM HAS NOT DISAPPEARED
+audiojs correctly keeps outer STFT/iSTFT out of ONNX, but replaces internal
+FeatureConversion rFFT/irFFT with sine/cosine MatMuls [A1:108-123,154-155].
+demixr does the same [D2:28-67,85-89]. These are smaller than StemDeck's current
+4096-point transform constants but repeat six times over128x57 features.
+Converting these internal transforms to native FFT would require splitting the
+learned network at repeated internal boundaries or using supported custom/runtime
+operators. Moving large intermediate tensors between CPU and GPU six times may
+erase the win. The dominant structural MAC estimate is recurrent, so do not
+promise a Demucs-style dramatic speedup from eliminating these matrices alone.
+
+5. ORT COREML IS NOT THE SAME AS DIRECT COREML
+At ORT v1.24.2 the complete CoreML op-builder registry contains Conv,
+ConvTranspose, MatMul, reductions, normalizations and ELU, but no LSTM or DFT
+builder [O1:15-86]. Therefore an ONNX LSTM node cannot be delegated to this EP
+as a native LSTM. CPU fallbacks and boundaries between accelerated surrounding
+ops are expected, subject to exact optimized graph inspection. Registration of
+CoreML or a large supported-node percentage cannot establish that the costly
+recurrent work is accelerated. Static input shapes improve predictability, not
+operator support. Copy/layout/synchronization overhead needs actual profiling.
+
+Spleeter's op family is a better structural match for this provider. ConvTranspose
+still requires constant weights/bias and rejects explicit output_shape or
+output_padding attributes [O2:86-207]. The inspected port uses default zero
+output_padding and explicit slicing, but actual converted graph partitioning
+must still be inspected. ELU is supported for MLProgram but rejected by this
+builder in the older NeuralNetwork format [O3:263-280]. Use MLProgram for the
+four-stem ELU graph; do not assume the old CoreML flag gives the same coverage.
+
+A materially different SCNet route exists: demixr's TorchScript->Core ML Tools
+export preserves all12 native lstm operations and asserts the count [D1:91-111].
+It exports fixed7.8s/338-frame spectral input [1,4,2049,338] and output
+[1,4,4,2049,338], uses FLOAT16 compute, CPU_AND_GPU, and a macOS13 minimum target
+[D1:99-106]. This explicitly does NOT establish ANE placement. The repository
+advertises a macOS/iOS artifact, but iOS compatibility/compute placement and
+memory must be checked on the chosen phone and OS, not inferred from the label.
+
+The published first3.11s/warm0.36s timing and correlation0.99998866 are on an
+unspecified Apple Silicon development Mac. The exporter times two predictions
+on random spectral input and checks random-waveform parity with a fresh original
+model [D1:120-156]. No exact Mac chip, device RSS, phone result, sustained two-deck
+load or real-music quality measurement accompanies that timing in the inspected
+README. It is a credible reason to test the direct route, not a StemDeck result.
+Its internal DFTs and noncausal dependence remain.
+
+Actual artifact metadata cross-check (parent-provided local compiled package):
+/tmp/stemdeck-model-diligence-2026-11-04/coreml-macos/scnet_coreml.mlmodelc/metadata.json
+The inspected package declares Float16 INPUT and OUTPUT, not float32 host tensors:
+mix_spec [1,4,2049,338] -> var_2176 [1,4,4,2049,338]. It has no model state schema,
+12 LSTM and12 MatMul operations, mixed Float16/Float32 computation, specification7,
+and declared iOS16/macOS13 availability. Its provenance metadata names torch2.9.1,
+Core ML Tools9.0 and conversion date2026-07-15. model.mil independently confirms
+the fp16 input and ios16 function. A native adapter must inspect and respect dtype,
+strides and output layout; blindly supplying fp32 memory is a contract error.
+Declared availability and preserved operations are not proof of phone execution,
+ANE placement or good separation. This sub-audit ran no prediction.
+
+6. SPLEETER4: SIMPLER DEPLOYMENT, DIFFERENT QUALITY/CONTEXT RISKS
+Official4stems uses four separate six-level U-Nets with ELU activations, periodic
+Hann4096/hop1024, T512,F1024, stereo, ratio-mask exponent2 and default high-band
+extension=zeros [P1; P2]. It has no bidirectional LSTM or internal feature FFT.
+BatchNorm at inference uses stored statistics rather than recomputing statistics
+over the whole input window. This makes shorter-window export structurally less
+entangled than SCNet, although symmetric convolutions remain noncausal.
+
+The inspected four-stem ONNX converter explicitly preserves ELU, not the two-stem
+port's default activations. It exports input [2,num_splits,512,1024], making only
+num_splits dynamic. Time is still fixed512frames, approximately11.89s per tile
+[Q1:43-54]. A short window requires re-export with compatible dimensions (the
+six stride2 down/up stages naturally favor multiples of64). It is not already
+a low-latency streaming model.
+
+Calculated nominal convolution MACs for one512x1024 tile are approximately
+6.099GMAC per stem /24.394GMAC for four stems; kernel weights approximately
+9.819M per stem, excluding small biases/normalization parameters. This count
+includes the six encoder convolutions, six transposed convolutions and final
+dilated convolution, not activation/normalization/copy/STFT work. Compared with
+SCNet, more weights can coexist with less recurrent arithmetic. It does not
+establish measured speed or superiority.
+
+The time receptive field is substantial. Encoder alone has253frames of theoretical
+support from six5-tap stride2 layers. A symbolic dependency walk of the exact
+port's padding/slicing/dilated final convolution gives445-509frames depending on
+stride phase on an unbounded grid, with192-255future frames (about4.46-5.92s).
+These are theoretical input-dependency spans, not proven indispensable context,
+perceptual influence or minimum file-playback delay; tile borders replace some
+context with zeros. Very short windows change much of that context and require
+quality testing. The port README's broad time-translation-equivariance assertion
+is too strong: striding makes alignment/stride phase relevant. Matching dimensions
+and a perfect STFT round trip are not sufficient waveform parity.
+
+Default1024 frequency bins cover only approximately11kHz. The port uses average
+mask extension instead of official zeros, preserving mixture high frequencies
+by allocating them using lower-band average masks [P3:409-446; Q3:39-45]. It does
+not learn new high-frequency separation. Sibilance/cymbal isolation and leakage
+need listening. Four ratio masks summing to one makes exact mixture reconstruction
+largely algebraic; even wrong equal masks can pass. Thus the reported -153dB
+reconstruction result is useful plumbing evidence, not a stem-quality verdict.
+
+The port's claimed1.69s/30s CPU timing sums only sess.run calls. Session creation
+is outside each timed span; STFT, masks/iSTFT are also excluded [Q3:24-45]. It
+processes all splits of one stem before the next, so it is not a first-four-stems
+latency benchmark. A native product needs persistent sessions, bounded tiles,
+priority scheduling and a correct four-result barrier. Neither this timing nor
+SCNet's direct CoreML timing is a comparable phone benchmark.
+
+7. WRONG ASSUMPTIONS TO REMOVE FROM THE RECOMMENDATION
+  - '12.9MB means tiny live RAM and int8 accelerated execution': false for this export.
+  - 'No outer FFT in ONNX means no dense DFT': false; six internal conversions remain.
+  - 'SCNet base is causal/streaming': false; multiple full-window dependencies exist.
+  - 'CoreML supports LSTM, therefore ORT CoreML runs SCNet LSTMs': false for1.24.2;
+    direct Core ML conversion is a different integration path.
+  - 'Any SCNet export shares preprocessing': false for original vs MSST/audiojs.
+  - 'A shorter fixed window preserves published quality': not demonstrated.
+  - 'Spleeter exact reconstruction proves proper isolation': false.
+  - 'An11s input forces11s startup for a local file': false; future file audio is
+    available, while actual inference/setup time and live-mic lookahead differ.
+  - 'The fastest reported Mac number chooses the iPhone winner': unsupported.
+
+8. SMALLEST DECISIVE EXPERIMENT BEFORE APP INVESTMENT
+First pin and checksum one exact artifact per route plus preprocessing. Establish
+CPU reference outputs outside the app, on a few licensed stereo music excerpts
+including transients, dense bass, silence, near-silent stems and off-center vocals.
+Synthetic fixtures prove finite outputs, alignment and plumbing only.
+
+Stage1, unchanged windows: isolated direct-CoreML SCNet7.8s and Spleeter4 T512.
+Use bounded one-window runs, then two alternating deck demands. Report separately:
+load/compile; first prediction; warm predictions; native FFT/copy/publication;
+peak/pressure memory; actual backend/partition; each stem's parity/error. For
+Spleeter time all four predictions, not one. For SCNet compare with its own
+official normalized reference, not audiojs's different MSST preprocessing.
+
+Stage2 only for a promising route: export2-3 fixed shorter shapes, e.g SCNet1s,
+3s and reference7.8/11s; SpleeterT128/256/512. Keep overlapping synthesis and
+context alignment explicit. Compare separation quality and boundary artifacts,
+not merely output correlation or sum-to-input. Benchmark useful emitted hop,
+not context duration. Evaluate onset/seek behavior and completed-region reuse.
+
+Reject a route early if its unchanged short test has an unsupported graph,
+unsafe/poor numerics, excessive phone memory pressure, or no plausible two-deck
+deadline margin. Do not first rewrite the app around it. A desktop pass selects
+the phone experiment; it does not clear the phone release gate. Only after a
+physical-iPhone result meets agreed first-readiness and sustained-quality gates
+should the engine acquire a new model-specific adapter and cache format.
+
+Source ledger (line numbers verified in downloaded small text sources)
+S1 https://github.com/starrytong/SCNet/blob/5d95bf96b19c3eede63248d171efeca8e3abb948/scnet/SCNet.py#L246
+   Also lines29-40,203-212,318-367.
+S2 https://github.com/starrytong/SCNet/blob/5d95bf96b19c3eede63248d171efeca8e3abb948/conf/config.yaml#L2
+S3 https://github.com/starrytong/SCNet/blob/5d95bf96b19c3eede63248d171efeca8e3abb948/scnet/separation.py#L18
+   Also lines44-78,95-110.
+M1 https://github.com/ZFTurbo/Music-Source-Separation-Training/blob/84b1eac0887756b4f1a9d7a1ff49105939749ed2/models/scnet/scnet.py#L325
+M2 https://github.com/ZFTurbo/Music-Source-Separation-Training/blob/84b1eac0887756b4f1a9d7a1ff49105939749ed2/models/scnet/separation.py#L47
+A1 https://github.com/audiojs/neural/blob/3ef9c0469766ddf98592a80338435ac8f4a693a9/packages/neural-separate/scripts/export-scnet.py#L108
+   Also lines20-33,43-49,76-79,126-185.
+A2 https://github.com/audiojs/neural/blob/3ef9c0469766ddf98592a80338435ac8f4a693a9/packages/neural-separate/scripts/compact.py#L1
+   Also lines90-107.
+A3 https://github.com/audiojs/neural/blob/3ef9c0469766ddf98592a80338435ac8f4a693a9/packages/neural-separate/separate.js#L695
+   Also lines354-355,813-867.
+H  https://huggingface.co/audiojs/scnet/blob/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/README.md
+D1 https://github.com/demixr/scnet-executorch/blob/89f043bb939eb8726e9875d05e480b2a007fabc0/export_scnet_coreml_native.py#L91
+   Also lines99-111,120-156.
+D2 https://github.com/demixr/scnet-executorch/blob/89f043bb939eb8726e9875d05e480b2a007fabc0/export_scnet_core.py#L28
+   Also lines85-89,131-140,159-202.
+D3 https://github.com/demixr/scnet-executorch/blob/89f043bb939eb8726e9875d05e480b2a007fabc0/README.md
+P1 https://github.com/deezer/spleeter/blob/6f2c8a2e283914faa544631430f65b793f1b1218/spleeter/resources/4stems.json#L6
+P2 https://github.com/deezer/spleeter/blob/6f2c8a2e283914faa544631430f65b793f1b1218/spleeter/model/functions/unet.py#L82
+P3 https://github.com/deezer/spleeter/blob/6f2c8a2e283914faa544631430f65b793f1b1218/spleeter/model/__init__.py#L249
+   Also lines409-446.
+Q1 https://github.com/madewith-bestpractice/spleeter-4stems-onnx/blob/f59d8480fbf5e5bb20dece0cb1eab02adb725af2/convert/export_4stems.py#L41
+Q2 https://github.com/madewith-bestpractice/spleeter-4stems-onnx/blob/f59d8480fbf5e5bb20dece0cb1eab02adb725af2/convert/unet_any.py#L90
+Q3 https://github.com/madewith-bestpractice/spleeter-4stems-onnx/blob/f59d8480fbf5e5bb20dece0cb1eab02adb725af2/separate4.py#L22
+O1 https://github.com/microsoft/onnxruntime/blob/v1.24.2/onnxruntime/core/providers/coreml/builders/op_builder_factory.cc#L15
+O2 https://github.com/microsoft/onnxruntime/blob/v1.24.2/onnxruntime/core/providers/coreml/builders/impl/convtranspose_op_builder.cc#L86
+O3 https://github.com/microsoft/onnxruntime/blob/v1.24.2/onnxruntime/core/providers/coreml/builders/impl/activation_op_builder.cc#L263

@@ -1,0 +1,66 @@
+{
+  "schema": "StemDeck.spectral-parity.v1",
+  "reference": {
+    "name": "onnx-output.f32",
+    "bytes": 44323968,
+    "sha256": "538732db751dbcab8cf0140dbe5cdc6331b333cf71e8fbe8e568ea813759f201"
+  },
+  "candidate": {
+    "name": "coreml-output.f32",
+    "bytes": 44323968,
+    "sha256": "a97fc8b3007545508e6f5c756dfe131590b1ddc6f59f20119febe9ca7b5143cc"
+  },
+  "scope": "Single deterministic synthetic spectral input, seed1729, same input rounded to float16. Compares converted CoreML to converted ONNX, not either to original PyTorch. Not SDR, musical quality, original-checkpoint parity or an iPhone measurement.",
+  "source_metrics": {
+    "drums": {
+      "values": 2770248,
+      "reference_rms": 0.13096265434266527,
+      "candidate_rms": 0.13130658317002483,
+      "difference_rms": 0.000681693005535287,
+      "max_absolute_difference": 0.016505122184753418,
+      "relative_l2_error": 0.00520524731998505,
+      "reference_to_error_db": 45.671172615468436,
+      "cosine_similarity": 0.9999899275100438
+    },
+    "bass": {
+      "values": 2770248,
+      "reference_rms": 0.005200459278637525,
+      "candidate_rms": 0.00519789586030454,
+      "difference_rms": 4.156537491890624e-05,
+      "max_absolute_difference": 0.000733155757188797,
+      "relative_l2_error": 0.007992635398501959,
+      "reference_to_error_db": 41.94619995736776,
+      "cosine_similarity": 0.9999681646889892
+    },
+    "other": {
+      "values": 2770248,
+      "reference_rms": 0.3193712571683848,
+      "candidate_rms": 0.3191911732029396,
+      "difference_rms": 0.0006990109110747333,
+      "max_absolute_difference": 0.006268411874771118,
+      "relative_l2_error": 0.0021887095203003437,
+      "reference_to_error_db": 53.196237460296814,
+      "cosine_similarity": 0.9999977624892087
+    },
+    "vocals": {
+      "values": 2770248,
+      "reference_rms": 0.006379176985681349,
+      "candidate_rms": 0.006388255961007728,
+      "difference_rms": 5.855197945104181e-05,
+      "max_absolute_difference": 0.0016960501670837402,
+      "relative_l2_error": 0.00917861027879727,
+      "reference_to_error_db": 40.74446139544932,
+      "cosine_similarity": 0.9999589477622937
+    }
+  },
+  "aggregate": {
+    "values": 11080992,
+    "reference_rms": 0.17263904208891628,
+    "candidate_rms": 0.17262115438877526,
+    "difference_rms": 0.0004895093518736506,
+    "max_absolute_difference": 0.016505122184753418,
+    "relative_l2_error": 0.002835449884050752,
+    "reference_to_error_db": 50.9475604873802,
+    "cosine_similarity": 0.9999959850645622
+  }
+}

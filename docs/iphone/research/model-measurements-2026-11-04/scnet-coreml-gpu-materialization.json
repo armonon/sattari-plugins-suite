@@ -1,0 +1,153 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "scnet-native-gpu-output-materialization",
+  "utc": "2026-11-05T07:56:04.725913+00:00",
+  "artifact": {
+    "name": "scnet_coreml_macos.mlmodelc.zip",
+    "bytes": 34519243,
+    "sha256": "be643849c2a1402f7924d820ed305f01845b3f3aa03a17436591cec65c8fb94d"
+  },
+  "command": [
+    "/tmp/stemdeck-model-diligence-2026-11-04/coreml-probe",
+    "/tmp/stemdeck-model-diligence-2026-11-04/coreml-macos/scnet_coreml.mlmodelc",
+    "3",
+    "cpuAndGPU"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 15360.00M  used = 14687.19M  free = 672.81M  (encrypted)",
+  "free_bytes_before": 6490124288,
+  "limits": {
+    "wall_seconds": 60.0,
+    "sampled_child_rss_mib": 2048.0
+  },
+  "scope": "Synthetic spectral tensors, isolated graph; no music quality or device audio claim. Process/session cold, OS caches uncontrolled. RSS sampled at ~250ms, soft guard, excludes separate GPU/CoreML services. Inference timings exclude output validation.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 9.293702959024813,
+  "sampled_peak_child_rss_bytes": 317358080,
+  "events": [
+    {
+      "compute_units_requested": "cpuAndGPU",
+      "event": "start",
+      "fixture": "deterministic synthetic input tensor; no audio quality claim",
+      "input_distribution": "uniform(-0.5,0.5), rounded to model input type",
+      "runtime": "native CoreML",
+      "seed": 1729
+    },
+    {
+      "event": "loaded",
+      "session_ms": 792.9272920191288
+    },
+    {
+      "event": "input",
+      "name": "mix_spec",
+      "shape": [
+        1,
+        4,
+        2049,
+        338
+      ],
+      "type": 65552
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 0,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.08949998021125793,
+      "output_values": 11080992,
+      "pass": 0,
+      "predict_and_materialize_ms": 910.0437919795513,
+      "rms": 0.17262115438886239,
+      "run_ms": 909.9542919993401
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 1,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.02000001072883606,
+      "output_values": 11080992,
+      "pass": 1,
+      "predict_and_materialize_ms": 642.3835420012474,
+      "rms": 0.17262115438886239,
+      "run_ms": 642.3635419905186
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 2,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.02116599678993225,
+      "output_values": 11080992,
+      "pass": 2,
+      "predict_and_materialize_ms": 606.0586660206318,
+      "rms": 0.17262115438886239,
+      "run_ms": 606.0375000238419
+    },
+    {
+      "event": "complete"
+    }
+  ],
+  "swap_after": "total = 15360.00M  used = 14687.19M  free = 672.81M  (encrypted)",
+  "free_bytes_after": 6447808512,
+  "complete": true
+}

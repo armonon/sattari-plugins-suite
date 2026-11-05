@@ -1,0 +1,6 @@
+{"event":"start","runtime":"1.24.2","provider":"CPU","threads":2,"seed":1729,"input_distribution":"uniform(-0.5,0.5)","profiling":false,"input_rounded_to_f16":true,"fixture":"deterministic synthetic input tensor; no audio quality claim"}
+{"event":"loaded","session_ms":135.198}
+{"event":"input","name":"mix_spec","type":1,"shape":[1,4,2049,338]}
+{"event":"output","name":"stems_spec","type":1,"shape":[1,4,4,2049,338]}
+{"event":"pass","pass":0,"run_ms":2020.96,"finite":true,"output_values":11080992,"rms":0.172639}
+{"event":"complete"}

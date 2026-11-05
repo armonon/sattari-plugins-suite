@@ -1,0 +1,10 @@
+{"compute_units_requested":"cpuAndGPU","event":"start","fixture":"deterministic synthetic input tensor; no audio quality claim","input_distribution":"uniform(-0.5,0.5), rounded to model input type","runtime":"native CoreML","seed":1729}
+{"event":"loaded","session_ms":792.9272920191288}
+{"event":"input","name":"mix_spec","shape":[1,4,2049,338],"type":65552}
+{"event":"output","name":"var_2176","pass":0,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.089499980211257935,"output_values":11080992,"pass":0,"predict_and_materialize_ms":910.04379197955132,"rms":0.17262115438886239,"run_ms":909.95429199934006}
+{"event":"output","name":"var_2176","pass":1,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.02000001072883606,"output_values":11080992,"pass":1,"predict_and_materialize_ms":642.38354200124741,"rms":0.17262115438886239,"run_ms":642.36354199051857}
+{"event":"output","name":"var_2176","pass":2,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.021165996789932251,"output_values":11080992,"pass":2,"predict_and_materialize_ms":606.05866602063179,"rms":0.17262115438886239,"run_ms":606.03750002384186}
+{"event":"complete"}

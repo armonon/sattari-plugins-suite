@@ -1,5 +1,11 @@
 StemDeck free-model selection | 2026-11-04
 
+SUPERSEDED DECISION, 2026-11-05: see instant-stems-deep-decision-2026-11-05.txt.
+The deeper source audit and isolated M3 graph measurements do not establish a
+shipping winner. Qualify native Core ML SCNet and four-stem Spleeter side by side;
+do not commit to SCNet alone. The user requires all four stems immediately.
+The text below preserves the earlier, pre-measurement recommendation.
+
 Decision: select SCNet base as the primary model for the next native iPhone
 loaded-track separation prototype. Keep Spleeter 4-stem as the comparison/fallback.
 This is an engineering selection, not an achieved instant-separation claim.

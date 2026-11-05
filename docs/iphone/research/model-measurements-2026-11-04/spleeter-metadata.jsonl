@@ -1,0 +1,5 @@
+{"event":"start","runtime":"1.24.2","provider":"CPU","threads":2,"fixture":"deterministic synthetic input tensor; no audio quality claim"}
+{"event":"loaded","session_ms":61.271}
+{"event":"input","name":"x","type":1,"shape":[2,-1,512,1024]}
+{"event":"output","name":"y","type":1,"shape":[2,-1,512,1024]}
+{"event":"complete","metadata_only":true}

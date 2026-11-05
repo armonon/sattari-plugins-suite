@@ -1,0 +1,303 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "scnet-coreml-gpu-burst",
+  "utc": "2026-11-05T08:09:53.354874+00:00",
+  "artifact": {
+    "name": "scnet_coreml_macos.mlmodelc.zip",
+    "bytes": 34519243,
+    "sha256": "be643849c2a1402f7924d820ed305f01845b3f3aa03a17436591cec65c8fb94d"
+  },
+  "command": [
+    "/tmp/stemdeck-model-diligence-2026-11-04/coreml-probe",
+    "/tmp/stemdeck-model-diligence-2026-11-04/coreml-macos/scnet_coreml.mlmodelc",
+    "8",
+    "cpuAndGPU"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 17408.00M  used = 16866.31M  free = 541.69M  (encrypted)",
+  "free_bytes_before": 4178210816,
+  "limits": {
+    "wall_seconds": 45.0,
+    "sampled_child_rss_mib": 1536.0
+  },
+  "scope": "Synthetic spectral tensors, isolated graph; no music quality or device audio claim. Process/session cold, OS caches uncontrolled. RSS sampled at ~250ms, soft guard, excludes separate GPU/CoreML services. Inference timings exclude output validation.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 8.861558000004152,
+  "sampled_peak_child_rss_bytes": 318980096,
+  "events": [
+    {
+      "compute_units_requested": "cpuAndGPU",
+      "event": "start",
+      "fixture": "deterministic synthetic input tensor; no audio quality claim",
+      "input_distribution": "uniform(-0.5,0.5), rounded to model input type",
+      "runtime": "native CoreML",
+      "seed": 1729
+    },
+    {
+      "event": "loaded",
+      "session_ms": 949.8615829944611
+    },
+    {
+      "event": "input",
+      "name": "mix_spec",
+      "shape": [
+        1,
+        4,
+        2049,
+        338
+      ],
+      "type": 65552
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 0,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.07816600799560547,
+      "output_values": 11080992,
+      "pass": 0,
+      "predict_and_materialize_ms": 956.3229990005493,
+      "rms": 0.17262115438886239,
+      "run_ms": 956.2448329925537
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 1,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.02358299493789673,
+      "output_values": 11080992,
+      "pass": 1,
+      "predict_and_materialize_ms": 667.7124159932137,
+      "rms": 0.17262115438886239,
+      "run_ms": 667.6888329982758
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 2,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.018375009298324585,
+      "output_values": 11080992,
+      "pass": 2,
+      "predict_and_materialize_ms": 713.3245000243187,
+      "rms": 0.17262115438886239,
+      "run_ms": 713.3061250150204
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 3,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.01783299446105957,
+      "output_values": 11080992,
+      "pass": 3,
+      "predict_and_materialize_ms": 780.3576659858227,
+      "rms": 0.17262115438886239,
+      "run_ms": 780.3398329913616
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 4,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.024457991123199463,
+      "output_values": 11080992,
+      "pass": 4,
+      "predict_and_materialize_ms": 695.3893329799175,
+      "rms": 0.17262115438886239,
+      "run_ms": 695.3648749887943
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 5,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.023000001907348633,
+      "output_values": 11080992,
+      "pass": 5,
+      "predict_and_materialize_ms": 775.1334580183029,
+      "rms": 0.17262115438886239,
+      "run_ms": 775.1104580163956
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 6,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.025207996368408203,
+      "output_values": 11080992,
+      "pass": 6,
+      "predict_and_materialize_ms": 703.231624007225,
+      "rms": 0.17262115438886239,
+      "run_ms": 703.2064160108566
+    },
+    {
+      "event": "output",
+      "name": "var_2176",
+      "pass": 7,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ],
+      "strides": [
+        11539968,
+        2884992,
+        721248,
+        352,
+        1
+      ],
+      "type": 65552
+    },
+    {
+      "event": "pass",
+      "finite": true,
+      "materialize_ms": 0.020999997854232788,
+      "output_values": 11080992,
+      "pass": 7,
+      "predict_and_materialize_ms": 695.1873749792576,
+      "rms": 0.17262115438886239,
+      "run_ms": 695.1663749814034
+    },
+    {
+      "event": "complete"
+    }
+  ],
+  "swap_after": "total = 18432.00M  used = 17316.56M  free = 1115.44M  (encrypted)",
+  "free_bytes_after": 3064528896,
+  "complete": true
+}

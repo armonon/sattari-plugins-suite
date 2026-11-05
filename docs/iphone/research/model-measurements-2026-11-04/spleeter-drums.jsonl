@@ -1,0 +1,8 @@
+{"event":"start","runtime":"1.24.2","provider":"CPU","threads":2,"seed":1729,"input_distribution":"abs(uniform(-0.5,0.5))","profiling":false,"fixture":"deterministic synthetic input tensor; no audio quality claim"}
+{"event":"loaded","session_ms":21.296}
+{"event":"input","name":"x","type":1,"shape":[2,-1,512,1024]}
+{"event":"output","name":"y","type":1,"shape":[2,-1,512,1024]}
+{"event":"pass","pass":0,"run_ms":95.6192,"finite":true,"output_values":1048576,"rms":0.0130614}
+{"event":"pass","pass":1,"run_ms":96.0709,"finite":true,"output_values":1048576,"rms":0.0130614}
+{"event":"pass","pass":2,"run_ms":90.3183,"finite":true,"output_values":1048576,"rms":0.0130614}
+{"event":"complete"}

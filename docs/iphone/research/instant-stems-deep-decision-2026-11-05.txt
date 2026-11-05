@@ -1,0 +1,366 @@
+STEMDECK: INSTANT FOUR-STEM SEPARATION — INVESTMENT DECISION
+Investigation: November 4–5, 2026. Decision updated November 5.
+Canonical project: /Users/lillypad/Projects/StemDeck-iPhone
+
+DECISION
+
+Do not commit the engine to a model yet. The earlier recommendation to select
+SCNet base alone was premature. There are two defensible free candidates for
+a tightly bounded physical-iPhone comparison:
+
+  Native Core ML SCNet base: the full-band quality challenger.
+  Spleeter four-stem: the faster graph challenger, with material bandwidth and
+  memory costs that could disqualify it for the desired product.
+
+Neither is qualified for instant iPhone operation. We found no verified free
+checkpoint that simultaneously establishes four-stem quality, a published
+permissive weight grant, a complete low-delay pipeline, and measured iPhone
+performance under live mixing/recording. This describes the evidence found,
+not a proof that such a system cannot be built.
+
+The user explicitly requires ALL FOUR STEMS IMMEDIATELY. Vocals-first with
+drums/bass/music arriving later is not an acceptable fallback. A causal
+two-source model therefore does not solve this request.
+
+This investigation inspected primary papers, source, weight-specific grants,
+exporters, graph contracts and available artifacts. It also downloaded and
+hashed published conversions and ran bounded, isolated inference on the local
+M3. No replacement separator was integrated into the app, and no iPhone,
+complete audio pipeline or musical listening benchmark was performed.
+
+WHAT WE ACTUALLY MEASURED
+
+Host: Apple M3, 24 GiB RAM, macOS26.5.1. The host was busy and had approximately
+14–15 GiB swap in use. These are exploratory desktop measurements, not an
+uncontended hardware ranking or a prediction for an iPhone. Graph timings
+exclude decode, resampling, STFT, normalization, masking, iSTFT, overlap-add,
+cache publication and rendering. Input was deterministic synthetic spectra,
+seed1729; Spleeter used nonnegative magnitudes. No commercial music was used.
+
+Route                       First prediction    Warm graph calls    Sampled RSS
+SCNet native Core ML GPU     4,178 ms             606–780 ms          ~302–304 MiB
+SCNet ORT CPU, two threads   1,979 ms             1,877–2,069 ms      ~1,459 MiB
+Spleeter4 ORT CPU, two       409 ms, all four     355–371 ms,         ~837 MiB
+threads per resident model                       all four
+
+SCNet uses a fixed7.8-second spectral window; Spleeter uses512 frames at
+hop1024/sample-rate44100, approximately11.89 seconds of frame coverage. They
+have different contexts, frequency coverage, precision and output semantics.
+This is not an equal-quality benchmark. Shorter context is not a free switch:
+these exported time dimensions are fixed, and changing them needs conversion
+and quality validation.
+
+First prediction is not application startup or first audible output. The first
+SCNet GPU run separately loaded in102ms; it had already been inspected in a
+metadata load. OS/CoreML caches were uncontrolled. Subsequent new processes
+loaded in approximately753–950ms and predicted first in806–956ms after those
+caches had been exercised. We did not measure reboot-cold compilation.
+
+SCNet's initial3-pass native run predicted4178/675/653ms. A later3-pass run
+predicted910/642/606ms and explicitly touched CPU-visible output, adding under
+0.1ms. Early output validation used slower NSNumber access between calls;
+those scans were outside the prediction timer and gave the GPU idle time.
+After replacing scans with typed, stride-aware reads, an8-pass burst measured
+956/668/713/780/695/775/703/695ms, with949.9ms load and304.2MiB sampled childRSS.
+The more closely spaced warm calls therefore ranged668–780ms. None of these
+short runs is a thermal soak, p95 estimate, or a dual-deck test.
+
+The SCNet Core ML configuration was CPU_AND_GPU: the Neural Engine was
+explicitly excluded. We have not profiled individual GPU/CPU operations. The
+CPU-only native run completed at1485–1552ms but emitted BNNS compilation
+errors; it is not a clean optimized-backend success. Its loaded event was
+prefixed by native console text, so the original parsed report omitted it;
+the raw log preserves882.012541ms. The runner now recovers prefixed events.
+
+The Spleeter comparison held all four model sessions AND all four outputs
+resident in one process. Session creation totaled214ms, then acquisition of
+all four model outputs took409/371/355ms. This replaces any inference from
+summing four separately measured processes. The four models ran sequentially;
+we did not duplicate their sessions for multiple decks. Their outputs still
+require ratio masks, mixture phase and reconstruction to become audio stems.
+
+Memory is sampled child-process resident memory at roughly250ms intervals,
+not a true high-water mark or total system memory. It can miss spikes and
+excludes separate GPU/CoreML services. Comparing these values cannot prove
+Core ML's total memory advantage. Dump-enabled parity runs also allocate dump
+buffers and are not the primary memory measurements. Guards capped runtime,
+sampled RSS and low disk space; all reported primary runs completed finitely.
+
+CONVERSION CORRECTNESS: A USEFUL CHECK, NOT A QUALITY PASS
+
+We compared all11,080,992 output values from the pinned native Core ML and
+ONNX SCNet conversions, giving both the same input rounded toFP16. Core ML
+requiresFP16 I/O, although the exporter operates with mixed precision. Its
+output is padded: time rows use stride352 for338 logical values. A naive
+packed-buffer copy would silently scramble the stems. The probe now unpacks
+logical tensor coordinates correctly before comparison.
+
+ONNX reference vs native Core ML:
+  Aggregate relativeL2 error:0.2835%; cosine similarity:0.999995985.
+  Per-stem relativeL2:drums0.5205%, bass0.7993%, other0.2189%, vocals0.9179%.
+  Maximum absolute spectral difference:0.0165051 on this input.
+
+This is encouraging numerical agreement between TWO CONVERTED EXPORTS on one
+synthetic tensor. It is not original-PyTorch parity, audio SDR, perceptual
+quality, silence stability, stereo preservation or seam validation. Both
+conversions could share a mistake. Original checkpoint and full waveform
+reference comparison remain required.
+
+WHY THE DEPLOYMENT PATH CHANGES THE ANSWER
+
+1. The12.9MB audiojs SCNet file is compressed storage, not int8 execution.
+   Its weights expand to float32. It contains12 bidirectional LSTMs, global
+   normalization and internal Fourier operations. The compact download does
+   not imply tiny RAM, low latency or Neural Engine placement.
+
+2. ONNX Runtime1.24.2's CoreML execution-provider registry has no LSTM builder.
+   Enabling the CoreML flag does not move these recurrent layers to Apple ML
+   hardware. Partial partitioning can add transfers. The direct native CoreML
+   export retains the recurrent layers as native operations and avoids that
+   particular exporter limitation. It performed much better in this probe.
+
+3. Different SCNet implementations require different normalization contracts.
+   Official SCNet normalizes complex spectra; the MSST/audiojs variant differs
+   and adds waveform processing outside the graph. Source order, scaling,
+   padding, windows and reconstruction must be pinned with the weights. Our
+   current waveform-in/waveform-out Demucs adapter cannot accept a spectral
+   SCNet or magnitude-output Spleeter artifact as a drop-in model file.
+
+4. Native GPU acceleration competes with waveform/UI rendering and uses
+   shared mobile power/thermal resources. These measurements say nothing about
+   frame pacing while mixing, recording, seeking and processing stems. A fast
+   isolated graph does not establish a smooth instrument.
+
+Primary deployment sources:
+https://github.com/demixr/scnet-executorch/tree/89f043bb939eb8726e9875d05e480b2a007fabc0
+https://github.com/microsoft/onnxruntime/blob/v1.24.2/onnxruntime/core/providers/coreml/builders/op_builder_factory.cc
+https://huggingface.co/audiojs/scnet/tree/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46
+
+SPLEETER'S SPEED HAS A MATERIAL QUALIFICATION
+
+The measured four-stem graph uses1024 frequency bins, with a learned band up
+to approximately11kHz. The official default drops higher frequencies. This
+third-party wrapper instead extends average masks into the upper band: that
+can preserve treble energy without having actually learned to separate its
+sources there. A four-stem sum that reconstructs the mix says nothing about
+bleed between those stems.
+
+Official16kHz configurations reuse the same weights outside their trained
+range and can introduce artifacts. The measured ONNX files have fixed1024
+frequency bins; we did not test a wider export. Wider inference changes compute
+and memory. Therefore the355–371ms figure cannot be advertised as full-band
+four-stem performance or djay-level quality. Percussive cymbals, vocal sibilance,
+reverb tails and dense masters are essential listening tests. Front padding
+also differs from the original TensorFlow pipeline and needs parity checks.
+
+https://github.com/deezer/spleeter/wiki/5.-FAQ
+https://github.com/madewith-bestpractice/spleeter-4stems-onnx/tree/f59d8480fbf5e5bb20dece0cb1eab02adb725af2
+
+INSTANT CONTROL, THROUGHPUT AND LIVE-INPUT DELAY ARE DIFFERENT
+
+A loaded file can supply future samples immediately. A7.8-second context
+therefore does not automatically impose7.8 seconds of waiting. But inference
+still costs time, uncached seeks can miss their deadline, and overlap multiplies
+the work. A fast stem fader is a gain operation on prepared stems; it should
+never invoke the model in the render callback.
+
+Illustrative capacity calculation, not a measurement: at0.70 seconds per
+SCNet7.8-second call,50% overlap advances3.9 seconds. One serialized worker
+would spend about18% of wall time per playing deck,36% for two,72% for four.
+At75% overlap the four-deck arithmetic becomes144% before FFT, copying, UI,
+time stretching or recording. Available overlap/valid-region policy must be
+chosen for quality, not reduced merely to make this estimate look good. This
+is why a one-deck warm timing cannot qualify four simultaneous uncached decks.
+
+Neither tested graph exposes a complete persistent-state low-latency input
+pipeline. A recent paper does adapt offline models by recomputing context and
+reading a short hop; it reports SCNet streamedRTF1.59 even on anRTX5080, versus
+offlineRTF0.0067 under its own protocol. That model/training setup is not an
+identical checkpoint to our probe. It shows a delay/compute tradeoff, not an
+iPhone solution. It would be wrong either to call this ready for mobile or to
+claim SCNet can never be adapted to streaming.
+https://arxiv.org/abs/2609.35397
+
+StemDeck's microphone should be captured and monitored on its direct input/FX
+path, independently of track separation. Vocals arriving through that input
+are already a separate source; clean recording does not require separating
+the entire backing mix again. Live acoustic bleed removal is a different,
+currently unqualified task. Audio callbacks must not wait for inference,
+allocate model tensors or write files.
+
+WHAT DJAY ACTUALLY TELLS US
+
+Algoriddim identifies its collaboration with AudioShake, mobile optimization,
+Core ML and Apple's Neural Engine. Its support documentation describes
+hardware-dependent quality levels. That is evidence of a deliberately tuned
+product/runtime family, not evidence that downloading a public model and
+enabling an acceleration option will reproduce it.
+
+Our earlier installed-package metadata audit found encrypted SuperLight,
+Light and Medium Unmixer2 assets plus Apple ML/DSP integration. That older Mac
+package does not reveal the active iPhone model, network, chunk size, cache
+strategy or measured latency. We did not decrypt or copy proprietary weights.
+Read-ahead, shared workers and caching below are our proposed engineering
+design, not asserted discoveries of djay's private implementation.
+
+https://www.algoriddim.com/neural-mix
+https://help.algoriddim.com/topic/using-djay/neuralmix-compatibility
+See also native-inference-audit-2026-10-29.txt and
+djay-5.6.1-package-metadata-2026-10-29.txt in this directory.
+
+FREE MODEL SHORTLIST AND REJECTIONS
+
+SCNet official base: four stems; official source and released weights have an
+explicit MIT grant from the owner. Strongest full-band quality challenger in
+this audit, with a viable native export. No qualified iPhone latency yet.
+https://github.com/starrytong/SCNet/issues/35#issuecomment-4999873539
+
+Spleeter4: four stems; the authors' paper explicitly grants MIT to code AND
+pretrained models. Faster measured graph; older learned-band limitation and
+considerable combined resident memory. No qualified iPhone quality/latency.
+https://github.com/deezer/spleeter/blob/6f2c8a2e283914faa544631430f65b793f1b1218/paper.md
+
+Demucs/HTDemucs: MIT code does not settle checkpoint terms. The maintainer's
+v4 commercial-use answer describes weights as supplied for research. Existing
+StemDeck Demucs also hit a2.5GiB sampled memory guard in the earlier probe.
+Do not continue with it as the instant commercial default on this evidence.
+https://github.com/facebookresearch/demucs/issues/508
+
+StemgenRT: concrete stateful streaming implementation, but current released
+independent weights areCC BY-NC-SA4.0. Not the requested free commercial route.
+https://github.com/sweetspotsoundsystem/stemgen-rt/blob/main/licenses/WEIGHTS-LICENSE.md
+
+Cadenza ConvTasNet_Lyrics_Causal: actual downloadable causal weights with an
+Apache2.0 model card, but ONLY vocals/accompaniment. Excluded by the user's
+four-stem requirement. Also not a ready measured iPhone streaming engine.
+https://huggingface.co/cadenzachallenge/ConvTasNet_Lyrics_Causal
+
+xumx-sliCQ-V2: an actual released four-stem realtime lead. It has a more complex
+sliced transform, lower reported quality, no verified iPhone result and weaker
+weight-specific permission evidence. Keep as a research alternative, not a
+better qualified winner. Its transform spans are not complete latency claims.
+https://github.com/sevagh/xumx-sliCQ/tree/v2
+
+HS-TasNet, RT-STT, Band-SCNet, embedded ADI research: promising papers; no matching
+official checkpoint with a verified product-use grant was located. Model
+availability is a gate, not an implementation detail to discover after a port.
+Open-UnmixHQ is a permissively released offline baseline; do not generalize
+its grant to UMXL. Large Roformer quality models and two-stem MDX conversions
+do not meet the current four-stem instant evidence requirements.
+
+License distinction: SCNet and Spleeter have affirmative publisher grants,
+which is materially better than assuming a source-code badge covers weights.
+They do not establish complete underlying music-rights clearance. In
+particular, restricted training datasets cannot automatically be reused for
+our own commercial training. Conversely, those dataset terms alone do not
+prove every resulting checkpoint is automatically noncommercial. Preserve
+the actual grant and provenance; do not present this audit as a legal ruling.
+No royalties or per-track API charges are inherent in local MIT-weight
+inference. Device compute, battery, validation and maintenance still cost us.
+
+THE SMALLEST NEXT INVESTMENT THAT CAN ANSWER THE USER'S QUESTION
+
+Do a device qualification harness before rewriting the product around either
+model. Keep scope fixed: two candidates, four aligned stems, one initial target
+iPhone plus the oldest intended supported phone, the same usable music, and
+identical source files, I/O workload and measurement boundaries. Preserve
+each model's reference-correct STFT, normalization and reconstruction; forcing
+both through the same transform contract would invalidate the comparison.
+No cloud service is required.
+
+1. Provenance and waveform parity. Fetch and hash original official checkpoints,
+   reproduce each conversion, preserve notices and compare the complete output
+   to the original framework. Third-party release hashes identify exact bytes;
+   they do not authenticate equivalence to an unexamined original checkpoint.
+   Check silence, quiet tails, mono/stereo,44.1/48kHz, beginning/end padding,
+   anti-phase stereo, transients and seams. Choose one consistent quality metric.
+
+2. Measure the actual requirement. Start the clock at the user's load/uncached
+   seek action; stop only when vocals, drums, bass and music from the SAME
+   time range are decoded, reconstructed and readable by the audio engine.
+   For the proposed gate, require at least TWO SECONDS of contiguous playable
+   coverage at the selected playback rate, followed by uninterrupted delivery
+   before that coverage runs out. A few ready samples do not count. Measure
+   both a first deck load and a second load while the first deck keeps playing.
+   Separately report file I/O, model load, first invocation, subsequent windows
+   and first audible output. Track download delay separately from cached-model
+   cold startup. No waveform-only preview or vocals-first result counts as pass.
+
+3. Proposed product gates, not achieved promises: warm-model uncached first
+   region for all four stems p95<=500ms; cached fader response within the next
+   audio render block; no audible dropouts or recording discontinuities during
+   dual-deck playback, repeated uncached seeks and30-minute live-record soak.
+   Report cold-model delay explicitly; for an unqualified universal 'instant'
+   claim it must meet the same first-ready target, not be hidden in an average.
+   Collect at least30 independent starts/seeks for a preliminary tail estimate;
+   do not infer p95 from3 repeated calls. Test four active decks separately
+   before promising four-deck behavior. Agree the supported device floor using
+   these results rather than assuming the M3 maps onto a phone generation.
+
+4. Memory and thermal gates. Measure full-app and device memory with Apple
+   tooling, actual backend execution, audio callback deadline misses, thermal
+   state and UI frame pacing. Reserve headroom for FFT, waveform drawing,
+   time stretching, effects and recording. The current837MiB Spleeter process
+   figure is a concern to quantify, not automatically a phone out-of-memory
+   result. Reuse one model set across decks; schedule short bounded regions.
+
+5. Musical gate. Compare candidate stems and exported audio blind on permitted
+   representative songs with reference multitracks where available: dense
+   electronic music, live drums, bass-heavy masters, acoustic instruments,
+   sparse vocals, reverb and high-frequency detail. Test isolated stems AND
+   transitions/mutes, not only the intact sum. The user should accept the
+   audible tradeoff before a fast mode becomes the product default. Do not
+   invent a scalar SDR cutoff for 'best' without an agreed listening baseline.
+
+6. Decision. If SCNet passes latency/quality/thermal gates, use its native
+   CoreML route. If only Spleeter passes timing, choose it only if its listening
+   results also meet the intended instrument quality; otherwise neither wins.
+   If neither passes, constrain the experience to prepared/cached tracks or
+   budget a genuinely mobile four-stem training/distillation project with
+   suitable data. A paid SDK remains outside the user's current free constraint.
+   Do not silently substitute two stems or call non-instant output instant.
+
+ENGINE WORK THAT REMAINS USEFUL REGARDLESS OF THE WINNER
+
+Separate real-time rendering from background inference; use a bounded worker
+and deadline-based region queue for all active playheads. Cancel per-consumer
+requests without invalidating other decks. Keep tensors and model sessions
+persistent, and bound PCM/cache memory. Decode and analyze ahead of each
+playhead; publish all four aligned stem regions atomically. Include model,
+pipeline version and audio identity in cache keys. Prioritize current cues and
+loop boundaries over processing an entire song in one monopolizing job.
+
+Make readiness explicit: original playable, preparing four stems, four stems
+ready, failed. Original audio can keep transport responsive during preparation,
+but that is not a pass for immediate stem availability. Never crossfade from
+dry into a partially available or misaligned stem set. A later model upgrade
+must preserve source timing, gain and phase through a controlled transition.
+
+These are architectural requirements and recommendations, not changes made
+by this investigation. Scheduler improvements alone cannot erase model cost.
+
+EVIDENCE AND REPRODUCTION
+
+Detailed source audits, authored independently and scoped as read-only:
+  scnet-architecture-deep-audit-2026-11-04.txt
+  free-model-performance-evidence-2026-11-04.txt
+  free-model-rights-and-streaming-audit-2026-11-04.txt
+Their 'no inference/download' statements refer to those source sub-audits;
+the separately identified parent investigation measured the conversions above.
+
+Raw measurements, JSONL events, stderr, numerical comparison and artifact pins:
+  model-measurements-2026-11-04/
+Exact pinned download URLs, sizes and SHA256 values:
+  model-measurements-2026-11-04/artifacts.json
+Build/run instructions and diagnostic sources:
+  /Users/lillypad/Projects/StemDeck-iPhone/tools/stem_model_audit/README.txt
+
+Diagnostic validation: C++ probes built with clang++ and ORT1.24.2; native
+Swift probe built with swiftc. All primary graph outputs were finite. Runner
+checks passed for prefixed JSON, timeout/reaping, SIGTERM/SIGHUP cleanup,
+nonfinite limits and spawn failure. No application test suite was run because
+application code and bundled models did not change. No weights or large raw
+tensor dumps are committed. Downloads remain isolated under /tmp.
+
+The research materially reduces model/export uncertainty. It cannot replace
+the physical-phone and real-music evidence required for the final investment.

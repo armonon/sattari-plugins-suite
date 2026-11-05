@@ -1,0 +1,95 @@
+{
+  "schema": "StemDeck.model-artifact-audit.v1",
+  "date": "2026-11-05",
+  "scope": "Published third-party conversions; matching hashes pin the tested bytes, not independently verified equivalence to original checkpoints. No weights committed.",
+  "artifacts": [
+    {
+      "path_under_scratch": "scnet_coreml_macos.mlmodelc.zip",
+      "url": "https://github.com/demixr/scnet-executorch/releases/download/v0.1.2/scnet_coreml_macos.mlmodelc.zip",
+      "bytes": 34519243,
+      "sha256": "be643849c2a1402f7924d820ed305f01845b3f3aa03a17436591cec65c8fb94d",
+      "hash_verified_locally": true,
+      "inferred_in_this_audit": true,
+      "notes": "Compiled macOS artifact. CPU_AND_GPU and CPU_ONLY measured; no iOS or ANE measurement. Publisher manifest hash matched."
+    },
+    {
+      "path_under_scratch": "scnet_cpu.onnx",
+      "url": "https://github.com/demixr/scnet-executorch/releases/download/v0.1.2/scnet_cpu.onnx",
+      "bytes": 52271228,
+      "sha256": "f2c050b7264d2b2401497beb712c26a50e6162dfb951041060f23f84929d600e",
+      "hash_verified_locally": true,
+      "inferred_in_this_audit": true,
+      "notes": "ORT1.24.2 CPU, two threads. Publisher manifest hash matched."
+    },
+    {
+      "path_under_scratch": "scnet.int8.onnx",
+      "url": "https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/scnet.int8.onnx",
+      "bytes": 12900277,
+      "sha256": "98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845",
+      "hash_verified_locally": true,
+      "inferred_in_this_audit": false,
+      "notes": "Downloaded and hashed, not inferred. Storage compression does not imply int8 runtime."
+    },
+    {
+      "path_under_scratch": "spleeter/vocals.onnx",
+      "url": "https://huggingface.co/Best-Practice/spleeter-4stems-onnx/resolve/486643021f18a4d057d282fff1d11b89a30e9887/vocals.onnx",
+      "bytes": 39361004,
+      "sha256": "341bd47da8a0ea590178e9d342cbd6ac168cf05f0bf8ce6a62d1ef18f8358701",
+      "hash_verified_locally": true,
+      "inferred_in_this_audit": true,
+      "notes": "Publisher LFS hash matched. Fixed frequency1024/time512; separate and all-four-resident CPU probes."
+    },
+    {
+      "path_under_scratch": "spleeter/drums.onnx",
+      "url": "https://huggingface.co/Best-Practice/spleeter-4stems-onnx/resolve/486643021f18a4d057d282fff1d11b89a30e9887/drums.onnx",
+      "bytes": 39361003,
+      "sha256": "fe832ff1b9ea54b7d3fd8256fa464e21dbccb3cafa83d4f72d3ee2d5dc21f997",
+      "hash_verified_locally": true,
+      "inferred_in_this_audit": true,
+      "notes": "Publisher LFS hash matched. Fixed frequency1024/time512; separate and all-four-resident CPU probes."
+    },
+    {
+      "path_under_scratch": "spleeter/bass.onnx",
+      "url": "https://huggingface.co/Best-Practice/spleeter-4stems-onnx/resolve/486643021f18a4d057d282fff1d11b89a30e9887/bass.onnx",
+      "bytes": 39361002,
+      "sha256": "be84af108ec6a5b538d35fd5643799393c4c0bbfa21f2ea1308ca1364a076d81",
+      "hash_verified_locally": true,
+      "inferred_in_this_audit": true,
+      "notes": "Publisher LFS hash matched. Fixed frequency1024/time512; separate and all-four-resident CPU probes."
+    },
+    {
+      "path_under_scratch": "spleeter/other.onnx",
+      "url": "https://huggingface.co/Best-Practice/spleeter-4stems-onnx/resolve/486643021f18a4d057d282fff1d11b89a30e9887/other.onnx",
+      "bytes": 39361003,
+      "sha256": "9fa7fc4ecbe8d75f0b3c9fea65a0c8b7a32518a7c0ed55339036ad342fb8bedd",
+      "hash_verified_locally": true,
+      "inferred_in_this_audit": true,
+      "notes": "Publisher LFS hash matched. Fixed frequency1024/time512; separate and all-four-resident CPU probes."
+    }
+  ],
+  "source_revisions": {
+    "starrytong/SCNet": "5d95bf96b19c3eede63248d171efeca8e3abb948",
+    "demixr/scnet-executorch": "89f043bb939eb8726e9875d05e480b2a007fabc0",
+    "madewith-bestpractice/spleeter-4stems-onnx": "f59d8480fbf5e5bb20dece0cb1eab02adb725af2",
+    "deezer/spleeter": "6f2c8a2e283914faa544631430f65b793f1b1218",
+    "audiojs/neural": "3ef9c0469766ddf98592a80338435ac8f4a693a9",
+    "onnxruntime": "v1.24.2"
+  },
+  "originals_not_downloaded": {
+    "scnet_base": {
+      "url": "https://drive.google.com/file/d/1CdEIIqsoRfHn1SJ7rccPfyYioW3BlXcW/view",
+      "publisher_sha256": null
+    },
+    "spleeter4": {
+      "url": "https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz",
+      "publisher_sha256": "3adb4a50ad4eb18c7c4d65fcf4cf2367a07d48408a5eb7d03cd20067429dfaa8"
+    }
+  },
+  "diagnostic_source_sha256": {
+    "run_bounded.py": "94c54f044344283587a64db29d4dad458ea0a63615ec8c9a08146da941909632",
+    "spleeter_four_probe.cpp": "88874970899ae9057411a838660a4926ed1528d10fe87b1c662d6aaf450f16d3",
+    "onnx_probe.cpp": "7f38a34a0b26d40b0afa7f7c27281a4ac8271e9e1766791acc73211fe80cf19c",
+    "compare_outputs.py": "607412ae32abfa89a9e615b9bfa64b6be00387ab7484785c3db2c3b8ae8f0f8f",
+    "coreml_probe.swift": "2469373f33fda542aaf1d23e21953a38e43d74ecdc3801ede59cd6f66da2e8ac"
+  }
+}

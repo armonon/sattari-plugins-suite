@@ -1,0 +1,20 @@
+{"compute_units_requested":"cpuAndGPU","event":"start","fixture":"deterministic synthetic input tensor; no audio quality claim","input_distribution":"uniform(-0.5,0.5), rounded to model input type","runtime":"native CoreML","seed":1729}
+{"event":"loaded","session_ms":949.86158299446106}
+{"event":"input","name":"mix_spec","shape":[1,4,2049,338],"type":65552}
+{"event":"output","name":"var_2176","pass":0,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.078166007995605469,"output_values":11080992,"pass":0,"predict_and_materialize_ms":956.32299900054932,"rms":0.17262115438886239,"run_ms":956.24483299255371}
+{"event":"output","name":"var_2176","pass":1,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.023582994937896729,"output_values":11080992,"pass":1,"predict_and_materialize_ms":667.71241599321365,"rms":0.17262115438886239,"run_ms":667.68883299827576}
+{"event":"output","name":"var_2176","pass":2,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.018375009298324585,"output_values":11080992,"pass":2,"predict_and_materialize_ms":713.3245000243187,"rms":0.17262115438886239,"run_ms":713.30612501502037}
+{"event":"output","name":"var_2176","pass":3,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.01783299446105957,"output_values":11080992,"pass":3,"predict_and_materialize_ms":780.35766598582268,"rms":0.17262115438886239,"run_ms":780.33983299136162}
+{"event":"output","name":"var_2176","pass":4,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.024457991123199463,"output_values":11080992,"pass":4,"predict_and_materialize_ms":695.38933297991753,"rms":0.17262115438886239,"run_ms":695.36487498879433}
+{"event":"output","name":"var_2176","pass":5,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.023000001907348633,"output_values":11080992,"pass":5,"predict_and_materialize_ms":775.13345801830292,"rms":0.17262115438886239,"run_ms":775.11045801639557}
+{"event":"output","name":"var_2176","pass":6,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.025207996368408203,"output_values":11080992,"pass":6,"predict_and_materialize_ms":703.23162400722504,"rms":0.17262115438886239,"run_ms":703.20641601085663}
+{"event":"output","name":"var_2176","pass":7,"shape":[1,4,4,2049,338],"strides":[11539968,2884992,721248,352,1],"type":65552}
+{"event":"pass","finite":true,"materialize_ms":0.020999997854232788,"output_values":11080992,"pass":7,"predict_and_materialize_ms":695.18737497925758,"rms":0.17262115438886239,"run_ms":695.16637498140335}
+{"event":"complete"}

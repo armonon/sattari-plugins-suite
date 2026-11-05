@@ -1,0 +1,151 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "spleeter-four-resident-cpu",
+  "utc": "2026-11-05T08:08:01.306837+00:00",
+  "artifact": {
+    "name": "bundle.json",
+    "bytes": 727,
+    "sha256": "650ec50af22da65a3c7e396a5c343e4a0dbe0065f1ab570d4ad9d956f0b5d49f"
+  },
+  "command": [
+    "/tmp/stemdeck-model-diligence-2026-11-04/spleeter-four-probe",
+    "/tmp/stemdeck-model-diligence-2026-11-04/spleeter",
+    "3"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 15360.00M  used = 14463.88M  free = 896.12M  (encrypted)",
+  "free_bytes_before": 6328221696,
+  "limits": {
+    "wall_seconds": 45.0,
+    "sampled_child_rss_mib": 1024.0
+  },
+  "scope": "Synthetic spectral tensors, isolated graph; no music quality or device audio claim. Process/session cold, OS caches uncontrolled. RSS sampled at ~250ms, soft guard, excludes separate GPU/CoreML services. Inference timings exclude output validation.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 2.612648500013165,
+  "sampled_peak_child_rss_bytes": 877559808,
+  "events": [
+    {
+      "event": "start",
+      "runtime": "1.24.2",
+      "provider": "CPU",
+      "threads_per_session": 2,
+      "sessions": 4,
+      "passes": 3,
+      "seed": 1729,
+      "input_distribution": "abs(uniform(-0.5,0.5))",
+      "input_shape": [
+        2,
+        1,
+        512,
+        1024
+      ],
+      "stem_order": [
+        "vocals",
+        "drums",
+        "bass",
+        "other"
+      ],
+      "model_directory": "/tmp/stemdeck-model-diligence-2026-11-04/spleeter",
+      "fixture": "synthetic magnitude tensor; no masks, reconstruction or quality claim",
+      "timing": "sequential four-model acquisition; output checks excluded"
+    },
+    {
+      "event": "loaded",
+      "total_ms": 214.162875,
+      "per_stem_session_ms": [
+        95.410417,
+        32.302167,
+        47.443125,
+        38.964958
+      ],
+      "all_four_sessions_resident": true
+    },
+    {
+      "event": "pass",
+      "pass": 0,
+      "run_ms": 409.059416,
+      "per_stem_run_ms": [
+        102.843084,
+        104.868417,
+        101.760459,
+        99.586375
+      ],
+      "finite": true,
+      "output_values": [
+        1048576,
+        1048576,
+        1048576,
+        1048576
+      ],
+      "per_stem_rms": [
+        0.00396489602115,
+        0.0130613799932,
+        0.00124351288754,
+        0.280371142077
+      ],
+      "all_four_outputs_retained": true
+    },
+    {
+      "event": "pass",
+      "pass": 1,
+      "run_ms": 371.232084,
+      "per_stem_run_ms": [
+        93.018917,
+        91.9045,
+        93.073333,
+        93.2335
+      ],
+      "finite": true,
+      "output_values": [
+        1048576,
+        1048576,
+        1048576,
+        1048576
+      ],
+      "per_stem_rms": [
+        0.00396489602115,
+        0.0130613799932,
+        0.00124351288754,
+        0.280371142077
+      ],
+      "all_four_outputs_retained": true
+    },
+    {
+      "event": "pass",
+      "pass": 2,
+      "run_ms": 355.104666,
+      "per_stem_run_ms": [
+        90.164208,
+        89.541875,
+        87.621459,
+        87.775791
+      ],
+      "finite": true,
+      "output_values": [
+        1048576,
+        1048576,
+        1048576,
+        1048576
+      ],
+      "per_stem_rms": [
+        0.00396489602115,
+        0.0130613799932,
+        0.00124351288754,
+        0.280371142077
+      ],
+      "all_four_outputs_retained": true
+    },
+    {
+      "event": "complete",
+      "passes": 3
+    }
+  ],
+  "swap_after": "total = 15360.00M  used = 14703.69M  free = 656.31M  (encrypted)",
+  "free_bytes_after": 6328008704,
+  "complete": true
+}

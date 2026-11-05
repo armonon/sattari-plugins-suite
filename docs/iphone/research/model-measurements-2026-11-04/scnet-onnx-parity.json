@@ -1,0 +1,87 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "scnet-onnx-parity-capture",
+  "utc": "2026-11-05T08:02:36.215376+00:00",
+  "artifact": {
+    "name": "scnet_cpu.onnx",
+    "bytes": 52271228,
+    "sha256": "f2c050b7264d2b2401497beb712c26a50e6162dfb951041060f23f84929d600e"
+  },
+  "command": [
+    "/tmp/stemdeck-model-diligence-2026-11-04/onnx-probe",
+    "/tmp/stemdeck-model-diligence-2026-11-04/scnet_cpu.onnx",
+    "1",
+    "-",
+    "2"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 15360.00M  used = 14511.19M  free = 848.81M  (encrypted)",
+  "free_bytes_before": 6303248384,
+  "limits": {
+    "wall_seconds": 45.0,
+    "sampled_child_rss_mib": 1536.0
+  },
+  "scope": "Synthetic spectral tensors, isolated graph; no music quality or device audio claim. Process/session cold, OS caches uncontrolled. RSS sampled at ~250ms, soft guard, excludes separate GPU/CoreML services. Inference timings exclude output validation.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 3.373265917005483,
+  "sampled_peak_child_rss_bytes": 967802880,
+  "events": [
+    {
+      "event": "start",
+      "runtime": "1.24.2",
+      "provider": "CPU",
+      "threads": 2,
+      "seed": 1729,
+      "input_distribution": "uniform(-0.5,0.5)",
+      "profiling": false,
+      "input_rounded_to_f16": true,
+      "fixture": "deterministic synthetic input tensor; no audio quality claim"
+    },
+    {
+      "event": "loaded",
+      "session_ms": 135.198
+    },
+    {
+      "event": "input",
+      "name": "mix_spec",
+      "type": 1,
+      "shape": [
+        1,
+        4,
+        2049,
+        338
+      ]
+    },
+    {
+      "event": "output",
+      "name": "stems_spec",
+      "type": 1,
+      "shape": [
+        1,
+        4,
+        4,
+        2049,
+        338
+      ]
+    },
+    {
+      "event": "pass",
+      "pass": 0,
+      "run_ms": 2020.96,
+      "finite": true,
+      "output_values": 11080992,
+      "rms": 0.172639
+    },
+    {
+      "event": "complete"
+    }
+  ],
+  "swap_after": "total = 15360.00M  used = 14568.00M  free = 792.00M  (encrypted)",
+  "free_bytes_after": 6258393088,
+  "complete": true
+}

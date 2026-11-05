@@ -1,0 +1,8 @@
+{"event":"start","runtime":"1.24.2","provider":"CPU","threads":2,"fixture":"deterministic synthetic input tensor; no audio quality claim"}
+{"event":"loaded","session_ms":123.306}
+{"event":"input","name":"mix_spec","type":1,"shape":[1,4,2049,338]}
+{"event":"output","name":"stems_spec","type":1,"shape":[1,4,4,2049,338]}
+{"event":"pass","pass":0,"run_ms":1978.58,"finite":true,"output_values":11080992,"rms":0.172638}
+{"event":"pass","pass":1,"run_ms":2069.4,"finite":true,"output_values":11080992,"rms":0.172638}
+{"event":"pass","pass":2,"run_ms":1876.89,"finite":true,"output_values":11080992,"rms":0.172638}
+{"event":"complete"}

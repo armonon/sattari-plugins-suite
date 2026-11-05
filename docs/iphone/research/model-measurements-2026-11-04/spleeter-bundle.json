@@ -1,0 +1,26 @@
+{
+  "publisher": "Best-Practice/spleeter-4stems-onnx",
+  "revision": "486643021f18a4d057d282fff1d11b89a30e9887",
+  "files": [
+    {
+      "file": "vocals.onnx",
+      "bytes": 39361004,
+      "sha256": "341bd47da8a0ea590178e9d342cbd6ac168cf05f0bf8ce6a62d1ef18f8358701"
+    },
+    {
+      "file": "drums.onnx",
+      "bytes": 39361003,
+      "sha256": "fe832ff1b9ea54b7d3fd8256fa464e21dbccb3cafa83d4f72d3ee2d5dc21f997"
+    },
+    {
+      "file": "bass.onnx",
+      "bytes": 39361002,
+      "sha256": "be84af108ec6a5b538d35fd5643799393c4c0bbfa21f2ea1308ca1364a076d81"
+    },
+    {
+      "file": "other.onnx",
+      "bytes": 39361003,
+      "sha256": "9fa7fc4ecbe8d75f0b3c9fea65a0c8b7a32518a7c0ed55339036ad342fb8bedd"
+    }
+  ]
+}

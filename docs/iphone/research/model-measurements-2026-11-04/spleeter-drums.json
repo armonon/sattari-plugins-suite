@@ -1,0 +1,101 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "spleeter-drums-cpu",
+  "utc": "2026-11-05T07:54:28.173042+00:00",
+  "artifact": {
+    "name": "drums.onnx",
+    "bytes": 39361003,
+    "sha256": "fe832ff1b9ea54b7d3fd8256fa464e21dbccb3cafa83d4f72d3ee2d5dc21f997"
+  },
+  "command": [
+    "/tmp/stemdeck-model-diligence-2026-11-04/onnx-probe",
+    "/tmp/stemdeck-model-diligence-2026-11-04/spleeter/drums.onnx",
+    "3",
+    "2,1,512,1024",
+    "2"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 15360.00M  used = 14703.19M  free = 656.81M  (encrypted)",
+  "free_bytes_before": 6465830912,
+  "limits": {
+    "wall_seconds": 45.0,
+    "sampled_child_rss_mib": 1024.0
+  },
+  "scope": "Synthetic spectral tensors, isolated graph; no music quality or device audio claim. Process/session cold, OS caches uncontrolled. RSS sampled at ~250ms, soft guard, excludes separate GPU/CoreML services. Inference timings exclude output validation.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 0.513846999994712,
+  "sampled_peak_child_rss_bytes": 266305536,
+  "events": [
+    {
+      "event": "start",
+      "runtime": "1.24.2",
+      "provider": "CPU",
+      "threads": 2,
+      "seed": 1729,
+      "input_distribution": "abs(uniform(-0.5,0.5))",
+      "profiling": false,
+      "fixture": "deterministic synthetic input tensor; no audio quality claim"
+    },
+    {
+      "event": "loaded",
+      "session_ms": 21.296
+    },
+    {
+      "event": "input",
+      "name": "x",
+      "type": 1,
+      "shape": [
+        2,
+        -1,
+        512,
+        1024
+      ]
+    },
+    {
+      "event": "output",
+      "name": "y",
+      "type": 1,
+      "shape": [
+        2,
+        -1,
+        512,
+        1024
+      ]
+    },
+    {
+      "event": "pass",
+      "pass": 0,
+      "run_ms": 95.6192,
+      "finite": true,
+      "output_values": 1048576,
+      "rms": 0.0130614
+    },
+    {
+      "event": "pass",
+      "pass": 1,
+      "run_ms": 96.0709,
+      "finite": true,
+      "output_values": 1048576,
+      "rms": 0.0130614
+    },
+    {
+      "event": "pass",
+      "pass": 2,
+      "run_ms": 90.3183,
+      "finite": true,
+      "output_values": 1048576,
+      "rms": 0.0130614
+    },
+    {
+      "event": "complete"
+    }
+  ],
+  "swap_after": "total = 15360.00M  used = 14703.19M  free = 656.81M  (encrypted)",
+  "free_bytes_after": 6465822720,
+  "complete": true
+}

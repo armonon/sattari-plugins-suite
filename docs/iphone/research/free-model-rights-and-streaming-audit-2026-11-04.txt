@@ -1,0 +1,225 @@
+FREE MODEL RIGHTS AND STREAMING AUDIT
+Research date: 2026-11-04
+Scope: public primary-source documentation, code, model cards and artifact metadata.
+No model weights were downloaded, no inference or training was run, and nobody was contacted. This is a technical procurement/provenance assessment, not a legal opinion or a device benchmark.
+
+DECISION
+
+SCNet standard remains the strongest first qualification candidate for StemDeck's four-stem, already-available music-file workflow. Its official weights have an explicit MIT grant from the repository owner. It is not a proven low-latency live-input solution, and it is not a complete third-party-rights clearance. Do not invest in a full iPhone port on the premise that either point has already been established.
+
+The adversarial search found a genuine additional released causal option: Cadenza's ConvTasNet_Lyrics_Causal. It has official source, downloadable model metadata, an Apache-2.0 model card and causal configuration. It only separates vocals/accompaniment; its published application processes long chunks, and no iPhone throughput or complete streaming delay measurement was located. Therefore the correct statement is not “there are no licensed causal weights.” It is “no candidate was verified to satisfy all of four-stem output, clear published commercial-use grants, a complete low-delay streaming implementation, and measured iPhone operation.”
+
+xumx-sliCQ-V2 also releases a four-stem realtime variant and ONNX artifact. Its delay, pipeline state, weight-specific license clarity and lower published separation quality prevent it displacing SCNet without a separate qualification exercise. StemgenRT is a stronger concrete streaming engineering reference, but its currently distributed independent weights explicitly prohibit commercial use under CC BY-NC-SA 4.0.
+
+For live vocal recording, keep direct vocal monitoring and recording independent of music-stem inference. Separating a loaded music file can exploit future samples and cache results. Monitoring a microphone cannot. A fast file separator does not establish an acceptable live-monitoring delay.
+
+1. SCNET: WHAT THE PUBLISHED GRANT ACTUALLY ESTABLISHES
+
+Official implementation and code license:
+https://github.com/starrytong/SCNet
+https://github.com/starrytong/SCNet/blob/5d95bf96b19c3eede63248d171efeca8e3abb948/LICENSE
+Code main revision observed: 5d95bf96b19c3eede63248d171efeca8e3abb948, committed 2025-09-08T01:50:53Z.
+The license is MIT, copyright 2024 starrytong. It permits commercial software use and redistribution subject to preserving its notices, and provides no warranty, including noninfringement.
+
+The material improvement over guessing from a repository badge is a specific owner statement:
+https://github.com/starrytong/SCNet/issues/35#issuecomment-4999873539
+GitHub API source: https://api.github.com/repos/starrytong/SCNet/issues/35/comments
+Author: starrytong; association: OWNER; timestamp: 2026-07-17T06:52:01Z.
+The owner explicitly puts both released SCNet and SCNet-large pretrained weights under MIT, consistent with the code, and permits redistribution of original checkpoints and format-converted versions including ONNX with attribution. The original question concerned an MIT tool; the answer names the MIT license rather than creating a separate research-only license.
+
+What this resolves:
+- There is an affirmative, attributable statement about the official pretrained weights, not merely source-code licensing.
+- A format conversion does not require us to infer a new grant from a third-party converter.
+- We can preserve the license, attribution and exact permission record alongside the source and model manifest.
+
+What it does not resolve:
+- It is not documentation of permissions from every recording/composition owner in the training corpus, or of employer/contributor assignments.
+- It does not supply a warranty or indemnity, or settle whether a particular jurisdiction treats particular trained weights as implicating underlying music rights.
+- It does not authorize redistribution of the training recordings themselves.
+- It does not automatically license unrelated SCNet XL, IHF, masked, retrained, finetuned or community checkpoints. Those have separate artifacts, contributors and data histories.
+- It does not establish that our users have rights to redistribute their separated input music.
+
+These are residual questions, not a finding that the MIT grant is invalid or that every MUSDB-trained checkpoint is necessarily noncommercial. Conversely, “the author said MIT” is not enough to promise comprehensive commercial clearance. A release decision must distinguish the author's published permission from third-party provenance risk.
+
+2. SCNET OFFICIAL CHECKPOINT IDENTITY AND LINK HEALTH
+
+The pinned official README supplies these same Google Drive IDs:
+https://github.com/starrytong/SCNet/blob/5d95bf96b19c3eede63248d171efeca8e3abb948/README.md
+
+Standard:
+https://drive.google.com/file/d/1CdEIIqsoRfHn1SJ7rccPfyYioW3BlXcW/view
+ID: 1CdEIIqsoRfHn1SJ7rccPfyYioW3BlXcW
+Metadata name: checkpoint.th
+Metadata size: 42,434,545 bytes
+Metadata MIME: application/x-zip
+Metadata modifiedTime: 2024-07-09T18:13:08.377Z
+
+Large:
+https://drive.google.com/file/d/1s7QvQwn8ag9oVstGDBQ6KZvacJkvyK7t/view
+ID: 1s7QvQwn8ag9oVstGDBQ6KZvacJkvyK7t
+Metadata name: SCNet-large.th
+Metadata size: 168,848,417 bytes
+Metadata MIME: application/x-zip
+Metadata modifiedTime: 2024-09-24T10:50:26.065Z
+
+Large configuration:
+https://drive.google.com/file/d/1qxK7SZx6-Gsp1s3wCrj98X7--UcI4O3K/view
+ID: 1qxK7SZx6-Gsp1s3wCrj98X7--UcI4O3K
+Metadata name: config.yaml
+Metadata size: 1,080 bytes
+Metadata modifiedTime: 2024-09-24T10:50:41.288Z
+
+Verification method: the connected Google Drive metadata API resolved each original file ID on the research date. No checkpoint bytes were requested. Its wrapper returned source_visibility_status=access_not_verified and omitted requested checksum/version fields. Accordingly, this verifies current resolvable metadata, not anonymous download availability, integrity of the bytes, or an immutable content pin. These are mutable Drive objects, not content-addressed releases. A future authorized download must calculate SHA-256 and archive the corresponding config, source revision and license evidence. Do not treat a mirror's hash as proof that it matches these original objects.
+
+The official README labels the downloadable checkpoint MUSDB-trained and mentions input normalization. It does not publish an artifact-by-artifact dataset manifest, immutable hash or a rigorous mapping of each link to every paper experiment. This is a real reproducibility gap, especially for the later large link.
+
+3. TRAINING PROTOCOL AND UNDERLYING DATA RESTRICTIONS
+
+Original SCNet paper, version 1, 2024-01-24:
+https://arxiv.org/pdf/2401.13276
+It evaluates MUSDB18-HQ, with separate experiments adding 235 MoisesDB songs. Training uses overlapping 11-second segments, remixing/scaling augmentation, a 4096-sample transform and 1024-sample hop. It reports standard and large results both without and with extra data. The no-extra rows report 9.00 and 9.69 dB; adding data gives 9.25 and 9.92 dB. The paper describes 10.08M standard and 41.2M large parameters. Its network includes BiLSTMs and time-axis Fourier transformations. This establishes noncausal context dependence; the transform's roughly 92ms window is not the complete algorithmic delay. CPU results are single-threaded Intel Xeon Platinum 8372HC, not iPhone results. The paper protocol alone cannot authenticate which linked checkpoint realizes which row.
+
+Official MUSDB description and rights:
+https://sigsep.github.io/datasets/musdb.html
+https://zenodo.org/records/3338373
+SigSep says the tracks can only be used for academic purposes and require access requests. It identifies multiple source collections, including MedleyDB under CC BY-NC-SA 4.0 and Easton Ellises material under CC BY-NC-SA 3.0, while directing readers to the original DSD100/Mixing Secrets source for those rights. MUSDB18-HQ is the uncompressed version of the same dataset. A common hosting-site metadata license should not be mistaken for permission to commercially exploit all underlying audio. The Zenodo record/API timed out during this audit; SigSep's own page was directly verified.
+
+This affects a proposed new training or finetuning exercise more directly than importing an already-released checkpoint: downloading the academic dataset for our commercial training plan is not permission granted by SCNet's MIT file. If we choose to train, we need a dataset whose applicable terms permit that use, or a separate permission basis. We have not obtained either here.
+
+Relevant primary evidence that the weight/data relationship remains disputed rather than universally settled:
+https://github.com/facebookresearch/demucs/issues/384
+The Demucs author distinguishes MIT code permission from the restricted MUSDB provenance of weights and describes this relationship as unresolved. This is that author's stated position, not a court ruling or a license automatically attached to SCNet. It is a reason to keep the questions separate.
+
+4. SPLEETER: A STRONGER EXPLICIT GRANT THAN SOME SURVEYS CLAIM
+
+Primary Deezer-authored paper:
+https://github.com/deezer/spleeter/blob/6f2c8a2e283914faa544631430f65b793f1b1218/paper.md
+Paper dated 2020-03-04. Its final section explicitly states that source code and pretrained models are distributed under MIT. It says the training used Deezer's internal datasets, notably Bean, and that the training recordings cannot be released for copyright reasons. It also says MUSDB was not used for training, validation or optimization. This is an explicit published model grant, not proof that internal music contracts have been independently inspected. It is a different provenance path from MUSDB-trained models, but should not be advertised as zero legal risk.
+
+The paper expressly says its fast separation still requires buffering. Its sub-two-minute result for roughly 3h27m of audio uses an RTX2080 and dual Xeon Gold 6134 CPUs. This is batch throughput, not live microphone delay or mobile performance.
+
+Code pin observed: 6f2c8a2e283914faa544631430f65b793f1b1218, 2026-10-28T15:05:21Z.
+Official provider continues to name v1.4.0 for weights:
+https://github.com/deezer/spleeter/blob/6f2c8a2e283914faa544631430f65b793f1b1218/spleeter/model/provider/github.py
+https://github.com/deezer/spleeter/releases/tag/v1.4.0
+4stems.tar.gz: asset ID 15780960; 146,308,147 bytes; created 2019-10-28T13:19:07Z.
+https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz
+Published reference SHA-256 from the 248-byte checksum.json:
+3adb4a50ad4eb18c7c4d65fcf4cf2367a07d48408a5eb7d03cd20067429dfaa8
+https://github.com/deezer/spleeter/releases/download/v1.4.0/checksum.json
+Only the checksum JSON and release metadata were fetched; the archive was not downloaded or hashed locally. GitHub reports the release is not immutable.
+
+https://github.com/deezer/spleeter/issues/898
+This is an open clarification request; the comments checked are users asking for more explicit README/model-side confirmation, not a maintainer withdrawing the paper's grant. Therefore labeling Spleeter weights simply “undocumented” is inaccurate. An explicit license file adjacent to the weights would improve evidence packaging, but its absence does not erase the paper.
+
+5. NEW CAUSAL CANDIDATE: CADENZA CONVTASNET
+
+Official model card:
+https://huggingface.co/cadenzachallenge/ConvTasNet_Lyrics_Causal
+Model card license: Apache-2.0. Output: vocals and accompaniment, stereo, 44.1kHz. It declares causal=true and cLN normalization, trained on MUSDB18-HQ's training split. Reported aggregate SDR is 5.249 vocals and 11.155 accompaniment using median-over-frames then median-over-tracks. This is not directly interchangeable with a four-stem average. The model is 10.8M parameters. No iPhone benchmark or full end-to-end latency bound was located.
+
+Official code and its MIT notice, including upstream attribution:
+https://github.com/claritychallenge/clarity/blob/9df6486fb0bddc7619b3b99f1b3a5c72c109a3ec/recipes/cad2/task1/ConvTasNet/local/tasnet.py
+https://github.com/claritychallenge/clarity/blob/9df6486fb0bddc7619b3b99f1b3a5c72c109a3ec/LICENSE
+https://github.com/claritychallenge/clarity/blob/9df6486fb0bddc7619b3b99f1b3a5c72c109a3ec/recipes/cad2/task1/baseline/enhance.py
+The encoder uses kernel L and stride L/2; causal temporal convolutions and channel-wise normalization are available. The published enhancement wrapper defaults to 10-second chunks with overlap and calls whole-tensor forward; it is not a ready-made persistent-state audio callback implementation. The old *_LyricsSeparation_Causal model ID redirects to the canonical *_Lyrics_Causal through the Hub API, so the naming difference is not proof of a broken loader.
+
+Metadata identity, observed without downloading weights:
+https://huggingface.co/api/models/cadenzachallenge/ConvTasNet_Lyrics_Causal
+Revision: d2601a366fd8a3bd969852ca5bced524b6c8aae9
+Updated: 2024-05-29T12:22:42.000Z; gated=false.
+https://huggingface.co/api/models/cadenzachallenge/ConvTasNet_Lyrics_Causal/tree/d2601a366fd8a3bd969852ca5bced524b6c8aae9
+model.safetensors: 43,427,104 bytes, LFS SHA-256 da44e1c9e38336b0cd14ea18458fb7cbc27c0c3689ef91e0de748e91d2236a90
+pytorch_model.bin: 43,533,186 bytes, LFS SHA-256 a7029c44a148043f615054026b7503b57a497e78d451490b56e7fc74fc20f82b
+These are publisher metadata hashes, not hashes independently computed here.
+
+Pinned configuration:
+https://huggingface.co/cadenzachallenge/ConvTasNet_Lyrics_Causal/raw/d2601a366fd8a3bd969852ca5bced524b6c8aae9/config.json
+B=256, C=2, H=512, L=20, N=256, P=3, R=4, X=10, audio_channels=2, samplerate=44100, causal=true, norm_type=cLN.
+Engineering inference: the 10-sample encoder stride yields 4,410 neural frames per second. A short encoder window is not evidence of low compute cost; a large dilated network at this frame rate could be expensive. Stateful conversion must preserve each layer's history, normalization and synthesis overlap. No measured cost or claimed Core ML acceleration is available from this audit.
+
+Verdict: a legitimate free-code/permissive-weight causal two-stem research candidate, not paper-only. It fails the requested four-stem feature and ready mobile-streaming implementation gates. It retains MUSDB provenance questions. Keep it as a bounded optional fallback experiment if vocals/accompaniment alone would satisfy a real product mode; do not silently substitute it for four-stem separation.
+
+Cadenza task 2 additionally publishes causal per-instrument models for orchestral sources such as bassoon, cello and violin, each separating a target from accompaniment. They are not a simultaneous vocals/drums/bass/other checkpoint:
+https://github.com/claritychallenge/clarity/blob/9df6486fb0bddc7619b3b99f1b3a5c72c109a3ec/recipes/cad2/task2/baseline/enhance.py
+
+6. NEW FOUR-STEM REALTIME LEAD: XUMX-SLICQ-V2
+
+Official author repo and README:
+https://github.com/sevagh/xumx-sliCQ/tree/v2
+https://github.com/sevagh/xumx-sliCQ/blob/a15c8f0ed6f34e0931183633bee193ebe51e67cc/README.md
+MIT repository, archived at time of inspection. Branch v2 revision a15c8f0ed6f34e0931183633bee193ebe51e67cc, committed 2023-11-10T20:34:11Z. Its realtime variant uses left padding for causal network inputs and replaces Wiener-EM with mixture phase. The author releases PyTorch and ONNX weights in Git LFS. Reported four-stem SDR is 4.07dB and average CPU ONNX separation is 6.9 seconds per MUSDB test song. That is throughput; the table does not establish iPhone latency. The README separately identifies a Ryzen5950X for evaluation and RTX3090 for training, which must not automatically be relabeled as the exact timing setup.
+
+Artifact pointers read directly, without following them to model bytes:
+https://github.com/sevagh/xumx-sliCQ/blob/a15c8f0ed6f34e0931183633bee193ebe51e67cc/pretrained_model_realtime/xumx_slicq_v2.onnx
+ONNX size: 63,874,435 bytes; LFS SHA-256 1f0cf2e927a63127ed38337b44a28cc1ce36124ceccf3f85c8b8cc9f1bd718a1
+https://github.com/sevagh/xumx-sliCQ/blob/a15c8f0ed6f34e0931183633bee193ebe51e67cc/pretrained_model_realtime/xumx_slicq_v2.pth
+PyTorch size: 62,467,137 bytes; LFS SHA-256 12e25e8b7289117a1edc95fa898d40c074a56bfa9057f0b36b2d4c7c3bafe5c1
+
+https://github.com/sevagh/xumx-sliCQ/blob/a15c8f0ed6f34e0931183633bee193ebe51e67cc/LICENSE
+https://github.com/sevagh/xumx-sliCQ/blob/a15c8f0ed6f34e0931183633bee193ebe51e67cc/pretrained_model_realtime/xumx_slicq_v2.json
+https://github.com/sevagh/xumx-sliCQ/blob/a15c8f0ed6f34e0931183633bee193ebe51e67cc/xumx_slicq_v2/transforms.py
+Configuration marks realtime=true, stereo 44.1kHz, Bark fbins262/fmin32.9. It shares the transform settings for which examples print sllen=18060 and trlen=4516. Those spans are about 409.5ms and 102.4ms respectively; neither number is a verified complete input-to-output delay. Causal network layers do not make a sliced analysis/synthesis transform zero-lookahead. The torch-based nonuniform transform remains part of the deployment work even if neural weights are already ONNX.
+
+Rights verdict: code is MIT and weights live within the same repository; no separate weight-specific grant, model card or author clarification was located. This is stronger artifact availability than a paper-only model, but weaker license specificity than SCNet's explicit owner statement or Cadenza's model-card license. It also inherits MUSDB18-HQ provenance. Runtime verdict: worth recognizing, but no reason to assume a 5-20ms microphone monitor path or a quality improvement over SCNet. No blanket claim that it is technically unusable is justified without testing.
+
+7. OTHER STRONG CANDIDATES: WHY THEY DO NOT CURRENTLY WIN
+
+StemgenRT / StemgenRT-5.8
+https://github.com/sweetspotsoundsystem/stemgen-rt
+https://github.com/sweetspotsoundsystem/StemgenRT-5.8/blob/main/WEIGHTS-LICENSE.md
+https://github.com/sweetspotsoundsystem/StemgenRT-5.8/blob/main/MODEL_CARD.md
+This actually releases stateful ONNX models and native streaming code. Current v0.7 independent weights, also used by software 0.8.0, explicitly carry CC BY-NC-SA 4.0. Source MIT is not the weight grant. The notice states that it does not clear underlying data permissions; legacy v0.6 artifacts have different, incompletely documented provenance and withdrawn release attachments. Do not select a legacy mirror as a licensing workaround. Current independent model hash reported by publisher: 0a49388dd2a47986ab9a161c8764c22853b4d601c188ac052eb530f076d513c7. Its low-delay design and desktop Apple measurements are useful engineering evidence, but neither a commercial-free grant nor an iPhone qualification. Verdict: excluded from the requested commercially deployable free-weight shortlist under the current explicit terms.
+
+HS-TasNet
+https://www.l-acoustics.com/wp-content/uploads/2024/04/real_time_demixer_2024_04_19.pdf
+https://github.com/lucidrains/HS-TasNet
+The original paper establishes a 23ms low-delay design; its small model measures 3.98ms on one i7-12850HX core and 1.83ms on four cores. These are not iPhone figures. The accessible MIT implementation is an independent implementation, not evidence of released original-author pretrained weights. No official downloadable, commercially licensed original checkpoint was verified. Verdict: cannot procure a ready pretrained model from this evidence; adopting it means training/validation work and an appropriate dataset.
+
+Band-SCNet
+https://www.isca-archive.org/interspeech_2025/yang25d_interspeech.pdf
+https://github.com/olivepicker/band_scnet_pytorch
+The paper reports 2.59M parameters, 92ms latency, 7.79dB SDR and CPU RTF0.478 on an i7-13700H. The identified public implementation calls itself unofficial/WIP. No official checkpoint with an affirmative commercial grant was verified. The paper's availability does not grant permission to weights that have not been released. Verdict: paper lead, not a shippable procurement option today.
+
+RT-STT
+https://arxiv.org/abs/2511.13146
+The paper reports a compact causal design, roughly 23ms algorithmic delay and about 1ms neural processing in its stated GPU setup. No matching official downloadable checkpoint plus code-and-weight grant was verified. Unrelated rt-stt speech-to-text repositories are false positives. Verdict: paper lead; do not budget implementation as though a pretrained asset exists.
+
+Embedded causal music separation / Analog Devices paper
+https://arxiv.org/abs/2609.12201
+The paper reports an embedded design operating within 2MB SRAM, processing 11.6ms hops in 10.43ms, and 4.70cSDR. This supports the possibility of small causal models, not the availability of a licensed product-ready checkpoint. No corresponding official code-and-weights release was verified. Verdict: evidence of feasibility, not an asset we can presently ship.
+
+DTTNet / Lightweight Dual-Path TFC-TDF UNet
+https://github.com/junyuchen-cjy/DTTNet-Pytorch
+https://github.com/junyuchen-cjy/DTTNet-Pytorch/blob/master/LICENSE
+https://arxiv.org/abs/2309.08684
+The official source is Apache-2.0 and its README links Mega/Baidu checkpoints. That is more than paper-only, but no weight-specific commercial grant or immutable artifact identity was verified here. Its inference uses overlap-add, and lightweight dual-path processing does not establish a causal streaming graph. The repository's primary focus is per-source models. Verdict: another offline efficiency comparator, not a verified low-delay mobile replacement. Do not confuse this with unrelated video DTTNet papers.
+
+Moises-Light
+https://arxiv.org/abs/2510.06785
+https://github.com/crlandsc/moises-light
+The available community implementation is not itself proof of an original-author pretrained release. No complete primary-source causal checkpoint plus explicit weight grant was verified. Small parameter count and six-/nine-second examples are not live-input delay guarantees. Verdict: not presently a verified procurement option for this scope.
+
+Open-Unmix UMXHQ
+https://zenodo.org/records/3370489
+https://zenodo.org/api/records/3370489
+https://github.com/sigsep/open-unmix-pytorch
+The official UMXHQ weight record identifies MIT, unlike UMXL's separate noncommercial conditions. Code and released weights exist, but the bidirectional recurrent architecture is an offline/future-context baseline. It retains MUSDB provenance. Verdict: valid permissive baseline; not the desired causal mobile solution. Never generalize UMXHQ's license to UMXL.
+
+CaC / CausalDemucs / EdgeMusic naming traps
+https://mdx-workshop.github.io/proceedings/defossez.pdf
+https://github.com/facebookresearch/denoiser
+In the Hybrid Demucs paper, CaC means complex-as-channels; it is not a causal model label. The commonly found causal Demucs denoiser is speech enhancement, not vocals/drums/bass/other music separation. “EdgeMusic” did not resolve to a verifiable official four-stem causal model with released licensed weights during this audit. This is a search limitation, not a claim no such project could exist.
+
+8. INVESTMENT GATES AND EVIDENCE STILL MISSING
+
+The smallest defensible next experiment is an isolated SCNet-standard feasibility qualification for loaded music, not a replacement of the app engine. The following are explicit go/no-go evidence gates for later authorized work; none were performed here:
+
+1) Provenance pin: retrieve the original checkpoint and paired config, compute our own SHA-256, preserve the owner license statement and MIT notice, and verify the artifact actually loads with the pinned source. A public repository or Drive ID alone is not an immutable release.
+2) Rights decision: document the published grant and the training-data residual separately. If commercial certainty is a hard requirement, obtain a defensible permission basis before release or train on an appropriately licensed corpus. No amount of faster inference resolves this gate.
+3) Export parity: compare original and converted outputs on our own usable test audio, including stereo, quiet passages, sample-rate conversion and chunk seams. Avoid replacing spectral operations with giant dense matrices solely to make export succeed.
+4) Device feasibility: report cold first-ready latency, warm processing throughput, memory high-water mark, power/thermal behavior and sustained dual-deck plus microphone operation on the minimum supported iPhone. Name the actual execution devices/subgraphs. Simulator, desktop GPU and average file throughput do not answer these questions.
+5) Interaction viability: test seeking/cue changes, both decks, uncached starts and interruption recovery. A small preview buffer followed by background separation and cache may satisfy loaded-file performance without claiming causal live-input separation.
+6) Causal alternative gate, only if needed: qualify Cadenza for a two-stem mode or xumx-sliCQ for four stems, including a complete persistent-state analysis/network/synthesis implementation and measured total latency. Passing a model's causal flag is insufficient.
+
+No primary-source evidence located in this audit warrants a promise of free, djay-equivalent, instant four-stem iPhone separation. The evidence does justify a bounded SCNet trial, a genuine causal two-stem fallback candidate, and rejecting commercially restricted or paper-only leads before expensive integration.

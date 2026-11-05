@@ -1,0 +1,10 @@
+{"compute_units_requested":"cpuAndGPU","event":"start","fixture":"deterministic synthetic input tensor; no audio quality claim","runtime":"native CoreML"}
+{"event":"loaded","session_ms":102.05700001120567}
+{"event":"input","name":"mix_spec","shape":[1,4,2049,338],"type":65552}
+{"event":"output","name":"var_2176","pass":0,"shape":[1,4,4,2049,338],"type":65552}
+{"event":"pass","finite":true,"output_values":11080992,"pass":0,"rms":0.17262115438886239,"run_ms":4178.1105000078678}
+{"event":"output","name":"var_2176","pass":1,"shape":[1,4,4,2049,338],"type":65552}
+{"event":"pass","finite":true,"output_values":11080992,"pass":1,"rms":0.17262115438886239,"run_ms":674.70337501168251}
+{"event":"output","name":"var_2176","pass":2,"shape":[1,4,4,2049,338],"type":65552}
+{"event":"pass","finite":true,"output_values":11080992,"pass":2,"rms":0.17262115438886239,"run_ms":652.97258397936821}
+{"event":"complete"}

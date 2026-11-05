@@ -1,0 +1,12 @@
+{"compute_units_requested":"cpuOnly","event":"start","fixture":"deterministic synthetic input tensor; no audio quality claim","runtime":"native CoreML"}
+Error(s) occurred compiling MIL to BNNS graph:
+[CreateBnnsGraphProgramFromMIL]: Failed to determine convolution kernel at location /private/tmp/stemdeck-model-diligence-2026-11-04/coreml-macos/scnet_coreml.mlmodelc/model.mil:2315:12
+ @ CreateBnnsGraphProgramFromMIL{"event":"loaded","session_ms":882.01254099607468}
+{"event":"input","name":"mix_spec","shape":[1,4,2049,338],"type":65552}
+{"event":"output","name":"var_2176","pass":0,"shape":[1,4,4,2049,338],"type":65552}
+{"event":"pass","finite":true,"output_values":11080992,"pass":0,"rms":0.1729355926388029,"run_ms":1552.4137919843197}
+{"event":"output","name":"var_2176","pass":1,"shape":[1,4,4,2049,338],"type":65552}
+{"event":"pass","finite":true,"output_values":11080992,"pass":1,"rms":0.1729355926388029,"run_ms":1505.9956669807434}
+{"event":"output","name":"var_2176","pass":2,"shape":[1,4,4,2049,338],"type":65552}
+{"event":"pass","finite":true,"output_values":11080992,"pass":2,"rms":0.1729355926388029,"run_ms":1485.2432079911232}
+{"event":"complete"}
