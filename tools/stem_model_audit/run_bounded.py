@@ -19,6 +19,7 @@ p.add_argument('--artifact', type=Path, required=True, help='Original graph/arch
 p.add_argument('--output', type=Path, required=True)
 p.add_argument('--seconds', type=float, default=75)
 p.add_argument('--rss-mib', type=float, default=1536)
+p.add_argument('--scope', help='Override measurement scope for a real audio pipeline probe.')
 p.add_argument('command', nargs=argparse.REMAINDER)
 a = p.parse_args()
 if a.command and a.command[0] == '--':
@@ -45,9 +46,9 @@ report = {
         'cpu': sysctl('machdep.cpu.brand_string'), 'ram_bytes': sysctl('hw.memsize')},
     'swap_before': sysctl('vm.swapusage'), 'free_bytes_before': shutil.disk_usage(a.output.parent).free,
     'limits': {'wall_seconds': a.seconds, 'sampled_child_rss_mib': a.rss_mib},
-    'scope': 'Synthetic spectral tensors, isolated graph; no music quality or device audio claim. '
+    'scope': a.scope or ('Synthetic spectral tensors, isolated graph; no music quality or device audio claim. '
              'Process/session cold, OS caches uncontrolled. RSS sampled at ~250ms, soft guard, '
-             'excludes separate GPU/CoreML services. Inference timings exclude output validation.',
+             'excludes separate GPU/CoreML services. Inference timings exclude output validation.'),
 }
 if report['free_bytes_before'] < 512 * 1024**2:
     p.error('Less than 512MiB free; refusing to launch.')

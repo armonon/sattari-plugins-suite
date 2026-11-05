@@ -1,0 +1,75 @@
+{
+  "channels": 2,
+  "compute_units_requested": "cpuAndGPU",
+  "created_utc": "2026-11-05T23:30:04Z",
+  "decode_seconds": 0.02120083398767747,
+  "duration_seconds": 1.360249433106576,
+  "files_ready_seconds_excluding_model_load": 4.570077209005831,
+  "finite_and_lengths_verified": true,
+  "first_processed_region_frames": 59987,
+  "first_processed_region_is_auditionable_before_completion": false,
+  "first_processed_region_seconds": 4.569131083990214,
+  "frames_per_stem": 59987,
+  "input_rms": 0.190745433777818,
+  "limitations": [
+    "File-based prototype, not causal microphone separation.",
+    "No iPhone latency, thermal, battery, or music-quality qualification implied.",
+    "Four complete files become available together after processing."
+  ],
+  "load_and_processing_seconds": 5.542197083996143,
+  "model": "scnet_coreml.mlmodelc",
+  "model_load_seconds": 0.9721198749903124,
+  "model_other_maps_to": "music",
+  "overlap_policy": "positive triangular weights, normalized overlap-add; 50 percent overlap",
+  "processing_seconds": 4.570077209005831,
+  "processing_to_audio_ratio": 3.3597346911356984,
+  "reconstruction_residual_rms": 0.006512354129363995,
+  "sample_rate": 44100,
+  "schema": "StemDeck.native-four-stem.v1",
+  "stem_order": [
+    "drums",
+    "bass",
+    "music",
+    "vocals"
+  ],
+  "stem_peaks": [
+    0.0085129514336586,
+    0.02854515053331852,
+    0.03881366178393364,
+    1.2557284832000732
+  ],
+  "stem_rms": [
+    0.0007977317713044859,
+    0.005838588604668236,
+    0.0096818271031427,
+    0.19120196490409866
+  ],
+  "window_hop_samples": 171990,
+  "window_samples": 343980,
+  "windows": [
+    {
+      "analysis_seconds": 0.0164347079989966,
+      "index": 0,
+      "prediction_and_copy_seconds": 4.295433208026225,
+      "read_seconds": 0.0009082089818548411,
+      "source_frames": 59987,
+      "source_start_frame": 0,
+      "synthesis_seconds": 0.21850166699732654,
+      "write_and_metrics_seconds": 0.01551041699713096
+    }
+  ],
+  "fixture": "JUCE examples/Assets/singing.ogg; local test only",
+  "verification_method": "Computer-use UI: native file picker import, Prepare four stems, observed progress/ready; output WAV frame counts independently checked with ffprobe",
+  "interface_checks": [
+    "Actual audio import dialog opens",
+    "Separation runs using bundled model",
+    "Ready state loads four stem files",
+    "No automatic audible playback",
+    "Separate muted transport test: clock advance, pause, seek, faders and mutes",
+    "App restored paused with EDM-Test ready"
+  ],
+  "builds": {
+    "macOS": "Ad-hoc signed Apple Silicon macOS14 app, verified and launched",
+    "iOS": "Unsigned Release device-target iOS17 build with compiled model and license notices; no physical-device execution"
+  }
+}

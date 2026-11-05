@@ -1,0 +1,339 @@
+{
+  "channels": 2,
+  "compute_units_requested": "cpuAndGPU",
+  "created_utc": "2026-11-05T23:22:17Z",
+  "decode_seconds": 0.33746645800420083,
+  "duration_seconds": 96,
+  "files_ready_seconds_excluding_model_load": 23.63841254200088,
+  "finite_and_lengths_verified": true,
+  "first_processed_region_frames": 171990,
+  "first_processed_region_is_auditionable_before_completion": false,
+  "first_processed_region_seconds": 1.5770911250147037,
+  "frames_per_stem": 4233600,
+  "input_rms": 0.13864683828412425,
+  "limitations": [
+    "File-based prototype, not causal microphone separation.",
+    "No iPhone latency, thermal, battery, or music-quality qualification implied.",
+    "Four complete files become available together after processing."
+  ],
+  "load_and_processing_seconds": 24.41496933400049,
+  "model": "scnet_coreml.mlmodelc",
+  "model_load_seconds": 0.7765567919996101,
+  "model_other_maps_to": "music",
+  "overlap_policy": "positive triangular weights, normalized overlap-add; 50 percent overlap",
+  "processing_seconds": 23.63841254200088,
+  "processing_to_audio_ratio": 0.2462334639791758,
+  "reconstruction_residual_rms": 0.004675604063863162,
+  "sample_rate": 44100,
+  "schema": "StemDeck.native-four-stem.v1",
+  "stem_order": [
+    "drums",
+    "bass",
+    "music",
+    "vocals"
+  ],
+  "stem_peaks": [
+    0.9864662885665894,
+    0.10885576158761978,
+    0.7269700765609741,
+    0.36250069737434387
+  ],
+  "stem_rms": [
+    0.10058870309256436,
+    0.01598371880401648,
+    0.08605663695729987,
+    0.017773191932663284
+  ],
+  "window_hop_samples": 171990,
+  "window_samples": 343980,
+  "windows": [
+    {
+      "analysis_seconds": 0.014467500004684553,
+      "index": 0,
+      "prediction_and_copy_seconds": 0.9589697500050534,
+      "read_seconds": 0.0010201249970123172,
+      "source_frames": 343980,
+      "source_start_frame": 0,
+      "synthesis_seconds": 0.21317245799582452,
+      "write_and_metrics_seconds": 0.050632250000489876
+    },
+    {
+      "analysis_seconds": 0.013072750007268041,
+      "index": 1,
+      "prediction_and_copy_seconds": 0.6574411249894183,
+      "read_seconds": 0.0009131249971687794,
+      "source_frames": 343980,
+      "source_start_frame": 171990,
+      "synthesis_seconds": 0.21256895898841321,
+      "write_and_metrics_seconds": 0.045706958015216514
+    },
+    {
+      "analysis_seconds": 0.012885957985417917,
+      "index": 2,
+      "prediction_and_copy_seconds": 0.689777999999933,
+      "read_seconds": 0.000692833011271432,
+      "source_frames": 343980,
+      "source_start_frame": 343980,
+      "synthesis_seconds": 0.21297179200337268,
+      "write_and_metrics_seconds": 0.046082082990324125
+    },
+    {
+      "analysis_seconds": 0.01259112500702031,
+      "index": 3,
+      "prediction_and_copy_seconds": 0.6429763750056736,
+      "read_seconds": 0.0006778750102967024,
+      "source_frames": 343980,
+      "source_start_frame": 515970,
+      "synthesis_seconds": 0.21668324997881427,
+      "write_and_metrics_seconds": 0.05061879102140665
+    },
+    {
+      "analysis_seconds": 0.013510791002772748,
+      "index": 4,
+      "prediction_and_copy_seconds": 0.7102761669957545,
+      "read_seconds": 0.001258208998478949,
+      "source_frames": 343980,
+      "source_start_frame": 687960,
+      "synthesis_seconds": 0.22400700001162477,
+      "write_and_metrics_seconds": 0.052989874995546415
+    },
+    {
+      "analysis_seconds": 0.015149167011259124,
+      "index": 5,
+      "prediction_and_copy_seconds": 0.693638374999864,
+      "read_seconds": 0.003778124984819442,
+      "source_frames": 343980,
+      "source_start_frame": 859950,
+      "synthesis_seconds": 0.21346366600482725,
+      "write_and_metrics_seconds": 0.04956766698160209
+    },
+    {
+      "analysis_seconds": 0.012851042003603652,
+      "index": 6,
+      "prediction_and_copy_seconds": 0.6597038749896456,
+      "read_seconds": 0.001625165983568877,
+      "source_frames": 343980,
+      "source_start_frame": 1031940,
+      "synthesis_seconds": 0.21218420800869353,
+      "write_and_metrics_seconds": 0.06935462501132861
+    },
+    {
+      "analysis_seconds": 0.01278829199145548,
+      "index": 7,
+      "prediction_and_copy_seconds": 0.6261630409862846,
+      "read_seconds": 0.0030696250032633543,
+      "source_frames": 343980,
+      "source_start_frame": 1203930,
+      "synthesis_seconds": 0.21203316701576114,
+      "write_and_metrics_seconds": 0.04886499998974614
+    },
+    {
+      "analysis_seconds": 0.012662749999435619,
+      "index": 8,
+      "prediction_and_copy_seconds": 0.6136530410149135,
+      "read_seconds": 0.001522749982541427,
+      "source_frames": 343980,
+      "source_start_frame": 1375920,
+      "synthesis_seconds": 0.21230783400824293,
+      "write_and_metrics_seconds": 0.04493429098511115
+    },
+    {
+      "analysis_seconds": 0.012876249995315447,
+      "index": 9,
+      "prediction_and_copy_seconds": 0.868094666977413,
+      "read_seconds": 0.0051635000272654,
+      "source_frames": 343980,
+      "source_start_frame": 1547910,
+      "synthesis_seconds": 0.22092120800516568,
+      "write_and_metrics_seconds": 0.0442799590236973
+    },
+    {
+      "analysis_seconds": 0.012702582986094058,
+      "index": 10,
+      "prediction_and_copy_seconds": 0.6622468749992549,
+      "read_seconds": 0.001342208997812122,
+      "source_frames": 343980,
+      "source_start_frame": 1719900,
+      "synthesis_seconds": 0.21807095801341347,
+      "write_and_metrics_seconds": 0.047895791998598725
+    },
+    {
+      "analysis_seconds": 0.012611125013791025,
+      "index": 11,
+      "prediction_and_copy_seconds": 0.703157582989661,
+      "read_seconds": 0.0022246250009629875,
+      "source_frames": 343980,
+      "source_start_frame": 1891890,
+      "synthesis_seconds": 0.22068570900592022,
+      "write_and_metrics_seconds": 0.06146754100336693
+    },
+    {
+      "analysis_seconds": 0.012854041997343302,
+      "index": 12,
+      "prediction_and_copy_seconds": 0.7911715419904795,
+      "read_seconds": 0.002073332987492904,
+      "source_frames": 343980,
+      "source_start_frame": 2063880,
+      "synthesis_seconds": 0.2178594580036588,
+      "write_and_metrics_seconds": 0.07393891701940447
+    },
+    {
+      "analysis_seconds": 0.012626125011593103,
+      "index": 13,
+      "prediction_and_copy_seconds": 0.6713216660136823,
+      "read_seconds": 0.003030374995432794,
+      "source_frames": 343980,
+      "source_start_frame": 2235870,
+      "synthesis_seconds": 0.21263087500119582,
+      "write_and_metrics_seconds": 0.047402291995240375
+    },
+    {
+      "analysis_seconds": 0.013039250014116988,
+      "index": 14,
+      "prediction_and_copy_seconds": 0.656165999971563,
+      "read_seconds": 0.002084125007968396,
+      "source_frames": 343980,
+      "source_start_frame": 2407860,
+      "synthesis_seconds": 0.21683012502035126,
+      "write_and_metrics_seconds": 0.04858591698575765
+    },
+    {
+      "analysis_seconds": 0.013033249997533858,
+      "index": 15,
+      "prediction_and_copy_seconds": 0.6348198330088053,
+      "read_seconds": 0.0030005839944351465,
+      "source_frames": 343980,
+      "source_start_frame": 2579850,
+      "synthesis_seconds": 0.21224058300140314,
+      "write_and_metrics_seconds": 0.04596491699339822
+    },
+    {
+      "analysis_seconds": 0.012952832999872044,
+      "index": 16,
+      "prediction_and_copy_seconds": 0.6616578329994809,
+      "read_seconds": 0.0011432089959271252,
+      "source_frames": 343980,
+      "source_start_frame": 2751840,
+      "synthesis_seconds": 0.2115022089856211,
+      "write_and_metrics_seconds": 0.05637358300737105
+    },
+    {
+      "analysis_seconds": 0.012649458018131554,
+      "index": 17,
+      "prediction_and_copy_seconds": 0.6606063749932218,
+      "read_seconds": 0.0023038749932311475,
+      "source_frames": 343980,
+      "source_start_frame": 2923830,
+      "synthesis_seconds": 0.21311749998130836,
+      "write_and_metrics_seconds": 0.04855716699967161
+    },
+    {
+      "analysis_seconds": 0.012691000010818243,
+      "index": 18,
+      "prediction_and_copy_seconds": 0.6690384579997044,
+      "read_seconds": 0.001400832989020273,
+      "source_frames": 343980,
+      "source_start_frame": 3095820,
+      "synthesis_seconds": 0.2126120839966461,
+      "write_and_metrics_seconds": 0.047469790995819494
+    },
+    {
+      "analysis_seconds": 0.012807249993784353,
+      "index": 19,
+      "prediction_and_copy_seconds": 0.6678891660121735,
+      "read_seconds": 0.0028513339930213988,
+      "source_frames": 343980,
+      "source_start_frame": 3267810,
+      "synthesis_seconds": 0.2138629589753691,
+      "write_and_metrics_seconds": 0.0733902080100961
+    },
+    {
+      "analysis_seconds": 0.013067666004644707,
+      "index": 20,
+      "prediction_and_copy_seconds": 0.6708944590063766,
+      "read_seconds": 0.0009125419892370701,
+      "source_frames": 343980,
+      "source_start_frame": 3439800,
+      "synthesis_seconds": 0.21246066599269398,
+      "write_and_metrics_seconds": 0.048079000000143424
+    },
+    {
+      "analysis_seconds": 0.01256829101475887,
+      "index": 21,
+      "prediction_and_copy_seconds": 0.6781687919865362,
+      "read_seconds": 0.002227624994702637,
+      "source_frames": 343980,
+      "source_start_frame": 3611790,
+      "synthesis_seconds": 0.21239037500345148,
+      "write_and_metrics_seconds": 0.052168916998198256
+    },
+    {
+      "analysis_seconds": 0.012707125017186627,
+      "index": 22,
+      "prediction_and_copy_seconds": 0.6100616669864394,
+      "read_seconds": 0.001155290985479951,
+      "source_frames": 343980,
+      "source_start_frame": 3783780,
+      "synthesis_seconds": 0.21209437501966022,
+      "write_and_metrics_seconds": 0.049641958001302555
+    },
+    {
+      "analysis_seconds": 0.01302216702606529,
+      "index": 23,
+      "prediction_and_copy_seconds": 0.6805334579839837,
+      "read_seconds": 0.0014215830015018582,
+      "source_frames": 277830,
+      "source_start_frame": 3955770,
+      "synthesis_seconds": 0.21200754199526273,
+      "write_and_metrics_seconds": 0.040832416008925065
+    }
+  ],
+  "independent_ffprobe_validation": [
+    {
+      "file": "input.wav",
+      "sha256": "29ad92f3d72be125daf2ca0ca4f29c90f9f9446234f7f2ec683a07dc71d8d367",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 4233600
+    },
+    {
+      "file": "drums.wav",
+      "sha256": "a7b2574b49980aa44a32a460d67596756045061c65596b079cfd969464628ef0",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 4233600
+    },
+    {
+      "file": "bass.wav",
+      "sha256": "cb3878ab7a7d0220cf297d6733feac2eb5b83d2413567f541eca08c7452f21ca",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 4233600
+    },
+    {
+      "file": "music.wav",
+      "sha256": "0c1774a40120d38fe803d2ae650b156f529c684cf98ab844613cafaae3339c99",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 4233600
+    },
+    {
+      "file": "vocals.wav",
+      "sha256": "380fb14a6bbeea1046d31f31eee0ad999f98d5dcc8b3f37d730a5fbe354343c8",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 4233600
+    }
+  ],
+  "fixture": "Tracktion Engine DemoRunner edm_song.ogg; local test only; no source/output audio redistributed in git"
+}

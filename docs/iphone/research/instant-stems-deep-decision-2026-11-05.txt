@@ -25,8 +25,37 @@ two-source model therefore does not solve this request.
 This investigation inspected primary papers, source, weight-specific grants,
 exporters, graph contracts and available artifacts. It also downloaded and
 hashed published conversions and ran bounded, isolated inference on the local
-M3. No replacement separator was integrated into the app, and no iPhone,
-complete audio pipeline or musical listening benchmark was performed.
+M3. That initial investigation did not integrate a replacement separator or
+measure a complete audio pipeline. The implementation follow-up below now
+provides a working native file pipeline; physical-iPhone and music-quality
+qualification remain outstanding.
+
+WORKING PROTOTYPE FOLLOW-UP — NOVEMBER 5
+
+tools/scnet_native/ now contains a real native Swift/Accelerate/Core ML SCNet
+separator plus a SwiftUI four-stem audition app. It decodes/resamples local
+audio, applies the exact pinned spectral contract, reconstructs four aligned
+waveforms with bounded overlapping windows, writes float WAV files and plays
+them on a common clock with independent levels/mutes, seek and a peak limiter.
+This is a separate feasibility app, not integration into the production deck.
+
+A 96-second project-bundled music track completed in 23.638 seconds of audio
+processing plus 0.777 seconds model load on the M3 Mac. All four files contain
+exactly 4,233,600 stereo frames. A separate real singing fixture completed and
+predominantly routed to the vocal stem. Host transform/resampling checks pass;
+ffprobe independently confirms all output formats and frame counts. These are
+functional smoke tests, not a representative separation-quality benchmark.
+
+First internally finalized four-stem region: 1.577 seconds after processing
+began. The app exposes completed files only after the full job; it does not yet
+play progressively. Do not mistake that internal milestone for available user
+audio, or fast file throughput for a low-latency microphone system.
+
+The same native app and portable model compile for an unsigned iOS17+ device
+target. The paired phone was unavailable, so no physical-device speed claim
+follows. Model licensing/provenance, exact evidence and reproduction commands:
+  /Users/lillypad/Projects/StemDeck-iPhone/tools/scnet_native/README.txt
+  /Users/lillypad/Projects/StemDeck-iPhone/tools/scnet_native/evidence/
 
 WHAT WE ACTUALLY MEASURED
 

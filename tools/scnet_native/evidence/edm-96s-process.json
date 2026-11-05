@@ -1,0 +1,224 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "native-four-stem-edm-96s",
+  "utc": "2026-11-05T23:21:53.434522+00:00",
+  "artifact": {
+    "name": "scnet_coreml_macos.mlmodelc.zip",
+    "bytes": 34519243,
+    "sha256": "be643849c2a1402f7924d820ed305f01845b3f3aa03a17436591cec65c8fb94d"
+  },
+  "command": [
+    "stemlab",
+    "pinned-scnet_coreml.mlmodelc",
+    "Tracktion Engine DemoRunner edm_song.ogg",
+    "EDM-Test"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 16384.00M  used = 15709.62M  free = 674.38M  (encrypted)",
+  "free_bytes_before": 6091620352,
+  "limits": {
+    "wall_seconds": 120.0,
+    "sampled_child_rss_mib": 1536.0
+  },
+  "scope": "Real project-bundled 96-second music; native decode, STFT, Core ML, ISTFT, overlapping WAV output. Local macOS smoke test, no iPhone or separation-quality qualification. Sampled child RSS excludes GPU/Core ML services. Model and OS caches uncontrolled.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 24.491394249984296,
+  "sampled_peak_child_rss_bytes": 438484992,
+  "events": [
+    {
+      "compute": "cpuAndGPU",
+      "event": "start",
+      "mode": "native file-to-four-stem"
+    },
+    {
+      "completed_windows": 0,
+      "event": "progress",
+      "first_processed_region_seconds": null,
+      "fraction": 0,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 1,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.040625,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 2,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.08125,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 3,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.121875,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 4,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.1625,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 5,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.203125,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 6,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.24375,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 7,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.284375,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 8,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.325,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 9,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.365625,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 10,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.40625,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 11,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.446875,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 12,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.4875,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 13,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.528125,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 14,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.56875,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 15,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.609375,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 16,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.65,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 17,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.690625,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 18,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.73125,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 19,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.771875,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 20,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.8125,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 21,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.853125,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 22,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.89375,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 23,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 0.934375,
+      "total_windows": 24
+    },
+    {
+      "completed_windows": 24,
+      "event": "progress",
+      "first_processed_region_seconds": 1.5770911250147037,
+      "fraction": 1,
+      "total_windows": 24
+    },
+    {
+      "duration_seconds": 96,
+      "event": "complete",
+      "output_directory": "EDM-Test",
+      "processing_seconds": 23.63841254200088,
+      "report": "report.json"
+    }
+  ],
+  "swap_after": "total = 16384.00M  used = 16018.69M  free = 365.31M  (encrypted)",
+  "free_bytes_after": 5532733440,
+  "complete": true
+}

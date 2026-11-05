@@ -1,0 +1,109 @@
+{
+  "channels": 2,
+  "compute_units_requested": "cpuAndGPU",
+  "created_utc": "2026-11-05T23:23:34Z",
+  "decode_seconds": 0.0596979999972973,
+  "duration_seconds": 1.360249433106576,
+  "files_ready_seconds_excluding_model_load": 1.8007419999921694,
+  "finite_and_lengths_verified": true,
+  "first_processed_region_frames": 59987,
+  "first_processed_region_is_auditionable_before_completion": false,
+  "first_processed_region_seconds": 1.8001888330036309,
+  "frames_per_stem": 59987,
+  "input_rms": 0.190745433777818,
+  "limitations": [
+    "File-based prototype, not causal microphone separation.",
+    "No iPhone latency, thermal, battery, or music-quality qualification implied.",
+    "Four complete files become available together after processing."
+  ],
+  "load_and_processing_seconds": 2.0513581660052296,
+  "model": "scnet_coreml.mlmodelc",
+  "model_load_seconds": 0.25061616601306014,
+  "model_other_maps_to": "music",
+  "overlap_policy": "positive triangular weights, normalized overlap-add; 50 percent overlap",
+  "processing_seconds": 1.8007419999921694,
+  "processing_to_audio_ratio": 1.3238322003043104,
+  "reconstruction_residual_rms": 0.006512354129363995,
+  "sample_rate": 44100,
+  "schema": "StemDeck.native-four-stem.v1",
+  "stem_order": [
+    "drums",
+    "bass",
+    "music",
+    "vocals"
+  ],
+  "stem_peaks": [
+    0.0085129514336586,
+    0.02854515053331852,
+    0.03881366178393364,
+    1.2557284832000732
+  ],
+  "stem_rms": [
+    0.0007977317713044859,
+    0.005838588604668236,
+    0.0096818271031427,
+    0.19120196490409866
+  ],
+  "window_hop_samples": 171990,
+  "window_samples": 343980,
+  "windows": [
+    {
+      "analysis_seconds": 0.024866332998499274,
+      "index": 0,
+      "prediction_and_copy_seconds": 1.4266227500047535,
+      "read_seconds": 0.0013428340025711805,
+      "source_frames": 59987,
+      "source_start_frame": 0,
+      "synthesis_seconds": 0.24291891700704582,
+      "write_and_metrics_seconds": 0.010850249993382022
+    }
+  ],
+  "independent_ffprobe_validation": [
+    {
+      "file": "input.wav",
+      "sha256": "213b54977d840946cd96a8794a5ea195112bfd332f83d084c6f6f7260d8d0b68",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 59987
+    },
+    {
+      "file": "drums.wav",
+      "sha256": "a641316ffb448692d10ede0902d6a87e9eb960d7029b2af6d06819a7bf1e1be5",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 59987
+    },
+    {
+      "file": "bass.wav",
+      "sha256": "c23b7527eed323ad9e11a5fe6bb827e23d32ee7e0263b4328eb892bc209f1468",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 59987
+    },
+    {
+      "file": "music.wav",
+      "sha256": "7201848dc47a138b7940eec026494b96632a1ec72d40cc7dd29b19d387ba0995",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 59987
+    },
+    {
+      "file": "vocals.wav",
+      "sha256": "75d4e32c1b880add7c46db007ac05f1676090659f77221abd475a2c2b884903a",
+      "codec_name": "pcm_f32le",
+      "sample_rate": "44100",
+      "channels": 2,
+      "time_base": "1/44100",
+      "duration_ts": 59987
+    }
+  ],
+  "fixture": "JUCE examples/Assets/singing.ogg; local test only; no source/output audio redistributed in git"
+}

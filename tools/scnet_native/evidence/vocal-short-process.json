@@ -1,0 +1,63 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "native-four-stem-vocal-1s",
+  "utc": "2026-11-05T23:23:32.209228+00:00",
+  "artifact": {
+    "name": "scnet_coreml_macos.mlmodelc.zip",
+    "bytes": 34519243,
+    "sha256": "be643849c2a1402f7924d820ed305f01845b3f3aa03a17436591cec65c8fb94d"
+  },
+  "command": [
+    "stemlab",
+    "pinned-scnet_coreml.mlmodelc",
+    "JUCE examples/Assets/singing.ogg",
+    "Vocal-Test"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 17408.00M  used = 16207.69M  free = 1200.31M  (encrypted)",
+  "free_bytes_before": 4339023872,
+  "limits": {
+    "wall_seconds": 45.0,
+    "sampled_child_rss_mib": 1536.0
+  },
+  "scope": "Real JUCE singing recording, short-file native audio separation smoke test. No four-stem music-quality or iPhone qualification. Sampled child RSS excludes GPU/Core ML services. OS caches uncontrolled.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 2.3622374999977183,
+  "sampled_peak_child_rss_bytes": 265961472,
+  "events": [
+    {
+      "compute": "cpuAndGPU",
+      "event": "start",
+      "mode": "native file-to-four-stem"
+    },
+    {
+      "completed_windows": 0,
+      "event": "progress",
+      "first_processed_region_seconds": null,
+      "fraction": 0,
+      "total_windows": 1
+    },
+    {
+      "completed_windows": 1,
+      "event": "progress",
+      "first_processed_region_seconds": 1.8001888330036309,
+      "fraction": 1,
+      "total_windows": 1
+    },
+    {
+      "duration_seconds": 1.360249433106576,
+      "event": "complete",
+      "output_directory": "Vocal-Test",
+      "processing_seconds": 1.8007419999921694,
+      "report": "report.json"
+    }
+  ],
+  "swap_after": "total = 17408.00M  used = 16442.44M  free = 965.56M  (encrypted)",
+  "free_bytes_after": 4281335808,
+  "complete": true
+}

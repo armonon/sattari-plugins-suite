@@ -1,0 +1,4 @@
+build/
+Models/
+*.xcodeproj/
+__pycache__/
