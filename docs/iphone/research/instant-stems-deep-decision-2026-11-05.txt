@@ -208,6 +208,58 @@ https://help.algoriddim.com/topic/using-djay/neuralmix-compatibility
 See also native-inference-audit-2026-10-29.txt and
 djay-5.6.1-package-metadata-2026-10-29.txt in this directory.
 
+FOLLOW-UP: SERATO AND REKORDBOX (NOVEMBER 5, 2026)
+
+Serato is now a direct iPhone comparator. Its official release notes date the
+native iOS app launch to October 20, 2026. Its iOS support page confirms four
+sources (vocals, melody, bass, drums), with all four stem pads in Free Mode.
+It acknowledges a short delay when stems are triggered immediately after
+loading, offers Analyze Stems on song load, and uses a reduced-quality model
+on some older devices, including iPhone XR and iPhone SE2. These are vendor
+feature/behavior disclosures, not independently measured latency or quality.
+https://serato.com/dj/for-ios/release-notes
+https://support.serato.com/hc/en-us/articles/18086920234511-Using-Stems
+
+Serato desktop separately documents three preparation workflows: analysis
+when a stem function is triggered (default), analysis on track load, or a
+prepared Stems crate. The crate creates persistent .serato-stems files and
+trades storage for reduced processing demand during performance. Do not assume
+this desktop crate workflow exists identically on iOS. A historical model
+update required cached stems to be regenerated, reinforcing the need to
+include model/pipeline versions in our own cache keys.
+https://support.serato.com/hc/en-us/articles/5700969287183-Preparing-tracks-for-use-with-Stems
+https://support.serato.com/hc/en-us/articles/6374404478223-Updating-Stems-in-Serato-DJ-Pro-Lite
+
+Current rekordbox Mac/Windows documentation supports three or four stems;
+four-source mode exposes VOCAL, INST, BASS and DRUMS. Its manual explicitly
+offers Prioritize sound quality versus Prioritize speed and analysis memory/
+multithreading controls. Disabling multithreading reduces processing load at
+the cost of longer analysis. These are explicit resource tradeoffs. The FAQ
+also gives stronger CPU recommendations for quality mode and four decks.
+No Serato-style persistent full-stem preparation crate was verified in the
+official sources inspected; this is not proof of no internal caching. The
+verified desktop feature set must not be attributed automatically to its
+separate iOS application.
+https://rekordbox.com/en/support/faq/stems-7/
+https://cdn.rekordbox.com/files/20260409151936/rekordbox7.214_manual_EN.pdf
+
+Serato describes its own machine-learning algorithm, but neither investigation
+verified a public network architecture, checkpoint or free embeddable separator
+SDK from Serato or rekordbox. Do not claim either uses Spleeter, SCNet, Demucs,
+AudioShake or the Neural Engine without additional evidence. Free app features
+do not supply a license or model for embedding in StemDeck.
+https://serato.com/sample/downloads
+
+Effect on our decision: include Serato iOS alongside djay in the same-phone,
+same-local-track comparison. Their existence supports mobile feasibility;
+it does not qualify our chosen free model or prove zero delay on uncached
+loads. Adopt early preparation, versioned persistent caches and honest
+readiness in Bounce/StemDeck; investigate device-specific FOUR-stem model
+tiers against the listening-quality floor. Cached performance and immediate
+uncached four-stem readiness must remain separate acceptance measurements.
+No new runtime measurements, installations or app changes were made for this
+competitor follow-up.
+
 FREE MODEL SHORTLIST AND REJECTIONS
 
 SCNet official base: four stems; official source and released weights have an
