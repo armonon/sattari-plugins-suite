@@ -7,6 +7,6 @@ set(STEMDECK_PRODUCT_SOURCES
     MobileLibraryTransfer.cpp MobileExport.cpp MobilePerformance.cpp MobileArrangement.cpp MainPluginEditor_Arrangement.cpp WaveformDisplay.cpp
     MasterRecorder.cpp PerformanceRecorder.cpp PluginSandboxClient.cpp RetrospectiveRecorder.cpp
     PadBank.cpp SamplePad.cpp SessionModel.cpp SessionCapture.cpp
-    RealTimeStemSeparator.cpp NeuralBeatEngine.cpp NeuralStemEngine.cpp StemProvider.cpp
+    RealTimeStemSeparator.cpp NeuralBeatEngine.cpp NeuralStemEngine.cpp AppleStemEngine.cpp StemProvider.cpp
     TimePitchEngine.cpp TrackAnalysis.cpp TransportSync.cpp WarpEngine.cpp)
 list(TRANSFORM STEMDECK_PRODUCT_SOURCES PREPEND "${CMAKE_CURRENT_LIST_DIR}/src/")

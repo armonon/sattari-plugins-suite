@@ -459,7 +459,7 @@ public:
     bool isNeuralStemAvailable() const;   // neural model present → AI split uses the net, not DSP
     juce::String getDeckStemProviderStatus (int deckIndex) const;
     // Message-thread snapshot. A finished job is not the same as playable stems.
-    enum class StemReadinessState { empty, original, preparing, partial, ready, unavailable };
+    enum class StemReadinessState { empty, original, preparing, partial, buffering, ready, unavailable };
     struct StemReadiness
     {
         StemReadinessState state = StemReadinessState::empty;
@@ -467,9 +467,13 @@ public:
         bool sourcePlayable = false;
         bool controlsReady = false;
         bool canPrepare = false;
+        bool originalMixPlayback = false;
+        bool hasStemAudio = false;
+        double readyAheadSeconds = 0.0;
         juce::String detail;
     };
     StemReadiness getDeckStemReadiness (int deckIndex) const;
+    void setDeckOriginalMixPlayback (int deckIndex, bool enabled);
     // 0..1 preparation progress. Only all four published full stems report 1;
     // use the typed readiness snapshot to decide whether controls are playable.
     float getDeckStemSeparationProgress (int deckIndex) const;
@@ -884,7 +888,8 @@ private:
     StemProvider stemProvider;
     friend struct StemDeckAutoStemTestAccess;
     void loadPreparedStemSetAsync (int deckIndex, std::uint64_t sourceGeneration,
-                                   StemProvider::Result result);
+                                   StemProvider::Result result, float fullMixGainOnPublish = 0.0f,
+                                   unsigned int laneMask = 0x1e);
 
     double currentSampleRate = 44100.0;
     int preparedBlockSize = 0;
@@ -913,6 +918,7 @@ private:
     // resurrect or overwrite a newer deck/pad choice.
     std::array<std::array<std::atomic<std::uint64_t>, DeckPlayer::numStemLanes>,
                kMaxChannels> deckLoadGeneration {};
+    std::array<std::atomic<std::uint64_t>, kMaxChannels> publishedSourceGeneration {};
     std::array<std::atomic<std::uint64_t>, PadBank::numPads> padLoadGeneration {};
     // Arrangement schedule builds also run in the shared, destructor-drained pool.
     // Advancing this token cancels stale builds and makes Stop authoritative.

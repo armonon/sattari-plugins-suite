@@ -16,6 +16,8 @@ final class StemWindowSource {
     private let converted: AVAudioPCMBuffer
     private let stereo: AVAudioPCMBuffer
     private var writer: AVAudioFile?
+    private var rawWriter: FileHandle?
+    private let rawURL: URL
     private let cancelled: () -> Bool
     private var left: [Float] = []
     private var right: [Float] = []
@@ -37,8 +39,8 @@ final class StemWindowSource {
         }
         estimatedFrames = Int(estimate)
         let free = try FileManager.default.attributesOfFileSystem(forPath: decodedOutput.deletingLastPathComponent().path)[.systemFreeSize] as? NSNumber
-        // Source + four complete exports + four immutable progressive region caches.
-        guard let free, free.doubleValue > estimate * 2 * 4 * 9 + 512 * 1024 * 1024 else {
+        // Decoded WAV + temporary raw seek spool + four exports + four regions.
+        guard let free, free.doubleValue > estimate * 2 * 4 * 10 + 512 * 1024 * 1024 else {
             throw StemLabError.message("Not enough disk space for the track, stems and progressive playback cache.")
         }
         let convertedFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: StemAudioIO.rate,
@@ -52,11 +54,18 @@ final class StemWindowSource {
         self.converted = converted
         self.stereo = stereo
         self.cancelled = cancelled
+        rawURL = decodedOutput.deletingPathExtension().appendingPathExtension("seek-pcm")
+        guard FileManager.default.createFile(atPath: rawURL.path, contents: nil) else {
+            throw StemLabError.message("Could not create the source seek cache.")
+        }
+        rawWriter = try FileHandle(forWritingTo: rawURL)
         converter.sampleRateConverterQuality = AVAudioQuality.max.rawValue
         writer = try StemAudioIO.writer(decodedOutput)
         left.reserveCapacity(SCNetDSP.segmentSamples + 32_768)
         right.reserveCapacity(SCNetDSP.segmentSamples + 32_768)
     }
+
+    deinit { try? rawWriter?.close(); try? FileManager.default.removeItem(at: rawURL) }
 
     private func decodeBlock() throws {
         if cancelled() { throw CancellationError() }
@@ -99,6 +108,14 @@ final class StemWindowSource {
             left.append(contentsOf: UnsafeBufferPointer(start: stereo.floatChannelData![0], count: count))
             right.append(contentsOf: UnsafeBufferPointer(start: stereo.floatChannelData![1], count: count))
             try writer!.write(from: stereo)
+            // A raw, explicitly laid-out spool supports backward seek while the
+            // decoded WAV header is still being written. No open-WAV guessing.
+            var interleaved = [Float](repeating: 0, count: count * 2)
+            for frame in 0..<count {
+                interleaved[2 * frame] = stereo.floatChannelData![0][frame]
+                interleaved[2 * frame + 1] = stereo.floatChannelData![1][frame]
+            }
+            try interleaved.withUnsafeBytes { try rawWriter!.write(contentsOf: Data($0)) }
             decodedFrames += count
             emptyPasses = 0
         } else { emptyPasses += 1 }
@@ -107,20 +124,42 @@ final class StemWindowSource {
     }
 
     func window(start: Int, count: Int) throws -> Window {
-        guard start >= bufferStart, start <= decodedFrames else { throw StemLabError.message("Nonsequential audio window request.") }
-        let discard = start - bufferStart
+        guard start >= 0, count > 0, start < StemAudioIO.maximumFrames else { throw StemLabError.message("Invalid audio window request.") }
+        let backwards = start < bufferStart
+        let discard = min(max(0, start - bufferStart), left.count)
         if discard > 0 {
             left.removeFirst(discard)
             right.removeFirst(discard)
-            bufferStart = start
+            bufferStart += discard
         }
         // One extra frame distinguishes an exact-size final window from a track
         // with more audio, without waiting for full-song decoding.
-        while !ended && decodedFrames < start + count + 1 { try decodeBlock() }
+        while !ended && decodedFrames < start + count + 1 {
+            try decodeBlock()
+            // A forward cue can skip minutes; never retain that whole decoded gap.
+            let remove = min(max(0, start - bufferStart), left.count)
+            if remove > 0 {
+                left.removeFirst(remove); right.removeFirst(remove); bufferStart += remove
+            }
+        }
         let valid = min(count, decodedFrames - start)
         guard valid > 0 else { throw StemLabError.message("The file did not decode to audio.") }
         var l = [Float](repeating: 0, count: count), r = l
-        for index in 0..<valid { l[index] = left[index]; r[index] = right[index] }
+        if backwards {
+            let handle = try FileHandle(forReadingFrom: rawURL)
+            defer { try? handle.close() }
+            try handle.seek(toOffset: UInt64(start) * 8)
+            let data = try handle.read(upToCount: valid * 8) ?? Data()
+            guard data.count == valid * 8 else { throw StemLabError.message("Source seek cache is incomplete.") }
+            data.withUnsafeBytes { bytes in
+                for frame in 0..<valid {
+                    l[frame] = bytes.loadUnaligned(fromByteOffset: frame * 8, as: Float.self)
+                    r[frame] = bytes.loadUnaligned(fromByteOffset: frame * 8 + 4, as: Float.self)
+                }
+            }
+        } else {
+            for index in 0..<valid { l[index] = left[index]; r[index] = right[index] }
+        }
         return Window(left: l, right: r, validFrames: valid, isLast: ended && decodedFrames - start <= count,
                       totalFrames: ended ? decodedFrames : max(estimatedFrames, decodedFrames))
     }

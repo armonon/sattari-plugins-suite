@@ -1,6 +1,7 @@
 #include "MainPluginProcessor.h"
 #include "MobileAudioSession.h"
 #include "MobileAudioBusAdapter.h"
+#include "NativeStemProbe.h"
 
 class StemDeckMobileApplication final : public juce::JUCEApplication
 {
@@ -8,8 +9,9 @@ public:
     const juce::String getApplicationName() override { return "StemDeck"; }
     const juce::String getApplicationVersion() override { return "0.6.0"; }
     bool moreThanOneInstanceAllowed() override { return false; }
-    void initialise (const juce::String&) override
+    void initialise (const juce::String& commandLine) override
     {
+        const auto launchedMs = juce::Time::getMillisecondCounterHiRes();
         processor = std::make_unique<MainPluginProcessor>();
         deviceAdapter=std::make_unique<MobileAudioBusAdapter>(*processor);
         player.setProcessor (deviceAdapter.get());
@@ -17,15 +19,33 @@ public:
         deviceManager.initialise (0, 2, nullptr, true);
         MobileAudioSession::attach (&deviceManager);
         MobileAudioSession::preferInteractiveBuffer();
-        deviceManager.addAudioCallback (&player);
+       #if SATTARI_STEMDECK_NATIVE_QA
+        if (NativeStemProbe::requested (commandLine))
+        {
+            nativeProbe = std::make_unique<NativeStemProbe> (*processor, player, deviceManager, commandLine, launchedMs);
+            activeAudioCallback = nativeProbe.get();
+        }
+       #else
+        juce::ignoreUnused (commandLine, launchedMs);
+       #endif
+        deviceManager.addAudioCallback (activeAudioCallback);
         deviceManager.addMidiInputDeviceCallback({},&player);
         window = std::make_unique<Window> (*processor);
+       #if SATTARI_STEMDECK_NATIVE_QA
+        if (nativeProbe) nativeProbe->begin();
+       #endif
     }
     void shutdown() override
     {
+       #if SATTARI_STEMDECK_NATIVE_QA
+        if (nativeProbe) nativeProbe->stop();
+       #endif
         window.reset();
         deviceManager.removeMidiInputDeviceCallback({},&player);
-        deviceManager.removeAudioCallback (&player);
+        deviceManager.removeAudioCallback (activeAudioCallback);
+       #if SATTARI_STEMDECK_NATIVE_QA
+        nativeProbe.reset();
+       #endif
         player.setProcessor (nullptr);
         MobileAudioSession::attach (nullptr);
         if (processor && processor->isMasterRecording()) processor->stopMasterRecording();
@@ -64,6 +84,10 @@ private:
     };
     juce::AudioDeviceManager deviceManager;
     juce::AudioProcessorPlayer player;
+    juce::AudioIODeviceCallback* activeAudioCallback = &player;
+   #if SATTARI_STEMDECK_NATIVE_QA
+    std::unique_ptr<NativeStemProbe> nativeProbe;
+   #endif
     std::unique_ptr<MainPluginProcessor> processor;
     std::unique_ptr<MobileAudioBusAdapter> deviceAdapter;
     std::unique_ptr<Window> window;

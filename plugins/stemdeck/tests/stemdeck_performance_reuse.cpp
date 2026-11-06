@@ -10,7 +10,9 @@ juce::File fixture(const juce::File& root,float amplitude=.2f){root.createDirect
 juce::AudioBuffer<float> read(const juce::File& f){juce::AudioFormatManager fm;fm.registerBasicFormats();std::unique_ptr<juce::AudioFormatReader>r(fm.createReaderFor(f));juce::AudioBuffer<float>b;if(r&&r->lengthInSamples<1000000){b.setSize(2,(int)r->lengthInSamples);r->read(&b,0,b.getNumSamples(),0,true,true);}return b;}
 juce::File sceneFile(juce::ValueTree n){if(n.hasType("CLIP"))return juce::File(n.getProperty("file").toString());for(int i=0;i<n.getNumChildren();++i){auto f=sceneFile(n.getChild(i));if(f.existsAsFile())return f;}return {};}
 }
+#include "original_mode_replay_contract.h"
 int main(){juce::ScopedJuceInitialiser_GUI gui;const auto root=juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("stemdeck-reuse-"+juce::Uuid().toString());root.createDirectory();setenv("STEMDECK_MOBILE_DATA_DIR",root.getFullPathName().toRawUTF8(),1);
+checkOriginalModeReplay(root);
 {
     MainPluginProcessor processor;processor.setPlayConfigDetails(2,2,48000,128);processor.prepareToPlay(48000,128);MobileLibraryStore library(root.getChildFile("library"));MobileArrangementView edit(processor,library);edit.setSize(390,620);
     auto source=fixture(root);juce::MemoryBlock original;source.loadFileAsData(original);edit.openFile(source);edit.selectClip(0,0);check(edit.setSelectedRegion(0,0,0,4,.5,.2,-6),"editable phrase has real trim/gain/fades");

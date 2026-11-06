@@ -113,6 +113,9 @@ enum class ParamId : std::uint16_t
     musicalSceneQueue, musicalSceneCancel, channelCue, channelSend, sendReturn,
     samplerRoot,
     performanceTransport,
+    // Explicit Original/Stems audition is captured as channel-scoped intent.
+    // Append only: previously serialized parameter IDs retain their meaning.
+    originalMixPlayback,
 
     count
 };

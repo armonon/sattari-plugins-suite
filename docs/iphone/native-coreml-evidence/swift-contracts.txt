@@ -1,0 +1,13 @@
+PASS independent DFT, Float32 and Float16 reconstruction, normalization and silence
+{"float32RoundTripRMSError":1.1925826594801644e-08,"float16RoundTripMaximumError":5.472824e-05,"directDFTMaximumError":1.1920929e-07,"float16RoundTripRMSError":1.1204956361279623e-05,"silenceMaximumError":0,"referenceNormalizationMaximumError":6.276369e-05,"samplesPerChannel":343980,"float32RoundTripMaximumError":7.4505806e-08}
+PASS 48000Hz 1-channel decode: 44100 stereo frames, max error 5.9604645e-08
+PASS streaming decode parity and short-file EOF
+PASS cooperative decode cancellation
+PASS 44100Hz 2-channel decode: 44100 stereo frames, max error 0.0
+PASS streaming decode parity and short-file EOF
+PASS cooperative decode cancellation
+PASS prefix-only decode and overlapping-window sample alignment
+PASS 44100Hz forward/backward seek parity, bounded decode prefix and seek-spool cleanup
+PASS 48000Hz forward/backward seek parity, bounded decode prefix and seek-spool cleanup
+PASS one-sample, exact-model-window, one-extra-sample and out-of-range EOF cases
+PASS all native host checks (no inference or music-quality claim)

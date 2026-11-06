@@ -196,11 +196,32 @@ public:
         }
 
         // ── Deck playback (writes the summed stem mix into the cleared scratch) ──
+        bool hasPreparedStems = false, correctionPreview = false, wantsStemFx = false;
+        for (int lane = DeckPlayer::drumsStem; lane <= DeckPlayer::vocalsStem; ++lane)
+        {
+            if (const auto audio = deck.getStemAudio (lane))
+            {
+                hasPreparedStems = true;
+                correctionPreview = correctionPreview || (audio->progressive && ! audio->progressive->directStemPlayback);
+            }
+            wantsStemFx = wantsStemFx || std::abs (params.stemFilt[(size_t) lane] - 0.5f) > 0.005f
+                || params.stemSend[(size_t) lane] > 0.0005f;
+        }
+        wantsStemFx = wantsStemFx || stemPluginProcessingRequired.load (std::memory_order_acquire);
+        const bool processPreparedStems = hasPreparedStems && ! correctionPreview
+            && ! deck.isOriginalMixPlayback() && wantsStemFx;
+        DeckPlayer::StemCaptureBuffers isolated { &drums, &bass, &music, &vocals };
+        if (processPreparedStems)
+            for (auto* stem : isolated)
+            {
+                if (stem->getNumSamples() < n) return; // host exceeded prepare contract
+                stem->clear (0, n);
+            }
         preFaderScratch.clear (0, n);
         deck.process (scratch, 0, n, params.play, params.volume, params.fader,
                       params.low, params.mid, params.high, params.filter, 1.0f,
                       warpPlan.timePitch, stemGains, stemPitchArr, warpPlan.beatSync,
-                      &preFaderScratch);
+                      &preFaderScratch, processPreparedStems ? &isolated : nullptr);
 
         // The clean source recorder must run even while stopped/faded out so every
         // take lane remains sample-aligned with the master and printed safety render.
@@ -208,7 +229,20 @@ public:
             onPreFaderCapture (preFaderScratch, n);
 
         // ── Real-time stem separation (only when no offline stem files are loaded) ──
-        renderRealtimeSeparation (scratch, n);
+        if (processPreparedStems)
+        {
+            renderPreparedStemEffects (scratch, isolated, stemGains, n);
+            deck.finishStemMix (scratch, n, params.volume, params.fader,
+                                params.low, params.mid, params.high, params.filter, 1.0f);
+        }
+        else
+        {
+            // The processor's channel compensation still accounts for installed
+            // stem-chain latency while Original bypasses their processing.
+            if (deck.isOriginalMixPlayback())
+                delayStemBuffer (scratch, 4, getMaxStemChainLatency(), scratch.getNumChannels(), n);
+            renderRealtimeSeparation (scratch, n);
+        }
 
         // ── Built-in FX (reverb + echo) ──
         deckFX.process (scratch, params.revMix, params.echoMix);
@@ -245,7 +279,7 @@ private:
         for (int lane = DeckPlayer::drumsStem; lane <= DeckPlayer::vocalsStem; ++lane)
             hasOfflineStems = hasOfflineStems || deck.getStemAudio (lane) != nullptr;
 
-        if (hasOfflineStems || deckBuffer.getNumChannels() < 2)
+        if (deck.isOriginalMixPlayback() || hasOfflineStems || deckBuffer.getNumChannels() < 2)
             return;
 
         using stemdeck::stemgain::percentToLinear;
@@ -324,6 +358,31 @@ private:
         }
     }
 
+    void renderPreparedStemEffects (juce::AudioBuffer<float>& fullMix,
+                                     const DeckPlayer::StemCaptureBuffers& stems,
+                                     const std::array<float, DeckPlayer::numStemLanes>& gains,
+                                     int n) noexcept
+    {
+        const int ch = juce::jmin (fullMix.getNumChannels(), preparedChannels);
+        const bool hosted = stemPluginProcessingRequired.load (std::memory_order_acquire);
+        for (int stem = 0; stem < 4; ++stem)
+        {
+            const int lane = stem + DeckPlayer::drumsStem;
+            juce::AudioBuffer<float> view (stems[(size_t) stem]->getArrayOfWritePointers(), ch, n);
+            stemFx[(size_t) stem].process (view, params.stemFilt[(size_t) lane], params.stemSend[(size_t) lane]);
+            if (hosted && onStemFx) onStemFx (stem, view);
+        }
+        juce::AudioBuffer<float>* pointers[] { stems[0], stems[1], stems[2], stems[3] };
+        applyStemCompensation (pointers, ch, n);
+        // A performer may deliberately blend the original with the stems. Keep
+        // that original lane aligned with the slowest hosted stem chain too.
+        delayStemBuffer (fullMix, 4, getMaxStemChainLatency(), ch, n);
+        for (int stem = 0; stem < 4; ++stem)
+            for (int channel = 0; channel < ch; ++channel)
+                fullMix.addFrom (channel, 0, *stems[(size_t) stem], channel, 0, n,
+                                 gains[(size_t) stem + DeckPlayer::drumsStem]);
+    }
+
     DeckPlayer               deck;
     DeckFX                   deckFX;
     RealTimeStemSeparator    rtss;
@@ -365,8 +424,13 @@ private:
         if (maxLat <= 0) return;   // nothing hosted on any stem: no work, no delay
 
         for (int s = 0; s < 4; ++s)
+            delayStemBuffer (*stems[s], s, maxLat - want[s], ch, n);
+    }
+
+    void delayStemBuffer (juce::AudioBuffer<float>& buffer, int s, int requestedDelay, int ch, int n) noexcept
+    {
         {
-            const int delay = juce::jlimit (0, stemDelayCapacity - 1, maxLat - want[s]);
+            const int delay = juce::jlimit (0, stemDelayCapacity - 1, requestedDelay);
             auto& line = stemDelayLine[(size_t) s];
 
             // A changed delay would otherwise read stale samples and click; clearing is
@@ -375,9 +439,9 @@ private:
             if (stemDelayApplied[(size_t) s] != delay)
             { line.clear(); stemDelayWrite[(size_t) s] = 0; stemDelayApplied[(size_t) s] = delay; }
 
-            if (delay == 0) continue;
+            if (delay == 0) return;
 
-            auto* buf = stems[s];
+            auto* buf = &buffer;
             int w = stemDelayWrite[(size_t) s];
             for (int c = 0; c < ch && c < line.getNumChannels(); ++c)
             {
@@ -404,11 +468,11 @@ private:
     // The four stems are split from ONE source and summed straight back together, so
     // unequal chain latency does not merely delay the deck — it comb-filters it. Every
     // stem is therefore delayed to the deck's slowest stem before the sum.
-    std::array<juce::AudioBuffer<float>, 4> stemDelayLine;   // pre-allocated in prepare()
-    std::array<int, 4> stemDelayWrite { 0, 0, 0, 0 };
+    std::array<juce::AudioBuffer<float>, 5> stemDelayLine;   // four stems + optional original blend
+    std::array<int, 5> stemDelayWrite { 0, 0, 0, 0, 0 };
     std::array<std::atomic<int>, 4> stemChainLatency {};     // message thread -> audio
     std::atomic<bool> stemPluginProcessingRequired { false }; // message thread -> audio
-    std::array<int, 4> stemDelayApplied { -1, -1, -1, -1 };  // last-applied, to detect change
+    std::array<int, 5> stemDelayApplied { -1, -1, -1, -1, -1 };  // last-applied, to detect change
     int stemDelayCapacity = 0;
     WarpEngine               warp;
     juce::AudioBuffer<float> drums, bass, music, vocals;   // RTSS scratch

@@ -76,9 +76,25 @@ final class SCNetSeparator {
     func warmUp() throws -> Double {
         if modelWarmupSeconds > 0 { return modelWarmupSeconds }
         let started = Self.now()
-        _ = try predict([Float16](repeating: 0, count: SCNetDSP.spectrumElementCount))
+        // JUCE owns a long-lived C++ worker thread. Drain temporary Core ML /
+        // Foundation objects here rather than retaining warmup tensors until exit.
+        try autoreleasepool {
+            _ = try predict([Float16](repeating: 0, count: SCNetDSP.spectrumElementCount))
+        }
         modelWarmupSeconds = Self.now() - started
         return modelWarmupSeconds
+    }
+
+    /// Cooperative production job. Call step only from the shared serial worker.
+    func makeJob(inputURL: URL, outputDirectory: URL,
+                 isCancelled: @escaping @Sendable () -> Bool = { false }) throws -> SCNetSeparationJob {
+        try SCNetSeparationJob(separator: self, inputURL: inputURL,
+                              outputDirectory: outputDirectory, isCancelled: isCancelled)
+    }
+
+    func renderWindow(left: [Float], right: [Float]) throws -> [SCNetDSP.StereoAudio] {
+        let analysis = try dsp.analyze(left: left, right: right)
+        return try dsp.synthesize(normalizedSpectrum: predict(analysis.normalizedSpectrum), analysis: analysis, sourceCount: 4)
     }
 
     private func predict(_ normalized: [Float16]) throws -> [Float16] {

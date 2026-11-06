@@ -931,6 +931,11 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
         }
     switch (e.param.id)
     {
+        case ParamId::originalMixPlayback:
+            if (targetChannel != nullptr && targetChannel->type() == ChannelType::trackDeck
+                && juce::isPositiveAndBelow (slot, numDecks))
+                deckAt (slot).setOriginalMixPlayback (e.param.value > 0.5);
+            break;
         case ParamId::musicalSceneQueue:
             if(e.param.stableId!=0)
             {
@@ -3110,6 +3115,7 @@ void MainPluginProcessor::loadDeckFileAsync (int deckIndex, const juce::File& fi
 {
     if (! juce::isPositiveAndBelow (deckIndex, numDecks) || ! file.existsAsFile())
         return;
+    setDeckOriginalMixPlayback (deckIndex, false);
 
     // A new full-mix source starts a new stem set. Cancel in-flight stem-lane
     // loads and detach already-loaded stems now; otherwise an old vocal/drum lane
@@ -3141,6 +3147,8 @@ void MainPluginProcessor::clearDeck (int deckIndex)
 {
     if (! juce::isPositiveAndBelow (deckIndex, numDecks))
         return;
+    stemProvider.cancelConsumer ("deck-" + juce::String (deckIndex));
+    setDeckOriginalMixPlayback (deckIndex, false);
     for (auto& lane : deckLoadGeneration[(size_t) deckIndex])
         lane.fetch_add (1, std::memory_order_relaxed);
     for (int lane = 0; lane < DeckPlayer::numStemLanes; ++lane)
@@ -3168,13 +3176,12 @@ void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
             .load (std::memory_order_relaxed);
     std::array<std::uint64_t, DeckPlayer::numStemLanes> laneGenerations {};
     for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
-        laneGenerations[(size_t) lane] = deckLoadGeneration[(size_t) deckIndex][(size_t) lane].load();
-    // Publish complete, coverage-aware windows as they arrive. DeckPlayer applies
-    // only the requested stem corrections to the original in prepared regions.
+        laneGenerations[(size_t) lane] = deckLoadGeneration[(size_t) deckIndex][(size_t) lane].fetch_add (1) + 1;
+    // A shared immutable region contains all four lanes. Publish the set between
+    // callbacks so a deck never combines stems from different generations.
     auto pending = std::make_shared<std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes>>();
-    // Qualification gate: the current model has not met live latency/throughput
-    // targets. Keep automatic full-quality preparation as the shipping default.
-    const bool previewEnabled = juce::SystemStats::getEnvironmentVariable (
+    const bool previewEnabled = stemProvider.supportsProgressivePlayback()
+        || juce::SystemStats::getEnvironmentVariable (
         "SATTARI_STEMDECK_LIVE_STEMS", {}) == "1";
     stemProvider.requestStemsStreamingAsync (source,
         (juce::int64) deckAt (deckIndex).getPlayheadReferenceSamples(),
@@ -3191,7 +3198,8 @@ void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
                 const auto original = deckAt (deckIndex).getLoadedAudio();
                 if (! original) return;
                 for (int stem = 1; stem < DeckPlayer::numStemLanes; ++stem)
-                    if (! windows[(size_t) stem] || windows[(size_t) stem]->progressive != windows[1]->progressive
+                    if (! windows[(size_t) stem] || ! windows[(size_t) stem]->progressive
+                        || windows[(size_t) stem]->progressive != windows[1]->progressive
                         || deckLoadGeneration[(size_t) deckIndex][(size_t) stem].load() != laneGenerations[(size_t) stem])
                         return;
                 std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes> prepared;
@@ -3202,8 +3210,15 @@ void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
                     prepared[(size_t) stem] = std::move (item);
                 }
                 const juce::ScopedLock audioLock (getCallbackLock());
+                const auto previous = deckAt (deckIndex).getStemAudio (DeckPlayer::drumsStem);
+                const bool firstNativeRegion = windows[1]->progressive->directStemPlayback
+                    && (! previous || ! previous->progressive || ! previous->progressive->directStemPlayback);
                 for (int stem = 1; stem < DeckPlayer::numStemLanes; ++stem)
                     deckAt (deckIndex).setStemAudio (stem, prepared[(size_t) stem]);
+                if (firstNativeRegion)
+                    if (auto* gain = dynamic_cast<juce::AudioParameterFloat*> (
+                            apvts.getParameter (deckPrefix (deckIndex) + "StemFullGain")))
+                        gain->setValueNotifyingHost (gain->convertTo0to1 (0.0f));
             });
         }) : StemProvider::ProgressiveStemCallback {},
         [this, deckIndex, sourceGeneration, laneGenerations, alive = aliveFlag]
@@ -3228,27 +3243,48 @@ void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
         }, [this, deckIndex, sourceGeneration, alive = aliveFlag]() -> int64_t
         {
             if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration) return 0;
-            return (int64_t) deckAt (deckIndex).getPlayheadReferenceSamples();
-        });
+            return (int64_t) deckAt (deckIndex).getStemPreparationReferenceSamples();
+        }, "deck-" + juce::String (deckIndex));
 }
 
 void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t sourceGeneration,
-                                                    StemProvider::Result result)
+                                                    StemProvider::Result result, float fullMixGainOnPublish,
+                                                    unsigned int laneMask)
 {
     if (! result.allCoreStemsReady) return;
     // A manual stem import or replacement invalidates the pending automatic set.
     std::array<std::uint64_t, DeckPlayer::numStemLanes> generations {};
     for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
         generations[(size_t) lane] = deckLoadGeneration[(size_t) deckIndex][(size_t) lane].load();
+    auto decoded = std::make_shared<std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes>>();
     loadPool->addJob (std::function<juce::ThreadPoolJob::JobStatus()> (
-        [this, deckIndex, sourceGeneration, generations, preparedResult = std::move (result), alive = aliveFlag]
+        [this, deckIndex, sourceGeneration, generations, fullMixGainOnPublish, laneMask, decoded,
+         sourceDeadline = juce::Time::getMillisecondCounterHiRes() + 15000.0,
+         preparedResult = std::move (result), alive = aliveFlag]
         {
-            std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes> stems;
+            if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration)
+                return juce::ThreadPoolJob::jobHasFinished;
+            for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+                if (deckLoadGeneration[(size_t) deckIndex][(size_t) lane].load() != generations[(size_t) lane])
+                    return juce::ThreadPoolJob::jobHasFinished;
+            // Cache verification can beat the source decoder during set restore.
+            // Yield this job until its own source generation has been published;
+            // never validate duration against the previous song in the slot.
+            if (publishedSourceGeneration[(size_t) deckIndex].load (std::memory_order_acquire) != sourceGeneration)
+            {
+                if (juce::Time::getMillisecondCounterHiRes() >= sourceDeadline)
+                    return juce::ThreadPoolJob::jobHasFinished;
+                juce::Thread::sleep (5);
+                return juce::ThreadPoolJob::jobNeedsRunningAgain;
+            }
+            auto& stems = *decoded;
             const auto source = deckAt (deckIndex).getLoadedAudio();
             if (! source) return juce::ThreadPoolJob::jobHasFinished;
             const double duration = source->numSourceSamples() / source->sourceSampleRate;
             for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
             {
+                if ((laneMask & (1u << lane)) == 0) continue;
+                if (stems[(size_t) lane]) continue;
                 if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration)
                     return juce::ThreadPoolJob::jobHasFinished;
                 auto audio = decodeAudioFile (preparedResult.stems[(size_t) lane].file);
@@ -3274,7 +3310,7 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
                 for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
                 {
                     const auto& audio = stems[(size_t) lane];
-                    if (! audio->streamed) continue;
+                    if (! audio || ! audio->streamed) continue;
                     const double position = seconds * audio->sourceSampleRate;
                     const auto view = audio->streamed->acquireReadView (position);
                     const double end = juce::jmin ((double) audio->numSourceSamples(),
@@ -3284,10 +3320,10 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
                 }
                 if (buffered) break;
                 if (juce::Time::getMillisecondCounterHiRes() >= deadline)
-                    return juce::ThreadPoolJob::jobHasFinished; // keep original on slow/unavailable media
+                    return juce::ThreadPoolJob::jobNeedsRunningAgain; // retain decoded files; retry the current seek
                 juce::Thread::sleep (5); // load worker only, never the audio/message thread
             }
-            juce::MessageManager::callAsync ([this, deckIndex, sourceGeneration, generations, stems, alive]
+            juce::MessageManager::callAsync ([this, deckIndex, sourceGeneration, generations, stems, fullMixGainOnPublish, alive]
             {
                 if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration)
                     return;
@@ -3299,15 +3335,17 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
                 {
                     const juce::ScopedLock audioLock (getCallbackLock());
                     for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
-                        deckAt (deckIndex).setStemAudio (lane, stems[(size_t) lane]);
+                        if (stems[(size_t) lane]) deckAt (deckIndex).setStemAudio (lane, stems[(size_t) lane]);
                     // Preserve the performer's drum/vocal/etc. choices made while
                     // preparing. Only retire the original, not their stem settings.
-                    if (auto* gain = dynamic_cast<juce::AudioParameterFloat*> (
+                    if (fullMixGainOnPublish >= 0.0f)
+                      if (auto* gain = dynamic_cast<juce::AudioParameterFloat*> (
                             apvts.getParameter (deckPrefix (deckIndex) + "StemFullGain")))
-                        gain->setValueNotifyingHost (gain->convertTo0to1 (0.0f));
+                        gain->setValueNotifyingHost (gain->convertTo0to1 (fullMixGainOnPublish));
                 }
                 for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
                 {
+                    if (! stems[(size_t) lane]) continue;
                     setStatePathProperty (deckStemPathProperty (deckIndex, lane), stems[(size_t) lane]->path);
                     logPerformanceEvent (recordingSampleCounter.load(), "track_loaded", deckNameFor (deckIndex),
                         DeckPlayer::stemLaneId (lane), stems[(size_t) lane]->displayName,
@@ -3321,12 +3359,11 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
 void MainPluginProcessor::cancelDeckAiStems (int deckIndex)
 {
     if (! juce::isPositiveAndBelow (deckIndex, numDecks)) return;
-    // The provider currently cancels its shared serial queue, not just one deck.
-    // Invalidate already-posted completions and staged decodes as well.
-    for (auto& deck : deckLoadGeneration)
-        for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
-            deck[(size_t) lane].fetch_add (1);
-    stemProvider.cancelPending();
+    // Cancel this deck's ownership only: another deck may share the same source
+    // job. Invalidate already-posted publications and staged decodes as well.
+    for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+        deckLoadGeneration[(size_t) deckIndex][(size_t) lane].fetch_add (1);
+    stemProvider.cancelConsumer ("deck-" + juce::String (deckIndex));
     // Cancelling preparation must not cancel the performer's stem cuts.
     // Retain the bounded immutable windows until the track is replaced; uncovered
     // positions remain fail-closed when a component is attenuated.
@@ -3504,6 +3541,8 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
         || ! file.existsAsFile())
         return;
 
+    stemProvider.cancelConsumer ("deck-" + juce::String (deckIndex));
+
     const auto generation = deckLoadGeneration[(size_t) deckIndex][(size_t) stemLaneIndex]
                                 .fetch_add (1, std::memory_order_relaxed) + 1;
 
@@ -3519,7 +3558,10 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
             return;
         deckAt (deckIndex).setStemAudio (stemLaneIndex, audio);
         if (stemLaneIndex == DeckPlayer::fullMixStem)
+        {
             deckAt (deckIndex).seekStart();
+            publishedSourceGeneration[(size_t) deckIndex].store (generation, std::memory_order_release);
+        }
         setStatePathProperty (deckStemPathProperty (deckIndex, stemLaneIndex), path);
         logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), "track_loaded",
                              deckNameFor (deckIndex), DeckPlayer::stemLaneId (stemLaneIndex), audio->displayName,
@@ -3576,6 +3618,9 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
         // New imports already queued separation at audio publication. Restored
         // sessions reuse complete caches without resetting their saved stem mix.
         if (allowNeuralRefinement) return;
+        // Native restoration is validated and published as a set by
+        // restoreFileAssignmentsFromState, off the message thread.
+        if (stemProvider.supportsProgressivePlayback()) return;
         const auto result = stemProvider.inspectCache (juce::File (path));
         logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
                              "stem_cache", deckNameFor (deckIndex), "offline_cache",
@@ -5501,6 +5546,7 @@ juce::String MainPluginProcessor::getStemProviderStatus() const
 // This is what decides whether an AI split runs on the neural net vs the DSP/CLI path.
 bool MainPluginProcessor::isNeuralStemAvailable() const
 {
+    if (stemProvider.supportsProgressivePlayback()) return true;
     std::call_once (neuralStemAvailabilityOnce, [this]
     {
         neuralStemModelAvailable = NeuralStemEngine::isCompiledIn()
@@ -5527,13 +5573,11 @@ juce::String MainPluginProcessor::getDeckStemProviderStatus (int deckIndex) cons
         text += u8 (" \xe2\x80\xa2 processing");
     if (status.detail.isNotEmpty())
         text += u8 (" \xe2\x80\xa2 ") + status.detail;
-    if (auto audio = deckAt (deckIndex).getStemAudio (DeckPlayer::drumsStem); audio && audio->progressive)
-        text += audio->progressive->find (deckAt (deckIndex).getPlayheadReferenceSamples())
-            ? " / Live stem preview at playhead"
-            : " / Unprepared: original at unity; stem cuts silence deck until ready";
+    text += " / " + getDeckStemReadiness (deckIndex).detail;
     // Surface which engine an AI split will use — neural net (model present) vs the
     // always-available DSP/CLI fallback.
-    text += isNeuralStemAvailable() ? u8 (" \xe2\x80\xa2 Neural")
+    text += stemProvider.supportsProgressivePlayback() ? " / Native progressive"
+            : isNeuralStemAvailable() ? u8 (" \xe2\x80\xa2 Neural")
                                    : status.backendConfigured ? " / external separator" : " / original mix";
     return text;
 }
@@ -5546,6 +5590,7 @@ MainPluginProcessor::StemReadiness MainPluginProcessor::getDeckStemReadiness (in
 
     const auto original = deckAt (deckIndex).getLoadedAudio();
     readiness.sourcePlayable = original != nullptr && original->numSourceSamples() > 0;
+    readiness.originalMixPlayback = deckAt (deckIndex).isOriginalMixPlayback();
     const auto path = getDeckPath (deckIndex);
     if (path.isEmpty())
     {
@@ -5561,41 +5606,107 @@ MainPluginProcessor::StemReadiness MainPluginProcessor::getDeckStemReadiness (in
 
     int full = 0, previews = 0, availableHere = 0;
     const auto position = deckAt (deckIndex).getPlayheadReferenceSamples();
+    const auto referenceRate = original && original->sourceSampleRate > 0.0 ? original->sourceSampleRate : 44100.0;
+    double commonAhead = std::numeric_limits<double>::max();
     for (int lane = DeckPlayer::drumsStem; lane <= DeckPlayer::vocalsStem; ++lane)
         if (const auto audio = deckAt (deckIndex).getStemAudio (lane))
         {
             if (audio->progressive != nullptr)
             {
                 if (! audio->progressive->windows.empty()) ++previews;
-                if (audio->progressive->find (position) != nullptr) ++availableHere;
+                const auto lanePosition = position * audio->sourceSampleRate / referenceRate;
+                const auto* window = audio->progressive->find (lanePosition);
+                if (window && (! audio->progressive->directStemPlayback
+                    || audio->progressive->hasReadCoverage (lanePosition, audio->numSourceSamples())))
+                {
+                    ++availableHere;
+                    auto end = window->start + window->stems[0].getNumSamples();
+                    while (const auto* next = audio->progressive->find ((double) end))
+                        end = next->start + next->stems[0].getNumSamples();
+                    commonAhead = juce::jmin (commonAhead, (end - lanePosition) / audio->sourceSampleRate);
+                }
             }
             else if (audio->numSourceSamples() > 0)
             {
                 ++full;
-                ++availableHere;
+                const auto lanePosition = position * audio->sourceSampleRate / referenceRate;
+                if (audio->streamed)
+                {
+                    // The renderer may be loading an EOF wrap/read-ahead region
+                    // beyond its held audible cursor. Do not override that I/O
+                    // priority from this message-thread readiness snapshot.
+                    if (deckAt (deckIndex).isStemBuffering()) continue;
+                    const auto view = audio->streamed->acquireReadView (lanePosition);
+                    const auto first = juce::jmax<juce::int64> (0, (juce::int64) std::floor (lanePosition) - 7);
+                    const auto last = juce::jmin<juce::int64> (audio->numSourceSamples() - 1,
+                                                             (juce::int64) std::floor (lanePosition) + 8);
+                    if (view.audio && first >= view.start && last < view.start + view.audio->getNumSamples())
+                    {
+                        ++availableHere;
+                        commonAhead = juce::jmin (commonAhead,
+                            (view.start + view.audio->getNumSamples() - lanePosition) / audio->sourceSampleRate);
+                    }
+                }
+                else
+                {
+                    ++availableHere;
+                    commonAhead = juce::jmin (commonAhead, (audio->numSourceSamples() - lanePosition) / audio->sourceSampleRate);
+                }
             }
         }
 
     readiness.controlsReady = availableHere == 4;
+    readiness.hasStemAudio = full > 0 || previews > 0;
+    readiness.readyAheadSeconds = readiness.controlsReady ? juce::jmax (0.0, commonAhead) : 0.0;
     if (full == 4)
     {
-        readiness.state = StemReadinessState::ready;
+        readiness.state = readiness.controlsReady ? StemReadinessState::ready : StemReadinessState::buffering;
         readiness.progress = 1.0f;
-        readiness.detail = "All four stems ready";
+        readiness.detail = readiness.controlsReady ? "All four stems ready" : "Loading four stems at this position";
     }
     else if (full > 0 || previews > 0)
     {
         readiness.state = StemReadinessState::partial;
         readiness.detail = readiness.controlsReady
-            ? "Stem preview ready here; preparing the rest"
-            : "Preparing this position; original mix available";
+            ? "Four stems playable; preparing ahead"
+            : (status.jobQueued || status.jobRunning)
+                ? "Preparing four stems at this position"
+                : "Stems unavailable here. Choose Original or retry preparation";
     }
     else if (status.jobQueued || status.jobRunning)
         readiness.state = StemReadinessState::preparing;
     else
         readiness.state = readiness.canPrepare ? StemReadinessState::original
                                                : StemReadinessState::unavailable;
+    if (deckAt (deckIndex).isStemBuffering())
+    {
+        readiness.state = StemReadinessState::buffering;
+        readiness.detail = readiness.originalMixPlayback || ! readiness.hasStemAudio ? "Buffering original audio"
+            : full == 4 ? "Loading four stems at this position"
+            : (status.jobQueued || status.jobRunning)
+            ? "Buffering four stems; playback will resume here"
+            : "Stem playback paused here. Choose Original or retry preparation";
+    }
+    if (readiness.originalMixPlayback && ! deckAt (deckIndex).isStemBuffering())
+        readiness.detail = readiness.controlsReady ? "Original mix playing; four stems available"
+            : (status.jobQueued || status.jobRunning) ? "Original mix mode; stems preparing separately"
+                                                      : "Original mix mode; stems are not ready here";
     return readiness;
+}
+
+void MainPluginProcessor::setDeckOriginalMixPlayback (int deckIndex, bool enabled)
+{
+    if (! juce::isPositiveAndBelow (deckIndex, numDecks)) return;
+    const auto channel = channelIdForSlot (deckIndex);
+    if (channel < 0) return;
+    {
+        const juce::ScopedLock audioLock (getCallbackLock());
+        eventDispatcher->dispatchParam (channelScope (channel),
+            stemdeck::events::ParamId::originalMixPlayback, enabled ? 1.0 : 0.0);
+    }
+    logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
+                         "parameter_change", deckNameFor (deckIndex), "original_mix_playback",
+                         enabled ? "1" : "0");
 }
 
 float MainPluginProcessor::getDeckStemSeparationProgress (int deckIndex) const
@@ -5688,6 +5799,8 @@ void MainPluginProcessor::restoreFileAssignmentsFromState()
     for (int i = 0; i < numDecks; ++i)
     {
         const auto path = apvts.state.getProperty (deckPathProperty (i)).toString();
+        const bool savedOriginalMode = (bool) apvts.state.getProperty (deckPrefix (i) + "OriginalMixPlayback", false);
+        const bool native = stemProvider.supportsProgressivePlayback();
         std::array<juce::String, DeckPlayer::numStemLanes> stemPaths;
         for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
             stemPaths[(size_t) lane] =
@@ -5708,20 +5821,48 @@ void MainPluginProcessor::restoreFileAssignmentsFromState()
         if (path.isNotEmpty())
             loadDeckFileAsync (i, juce::File (path), false);
 
-        // Preserve a deliberate full/stem blend only when every separated source
-        // can actually be restored. A stale 0% full lane with missing/no stem files
-        // is an invalid silent state, so the load-time unity recovery must win.
-        if (hasRestorableCoreStems)
-            if (auto* fullGain = dynamic_cast<juce::AudioParameterFloat*> (
-                    apvts.getParameter (deckPrefix (i) + "StemFullGain")))
-                fullGain->setValueNotifyingHost (
-                    fullGain->convertTo0to1 (savedFullMixGain));
-
+        unsigned int nativeRestoreMask = 0;
         for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
         {
             const auto& stemPath = stemPaths[(size_t) lane];
+            const juce::File stemFile (stemPath);
+            const bool managedNative = stemPath.isNotEmpty()
+                && stemFile.isAChildOf (stemProvider.getCacheRoot())
+                && stemFile.getParentDirectory().getFileName().startsWith ("native-");
+            if (native && (stemPath.isEmpty() || managedNative))
+            {
+                nativeRestoreMask |= 1u << lane;
+                continue;
+            }
             if (stemPath.isNotEmpty())
-                loadDeckStemFileAsync (i, lane, juce::File (stemPath));
+                loadDeckStemFileAsync (i, lane, stemFile);
+        }
+        // Native files must pass content validation before retiring the original.
+        // Other saved stem assignments retain their existing blend immediately.
+        if (hasRestorableCoreStems && nativeRestoreMask == 0)
+            if (auto* fullGain = dynamic_cast<juce::AudioParameterFloat*> (
+                    apvts.getParameter (deckPrefix (i) + "StemFullGain")))
+                fullGain->setValueNotifyingHost (fullGain->convertTo0to1 (savedFullMixGain));
+        deckAt (i).setOriginalMixPlayback (savedOriginalMode);
+        if (nativeRestoreMask != 0 && juce::File (path).existsAsFile())
+        {
+            const auto generation = deckLoadGeneration[(size_t) i][0].load();
+            std::array<std::uint64_t, DeckPlayer::numStemLanes> laneGenerations {};
+            for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+                laneGenerations[(size_t) lane] = deckLoadGeneration[(size_t) i][(size_t) lane].load();
+            stemProvider.requestCachedStemsAsync (juce::File (path),
+                [this, i, generation, laneGenerations, nativeRestoreMask, hasRestorableCoreStems,
+                 savedFullMixGain, alive = aliveFlag]
+                (StemProvider::Result result)
+                {
+                    if (! alive->load() || deckLoadGeneration[(size_t) i][0].load() != generation) return;
+                    for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+                        if (deckLoadGeneration[(size_t) i][(size_t) lane].load() != laneGenerations[(size_t) lane]) return;
+                    if (result.allCoreStemsReady)
+                        loadPreparedStemSetAsync (i, generation, std::move (result),
+                            hasRestorableCoreStems ? savedFullMixGain : nativeRestoreMask == 0x1e ? 0.0f : -1.0f,
+                            nativeRestoreMask);
+                }, "deck-" + juce::String (i));
         }
     }
 
@@ -5744,6 +5885,8 @@ void MainPluginProcessor::restoreFileAssignmentsFromState()
 void MainPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
+    for (int deck = 0; deck < numDecks; ++deck)
+        state.setProperty (deckPrefix (deck) + "OriginalMixPlayback", deckAt (deck).isOriginalMixPlayback(), nullptr);
     state.setProperty ("midiMap", midiMapping.serialize(), nullptr);
     state.setProperty ("stateVersion", kStateVersion, nullptr);
     state.setProperty("sendReturnLevel",sendReturnLevel.load(),nullptr);
@@ -6173,6 +6316,8 @@ void MainPluginProcessor::initialisePerformanceCaptureState()
         state.syncMode = (int) std::round (getFloatParam (deck + "SyncMode"));
 
         const auto deckName = deckNameFor (i);
+        if (channelIdForSlot (i) >= 0)
+            setDeckOriginalMixPlayback (i, deckAt (i).isOriginalMixPlayback());
         const auto path = getDeckPath (i);
         if (path.isNotEmpty())
             logPerformanceEvent (sample, "track_loaded", deckName, "full_mix", juce::File (path).getFileName(), path, "Initial deck source");

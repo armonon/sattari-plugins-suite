@@ -62,8 +62,11 @@ bool ChunkedAudioFile::loadAround (juce::int64 position)
     // Hold the old window on the worker before publishing the replacement.
     // It is reclaimed here after a grace period, never by the audio thread.
     if (auto old = std::atomic_load (&cache))
+    {
         retiredCaches.push_back (
-            { std::move (old), juce::Time::currentTimeMillis() + 2000 });
+            { old, juce::Time::currentTimeMillis() + 2000 });
+        std::atomic_store (&previousCache, std::move (old));
+    }
     std::atomic_store (&cache, std::shared_ptr<const Cache> (std::move (next)));
     return true;
 }
@@ -114,6 +117,12 @@ ChunkedAudioFile::ReadView ChunkedAudioFile::acquireReadView (
     return { current, &current->audio, current->start };
 }
 
+ChunkedAudioFile::ReadView ChunkedAudioFile::acquirePreviousReadView() const noexcept
+{
+    const auto previous = std::atomic_load (&previousCache);
+    return previous ? ReadView { previous, &previous->audio, previous->start } : ReadView {};
+}
+
 float ChunkedAudioFile::readInterpolated (
     const ReadView& view, int channel, double sourcePosition) noexcept
 {
@@ -134,7 +143,11 @@ float ChunkedAudioFile::readInterpolated (
 std::size_t ChunkedAudioFile::residentBytes() const noexcept
 {
     const auto current = std::atomic_load (&cache);
-    return current == nullptr ? 0u
-        : (std::size_t) current->audio.getNumChannels()
-          * (std::size_t) current->audio.getNumSamples() * sizeof (float);
+    const auto previous = std::atomic_load (&previousCache);
+    const auto bytes = [] (const auto& window) -> std::size_t
+    {
+        return window == nullptr ? 0u : (std::size_t) window->audio.getNumChannels()
+            * (std::size_t) window->audio.getNumSamples() * sizeof (float);
+    };
+    return bytes (current) + (previous != current ? bytes (previous) : 0u);
 }

@@ -1,0 +1,26 @@
+PASS crop real music into exact 48/96 kHz fixtures
+PASS main provider discovers the bundled/overridden native model
+PASS both distinct tracks receive native four-stem regions
+PASS serial worker yields between tracks before either entire song finishes
+PASS 96 kHz cue is converted to the correct 44.1 kHz priority region
+PASS main provider reports all four playable while preparation continues
+PASS remaining shared consumer and other track complete after one deck cancels
+PASS cancelled consumer receives no stale completion
+PASS 48/96 kHz input produces exact-duration four stems; out-of-order regions equal final float WAVs bit for bit
+FIRST_FOUR_STEMS_MS 48k=1532.84 96k_priority=2677.93 (cold model/shared worker; not an iPhone claim)
+PASS copy encoded source without changing content
+PASS copied track cache lookup completes
+PASS same content at another path reuses validated cache without model region inference
+PASS create distinct real-music input for cancellation and retry
+PASS cancelled track reaches real model publication
+PASS same provider completes fresh retry after cancellation
+PASS cancellation cannot publish stale success or poison subsequent native jobs
+WARM_FIRST_FOUR_STEMS_MS retry=640.231 (single fresh staging job after cancellation; includes old-job cleanup)
+PASS rewrite source bytes while retaining path, size and mtime
+PASS source fingerprint rejects stale cache despite unchanged filesystem metadata
+PASS corrupt one cached stem payload while retaining its valid WAV header and metadata
+PASS four-file integrity validation rejects an altered cache without trusting WAV length
+PASS invalid cache regenerates through the real native provider
+PASS regenerated four-stem cache contains complete matching PCM
+PASS remove only this test's owned temporary files
+NATIVE_COREML_PROVIDER_PASS

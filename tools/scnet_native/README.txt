@@ -5,8 +5,12 @@ CURRENT BEHAVIOR
 
 This native app now prepares and plays four stems progressively. It no longer
 waits for complete-track separation before enabling playback. The scope is DJ
-tracks already available as files. It is a separate feasibility app in the
-canonical StemDeck-iPhone repository; production JUCE integration is outstanding.
+tracks already available as files. This folder contains the feasibility app and
+validation harnesses. The shared engine, pinned model and notices now belong to
+plugins/stemdeck/native. The main JUCE StemProvider is wired to that engine through
+AppleStemEngine and a Swift C ABI; its current setup and test gate are documented
+in plugins/stemdeck/native/README.md. Historical measurements below belong to this
+feasibility app, not automatically to the new main-app integration.
 
 1. Launch the app. It loads and warms one reusable Core ML model in the background.
 2. Drop or import a track. Preparation starts automatically. An early import
@@ -36,7 +40,7 @@ fresh separation. The first-ready performance tests below performed real model
 inference into new directories and did not reuse cached stems. Generated test
 audio was removed after verification to recover disk space; evidence is retained.
 
-MEASURED PROGRESSIVE PIPELINE — M3 MAC, 24 GiB RAM
+HISTORICAL MEASURED FEASIBILITY PIPELINE — M3 MAC, 24 GiB RAM
 
 Real 96-second music from the existing Tracktion DemoRunner edm_song.ogg:
   First four committed, immediately readable stem files: 1.280 seconds after
@@ -91,12 +95,12 @@ BUILD / REPRODUCE
 Apple Silicon macOS 14+, full Xcode; Python 3.9+ only for optional model download.
 No Python ML/audio runtime, remote inference, subscription or service is used.
 
-  python3 tools/scnet_native/fetch_model.py
+  python3 plugins/stemdeck/native/fetch_model.py
   zsh tools/scnet_native/run_checks.sh
   zsh tools/scnet_native/run_playback_checks.sh
   zsh tools/scnet_native/build_cli.sh
   tools/scnet_native/build/stemlab \
-    tools/scnet_native/Models/scnet_coreml.mlpackage \
+    plugins/stemdeck/native/Models/scnet_coreml.mlpackage \
     /absolute/path/to/song.wav /absolute/path/to/NEW-output-folder
 
 CLI emits four_stems_playable events while inference continues. --warm-model
@@ -110,8 +114,8 @@ real-region parity/deadline harness (performs one inference run):
 Compile and bundle the portable model for macOS:
 
   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-    xcrun coremlcompiler compile tools/scnet_native/Models/scnet_coreml.mlpackage \
-    tools/scnet_native/build
+    xcrun coremlcompiler compile plugins/stemdeck/native/Models/scnet_coreml.mlpackage \
+    tools/scnet_native/build --platform macOS --deployment-target 14.0
   bash tools/scnet_native/build_app.sh \
     --model tools/scnet_native/build/scnet_coreml.mlmodelc
 
@@ -120,14 +124,16 @@ iPhone project with xcodegen, choose an available phone and signing team in Xcod
 
   xcodegen generate --spec tools/scnet_native/App/project.yml
 
-The paired iPhone was unavailable during this work. A successful unsigned iOS
-build is compilation evidence only; no two-second phone performance guarantee
-follows from Mac measurements.
+The paired iPhone was unavailable during those historical measurements. It is
+available in the current integration session; installation and physical timing
+remain pending qualification. A successful unsigned iOS build is compilation
+evidence only; no two-second phone performance guarantee follows from Mac results.
 
 IMPLEMENTATION AND LIMITS
 
 StemWindowSource decodes/resamples only the needed prefix into a rolling buffer,
-while writing input.wav. It supports mono/stereo, resamples to stereo 44.1 kHz,
+while writing input.wav and a temporary raw seek spool. Backward reads use that
+spool even before the WAV closes. It supports mono/stereo, resamples to stereo 44.1 kHz,
 and validates finite samples and exact EOF. Model analysis uses 7.8-second windows
 with a 3.9-second hop. The first 3.9 seconds is final after the first window.
 All four normalized overlap-add prefixes are saved and closed before one atomic
@@ -135,7 +141,7 @@ region callback. App playback reads four complete PCM buffers off the UI thread
 and schedules all four against the same sample clock. Only three regions reside
 in the playback PCM cache; older/prepared regions remain file-backed.
 
-Complete input/stems plus progressive chunk copies require about 3.18 MB per
+Complete input/stems, progressive chunk copies and the seek spool require about 3.53 MB per
 second of source audio. Disk space is checked before work; maximum track length
 is 30 minutes. Existing output directories are never overwritten. Cancellation
 before publication removes the new directory; after publication it retains the
@@ -164,17 +170,25 @@ std+1e-5, reconstruction multiplies by std only. Respect padded Core ML output
 strides. Output drums/bass/other/vocals. Positive triangular normalized 50%
 overlap between model windows; no residual redistribution. CPU+GPU requested;
 no claim of ANE execution. Host DFT, transform, resampling and streaming-prefix
-checks are in run_checks.sh and do not require inference.
+checks are in run_checks.sh and do not require inference. The current host gate
+also passes exact forward/backward random-read parity against continuous decode
+at 44.1/48 kHz, bounded source-prefix availability, seek-spool cleanup, tiny input
+and exact-window EOF cases. These are generated-signal correctness checks.
 
-Original SCNet and Demixr conversion MIT notices are in Licenses/ and in app
+Original SCNet and Demixr conversion MIT notices are in
+plugins/stemdeck/native/Licenses/ and in app
 bundles. Original author's weights clarification:
 https://github.com/starrytong/SCNet/issues/35#issuecomment-4999873539
 Pinned host contract:
 https://github.com/demixr/scnet-executorch/blob/89f043bb939eb8726e9875d05e480b2a007fabc0/export_scnet_core.py
 No model weights, source music or generated music outputs are committed to git.
 Temporary downloaded audit-model copies were also removed after measurement to
-recover disk space. The portable model in Models/ and bundled app model remain.
+recover disk space. The portable model in plugins/stemdeck/native/Models/ and
+bundled app model remain. tools/scnet_native/fetch_model.py is a compatibility
+entrypoint for the production model fetcher; no duplicate engine source is kept.
 
 Still needed for production: physical-iPhone latency/thermal/battery testing,
-representative music listening/quality evaluation, multiple decks and priority
-recovery for seeks beyond the prepared range, then integration into StemProvider.
+representative music listening/quality evaluation and long-session qualification.
+The main provider now implements cooperative multiple-track scheduling, priority
+seeks and content-validated persistent caches. Its real-model integration gate
+must be run separately; the historical app numbers above do not certify it.

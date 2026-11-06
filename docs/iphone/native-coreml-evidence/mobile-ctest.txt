@@ -1,0 +1,31 @@
+Test project /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+      Start  1: StemDeckMobileLibraryContract
+ 1/13 Test  #1: StemDeckMobileLibraryContract .......   Passed    0.68 sec
+      Start  2: StemDeckMobileLibraryCarryover
+ 2/13 Test  #2: StemDeckMobileLibraryCarryover ......   Passed    0.30 sec
+      Start  3: StemDeckMobileArrangementContract
+ 3/13 Test  #3: StemDeckMobileArrangementContract ...   Passed    0.42 sec
+      Start  4: StemDeckMobileVoiceFx
+ 4/13 Test  #4: StemDeckMobileVoiceFx ...............   Passed    0.18 sec
+      Start  5: StemDeckMobileWorkflow
+ 5/13 Test  #5: StemDeckMobileWorkflow ..............   Passed    1.80 sec
+      Start  6: StemDeckRecordingHealth
+ 6/13 Test  #6: StemDeckRecordingHealth .............   Passed    1.82 sec
+      Start  7: StemDeckChannelIdentity
+ 7/13 Test  #7: StemDeckChannelIdentity .............   Passed    0.21 sec
+      Start  8: StemDeckLoadLatency
+ 8/13 Test  #8: StemDeckLoadLatency .................   Passed    6.45 sec
+      Start  9: StemDeckStemFx
+ 9/13 Test  #9: StemDeckStemFx ......................   Passed    0.26 sec
+      Start 10: StemDeckMobileLayout
+10/13 Test #10: StemDeckMobileLayout ................   Passed    4.15 sec
+      Start 11: StemDeckMidiExpressionContract
+11/13 Test #11: StemDeckMidiExpressionContract ......   Passed    0.06 sec
+      Start 12: StemDeckMusicalScenes
+12/13 Test #12: StemDeckMusicalScenes ...............   Passed    1.13 sec
+      Start 13: StemDeckPerformanceReuse
+13/13 Test #13: StemDeckPerformanceReuse ............   Passed    1.09 sec
+
+100% tests passed, 0 tests failed out of 13
+
+Total Test time (real) =  18.57 sec

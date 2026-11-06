@@ -1,0 +1,8 @@
+Final Mac main standalone + all 13 mobile contract targets: build passed.
+Final dedicated Core ML provider target: built and actual inference gate passed.
+Final unsigned iOS main standalone: BUILD SUCCEEDED, arm64, minimum iOS 17.0.
+Platform-compiled scnet_coreml.mlmodelc and both MIT notices are inside both bundles.
+Mac bundle codesign --verify --deep --strict: exit 0.
+Physical iPhone was not installed or tested; user selected Mac testing.
+Normal Mac launch (without QA arguments): imported the WAV into Bounce, opened
+track detail, loaded source A, and observed all four enabled stem controls.

@@ -1,0 +1,104 @@
+{
+  "schema": "StemDeck.native-device-probe.v1",
+  "timing_origin": "application_initialise",
+  "readiness_poll_interval_ms": 50,
+  "state": "passed",
+  "success": true,
+  "detail": "Native four-stem hardware playback, mute, gain, seek and cache handoff passed.",
+  "phase": 9,
+  "source": "edm-96s.wav",
+  "elapsed_ms": 76855.877124995,
+  "source_playable_ms": 5540.642208337784,
+  "first_four_stems_ms": 16674.180000007153,
+  "launch_to_first_four_ms": 16674.180000007153,
+  "import_delay_ms": 5000,
+  "source_import_started_ms": 5489.558166652918,
+  "import_to_first_four_ms": 11184.621833354235,
+  "first_four_from_cache": false,
+  "full_gain_at_first_ready_percent": 0.0,
+  "completed_cache_published_ms": 75308.34729167819,
+  "seek_target_seconds": 72.0,
+  "seek_resume_ms": 5747.020708322525,
+  "playhead_seconds": 74.83733333390856,
+  "baseline_advanced": true,
+  "cached_playback_advanced": true,
+  "buffering_polls": 106,
+  "buffering_ms_approx": 5435.378833323717,
+  "hardware_sample_rate": 48000.0,
+  "hardware_block_frames": 128,
+  "audio_callbacks": 28695,
+  "rendered_hardware_frames": 3672960,
+  "non_finite_output_samples": 0,
+  "device_errors": 0,
+  "physical_footprint_bytes": 1382927072,
+  "max_sampled_physical_footprint_bytes": 1528908464,
+  "max_callback_ms": 11.014166666666666,
+  "callback_deadline_overruns": 2,
+  "audio_cpu_usage": 0.049249884703942,
+  "device_xruns": 2,
+  "provider_status": "AI stems ready \u2014 vocals, drums, bass, music \u2022 4/4 stems \u2022 Native four-stem preparation complete; cached for reuse. / All four stems ready / Native progressive",
+  "phase_meters": [
+    {
+      "phase": 0,
+      "samples": 1569536,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 1,
+      "samples": 192768,
+      "peak": 0.160071775317192,
+      "rms": 0.02085338847709
+    },
+    {
+      "phase": 2,
+      "samples": 50176,
+      "peak": 0.000775303749833,
+      "rms": 1.7582479582e-05
+    },
+    {
+      "phase": 3,
+      "samples": 80128,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 4,
+      "samples": 48640,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 5,
+      "samples": 78848,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 6,
+      "samples": 649728,
+      "peak": 0.655882835388184,
+      "rms": 0.051503378669837
+    },
+    {
+      "phase": 7,
+      "samples": 4527616,
+      "peak": 0.310720145702362,
+      "rms": 0.001042125767024
+    },
+    {
+      "phase": 8,
+      "samples": 148480,
+      "peak": 0.663659453392029,
+      "rms": 0.12353606928069
+    },
+    {
+      "phase": 9,
+      "samples": 0,
+      "peak": 0.0,
+      "rms": 0.0
+    }
+  ],
+  "environment": "M3 Mac, 24 GiB RAM; actual main mobile UI, built-in audio at48k/128; physical iPhone not tested",
+  "note": "Earlier run before autorelease-pool fix, with tests in parallel; functional pass, not a clean performance measurement."
+}

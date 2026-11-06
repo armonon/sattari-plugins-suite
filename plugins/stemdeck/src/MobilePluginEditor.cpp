@@ -127,19 +127,39 @@ class DeckCard final : public juce::Component
 {
 public:
     DeckCard(MainPluginProcessor& p,int d,juce::AudioFormatManager& f,juce::AudioThumbnailCache& c)
-        : processor(p),deck(d),wave(f,c,"Source "+sourceLetter(d)),play("Launch"),cue("Start"),more({},m::Icon::more),load({},m::Icon::plus)
+        : processor(p),deck(d),wave(f,c,"Source "+sourceLetter(d)),play("Launch"),cue("Start"),more({},m::Icon::more),load({},m::Icon::plus),audioMode("Original")
     {
         addAndMakeVisible(wave);wave.setOnSeekRequest([this](double seconds){processor.seekDeckSeconds(deck,seconds);});wave.setOnBrowseRequest([this]{if(onLoad)onLoad(deck);});wave.setShowDropHint(false);wave.setViewportIgnoreDragFlag(true);wave.setTitle("Deck waveform. Drag to seek. Open tools for stems, cues and loops.");
-        for(auto* button:{&play,&cue,&more,&load})addAndMakeVisible(button);
+        for(auto* button:{&play,&cue,&more,&load,&audioMode})addAndMakeVisible(button);
         play.setTitle("Launch or pause source "+sourceLetter(d));cue.setTitle("Return source to the start");more.setTitle("Open source "+sourceLetter(d)+" tools");load.setTitle("Choose a track");
         play.filled=true;play.accent=deck==0?m::mint:m::lilac;play.onClick=[this]{playDeck(processor,deck);refresh();};
         cue.onClick=[this]{setParameter(processor,prefix(deck)+"Play",0);processor.rewindDeck(deck);};
         more.quiet=true;more.onClick=[this]{if(onMore)onMore(deck);};
         load.quiet=true;load.onClick=[this]{if(onLoad)onLoad(deck);};
+        audioMode.quiet=true;audioMode.setTitle("Choose original mix or four stems, prepare or cancel stems");
+        audioMode.onClick=[this]
+        {
+            const auto state=processor.getDeckStemReadiness(deck);
+            const bool hasStems=state.hasStemAudio;
+            juce::PopupMenu menu;menu.addSectionHeader(state.detail);
+            menu.addItem(1,"Original mix",state.sourcePlayable,state.originalMixPlayback||!hasStems);
+            menu.addItem(2,"Four stems",hasStems,!state.originalMixPlayback&&hasStems);
+            menu.addSeparator();menu.addItem(3,"Prepare / retry stems",state.sourcePlayable&&state.canPrepare);
+            menu.addItem(4,"Cancel preparation",state.sourcePlayable&&state.progress<1.f);
+            juce::Component::SafePointer<DeckCard> safe(this);
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&audioMode),[safe](int choice)
+            {
+                if(!safe)return;
+                if(choice==1||choice==2)safe->processor.setDeckOriginalMixPlayback(safe->deck,choice==1);
+                else if(choice==3)safe->processor.requestDeckAiStemsAsync(safe->deck);
+                else if(choice==4)safe->processor.cancelDeckAiStems(safe->deck);
+                safe->refresh();
+            });
+        };
         for(int i=0;i<4;++i)
         {
             auto& b=stems[(size_t)i];b.setCaption(stemNames[(size_t)i]);b.icon=stemIcons[(size_t)i];b.accent=stemColours[(size_t)i];b.stacked=true;
-            b.onClick=[this,i]{const int stem=stemOrder[(size_t)i];processor.setStemMutedDispatched(deck,stem,!processor.isStemMuted(deck,stem));refresh();};addAndMakeVisible(b);
+            b.onClick=[this,i]{const int stem=stemOrder[(size_t)i];processor.setDeckOriginalMixPlayback(deck,false);processor.setStemMutedDispatched(deck,stem,!processor.isStemMuted(deck,stem));refresh();};addAndMakeVisible(b);
         }
     }
     std::function<void(int)> onMore,onLoad;
@@ -162,7 +182,10 @@ public:
         const auto state=processor.getDeckStemReadiness(deck);
         if(status!=state.detail){status=state.detail;repaint();}
         play.setEnabled(state.sourcePlayable);cue.setEnabled(state.sourcePlayable);
-        for(int i=0;i<4;++i){auto& b=stems[(size_t)i];b.setEnabled(state.controlsReady||processor.isStemMuted(deck,stemOrder[(size_t)i]));b.setToggleState(state.controlsReady&&!processor.isStemMuted(deck,stemOrder[(size_t)i]),juce::dontSendNotification);}
+        audioMode.setEnabled(state.sourcePlayable);
+        const bool hasStems=state.hasStemAudio;
+        audioMode.setCaption(state.originalMixPlayback||!hasStems?"Original":"Stems");
+        for(int i=0;i<4;++i){auto& b=stems[(size_t)i];b.setEnabled(state.controlsReady||processor.isStemMuted(deck,stemOrder[(size_t)i]));b.setToggleState(!state.originalMixPlayback&&state.controlsReady&&!processor.isStemMuted(deck,stemOrder[(size_t)i]),juce::dontSendNotification);}
     }
     void paint(juce::Graphics& g) override
     {
@@ -173,10 +196,10 @@ public:
         m::label(g,sourceLetter(deck),{14,badgeY,30,30},16,accent,true,juce::Justification::centred);
         m::label(g,path.isNotEmpty()?juce::File(path).getFileNameWithoutExtension():"Add a track",{54,11,(float)getWidth()-145,24},16,m::text,true);
         if(!compact)m::label(g,path.isNotEmpty()?deckInfo(processor,deck):"Your next idea starts here",{54,35,(float)getWidth()-125,17},11,m::muted);
-        m::label(g,m::time(processor.getDeckPlayheadSeconds(deck))+"  /  "+m::time(processor.getDeckTotalSeconds(deck)),{16, (float)getHeight()-49,(float)getWidth()-172,18},11,m::muted);
+        m::label(g,m::time(processor.getDeckPlayheadSeconds(deck))+" / "+m::time(processor.getDeckTotalSeconds(deck)),{96, (float)getHeight()-49,(float)getWidth()-259,18},10,m::muted);
         const auto state=processor.getDeckStemReadiness(deck);
-        auto detail=state.state==MainPluginProcessor::StemReadinessState::preparing?"Preparing stems / "+juce::String((int)(state.progress*100))+"%":state.controlsReady?"4 stems ready":state.sourcePlayable?(state.state==MainPluginProcessor::StemReadinessState::partial?"Preparing this position":"Original audio / stems not ready"):"Ready when you are";
-        m::label(g,detail,{16,(float)getHeight()-28,(float)getWidth()-175,18},10,state.controlsReady?m::mint:m::muted);
+        auto detail=state.state==MainPluginProcessor::StemReadinessState::buffering?(state.originalMixPlayback||!state.hasStemAudio?"Buffering audio":"Buffering stems"):state.state==MainPluginProcessor::StemReadinessState::preparing?"Preparing "+juce::String((int)(state.progress*100))+"%":state.controlsReady?(state.progress>=1.f?"4 stems ready":juce::String((int)state.readyAheadSeconds)+"s prepared"):state.sourcePlayable?"Stems not ready":"Add a track";
+        m::label(g,detail,{96,(float)getHeight()-28,(float)getWidth()-259,18},10,state.controlsReady?m::mint:m::muted);
     }
     void resized() override
     {
@@ -186,12 +209,13 @@ public:
         const int y=getHeight()-(compact?105:111),gap=6,width=(w-28-3*gap)/4;
         for(int i=0;i<4;++i)stems[(size_t)i].setBounds(14+i*(width+gap),y,width,compact?44:48);
         cue.setBounds(w-156,getHeight()-51,62,44);play.setBounds(w-88,getHeight()-51,74,44);
+        audioMode.setBounds(14,getHeight()-51,76,44);
     }
 private:
     MainPluginProcessor& processor;int deck;
     WaveformDisplay wave;
     juce::uint32 lastMarkers=0;
-    m::TouchButton play,cue,more,load;
+    m::TouchButton play,cue,more,load,audioMode;
     std::array<m::TouchButton,4> stems;
     juce::String path,status;
 };

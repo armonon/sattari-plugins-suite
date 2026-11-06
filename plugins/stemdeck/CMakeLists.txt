@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
+option(STEMDECK_NATIVE_COREML "Use native progressive Core ML stems on Apple platforms" OFF)
+if(STEMDECK_NATIVE_COREML AND APPLE)
+    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET OR CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "14.0")
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS version" FORCE)
+    endif()
+endif()
 
 # ONNX is an explicit shipping choice.  In particular, merely having Homebrew's
 # onnxruntime installed must not silently make a supposedly portable StemDeck
@@ -78,6 +84,10 @@ endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariDeploymentTarget.cmake)
 project(SATTARI_STEMDECK_PLUGIN VERSION 0.5.0)
+if(STEMDECK_NATIVE_COREML)
+    enable_language(Swift)
+    set(CMAKE_Swift_LINKER_PREFERENCE_PROPAGATES 0)
+endif()
 include(CTest)
 
 # Shared core headers (HpcpChromagram + key profiles). TrackAnalysis.cpp uses them
@@ -152,12 +162,20 @@ sattari_add_plugin(
         src/RealTimeStemSeparator.cpp
         src/NeuralBeatEngine.cpp
         src/NeuralStemEngine.cpp
+        src/AppleStemEngine.cpp
         src/StemProvider.cpp
         src/TimePitchEngine.cpp
         src/TrackAnalysis.cpp
         src/TransportSync.cpp
         src/WarpEngine.cpp
         src/WaveformDisplay.cpp)
+
+if(STEMDECK_NATIVE_COREML)
+    include(${CMAKE_CURRENT_LIST_DIR}/native/NativeStems.cmake)
+    stemdeck_enable_native_stems(SattariStemDeck SattariStemDeck_Standalone SattariStemDeck_AU SattariStemDeck_VST3)
+else()
+    target_compile_definitions(SattariStemDeck PUBLIC SATTARI_STEMDECK_HAS_COREML=0)
+endif()
 
 if(NOT STEMDECK_PRODUCT_LTO)
     foreach(_sd_link_property LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
@@ -402,6 +420,7 @@ add_executable(StemDeckArchitectureContract
         src/RealTimeStemSeparator.cpp
         src/NeuralBeatEngine.cpp
         src/NeuralStemEngine.cpp
+        src/AppleStemEngine.cpp
         src/StemProvider.cpp
         src/TimePitchEngine.cpp
         src/TrackAnalysis.cpp

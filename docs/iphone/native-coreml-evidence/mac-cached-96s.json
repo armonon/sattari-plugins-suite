@@ -1,0 +1,104 @@
+{
+  "schema": "StemDeck.native-device-probe.v1",
+  "timing_origin": "application_initialise",
+  "readiness_poll_interval_ms": 50,
+  "state": "passed",
+  "success": true,
+  "detail": "Native four-stem hardware playback, mute, gain, seek and cache handoff passed.",
+  "phase": 9,
+  "source": "edm-96s-24bit.wav",
+  "elapsed_ms": 8534.004624992609,
+  "source_playable_ms": 287.65037497878075,
+  "first_four_stems_ms": 894.6377083361149,
+  "launch_to_first_four_ms": 894.6377083361149,
+  "import_delay_ms": 0,
+  "source_import_started_ms": 235.9397083222866,
+  "import_to_first_four_ms": 658.6980000138283,
+  "first_four_from_cache": true,
+  "full_gain_at_first_ready_percent": 0.0,
+  "completed_cache_published_ms": 894.6377083361149,
+  "seek_target_seconds": 72.0,
+  "seek_resume_ms": 362.17591667175293,
+  "playhead_seconds": 74.79733333390045,
+  "baseline_advanced": true,
+  "cached_playback_advanced": true,
+  "buffering_polls": 1,
+  "buffering_ms_approx": 49.90412500500679,
+  "hardware_sample_rate": 48000.0,
+  "hardware_block_frames": 128,
+  "audio_callbacks": 3135,
+  "rendered_hardware_frames": 401280,
+  "non_finite_output_samples": 0,
+  "device_errors": 0,
+  "physical_footprint_bytes": 465094696,
+  "max_sampled_physical_footprint_bytes": 617105424,
+  "max_callback_ms": 1.239125,
+  "callback_deadline_overruns": 0,
+  "audio_cpu_usage": 0.037367198091124,
+  "device_xruns": 0,
+  "provider_status": "AI stems ready \u2014 vocals, drums, bass, music \u2022 4/4 stems \u2022 Reused validated native four-stem cache. / All four stems ready / Native progressive",
+  "phase_meters": [
+    {
+      "phase": 0,
+      "samples": 69376,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 1,
+      "samples": 196608,
+      "peak": 0.160064026713371,
+      "rms": 0.020764491386408
+    },
+    {
+      "phase": 2,
+      "samples": 49664,
+      "peak": 0.000639422796667,
+      "rms": 1.2888212575e-05
+    },
+    {
+      "phase": 3,
+      "samples": 78592,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 4,
+      "samples": 49408,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 5,
+      "samples": 78848,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 6,
+      "samples": 127744,
+      "peak": 0.650920987129211,
+      "rms": 0.115584630897932
+    },
+    {
+      "phase": 7,
+      "samples": 5120,
+      "peak": 0.0,
+      "rms": 0.0
+    },
+    {
+      "phase": 8,
+      "samples": 147200,
+      "peak": 0.6602623462677,
+      "rms": 0.123979630910831
+    },
+    {
+      "phase": 9,
+      "samples": 0,
+      "peak": 0.0,
+      "rms": 0.0
+    }
+  ],
+  "environment": "M3 Mac,24 GiB RAM; actual main mobile UI;48k/128 built-in audio",
+  "note": "Final source; fresh application launch,0s explicit pre-import delay, existing validated stem cache. No other task builds/tests during the measurement."
+}

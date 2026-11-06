@@ -1,5 +1,5 @@
 StemDeck iPhone build and review
-2026-10-29
+Updated 2026-11-05; earlier build/test evidence is labelled historical below.
 
 WORKSPACE
 /Users/lillypad/Projects/StemDeck-iPhone
@@ -14,34 +14,113 @@ The 390x844 previews reserve 59pt at the top and 34pt at the bottom to test the
 notch and home-indicator area. The short layout is separately rendered at 320x568.
 The Mac standalone build runs the same mobile editor and engine.
 
-BUILD
+CURRENT BUILD — NATIVE PROGRESSIVE CORE ML
 Prerequisites: Xcode, CMake, JUCE submodule, vendored Rubber Band sources.
-Use the repository's original model at models/neural-model.onnx for separation.
-The model and binary SDK are local dependencies, not added to this Git commit.
+The main mobile target now defaults to the pinned SCNet Core ML engine in
+plugins/stemdeck/native. It prepares all four stems together and continues in
+cooperative regions while ready audio can play. This is local DJ-file separation;
+live microphone source separation is outside this engine's scope.
 
-Fetch the pinned official iOS/macOS runtime:
-  python3 scripts/fetch-stemdeck-ios-runtime.py
+Fetch the verified portable Core ML package:
+  python3 plugins/stemdeck/native/fetch_model.py
 
-Unsigned iPhone arm64 build, with the existing background separation model:
-  STEMDECK_IOS_ONNX=ON STEMDECK_IOS_BUNDLE_MODEL=ON bash scripts/build-stemdeck-ios.sh device
+Unsigned iPhone arm64 build with Core ML enabled (iOS 17 minimum):
+  bash scripts/build-stemdeck-ios.sh device
 
 Simulator build:
-  STEMDECK_IOS_ONNX=ON STEMDECK_IOS_BUNDLE_MODEL=ON bash scripts/build-stemdeck-ios.sh simulator
+  bash scripts/build-stemdeck-ios.sh simulator
 
-Omit the two model flags for a smaller playback/imported-stem build. The UI
-reports unavailable preparation; it does not label DSP filtering as AI stems.
+The build compiles the model for its destination platform and bundles it with
+the app and notices. macOS and iOS compiled models are not interchangeable.
+Set STEMDECK_IOS_COREML=OFF for a smaller playback/imported-stem-only build.
+The legacy STEMDECK_IOS_ONNX and STEMDECK_IOS_BUNDLE_MODEL options remain separate
+and default OFF; the large legacy ONNX model is not required by the new engine.
+If exercising that older path, scripts/fetch-stemdeck-ios-runtime.py still fetches
+its pinned runtime. Model files and binary SDKs remain local build dependencies.
+See plugins/stemdeck/native/README.md for the main Mac build and real-model gate.
 
 Output apps:
   build/native-ios-device/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app
   build/native-ios-simulator/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app
   build/mobile-preview/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app
 
-Physical installation requires an Apple development team and provisioning in
-the generated Xcode project. The unsigned build has not been installed on a
-physical iPhone. The simulator app installed and launched. Interactive audio-route inspection
-and physical-device microphone tests remain outside this run.
+Physical installation requires a development team and provisioning in the
+generated Xcode project. A paired iPhone and Apple Development identity are now
+available. The user selected Mac-only runtime testing for this iteration. The
+main-product physical-iPhone runtime and latency qualification remain pending;
+do not infer them from unsigned compilation or the older simulator inspection.
 
-TEST SCOPE — CONSOLIDATED MOBILE FEATURES
+CURRENT SHARED ENGINE CHECKS
+The shared Swift engine plus C ABI bridge passed warnings-as-errors typechecks
+for macOS arm64 and iOS 17 arm64. The native C++ bridge passed syntax checks with
+Core ML both enabled and disabled. The host no-inference gate passed DFT/FFT,
+normalization/reconstruction, mono and 44.1/48 kHz conversion, forward/backward
+random reads exactly matching continuous decode, bounded decoded prefixes,
+seek-spool cleanup, one-sample/exact-window/one-extra-sample EOF and cancellation.
+
+The opt-in StemDeckNativeCoreML target exercises the actual main provider
+with cropped real music: cooperative tracks, priority/backward seeks, four-lane
+PCM snapshots, cancellation/retry, 48/96 kHz source clocks, persistent content
+reuse and corrupt/stale-cache rejection. The real-model main-provider gate
+PASSED ALL ASSERTIONS on the development Mac on 2026-11-05 and printed
+NATIVE_COREML_PROVIDER_PASS. Delivered regions matched final exports bit for bit;
+source rewrites retaining size/mtime and altered cached PCM were rejected, and
+the real provider regenerated invalid caches successfully.
+
+Renderer contracts cover the shared sinc kernel, chunk and file boundaries,
+buffered disk-cache seeks, mute/solo intent, prepared-stem filters/sends and actual
+isolated effects routing. Completed sets publish all four lanes atomically.
+Session restoration validates existing native caches without starting fresh
+separation on a cache miss, preserving manually imported stem assignments.
+
+Final actual Mac standalone hardware-callback probes passed four-stem playback,
+all-stem mute and zero-gain silence, late seek/resume and completed-cache handoff.
+On the M3/24 GiB test Mac, a warmed import of the uncached 96-second fixture made
+all four stems playable in 0.874s; a fresh launch using its validated cache took
+0.659s after import. Both clean runs reported zero device xruns, zero callback
+deadline overruns and zero non-finite output samples. These are individual
+measurements, not a guarantee; the uncached run included 10s pre-import warmup.
+Evidence:
+  docs/iphone/qa-native-coreml-2026-11-05.txt
+Do not promote a functional pass into a guaranteed two-second import, zero-xrun
+or iPhone performance claim. Earlier Stem Lab measurements are historical
+feasibility results, documented separately in tools/scnet_native/README.txt.
+
+OPT-IN ACTUAL AUDIO QA — MAC AND FUTURE IPHONE RUNS
+The QA harness is OFF by default, and even a QA-enabled build needs explicit
+launch arguments. It uses the actual main processor and AudioProcessorPlayer
+hardware callback, not a synthetic render loop or restored session.
+
+Enable in an already configured Mac mobile-preview build:
+  cmake -S plugins/stemdeck/mobile -B build/mobile-preview -DSTEMDECK_MOBILE_NATIVE_QA=ON
+  cmake --build build/mobile-preview --target StemDeckNativeMobile_Standalone -j2
+
+Put real music (at least eight seconds) in the app's Documents directory and run:
+  build/mobile-preview/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app/Contents/MacOS/StemDeck --stem-qa stemdeck-native-qa.wav --stem-qa-delay-ms 10000
+
+On Mac the fixture normally lives at ~/Documents/stemdeck-native-qa.wav. Delay
+0 imports immediately; the timer accepts 0..10000 ms and never blocks the UI.
+Reports distinguish launch_to_first_four_ms from import_to_first_four_ms.
+A waiting interval does not prove that model warming completed. Check
+first_four_from_cache before interpreting inference timing. Repeating the same
+fixture exercises content-validated reuse and a late seek on completed files.
+
+For a future unsigned iPhone QA build:
+  STEMDECK_IOS_NATIVE_QA=ON bash scripts/build-stemdeck-ios.sh device
+After signing and copying the fixture into that app's Documents container, use
+the same --stem-qa and --stem-qa-delay-ms arguments in the Xcode Run scheme.
+No physical-iPhone run is claimed; current runtime testing is Mac-only.
+
+Unique reports appear in Documents/stemdeck-native-qa-<timestamp>-<id>.json.
+The log names the report with STEMDECK_NATIVE_QA_RESULT and reports PASS/FAIL.
+Readiness polls every 50 ms. Reports include output meters, buffering/resume,
+cache handoff, sample/block size, non-finite output, callback deadline overruns,
+device xruns and sampled Mach physical footprint. Functional PASS does not
+require zero xruns; review that field separately. Sampled footprint is not an
+instantaneous peak, and digital callback meters do not measure acoustic latency.
+Collect performance readings without simultaneous builds or other inference.
+
+HISTORICAL TEST SCOPE — CONSOLIDATED MOBILE FEATURES (2026-10-29)
 All 10 CTest suites pass: library, library carryovers/portable/Ableton, arrangement,
 voice FX, actual UI workflow, recording health, channel identity, original-audio
 load timing, stem effects, and fixed-control/capture layout.
@@ -62,8 +141,8 @@ individual arrangement checks. Fixture audio is synthetic. Tests disable neural
 models and external separation commands; they do not establish inference speed,
 separation quality, acoustic latency or physical-iPhone responsiveness.
 
-Device and simulator arm64 builds compile with the existing model bundled.
-The updated simulator app is installed and launched on the available iPhone 17 Pro
+Those device and simulator arm64 builds compiled with the legacy ONNX model bundled.
+That simulator app was installed and launched on the available iPhone 17 Pro
 simulator. Native Mix/tool navigation and the close control were inspected there.
 That inspection exposed desktop window chrome and zero safe insets from JUCE's
 temporary-window query. The final build removes that chrome and reads the actual
@@ -73,11 +152,14 @@ and the host layout contract still passes. These are unsigned development artifa
 no App Store release.
 
 REMAINING DEVICE QUALIFICATION
-The current large model is wired into the native iOS build for background
-preparation. Instant four-stem inference has not been achieved or benchmarked
-on iPhone. Model memory, thermal behavior, battery use, sound quality and
-time-to-first-stem require physical-device measurements and likely a smaller
-mobile model or production separation SDK.
+The main app now has a native progressive SCNet path with cooperative track jobs,
+priority seeks, synchronized four-stem readiness and content-validated cache reuse.
+Its two-second first-region target has not yet been established on a physical
+iPhone. Measure cold and warmed model readiness separately, actual first audible
+output, source-rate conversions, two/four-deck playback headroom, unprepared seeks,
+cancellation/reload, interrupted cache writes, memory pressure, thermals and battery.
+Use representative real music for listening/quality evaluation. Synthetic
+correctness checks do not certify perceptual quality or live performance.
 
 The app requests a device-supported buffer near 128 samples; actual acoustic
 roundtrip latency depends on input/output hardware and is not yet measured.
@@ -94,11 +176,21 @@ Vocal effects are preserved in the printed input lane, with a separate dry safet
 recording. Individual compressor automation is not editable in the timeline.
 The desktop plug-in host is intentionally not compiled into iOS. Per-deck
 headphone cue mixing is not implemented; existing library cue routing is real.
-The current native model remains a background-preparation path, not a qualified
-instant-stems implementation. Large libraries, long sessions and acoustic latency
-still require physical-device measurement.
+Native stems become available in complete four-lane regions while the remaining
+track prepares. Missing regions visibly buffer together; complete-track waiting
+is not required. This behavior still needs physical-device qualification before
+claiming instant iPhone performance. Large libraries, long sessions and acoustic
+latency also require device measurement.
 
-MARKETING PAGE
+Prepared-stem effects consume the actual isolated PCM; filters, sends and
+compiled desktop hosted effects do not run the legacy real-time DSP splitter
+over it. Key lock with isolated effects currently uses coherent granular
+playback, as independent per-stem pitch does. Ordinary stereo-sum playback can
+use Rubber Band. A multichannel stretcher and listening qualification for the
+isolated path remain future work; routing correctness does not certify equal
+quality at demanding tempo/pitch settings.
+
+HISTORICAL MARKETING PAGE DELIVERY (2026-10-29)
 The existing owner-private Site was refreshed with 15 actual native screens and
 an accessible tool explorer, preserving its audience and unrelated homepage.
 Deployment succeeded: https://sattari-audio-studio.armonon.chatgpt.site/stemdeck.html

@@ -23,7 +23,7 @@ This script builds and signs locally; it does not run separation or download a m
 
 iPhone: see App/project.yml. Generate with xcodegen, open the project in Xcode,
 select your signing team and run on a device. Put scnet_coreml.mlpackage in
-tools/scnet_native/Models before generating; Xcode compiles it for iOS. A model compiled
+plugins/stemdeck/native/Models before generating; Xcode compiles it for iOS. A model compiled
 for macOS cannot be reused on the phone.
 HELP
 }
@@ -49,7 +49,7 @@ fi
 mkdir -p "$APP_PATH/Contents/MacOS" "$APP_PATH/Contents/Resources"
 xcrun swiftc -O -swift-version 5 -parse-as-library \
     -target arm64-apple-macos14.0 \
-    "$TASK_DIR"/Sources/*.swift \
+    "$TASK_DIR"/../../plugins/stemdeck/native/Sources/*.swift \
     "$TASK_DIR/App/ProgressiveStemPlayback.swift" \
     "$TASK_DIR/App/StemDeckStemLab.swift" \
     -o "$APP_PATH/Contents/MacOS/StemDeckStemLab"
@@ -74,8 +74,8 @@ if [[ -n "$MODEL_PATH" ]]; then
     # ditto handles the model's folder contents without shell glob expansion.
     ditto "$MODEL_PATH" "$APP_PATH/Contents/Resources/scnet_coreml.mlmodelc"
 fi
-if [[ -d "$TASK_DIR/Licenses" ]]; then
-    ditto "$TASK_DIR/Licenses" "$APP_PATH/Contents/Resources/Licenses"
+if [[ -d "$TASK_DIR/../../plugins/stemdeck/native/Licenses" ]]; then
+    ditto "$TASK_DIR/../../plugins/stemdeck/native/Licenses" "$APP_PATH/Contents/Resources/Licenses"
 fi
 /usr/bin/codesign --force --deep --sign - "$APP_PATH"
 printf 'Built %s\n' "$APP_PATH"

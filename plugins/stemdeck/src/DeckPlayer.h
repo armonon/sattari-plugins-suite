@@ -22,6 +22,7 @@ class DeckPlayer
 {
 public:
     static constexpr int numStemLanes = 5;
+    using StemCaptureBuffers = std::array<juce::AudioBuffer<float>*, 4>;
 
     enum StemLane
     {
@@ -67,6 +68,15 @@ public:
     void seekStart();
     void seekToSamples (double referenceSamples);   // thread-safe — queued for next process()
     double getPlayheadReferenceSamples() const noexcept;
+    bool isStemBuffering() const noexcept { return stemBuffering.load (std::memory_order_relaxed); }
+    double getStemPreparationReferenceSamples() const noexcept
+    { return isStemBuffering() ? stemPreparationSamples.load (std::memory_order_relaxed) : getPlayheadReferenceSamples(); }
+    bool isOriginalMixPlayback() const noexcept { return originalMixPlayback.load (std::memory_order_relaxed); }
+    void setOriginalMixPlayback (bool enabled) noexcept
+    {
+        if (originalMixPlayback.exchange (enabled, std::memory_order_relaxed) != enabled)
+            seekToSamples (getPlayheadReferenceSamples());
+    }
     double getSyncOffsetSamples() const noexcept { return publicSyncOffsetSamples.load(); }
     TrackAnalysis analyzeFullMixAroundPlayhead (double windowSeconds) const;
 
@@ -118,15 +128,45 @@ public:
                   // the warped/stem-summed signal after trim but BEFORE deck EQ,
                   // filter, fader, built-in FX, hosted inserts, PDC, and crossfader
                   // routing. The caller owns and clears it; no allocation occurs here.
-                  juce::AudioBuffer<float>* preFaderCapture = nullptr);
+                  juce::AudioBuffer<float>* preFaderCapture = nullptr,
+                  // Optional isolated, ungained native/file stems. With this tap,
+                  // destination receives only the raw full-mix lane; the caller
+                  // applies stem FX/gains, sums, then calls finishStemMix once.
+                  const StemCaptureBuffers* isolatedStemCapture = nullptr);
+
+    void finishStemMix (juce::AudioBuffer<float>& mix, int numSamples, float trimGainDb,
+                        float channelFader, float lowDb, float midDb, float highDb,
+                        float filterControl, float deckMixGain);
 
 private:
-    static float readInterpolated (const LoadedAudio& audio, int channel, double position, double nowMs = 0.0);
+    struct StreamReadView
+    {
+        ChunkedAudioFile::ReadView current, previous;
+        const ChunkedAudioFile::ReadView* covering (double position, juce::int64 totalFrames) const noexcept
+        {
+            const auto centre = (juce::int64) std::floor (position);
+            const auto first = juce::jmax<juce::int64> (0, centre - (stemdeck::SincKernelTable::halfWidth - 1));
+            const auto last = juce::jmin<juce::int64> (totalFrames - 1, centre + stemdeck::SincKernelTable::halfWidth);
+            for (const auto* view : { &current, &previous })
+                if (view->audio && first >= view->start && last < view->start + view->audio->getNumSamples()) return view;
+            return nullptr;
+        }
+    };
+    using StreamReadViews = std::array<StreamReadView, numStemLanes>;
+    static float readInterpolated (const LoadedAudio& audio, int channel, double position, double nowMs = 0.0,
+                                   const StreamReadView* view = nullptr);
     static float previewDryWeight (const LoadedAudio& mix, double position, double nowMs,
                                   const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& lanes,
                                   const std::array<float, numStemLanes>& gains);
     static float playbackLaneGain (const LoadedAudio& audio, int lane,
                                    const std::array<float, numStemLanes>& gains);
+    static bool requiresPreparedLane (const LoadedAudio& audio, int lane,
+                                     const std::array<float, numStemLanes>& gains);
+    static bool preparedAt (double referencePosition, double referenceSampleRate,
+                            const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& lanes,
+                            const std::array<float, numStemLanes>& gains, const StreamReadViews& views);
+    static bool preparedLaneAt (const LoadedAudio& audio, double position,
+                                const StreamReadView& view);
     static double wrapPosition (double position, double length);
     static float hannWindow (double phase, double size);
     static double referenceSampleRateFor (const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio);
@@ -146,12 +186,14 @@ private:
                                const std::array<float, numStemLanes>& stemLaneGains,
                                const BeatSyncEngine::PlaybackPlan& beatSyncPlan,
                                const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio,
+                               const StreamReadViews& readViews,
                                double referenceSampleRate,
                                double sourceLength,
                                juce::AudioBuffer<float>* preFaderCapture);
     void resetRubberBand();
-    void fillRubberBandInput (int numFrames,
+    bool fillRubberBandInput (int numFrames,
                               const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio,
+                              const StreamReadViews& readViews,
                               double referenceSampleRate,
                               double sourceLength,
                               const std::array<float, numStemLanes>& stemLaneGains);
@@ -165,6 +207,9 @@ private:
     double renderTimestampMs = 0.0; // captured once per block, not per sample
     double playheadSamples = 0.0;
     std::atomic<double> publicPlayheadSamples { 0.0 };
+    std::atomic<bool> stemBuffering { false };
+    std::atomic<double> stemPreparationSamples { 0.0 };
+    std::atomic<bool> originalMixPlayback { false };
     // Latency the ACTIVE time-stretch path introduces, in reference samples.
     // RubberBand (real-time mode) reports a real latency; the plain-resample path is
     // zero. Published from the audio thread so delay compensation can hold key-locked

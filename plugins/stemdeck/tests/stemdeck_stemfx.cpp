@@ -64,11 +64,13 @@ struct DelayPlugin
 } // namespace
 
 #include "progressive_stems_contract.h"
+#include "native_progressive_contract.h"
 
 int main()
 {
     std::cout << "StemFx contract\n";
     checkProgressiveStems();
+    checkNativeProgressiveStems();
 
     constexpr double sr = 48000.0;
     constexpr int block = 512, channels = 2;

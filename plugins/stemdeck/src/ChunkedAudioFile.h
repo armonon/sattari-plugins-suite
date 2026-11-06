@@ -30,6 +30,9 @@ public:
     // silence until the worker publishes it (normally only after a distant seek).
     float readInterpolated (int channel, double sourcePosition) const noexcept;
     ReadView acquireReadView (double sourcePosition) const noexcept;
+    // The preceding immutable window keeps EOF wraps / overlapping grains
+    // readable while the worker services the newly requested side of the file.
+    ReadView acquirePreviousReadView() const noexcept;
     static float readInterpolated (const ReadView& view, int channel,
                                    double sourcePosition) noexcept;
     std::size_t residentBytes() const noexcept;
@@ -58,6 +61,7 @@ private:
     juce::int64 windowSamples = 0;
     mutable std::atomic<juce::int64> requestedPosition { 0 };
     std::shared_ptr<const Cache> cache; // atomic_load/store only
+    std::shared_ptr<const Cache> previousCache; // worker publishes, audio borrows
     // The worker owns recently replaced windows through a conservative grace
     // period. This guarantees an audio-block ReadView never performs final
     // destruction of a cache window on the real-time thread.

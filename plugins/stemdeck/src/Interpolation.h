@@ -62,6 +62,20 @@ public:
         }
     }
 
+    // Random-access variant lets immutable progressive chunks use exactly the
+    // same kernel as completed files without a temporary AudioBuffer or copies.
+    template <typename SampleReader>
+    float readWith (double position, SampleReader&& sample) const noexcept
+    {
+        const auto i0 = (juce::int64) std::floor (position);
+        const double frac = position - (double) i0;
+        const int ph = juce::jlimit (0, numPhases - 1, (int) (frac * numPhases));
+        double acc = 0.0;
+        for (int t = 0; t < numTaps; ++t)
+            acc += (double) sample (i0 - (halfWidth - 1) + t) * weights[ph][t];
+        return (float) acc;
+    }
+
     // channel/index-clamped windowed-sinc read at a fractional sample position.
     float read (const juce::AudioBuffer<float>& audio, int channel, double position) const noexcept
     {
@@ -70,20 +84,11 @@ public:
             return 0.0f;
 
         const int    c    = juce::jlimit (0, audio.getNumChannels() - 1, channel);
-        const int    i0   = (int) std::floor (position);
-        const double frac = position - (double) i0;
-        int ph = (int) (frac * (double) numPhases);
-        ph = juce::jlimit (0, numPhases - 1, ph);
-        const double* row = weights[ph];
         const auto* data  = audio.getReadPointer (c);
-
-        double acc = 0.0;
-        for (int t = 0; t < numTaps; ++t)
+        return readWith (position, [data, numSamples] (juce::int64 index)
         {
-            const int idx = juce::jlimit (0, numSamples - 1, i0 - (halfWidth - 1) + t);
-            acc += (double) data[idx] * row[t];
-        }
-        return (float) acc;
+            return data[(int) juce::jlimit<juce::int64> (0, numSamples - 1, index)];
+        });
     }
 
 private:

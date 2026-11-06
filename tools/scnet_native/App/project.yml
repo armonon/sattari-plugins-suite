@@ -14,13 +14,13 @@ targets:
     sources:
       - path: StemDeckStemLab.swift
       - path: ProgressiveStemPlayback.swift
-      - path: ../Sources
+      - path: ../../../plugins/stemdeck/native/Sources
       # Place the uncompiled SCNet .mlpackage in ../Models/ before generating.
       # Xcode compiles it for iPhone; don't copy the macOS .mlmodelc here.
-      - path: ../Models
+      - path: ../../../plugins/stemdeck/native/Models
         optional: true
         buildPhase: resources
-      - path: ../Licenses
+      - path: ../../../plugins/stemdeck/native/Licenses
         type: folder
         buildPhase: resources
     settings:

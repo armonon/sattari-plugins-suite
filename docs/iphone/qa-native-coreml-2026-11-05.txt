@@ -1,0 +1,74 @@
+StemDeck main-product native stems — 2026-11-05
+
+IMPLEMENTED
+The main JUCE app now uses shared native SCNet/Core ML sources, not a subprocess.
+Imports publish drums, bass, music and vocals together after the first window;
+preparation continues while the deck plays. Completed caches are keyed by source
+content, model content and pipeline identity, and each stem is integrity checked.
+All four lanes publish atomically. Per-deck cancellation, shared-track consumers,
+cooperative multi-track preparation, seek priority, bounded PCM, disk seek/EOF
+coverage and validated session restoration are integrated.
+
+Original/Stems is an explicit mobile control. Unprepared stem playback waits at
+one coherent source position; the original is not silently substituted after
+stem cuts. Native/cached stems feed gains, mute/solo, filters, sends and hosted
+stem chains where hosting is compiled. Mode switches are included in canonical
+capture, initial state and serialized replay. Existing arrangement/recording,
+Bounce/library, MIDI and project workflows remain in the actual product.
+
+PERFORMANCE EVIDENCE — ACTUAL MAIN APP, NOT THE STEM LAB
+M3 Mac, 24 GiB RAM. Main mobile-preview standalone, real built-in hardware callback,
+48 kHz / 128 frames. Real 96-second music from the repository's edm_song.ogg,
+converted to a 24-bit WAV. No other task builds/tests ran during the two clean
+hardware measurements. Existing user applications remained open.
+
+Fresh separation with 10 seconds of pre-import engine warmup:
+  All four stems ready after import: 0.874 seconds.
+  Completed cache published after import: 39.518 seconds.
+  Unprepared seek to 72 seconds resumed in 3.600 seconds.
+  Sampled peak physical footprint: approximately 823 MiB.
+  Device xruns / callback deadline overruns / non-finite samples: 0 / 0 / 0.
+  Hardware playback, all-stem mute, zero gains, seek and cache handoff: PASS.
+
+Fresh app launch, existing validated four-stem cache, no explicit warmup delay:
+  All four stems ready after import: 0.659 seconds.
+  Seek resumed in 0.362 seconds.
+  Sampled peak physical footprint: approximately 589 MiB.
+  Device xruns / callback deadline overruns / non-finite samples: 0 / 0 / 0.
+  Hardware playback, mute, gains and fully cached seeking: PASS.
+
+Readiness is polled every 50 ms; these are individual fixture measurements, not
+latency percentiles or a universal two-second guarantee. The first uncached run
+under concurrent test load, before the autorelease-pool fix, took 11.185 seconds
+after import and reported two xruns. That diagnostic is retained separately.
+Per-step and warmup autorelease pools now release temporary Core ML/Foundation
+objects on the long-lived C++ worker. Cold setup and other workloads can differ.
+
+VALIDATION
+13/13 current mobile CTest suites pass, including the added native sinc/chunk
+and streamed EOF tests, actual-output stem FX checks and real-processor Original
+capture/binary-replay regression. The dedicated real-model provider gate passes:
+48/96 kHz clocks, cooperative distinct tracks, priority/backward seeks, shared
+consumers, per-consumer cancel, cancel/retry, matching region/final float PCM,
+content reuse, same-size/mtime source invalidation and cache corruption repair.
+Provider-gate timings are correctness-run diagnostics, not the clean UI benchmark.
+Shared Swift DSP/decode/random-seek/EOF/cancellation checks pass.
+
+The final main-app unsigned iOS arm64 build succeeds with minimum iOS 17.0,
+platform-compiled Core ML model and license notices bundled. Mac arm64 builds
+and bundle signature verification pass. The user selected Mac-only runtime
+validation: no iPhone installation, latency, battery or thermal result is claimed.
+
+LIMITS
+These tests establish functional output and measured local performance, not
+perceptual separation quality, acoustic roundtrip latency or long-session
+qualification. Four simultaneous newly separating DJ tracks are not throughput
+qualified. Long unprepared seeks can buffer. Isolated stem FX/per-stem pitch
+with key lock use the existing granular renderer; ordinary playback retains
+RubberBand. iOS does not compile desktop third-party plug-in hosting.
+
+REPRODUCTION / ARTIFACTS
+See plugins/stemdeck/native/README.md and docs/iphone/BUILD_AND_REVIEW.txt.
+Machine-readable reports and exact test logs: docs/iphone/native-coreml-evidence/.
+Normal app: build/mobile-preview/StemDeckNativeMobile_artefacts/Release/Standalone/StemDeck.app
+No model weights or generated music files are committed.

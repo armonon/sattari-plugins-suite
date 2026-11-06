@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.28)
 option(STEMDECK_MOBILE_DESKTOP_PREVIEW "Run the phone UI on macOS for QA" OFF)
 option(STEMDECK_MOBILE_ONNX "Enable on-device background separation" OFF)
 option(STEMDECK_MOBILE_BUNDLE_MODEL "Bundle the existing separation model" OFF)
+option(STEMDECK_MOBILE_COREML "Enable native progressive four-stem separation" ON)
+option(STEMDECK_MOBILE_NATIVE_QA "Include explicitly launched on-device stem QA probe" OFF)
 
 # Never inherit the desktop deployment floor, Homebrew ONNX, VST3 packaging or
 # universal macOS architecture detection. A device arm64 binary is not a Mac binary.
@@ -10,18 +12,32 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT STEMDECK_MOBILE_DESKTOP_PREVIEW)
 endif()
 if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-        set(CMAKE_OSX_DEPLOYMENT_TARGET "16.0" CACHE STRING "Minimum iOS version")
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "17.0" CACHE STRING "Minimum iOS version")
     else()
         set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS version")
     endif()
 endif()
 project(StemDeckNativeMobile VERSION 0.6.0 LANGUAGES C CXX)
+if(STEMDECK_MOBILE_COREML)
+    enable_language(Swift)
+    # The Swift bridge is a dependency of JUCE's C++ archive, not its linker.
+    set(CMAKE_Swift_LINKER_PREFERENCE_PROPAGATES 0)
+endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 get_filename_component(STEMDECK_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 include(${CMAKE_CURRENT_LIST_DIR}/../StemDeckSources.cmake)
+# JUCE forwards this variable to its separately configured macOS juceaide host
+# tool. iOS 17 is not a macOS deployment version; keep the host floor separate.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(stemdeck_device_deployment_target "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0")
+endif()
 add_subdirectory(${STEMDECK_ROOT}/third_party/JUCE ${CMAKE_BINARY_DIR}/juce)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "${stemdeck_device_deployment_target}")
+endif()
 add_subdirectory(${STEMDECK_ROOT}/core ${CMAKE_BINARY_DIR}/core EXCLUDE_FROM_ALL)
 include(${STEMDECK_ROOT}/cmake/SattariRubberBand.cmake)
 
@@ -58,9 +74,17 @@ target_compile_definitions(StemDeckNativeMobile PUBLIC
     JUCE_PLUGINHOST_LV2=0 JUCE_VST3_CAN_REPLACE_VST2=0
     SATTARI_STEMDECK_NATIVE_MOBILE=1 JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 target_sources(StemDeckNativeMobile_Standalone PRIVATE MobileStandalone.cpp)
+target_compile_definitions(StemDeckNativeMobile_Standalone PRIVATE
+    SATTARI_STEMDECK_NATIVE_QA=$<BOOL:${STEMDECK_MOBILE_NATIVE_QA}>)
 target_link_libraries(StemDeckNativeMobile PRIVATE
     SattariAudioCore juce::juce_audio_utils juce::juce_dsp sqlite3
     PUBLIC juce::juce_recommended_config_flags)
+if(STEMDECK_MOBILE_COREML)
+    include(${CMAKE_CURRENT_LIST_DIR}/../native/NativeStems.cmake)
+    stemdeck_enable_native_stems(StemDeckNativeMobile StemDeckNativeMobile_Standalone)
+else()
+    target_compile_definitions(StemDeckNativeMobile PUBLIC SATTARI_STEMDECK_HAS_COREML=0)
+endif()
 sattari_enable_rubberband(StemDeckNativeMobile SATTARI_STEMDECK_HAS_RUBBERBAND)
 if(SATTARI_USE_RUBBERBAND AND TARGET sattari_rubberband)
     target_compile_definitions(StemDeckNativeMobile INTERFACE SATTARI_STEMDECK_HAS_RUBBERBAND=1)
@@ -68,8 +92,8 @@ else()
     target_compile_definitions(StemDeckNativeMobile INTERFACE SATTARI_STEMDECK_HAS_RUBBERBAND=0)
 endif()
 
-# Deliberately no desktop ONNX find_library fallback. Separation is unavailable
-# until an iOS runtime/model budget is provided and qualified. Imported stems work.
+# Optional legacy ONNX path. Native progressive separation uses Core ML above;
+# never resolve a desktop ONNX dylib while building an iPhone target.
 if(STEMDECK_MOBILE_ONNX)
     set(ORT_ROOT "${STEMDECK_ROOT}/third_party/onnxruntime-ios-1.24.2")
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
@@ -113,6 +137,7 @@ else()
     foreach(pair
         "StemDeckMobileRender|stemdeck_mobile_render.cpp"
         "StemDeckStemPerformanceProbe|stemdeck_stem_performance_probe.cpp"
+        "StemDeckNativeCoreML|stemdeck_native_coreml.cpp"
         "StemDeckMobileLibraryContract|stemdeck_mobile_library.cpp"
         "StemDeckMobileLibraryCarryover|stemdeck_mobile_library_carryover.cpp"
         "StemDeckMobileArrangementContract|stemdeck_mobile_arrangement.cpp"
@@ -133,10 +158,10 @@ else()
             add_executable(${target} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_LIST_DIR}/../tests/${source}")
             target_include_directories(${target} PRIVATE "${STEMDECK_ROOT}/third_party/JUCE/modules")
             target_link_libraries(${target} PRIVATE StemDeckNativeMobile)
-            if(NOT target STREQUAL "StemDeckMobileRender" AND NOT target STREQUAL "StemDeckStemPerformanceProbe")
+            if(NOT target STREQUAL "StemDeckMobileRender" AND NOT target STREQUAL "StemDeckStemPerformanceProbe" AND NOT target STREQUAL "StemDeckNativeCoreML")
                 add_test(NAME ${target} COMMAND ${target})
                 set_tests_properties(${target} PROPERTIES
-                    ENVIRONMENT "SATTARI_STEMDECK_NEURAL_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_BEAT_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_KEY_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_SEPARATOR_CMD=/usr/bin/false"
+                    ENVIRONMENT "SATTARI_STEMDECK_COREML_MODEL=/nonexistent/stemdeck-test.mlmodelc;SATTARI_STEMDECK_NEURAL_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_BEAT_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_KEY_MODEL=/nonexistent/stemdeck-test.onnx;SATTARI_STEMDECK_SEPARATOR_CMD=/usr/bin/false"
                     TIMEOUT 180)
             endif()
         endif()

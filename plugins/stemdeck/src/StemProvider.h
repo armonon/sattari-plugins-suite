@@ -8,10 +8,10 @@
 #include "DeckPlayer.h"
 #include "RoadmapAdapters.h"
 #include "NeuralStemEngine.h"
+#include "AppleStemEngine.h"
 
-// Offline-first AI stem provider. It never separates in processBlock: requests run
-// on a ThreadPool, results are cached on disk, and decks atomically swap buffers
-// only after the generated WAV files are ready and decoded by the normal loader.
+// Background AI stem provider. Native Apple jobs publish immutable four-stem
+// regions cooperatively; completed, versioned results are persisted on disk.
 class StemProvider final : public StemRemovalAdapter
 {
 public:
@@ -21,6 +21,7 @@ public:
         juce::File file;
         bool ready = false;
         juce::String status;
+        juce::String contentFingerprint;
     };
 
     struct Result
@@ -30,6 +31,8 @@ public:
         std::array<StemFile, DeckPlayer::numStemLanes> stems;
         bool allCoreStemsReady = false;
         juce::String message;
+        juce::String sourceFingerprint;
+        juce::String backendIdentity;
     };
 
     struct Status
@@ -42,6 +45,7 @@ public:
         bool jobQueued = false;
         bool jobRunning = false;
         bool backendConfigured = false;
+        bool hasPlayableRegions = false;
         juce::String headline;
         juce::String detail;
         float progress = 0.0f;
@@ -49,11 +53,9 @@ public:
 
     using Callback = std::function<void(Result)>;
 
-    // Progressive (playhead-first) publish. Invoked from a background thread as each
-    // segment near the playhead finishes, with an immutable snapshot of one lane's
-    // stem separated SO FAR (silent outside the completed region). Lets a deck play
-    // separated audio near the playhead within a segment or two instead of waiting
-    // for the whole track. laneIndex is a DeckPlayer stem lane.
+    // Worker-thread, playhead-first publication. Native callbacks for all four
+    // lanes share one immutable snapshot; uncovered regions remain explicitly
+    // unavailable until the worker fills them. laneIndex is a DeckPlayer lane.
     using ProgressiveStemCallback =
         std::function<void (int laneIndex, std::shared_ptr<const DeckPlayer::LoadedAudio> partial)>;
 
@@ -65,8 +67,11 @@ public:
     // decoded-stem work there.
     void shutdown();
     void cancelPending();
+    // Cancel just this deck/consumer; other decks sharing the track keep their job.
+    void cancelConsumer (const juce::String& consumerId);
+    bool supportsProgressivePlayback() const;
 
-    juce::String getName() const override { return "StemDeck offline cached StemProvider"; }
+    juce::String getName() const override { return "StemDeck progressive cached StemProvider"; }
     bool isAvailable() const override { return true; }
 
     void setCacheRoot (const juce::File& root);
@@ -76,15 +81,18 @@ public:
     juce::File getCacheDirectoryForSource (const juce::File& sourceFile) const;
 
     void requestStemsAsync (const juce::File& sourceFile, Callback callback);
+    // Restore an existing validated cache without starting separation on a miss.
+    void requestCachedStemsAsync (const juce::File& sourceFile, Callback callback,
+                                 juce::String consumerId = {});
 
-    // As requestStemsAsync, but separates playhead-first and publishes partial
-    // in-memory stems via onProgressiveStem as they complete (on-device neural only;
-    // silently behaves like the offline path when neural streaming is unavailable).
+    // Separates playhead-first and publishes immutable PCM regions as they finish.
+    // Consumer IDs share one job per source and permit independent cancellation.
     void requestStemsStreamingAsync (const juce::File& sourceFile,
                                      juce::int64 playheadSample,
                                      ProgressiveStemCallback onProgressiveStem,
                                      Callback onComplete,
-                                     std::function<int64_t()> currentPlayhead = {});
+                                     std::function<int64_t()> currentPlayhead = {},
+                                     juce::String consumerId = {});
 
     Result inspectCache (const juce::File& sourceFile) const;
     Status getStatusForSource (const juce::File& sourceFile) const;
@@ -111,16 +119,30 @@ public:
                                        const ProgressiveStemCallback& onProgressiveStem, juce::String& message,
                                        const std::function<bool()>& shouldCancel = {},
                                        std::function<int64_t()> currentPlayhead = {});
-    // Lazily loads the large neural model on the separation worker. Merely opening
-    // StemDeck should not reserve model memory before a song is loaded.
+    // Lazily loads the legacy ONNX model on the separation worker. Native Core ML
+    // uses its own resident worker prewarm when the bundled model is configured.
     bool neuralAvailable();
 
 private:
     class StemJob;
+    struct JobControl { std::atomic<bool> cancelled { false }; bool cacheOnly = false; };
+    struct Subscriber
+    {
+        juce::String consumerId;
+        Callback complete;
+        ProgressiveStemCallback progressive;
+        std::function<int64_t()> playhead;
+        std::shared_ptr<std::atomic<bool>> active;
+    };
 
     juce::File cacheRoot;
     juce::String separatorCommand;
     NeuralStemEngine neuralEngine;
+    AppleStemEngine appleEngine;
+    juce::File appleModelFile;
+    bool appleConfigured = false; // resolved once at construction; safe for UI status polling
+    juce::String appleModelIdentity; // worker-owned identity of the retained model
+    bool appleModelChangedWhileLoading = false;
     juce::File neuralModelFile;
     juce::CriticalSection neuralLoadLock;
     bool neuralLoadAttempted = false;
@@ -132,10 +154,26 @@ private:
     bool shuttingDown = false;
     mutable juce::CriticalSection statusLock;
     std::map<juce::String, Status> statusByHash;
-    std::map<juce::String, std::vector<Callback>> completionWaiters;
-    std::map<juce::String, std::vector<ProgressiveStemCallback>> progressiveWaiters;
-    void publishProgressive (const juce::File&, int, std::shared_ptr<const DeckPlayer::LoadedAudio>);
-    void completeRequest (Result result);
+    std::map<juce::String, std::vector<Subscriber>> subscribers;
+    std::map<juce::String, std::shared_ptr<JobControl>> activeJobs;
+    std::map<juce::String, std::shared_ptr<std::atomic<bool>>> consumerTokens;
+    mutable std::map<juce::String, juce::String> nativeCacheKeys;
+    mutable std::map<juce::String, juce::String> sourceFingerprints;
+    mutable std::map<juce::String, juce::String> nativeBackendIdentities;
+    std::map<juce::String, std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes>> latestProgressive;
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
+    std::shared_ptr<std::atomic<uint64_t>> callbackEpoch = std::make_shared<std::atomic<uint64_t>> (0);
+    void publishProgressive (const juce::File&, const std::shared_ptr<JobControl>&, int, std::shared_ptr<const DeckPlayer::LoadedAudio>);
+    void completeRequest (Result result, const std::shared_ptr<JobControl>&);
+    bool isCurrentJob (const juce::File&, const std::shared_ptr<JobControl>&) const;
+    bool prepareAppleModel (juce::String&);
+    bool resolveAppleModelIdentity (juce::String&);
+    bool resolveNativeCache (const juce::File&, juce::String&, const std::function<bool()>&);
+    bool validateNativeCacheContent (Result&, juce::String&, const std::function<bool()>&);
+    bool commitNativeCache (const juce::File&, const juce::File&, juce::String&);
+    void requestStemsInternal (const juce::File&, juce::int64, ProgressiveStemCallback, Callback,
+                               std::function<int64_t()>, juce::String consumerId, bool cacheOnly);
+    std::vector<int64_t> currentPlayheads (const juce::File&, int64_t fallback) const;
     bool backendConfigured() const;
 
     static juce::String hashForFile (const juce::File& sourceFile);

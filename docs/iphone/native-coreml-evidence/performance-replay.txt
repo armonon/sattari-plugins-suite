@@ -1,0 +1,54 @@
+13/13 Testing: StemDeckPerformanceReuse
+13/13 Test: StemDeckPerformanceReuse
+Command: "/Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview/StemDeckPerformanceReuse"
+Directory: /Users/lillypad/Projects/StemDeck-iPhone/build/mobile-preview
+"StemDeckPerformanceReuse" start time: Nov 05 20:46 PST
+Output:
+----------------------------------------------------------
+PASS Original mode capture starts through the production record path
+PASS Original audition preserves the performer's stored vocal mute
+PASS capture includes initial Original mode at sample zero and all later mode switches
+PASS Original restores the full source while Stems keeps the recorded vocal cut
+PASS append-only Original mode parameter survives binary intent serialization
+PASS legacy sessions without a mode event retain Stems as the default
+PASS replay addresses the same persistent channel identity
+PASS serialized Original/Stems replay renders bit-identical audio with a muted vocal lane
+PASS replaying mode changes does not record duplicate events
+PASS editable phrase has real trim/gain/fades
+PASS performance phrase retains lane automation
+PASS edited audio renders asynchronously into a real pad asset
+PASS rendered phrase finishes loading into pad
+PASS pad contains the exact four-second rendered phrase
+PASS timeline loop becomes a musical scene
+PASS scene media is prepared before live launch
+Scene detail: Prepared - tempo changes repitch this printed phrase state=2
+PASS scene phrase length matches the loop sample count
+PASS section rendering preserves original automation and DSP timing
+PASS scene media references survive processor save and reopen
+PASS rendering never rewrites the original recording
+PASS mobile editor creates channel-aware MIDI notes
+PASS mobile note edits change pitch, length, velocity and channel
+PASS MIDI edit state survives save/reopen
+PASS MIDI note deletion has real undo
+PASS MIDI lane accepts performed fader automation
+PASS MIDI-only arrangement exports through the shared renderer
+PASS MIDI export contains synthesized audio
+PASS MIDI export applies edited fader automation to instrument audio
+PASS mixed audio/MIDI arrangement exports aligned tracks
+PASS MIDI release/effect tails and audio tracks have equal aligned render lengths
+PASS selected MIDI phrase renders despite a long song and reference audition
+PASS MIDI selection constrains phrase duration and source lane
+PASS audio tails beginning before the selected region are retained
+PASS rendered phrase contains the preceding reverb tail
+PASS sustain-held notes preceding the selection remain render candidates
+PASS selected phrase preserves held sustain after physical note-off
+PASS sampler lane with an empty earlier clip exports
+PASS empty sampler clips never change the sound of later notes
+PASS touch MIDI editor paints at small phone dimensions
+<end of output>
+Test time =   1.09 sec
+----------------------------------------------------------
+Test Passed.
+"StemDeckPerformanceReuse" end time: Nov 05 20:46 PST
+"StemDeckPerformanceReuse" time elapsed: 00:00:01
+----------------------------------------------------------
