@@ -45,7 +45,7 @@ include(${STEMDECK_ROOT}/cmake/SattariRubberBand.cmake)
 # No WKWebView, remote URL, javascript audio fallback or microphone auto-grant.
 juce_add_plugin(StemDeckNativeMobile
     COMPANY_NAME Sattari
-    PRODUCT_NAME "StemDeck"
+    PRODUCT_NAME "Sattari Songboard"
     BUNDLE_ID com.sattarimusic.stemdeck.native.mobile
     PLUGIN_MANUFACTURER_CODE Satr
     PLUGIN_CODE SdM1
@@ -58,7 +58,7 @@ juce_add_plugin(StemDeckNativeMobile
     COPY_PLUGIN_AFTER_BUILD FALSE
     TARGETED_DEVICE_FAMILY "1,2"
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Record microphone or audio-interface inputs into your StemDeck performances."
+    MICROPHONE_PERMISSION_TEXT "Record microphone or audio-interface inputs into your Sattari Songboard performances."
     FILE_SHARING_ENABLED TRUE
     BACKGROUND_AUDIO_ENABLED TRUE
     ICON_BIG ${CMAKE_CURRENT_LIST_DIR}/Icon.png)

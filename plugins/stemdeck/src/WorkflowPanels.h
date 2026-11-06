@@ -240,7 +240,7 @@ public:
     explicit DiagnosticsPanel (juce::String reportText) : report (std::move (reportText))
     {
         setSize (680, 520);
-        setTitle ("StemDeck Diagnostics");
+        setTitle ("Songboard Diagnostics");
         setDescription ("A privacy-safe technical report for troubleshooting.");
         text.setMultiLine (true);
         text.setReadOnly (true);
@@ -297,7 +297,7 @@ public:
     OnboardingPanel()
     {
         setSize (640, 470);
-        setTitle ("Welcome to StemDeck");
+        setTitle ("Welcome to Sattari Songboard");
         setDescription ("From an empty set to a finished live recording in four steps.");
         workflow_detail::styleButton (back);
         workflow_detail::styleButton (next);
@@ -328,12 +328,12 @@ public:
         };
         static const char* bodies[] = {
             "Choose your audio device and start at a 256-sample buffer. Add an Input channel for a mic or guitar, or a MIDI Instrument channel for a controller.",
-            "Open Sets, add a music folder, then double-click or drag a track into the focused deck. StemDeck analyzes tempo, key, phrases, and stems in the background.",
+            "Open Sets, add a music folder, then double-click or drag a track into the focused deck. Songboard analyzes tempo, key, phrases, and stems in the background.",
             "Open Perform and follow the objective bar. Cues, Loop, Stems, and FX always control the focused deck. Press R or Record before the set; every musical move is captured.",
             "Open Replay to edit the recorded lanes, tighten timing, automate the mix, and export. Use Tools only when you need the deeper DAW controls. Command-K finds any action."
         };
         workflow_detail::drawPanelBackground (
-            g, getLocalBounds(), "Welcome to StemDeck",
+            g, getLocalBounds(), "Welcome to Sattari Songboard",
             "Step " + juce::String (page + 1) + " of 4");
         auto area = getLocalBounds().reduced (42);
         area.removeFromTop (102);
@@ -392,7 +392,7 @@ public:
     {
         setSize (650, 470);
         setTitle ("Export Center");
-        setDescription ("Render the finished set or package the complete StemDeck session.");
+        setDescription ("Render the finished set or package the complete Songboard session.");
         configure (mixdown, "Export Final Mix...");
         configure (package, "Export Session Package...");
         configure (project, "Save Project...");

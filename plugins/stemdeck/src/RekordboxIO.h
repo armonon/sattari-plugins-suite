@@ -36,7 +36,7 @@ namespace RekordboxIO
         root.setAttribute ("Version", "1.0.0");
 
         auto* product = root.createNewChildElement ("PRODUCT");
-        product->setAttribute ("Name", "Sattari StemDeck");
+        product->setAttribute ("Name", "Sattari Songboard");
         product->setAttribute ("Version", "1.0");
         product->setAttribute ("Company", "Sattari");
 

@@ -6,7 +6,7 @@
 class StemDeckMobileApplication final : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override { return "StemDeck"; }
+    const juce::String getApplicationName() override { return "Sattari Songboard"; }
     const juce::String getApplicationVersion() override { return "0.6.0"; }
     bool moreThanOneInstanceAllowed() override { return false; }
     void initialise (const juce::String& commandLine) override
@@ -60,7 +60,7 @@ private:
     {
     public:
         explicit Window (MainPluginProcessor& processor)
-            : DocumentWindow ("StemDeck", juce::Colour (0xff101312), DocumentWindow::allButtons)
+            : DocumentWindow ("Sattari Songboard", juce::Colour (0xff101312), DocumentWindow::allButtons)
         {
            #if JUCE_IOS
             setUsingNativeTitleBar (false);

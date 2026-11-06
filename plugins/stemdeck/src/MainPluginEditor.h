@@ -974,7 +974,7 @@ private:
 
     juce::FileChooser deckChooser { "Load a deck track" };
     juce::FileChooser padChooser { "Load a one-shot sample" };
-    juce::FileChooser recordChooser { "Save StemDeck master recording", juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("StemDeck-master.wav"), "*.wav" };
+    juce::FileChooser recordChooser { "Save Songboard master recording", juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Songboard-master.wav"), "*.wav" };
     std::array<juce::String, MainPluginProcessor::numDecks> deckPaths;
     std::array<std::array<juce::String, DeckPlayer::numStemLanes>, MainPluginProcessor::numDecks> deckStemPaths {};
     std::array<bool, MainPluginProcessor::numDecks> lastDeckPlayingUI {};

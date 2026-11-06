@@ -13,7 +13,7 @@ class GranularFallbackBackend final : public WarpEngine::TimeStretchBackend
 public:
     WarpEngine::BackendDescriptor describe() const override
     {
-        return { "StemDeck realtime granular fallback",
+        return { "Songboard realtime granular fallback",
                  WarpEngine::BackendKind::granularFallback,
                  true,
                  true,

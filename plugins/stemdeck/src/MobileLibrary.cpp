@@ -738,7 +738,7 @@ juce::Result MobileLibraryStore::restoreProject (const juce::File& file,
     const auto doc = juce::JSON::parse (file);
     if (doc.getProperty ("format", {}).toString() != "stemdeck-mobile-project"
         || (int) doc.getProperty ("version", 0) != 1)
-        return juce::Result::fail ("This is not a supported StemDeck project.");
+        return juce::Result::fail ("This is not a supported Songboard project.");
     juce::MemoryBlock decoded;
     if (! decoded.fromBase64Encoding (doc.getProperty ("processorState", {}).toString())
         || decoded.getSize() == 0 || decoded.getSize() > 12 * 1024 * 1024)
@@ -1408,7 +1408,7 @@ struct MobileProjectsView::Impl final : private juce::ListBoxModel, private juce
     }
     void importProject()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Import a StemDeck project", juce::File(), "*.stemdeck", true);
+        chooser = std::make_unique<juce::FileChooser> ("Import a Songboard project", juce::File(), "*.stemdeck", true);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
             [safe = juce::Component::SafePointer<MobileProjectsView> (&owner)] (const juce::FileChooser& picker)
             {

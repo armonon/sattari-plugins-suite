@@ -763,7 +763,7 @@
   },
   {
    "id": "stemdeck",
-   "name": "Sattari StemDeck",
+   "name": "Sattari Songboard",
    "category": "Stem separation",
    "accent": "#b98cff",
    "version": "0.2.0-alpha+six-products",
@@ -776,14 +776,14 @@
    "modules": [
     {
      "slug": "stemdeck",
-     "name": "Sattari StemDeck"
+     "name": "Sattari Songboard"
     }
    ],
    "bundles": [
     {
      "kind": "Standalone",
-     "relativeSourcePath": "build/all/plugins/stemdeck/SattariStemDeck_artefacts/Release/Standalone/Sattari StemDeck.app",
-     "installSubpath": "Applications/Sattari StemDeck.app"
+     "relativeSourcePath": "build/all/plugins/stemdeck/SattariStemDeck_artefacts/Release/Standalone/Sattari Songboard.app",
+     "installSubpath": "Applications/Sattari Songboard.app"
     }
    ]
   }

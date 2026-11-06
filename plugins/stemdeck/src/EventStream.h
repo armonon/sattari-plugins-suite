@@ -239,7 +239,7 @@ inline juce::String describe (LoadResult r)
         case LoadResult::ok:               return "ok";
         case LoadResult::fileNotFound:     return "file not found";
         case LoadResult::tooSmall:         return "file smaller than the header";
-        case LoadResult::badMagic:         return "not a StemDeck event stream";
+        case LoadResult::badMagic:         return "not a Songboard event stream";
         case LoadResult::newerSchema:      return "written by a newer schema version - refusing rather than guessing";
         case LoadResult::unknownEnumValue: return "unknown enum value - closed vocabulary violated";
         case LoadResult::truncated:        return "event data truncated";

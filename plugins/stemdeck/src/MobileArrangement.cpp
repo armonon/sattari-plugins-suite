@@ -751,7 +751,7 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
     }
     const auto stamp=juce::Time::getCurrentTime().formatted("%Y-%m-%d %H-%M-%S");
     const auto folder=u.library.recordingsDirectory();folder.createDirectory();
-    const auto target=aligned?folder.getNonexistentChildFile("StemDeck Tracks "+stamp,{},false):folder.getNonexistentChildFile("StemDeck Mix "+stamp,".wav",false);
+    const auto target=aligned?folder.getNonexistentChildFile("Songboard Tracks "+stamp,{},false):folder.getNonexistentChildFile("Songboard Mix "+stamp,".wav",false);
     MixdownMasterSettings master;
     const bool reference=u.usesReference(specs);
     if(!aligned&&!reference)
@@ -811,10 +811,10 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
                      ui.jobs.addJob(std::function<void()>([safe,lanes,bpm,target,ableton]
                      {
                          juce::File archive;auto result=juce::Result::ok();
-                         if(ableton)result=mobile::createAbletonArchive(lanes,bpm,"StemDeck Session",target,archive);
+                         if(ableton)result=mobile::createAbletonArchive(lanes,bpm,"Songboard Session",target,archive);
                          else
                          {
-                             archive=target.getChildFile("StemDeck Aligned Tracks.zip");std::vector<mobile::ZipSource> sources;
+                             archive=target.getChildFile("Songboard Aligned Tracks.zip");std::vector<mobile::ZipSource> sources;
                              for(const auto& lane:lanes)sources.push_back({lane.audio,lane.audio.getFileName()});
                              result=mobile::writeStreamingZip(sources,archive);
                          }

@@ -44,6 +44,7 @@ juce::File PluginSandboxClient::locateHelperExecutable()
     const auto current = juce::File::getSpecialLocation (
         juce::File::currentExecutableFile);
     for (const auto& candidate : {
+             current.getSiblingFile ("Songboard Plugin Sandbox"),
              current.getSiblingFile ("StemDeck Plugin Sandbox"),
              current.getSiblingFile ("StemDeckPluginSandbox"),
              current.getParentDirectory().getChildFile ("Helpers")
@@ -132,7 +133,7 @@ bool PluginSandboxClient::launchInternal (const juce::PluginDescription& descrip
     };
     const auto helper = locateHelperExecutable();
     if (! helper.existsAsFile())
-        return fail ("StemDeck Plugin Sandbox helper is not installed");
+        return fail ("Songboard Plugin Sandbox helper is not installed");
     if (! createSharedFile())
         return fail ("Could not create the sandbox audio bridge");
     crashed.store (false, std::memory_order_release);

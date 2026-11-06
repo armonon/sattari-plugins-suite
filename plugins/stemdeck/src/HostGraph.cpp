@@ -56,7 +56,9 @@ HostGraph::HostGraph()
     // The cache may contain third-party descriptions; they are identities only and
     // are instantiated exclusively by PluginSandboxClient. Never list ourselves.
     for (const auto& d : knownPluginList.getTypes())
-        if (d.name.containsIgnoreCase ("StemDeck") || isPluginQuarantined (d))
+        if (d.name.containsIgnoreCase ("StemDeck")
+            || d.name.containsIgnoreCase ("Songboard")
+            || isPluginQuarantined (d))
             knownPluginList.removeType (d);
 }
 
@@ -836,7 +838,8 @@ static bool isSattariPluginFile (const juce::String& fileName)
 {
     static const char* const kAllow[] = { "AutoPitch", "Auto Pitch", "Metamorph", "Morph EQ",
                                           "Side Chain Master", "Sub Conjurer", "Vocal Prep" };
-    if (fileName.containsIgnoreCase ("StemDeck")) return false;      // never host ourselves
+    if (fileName.containsIgnoreCase ("StemDeck")
+        || fileName.containsIgnoreCase ("Songboard")) return false; // never host ourselves
     if (fileName.startsWithIgnoreCase ("Sattari")) return true;
     for (auto* a : kAllow) if (fileName.startsWithIgnoreCase (a)) return true;
     return false;
@@ -895,7 +898,9 @@ HostGraph::ScanResult HostGraph::scanSattariOnly()
             pedal.deleteFile();                     // survived: disarm
 
             for (auto* pd : found)
-                if (pd != nullptr && ! pd->name.containsIgnoreCase ("StemDeck"))
+                if (pd != nullptr
+                    && ! pd->name.containsIgnoreCase ("StemDeck")
+                    && ! pd->name.containsIgnoreCase ("Songboard"))
                 {
                     knownPluginList.addType (*pd);
                     result.plugins.add (*pd);

@@ -2041,7 +2041,7 @@ void MusicLibraryView::paint (juce::Graphics& g)
                     juce::Justification::centred);
         g.setColour (tokens::c (tokens::fgTertiary));
         g.setFont (tokens::technical (9.0f));
-        g.drawFittedText ("Add a Library folder. StemDeck will analyze tempo and key in the background.",
+        g.drawFittedText ("Add a Library folder. Songboard will analyze tempo and key in the background.",
                           content, juce::Justification::centred, 2);
     }
 

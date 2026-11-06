@@ -114,7 +114,7 @@ juce::File MainPluginEditor::onboardingMarkerFile()
 juce::String MainPluginEditor::buildDiagnosticsReport() const
 {
     juce::String report;
-    report << "StemDeck Diagnostics\n"
+    report << "Sattari Songboard Diagnostics\n"
            << "====================\n"
            << "Version: " << JucePlugin_VersionString << "\n"
            << "Mode: " << (juce::JUCEApplicationBase::isStandaloneApp()
@@ -283,9 +283,9 @@ void MainPluginEditor::showDiagnostics()
     panelPtr->onSave = [safe] (juce::String report)
     {
         auto chooser = std::make_shared<juce::FileChooser> (
-            "Save StemDeck diagnostics",
+            "Save Songboard diagnostics",
             juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                .getChildFile ("StemDeck-Diagnostics.txt"),
+                .getChildFile ("Songboard-Diagnostics.txt"),
             "*.txt");
         chooser->launchAsync (
             juce::FileBrowserComponent::saveMode
@@ -394,7 +394,7 @@ void MainPluginEditor::showOnboarding (bool force)
     panelPtr->onFinish = [safe, panelPtr, marker]
     {
         marker.getParentDirectory().createDirectory();
-        marker.replaceWithText ("StemDeck onboarding completed\n");
+        marker.replaceWithText ("Songboard onboarding completed\n");
         if (auto* box = panelPtr->findParentComponentOfClass<juce::CallOutBox>())
             box->dismiss();
         if (safe != nullptr)
@@ -695,10 +695,10 @@ void MainPluginEditor::exportArrangementMixdown()
     }
 
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Export final StemDeck mix",
+        "Export final Songboard mix",
         juce::File::getSpecialLocation (
             juce::File::userMusicDirectory)
-            .getChildFile ("StemDeck Final Mix.wav"),
+            .getChildFile ("Songboard Final Mix.wav"),
         "*.wav");
     chooser->launchAsync (
         juce::FileBrowserComponent::saveMode
@@ -750,7 +750,7 @@ void MainPluginEditor::exportArrangementMixdown()
 void MainPluginEditor::exportSessionPackage()
 {
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Choose a folder for the StemDeck session package",
+        "Choose a folder for the Songboard session package",
         juce::File::getSpecialLocation (juce::File::userDocumentsDirectory));
     chooser->launchAsync (
         juce::FileBrowserComponent::openMode
@@ -766,10 +766,10 @@ void MainPluginEditor::exportSessionPackage()
             const auto stamp = juce::Time::getCurrentTime().formatted (
                 "%Y-%m-%d_%H-%M-%S");
             const auto destination = parent.getChildFile (
-                "StemDeck Session " + stamp);
+                "Songboard Session " + stamp);
 
             juce::String manifest (
-                "StemDeck Source Manifest\n"
+                "Sattari Songboard Source Manifest\n"
                 "========================\n"
                 "Source audio is copied into Media and recordings into Recordings.\n"
                 "Session.stemdeck contains an exact package media map, so the folder "

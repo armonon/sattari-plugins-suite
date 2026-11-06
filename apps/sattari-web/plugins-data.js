@@ -103,11 +103,11 @@ window.SATTARI_PLUGINS = [
     ]
   },
   {
-    id: "stemdeck", name: "Sattari StemDeck", icon: "🎚",
+    id: "stemdeck", name: "Sattari Songboard", icon: "🎚",
     category: "Stem performance", cats: "Stem",
     formats: ["AU", "Standalone"],
     tagline: "Split any track into stems, mix them live, record the arrangement.",
-    what: "StemDeck is a remix instrument. Load a finished track and pull it apart into drums, bass, vocals and other; then perform with the stems on faders, mute and swap parts live, and capture what you played as an arrangement you can keep building.",
+    what: "Songboard is a remix instrument. Load a finished track and pull it apart into drums, bass, vocals and other; then perform with the stems on faders, mute and swap parts live, and capture what you played as an arrangement you can keep building.",
     how: "An ONNX Demucs model separates the track into four stems offline (the same class of engine as Moises / RipX). A split workspace gives you a live performance mixer on one side and an arrangement recorder on the other, so a live jam becomes an editable session. An AU build lets you route stems inside a DAW.",
     features: [
       "4-stem separation (drums / bass / vocals / other) via ONNX Demucs",

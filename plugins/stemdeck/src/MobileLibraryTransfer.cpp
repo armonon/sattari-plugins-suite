@@ -69,7 +69,7 @@ juce::Result validateProject (const juce::var& doc, juce::MemoryBlock& state)
 {
     if (doc.getProperty ("format", {}).toString() != "stemdeck-mobile-project" || (int) doc.getProperty ("version", 0) != 1
         || ! state.fromBase64Encoding (doc.getProperty ("processorState", {}).toString()) || state.getSize() == 0 || state.getSize() > 12 * 1024 * 1024)
-        return juce::Result::fail ("This archive does not contain a supported StemDeck project.");
+        return juce::Result::fail ("This archive does not contain a supported Songboard project.");
     if (! juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize())) return juce::Result::fail ("The project engine state is unreadable.");
     return juce::Result::ok();
 }
@@ -131,7 +131,7 @@ juce::Result MobileLibraryStore::exportPortableProject (const juce::File& projec
     const auto manifestText = juce::JSON::toString (juce::var (manifest));
     if (manifestText.getNumBytesAsUTF8() > (size_t) projectLimit || ! manifestFile.replaceWithText (manifestText)) return juce::Result::fail ("Could not package the project information.");
     zip.push_back ({ manifestFile, "project.json" });
-    const auto target = exportDir.getNonexistentChildFile (juce::File::createLegalFileName (doc.getProperty ("name", "StemDeck project").toString()), ".stemdeck");
+    const auto target = exportDir.getNonexistentChildFile (juce::File::createLegalFileName (doc.getProperty ("name", "Songboard project").toString()), ".stemdeck");
     const auto required = stemdeck::mobile::streamingZipSize (zip);
     if (required < 0 || availableSpace(exportDir) < required) return juce::Result::fail ("There is not enough free space for this portable project.");
     result = stemdeck::mobile::writeStreamingZip (zip, target); if (result.failed()) return result;
@@ -172,7 +172,7 @@ juce::Result MobileLibraryStore::importPortableProject (const juce::URL& source,
     if (result.failed()) return result;
     const auto manifest = juce::JSON::parse (manifestBytes.toUTF8());
     if (manifest.getProperty ("format", {}).toString() != "stemdeck-portable-project" || (int) manifest.getProperty ("version", 0) != 1)
-        return juce::Result::fail ("This is not a supported portable StemDeck project.");
+        return juce::Result::fail ("This is not a supported portable Songboard project.");
     auto doc = manifest.getProperty ("project", {}); juce::MemoryBlock processor;
     result = validateProject (doc, processor); if (result.failed()) return result;
     auto assets = manifest.getProperty ("assets", {}); auto* assetList = assets.getArray();

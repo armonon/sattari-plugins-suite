@@ -123,7 +123,7 @@ option(STEMDECK_PRODUCT_LTO "Enable whole-program LTO for StemDeck products" ON)
 sattari_add_plugin(
     TARGET SattariStemDeck
     SLUG stemdeck
-    PRODUCT_NAME "Sattari StemDeck"
+    PRODUCT_NAME "Sattari Songboard"
     PLUGIN_CODE Sd01
     ICON_BIG "${CMAKE_CURRENT_LIST_DIR}/assets/StemDeckIcon.png"
     ICON_SMALL "${CMAKE_CURRENT_LIST_DIR}/assets/StemDeckIcon.png"
@@ -204,7 +204,7 @@ target_compile_definitions(SattariStemDeck
 # memory-mapped ring. A plugin crash therefore drops only the helper and the parent
 # immediately continues with its dry block.
 juce_add_console_app(StemDeckPluginSandbox
-    PRODUCT_NAME "StemDeck Plugin Sandbox")
+    PRODUCT_NAME "Songboard Plugin Sandbox")
 juce_generate_juce_header(StemDeckPluginSandbox)
 target_sources(StemDeckPluginSandbox PRIVATE
     app/StemDeckPluginSandbox.cpp)
@@ -739,7 +739,7 @@ target_link_libraries(StemDeckStructureTest
 
 # ── StemDeck Arrange — standalone app to TRY the arrangement view on real tracks ─
 juce_add_gui_app(StemDeckArrangeApp
-    PRODUCT_NAME "StemDeck Arrange")
+    PRODUCT_NAME "Songboard Arrange")
 juce_generate_juce_header(StemDeckArrangeApp)
 target_sources(StemDeckArrangeApp PRIVATE
     app/StemDeckArrangeApp.cpp
@@ -750,7 +750,7 @@ target_sources(StemDeckArrangeApp PRIVATE
 target_include_directories(StemDeckArrangeApp PRIVATE src ${CMAKE_CURRENT_LIST_DIR}/../../core/include)
 target_compile_definitions(StemDeckArrangeApp PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
-    JUCE_APPLICATION_NAME_STRING="StemDeck Arrange"
+    JUCE_APPLICATION_NAME_STRING="Songboard Arrange"
     JUCE_APPLICATION_VERSION_STRING="0.1")
 target_link_libraries(StemDeckArrangeApp PRIVATE
     juce::juce_audio_utils juce::juce_audio_formats juce::juce_dsp

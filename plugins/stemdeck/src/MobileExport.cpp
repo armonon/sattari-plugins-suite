@@ -55,7 +55,7 @@ juce::Result createAbletonArchive (const std::vector<AbletonLane>& lanes, double
     const auto staging = directory.getChildFile (juce::Uuid().toString()); staging.createDirectory();
     struct Cleanup { juce::File file; ~Cleanup() { file.deleteRecursively(); } } cleanup { staging };
     std::vector<ZipSource> zip; juce::int64 totalBytes = 0; juce::AudioFormatManager formats; formats.registerBasicFormats();
-    auto projectName = juce::File::createLegalFileName (title.trim()).substring (0, 80); if (projectName.isEmpty()) projectName = "StemDeck Session";
+    auto projectName = juce::File::createLegalFileName (title.trim()).substring (0, 80); if (projectName.isEmpty()) projectName = "Songboard Session";
     for (size_t i = 0; i < lanes.size(); ++i)
     {
         const auto& lane = lanes[i];
@@ -105,7 +105,7 @@ juce::Result createAbletonArchive (const std::vector<AbletonLane>& lanes, double
     }
     zip.push_back ({ setFile, projectName + "/" + setFile.getFileName() });
     const auto readme = staging.getChildFile ("Read me.txt");
-    readme.replaceWithText ("StemDeck arrangement export\n\nOpen the .als file in Ableton Live 12. All lane WAVs begin at timeline zero. Clip edits, gain and fades are rendered into the audio supplied by StemDeck. Clips are unwarped to preserve performed timing. No StemDeck plug-in device chains are recreated in Live. Keep Samples beside the Set.\n");
+    readme.replaceWithText ("Sattari Songboard arrangement export\n\nOpen the .als file in Ableton Live 12. All lane WAVs begin at timeline zero. Clip edits, gain and fades are rendered into the audio supplied by Songboard. Clips are unwarped to preserve performed timing. No Songboard plug-in device chains are recreated in Live. Keep Samples beside the Set.\n");
     zip.push_back ({ readme, projectName + "/Read me.txt" });
     const auto target = directory.getNonexistentChildFile (projectName + " - Ableton", ".zip");
     const auto required = streamingZipSize (zip);

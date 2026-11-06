@@ -26,7 +26,7 @@ public:
         search.setTextToShowWhenEmpty ("Search actions, views, and tools",
                                        tokens::c (tokens::fgMuted));
         search.setTitle ("Command search");
-        search.setDescription ("Filter every StemDeck action and workspace");
+        search.setDescription ("Filter every Songboard action and workspace");
         search.setFont (juce::FontOptions (15.0f));
         search.setColour (juce::TextEditor::backgroundColourId, tokens::c (tokens::bgWell));
         search.setColour (juce::TextEditor::outlineColourId, tokens::c (tokens::borderSubtle));

@@ -418,7 +418,7 @@ public:
         if (object == nullptr || object->getProperty ("format").toString()
                                     != "StemDeck MIDI Map")
         {
-            error = "Not a StemDeck MIDI map";
+            error = "Not a Songboard MIDI map";
             return false;
         }
         const auto* bindings = object->getProperty ("bindings").getArray();
@@ -463,7 +463,7 @@ public:
         forceFeedback.store (true, std::memory_order_relaxed);
         if (restored == 0 && ! bindings->isEmpty())
         {
-            error = "No matching StemDeck targets were found";
+            error = "No matching Songboard targets were found";
             return false;
         }
         return true;

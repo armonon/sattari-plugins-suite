@@ -90,7 +90,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     thumbnailFormatManager.registerFormat (new juce::MP3AudioFormat(), true);
 #endif
 
-    setTitle ("StemDeck");
+    setTitle ("Sattari Songboard");
     setDescription ("Perform, capture, arrange, and export a live set");
     setResizable (true, true);
     setResizeLimits (1024, 630, 4200, 2600);
@@ -165,7 +165,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
 
     setupButton (commandButton);
     commandButton.setButtonText (u8 ("Search  \xe2\x8c\x98K"));
-    commandButton.setTooltip ("Search every StemDeck action (Command-K)");
+    commandButton.setTooltip ("Search every Songboard action (Command-K)");
     commandButton.onClick = [this] { showCommandPalette(); };
     addAndMakeVisible (commandButton);
 
@@ -214,7 +214,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     setupFileBrowser();
     setupLibrary();
 
-    title.setText ("StemDeck", juce::dontSendNotification);
+    title.setText ("Sattari Songboard", juce::dontSendNotification);
     title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
     title.setColour (juce::Label::textColourId, stemdeck::tokens::c (stemdeck::tokens::fgPrimary));
     title.setJustificationType (juce::Justification::centredLeft);
@@ -1074,7 +1074,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     limiter.setTooltip ("Limiter ceiling. Exact ceiling and gain reduction appear in the loudness readout.");
     hostSync.setButtonText ("Clock");
     setupButton (hostSync);
-    hostSync.setTooltip ("Follow the host clock when used as a plug-in; use StemDeck's project clock standalone");
+    hostSync.setTooltip ("Follow the host clock when used as a plug-in; use Songboard's project clock standalone");
     addAndMakeVisible (hostSync);
     beatSync.setButtonText ("Grid Sync");
     setupButton (beatSync);
@@ -3124,7 +3124,7 @@ bool MainPluginEditor::recordingPreflight (const juce::File& destination)
             juce::dontSendNotification);
         juce::AlertWindow::showMessageBoxAsync (
             juce::AlertWindow::WarningIcon, "Audio Device Not Ready",
-            "StemDeck does not have a valid sample rate and buffer size. "
+            "Songboard does not have a valid sample rate and buffer size. "
             "Reconnect or configure the audio device before recording.");
         return false;
     }
@@ -3144,7 +3144,7 @@ bool MainPluginEditor::recordingPreflight (const juce::File& destination)
             juce::dontSendNotification);
         juce::AlertWindow::showMessageBoxAsync (
             juce::AlertWindow::WarningIcon, "Not Enough Recording Space",
-            "Choose a destination with at least 3 GB free. StemDeck preserves a "
+            "Choose a destination with at least 3 GB free. Songboard preserves a "
             "master, raw input, clean editable deck sources, printed safety lanes, "
             "MIDI, and intent data during a take.");
         return false;
@@ -3494,7 +3494,7 @@ void MainPluginEditor::restoreProjectState (const juce::ValueTree& root,
     // unrelated/corrupted roots before clearing any of the open session.
     if (! root.hasType ("STEMDECK_PROJECT"))
     {
-        recordStatus.setText ("Invalid StemDeck project - not loaded",
+        recordStatus.setText ("Invalid Songboard project - not loaded",
                               juce::dontSendNotification);
         return;
     }
@@ -3503,7 +3503,7 @@ void MainPluginEditor::restoreProjectState (const juce::ValueTree& root,
         (int) resolvedRoot.getProperty ("projectVersion", 1);
     if (fileVersion > kProjectVersion)
     {
-        recordStatus.setText ("Project was saved by a newer StemDeck (v"
+        recordStatus.setText ("Project was saved by a newer Songboard (v"
                               + juce::String (fileVersion) + ") - not loaded",
                               juce::dontSendNotification);
         return;
@@ -3903,7 +3903,7 @@ void MainPluginEditor::offerRecoveryAutosave()
     }
 
     juce::PopupMenu recovery;
-    recovery.addSectionHeader ("A recoverable StemDeck session was found");
+    recovery.addSectionHeader ("A recoverable Songboard session was found");
     if (interruptedTake)
         recovery.addSectionHeader (
             "Interrupted take: " + juce::String (recoverableMediaFiles)
@@ -3947,7 +3947,7 @@ void MainPluginEditor::offerRecoveryAutosave()
 void MainPluginEditor::saveProject()
 {
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Save StemDeck project",
+        "Save Songboard project",
         juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.stemdeck");
     chooser->launchAsync (juce::FileBrowserComponent::saveMode
                               | juce::FileBrowserComponent::canSelectFiles
@@ -3972,7 +3972,7 @@ void MainPluginEditor::saveProject()
 void MainPluginEditor::loadProject()
 {
     auto chooser = std::make_shared<juce::FileChooser> (
-        "Open StemDeck project",
+        "Open Songboard project",
         juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.stemdeck");
     chooser->launchAsync (juce::FileBrowserComponent::openMode
                               | juce::FileBrowserComponent::canSelectFiles,
@@ -4610,7 +4610,10 @@ void MainPluginEditor::addSattariFxToChain (int chainIndex)
     {
         const auto& d = knownHostPlugins.getReference (i);
         // Exclude StemDeck itself — hosting the host inside a chain would recurse/fail.
-        if (d.name.equalsIgnoreCase ("Sattari StemDeck") || d.name.equalsIgnoreCase ("StemDeck")) continue;
+        if (d.name.equalsIgnoreCase ("Sattari Songboard")
+            || d.name.equalsIgnoreCase ("Songboard")
+            || d.name.equalsIgnoreCase ("Sattari StemDeck")
+            || d.name.equalsIgnoreCase ("StemDeck")) continue;
         if (d.name.startsWithIgnoreCase ("Sattari") || d.manufacturerName.containsIgnoreCase ("Sattari")
             || d.name.equalsIgnoreCase ("AutoPitch") || d.name.containsIgnoreCase ("Morph"))
             suite.push_back ({ i, d.name });
@@ -5344,10 +5347,10 @@ std::vector<stemdeck::CommandPalette::Command> MainPluginEditor::buildCommandLis
         { 14, "Sync All Keys",      "Harmonically match every deck",                   "" },
         { 15, processorRef.isMasterRecording() ? "Finish Recording" : "Start Recording",
                                       "Capture master, decks, MIDI, and intent",         "" },
-        { 16, "Save Project",       "Save the complete StemDeck session",              "" },
-        { 17, "Open Project",       "Restore a StemDeck session",                      "" },
+        { 16, "Save Project",       "Save the complete Songboard session",              "" },
+        { 17, "Open Project",       "Restore a Songboard session",                      "" },
         { 18, "Inspect Focused Deck", "Details, preflight, and quick actions",          "" },
-        { 19, "MIDI Learn",         "Map a controller to a StemDeck action",            "" },
+        { 19, "MIDI Learn",         "Map a controller to a Songboard action",            "" },
         { 20, "Scan Sattari FX",    "Refresh the safe curated plugin list",             "" },
         { 21, "Create Snapshot",    "Keep a timestamped restore point for this session", "" },
         { 22, "Restore Latest Snapshot", "Return to the newest named restore point",     "" },
@@ -5386,7 +5389,7 @@ std::vector<stemdeck::CommandPalette::Command> MainPluginEditor::buildCommandLis
         ,{ 53, "Toggle Razor Tool", "Enable or disable split-on-click editing", "" }
         ,{ 54, "Toggle Replay Follow", "Keep the playhead in view during playback", "" }
         ,{ 55, "Fit Replay to Window", "Zoom to the complete arrangement", "" }
-        ,{ 56, "Command Search", "Search and run every StemDeck action", "" }
+        ,{ 56, "Command Search", "Search and run every Songboard action", "" }
         ,{ 57, "Restore Sound", "Reset gains, EQ, routing and inserts to a safe audible path", "" }
         ,{ 58, "Audio/MIDI Setup", "Choose the standalone output device and buffer size", "" }
         ,{ 59, processorRef.isMasterMonitorMono() ? "Disable Monitor Mono" : "Enable Monitor Mono",
@@ -11447,9 +11450,9 @@ void MainPluginEditor::updateMidiLearnUI()
             if (result == kExport)
             {
                 auto chooser = std::make_shared<juce::FileChooser> (
-                    "Export StemDeck controller preset",
+                    "Export Songboard controller preset",
                     juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                        .getChildFile ("StemDeck Controller.sdmidimap"),
+                        .getChildFile ("Songboard Controller.sdmidimap"),
                     "*.sdmidimap");
                 chooser->launchAsync (juce::FileBrowserComponent::saveMode
                                       | juce::FileBrowserComponent::canSelectFiles,
@@ -11474,7 +11477,7 @@ void MainPluginEditor::updateMidiLearnUI()
             if (result == kImport)
             {
                 auto chooser = std::make_shared<juce::FileChooser> (
-                    "Import StemDeck controller preset",
+                    "Import Songboard controller preset",
                     juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
                     "*.sdmidimap");
                 chooser->launchAsync (juce::FileBrowserComponent::openMode
