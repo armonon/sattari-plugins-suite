@@ -13,9 +13,8 @@ targets:
     platform: iOS
     sources:
       - path: StemDeckStemLab.swift
-      - path: ../Sources/AudioIO.swift
-      - path: ../Sources/SCNetDSP.swift
-      - path: ../Sources/SCNetSeparator.swift
+      - path: ProgressiveStemPlayback.swift
+      - path: ../Sources
       # Place the uncompiled SCNet .mlpackage in ../Models/ before generating.
       # Xcode compiles it for iPhone; don't copy the macOS .mlmodelc here.
       - path: ../Models

@@ -44,11 +44,37 @@ do {
         try require(maximumError < 0.001, "resampled waveform accuracy")
         try require(left[frames...].allSatisfy({ $0 == 0 }) && right[frames...].allSatisfy({ $0 == 0 }), "partial window zero padding")
         print("PASS \(Int(rate))Hz \(channels)-channel decode: 44100 stereo frames, max error \(maximumError)")
+        let streaming = try StemWindowSource(input: input, decodedOutput: temporary.appendingPathComponent("stream-\(channels).wav"), cancelled: { false })
+        let streamed = try streaming.window(start: 0, count: SCNetDSP.segmentSamples)
+        try require(streamed.isLast && streamed.validFrames == frames, "streaming resampler final length")
+        try require(streamed.left == left && streamed.right == right, "streaming decoder exactly matches full decode")
+        print("PASS streaming decode parity and short-file EOF")
         do {
             _ = try StemAudioIO.decode(input, to: temporary.appendingPathComponent("cancelled.wav"), cancelled: { true })
             throw StemLabError.message("Check failed: cancellation was ignored")
         } catch is CancellationError { print("PASS cooperative decode cancellation") }
     }
+    let longFrames = 441_000
+    let longBuffer = AVAudioPCMBuffer(pcmFormat: StemAudioIO.format, frameCapacity: AVAudioFrameCount(longFrames))!
+    longBuffer.frameLength = AVAudioFrameCount(longFrames)
+    for channel in 0..<2 {
+        for frame in 0..<longFrames {
+            longBuffer.floatChannelData![channel][frame] = Float((frame * (channel + 1)) % 251) / 1000
+        }
+    }
+    let longInput = temporary.appendingPathComponent("ten-second-input.wav")
+    do { let file = try StemAudioIO.writer(longInput); try file.write(from: longBuffer) }
+    let streaming = try StemWindowSource(input: longInput, decodedOutput: temporary.appendingPathComponent("stream-long.wav"), cancelled: { false })
+    let first = try streaming.window(start: 0, count: SCNetDSP.segmentSamples)
+    try require(!first.isLast && streaming.decodedFrames < longFrames, "first window must not decode whole track")
+    try require(streaming.decodedFrames <= SCNetDSP.segmentSamples + 16_384, "bounded decoder prefix")
+    let second = try streaming.window(start: SCNetDSP.segmentSamples / 2, count: SCNetDSP.segmentSamples)
+    try require(second.isLast && second.totalFrames == longFrames, "streaming EOF exact")
+    for frame in 0..<second.validFrames {
+        try require(second.left[frame] == longBuffer.floatChannelData![0][frame + SCNetDSP.segmentSamples / 2], "overlapping streaming window left alignment")
+        try require(second.right[frame] == longBuffer.floatChannelData![1][frame + SCNetDSP.segmentSamples / 2], "overlapping streaming window right alignment")
+    }
+    print("PASS prefix-only decode and overlapping-window sample alignment")
     print("PASS all native host checks (no inference or music-quality claim)")
 } catch {
     fputs(error.localizedDescription + "\n", stderr)

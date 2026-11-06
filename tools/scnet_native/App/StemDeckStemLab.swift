@@ -8,158 +8,76 @@ import AppKit
 private let stemNames = ["Drums", "Bass", "Music", "Vocals"]
 private let stemColors: [Color] = [.orange, .cyan, .purple, .pink]
 
-/// File-backed, synchronized audition transport. Model inference never runs here.
-@MainActor
-final class StemPlayback: ObservableObject {
-    @Published private(set) var isPlaying = false
-    @Published private(set) var position: Double = 0
-    @Published private(set) var duration: Double = 0
-    @Published private(set) var levels: [Float] = [1, 1, 1, 1]
-    @Published private(set) var muted: [Bool] = [false, false, false, false]
-    @Published var master: Float = 0.7 {
-        didSet { engine.mainMixerNode.outputVolume = master }
+/// The actor owns one reusable model; its synchronous work stays off the UI/audio threads.
+private actor StemSeparatorSession {
+    private var separator: SCNetSeparator?
+    private var modelURL: URL?
+
+    func prepare(_ url: URL) throws {
+        if modelURL == url, separator != nil { return }
+        let prepared = try SCNetSeparator(modelURL: url)
+        _ = try prepared.warmUp()
+        separator = prepared
+        modelURL = url
     }
 
-    private let engine = AVAudioEngine()
-    private let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
-        componentType: kAudioUnitType_Effect,
-        componentSubType: kAudioUnitSubType_PeakLimiter,
-        componentManufacturer: kAudioUnitManufacturer_Apple,
-        componentFlags: 0,
-        componentFlagsMask: 0
-    ))
-    private let nodes = (0..<4).map { _ in AVAudioPlayerNode() }
-    private var files: [AVAudioFile] = []
-    private var sampleRate: Double = 44100
-    private var totalFrames: AVAudioFramePosition = 0
-    private var startFrame: AVAudioFramePosition = 0
-    private var timer: Timer?
-
-    init() {
-        nodes.forEach { engine.attach($0) }
-        engine.attach(limiter)
-        engine.connect(engine.mainMixerNode, to: limiter, format: nil)
-        engine.connect(limiter, to: engine.outputNode, format: nil)
-        engine.mainMixerNode.outputVolume = master
-    }
-
-    func load(_ urls: [URL]) throws {
-        stop(reset: true)
-        engine.stop()
-        files = []
-        duration = 0
-        guard urls.count == 4 else { throw StemLabError.message("Four separated WAV files are required.") }
-        let loaded = try urls.map { try AVAudioFile(forReading: $0, commonFormat: .pcmFormatFloat32, interleaved: false) }
-        guard let first = loaded.first, first.length > 0,
-              loaded.allSatisfy({ $0.processingFormat.sampleRate == first.processingFormat.sampleRate &&
-                  $0.processingFormat.channelCount == first.processingFormat.channelCount && $0.length == first.length }) else {
-            throw StemLabError.message("Stem files must have matching lengths, sample rates and channel counts.")
-        }
-        for (node, file) in zip(nodes, loaded) {
-            engine.disconnectNodeOutput(node)
-            engine.connect(node, to: engine.mainMixerNode, format: file.processingFormat)
-        }
-        files = loaded
-        totalFrames = first.length
-        sampleRate = first.processingFormat.sampleRate
-        duration = Double(totalFrames) / sampleRate
-        startFrame = 0
-        for index in nodes.indices { updateGain(index) }
-        engine.prepare()
-    }
-
-    func play() throws {
-        guard files.count == 4, !isPlaying else { return }
-        if startFrame >= totalFrames { startFrame = 0; position = 0 }
-        #if os(iOS)
-        try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
-        try AVAudioSession.sharedInstance().setActive(true)
-        #endif
-        if !engine.isRunning { try engine.start() }
-        let remaining = totalFrames - startFrame
-        guard remaining > 0, remaining <= AVAudioFramePosition(UInt32.max) else {
-            throw StemLabError.message("This audition transport supports files up to approximately 27 hours.")
-        }
-        for (node, file) in zip(nodes, files) {
-            node.scheduleSegment(file, startingFrame: startFrame, frameCount: AVAudioFrameCount(remaining), at: nil)
-        }
-        // Every stem starts on exactly the same audio host clock, including muted stems.
-        let when = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.08))
-        nodes.forEach { $0.play(at: when) }
-        isPlaying = true
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.updatePosition() }
-        }
-    }
-
-    func pause() {
-        guard isPlaying else { return }
-        updatePosition()
-        stop(reset: false)
-        startFrame = min(totalFrames, AVAudioFramePosition((position * sampleRate).rounded()))
-    }
-
-    func seek(to seconds: Double) throws {
-        let resume = isPlaying
-        stop(reset: false)
-        position = min(duration, max(0, seconds))
-        startFrame = min(totalFrames, AVAudioFramePosition((position * sampleRate).rounded()))
-        if resume { try play() }
-    }
-
-    func setLevel(_ index: Int, _ level: Float) {
-        levels[index] = min(1, max(0, level))
-        updateGain(index)
-    }
-
-    func toggleMute(_ index: Int) {
-        muted[index].toggle()
-        updateGain(index)
-    }
-
-    func stop(reset: Bool = true) {
-        timer?.invalidate()
-        timer = nil
-        nodes.forEach { $0.stop() }
-        isPlaying = false
-        if reset { position = 0; startFrame = 0 }
-    }
-
-    private func updateGain(_ index: Int) { nodes[index].volume = muted[index] ? 0 : levels[index] }
-
-    private func updatePosition() {
-        guard isPlaying, let renderTime = nodes[0].lastRenderTime,
-              let playTime = nodes[0].playerTime(forNodeTime: renderTime) else { return }
-        position = min(duration, Double(startFrame + max(0, playTime.sampleTime)) / sampleRate)
-        if position >= duration { stop(reset: false); startFrame = totalFrames }
+    func separate(model url: URL, input: URL, output: URL,
+                  onRegion: @escaping @Sendable (StemStreamRegion) -> Void,
+                  progress: @escaping @Sendable (StemSeparationProgress) -> Void) throws -> StemSeparationResult {
+        try prepare(url)
+        try Task.checkCancellation()
+        return try separator!.separate(inputURL: input, outputDirectory: output,
+            onRegion: onRegion, progress: progress, isCancelled: { Task.isCancelled })
     }
 }
 
 @MainActor
 final class StemLabModel: ObservableObject {
     @Published var sourceURL: URL?
-    @Published var modelURL: URL?
+    @Published var modelURL: URL? { didSet { if modelURL != oldValue { preloadModel() } } }
     @Published var isSeparating = false
+    @Published var modelReady = false
     @Published var progress: Double = 0
-    @Published var status = "Import a track and select a Core ML model to begin."
+    @Published var status = "Warming the separator. Import a DJ track when ready."
     @Published var failure: String?
     @Published var outputURL: URL?
     @Published var playbackReady = false
     @Published var measurement: String?
     let playback = StemPlayback()
+    private let session = StemSeparatorSession()
     private var worker: Task<Void, Never>?
+    private var preloader: Task<Void, Never>?
     private var runID = UUID()
     private var cancellationRequested = false
+    private var trackStarted: Double?
+    private var firstPlayableSeconds: Double?
+    private var pendingRegions: [Int: StemStreamRegion] = [:]
+    private var nextRegion = 0
+    private var pendingResult: StemSeparationResult?
+    private var activeOutput: URL?
+    private var modelWarmAtImport = false
+    private var firstRenderSeconds: Double?
+    private var firstRenderPosition: Double?
+    private var firstRenderProgress: Double?
+    private let evidenceWriter = DispatchQueue(label: "audio.sattari.stemlab.readiness-evidence")
+    private static func now() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
     init() {
-        if let bundled = Bundle.main.url(forResource: "scnet_coreml", withExtension: "mlmodelc") {
-            modelURL = bundled
-        }
+        if let bundled = Bundle.main.url(forResource: "scnet_coreml", withExtension: "mlmodelc") { modelURL = bundled }
         let arguments = CommandLine.arguments
         if let index = arguments.firstIndex(of: "--model"), index + 1 < arguments.count {
             modelURL = URL(fileURLWithPath: arguments[index + 1])
         }
+        playback.onFirstPlayable = { [weak self] in self?.becamePlayable() }
+        playback.onFirstRenderObserved = { [weak self] position in
+            guard let self, let started = self.trackStarted else { return }
+            self.firstRenderSeconds = Self.now() - started
+            self.firstRenderPosition = position
+            self.firstRenderProgress = self.progress
+            self.saveReadinessEvidence()
+        }
+        playback.onFailure = { [weak self] error in self?.failed(error) }
+        preloadModel()
         if let index = arguments.firstIndex(of: "--audio"), index + 1 < arguments.count {
             sourceURL = URL(fileURLWithPath: arguments[index + 1])
         }
@@ -168,59 +86,84 @@ final class StemLabModel: ObservableObject {
         }
     }
 
+    private func preloadModel() {
+        guard let url = modelURL else { modelReady = false; return }
+        modelReady = false
+        preloader?.cancel()
+        let session = self.session
+        preloader = Task { [weak self] in
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            do {
+                try await session.prepare(url)
+                guard let self, self.modelURL == url else { return }
+                self.modelReady = true
+                if !self.isSeparating && !self.playbackReady { self.status = "Separator ready. Drop or import a DJ track." }
+            } catch {
+                guard let self, self.modelURL == url, !self.isSeparating else { return }
+                self.status = "The separator could not warm up."
+                self.failure = error.localizedDescription
+            }
+        }
+    }
+
     func selectSource(_ url: URL) {
+        guard !isSeparating else { return }
         sourceURL = url
-        outputURL = nil
-        playbackReady = false
-        measurement = nil
-        failure = nil
-        playback.stop()
-        status = "Ready to prepare all four stems."
+        outputURL = nil; playbackReady = false; measurement = nil; failure = nil
+        playback.reset()
+        if modelURL != nil { separate() }
+        else { status = "Choose the supplied model to prepare this track." }
     }
 
     func report(_ error: Error) { failure = error.localizedDescription }
 
+    private func becamePlayable() {
+        guard !cancellationRequested else { return }
+        playbackReady = true
+        if let started = trackStarted, firstPlayableSeconds == nil {
+            firstPlayableSeconds = Self.now() - started
+            measurement = String(format: "All four playable in %.2fs", firstPlayableSeconds!)
+        }
+        status = isSeparating ? "Four stems ready to play. Preparing the rest ahead of you…" : "Four stems ready. Mix, mute and scrub them in sync."
+        saveReadinessEvidence()
+    }
+
     func loadPrepared(_ directory: URL) {
         guard !isSeparating else { return }
+        trackStarted = nil; firstPlayableSeconds = nil
+        activeOutput = nil
+        cancellationRequested = false
+        playbackReady = false
         do {
-            let urls = ["drums", "bass", "music", "vocals"].map {
-                directory.appendingPathComponent($0).appendingPathExtension("wav")
-            }
+            let urls = ["drums", "bass", "music", "vocals"].map { directory.appendingPathComponent($0 + ".wav") }
             try playback.load(urls)
-            outputURL = directory
-            playbackReady = true
-            failure = nil
-            status = "Loaded four exported stems. Mix, mute and scrub them in sync."
+            outputURL = directory; failure = nil
+            status = "Loading the first four-stem region…"
             let input = directory.appendingPathComponent("input.wav")
             if FileManager.default.fileExists(atPath: input.path) { sourceURL = input }
-            if let data = try? Data(contentsOf: directory.appendingPathComponent("report.json")),
-               let report = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let seconds = report["processing_seconds"] as? Double {
-                measurement = String(format: "Previous separation · Audio %.1fs · Complete %.2fs", playback.duration, seconds)
-            }
-        } catch { playbackReady = false; report(error); status = "Could not load exported stems." }
+            measurement = "Loaded prepared stems from disk"
+        } catch { failed(error) }
     }
 
     func separate() {
         guard !isSeparating, let input = sourceURL, let model = modelURL else { return }
-        playback.stop()
-        isSeparating = true
-        cancellationRequested = false
-        let jobID = UUID()
-        runID = jobID
-        progress = 0
-        failure = nil
-        measurement = nil
-        outputURL = nil
-        playbackReady = false
-        status = "Loading model and preparing audio…"
-        let name = input.deletingPathExtension().lastPathComponent
-            .replacingOccurrences(of: "/", with: "-")
+        playback.reset()
+        isSeparating = true; cancellationRequested = false
+        let jobID = UUID(); runID = jobID
+        trackStarted = Self.now(); firstPlayableSeconds = nil
+        firstRenderSeconds = nil; firstRenderPosition = nil; firstRenderProgress = nil
+        modelWarmAtImport = modelReady
+        pendingRegions.removeAll(); nextRegion = 0; pendingResult = nil
+        progress = 0; failure = nil; measurement = nil; outputURL = nil; playbackReady = false
+        status = modelReady ? "Preparing the first four stems…" : "Warming the separator, then preparing four stems…"
+        let name = input.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "/", with: "-")
         let output = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("StemDeck Stem Lab", isDirectory: true)
             .appendingPathComponent("\(name)-\(UUID().uuidString.prefix(8))", isDirectory: true)
-
-        worker = Task.detached(priority: .userInitiated) { [self] in
+        activeOutput = output
+        let session = self.session
+        worker = Task.detached(priority: .userInitiated) { [weak self] in
             let inputAccess = input.startAccessingSecurityScopedResource()
             let modelAccess = model.startAccessingSecurityScopedResource()
             defer {
@@ -229,52 +172,102 @@ final class StemLabModel: ObservableObject {
             }
             do {
                 try Task.checkCancellation()
-                let separator = try SCNetSeparator(modelURL: model)
-                try Task.checkCancellation()
-                let result = try separator.separate(
-                    inputURL: input,
-                    outputDirectory: output,
-                    progress: { update in
+                let result = try await session.separate(model: model, input: input, output: output,
+                    onRegion: { [weak self] region in
+                        Task { @MainActor [weak self] in self?.received(region, job: jobID) }
+                    }, progress: { [weak self] update in
                         Task { @MainActor [weak self] in
-                            guard let self, self.isSeparating, self.runID == jobID,
-                                  !self.cancellationRequested else { return }
+                            guard let self, self.runID == jobID, self.isSeparating, !self.cancellationRequested else { return }
                             self.progress = min(1, max(0, update.fraction))
-                            self.status = "Preparing all four stems · region \(update.completedWindows) of \(update.totalWindows)"
                         }
-                    },
-                    isCancelled: { Task.isCancelled }
-                )
+                    })
                 try Task.checkCancellation()
                 await MainActor.run { [weak self] in
-                    guard let self, self.runID == jobID else { return }
-                    do {
-                        try self.playback.load(result.stemURLs)
-                        self.playbackReady = true
-                        self.outputURL = result.directory
-                        self.progress = 1
-                        self.status = "Four stems ready. Mix, mute and scrub them in sync."
-                        self.measurement = String(format: "Audio %.1fs · First region %.2fs · Complete %.2fs", result.durationSeconds, result.firstRegionSeconds, result.processingSeconds)
-                    } catch { self.report(error); self.status = "Stems exported, but playback could not be prepared."; self.outputURL = result.directory }
-                    self.isSeparating = false
-                    self.worker = nil
+                    guard let self, self.runID == jobID, !self.cancellationRequested else { return }
+                    self.pendingResult = result
+                    self.finishIfDelivered()
                 }
             } catch {
                 let cancelled = Task.isCancelled || error is CancellationError
                 await MainActor.run { [weak self] in
                     guard let self, self.runID == jobID else { return }
-                    self.isSeparating = false
-                    self.worker = nil
-                    self.status = cancelled ? "Cancelled. Import a track or try again." : "Separation could not finish."
+                    self.playback.reset()
+                    self.playbackReady = false; self.isSeparating = false; self.worker = nil
+                    self.pendingRegions.removeAll(); self.pendingResult = nil
+                    self.status = cancelled ? "Cancelled. Import another track or try again." : "Preparation stopped."
                     if !cancelled { self.report(error) }
                 }
             }
         }
     }
 
-    func cancel() {
-        cancellationRequested = true
+    private func received(_ region: StemStreamRegion, job: UUID) {
+        guard runID == job, isSeparating, !cancellationRequested else { return }
+        pendingRegions[region.index] = region
+        do {
+            while let ready = pendingRegions.removeValue(forKey: nextRegion) {
+                try playback.append(ready)
+                nextRegion += 1
+            }
+            finishIfDelivered()
+        } catch { failed(error) }
+    }
+
+    private func finishIfDelivered() {
+        guard let result = pendingResult else { return }
+        let frames = Int64((result.durationSeconds * result.sampleRate).rounded())
+        guard Int64((playback.preparedDuration * result.sampleRate).rounded()) == frames else { return }
+        do {
+            try playback.finish(totalFrames: frames)
+            outputURL = result.directory; progress = 1
+            isSeparating = false; worker = nil; pendingResult = nil
+            status = "Track fully prepared. All four stems stay in sync."
+            if let first = firstPlayableSeconds {
+                measurement = String(format: "All four playable %.2fs · Full track %.2fs", first, Self.now() - (trackStarted ?? Self.now()))
+            }
+            saveReadinessEvidence()
+        } catch { failed(error) }
+    }
+
+    private func failed(_ error: Error) {
+        // Stop/reset transport before cancellation may retire the region files.
+        playback.reset()
+        playbackReady = false; cancellationRequested = true
         worker?.cancel()
-        status = "Cancelling after the current model operation…"
+        isSeparating = false; pendingRegions.removeAll(); pendingResult = nil
+        failure = error.localizedDescription; status = "Playback preparation stopped."
+    }
+
+    private func saveReadinessEvidence() {
+        guard let output = activeOutput, let started = trackStarted, let first = firstPlayableSeconds else { return }
+        let record: [String: Any] = [
+            "schema": "StemDeck.progressive-app-readiness.v1",
+            "created_utc": ISO8601DateFormatter().string(from: Date()),
+            "model_warm_when_track_chosen": modelWarmAtImport,
+            "track_chosen_to_four_stems_playable_seconds": first,
+            "readiness_definition": "All four first-region PCM buffers loaded in bounded player; user can press Play. This is not measured speaker latency.",
+            "track_chosen_to_first_render_clock_observed_seconds": firstRenderSeconds as Any? ?? NSNull(),
+            "first_observed_render_position_seconds": firstRenderPosition as Any? ?? NSNull(),
+            "separation_progress_at_first_render_observation": firstRenderProgress as Any? ?? NSNull(),
+            "elapsed_seconds_at_report": Self.now() - started,
+            "prepared_seconds_at_report": playback.preparedDuration,
+            "playback_position_seconds_at_report": playback.position,
+            "separation_complete_at_report": !isSeparating,
+            "underrun_count_at_report": playback.underrunCount,
+            "maximum_resident_regions": playback.maxResidentRegionCount,
+            "automatic_playback": false
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: record, options: [.prettyPrinted, .sortedKeys]) else { return }
+        let destination = output.appendingPathComponent("app-readiness.json")
+        evidenceWriter.async { try? data.write(to: destination, options: .atomic) }
+    }
+
+    func cancel() {
+        playback.reset()
+        playbackReady = false; cancellationRequested = true
+        pendingRegions.removeAll(); pendingResult = nil
+        worker?.cancel()
+        status = "Stopping after the current separation operation…"
     }
 }
 
@@ -289,8 +282,8 @@ struct StemLabView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("STEMDECK").font(.caption.weight(.bold)).tracking(4).foregroundStyle(.mint)
-                    Text("Four-stem lab").font(.largeTitle.weight(.semibold))
-                    Text("Native Core ML separation · synchronized stem playback")
+                    Text("Progressive DJ stems").font(.largeTitle.weight(.semibold))
+                    Text("Start with four stems. The rest prepares ahead of playback.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if !model.playbackReady || showingSetup {
@@ -305,8 +298,10 @@ struct StemLabView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    Button("Import audio", systemImage: "folder") { importingModel = false; importingAudio = true }
+                    Button("Import DJ track", systemImage: "folder") { importingModel = false; importingAudio = true }
                         .buttonStyle(.bordered).disabled(model.isSeparating)
+                    Text(model.modelReady ? "Separator warm · importing starts preparation automatically" : "Warming the separator · an early import includes this wait")
+                        .font(.caption).foregroundStyle(model.modelReady ? .mint : .secondary)
                     Divider()
                     Text(model.modelURL?.lastPathComponent ?? "No model selected")
                         .font(.subheadline.monospaced()).lineLimit(2)
@@ -328,15 +323,19 @@ struct StemLabView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if !model.playbackReady || showingSetup {
                       HStack {
-                        Button(model.isSeparating ? "Preparing stems…" : "Prepare four stems", systemImage: "sparkles") {
+                        Button(model.isSeparating ? "Preparing stems…" : "Prepare track", systemImage: "sparkles") {
                             model.separate()
                         }
                         .buttonStyle(.borderedProminent).tint(.mint).foregroundStyle(.black)
                         .disabled(model.sourceURL == nil || model.modelURL == nil || model.isSeparating)
-                        if model.isSeparating { Button("Cancel") { model.cancel() } }
                       }
                     }
-                    if model.isSeparating { ProgressView(value: model.progress).tint(.mint) }
+                    if model.isSeparating {
+                        HStack {
+                            ProgressView(value: model.progress).tint(.mint)
+                            Button("Stop preparation") { model.cancel() }.buttonStyle(.bordered)
+                        }
+                    }
                     Text(model.status).font(.subheadline).foregroundStyle(.secondary)
                     if let measurement = model.measurement {
                         Text(measurement).font(.caption.monospaced()).foregroundStyle(.mint)
@@ -360,7 +359,7 @@ struct StemLabView: View {
                     }
                     #endif
                 }
-                Text("This lab measures file separation before playback. It does not claim zero-latency live input or instant performance on iPhone.")
+                Text("All four stems become playable together. During preparation, you can seek within the ready range. If playback catches up, all four pause together until the next region arrives.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(24).frame(maxWidth: 760)
@@ -368,6 +367,11 @@ struct StemLabView: View {
         }
         .background(Color(red: 0.035, green: 0.045, blue: 0.065))
         .preferredColorScheme(.dark)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard !model.isSeparating, let url = urls.first, url.isFileURL else { return false }
+            model.selectSource(url)
+            return true
+        }
         .fileImporter(isPresented: $importingAudio, allowedContentTypes: importingModel ? [.folder] : [.audio]) { result in
             switch result {
             case .success(let url):
@@ -405,7 +409,8 @@ struct StemMixerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
-                Text("STEMS READY").font(.caption.weight(.bold)).tracking(2).foregroundStyle(.mint)
+                Text(playback.isBuffering ? "BUFFERING FOUR STEMS" : "FOUR STEMS READY")
+                    .font(.caption.weight(.bold)).tracking(2).foregroundStyle(playback.isBuffering ? .orange : .mint)
                 Spacer()
                 Text("44.1 kHz · Stereo").font(.caption).foregroundStyle(.secondary)
             }
@@ -428,13 +433,13 @@ struct StemMixerView: View {
             HStack(spacing: 18) {
                 Button {
                     do {
-                        if playback.isPlaying { playback.pause() } else { try playback.play() }
+                        if playback.isPlaying || playback.isBuffering { playback.pause() } else { try playback.play() }
                     } catch { reportError(error) }
                 } label: {
-                    Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
+                    Image(systemName: playback.isPlaying || playback.isBuffering ? "pause.fill" : "play.fill")
                         .font(.title2).frame(width: 44, height: 44)
                 }.buttonStyle(.borderedProminent).tint(.mint).foregroundStyle(.black)
-                    .accessibilityLabel(playback.isPlaying ? "Pause all stems" : "Play all stems")
+                    .accessibilityLabel(playback.isPlaying || playback.isBuffering ? "Pause all stems" : "Play all stems")
                 Button { do { try playback.seek(to: 0) } catch { reportError(error) } } label: {
                     Image(systemName: "backward.end.fill").frame(width: 32, height: 44)
                 }.buttonStyle(.bordered).accessibilityLabel("Return to start")
@@ -442,7 +447,9 @@ struct StemMixerView: View {
                 Text("\(time(scrubbing ? scrubPosition : playback.position)) / \(time(playback.duration))")
                     .font(.subheadline.monospacedDigit())
             }
-            Slider(value: $scrubPosition, in: 0...max(playback.duration, 0.01)) { editing in
+            Text(playback.isComplete ? "Full track ready" : "Ready to \(time(playback.preparedDuration)) of \(time(playback.duration))")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Slider(value: $scrubPosition, in: 0...max(playback.preparedDuration, 0.01)) { editing in
                 scrubbing = editing
                 if !editing { do { try playback.seek(to: scrubPosition) } catch { reportError(error) } }
             }.tint(.mint).accessibilityLabel("Playback position")

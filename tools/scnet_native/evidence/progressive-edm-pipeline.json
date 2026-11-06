@@ -1,0 +1,341 @@
+{
+  "channels": 2,
+  "compute_units_requested": "cpuAndGPU",
+  "created_utc": "2026-11-06T00:17:29Z",
+  "decode_seconds": 0.38985883505665697,
+  "decoded_frames_at_first_region": 344064,
+  "duration_seconds": 96,
+  "files_ready_seconds_excluding_model_load": 25.427718292019563,
+  "finite_and_lengths_verified": true,
+  "first_playable_region_seconds": 1.279764917009743,
+  "first_processed_region_frames": 171990,
+  "first_processed_region_is_auditionable_before_completion": true,
+  "first_processed_region_seconds": 1.279764917009743,
+  "frames_per_stem": 4233600,
+  "input_rms": 0.13864683828412425,
+  "limitations": [
+    "DJ file playback only; not microphone separation.",
+    "No iPhone latency, thermal, battery, or music-quality qualification implied.",
+    "Progressive chunks are playable before complete exports; app scheduling latency is measured separately."
+  ],
+  "load_and_processing_seconds": 26.341984334023437,
+  "model": "scnet_coreml.mlmodelc",
+  "model_load_seconds": 0.9142660420038737,
+  "model_other_maps_to": "music",
+  "model_preparation_plus_first_region_seconds": 2.1940309590136167,
+  "model_warmup_seconds": 0,
+  "overlap_policy": "positive triangular weights, normalized overlap-add; 50 percent overlap",
+  "processing_seconds": 25.427718292019563,
+  "processing_to_audio_ratio": 0.2648720655418704,
+  "published_regions": 24,
+  "reconstruction_residual_rms": 0.004675604063863162,
+  "region_ready_seconds": [
+    1.279764917009743,
+    2.3378131670178846,
+    3.4630464170186315,
+    4.47766225002124,
+    5.47019254200859,
+    6.446203958010301,
+    7.638186249998398,
+    8.592769500013674,
+    9.801444458018523,
+    10.893662042013602,
+    11.908611999999266,
+    12.831328625004971,
+    13.960695750021841,
+    15.208778208005242,
+    16.3639460420236,
+    17.399080667004455,
+    18.4859890830121,
+    19.47755820801831,
+    20.44163316700724,
+    21.35522333299741,
+    22.253363249998074,
+    23.45071375000407,
+    24.4248731250118,
+    25.420974792010384
+  ],
+  "sample_rate": 44100,
+  "schema": "StemDeck.native-four-stem.v2",
+  "stem_order": [
+    "drums",
+    "bass",
+    "music",
+    "vocals"
+  ],
+  "stem_peaks": [
+    0.9864662885665894,
+    0.10885576158761978,
+    0.7269700765609741,
+    0.36250069737434387
+  ],
+  "stem_rms": [
+    0.10058870309256436,
+    0.01598371880401648,
+    0.08605663695729987,
+    0.017773191932663284
+  ],
+  "window_hop_samples": 171990,
+  "window_samples": 343980,
+  "windows": [
+    {
+      "analysis_seconds": 0.013592750008683652,
+      "index": 0,
+      "prediction_and_copy_seconds": 0.9074920830025803,
+      "read_seconds": 0.025627333990996704,
+      "source_frames": 343980,
+      "source_start_frame": 0,
+      "synthesis_seconds": 0.21474820797448047,
+      "write_and_metrics_seconds": 0.08715220901649445
+    },
+    {
+      "analysis_seconds": 0.013360332988668233,
+      "index": 1,
+      "prediction_and_copy_seconds": 0.6623376250208821,
+      "read_seconds": 0.01335483300499618,
+      "source_frames": 343980,
+      "source_start_frame": 171990,
+      "synthesis_seconds": 0.21432416699826717,
+      "write_and_metrics_seconds": 0.1543922919954639
+    },
+    {
+      "analysis_seconds": 0.013979666982777417,
+      "index": 2,
+      "prediction_and_copy_seconds": 0.7231204580166377,
+      "read_seconds": 0.037840958015294746,
+      "source_frames": 343980,
+      "source_start_frame": 343980,
+      "synthesis_seconds": 0.21412141699693166,
+      "write_and_metrics_seconds": 0.1360632499854546
+    },
+    {
+      "analysis_seconds": 0.012871249986346811,
+      "index": 3,
+      "prediction_and_copy_seconds": 0.7028287920111325,
+      "read_seconds": 0.02106683302554302,
+      "source_frames": 343980,
+      "source_start_frame": 515970,
+      "synthesis_seconds": 0.21321629200247116,
+      "write_and_metrics_seconds": 0.06514270798652433
+    },
+    {
+      "analysis_seconds": 0.01303954198374413,
+      "index": 4,
+      "prediction_and_copy_seconds": 0.6728040410089307,
+      "read_seconds": 0.01594862501951866,
+      "source_frames": 343980,
+      "source_start_frame": 687960,
+      "synthesis_seconds": 0.21543716700398363,
+      "write_and_metrics_seconds": 0.07533233298454434
+    },
+    {
+      "analysis_seconds": 0.0128808330046013,
+      "index": 5,
+      "prediction_and_copy_seconds": 0.6676958749885671,
+      "read_seconds": 0.015684999991208315,
+      "source_frames": 343980,
+      "source_start_frame": 859950,
+      "synthesis_seconds": 0.21227170899510384,
+      "write_and_metrics_seconds": 0.06688466601190157
+    },
+    {
+      "analysis_seconds": 0.04302924999501556,
+      "index": 6,
+      "prediction_and_copy_seconds": 0.7512054580147378,
+      "read_seconds": 0.014193124981829897,
+      "source_frames": 343980,
+      "source_start_frame": 1031940,
+      "synthesis_seconds": 0.2617017089796718,
+      "write_and_metrics_seconds": 0.12170900002820417
+    },
+    {
+      "analysis_seconds": 0.01295466598821804,
+      "index": 7,
+      "prediction_and_copy_seconds": 0.6335478340042755,
+      "read_seconds": 0.021000542008550838,
+      "source_frames": 343980,
+      "source_start_frame": 1203930,
+      "synthesis_seconds": 0.22323087500990368,
+      "write_and_metrics_seconds": 0.06372562499018386
+    },
+    {
+      "analysis_seconds": 0.012849499995354563,
+      "index": 8,
+      "prediction_and_copy_seconds": 0.9043986249889713,
+      "read_seconds": 0.017352124996250495,
+      "source_frames": 343980,
+      "source_start_frame": 1375920,
+      "synthesis_seconds": 0.21350800001528114,
+      "write_and_metrics_seconds": 0.06159529197611846
+    },
+    {
+      "analysis_seconds": 0.013494208018528298,
+      "index": 9,
+      "prediction_and_copy_seconds": 0.7660639579989947,
+      "read_seconds": 0.012598499975865707,
+      "source_frames": 343980,
+      "source_start_frame": 1547910,
+      "synthesis_seconds": 0.22754166700178757,
+      "write_and_metrics_seconds": 0.07152754199341871
+    },
+    {
+      "analysis_seconds": 0.013673540990566835,
+      "index": 10,
+      "prediction_and_copy_seconds": 0.7147326249978505,
+      "read_seconds": 0.012385375011945143,
+      "source_frames": 343980,
+      "source_start_frame": 1719900,
+      "synthesis_seconds": 0.2107913749932777,
+      "write_and_metrics_seconds": 0.06317316700005904
+    },
+    {
+      "analysis_seconds": 0.01268641700153239,
+      "index": 11,
+      "prediction_and_copy_seconds": 0.6194617500004824,
+      "read_seconds": 0.01895866697304882,
+      "source_frames": 343980,
+      "source_start_frame": 1891890,
+      "synthesis_seconds": 0.20777008301229216,
+      "write_and_metrics_seconds": 0.06388320800033398
+    },
+    {
+      "analysis_seconds": 0.012461874983273447,
+      "index": 12,
+      "prediction_and_copy_seconds": 0.8352383750025183,
+      "read_seconds": 0.010348417010391131,
+      "source_frames": 343980,
+      "source_start_frame": 2063880,
+      "synthesis_seconds": 0.22156929201446474,
+      "write_and_metrics_seconds": 0.04966029099887237
+    },
+    {
+      "analysis_seconds": 0.012856624991400167,
+      "index": 13,
+      "prediction_and_copy_seconds": 0.8473142079892568,
+      "read_seconds": 0.013826292008161545,
+      "source_frames": 343980,
+      "source_start_frame": 2235870,
+      "synthesis_seconds": 0.3027023750182707,
+      "write_and_metrics_seconds": 0.07157199998619035
+    },
+    {
+      "analysis_seconds": 0.013816332997521386,
+      "index": 14,
+      "prediction_and_copy_seconds": 0.7439157500048168,
+      "read_seconds": 0.014947166986530647,
+      "source_frames": 343980,
+      "source_start_frame": 2407860,
+      "synthesis_seconds": 0.27782899999874644,
+      "write_and_metrics_seconds": 0.10492387501290068
+    },
+    {
+      "analysis_seconds": 0.012856207991717383,
+      "index": 15,
+      "prediction_and_copy_seconds": 0.702423542010365,
+      "read_seconds": 0.016976375016383827,
+      "source_frames": 343980,
+      "source_start_frame": 2579850,
+      "synthesis_seconds": 0.23554424999747425,
+      "write_and_metrics_seconds": 0.06644687498919666
+    },
+    {
+      "analysis_seconds": 0.012565167009597644,
+      "index": 16,
+      "prediction_and_copy_seconds": 0.7597743749793153,
+      "read_seconds": 0.01253129099495709,
+      "source_frames": 343980,
+      "source_start_frame": 2751840,
+      "synthesis_seconds": 0.2333859580103308,
+      "write_and_metrics_seconds": 0.06929395900806412
+    },
+    {
+      "analysis_seconds": 0.013121707976097241,
+      "index": 17,
+      "prediction_and_copy_seconds": 0.6594524170213845,
+      "read_seconds": 0.016110084019601345,
+      "source_frames": 343980,
+      "source_start_frame": 2923830,
+      "synthesis_seconds": 0.20816812498378567,
+      "write_and_metrics_seconds": 0.0945553750207182
+    },
+    {
+      "analysis_seconds": 0.012338582979282364,
+      "index": 18,
+      "prediction_and_copy_seconds": 0.6402445000130683,
+      "read_seconds": 0.019360584003152326,
+      "source_frames": 343980,
+      "source_start_frame": 3095820,
+      "synthesis_seconds": 0.20859066699631512,
+      "write_and_metrics_seconds": 0.08327970799291506
+    },
+    {
+      "analysis_seconds": 0.012454749987227842,
+      "index": 19,
+      "prediction_and_copy_seconds": 0.6068431660241913,
+      "read_seconds": 0.015108624997083098,
+      "source_frames": 343980,
+      "source_start_frame": 3267810,
+      "synthesis_seconds": 0.20840437497827224,
+      "write_and_metrics_seconds": 0.07107400000677444
+    },
+    {
+      "analysis_seconds": 0.012519000010797754,
+      "index": 20,
+      "prediction_and_copy_seconds": 0.5973960419942159,
+      "read_seconds": 0.011815625010058284,
+      "source_frames": 343980,
+      "source_start_frame": 3439800,
+      "synthesis_seconds": 0.20871104099205695,
+      "write_and_metrics_seconds": 0.06749750001472421
+    },
+    {
+      "analysis_seconds": 0.012430582981323823,
+      "index": 21,
+      "prediction_and_copy_seconds": 0.6215680420282297,
+      "read_seconds": 0.012976833007996902,
+      "source_frames": 343980,
+      "source_start_frame": 3611790,
+      "synthesis_seconds": 0.48730595799861476,
+      "write_and_metrics_seconds": 0.06370091697317548
+    },
+    {
+      "analysis_seconds": 0.012768665998009965,
+      "index": 22,
+      "prediction_and_copy_seconds": 0.6626620420138352,
+      "read_seconds": 0.010437291988637298,
+      "source_frames": 343980,
+      "source_start_frame": 3783780,
+      "synthesis_seconds": 0.21040016697952524,
+      "write_and_metrics_seconds": 0.07674370802124031
+    },
+    {
+      "analysis_seconds": 0.012523457990027964,
+      "index": 23,
+      "prediction_and_copy_seconds": 0.6312254589865915,
+      "read_seconds": 0.009408333018654957,
+      "source_frames": 277830,
+      "source_start_frame": 3955770,
+      "synthesis_seconds": 0.21029604101204313,
+      "write_and_metrics_seconds": 0.12971079201088287
+    }
+  ],
+  "fixture": "Tracktion Engine DemoRunner edm_song.ogg, 96 seconds; local test only",
+  "unchanged_from_offline_reference": {
+    "drums": {
+      "wav_sha256": "a7b2574b49980aa44a32a460d67596756045061c65596b079cfd969464628ef0",
+      "identical": true
+    },
+    "bass": {
+      "wav_sha256": "cb3878ab7a7d0220cf297d6733feac2eb5b83d2413567f541eca08c7452f21ca",
+      "identical": true
+    },
+    "music": {
+      "wav_sha256": "0c1774a40120d38fe803d2ae650b156f529c684cf98ab844613cafaae3339c99",
+      "identical": true
+    },
+    "vocals": {
+      "wav_sha256": "380fb14a6bbeea1046d31f31eee0ad999f98d5dcc8b3f37d730a5fbe354343c8",
+      "identical": true
+    }
+  }
+}

@@ -30,7 +30,29 @@ measure a complete audio pipeline. The implementation follow-up below now
 provides a working native file pipeline; physical-iPhone and music-quality
 qualification remain outstanding.
 
-WORKING PROTOTYPE FOLLOW-UP — NOVEMBER 5
+PROGRESSIVE DJ UPDATE — NOVEMBER 5
+
+The user clarified the target: DJ tracks only, with approximately two seconds of
+initial preparation acceptable, then progressive four-stem playback. Incoming
+microphone separation is outside the current task. All four sources must still
+become usable together.
+
+The native app now supports that progressive workflow. It preloads the model,
+decodes only a bounded prefix, publishes four closed stem regions atomically,
+and plays them while later regions continue preparing. It no longer waits for
+the full track. Actual first four-stem publication on the 96-second M3 test was
+1.280 seconds after model construction, or 2.195 seconds including construction.
+Only 7.802 seconds of source had been decoded then. Final WAV hashes match the
+earlier offline result exactly; progressive region PCM matches final output.
+
+Muted audio-engine tests confirm four rendered clocks aligned within one sample,
+explicit four-lane buffering/resume, bounded three-region PCM cache, seek/EOF
+handling and cancellation generation guards. The Mac producer kept ahead of
+playback deadlines. App readiness/render observations are measured separately;
+physical iPhone timing, sustained load and multiple decks remain unqualified.
+Current implementation, limitations and evidence: tools/scnet_native/README.txt.
+
+EARLIER OFFLINE PROTOTYPE FOLLOW-UP — NOVEMBER 5
 
 tools/scnet_native/ now contains a real native Swift/Accelerate/Core ML SCNet
 separator plus a SwiftUI four-stem audition app. It decodes/resamples local

@@ -1,0 +1,21 @@
+{
+  "all_four_regions_contiguous_and_playable_during_callback": true,
+  "callback_validation_seconds": 0.03977937396848574,
+  "complete_processing_seconds_including_callback_validation": 25.429332999978215,
+  "first_callback_before_track_completion": true,
+  "first_region_callback_seconds_model_already_constructed": 1.280112582986476,
+  "frames_per_stem": 4233600,
+  "model_construction_plus_first_region_callback_seconds": 2.194561290962156,
+  "model_construction_seconds": 0.91444870797568,
+  "only_first_chunk_set_existed_at_first_callback": true,
+  "pcm_samples_compared": 33868800,
+  "producer_deadline_assumed_audio_start_seconds": 1.360112582986476,
+  "producer_deadline_is_actual_device_playback_measurement": false,
+  "producer_deadline_minimum_margin_seconds": 2.921953750007088,
+  "producer_deadline_misses": 0,
+  "region_count": 24,
+  "region_pcm_bit_identical_to_final_wavs": true,
+  "schema": "StemDeck.progressive-pipeline-validation.v1",
+  "scope": "Single real inference run with immediate in-callback file validation and final PCM parity. No second model run. Model/OS caches uncontrolled; model construction does not imply cold OS caches. This test adds measured callback verification overhead. Audio-device start and underruns require separate transport measurements.",
+  "fixture": "Tracktion Engine DemoRunner edm_song.ogg, 96 seconds; local test only"
+}

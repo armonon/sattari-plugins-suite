@@ -1,0 +1,281 @@
+{
+  "schema": "StemDeck.graph-audit.v1",
+  "label": "progressive-four-stem-edm",
+  "utc": "2026-11-06T00:17:03.052973+00:00",
+  "artifact": {
+    "name": "scnet_coreml_macos.mlmodelc.zip",
+    "bytes": 34519243,
+    "sha256": "be643849c2a1402f7924d820ed305f01845b3f3aa03a17436591cec65c8fb94d"
+  },
+  "command": [
+    "progressive-checks",
+    "pinned native Core ML model",
+    "project-bundled edm_song.ogg",
+    "Progressive-EDM"
+  ],
+  "hardware": {
+    "os": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M3",
+    "ram_bytes": "25769803776"
+  },
+  "swap_before": "total = 17408.00M  used = 16414.62M  free = 993.38M  (encrypted)",
+  "free_bytes_before": 2604470272,
+  "limits": {
+    "wall_seconds": 120.0,
+    "sampled_child_rss_mib": 1536.0
+  },
+  "scope": "Real 96-second music, progressive native four-stem pipeline. First callback opens and reads all four closed region WAVs before worker resumes. Final sample-exact region concatenation validation. Producer deadline simulation is not audio-device playback; no iPhone claim. Child RSS excludes Core ML/GPU services; caches uncontrolled.",
+  "exit_code": 0,
+  "guard": null,
+  "wall_seconds": 27.024574333016062,
+  "sampled_peak_child_rss_bytes": 609894400,
+  "events": [
+    {
+      "event": "start",
+      "mode": "real progressive four-stem pipeline verification"
+    },
+    {
+      "callback_seconds": 1.280112582986476,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 0,
+      "start_frame": 0,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 2.3381588329793885,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 1,
+      "start_frame": 171990,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 3.4633925829839427,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 2,
+      "start_frame": 343980,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 4.478007749974495,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 3,
+      "start_frame": 515970,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 5.47053833300015,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 4,
+      "start_frame": 687960,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 6.446549124986632,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 5,
+      "start_frame": 859950,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 7.6385318329848815,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 6,
+      "start_frame": 1031940,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 8.593114749994129,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 7,
+      "start_frame": 1203930,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 9.801791082980344,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 8,
+      "start_frame": 1375920,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 10.894007374998182,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 9,
+      "start_frame": 1547910,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 11.908957040985115,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 10,
+      "start_frame": 1719900,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 12.831673874985427,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 11,
+      "start_frame": 1891890,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 13.961040915979538,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 12,
+      "start_frame": 2063880,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 15.209123749984428,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 13,
+      "start_frame": 2235870,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 16.36429112497717,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 14,
+      "start_frame": 2407860,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 17.39942624999094,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 15,
+      "start_frame": 2579850,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 18.48633470799541,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 16,
+      "start_frame": 2751840,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 19.47790337499464,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 17,
+      "start_frame": 2923830,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 20.44197804099531,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 18,
+      "start_frame": 3095820,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 21.355568624974694,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 19,
+      "start_frame": 3267810,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 22.253709207987413,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 20,
+      "start_frame": 3439800,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 23.451058707985794,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 21,
+      "start_frame": 3611790,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 24.425218040996697,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 171990,
+      "index": 22,
+      "start_frame": 3783780,
+      "total_frames": 4233600
+    },
+    {
+      "callback_seconds": 25.421320124994963,
+      "event": "region_verified",
+      "four_complete_wavs_read_before_callback_return": true,
+      "frames": 277830,
+      "index": 23,
+      "start_frame": 3955770,
+      "total_frames": 4233600
+    },
+    {
+      "event": "complete",
+      "report": "progressive-validation.json",
+      "validation": {
+        "all_four_regions_contiguous_and_playable_during_callback": true,
+        "callback_validation_seconds": 0.03977937396848574,
+        "complete_processing_seconds_including_callback_validation": 25.429332999978215,
+        "first_callback_before_track_completion": true,
+        "first_region_callback_seconds_model_already_constructed": 1.280112582986476,
+        "frames_per_stem": 4233600,
+        "model_construction_plus_first_region_callback_seconds": 2.194561290962156,
+        "model_construction_seconds": 0.91444870797568,
+        "only_first_chunk_set_existed_at_first_callback": true,
+        "pcm_samples_compared": 33868800,
+        "producer_deadline_assumed_audio_start_seconds": 1.360112582986476,
+        "producer_deadline_is_actual_device_playback_measurement": false,
+        "producer_deadline_minimum_margin_seconds": 2.921953750007088,
+        "producer_deadline_misses": 0,
+        "region_count": 24,
+        "region_pcm_bit_identical_to_final_wavs": true,
+        "schema": "StemDeck.progressive-pipeline-validation.v1",
+        "scope": "Single real inference run with immediate in-callback file validation and final PCM parity. No second model run. Model/OS caches uncontrolled; model construction does not imply cold OS caches. This test adds measured callback verification overhead. Audio-device start and underruns require separate transport measurements."
+      }
+    }
+  ],
+  "swap_after": "total = 17408.00M  used = 16457.69M  free = 950.31M  (encrypted)",
+  "free_bytes_after": 2247692288,
+  "complete": true
+}

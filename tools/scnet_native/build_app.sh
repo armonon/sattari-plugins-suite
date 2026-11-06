@@ -49,9 +49,8 @@ fi
 mkdir -p "$APP_PATH/Contents/MacOS" "$APP_PATH/Contents/Resources"
 xcrun swiftc -O -swift-version 5 -parse-as-library \
     -target arm64-apple-macos14.0 \
-    "$TASK_DIR/Sources/AudioIO.swift" \
-    "$TASK_DIR/Sources/SCNetDSP.swift" \
-    "$TASK_DIR/Sources/SCNetSeparator.swift" \
+    "$TASK_DIR"/Sources/*.swift \
+    "$TASK_DIR/App/ProgressiveStemPlayback.swift" \
     "$TASK_DIR/App/StemDeckStemLab.swift" \
     -o "$APP_PATH/Contents/MacOS/StemDeckStemLab"
 

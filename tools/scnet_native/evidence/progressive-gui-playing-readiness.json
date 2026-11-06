@@ -1,0 +1,17 @@
+{
+  "automatic_playback": false,
+  "created_utc": "2026-11-06T00:26:23Z",
+  "elapsed_seconds_at_report": 69.90372254198883,
+  "first_observed_render_position_seconds": 0.03111111111111111,
+  "maximum_resident_regions": 3,
+  "model_warm_when_track_chosen": true,
+  "playback_position_seconds_at_report": 64.48977324263039,
+  "prepared_seconds_at_report": 96,
+  "readiness_definition": "All four first-region PCM buffers loaded in bounded player; user can press Play. This is not measured speaker latency.",
+  "schema": "StemDeck.progressive-app-readiness.v1",
+  "separation_complete_at_report": true,
+  "separation_progress_at_first_render_observation": 0.08125,
+  "track_chosen_to_first_render_clock_observed_seconds": 5.41209450000315,
+  "track_chosen_to_four_stems_playable_seconds": 2.0717638339847326,
+  "underrun_count_at_report": 0
+}
