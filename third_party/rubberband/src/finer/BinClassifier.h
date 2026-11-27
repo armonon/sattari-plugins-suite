@@ -92,14 +92,13 @@ public:
 
     void reset()
     {
-        while (m_vfQueue.getReadSpace() > 0) {
+        // The queue owns a fixed set of lag buffers. Rotate exactly its
+        // current length to clear them without changing ownership or order;
+        // reset may be called on the audio thread.
+        const int queued = m_vfQueue.getReadSpace();
+        for (int i = 0; i < queued; ++i) {
             process_t *entry = m_vfQueue.readOne();
-            deallocate(entry);
-        }
-        
-        for (int i = 0; i < m_parameters.horizontalFilterLag; ++i) {
-            process_t *entry =
-                allocate_and_zero<process_t>(m_parameters.binCount);
+            v_zero(entry, m_parameters.binCount);
             m_vfQueue.write(&entry, 1);
         }
 

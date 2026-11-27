@@ -160,6 +160,7 @@ public:
      * will just return the given ratio.
      */
     double getEffectiveRatio(double ratio) const;
+    double getPendingOutputFrames() const;
     
     /**
      * Reset the internal processing state so that the next call

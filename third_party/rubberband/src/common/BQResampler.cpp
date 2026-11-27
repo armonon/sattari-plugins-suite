@@ -230,6 +230,19 @@ BQResampler::resampleInterleaved(float *const out,
 }
 
 double
+BQResampler::getPendingOutputFrames() const
+{
+    if (!m_initialised) return 0.0;
+    // Convert retained input frames and the carried fractional phase to the
+    // current output grid. Unlike a sum of per-call ratios this includes input
+    // that was buffered before the most recent ratio change.
+    const double phases = m_s->parameters.numerator;
+    return (double(m_s->fill - m_s->centre) / m_channels
+            + double(m_s->current_phase - m_s->initial_phase) / phases
+            + m_s->phase_fraction) * m_s->parameters.effective;
+}
+
+double
 BQResampler::getEffectiveRatio(double ratio) const {
     if (m_initialised && ratio == m_s->parameters.ratio) {
         return m_s->parameters.effective;

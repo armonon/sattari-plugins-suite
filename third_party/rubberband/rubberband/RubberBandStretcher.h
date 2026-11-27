@@ -600,6 +600,16 @@ public:
     void setPitchScale(double scale);
 
     /**
+     * Local extension for fixed source-time alignment in real-time R3 using
+     * OptionPitchHighConsistency. Disabled by default; ignored by R2. Call at
+     * a stream reset, after setting the initial pitch scale, before requesting
+     * getPreferredStartPad()/getStartDelay() or processing input. The caller
+     * must apply that pad/trim and reserve fixed output latency. This aligns
+     * frame centres; it does not promise preservation of every transient shape.
+     */
+    void setSourceFrameAlignment(bool enabled);
+
+    /**
      * Set a pitch scale for the vocal formant envelope separately
      * from the overall pitch scale.  This is a ratio of target
      * frequency to source frequency.  For example, a ratio of 2.0

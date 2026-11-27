@@ -212,7 +212,46 @@ if(BUILD_TESTING)
         set_tests_properties(${recovery_target} PROPERTIES
             TIMEOUT 300 LABELS "contract;auto-pitch;recovery" RUN_SERIAL TRUE)
     endforeach()
+    option(SATTARI_AUTOPITCH_ALLOCATION_AUDIT "Build the macOS 14+ test-only allocator interposer" OFF)
+    if(APPLE AND SATTARI_AUTOPITCH_ALLOCATION_AUDIT)
+        add_library(SattariAllocationAudit SHARED EXCLUDE_FROM_ALL tests/allocation_interposer.cpp)
+        target_compile_features(SattariAllocationAudit PRIVATE cxx_std_17)
+        target_compile_options(SattariAllocationAudit PRIVATE
+            -fno-builtin -fno-omit-frame-pointer -fno-lto -mmacosx-version-min=14.0)
+        target_link_options(SattariAllocationAudit PRIVATE -fno-lto -mmacosx-version-min=14.0)
+        add_executable(AutoPitchAllocationContract EXCLUDE_FROM_ALL tests/allocation_contract.cpp)
+        target_include_directories(AutoPitchAllocationContract PRIVATE
+            src $<TARGET_PROPERTY:SattariAutoPitch,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(AutoPitchAllocationContract PRIVATE
+            $<TARGET_PROPERTY:SattariAutoPitch,COMPILE_DEFINITIONS>
+            JucePlugin_Build_Standalone=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+        target_compile_options(AutoPitchAllocationContract PRIVATE -fno-builtin -mmacosx-version-min=14.0)
+        target_link_options(AutoPitchAllocationContract PRIVATE -mmacosx-version-min=14.0)
+        target_link_libraries(AutoPitchAllocationContract PRIVATE SattariAutoPitch SattariAllocationAudit)
+        if(SATTARI_AUTOPITCH_ENABLE_ARA)
+            target_sources(AutoPitchAllocationContract PRIVATE
+                ../../third_party/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp)
+        endif()
+        add_test(NAME AutoPitchAllocationContract COMMAND AutoPitchAllocationContract)
+        set_tests_properties(AutoPitchAllocationContract PROPERTIES
+            TIMEOUT 300 LABELS "contract;auto-pitch;realtime;allocation" RUN_SERIAL TRUE)
+    endif()
     if(TARGET sattari_rubberband)
+        add_executable(AutoPitchClassifierResetContract EXCLUDE_FROM_ALL
+            tests/rubberband_classifier_reset_contract.cpp)
+        target_include_directories(AutoPitchClassifierResetContract PRIVATE
+            ../../third_party/rubberband/src)
+        target_compile_features(AutoPitchClassifierResetContract PRIVATE cxx_std_17)
+        target_compile_definitions(AutoPitchClassifierResetContract PRIVATE NO_TIMING NO_TIMING_COMPLETE_NOOP)
+        add_test(NAME AutoPitchClassifierResetContract COMMAND AutoPitchClassifierResetContract)
+        set_tests_properties(AutoPitchClassifierResetContract PROPERTIES
+            TIMEOUT 30 LABELS "contract;auto-pitch;realtime;reset")
+        add_executable(AutoPitchRubberBandSourceAlignmentContract EXCLUDE_FROM_ALL
+            tests/rubberband_source_alignment_contract.cpp)
+        target_link_libraries(AutoPitchRubberBandSourceAlignmentContract PRIVATE sattari_rubberband)
+        add_test(NAME AutoPitchRubberBandSourceAlignmentContract COMMAND AutoPitchRubberBandSourceAlignmentContract)
+        set_tests_properties(AutoPitchRubberBandSourceAlignmentContract PROPERTIES
+            TIMEOUT 120 LABELS "contract;auto-pitch;latency")
         add_executable(AutoPitchResamplerPhaseContract EXCLUDE_FROM_ALL
             tests/rubberband_phase_carry_contract.cpp)
         target_link_libraries(AutoPitchResamplerPhaseContract PRIVATE sattari_rubberband)
@@ -227,14 +266,24 @@ if(BUILD_TESTING)
     add_test(NAME AutoPitchAutoKeyEvidence COMMAND AutoPitchCoreContract --autokey-evidence)
     set_tests_properties(AutoPitchAutoKeyEvidence PROPERTIES
         TIMEOUT 180 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
+    add_test(NAME AutoPitchCore COMMAND AutoPitchCoreContract)
+    set_tests_properties(AutoPitchCore PROPERTIES
+        TIMEOUT 900 LABELS "contract;auto-pitch;recovery" RUN_SERIAL TRUE)
     add_test(NAME AutoPitchNoHarmFast COMMAND AutoPitchNoHarm
         --check 1 --check 2 --check 3 --check 4 --check 5 --check 6 --check 7)
     add_test(NAME AutoPitchStudioRateIntegrity COMMAND AutoPitchNoHarm --check 9)
     add_test(NAME AutoPitchStudioLatencyTruth COMMAND AutoPitchNoHarm --check 10)
+    add_test(NAME AutoPitchTransposeTiming COMMAND AutoPitchNoHarm --check 11)
     add_test(NAME AutoPitchStudioRealtimeSafety COMMAND AutoPitchNoHarm --check 12)
     set_tests_properties(AutoPitchNoHarmFast AutoPitchStudioRateIntegrity
         AutoPitchStudioLatencyTruth AutoPitchStudioRealtimeSafety
         PROPERTIES TIMEOUT 900 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
+    # The complete preset/state/automation matrix takes about 19 minutes on
+    # the qualification Mac. These are wall-clock limits, not audio-quality
+    # tolerances; retain every assertion on slower machines and under Rosetta.
+    set_tests_properties(AutoPitchNoHarmFast PROPERTIES TIMEOUT 3600)
+    set_tests_properties(AutoPitchStudioRateIntegrity AutoPitchTransposeTiming
+        PROPERTIES TIMEOUT 1800 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
 endif()
 
 # Offline render + null-test driver (regression net on the actual sound).

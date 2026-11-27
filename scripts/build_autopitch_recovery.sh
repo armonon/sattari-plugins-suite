@@ -14,10 +14,12 @@ cmake -S "$repo_dir/plugins/auto-pitch" -B "$build_dir" -G Ninja \
   -DONNXRUNTIME_ROOT="$repo_dir/third_party/onnxruntime-1.22.0" \
   -DSATTARI_AUTOPITCH_PRINT_ENGINE=RUBBERBAND \
   -DSATTARI_USE_SIGNALSMITH=OFF -DSATTARI_USE_ELASTIQUE=OFF \
+  -DSATTARI_AUTOPITCH_ALLOCATION_AUDIT=ON \
   -DBUILD_TESTING=ON
 cmake --build "$build_dir" --parallel "$jobs" --target \
   SattariAutoPitch_AU SattariAutoPitch_VST3 \
   AutoPitchCoreContract AutoPitchNoHarm AutoPitchARAContract \
   AutoPitchCallbackScheduleContract AutoPitchResamplerPhaseContract AutoPitchResamplerContinuityContract \
   AutoPitchLiveTargetStereoContract AutoPitchLiveGuidedStereoContract \
-  AutoPitchRecoveryStateContract
+  AutoPitchRecoveryStateContract AutoPitchAllocationContract AutoPitchClassifierResetContract \
+  AutoPitchRubberBandSourceAlignmentContract

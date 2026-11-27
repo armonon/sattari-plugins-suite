@@ -77,7 +77,11 @@ public:
                         size_t increment,
                         size_t analysisWindowSize,
                         size_t synthesisWindowSize,
-                        bool alignFrameStarts);
+                        bool alignFrameStarts,
+                        double outputFrameOffset = 0.0);
+
+    // Local R3 source-time alignment uses the resampler's actual output clock.
+    void setOutputFramePosition(double position) { m_outFrameCounter = position; }
 
     void setUseHardPeaks(bool use) { m_useHardPeaks = use; }
 

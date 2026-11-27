@@ -115,11 +115,18 @@ inline int run()
             phase += juce::MathConstants<double>::twoPi * 220.0 / 48000.0;
             block.setSample (0, i, sample); block.setSample (1, i, sample);
         }
-        playhead.seconds = 0.5;
+        // A rolling host must advance its sample clock. Repeating 0.5 seconds
+        // requests a seek on every callback, so the transport-reset contract
+        // correctly clears the scheduler before it can render any audio.
+        playhead.seconds = offset / 48000.0;
         juce::MidiBuffer midi; p.processBlock (block, midi);
         output.insert (output.end(), block.getReadPointer (0), block.getReadPointer (0) + 64);
     }
     const auto folded = p.planHarmonyNow();
+    std::cout << "    folded harmony readout=" << folded.midi[0]
+              << " overlay=" << p.getHarmonyEditOverlays()[0].midi
+              << " E4power=" << tonePower (output, 24000, 48000, 329.63)
+              << " A4power=" << tonePower (output, 24000, 48000, 440.0) << "\n";
     check (folded.midi[0] == 64 && p.getHarmonyEditOverlays()[0].midi == 64
         && tonePower (output, 24000, 48000, 329.63) > 2 * tonePower (output, 24000, 48000, 440.0),
         "large lead edits fold against source range; audio and graph retain E, not clipped A");

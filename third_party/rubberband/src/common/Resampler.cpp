@@ -32,6 +32,7 @@
 #include <cmath>
 
 #include <iostream>
+#include <limits>
 #include <algorithm>
 
 #ifdef HAVE_IPP
@@ -103,6 +104,11 @@ public:
 
     virtual int getChannelCount() const = 0;
     virtual double getEffectiveRatio(double ratio) const = 0;
+    // Only BQ exposes its pending source phase. Other backends retain the
+    // duration calculator's existing virtual clock.
+    virtual double getPendingOutputFrames() const {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
 
     virtual void reset() = 0;
 };
@@ -799,6 +805,7 @@ public:
     double getEffectiveRatio(double ratio) const {
         return m_resampler->getEffectiveRatio(ratio);
     }
+    double getPendingOutputFrames() const override { return m_resampler->getPendingOutputFrames(); }
 
     void reset();
 
@@ -1386,6 +1393,9 @@ Resampler::getEffectiveRatio(double ratio) const
 {
     return d->getEffectiveRatio(ratio);
 }
+
+double
+Resampler::getPendingOutputFrames() const { return d->getPendingOutputFrames(); }
 
 void
 Resampler::reset()

@@ -260,6 +260,66 @@ void soak(double seconds,bool paced) {
     std::sort(batchDurations.begin(),batchDurations.end());std::printf("SOAK_BATCH profiles=4 deadline_ms=%.6f late_batches=%ld sum_render_p99_ms=%.6f sum_render_p999_ms=%.6f sum_render_max_ms=%.6f\n",1000*block/rate,lateBatches,batchDurations[size_t(.99*(batchDurations.size()-1))],batchDurations[size_t(.999*(batchDurations.size()-1))],batchDurations.back());
     verdict(!paced||elapsed>=seconds,"soak-duration");
 }
+
+void transposeSoak(double seconds,bool paced) {
+    if(!std::isfinite(seconds)||seconds<6||seconds>86400)throw std::runtime_error("transpose soak seconds must be 6..86400");
+    constexpr double rate=48000;constexpr int block=512,envFrames=480;constexpr long segmentFrames=12*48000;
+    // Continuous carrier avoids confusing expected silence with FIFO starvation.
+    // A 35ms Gaussian AM marker every400ms supplies a sharp, known envelope.
+    const auto amplitude=[](double t){const double phase=t-.4*std::floor(t/.4);const double z=(phase-.2)/.035;return .08+.15*std::exp(-.5*z*z)+.02*std::sin(2*pi*.7*t);};
+    Audio source;source.l.resize(10*48000);source.r.resize(source.l.size());
+    for(size_t i=0;i<source.l.size();++i)source.l[i]=source.r[i]=float(amplitude(i/rate)*std::sin(2*pi*440*i/rate));
+    Unit unit;Config cfg;setup(unit,cfg);unit.set("Transpose to Key",1);unit.setPlain("Transpose",-12);unit.setPlain("Output Gain",0);
+    Context ctx{&source,rate};ctx.loop=true;unit.configure(ctx,false);
+    auto latency=[&](){Float64 value=0;UInt32 bytes=sizeof(value);require(AudioUnitGetProperty(unit.unit,kAudioUnitProperty_Latency,kAudioUnitScope_Global,0,&value,&bytes),"transpose soak latency");return int(std::llround(value*rate));};
+    const int declared=latency();
+    std::vector<float> left(block),right(block),segment;segment.reserve(segmentFrames);
+    struct Buffers{UInt32 count;AudioBuffer b[2];}buffers{2,{{1,0,left.data()},{1,0,right.data()}}};
+    std::vector<double> durations;durations.reserve(size_t(seconds*rate/block)+2);
+    double energy=0,maxAbs=0,maxLR=0,maxPitchError=0,maxEnvelopePdcErrorMs=0,minEnvelopeCorrelation=1;long zeroBlocks=0,lateCallbacks=0,segments=0,frames=0,nextHeartbeat=0;bool allLatencyFixed=declared>0;
+    const long total=long(seconds*rate);const auto began=std::chrono::steady_clock::now();
+    const auto envelopeObservation=[&](const std::vector<float>& samples,long begin){
+        struct EnvelopePoint{double seconds,value;};std::vector<EnvelopePoint> envelope;
+        for(size_t s=2*48000;s+envFrames<=samples.size();s+=envFrames){double sum=0;for(size_t i=0;i<envFrames;++i)sum+=double(samples[s+i])*samples[s+i];envelope.push_back({(begin+double(s)+.5*envFrames)/rate,std::sqrt(sum/envFrames)});}
+        double bestCorrelation=-2;int bestLag=0;
+        for(int lag=0;lag<=9600;lag+=48){double sx=0,sy=0,sxx=0,syy=0,sxy=0;for(const auto& point:envelope){const double x=amplitude(point.seconds-lag/rate),y=point.value;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;}const double n=envelope.size(),denom=std::sqrt(std::max(0.,(n*sxx-sx*sx)*(n*syy-sy*sy)));const double correlation=denom>0?(n*sxy-sx*sy)/denom:-2;if(correlation>bestCorrelation){bestCorrelation=correlation;bestLag=lag;}}
+        return std::pair<int,double>{bestLag,bestCorrelation};
+    };
+    // Calibrate this estimator independently with known AM delays at both carrier pitches.
+    for(int knownLag:{declared,declared+960})for(double hz:{220.,880.}) {
+        std::vector<float> control(4*48000);
+        for(size_t i=0;i<control.size();++i){const double t=(double(i)-knownLag)/rate;control[i]=float(amplitude(t)*std::sin(2*pi*hz*t));}
+        const auto observation=envelopeObservation(control,0);
+        verdict(std::abs(observation.first-knownLag)<=72&&observation.second>.98,"transpose-envelope-estimator-control","hz="+std::to_string(hz)+" known_lag="+std::to_string(knownLag)+" measured_lag="+std::to_string(observation.first)+" correlation="+std::to_string(observation.second));
+    }
+    auto analyse=[&](long begin,int semitones){
+        if(segment.size()<size_t(3*rate)){std::printf("TRANSPOSE_SEGMENT skipped_short samples=%zu\n",segment.size());segment.clear();return;}
+        const double hz=frequency(segment,rate),expectedHz=semitones<0?220:880;
+        const double cents=hz>0?1200*std::log2(hz/expectedHz):INFINITY;maxPitchError=std::max(maxPitchError,std::abs(cents));
+        const auto observation=envelopeObservation(segment,begin);const int bestLag=observation.first;const double bestCorrelation=observation.second;
+        const double pdcErrorMs=1000.*(bestLag-declared)/rate;maxEnvelopePdcErrorMs=std::max(maxEnvelopePdcErrorMs,std::abs(pdcErrorMs));minEnvelopeCorrelation=std::min(minEnvelopeCorrelation,bestCorrelation);
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode,0,false);const int actualLatency=latency();allLatencyFixed&=actualLatency==declared;
+        std::printf("TRANSPOSE_SEGMENT index=%ld start_seconds=%.3f seconds=%.3f semitones=%d hz=%.9f cents=%.6f declared_samples=%d observed_envelope_lag_samples=%d envelope_pdc_error_ms=%.6f envelope_correlation=%.9f estimator_step_samples=48 observed_declared_samples=%d\n",segments,begin/rate,segment.size()/rate,semitones,hz,cents,declared,bestLag,pdcErrorMs,bestCorrelation,actualLatency);
+        verdict(std::abs(cents)<20&&actualLatency==declared,"transpose-settled-pitch/fixed-pdc segment="+std::to_string(segments));++segments;segment.clear();
+    };
+    int semitones=-12;long segmentStart=0;
+    for(long pos=0;pos<total;){
+        if(pos>segmentStart&&pos%segmentFrames==0){analyse(segmentStart,semitones);segmentStart=pos;semitones=-semitones;unit.setPlain("Transpose",float(semitones));}
+        const int n=int(std::min({long(block),total-pos,segmentStart+segmentFrames-pos}));ctx.position=pos;buffers.b[0].mDataByteSize=buffers.b[1].mDataByteSize=n*sizeof(float);
+        AudioTimeStamp stamp={};stamp.mFlags=kAudioTimeStampSampleTimeValid;stamp.mSampleTime=pos;AudioUnitRenderActionFlags flags=0;
+        const auto t=std::chrono::steady_clock::now();require(AudioUnitRender(unit.unit,&flags,&stamp,0,n,reinterpret_cast<AudioBufferList*>(&buffers)),"transpose soak render");
+        const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();durations.push_back(ms);if(ms>1000*n/rate)++lateCallbacks;
+        double blockEnergy=0;for(int i=0;i<n;++i){if(!std::isfinite(left[i])||!std::isfinite(right[i]))throw std::runtime_error("nonfinite transpose soak sample");blockEnergy+=double(left[i])*left[i];maxLR=std::max(maxLR,std::abs(double(left[i]-right[i])));maxAbs=std::max({maxAbs,std::abs(double(left[i])),std::abs(double(right[i]))});}
+        if(pos>long(rate)&&blockEnergy<1e-12)++zeroBlocks;energy+=blockEnergy;frames+=n;segment.insert(segment.end(),left.begin(),left.begin()+n);pos+=n;
+        if(pos>=nextHeartbeat){std::printf("TRANSPOSE_HEARTBEAT audio_seconds=%.3f elapsed_seconds=%.3f paced=%d semitones=%d late_callbacks=%ld\n",pos/rate,std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count(),paced,semitones,lateCallbacks);std::fflush(stdout);nextHeartbeat+=60*48000;}
+        if(paced)std::this_thread::sleep_until(began+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(pos/rate)));
+    }
+    analyse(segmentStart,semitones);const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();std::sort(durations.begin(),durations.end());
+    std::printf("TRANSPOSE_SOAK seconds=%.3f elapsed=%.3f paced=%d frames=%ld segments=%ld rms=%.9g peak=%.9g maxLR=%.9g zero_blocks=%ld late_callbacks=%ld p99_ms=%.6f p999_ms=%.6f max_ms=%.6f max_pitch_error_cents=%.6f max_envelope_pdc_error_ms=%.6f min_envelope_correlation=%.9f fixed_pdc=%d\n",seconds,elapsed,paced,frames,segments,std::sqrt(energy/frames),maxAbs,maxLR,zeroBlocks,lateCallbacks,durations[size_t(.99*(durations.size()-1))],durations[size_t(.999*(durations.size()-1))],durations.back(),maxPitchError,maxEnvelopePdcErrorMs,minEnvelopeCorrelation,allLatencyFixed);
+    std::printf("TRANSPOSE_SCOPE direct_AU_hostAPI; repeated_plus_minus_12; envelope_lag_is_observation_with_1ms_grid_not_sample_exact_alignment_gate; FIFO_health_is_output_proxy_not_internal_occupancy; no_device_or_DAW_claim\n");
+    verdict(frames==total&&segments>0&&maxLR==0&&zeroBlocks==0&&maxAbs<2&&allLatencyFixed,"transpose-soak-health");verdict(!paced||elapsed>=seconds,"transpose-soak-duration");
+}
+
 void modeSwitch() {
     for(double rate:{44100.,48000.,96000.}) {
         Audio source;source.l.resize(size_t(rate*20));source.r.resize(source.l.size());uint32_t rng=0x31415926;
@@ -327,6 +387,7 @@ int main(int argc,char** argv) {
                 std::printf("NEURAL_SCOPE enabled-control/runtime-health; no public wrapper diagnostic proves inference-result consumption; no realtime/offline bit-equality requirement\nSUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;
             }
             if(requested=="soak"||requested=="accelerated") {if(argc!=4)throw std::runtime_error("soak/accelerated requires seconds");soak(std::stod(argv[3]),requested=="soak");std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
+            if(requested=="transpose-soak"||requested=="transpose-accelerated") {if(argc!=4)throw std::runtime_error("transpose-soak/transpose-accelerated requires seconds");transposeSoak(std::stod(argv[3]),requested=="transpose-soak");std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
             if(requested=="file") {
                 if(argc!=5)throw std::runtime_error("file requires input-audio and output-prefix");
                 const auto source=readAudio(argv[3],48000);std::printf("LOCAL_AUDIO frames=%zu rate=48000 maximum_seconds=20 source=%s\n",source.l.size(),argv[3]);

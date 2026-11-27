@@ -124,6 +124,11 @@ public:
         else m_r3->setPitchScale(scale);
     }
 
+    void setSourceFrameAlignment(bool enabled)
+    {
+        if (m_r3) m_r3->setSourceFrameAlignment(enabled);
+    }
+
     RTENTRY__
     void
     setFormantScale(double scale)
@@ -400,6 +405,12 @@ void
 RubberBandStretcher::setPitchScale(double scale)
 {
     m_d->setPitchScale(scale);
+}
+
+void
+RubberBandStretcher::setSourceFrameAlignment(bool enabled)
+{
+    m_d->setSourceFrameAlignment(enabled);
 }
 
 RTENTRY__

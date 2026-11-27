@@ -63,6 +63,17 @@ R3Stretcher::R3Stretcher(Parameters parameters,
     Profiler profiler("R3Stretcher::R3Stretcher");
 
     initialise();
+    m_alignmentInitialDelay = m_guideConfiguration.longestFftSize * 0.5 / m_pitchScale;
+}
+
+void
+R3Stretcher::setSourceFrameAlignment(bool enabled)
+{
+    // Source/output-clock accounting below is for real-time R3 with a stable
+    // after-resampling topology. It must not affect the normal correction path.
+    m_sourceFrameAlignment = enabled && isRealTime() &&
+        (m_parameters.options & RubberBandStretcher::OptionPitchHighConsistency);
+    m_alignmentInitialDelay = m_guideConfiguration.longestFftSize * 0.5 / m_pitchScale;
 }
 
 void
@@ -512,7 +523,9 @@ R3Stretcher::getPreferredStartPad() const
     } else {
         bool resamplingBefore = false;
         areWeResampling(&resamplingBefore, nullptr);
-        size_t pad = getWindowSourceSize() / 2;
+        // FFT centres define audio time; the extra classification readahead
+        // in getWindowSourceSize() is processing availability, not source time.
+        size_t pad = m_sourceFrameAlignment ? m_guideConfiguration.longestFftSize / 2 : getWindowSourceSize() / 2;
         if (resamplingBefore) {
             return size_t(ceil(pad * m_pitchScale));
         } else {
@@ -529,7 +542,7 @@ R3Stretcher::getStartDelay() const
     } else {
         bool resamplingBefore = false;
         areWeResampling(&resamplingBefore, nullptr);
-        size_t delay = getWindowSourceSize() / 2;
+        size_t delay = m_sourceFrameAlignment ? m_guideConfiguration.longestFftSize / 2 : getWindowSourceSize() / 2;
         if (resamplingBefore) {
             return delay;
         } else {
@@ -547,6 +560,7 @@ R3Stretcher::getChannelCount() const
 void
 R3Stretcher::reset()
 {
+    m_alignmentInitialDelay = m_guideConfiguration.longestFftSize * 0.5 / m_pitchScale;
     m_inhop = 1;
     m_prevInhop = 1;
     m_prevOuthop = 1;
@@ -1012,13 +1026,27 @@ R3Stretcher::consume(bool final)
         // exactly once per emitted analysis frame, after confirming that a
         // frame is available. consume() may otherwise do zero or several
         // frames depending only on the caller's input partition.
+        // Align the centre of each emitted analysis frame to its source time.
+        // A changing pitch ratio moves the synthesis centre in output time;
+        // compensating only the initial getStartDelay() cannot track this.
+        // Use emitted frames plus the BQ resampler's pending phase, because
+        // summing old hop*ratio estimates loses the clock when a new ratio is
+        // applied to samples still buffered in that resampler.
+        if (m_sourceFrameAlignment && resamplingAfter && m_resampler) {
+            const double pending = m_resampler->getPendingOutputFrames();
+            if (std::isfinite(pending)) {
+                m_calculator->setOutputFramePosition(m_totalOutputDuration + pending);
+            }
+        }
         int outhop = m_calculator->calculateSingle(m_timeRatio,
                                                   effectivePitchRatio,
                                                   1.f,
                                                   inhop,
                                                   longest,
                                                   longest,
-                                                  true);
+                                                  true,
+                                                  m_sourceFrameAlignment
+                                                    ? m_alignmentInitialDelay - longest * 0.5 * effectivePitchRatio : 0.0);
         if (outhop < 1) {
             m_log.log(0, "R3Stretcher::consume: WARNING: outhop calculated as", outhop);
             outhop = 1;

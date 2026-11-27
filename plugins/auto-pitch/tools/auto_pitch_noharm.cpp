@@ -1662,7 +1662,7 @@ struct EnvelopeDelay
 {
     double milliseconds = 0.0, correlation = -1.0;
     bool interior = false;
-    bool accepted() const { return interior && correlation >= 0.15 && std::abs (milliseconds) <= 3.0; }
+    bool accepted() const { return interior && correlation >= 0.90 && std::abs (milliseconds) <= 3.0; }
 };
 
 EnvelopeDelay envelopeDelay (const juce::AudioBuffer<float>& in, const juce::AudioBuffer<float>& out,
@@ -1675,12 +1675,16 @@ EnvelopeDelay envelopeDelay (const juce::AudioBuffer<float>& in, const juce::Aud
     {
         std::vector<double> e;
         e.reserve ((size_t) (n / stride + 1));
-        const double a = std::exp (-1.0 / (0.001 * sr));
+        // Squared-amplitude RMS suppresses pitch-dependent fine structure.
+        // First-differencing a 1 ms absolute envelope gave ambiguous peaks
+        // (r < .22) across octaves; use the complete attack/sustain/release
+        // envelope and require a strong match instead.
+        const double a = std::exp (-1.0 / (0.005 * sr));
         double v = 0.0;
         for (long i = 0; i < n; ++i)
         {
-            v = a * v + (1.0 - a) * std::abs ((double) d[i]);
-            if (i % stride == 0) e.push_back (v);
+            v = a * v + (1.0 - a) * (double) d[i] * d[i];
+            if (i % stride == 0) e.push_back (std::sqrt (v));
         }
         return e;
     };
@@ -1696,14 +1700,15 @@ EnvelopeDelay envelopeDelay (const juce::AudioBuffer<float>& in, const juce::Aud
     {
         const long off = a0 + base + lag;
         if (off < 1 || off + len >= (long) ey.size()) continue;
-        double c = 0.0, xx = 0.0, yy = 0.0;
+        double c = 0.0, xx = 0.0, yy = 0.0, mx = 0.0, my = 0.0;
         for (long i = 0; i < len; ++i)
         {
-            const double xi = ex[(size_t) (a0 + i)] - ex[(size_t) (a0 + i - 1)];
-            const double yi = ey[(size_t) (off + i)] - ey[(size_t) (off + i - 1)];
-            c += xi * yi; xx += xi * xi; yy += yi * yi;
+            const double xi = ex[(size_t) (a0 + i)];
+            const double yi = ey[(size_t) (off + i)];
+            c += xi * yi; xx += xi * xi; yy += yi * yi; mx += xi; my += yi;
         }
-        const double r = c / std::sqrt (xx * yy + 1e-30);
+        const double r = (c - mx * my / len)
+            / std::sqrt (std::max (1e-30, (xx - mx * mx / len) * (yy - my * my / len)));
         if (r > best) { best = r; bestLag = lag; }
     }
     return { 1000.0 * ((base + bestLag) * stride - reported) / sr,
@@ -1840,7 +1845,7 @@ void checkTransposeHeadroom()
         }
     }
     verdict (11, "Studio transpose timing + FIFO", allPass, secondsSince (t0),
-             "steady and mid-play -12..+12: no underrun/fail-safe, fixed PDC, noise+musical onset <=3 ms, correlation >=0.15");
+             "steady and mid-play -12..+12: no underrun/fail-safe, fixed PDC, noise+musical onset <=3 ms, correlation >=0.90");
 }
 
 // ==========================================================================================

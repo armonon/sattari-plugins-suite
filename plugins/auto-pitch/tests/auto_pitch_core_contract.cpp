@@ -1343,8 +1343,9 @@ int main (int argc, char** argv)
         }
 
         // Range -> Ultra -> Range must not resume an old delay-ring moment. A
-        // freshly selected bank begins with its own qualified latency, hence the
-        // first block after returning to Range is silent in voice-only mode.
+        // freshly selected bank begins with its own qualified latency. Drain
+        // the already-rendered 128-sample outer scheduler first; then the new
+        // bank must be silent instead of resuming its old ring in voice-only mode.
         auto processHarmonyBlock = [&]
         {
             juce::AudioBuffer<float> block (2, 64);
@@ -1364,6 +1365,8 @@ int main (int argc, char** argv)
         setParameter (params, "liveProfile", 0.0f);
         for (int i = 0; i < 30; ++i) (void) processHarmonyBlock();
         setParameter (params, "liveProfile", 1.0f);
+        (void) processHarmonyBlock();
+        (void) processHarmonyBlock();
         const auto switched = processHarmonyBlock();
         if (switched.getMagnitude (0, switched.getNumSamples()) > 0.001f)
         {

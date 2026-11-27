@@ -61,6 +61,7 @@ public:
                             double ratio, bool final);
 
     double getEffectiveRatio(double ratio) const;
+    double getPendingOutputFrames() const;
     
     void reset();
 

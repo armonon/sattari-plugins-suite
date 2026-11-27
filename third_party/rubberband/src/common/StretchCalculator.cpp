@@ -329,7 +329,8 @@ StretchCalculator::calculateSingle(double timeRatio,
                                    size_t inIncrement,
                                    size_t analysisWindowSize,
                                    size_t synthesisWindowSize,
-                                   bool alignFrameStarts)
+                                   bool alignFrameStarts,
+                                   double outputFrameOffset)
 {
     double ratio = timeRatio / effectivePitchRatio;
     
@@ -410,7 +411,7 @@ StretchCalculator::calculateSingle(double timeRatio,
 
     int64_t intended, projected;
     if (alignFrameStarts) { // R3
-        intended = expectedOutFrame(m_inFrameCounter, timeRatio);
+        intended = int64_t(std::llround(expectedOutFrame(m_inFrameCounter, timeRatio) + outputFrameOffset));
         projected =
             int64_t(round(m_outFrameCounter));
     } else { // R2

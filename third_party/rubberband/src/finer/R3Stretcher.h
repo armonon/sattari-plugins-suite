@@ -69,6 +69,10 @@ public:
     
     void setTimeRatio(double ratio);
     void setPitchScale(double scale);
+
+    // Local extension. Call only at a stream reset, after setting the initial
+    // pitch scale. Default false preserves upstream monophonic rendering.
+    void setSourceFrameAlignment(bool enabled);
     void setFormantScale(double scale);
 
     double getTimeRatio() const;
@@ -341,6 +345,8 @@ protected:
     std::atomic<int> m_inhop;
     int m_prevInhop;
     int m_prevOuthop;
+    bool m_sourceFrameAlignment = false;
+    double m_alignmentInitialDelay = 0.0;
     uint32_t m_unityCount;
     int m_startSkip;
 

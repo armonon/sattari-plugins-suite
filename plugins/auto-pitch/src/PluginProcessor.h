@@ -829,9 +829,12 @@ private:
     void processScheduled (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypassed);
     void processScheduledQuantum();
     static constexpr int processingQuantum = 128;
+    static constexpr int maximumMidiEventsPerQuantum = 1024;
     juce::AudioBuffer<float> scheduledInput, scheduledOutput, scheduledDry;
     juce::MidiBuffer scheduledMidi, scheduledEventMidi;
     int scheduledFill = 0;
+    int scheduledMidiEventCount = 0;
+    bool scheduledMidiOverflow = false;
     juce::Optional<juce::AudioPlayHead::PositionInfo> scheduledPosition;
     bool transportKnown = false, transportWasRunning = false;
     juce::Optional<juce::int64> expectedTransportSample;
@@ -1078,6 +1081,11 @@ private:
 
 #if SATTARI_AUTOPITCH_HAS_RUBBERBAND
     std::vector<std::unique_ptr<RubberBand::RubberBandStretcher>> rubberBand;
+    // Both banks are built in prepareToPlay. The active bank stays in
+    // rubberBand; toggles swap ownership without allocating or rebuilding.
+    std::vector<std::unique_ptr<RubberBand::RubberBandStretcher>> rubberBandSpare;
+    bool rbUsingTransposeBank = false;
+    int rbTransposeLatencyHost = 0;
     juce::AudioBuffer<float> rubberBandOutput;
     std::vector<float> rubberBandScratch;
 

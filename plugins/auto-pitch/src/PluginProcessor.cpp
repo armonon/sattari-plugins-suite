@@ -734,6 +734,8 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     scheduledMidi.clear();
     scheduledEventMidi.clear();
     scheduledFill = 0;
+    scheduledMidiEventCount = 0;
+    scheduledMidiOverflow = false;
     scheduledPosition.reset();
     transportKnown = false;
     expectedTransportSample.reset();
@@ -1026,6 +1028,9 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
 //  thread because rubberBandOutput was never sized either.
 #if SATTARI_AUTOPITCH_HAS_RUBBERBAND
     rubberBand.clear();
+    rubberBandSpare.clear();
+    rbUsingTransposeBank = false;
+    rbTransposeLatencyHost = 0;
     const int numChannels = juce::jmax (1, getTotalNumOutputChannels());
 
     // Rubber Band is the high-fidelity PRINT engine and always uses the
@@ -1069,6 +1074,17 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
             ? (size_t) std::ceil (512.0 * rbEngineRate / currentSampleRate) + 64 : (size_t) 512);
         stretcher->setPitchScale (1.0);
         rubberBand.push_back (std::move (stretcher));
+
+        // Whole-mix transposition needs the multi-window R3 analysis to retain
+        // attacks across octaves. Keep the recovered single-window vocal bank
+        // intact: changing its analysis would alter qualified mono correction.
+        auto transpose = std::make_unique<RubberBand::RubberBandStretcher> (
+            (size_t) rbEngineRate, 1,
+            opts & ~RubberBand::RubberBandStretcher::OptionWindowShort, 1.0, 1.0);
+        transpose->setMaxProcessSize (rbResampling
+            ? (size_t) std::ceil (512.0 * rbEngineRate / currentSampleRate) + 64 : (size_t) 512);
+        transpose->setSourceFrameAlignment (true);
+        rubberBandSpare.push_back (std::move (transpose));
     }
     // rubberBandOutput doubles as the per-iteration drain chunk buffer, so give
     // it headroom for one full block of Rubber Band output at a time.
@@ -1183,7 +1199,24 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // Fixed latency floor: a host's declared buffer size must not change the
     // engine's delay or the amount of automation queued ahead of playback.
     rbCushion = juce::jmax (512, startDelay);
-    rbFifoCap = rbCushion + startDelay + 8 * preparedBlockSize + 16384;
+    if (! rubberBandSpare.empty())
+    {
+        auto& transpose = *rubberBandSpare.front();
+        const int analysisLookahead = (int) transpose.getPreferredStartPad();
+        transpose.setPitchScale (0.5); // largest output trim over the supported range
+        const int maximumOutputTrim = (int) transpose.getStartDelay();
+        transpose.setPitchScale (1.0);
+        transpose.reset();
+        const int maximumLeaf = rbResampling
+            ? (int) std::ceil (512.0 * rbEngineRate / currentSampleRate) + 64 : 512;
+        // Analysis lookahead + worst output trim + input/output chunk margins.
+        // This reserve stays fixed for every selected semitone and ratio glide.
+        rbTransposeLatencyHost = (int) std::ceil ((analysisLookahead + maximumOutputTrim
+            + 2 * maximumLeaf) * currentSampleRate / rbEngineRate)
+            + rbResamplerDelayHost + (int) std::ceil (kRbHeadroomSeconds * currentSampleRate);
+    }
+    rbFifoCap = juce::jmax (rbCushion + startDelay, rbTransposeLatencyHost)
+        + 8 * preparedBlockSize + 16384;
     rbFifo.setSize (numChannels, rbFifoCap);
     resetRbFifo();
     rbStats = {};
@@ -1396,9 +1429,9 @@ int SattariAutoPitchAudioProcessor::monoEngineLatencySamples() const noexcept
 int SattariAutoPitchAudioProcessor::transposeEngineLatencySamples() const noexcept
 {
 #if SATTARI_AUTOPITCH_HAS_RUBBERBAND
-    // Reserve the extra output trim required at the supported minimum ratio,
-    // 0.5, for EVERY transposition. Host PDC must not change as notes/ratios move.
-    return monoEngineLatencySamples() + rbGroupBase;
+    // The dedicated multi-window bank reserves its maximum causal delay once
+    // in prepare. Host PDC must not change as notes or pitch ratios move.
+    return rbTransposeLatencyHost;
 #else
     return monoEngineLatencySamples();
 #endif
@@ -1558,6 +1591,8 @@ void SattariAutoPitchAudioProcessor::releaseResources()
 
 #if SATTARI_AUTOPITCH_HAS_RUBBERBAND
     rubberBand.clear();
+    rubberBandSpare.clear();
+    rbUsingTransposeBank = false;
     rubberBandOutput.setSize (0, 0);
     rubberBandScratch.clear();
 #endif
@@ -1589,6 +1624,8 @@ void SattariAutoPitchAudioProcessor::reset()
     scheduledDry.clear();
     scheduledMidi.clear();
     scheduledEventMidi.clear();
+    scheduledMidiEventCount = 0;
+    scheduledMidiOverflow = false;
     scheduledPosition.reset();
     transportKnown = false;
     expectedTransportSample.reset();
@@ -4891,6 +4928,8 @@ void SattariAutoPitchAudioProcessor::processScheduled (juce::AudioBuffer<float>&
         transportKnown = false;
         expectedTransportSample.reset();
     }
+    auto midiEvent = midi.cbegin();
+    const auto midiEnd = midi.cend();
     for (int offset = 0; offset < buffer.getNumSamples();)
     {
         if (scheduledFill == 0)
@@ -4910,7 +4949,37 @@ void SattariAutoPitchAudioProcessor::processScheduled (juce::AudioBuffer<float>&
         const int count = juce::jmin (processingQuantum - scheduledFill, buffer.getNumSamples() - offset);
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             scheduledInput.copyFrom (ch, scheduledFill, buffer, ch, offset, count);
-        scheduledMidi.addEvents (midi, offset, count, scheduledFill - offset);
+        // The pitch target/harmony handlers consume notes, and MIDI Learn
+        // consumes CCs. Leave the host's buffer intact, but never heap-copy
+        // unsupported SysEx/system payloads into the private processing queue.
+        while (midiEvent != midiEnd && (*midiEvent).samplePosition < offset + count)
+        {
+            const auto event = *midiEvent++;
+            if (event.samplePosition < offset || event.numBytes != 3 || scheduledMidiOverflow)
+                continue;
+            const int status = event.data[0] & 0xf0;
+            if (status != 0x80 && status != 0x90 && status != 0xb0)
+                continue;
+            const int at = scheduledFill + event.samplePosition - offset;
+            if (scheduledMidiEventCount == maximumMidiEventsPerQuantum)
+            {
+                // A pathological burst must not grow a real-time buffer or
+                // leave a held note stuck after dropping its release. Retain
+                // earlier events, then release all targets at the overflow
+                // position and resume accepting input at the next quantum.
+                // Use note-offs rather than CC123: an internal panic must not
+                // bind an armed MIDI Learn control or trigger a mapped CC.
+                for (int note = 0; note < 128; ++note)
+                {
+                    const juce::uint8 release[] { 0x80, (juce::uint8) note, 0 };
+                    scheduledMidi.addEvent (release, 3, at);
+                }
+                scheduledMidiOverflow = true;
+                continue;
+            }
+            scheduledMidi.addEvent (event.data, event.numBytes, at);
+            ++scheduledMidiEventCount;
+        }
         juce::AudioBuffer<float> out (buffer.getArrayOfWritePointers(), scheduledOutput.getNumChannels(), offset, count);
         juce::AudioBuffer<float> wet (scheduledOutput.getArrayOfWritePointers(), scheduledOutput.getNumChannels(), scheduledFill, count);
         if (! bypassed && (hostBypassMix < 0.0f || hostBypassMix >= 1.0f))
@@ -4933,6 +5002,8 @@ void SattariAutoPitchAudioProcessor::processScheduled (juce::AudioBuffer<float>&
             for (int ch = 0; ch < scheduledOutput.getNumChannels(); ++ch)
                 scheduledOutput.copyFrom (ch, 0, scheduledInput, ch, 0, processingQuantum);
             scheduledMidi.clear();
+            scheduledMidiEventCount = 0;
+            scheduledMidiOverflow = false;
             scheduledFill = 0;
         }
     }
@@ -6387,11 +6458,24 @@ void SattariAutoPitchAudioProcessor::resetRbFifo()
     rbFifoCount = 0;
     rbPrimed    = false;
     rbTransposeAligned = apvts.getRawParameterValue ("xposeMode")->load() > 0.5f;
+    if (rbUsingTransposeBank != rbTransposeAligned)
+    {
+        rubberBand.swap (rubberBandSpare);
+        rbUsingTransposeBank = rbTransposeAligned;
+        // The incoming bank may still contain audio from its previous use.
+        // Its storage is already prepared, and vendor reset reuses all buffers.
+        for (auto& stretcher : rubberBand)
+            if (stretcher != nullptr) stretcher->reset();
+    }
     const int semis = juce::jlimit (-12, 12,
         (int) std::round (apvts.getRawParameterValue ("xposeSemis")->load()));
     const double initialRatio = rbTransposeAligned ? std::pow (2.0, (double) semis / 12.0) : 1.0;
     for (auto& stretcher : rubberBand)
-        if (stretcher != nullptr) stretcher->setPitchScale (initialRatio);
+        if (stretcher != nullptr)
+        {
+            stretcher->setPitchScale (initialRatio);
+            stretcher->setSourceFrameAlignment (rbTransposeAligned);
+        }
     if (rbTransposeAligned) smoothedXposeScale = initialRatio;
     rbInputPadRemainingEngine = rbTransposeAligned && ! rubberBand.empty()
         ? (int) rubberBand.front()->getPreferredStartPad() : 0;
