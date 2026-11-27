@@ -32,7 +32,7 @@ get_filename_component(SATTARI_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE
 
 function(sattari_add_plugin)
     set(options       IS_SYNTH NEEDS_MIDI_INPUT NEEDS_MIDI_OUTPUT IS_MIDI_EFFECT EDITOR_WANTS_KEYBOARD_FOCUS IS_ARA_EFFECT)
-    set(oneValueArgs  TARGET SLUG PRODUCT_NAME PLUGIN_CODE MANUFACTURER_CODE COMPANY_NAME VERSION ARA_SDK_PATH AAX_SDK_PATH MICROPHONE_PERMISSION_TEXT)
+    set(oneValueArgs  TARGET SLUG PRODUCT_NAME PLUGIN_CODE MANUFACTURER_CODE COMPANY_NAME VERSION ARA_SDK_PATH AAX_SDK_PATH MICROPHONE_PERMISSION_TEXT AU_MAIN_TYPE)
     set(multiValueArgs FORMATS SOURCES)
     cmake_parse_arguments(SAP "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
@@ -128,6 +128,9 @@ function(sattari_add_plugin)
     endforeach()
 
     set(permission_args)
+    if(SAP_AU_MAIN_TYPE)
+        list(APPEND permission_args AU_MAIN_TYPE ${SAP_AU_MAIN_TYPE})
+    endif()
     if(APPLE AND "Standalone" IN_LIST SAP_FORMATS AND NOT SAP_MICROPHONE_PERMISSION_TEXT)
         set(SAP_MICROPHONE_PERMISSION_TEXT
             "Use your selected microphone or audio interface as the audio input for ${SAP_PRODUCT_NAME}.")

@@ -480,7 +480,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
         "liveProfile", "Live Profile",
         juce::StringArray { "Ultra (C3+)", "Extended Range" }, 0));
     params.push_back (std::make_unique<sattari::parameters::Bool> (
-        "extremeLive", "Extreme Live (2 ms)", true));
+        "extremeLive", "Extreme Live", true));
 
     //  Follow Song Map: the correction target tracks the analysed song's scale
     //  regions as the transport moves, so a verse in C natural minor and a
@@ -730,7 +730,9 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     scheduledOutput.clear();
     scheduledDry.clear();
     scheduledMidi.ensureSize (65536);
+    scheduledEventMidi.ensureSize (65536);
     scheduledMidi.clear();
+    scheduledEventMidi.clear();
     scheduledFill = 0;
     scheduledPosition.reset();
     transportKnown = false;
@@ -1196,8 +1198,9 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     //  has to sit at whichever engine's delay is being REPORTED. Pinning it to the
     //  Rubber Band figure would make the bypass 60 ms late in Live Mode — the exact
     //  class of latency-report mismatch that failed Gate 4 test A at 0.4.1.
-    dryDelaySamples = liveModeActive() ? liveEngineLatencySamples()
-                                       : printEngineLatencySamples();
+    dryDelaySamples = apvts.getRawParameterValue ("xposeMode")->load() > 0.5f
+        ? transposeEngineLatencySamples()
+        : liveModeActive() ? liveEngineLatencySamples() : printEngineLatencySamples();
     //  Size for the LARGEST delay either engine can ask for, not the current one.
     //  Live Mode can be toggled while the transport rolls, and that must move a read
     //  pointer rather than resize a buffer on the audio thread.
@@ -1206,7 +1209,7 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
         juce::jmax (liveEngines.empty() ? 0 : liveEngines.front().getLatencySamples(),
                     liveExtendedEngines.empty() ? 0
                                                 : liveExtendedEngines.front().getLatencySamples()));
-    dryDelayRingSize = juce::jmax (juce::jmax (pvFrameSize, juce::jmax (juce::jmax (monoEngineLatencySamples(),
+    dryDelayRingSize = juce::jmax (juce::jmax (pvFrameSize, juce::jmax (juce::jmax (transposeEngineLatencySamples(),
                                                            printEngineLatencySamples()),
                                                maximumLiveLatency))
                                        + preparedBlockSize + 1,
@@ -1285,7 +1288,6 @@ int SattariAutoPitchAudioProcessor::activeEngineLatencySamples() const
                            || apvts.getRawParameterValue ("enableCorrection")->load() > 0.5f;
     const bool xposeOn   = apvts.getRawParameterValue ("xposeMode") != nullptr
                            && apvts.getRawParameterValue ("xposeMode")->load() > 0.5f;
-    const int rbLat = monoEngineLatencySamples();
     //  The PRINT engine is not always Rubber Band: processBlock's final branch is
     //  `#if HAS_SIGNALSMITH -> signalsmith #elif HAS_RUBBERBAND -> rubberband`, and
     //  in a signalsmith build every RubberBand-derived figure here is 0 (rbLatency
@@ -1296,14 +1298,14 @@ int SattariAutoPitchAudioProcessor::activeEngineLatencySamples() const
 #if SATTARI_AUTOPITCH_PRINT_SIGNALSMITH && SATTARI_AUTOPITCH_HAS_SIGNALSMITH
         signalsmithLatencySamples;
 #else
-        rbLat;
+        monoEngineLatencySamples();
 #endif
     // Mirror processBlock's engine precedence EXACTLY, or the host is delay-compensated
     // for the wrong engine:
     //   Transpose-to-Key always runs Rubber Band, whatever else is on;
     //   then Polyphonic (phase vocoder); otherwise the print engine above.
     int engineLatency = printLat;
-    if (xposeOn)                 engineLatency = rbLat;
+    if (xposeOn)                 engineLatency = transposeEngineLatencySamples();
     else if (polyOn && corrOn)   engineLatency = pvFrameSize;
     else if (liveModeActive())   engineLatency = liveEngineLatencySamples();
     const bool timeOn = apvts.getRawParameterValue ("graphTimeCorrection") != nullptr
@@ -1388,6 +1390,17 @@ int SattariAutoPitchAudioProcessor::monoEngineLatencySamples() const noexcept
     return rbLatency + rbCushion + reconstructionGroupDelay;
 #else
     return 0;   // no Rubber Band: the formant-guide fallback is block-local
+#endif
+}
+
+int SattariAutoPitchAudioProcessor::transposeEngineLatencySamples() const noexcept
+{
+#if SATTARI_AUTOPITCH_HAS_RUBBERBAND
+    // Reserve the extra output trim required at the supported minimum ratio,
+    // 0.5, for EVERY transposition. Host PDC must not change as notes/ratios move.
+    return monoEngineLatencySamples() + rbGroupBase;
+#else
+    return monoEngineLatencySamples();
 #endif
 }
 
@@ -1575,6 +1588,7 @@ void SattariAutoPitchAudioProcessor::reset()
     scheduledOutput.clear();
     scheduledDry.clear();
     scheduledMidi.clear();
+    scheduledEventMidi.clear();
     scheduledPosition.reset();
     transportKnown = false;
     expectedTransportSample.reset();
@@ -1594,7 +1608,7 @@ void SattariAutoPitchAudioProcessor::reset()
     for (auto& s : rubberBand)
         if (s != nullptr)
         {
-            s->setPitchScale (1.0);
+            s->setPitchScale (rbTransposeAligned ? smoothedXposeScale : 1.0);
             s->reset();
         }
 #endif
@@ -4061,18 +4075,12 @@ void SattariAutoPitchAudioProcessor::applyPitchEditAtSeconds (double seconds, Pi
     cachedAppliedPitchEditValid = false;
 }
 
-SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::buildCorrectionFrame (PitchFrame detected) const
+int SattariAutoPitchAudioProcessor::correctionTargetForMidi (double sourceMidi,
+                                                             const KeyOrigin& origin,
+                                                             int mask) const
 {
-    if (! detected.voiced)
-        return detected;
-
-    // Capture one coherent key decision for the entire frame. Reading root and
-    // scale through separate helpers allowed a publish between the two calls.
-    const auto origin = currentKeyOrigin();
-    const int rootIndex = origin.root;
-    const int scaleIndex = origin.scale;
-    const auto scaleName = scaleChoices[juce::jlimit (0, scaleChoices.size() - 1, scaleIndex)];
-    int targetMidi = nearestScaleMidi (detected.midi, rootIndex, scaleName);
+    const auto scaleName = scaleChoices[juce::jlimit (0, scaleChoices.size() - 1, origin.scale)];
+    int targetMidi = nearestScaleMidi (sourceMidi, origin.root, scaleName);
 
     if (apvts.getRawParameterValue ("midiTarget")->load() > 0.5f)
     {
@@ -4086,7 +4094,6 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::build
     // enabled-AND-in-scale note. If the user has blocked literally every note
     // (mask = 0) we fall back to the un-masked target so we never produce
     // silence-on-pitch as a "feature".
-    const int mask = juce::jlimit (0, 4095, (int) apvts.getRawParameterValue ("enabledNotes")->load());
     if (mask != 0)
     {
         auto pcEnabled = [mask] (int midi) { return (mask >> (((midi % 12) + 12) % 12)) & 1; };
@@ -4101,7 +4108,7 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::build
                 // mode passes the in-scale check trivially.
                 auto inScale = [&] (int m) {
                     if (scaleName == "chromatic") return true;
-                    const int deg = ((m - rootIndex) % 12 + 12) % 12;
+                    const int deg = ((m - origin.root) % 12 + 12) % 12;
                     return scaleAllowsDegree (deg, scaleName);
                 };
                 if (inScale (down) && pcEnabled (down)) { searchTarget = down; break; }
@@ -4111,6 +4118,20 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::build
         }
     }
 
+    return targetMidi;
+}
+
+SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::buildCorrectionFrame (PitchFrame detected) const
+{
+    if (! detected.voiced)
+        return detected;
+
+    // One coherent decision, shared with explicit Live MIDI targets.
+    const auto origin = currentKeyOrigin();
+    const int rootIndex = origin.root;
+    const int scaleIndex = origin.scale;
+    const int mask = juce::jlimit (0, 4095, (int) apvts.getRawParameterValue ("enabledNotes")->load());
+    const int targetMidi = correctionTargetForMidi (detected.midi, origin, mask);
     detected.targetMidi = (double) targetMidi;
     detected.correctionCents = (detected.targetMidi - detected.midi) * 100.0;
     detected.targetContext = (juce::jlimit (0, 11, rootIndex))
@@ -4782,7 +4803,12 @@ void SattariAutoPitchAudioProcessor::fadeHostBypass (juce::AudioBuffer<float>& o
         for (int ch = 0; ch < channels; ++ch)
         {
             const float dry = out.getSample (ch, i);
-            out.setSample (ch, i, dry + mix * (processed.getSample (ch, i) - dry));
+            // Once the fade reaches an endpoint, select that stream exactly.
+            // Cancellation arithmetic at mix=1 can differ by an ulp depending
+            // on how much of this host fragment remains after the fade.
+            out.setSample (ch, i, mix >= 1.0f ? processed.getSample (ch, i)
+                                      : mix <= 0.0f ? dry
+                                      : dry + mix * (processed.getSample (ch, i) - dry));
         }
     }
     hostBypassMix = mix;
@@ -4903,14 +4929,55 @@ void SattariAutoPitchAudioProcessor::processScheduled (juce::AudioBuffer<float>&
         offset += count;
         if (scheduledFill == processingQuantum)
         {
-            processBlockCore (scheduledInput, scheduledMidi);
-            readBypassDelayed (scheduledDry, processingQuantum);
+            processScheduledQuantum();
             for (int ch = 0; ch < scheduledOutput.getNumChannels(); ++ch)
                 scheduledOutput.copyFrom (ch, 0, scheduledInput, ch, 0, processingQuantum);
             scheduledMidi.clear();
             scheduledFill = 0;
         }
     }
+}
+
+void SattariAutoPitchAudioProcessor::processScheduledQuantum()
+{
+    // Do not apply the last event in a quantum to samples which preceded it.
+    // Keep the persistent outer grid, but dispatch each MIDI boundary in source
+    // time. Both wet and bypass references must use the same subrange. Storage is
+    // reserved in prepareToPlay, so normal note/CC traffic does not allocate here.
+    const auto quantumPosition = scheduledPosition;
+    auto event = scheduledMidi.cbegin();
+    const auto end = scheduledMidi.cend();
+    for (int offset = 0; offset < processingQuantum;)
+    {
+        scheduledEventMidi.clear();
+        while (event != end && (*event).samplePosition <= offset)
+        {
+            const auto metadata = *event++;
+            scheduledEventMidi.addEvent (metadata.data, metadata.numBytes, 0);
+        }
+        const int next = event == end ? processingQuantum
+            : juce::jlimit (offset + 1, processingQuantum, (*event).samplePosition);
+        const int count = next - offset;
+        scheduledPosition = quantumPosition;
+        if (scheduledPosition)
+        {
+            if (const auto time = scheduledPosition->getTimeInSeconds())
+                scheduledPosition->setTimeInSeconds (*time + offset / currentSampleRate);
+            if (const auto sample = scheduledPosition->getTimeInSamples())
+                scheduledPosition->setTimeInSamples (*sample + offset);
+            if (const auto ppq = scheduledPosition->getPpqPosition())
+                if (const auto bpm = scheduledPosition->getBpm())
+                    scheduledPosition->setPpqPosition (*ppq + offset / currentSampleRate * *bpm / 60.0);
+        }
+        juce::AudioBuffer<float> input (scheduledInput.getArrayOfWritePointers(),
+                                       scheduledInput.getNumChannels(), offset, count);
+        juce::AudioBuffer<float> dry (scheduledDry.getArrayOfWritePointers(),
+                                     scheduledDry.getNumChannels(), offset, count);
+        processBlockCore (input, scheduledEventMidi);
+        readBypassDelayed (dry, count);
+        offset = next;
+    }
+    scheduledPosition = quantumPosition;
 }
 
 void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -4968,8 +5035,9 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
     // was sized in prepareToPlay for the larger of the two engines, so this only
     // ever moves a read offset — no allocation on the audio thread.
     {
-        const int wanted = liveModeActive() ? liveEngineLatencySamples()
-                                            : printEngineLatencySamples();
+        const int wanted = apvts.getRawParameterValue ("xposeMode")->load() > 0.5f
+            ? transposeEngineLatencySamples()
+            : liveModeActive() ? liveEngineLatencySamples() : printEngineLatencySamples();
         if (wanted != dryDelaySamples && dryDelayRingSize > 0)
             dryDelaySamples = juce::jlimit (0, dryDelayRingSize - 1, wanted);
     }
@@ -5878,8 +5946,17 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
     const auto scaleName = scaleChoices[juce::jlimit (0, scaleChoices.size() - 1, scaleIndex)];
     const int editMask   = juce::jlimit (0, 4095, (int) apvts.getRawParameterValue ("enabledNotes")->load());
 
-    // A graph object is an explicit musical instruction, not a suggestion to the
-    // scale quantiser. Carry its exact octave-aware target into the causal planner.
+    // Share Studio's MIDI + Edit Notes resolution, including the exact octave.
+    // With no held MIDI note, the causal planner resumes ordinary scale tracking.
+    if (apvts.getRawParameterValue ("midiTarget")->load() > 0.5f)
+    {
+        const int held = midiTargetNote.load (std::memory_order_relaxed);
+        if (held >= 0)
+            settings.forcedTargetMidi = correctionTargetForMidi ((double) held, origin, editMask);
+    }
+
+    // A graph object has the same higher authority as in Studio. Carry its exact
+    // octave-aware target into the causal planner after resolving MIDI.
     if (lastPitchFrame.objectActive && lastPitchFrame.objectEnabled)
         settings.forcedTargetMidi = juce::jlimit (0, 127,
             (int) std::llround (lastPitchFrame.targetMidi));
@@ -5956,23 +6033,38 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
     sattari::dsp::LivePitchTracker::Result tracked;
     int targetMidi = -1;
     double correctionCents = 0.0;
-    auto processBank = [&] (auto& engines)
+    auto processBankChunk = [&] (auto& engines, int offset, int count)
     {
-        engines[0].processCorrected (buffer.getReadPointer (0), buffer.getWritePointer (0),
-                                     n, settings, neuralGuideActive ? &fusedGuide : nullptr);
+        engines[0].processCorrected (buffer.getReadPointer (0) + offset,
+                                     buffer.getWritePointer (0) + offset,
+                                     count, settings, neuralGuideActive ? &fusedGuide : nullptr);
         correctionCents = engines[0].getCorrectionCents();
-        if (nCh > 1)
-        {
-            const double scale = std::pow (2.0, correctionCents / 1200.0);
-            for (int ch = 1; ch < nCh; ++ch)
-                engines[(size_t) ch].process (buffer.getReadPointer (ch),
-                                              buffer.getWritePointer (ch), n, scale);
-        }
+        const double scale = std::pow (2.0, correctionCents / 1200.0);
+        for (int ch = 1; ch < nCh; ++ch)
+            engines[(size_t) ch].process (buffer.getReadPointer (ch) + offset,
+                                          buffer.getWritePointer (ch) + offset,
+                                          count, scale, neuralGuideActive ? &fusedGuide : nullptr);
         tracked = engines[0].getPitchResult();
         targetMidi = engines[0].getTargetMidi();
     };
-    if (extreme) processBank (extremeLiveEngines);
-    else         processBank (activeLiveEngines());
+    if (extreme)
+    {
+        // The lead updates its ratio several times inside a processing quantum.
+        // Feed followers the ratio for EACH control interval, never the final
+        // ratio retroactively across the whole quantum. The remainder carries
+        // across MIDI fragments and host callbacks, including non-48 kHz grids.
+        for (int offset = 0; offset < n;)
+        {
+            const int count = juce::jmin (n - offset,
+                extremeLiveEngines[0].getSamplesUntilControlUpdate());
+            processBankChunk (extremeLiveEngines, offset, count);
+            offset += count;
+        }
+    }
+    else
+    {
+        processBankChunk (activeLiveEngines(), 0, n);
+    }
 
     // Publish the causal track as the visible/debug pitch state. In YIN-only Live
     // Mode this replaces the deliberately skipped duplicate Studio analysis.
@@ -6108,6 +6200,22 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
         // 1.0 (shift 0) keeps the natural envelope; other values move formants.
         stretcher.setFormantScale (formantPreserve ? formantScale : 0.0);
         stretcher.setPitchScale (pitchScale);
+        if (rbTransposeAligned && rbInputPadRemainingEngine > 0)
+        {
+            // Rubber Band's documented RT alignment contract: pad the INPUT
+            // at the initial ratio, then trim the corresponding engine OUTPUT.
+            // The pad is engine-rate silence, not host audio or counted input.
+            std::fill (rubberBandScratch.begin(), rubberBandScratch.end(), 0.0f);
+            for (int left = rbInputPadRemainingEngine; left > 0;)
+            {
+                const int engineLimit = rbResampling
+                    ? (int) std::ceil (512.0 * rbEngineRate / currentSampleRate) + 64 : 512;
+                const int n = juce::jmin (left, juce::jmin (engineLimit, (int) rubberBandScratch.size()));
+                const float* zeros = rubberBandScratch.data();
+                stretcher.process (&zeros, (size_t) n, false);
+                left -= n;
+            }
+        }
         const float* input = buffer.getReadPointer (channel);
         if (rbResampling)
         {
@@ -6124,6 +6232,7 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
             stretcher.process (&input, (size_t) numSamples, false);
         }
     }
+    rbInputPadRemainingEngine = 0;
 
     // 2. Drain everything Rubber Band produced into the FIFO. All channels share
     //    the same settings/schedule, so available() is identical; take the min
@@ -6142,6 +6251,16 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
             float* dst = rubberBandOutput.getWritePointer (channel);
             rubberBand[(size_t) channel]->retrieve (&dst, (size_t) chunk);
         }
+        const int trim = juce::jmin (chunk, rbOutputTrimRemainingEngine);
+        rbOutputTrimRemainingEngine -= trim;
+        const int usable = chunk - trim;
+        if (usable <= 0)
+            continue;
+        if (trim > 0)
+            for (int channel = 0; channel < numChannels; ++channel)
+                std::copy (rubberBandOutput.getReadPointer (channel) + trim,
+                    rubberBandOutput.getReadPointer (channel) + chunk,
+                    rubberBandOutput.getWritePointer (channel));
         if (rbResampling)
         {
             int produced = 0;
@@ -6149,7 +6268,7 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
             {
                 const float* src = rubberBandOutput.getReadPointer (channel);
                 float* hostOut = rbHostOut.getWritePointer (channel);
-                produced = rbDown[(size_t) channel]->resample (&hostOut, rbHostOut.getNumSamples(), &src, chunk,
+                produced = rbDown[(size_t) channel]->resample (&hostOut, rbHostOut.getNumSamples(), &src, usable,
                                                                currentSampleRate / rbEngineRate, false);
             }
             if (produced > 0)
@@ -6160,8 +6279,8 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
         }
         else
         {
-            pushRbFifo (rubberBandOutput, 0, chunk);
-            rbPushedTotal += chunk;
+            pushRbFifo (rubberBandOutput, 0, usable);
+            rbPushedTotal += usable;
         }
     }
 
@@ -6177,7 +6296,8 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
     if (! rbPrimed)
     {
         const juce::int64 t0 = rbConsumedTotal - numSamples;                 // input index of this block
-        const juce::int64 r  = t0 - rbRealDelayHost + rbStreamOffsetHost;    // stream index due now
+        const int alignedDelay = rbTransposeAligned ? transposeEngineLatencySamples() : rbRealDelayHost;
+        const juce::int64 r  = t0 - alignedDelay + rbStreamOffsetHost;       // stream index due now
         const juce::int64 head = rbPushedTotal - rbFifoCount;                // stream index at the read head
         if (r >= head && rbPushedTotal - r >= numSamples)
         {
@@ -6186,7 +6306,7 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
             rbFifoCount -= drop;
             rbPrimed = true;
         }
-        else if (t0 > (juce::int64) rbRealDelayHost + 4 * (juce::int64) rbCushion && rbFifoCount >= numSamples)
+        else if (t0 > (juce::int64) alignedDelay + 4 * (juce::int64) rbCushion && rbFifoCount >= numSamples)
         {
             //  Fail-safe: the chain lags more than the target allows (not seen in qualification).
             //  Output late rather than stay silent; the delay then exceeds the reported latency.
@@ -6266,7 +6386,18 @@ void SattariAutoPitchAudioProcessor::resetRbFifo()
     rbFifoRead  = 0;
     rbFifoCount = 0;
     rbPrimed    = false;
-    rubberBandEnginePitchScale = 1.0;
+    rbTransposeAligned = apvts.getRawParameterValue ("xposeMode")->load() > 0.5f;
+    const int semis = juce::jlimit (-12, 12,
+        (int) std::round (apvts.getRawParameterValue ("xposeSemis")->load()));
+    const double initialRatio = rbTransposeAligned ? std::pow (2.0, (double) semis / 12.0) : 1.0;
+    for (auto& stretcher : rubberBand)
+        if (stretcher != nullptr) stretcher->setPitchScale (initialRatio);
+    if (rbTransposeAligned) smoothedXposeScale = initialRatio;
+    rbInputPadRemainingEngine = rbTransposeAligned && ! rubberBand.empty()
+        ? (int) rubberBand.front()->getPreferredStartPad() : 0;
+    rbOutputTrimRemainingEngine = rbTransposeAligned && ! rubberBand.empty()
+        ? (int) rubberBand.front()->getStartDelay() : 0;
+    rubberBandEnginePitchScale = initialRatio;
     rubberBandAutomationHoldSamples = 0;
 }
 
@@ -6961,6 +7092,17 @@ void SattariAutoPitchAudioProcessor::setStateInformation (const void* data, int 
             keyMapDurationSec = (double) km.getProperty ("dur", 0.0);
             keyMapWave = std::move (restoredWave);
             keyMapProgress.store (keyMap.empty() ? -1 : 100);
+        }
+        else
+        {
+            // Legacy projects and presets without a map replace the complete
+            // session, including any map left over in this processor instance.
+            const juce::ScopedLock l (keyMapLock);
+            keyMap.clear();
+            keyMapFileName.clear();
+            keyMapDurationSec = 0.0;
+            keyMapWave.clear();
+            keyMapProgress.store (-1);
         }
 
         auto edits = restored.getChildWithName ("PitchEdits");

@@ -1264,19 +1264,25 @@ public:
 
     // Follower form: pitchScale is latched on the control grid.
     void process (const float* input, float* output, int numSamples,
-                  double pitchScale) noexcept
+                  double pitchScale,
+                  const LivePitchTracker::Result* pitchGuide = nullptr) noexcept
     {
         if (input == nullptr || output == nullptr || numSamples <= 0)
             return;
+        const bool guideValid = pitchGuide != nullptr && pitchGuide->voiced
+                             && pitchGuide->frequencyHz > 0.0;
         for (int done = 0; done < numSamples;)
         {
             if (samplesUntilControl <= 0)
             {
                 const auto result = trackedResult();
-                correctionResult = result;
+                correctionResult = guideValid ? *pitchGuide : result;
                 if (result.voiced && result.periodSamples > 0.0)
                     fallbackPeriod = result.periodSamples;
-                shifter.setControl (pitchScale, result.voiced, fallbackPeriod,
+                else if (guideValid)
+                    fallbackPeriod = pitchGuide->periodSamples > 0.0
+                        ? pitchGuide->periodSamples : sr / pitchGuide->frequencyHz;
+                shifter.setControl (pitchScale, result.voiced || guideValid, fallbackPeriod,
                                     periodSmoothing, true);
                 samplesUntilControl = controlInterval;
             }
@@ -1396,14 +1402,20 @@ public:
     }
 
     void process (const float* input, float* output, int numSamples,
-                  double pitchScale) noexcept
+                  double pitchScale,
+                  const LivePitchTracker::Result* pitchGuide = nullptr) noexcept
     {
         const auto result = tracker.process (input, numSamples);
-        correctionResult = result;
+        const bool guideValid = pitchGuide != nullptr && pitchGuide->voiced
+                             && pitchGuide->frequencyHz > 0.0;
+        correctionResult = guideValid ? *pitchGuide : result;
         if (result.voiced && result.periodSamples > 0.0)
             fallbackPeriod = result.periodSamples;
+        else if (guideValid)
+            fallbackPeriod = pitchGuide->periodSamples > 0.0
+                ? pitchGuide->periodSamples : sr / pitchGuide->frequencyHz;
         shifter.process (input, output, numSamples, pitchScale,
-                         fallbackPeriod, result.voiced);
+                         fallbackPeriod, result.voiced || guideValid);
     }
 
     void processCorrected (const float* input, float* output, int numSamples,

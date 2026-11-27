@@ -1388,8 +1388,10 @@ int main (int argc, char** argv)
         setParameter (extended.parameters(), "liveMode", 1.0f);
         setParameter (extended.parameters(), "liveProfile", 1.0f);
         extended.prepareToPlay (48000.0, 512);
-        if (extreme.getLatencySamples() != 96 || ultra.getLatencySamples() != 571
-            || extended.getLatencySamples() != 1037)
+        // The public plugin includes the persistent 128-sample scheduler.
+        // Engine-only contracts continue to cover the underlying 96/571/1037.
+        if (extreme.getLatencySamples() != 224 || ultra.getLatencySamples() != 699
+            || extended.getLatencySamples() != 1165)
         {
             std::cerr << "live profile latency contract changed: extreme="
                       << extreme.getLatencySamples() << " ultra="
@@ -1397,12 +1399,34 @@ int main (int argc, char** argv)
                       << extended.getLatencySamples() << "\n";
             return 1;
         }
-        std::cout << "  liveProfiles=PASS (Extreme 96, Ultra 571, Range 1037 smp @ 48 kHz)\n";
+        auto measuredBypassDelay = [] (SattariAutoPitchAudioProcessor& p)
+        {
+            int found = -1;
+            for (int pos = 0; pos < 4096; pos += 64)
+            {
+                juce::AudioBuffer<float> block (2, 64);
+                block.clear();
+                if (pos == 2048)
+                    for (int ch = 0; ch < 2; ++ch) block.setSample (ch, 0, 0.25f);
+                juce::MidiBuffer midi;
+                p.processBlockBypassed (block, midi);
+                for (int i = 0; i < 64; ++i)
+                    if (block.getSample (0, i) == 0.25f) found = pos + i - 2048;
+            }
+            return found;
+        };
+        if (measuredBypassDelay (extreme) != 224 || measuredBypassDelay (ultra) != 699
+            || measuredBypassDelay (extended) != 1165)
+        {
+            std::cerr << "live profile measured bypass latency disagrees with declared delay\n";
+            return 1;
+        }
+        std::cout << "  liveProfiles=PASS (reported and measured: Extreme 224, Ultra 699, Range 1165 smp @ 48 kHz)\n";
     }
 
     {
         // Processing delay and correction acquisition are different contracts.
-        // Extreme must return audio in 2 ms AND establish a useful correction
+        // Extreme must include its scheduler delay AND establish a useful correction
         // promptly after a fresh voiced onset.
         SattariAutoPitchAudioProcessor extreme;
         auto& params = extreme.parameters();

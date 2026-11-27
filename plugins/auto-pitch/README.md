@@ -46,7 +46,7 @@ fallback behavior.
 
 Factory starting points cover natural correction, hard/vintage tuning, modern
 rap, robot, MIDI-directed tuning, graph editing, generated natural vibrato,
-2 ms Extreme monitoring, waveform-locked Ultra monitoring, a two-part Pop Stack,
+Extreme monitoring, waveform-locked Ultra monitoring, a two-part Pop Stack,
 four-part Wide Choir, and MIDI Choir.
 
 See [`docs/auto-pitch-parity.md`](../../docs/auto-pitch-parity.md) for the
@@ -82,7 +82,10 @@ experimental legacy PSOLA path remains serialized for old-session compatibility
 but is not selectable. Live Mode now offers three explicit, fully prepared paths
 instead of hiding latency/quality/range tradeoffs:
 
-- **Extreme 2MS:** 96 samples / 2.00 ms reported and measured at 48 kHz. Its
+- **Extreme (FAST):** 224 samples / 4.67 ms total processing latency at 48 kHz,
+  including the persistent 128-sample scheduler. The following historical
+  accuracy figures describe the isolated engine and require fresh qualification
+  for each final plugin build. Its
   causal pitch-synchronous renderer reuses only completed waveform cycles,
   correlates epochs, crossfades cycle updates, and anti-aliases upward shifts.
   It measures 1.97-cent mean / 6.04-cent max error across 40 detune cases from
@@ -90,10 +93,10 @@ instead of hiding latency/quality/range tradeoffs:
   0.19% corrected-tone THD and 0.11% alias proxy. A dual-range causal detector
   reaches voiced state in 24 ms and a useful >=50-cent correction in 28 ms on
   the clean-onset contract while preserving the 70 Hz full-range detector.
-- **Ultra Quality C3+:** 571 samples / 11.90 ms reported and measured at 48 kHz,
+- **Ultra Quality C3+:** 699 samples / 14.56 ms total processing latency at 48 kHz,
   0.08-cent mean / 0.17-cent max across 28 detune cases, optimized for
   fundamentals at C3 and above.
-- **Extended Range:** 1,037 samples / 21.60 ms at 48 kHz, 0.08-cent mean /
+- **Extended Range:** 1,165 samples / 24.27 ms total processing latency at 48 kHz, 0.08-cent mean /
   0.19-cent max across 40 cases from E2 through C5, with a 70 Hz detector floor.
 
 Ultra and Range measure 0.69% corrected-tone THD. All three paths pass the
@@ -108,7 +111,8 @@ confidence does not change with buffer size. Neural Pitch's guarded fused estima
 now guides the causal planner while the waveform tracker remains responsible for
 phase-coherent epoch placement; it passes the qualified 512-sample CPU point.
 Real-vocal, phrase-transition and target-DAW stress listening remain required.
-The 2.00 ms result establishes numeric modern monitoring-latency parity; it does
+The historical 2.00 ms result excludes the current scheduler and does not establish
+current plugin monitoring-latency parity. Processing delay also does
 not by itself establish subjective parity with a proprietary commercial tuner.
 
 ## Build and prove the neural release shape

@@ -88,6 +88,10 @@ sattari_add_plugin(
     PRODUCT_NAME "Sattari Auto Pitch"
     PLUGIN_CODE Ap01
     VERSION ${PROJECT_VERSION}
+    NEEDS_MIDI_INPUT
+    # Preserve the existing AU component identity for saved sessions while
+    # exposing MIDI events in the wrapper (and the VST3 input event bus).
+    AU_MAIN_TYPE kAudioUnitType_Effect
     EDITOR_WANTS_KEYBOARD_FOCUS
     ${_sattari_ara_args}
     ARA_SDK_PATH ${SATTARI_AUTOPITCH_ARA_SDK_PATH}
@@ -167,6 +171,10 @@ if(SATTARI_AUTOPITCH_ENABLE_ARA)
 endif()
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(AutoPitchLiveGuidedStereoContract EXCLUDE_FROM_ALL
+        tests/live_guided_stereo_contract.cpp)
+    target_include_directories(AutoPitchLiveGuidedStereoContract PRIVATE ../../core/include)
+    add_test(NAME AutoPitchLiveGuidedStereoContract COMMAND AutoPitchLiveGuidedStereoContract)
     add_executable(AutoPitchCallbackScheduleContract EXCLUDE_FROM_ALL
         tests/callback_schedule_contract.cpp)
     target_include_directories(AutoPitchCallbackScheduleContract PRIVATE
@@ -182,10 +190,36 @@ if(BUILD_TESTING)
     add_test(NAME AutoPitchCallbackSchedule COMMAND AutoPitchCallbackScheduleContract)
     set_tests_properties(AutoPitchCallbackSchedule PROPERTIES
         TIMEOUT 300 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
+    foreach(recovery_contract IN ITEMS LiveTargetStereo RecoveryState)
+        set(recovery_target "AutoPitch${recovery_contract}Contract")
+        if(recovery_contract STREQUAL "LiveTargetStereo")
+            set(recovery_source tests/live_target_stereo_contract.cpp)
+        else()
+            set(recovery_source tests/recovery_state_contract.cpp)
+        endif()
+        add_executable(${recovery_target} EXCLUDE_FROM_ALL ${recovery_source})
+        target_include_directories(${recovery_target} PRIVATE
+            src $<TARGET_PROPERTY:SattariAutoPitch,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(${recovery_target} PRIVATE
+            $<TARGET_PROPERTY:SattariAutoPitch,COMPILE_DEFINITIONS>
+            JucePlugin_Build_Standalone=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+        target_link_libraries(${recovery_target} PRIVATE SattariAutoPitch)
+        if(SATTARI_AUTOPITCH_ENABLE_ARA)
+            target_sources(${recovery_target} PRIVATE
+                ../../third_party/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp)
+        endif()
+        add_test(NAME ${recovery_target} COMMAND ${recovery_target})
+        set_tests_properties(${recovery_target} PROPERTIES
+            TIMEOUT 300 LABELS "contract;auto-pitch;recovery" RUN_SERIAL TRUE)
+    endforeach()
     if(TARGET sattari_rubberband)
         add_executable(AutoPitchResamplerPhaseContract EXCLUDE_FROM_ALL
             tests/rubberband_phase_carry_contract.cpp)
         target_link_libraries(AutoPitchResamplerPhaseContract PRIVATE sattari_rubberband)
+        add_executable(AutoPitchResamplerContinuityContract EXCLUDE_FROM_ALL
+            tests/rubberband_continuity_contract.cpp)
+        target_link_libraries(AutoPitchResamplerContinuityContract PRIVATE sattari_rubberband)
+        add_test(NAME AutoPitchResamplerContinuityContract COMMAND AutoPitchResamplerContinuityContract)
         add_test(NAME AutoPitchResamplerPhaseCarry COMMAND AutoPitchResamplerPhaseContract)
         set_tests_properties(AutoPitchResamplerPhaseCarry PROPERTIES
             TIMEOUT 120 LABELS "contract;auto-pitch;non-stemdeck")

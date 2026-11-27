@@ -650,6 +650,7 @@ private:
     void voicedRangeHzForSource (double& minHz, double& maxHz) const;
     PitchFrame analyseCurrentPitchFrame() const;
     PitchFrame buildCorrectionFrame (PitchFrame detected) const;
+    int correctionTargetForMidi (double sourceMidi, const KeyOrigin& origin, int mask) const;
     void publishUiFrame() noexcept;
     int currentCorrectionRootIndex() const;
     int effectiveScaleIndex() const;     // bus scale when Follow Song Key is on, else the param
@@ -688,6 +689,7 @@ private:
     // message thread (setLatencySamples must never run on the audio thread).
     int  activeEngineLatencySamples() const;
     int  monoEngineLatencySamples() const noexcept;
+    int  transposeEngineLatencySamples() const noexcept;
     //  Delay of whichever engine the print chain actually dispatches to
     //  (signalsmith when compiled in, otherwise Rubber Band).
     int  printEngineLatencySamples() const noexcept;
@@ -825,9 +827,10 @@ private:
     // latency-delayed dry signal. 1 = processed, 0 = bypassed, -1 = snap on next block.
     void processBlockCore (juce::AudioBuffer<float>&, juce::MidiBuffer&);
     void processScheduled (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypassed);
+    void processScheduledQuantum();
     static constexpr int processingQuantum = 128;
     juce::AudioBuffer<float> scheduledInput, scheduledOutput, scheduledDry;
-    juce::MidiBuffer scheduledMidi;
+    juce::MidiBuffer scheduledMidi, scheduledEventMidi;
     int scheduledFill = 0;
     juce::Optional<juce::AudioPlayHead::PositionInfo> scheduledPosition;
     bool transportKnown = false, transportWasRunning = false;
@@ -1112,6 +1115,8 @@ private:
     std::vector<float> rbZeros;       // resampler flush input (resetRbFifo), sized in prepare
     int rbFlushLen = 0;
     int rbReportedHost = 0, rbRealDelayHost = 0, rbStreamOffsetHost = 0, rbHeadroomHost = 0;
+    bool rbTransposeAligned = false;
+    int rbInputPadRemainingEngine = 0, rbOutputTrimRemainingEngine = 0;
     //  FIFO safety margin on top of Rubber Band's production lag. Counted priming makes the delay
     //  exact, so the FIFO no longer floats extra samples: under heavy automation (ratio jumps) the
     //  lag peaked at 3011 samples at 48 kHz against a 2848-sample calibrated delay -> 257 underrun
@@ -1131,8 +1136,8 @@ private:
     // Rubber Band stays the default "print" engine (higher fidelity, more
     // latency); the "Live Engine" toggle swaps to PSOLA per channel.
     // Live Mode has three fully-prepared paths so changes never allocate on the
-    // audio thread. Extreme targets 2 ms, waveform-locked Ultra covers C3+ at
-    // <12 ms, and Extended preserves the 70 Hz floor at ~22 ms. Only channel 0
+    // audio thread. Including the 128-sample scheduler at 48 kHz, Extreme is
+    // 4.67 ms, Ultra C3+ is 14.56 ms, and Extended 70 Hz is 24.27 ms. Only channel 0
     // plans; the others follow its pitch scale so stereo cannot drift apart.
     std::vector<sattari::dsp::LivePitchEngine> liveEngines;
     std::vector<sattari::dsp::LivePitchEngine> liveExtendedEngines;

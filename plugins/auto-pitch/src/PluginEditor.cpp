@@ -662,31 +662,33 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     //  ADVANCED drawer (the old PRO tab) starts collapsed — the everyday controls
     //  are the whole first impression, which is the "minimal" in minimal UI.
     liveModeButton.setClickingTogglesState (true);
-    liveModeButton.setTooltip ("Live Mode: causal tracking and monitoring. Enable 2MS for "
+    liveModeButton.setTooltip ("Live Mode: causal tracking and monitoring. Enable FAST for "
                                "the Extreme renderer; disable it for waveform-locked Ultra. "
-                               "Extended Range reaches 70 Hz at about 22 ms.");
+                               "The latency readout includes the processing scheduler. "
+                               "Pitch acquisition also depends on the input.");
     liveModeAttachment = std::make_unique<ButtonAttachment> (
         audioProcessor.parameters(), "liveMode", liveModeButton);
     addAndMakeVisible (liveModeButton);
 
     extremeLiveButton.setClickingTogglesState (true);
-    extremeLiveButton.setTooltip ("Extreme Live: fixed 96-sample / 2.0 ms processing latency "
-                                  "at 48 kHz. Available with the Ultra profile.");
+    extremeLiveButton.setTooltip ("Extreme Live: 224 samples / 4.67 ms total processing latency "
+                                  "at 48 kHz, including the scheduler. Available with Ultra. "
+                                  "See the latency readout for the active sample rate.");
     extremeLiveAttachment = std::make_unique<ButtonAttachment> (
         audioProcessor.parameters(), "extremeLive", extremeLiveButton);
     addAndMakeVisible (extremeLiveButton);
 
     liveProfile.addItemList ({ "ULTRA C3+", "RANGE 70HZ" }, 1);
-    liveProfile.setTooltip ("Ultra + 2MS: 96 samples at 48 kHz. Ultra without 2MS: "
-                            "571 samples, waveform-locked and optimized for C3 and above. "
-                            "Range: 1,037 samples, tracking down to 70 Hz.");
+    liveProfile.setTooltip ("At 48 kHz, including the scheduler: Ultra + FAST is 224 samples; "
+                            "Ultra without FAST is 699 samples, optimized for C3 and above. "
+                            "Range is 1,165 samples, tracking down to 70 Hz.");
     liveProfileAttachment = std::make_unique<ComboAttachment> (
         audioProcessor.parameters(), "liveProfile", liveProfile);
     addAndMakeVisible (liveProfile);
 
     latencyReadout.setJustificationType (juce::Justification::centredLeft);
     latencyReadout.setInterceptsMouseClicks (false, false);
-    latencyReadout.setText ("60.1 ms STUDIO", juce::dontSendNotification);   // real value on the first tick
+    latencyReadout.setText ("Preparing...", juce::dontSendNotification); // measured configuration on first tick
     addAndMakeVisible (latencyReadout);
 
     advancedToggle.setClickingTogglesState (true);

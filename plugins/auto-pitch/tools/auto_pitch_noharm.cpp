@@ -14,7 +14,7 @@
 //   8 long playback           2 h @ 48 kHz / 512, AutoKey on, modulating melody
 //   9 Studio rate integrity   moving correction curves at 44.1/48/88.2/96 kHz
 //  10 Studio latency truth    measured noise correlation versus the host report
-//  11 Transpose headroom      FIFO safety; timing is diagnostic, not an acceptance gate
+//  11 Transpose timing       FIFO safety + strict steady/mid-play onset alignment
 //  12 allocation regression  resampled callback/reset versus native 48 kHz
 //
 // Usage: AutoPitchNoHarm [--check N]... [--long-minutes M]
@@ -1654,31 +1654,50 @@ void checkLatencyTruth()
 //  ratios; Transpose to Key reaches 0.5 (a shipping feature, not a synthetic case). Gates: no output
 //  underrun and no fail-safe prime (= unreported extra delay), primed while already transposed and
 //  with live changes. Measured 2026-09-29: none at any rate or buffer.
-//  REPORTED, NOT GATED: the transposed output's delay against the reported latency (gated-noise
-//  envelope cross-correlation, since a transposed waveform does not correlate with its input). It
-//  moves ~1.5 ms per semitone (about +19 ms at -12 st, -17 ms at +12 st at 48 kHz). This predates
-//  the qualified-rate fix (cbd1ce4: +8.7 ms at -1 st, +26.7 ms at -12 st) and is an open
-//  Transpose-to-Key defect: fixing it needs ratio-dependent latency (owner decision).
-double envelopeDelayMs (const juce::AudioBuffer<float>& in, const juce::AudioBuffer<float>& out, double sr, int reported)
+//  The historical test exempted timing offsets of about +19/-17 ms. Timing is
+//  now a release gate: both noise attacks and harmonic-note markers must be
+//  within 3 ms of reported latency, including settled sections after mid-play
+//  changes. A weak/edge correlation fails rather than silently dropping a case.
+struct EnvelopeDelay
 {
-    auto env = [sr] (const float* d, long n)
+    double milliseconds = 0.0, correlation = -1.0;
+    bool interior = false;
+    bool accepted() const { return interior && correlation >= 0.15 && std::abs (milliseconds) <= 3.0; }
+};
+
+EnvelopeDelay envelopeDelay (const juce::AudioBuffer<float>& in, const juce::AudioBuffer<float>& out,
+                            double sr, int reported, double startSeconds = 0.5, double lengthSeconds = 2.0)
+{
+    // About 4 kHz is ample for a 3 ms onset gate and bounds the correlation cost
+    // at high host rates. Report the quantised lag relative to the exact PDC.
+    const int stride = juce::jmax (1, (int) std::lround (sr / 4000.0));
+    auto env = [sr, stride] (const float* d, long n)
     {
-        std::vector<double> e ((size_t) n);
+        std::vector<double> e;
+        e.reserve ((size_t) (n / stride + 1));
         const double a = std::exp (-1.0 / (0.001 * sr));
         double v = 0.0;
-        for (long i = 0; i < n; ++i) { v = a * v + (1.0 - a) * std::abs ((double) d[i]); e[(size_t) i] = v; }
+        for (long i = 0; i < n; ++i)
+        {
+            v = a * v + (1.0 - a) * std::abs ((double) d[i]);
+            if (i % stride == 0) e.push_back (v);
+        }
         return e;
     };
-    const long n = in.getNumSamples();
-    const auto ex = env (in.getReadPointer (0), n), ey = env (out.getReadPointer (0), n);
-    const long a0 = (long) (0.5 * sr), len = (long) (2.0 * sr), range = (long) (0.03 * sr);
+    const auto ex = env (in.getReadPointer (0), in.getNumSamples());
+    const auto ey = env (out.getReadPointer (0), out.getNumSamples());
+    const long a0 = (long) std::lround (startSeconds * sr / stride);
+    const long len = (long) std::lround (lengthSeconds * sr / stride);
+    const long range = (long) std::lround (0.050 * sr / stride);
+    const long base = (long) std::lround ((double) reported / stride);
     double best = -1.0; long bestLag = 0;
+    if (a0 < 1 || a0 + len >= (long) ex.size()) return {};
     for (long lag = -range; lag <= range; ++lag)
     {
-        const long off = a0 + reported + lag;
-        if (off < 1 || off + len >= n) continue;
+        const long off = a0 + base + lag;
+        if (off < 1 || off + len >= (long) ey.size()) continue;
         double c = 0.0, xx = 0.0, yy = 0.0;
-        for (long i = 0; i < len; i += 2)
+        for (long i = 0; i < len; ++i)
         {
             const double xi = ex[(size_t) (a0 + i)] - ex[(size_t) (a0 + i - 1)];
             const double yi = ey[(size_t) (off + i)] - ey[(size_t) (off + i - 1)];
@@ -1687,7 +1706,32 @@ double envelopeDelayMs (const juce::AudioBuffer<float>& in, const juce::AudioBuf
         const double r = c / std::sqrt (xx * yy + 1e-30);
         if (r > best) { best = r; bestLag = lag; }
     }
-    return 1000.0 * (double) bestLag / sr;
+    return { 1000.0 * ((base + bestLag) * stride - reported) / sr,
+             best, std::abs (bestLag) < range };
+}
+
+juce::AudioBuffer<float> transposeTimingMarkers (double sr, double seconds, bool noise)
+{
+    juce::AudioBuffer<float> result (1, (int) (seconds * sr));
+    Rng rng (0xB0B5ull);
+    constexpr double notes[] { 196.0, 261.625565, 329.627557, 440.0 };
+    for (int i = 0; i < result.getNumSamples(); ++i)
+    {
+        const double t = (double) i / sr;
+        const double local = std::fmod (t, 0.17);
+        double value = 0.0;
+        if (noise) value = local < 0.04 ? 0.25 * rng.bipolar() : 0.0;
+        else if (local < 0.08)
+        {
+            const double amp = juce::jlimit (0.0, 1.0, juce::jmin (local / 0.002, (0.08 - local) / 0.005));
+            const double phase = 2.0 * juce::MathConstants<double>::pi
+                * notes[(int) std::floor (t / 0.17) % 4] * t;
+            value = 0.18 * amp * (std::sin (phase) + 0.35 * std::sin (2.0 * phase)
+                                                  + 0.15 * std::sin (3.0 * phase));
+        }
+        result.setSample (0, i, (float) value);
+    }
+    return result;
 }
 
 void checkTransposeHeadroom()
@@ -1699,10 +1743,22 @@ void checkTransposeHeadroom()
     for (const double sr : rates)
     {
         const auto voice = vocalMaterial (sr, 20.0);
-        //  Gated noise bursts (sharp 40 ms bursts every 170 ms) for the delay measurement.
-        juce::AudioBuffer<float> bursts (1, (int) (3.5 * sr));
-        { Rng rng (0xB0B5ull); for (int i = 0; i < bursts.getNumSamples(); ++i)
-            bursts.setSample (0, i, (std::fmod ((double) i / sr, 0.17) < 0.04 ? 0.25f : 0.0f) * rng.bipolar()); }
+        const auto bursts = transposeTimingMarkers (sr, 3.5, true);
+        const auto notes = transposeTimingMarkers (sr, 3.5, false);
+        // Independent positive/negative controls stop a broken lag estimator or
+        // silent renderer from turning the new timing gate into a false green.
+        juce::AudioBuffer<float> delayed (1, bursts.getNumSamples());
+        delayed.clear();
+        const int knownDelay = (int) std::lround (0.020 * sr);
+        delayed.copyFrom (0, knownDelay, bursts, 0, 0, bursts.getNumSamples() - knownDelay);
+        const auto identity = envelopeDelay (bursts, bursts, sr, 0);
+        const auto shifted = envelopeDelay (bursts, delayed, sr, 0);
+        const bool estimatorPass = identity.accepted() && ! shifted.accepted()
+            && shifted.correlation > 0.9 && std::abs (shifted.milliseconds - 20.0) <= 0.5;
+        allPass &= estimatorPass;
+        info ("%-4s %.0f Hz onset estimator controls: identity%+.2fms/r%.3f, known+20ms measured%+.2fms/r%.3f",
+              estimatorPass ? "ok" : "BAD", sr, identity.milliseconds, identity.correlation,
+              shifted.milliseconds, shifted.correlation);
         std::vector<int> blocks { 64, 256, 512 };
         if (std::getenv ("NOHARM_XPOSE_QUICK")) blocks = { 512 };
         for (const int block : blocks)
@@ -1717,7 +1773,8 @@ void checkTransposeHeadroom()
                 setParam (p, "xposeMode", 1.0f);
                 setParam (p, "xposeSemis", (float) semis);   // primed while already transposed
                 RenderSpec spec; spec.sr = sr; spec.maxBlock = block;
-                render (p, voice, spec);
+                RenderStats voiceStats;
+                render (p, voice, spec, &voiceStats);
                 const auto fs = p.getStudioFifoStats();
                 Proc q;
                 setParam (q, "xposeMode", 1.0f);
@@ -1725,12 +1782,24 @@ void checkTransposeHeadroom()
                 RenderStats st;
                 const auto out = render (q, bursts, spec, &st);
                 const auto qs = q.getStudioFifoStats();
-                const double ms = envelopeDelayMs (bursts, out, sr, st.latency);
+                const auto noiseDelay = envelopeDelay (bursts, out, sr, st.latency);
+                Proc music;
+                setParam (music, "xposeMode", 1.0f);
+                setParam (music, "xposeSemis", (float) semis);
+                RenderStats musicStats;
+                const auto musicalOut = render (music, notes, spec, &musicStats);
+                const auto musicDelay = envelopeDelay (notes, musicalOut, sr, musicStats.latency);
+                const auto ms = music.getStudioFifoStats();
                 const bool good = fs.underrunSamples == 0 && fs.failSafePrimes == 0 && qs.underrunSamples == 0
-                                  && qs.failSafePrimes == 0;
+                                  && qs.failSafePrimes == 0 && ms.underrunSamples == 0 && ms.failSafePrimes == 0
+                                  && voiceStats.finite && voiceStats.peak <= 1.5f && voiceStats.latencyChanges == 0
+                                  && st.finite && musicStats.finite && st.latencyChanges == 0
+                                  && musicStats.latencyChanges == 0 && noiseDelay.accepted() && musicDelay.accepted();
                 ok = ok && good;
-                row += fmt (" %+d:%s u%lld f%d %+.2fms", semis, good ? "" : "BAD", (long long) (fs.underrunSamples + qs.underrunSamples),
-                            fs.failSafePrimes + qs.failSafePrimes, ms);
+                row += fmt (" %+d:%s u%lld f%d noise%+.2fms/r%.3f music%+.2fms/r%.3f", semis, good ? "" : "BAD",
+                            (long long) (fs.underrunSamples + qs.underrunSamples + ms.underrunSamples),
+                            fs.failSafePrimes + qs.failSafePrimes + ms.failSafePrimes,
+                            noiseDelay.milliseconds, noiseDelay.correlation, musicDelay.milliseconds, musicDelay.correlation);
             }
             //  Live changes: 0 -> -12 -> +12 -> -12 st while playing (the 60 ms glide per change).
             Proc p;
@@ -1747,12 +1816,31 @@ void checkTransposeHeadroom()
             const bool good = fs.underrunSamples == 0 && fs.failSafePrimes == 0;
             ok = ok && good;
             row += fmt ("; moving 0/-12/+12/-12:%s u%lld f%d", good ? "" : "BAD", (long long) fs.underrunSamples, fs.failSafePrimes);
+            for (bool noise : {true, false})
+            {
+                const auto markers = transposeTimingMarkers (sr, 20.0, noise);
+                Proc dynamic;
+                setParam (dynamic, "xposeMode", 1.0f);
+                RenderStats dynamicStats;
+                const auto dynamicOut = render (dynamic, markers, spec, &dynamicStats);
+                const auto ds = dynamic.getStudioFifoStats();
+                bool aligned = ds.underrunSamples == 0 && ds.failSafePrimes == 0
+                    && dynamicStats.finite && dynamicStats.peak <= 1.5f && dynamicStats.latencyChanges == 0;
+                for (double start : { 6.0, 11.0, 16.0 })
+                {
+                    const auto delay = envelopeDelay (markers, dynamicOut, sr, dynamicStats.latency, start, 2.0);
+                    aligned &= delay.accepted();
+                    row += fmt (" %s@%.0fs:%+.2fms/r%.3f", noise ? "noise" : "music", start,
+                                delay.milliseconds, delay.correlation);
+                }
+                ok &= aligned;
+            }
             allPass = allPass && ok;
-            info ("%-4s %6.0f Hz / %4d: underrun samples u, fail-safe primes f, delay vs reported (not gated):%s", ok ? "ok" : "BAD", sr, block, row.c_str());
+            info ("%-4s %6.0f Hz / %4d: underrun samples u, fail-safe primes f, gated delay vs reported:%s", ok ? "ok" : "BAD", sr, block, row.c_str());
         }
     }
-    verdict (11, "Studio FIFO headroom at transpose extremes", allPass, secondsSince (t0),
-             "Transpose -12..+12 st: no underrun, no fail-safe prime (delay reported only: open defect)");
+    verdict (11, "Studio transpose timing + FIFO", allPass, secondsSince (t0),
+             "steady and mid-play -12..+12: no underrun/fail-safe, fixed PDC, noise+musical onset <=3 ms, correlation >=0.15");
 }
 
 // ==========================================================================================
