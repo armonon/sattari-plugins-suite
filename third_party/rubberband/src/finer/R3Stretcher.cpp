@@ -146,8 +146,15 @@ R3Stretcher::initialise()
         GuidedPhaseAdvance::Parameters guidedParameters
             (fftSize, m_parameters.sampleRate, m_parameters.channels,
              isSingleWindowed());
+        const bool rateConsistent = !isSingleWindowed() &&
+            (m_parameters.options & RubberBandStretcher::OptionWindowRateConsistent);
+        // The 48 kHz classifier FFT is 2048. Select window families by their
+        // role relative to that scale, not absolute FFT size: at 96 kHz the
+        // classifier doubles to 4096 but must retain its paired windows.
+        const int windowFamilyReference = rateConsistent
+            ? fftSize * 2048 / m_guideConfiguration.classificationFftSize : fftSize;
         m_scaleData[fftSize] = std::make_shared<ScaleData>
-            (guidedParameters, m_log);
+            (guidedParameters, m_log, windowFamilyReference);
     }
 
     m_calculator = std::unique_ptr<StretchCalculator>
@@ -179,7 +186,7 @@ R3Stretcher::ScaleData::analysisWindowShape()
     if (singleWindowMode) {
         return HannWindow;
     } else {
-        if (fftSize < 1024 || fftSize > 2048) return HannWindow;
+        if (windowFamilyFftSize < 1024 || windowFamilyFftSize > 2048) return HannWindow;
         else return NiemitaloForwardWindow;
     }
 }
@@ -196,7 +203,7 @@ R3Stretcher::ScaleData::synthesisWindowShape()
     if (singleWindowMode) {
         return HannWindow;
     } else {
-        if (fftSize < 1024 || fftSize > 2048) return HannWindow;
+        if (windowFamilyFftSize < 1024 || windowFamilyFftSize > 2048) return HannWindow;
         else return NiemitaloReverseWindow;
     }
 }
@@ -207,7 +214,7 @@ R3Stretcher::ScaleData::synthesisWindowLength()
     if (singleWindowMode) {
         return fftSize;
     } else {
-        if (fftSize > 2048) return fftSize/2;
+        if (windowFamilyFftSize > 2048) return fftSize/2;
         else return fftSize;
     }
 }
@@ -369,6 +376,14 @@ R3Stretcher::calculateHop()
         proposedOuthop = pow(2.0, 8.0 + 2.0 * log10(ratio - 0.5));
     } else if (ratio < 1.0) {
         proposedOuthop = pow(2.0, 8.0 + 2.0 * log10(ratio));
+    }
+
+    if (!isSingleWindowed() &&
+        (m_parameters.options & RubberBandStretcher::OptionWindowRateConsistent)) {
+        // Temporal classification uses a fixed number of frames. Preserve the
+        // analysis/synthesis overlap when the FFT scale doubles at 96 kHz,
+        // rather than silently doubling the classifier's update frequency.
+        proposedOuthop *= m_guideConfiguration.classificationFftSize / 2048.0;
     }
 
     if (isSingleWindowed()) {

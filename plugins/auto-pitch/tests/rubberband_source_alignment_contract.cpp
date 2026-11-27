@@ -64,7 +64,7 @@ std::vector<float> render(const std::vector<float>& input, int sr, double initia
     using RB = RubberBand::RubberBandStretcher;
     double scale = initial;
     RB stretcher(sr, 1, RB::OptionProcessRealTime | RB::OptionEngineFiner
-        | RB::OptionPitchHighConsistency, 1.0, initial);
+        | RB::OptionPitchHighConsistency | RB::OptionWindowRateConsistent, 1.0, initial);
     stretcher.setMaxProcessSize(512);
     stretcher.setSourceFrameAlignment(align);
     std::vector<float> zeros(block), chunk(8192), output;

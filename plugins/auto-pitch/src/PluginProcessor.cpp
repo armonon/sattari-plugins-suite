@@ -1080,7 +1080,8 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
         // intact: changing its analysis would alter qualified mono correction.
         auto transpose = std::make_unique<RubberBand::RubberBandStretcher> (
             (size_t) rbEngineRate, 1,
-            opts & ~RubberBand::RubberBandStretcher::OptionWindowShort, 1.0, 1.0);
+            (opts & ~RubberBand::RubberBandStretcher::OptionWindowShort)
+                | RubberBand::RubberBandStretcher::OptionWindowRateConsistent, 1.0, 1.0);
         transpose->setMaxProcessSize (rbResampling
             ? (size_t) std::ceil (512.0 * rbEngineRate / currentSampleRate) + 64 : (size_t) 512);
         transpose->setSourceFrameAlignment (true);

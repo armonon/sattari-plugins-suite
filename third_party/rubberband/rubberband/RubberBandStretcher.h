@@ -423,7 +423,12 @@ public:
         OptionChannelsTogether     = 0x10000000,
 
         OptionEngineFaster         = 0x00000000,
-        OptionEngineFiner          = 0x20000000
+        OptionEngineFiner          = 0x20000000,
+
+        // Local, constructor-only extension for multi-window R3. Keep the
+        // 48 kHz window families and overlap proportions at other FFT scales.
+        // Disabled by default; single-window processing is unaffected.
+        OptionWindowRateConsistent = 0x40000000
 
         // n.b. Options is int, so we must stop before 0x80000000
     };

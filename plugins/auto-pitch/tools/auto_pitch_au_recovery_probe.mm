@@ -20,6 +20,8 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <pthread/qos.h>
+#include <time.h>
 #include <vector>
 
 namespace {
@@ -34,6 +36,16 @@ void verdict (bool pass, const std::string& name, const std::string& detail = {}
     ++checks; if (!pass) ++failures;
     std::printf("%s %s %s\n", pass ? "PASS" : "FAIL", name.c_str(), detail.c_str());
     std::fflush(stdout);
+}
+double threadCpuMs() {timespec ts{};if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&ts)!=0)throw std::runtime_error("thread CPU clock unavailable");return double(ts.tv_sec)*1000+ts.tv_nsec*.000001;}
+void configureHostQos() {
+    qos_class_t before=QOS_CLASS_UNSPECIFIED,after=QOS_CLASS_UNSPECIFIED;int beforeRelative=0,afterRelative=0;
+    if(pthread_get_qos_class_np(pthread_self(),&before,&beforeRelative)!=0)throw std::runtime_error("read initial host QoS");
+    const char* env=std::getenv("AUTOPITCH_HOST_QOS");const std::string requested=env?env:"default";
+    if(requested=="user-interactive"){const int status=pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE,0);if(status!=0)throw std::runtime_error("set host QoS: "+std::to_string(status));}
+    else if(requested!="default")throw std::runtime_error("AUTOPITCH_HOST_QOS must be default or user-interactive");
+    if(pthread_get_qos_class_np(pthread_self(),&after,&afterRelative)!=0)throw std::runtime_error("read resulting host QoS");
+    std::printf("HOST_THREAD qos_request=%s requested_qos_before=%u relative_before=%d requested_qos_after=%u relative_after=%d main_thread=%d cpu_clock=CLOCK_THREAD_CPUTIME_ID no_audio_device=1\n",requested.c_str(),unsigned(before),beforeRelative,unsigned(after),afterRelative,pthread_main_np());
 }
 struct Audio { std::vector<float> l, r; };
 struct Context { const Audio* input; double rate; long position=0; bool playing=true,loop=false;
@@ -156,7 +168,7 @@ Audio fixture(double rate,double seconds,bool tone=false,bool independent=false)
 }
 struct Result {Audio audio;double maxLR=0,maxSample=0,maxCallbackMs=0,p99CallbackMs=0;int latency=0;bool neuralEnabled=false;OSStatus midiStatus=0;std::vector<unsigned char> state;};
 Result render(const Audio& source,const Config& c,const std::vector<unsigned char>* state=nullptr) {
-    Unit u;setup(u,c);if(state)u.restore(*state);
+    Unit u;setup(u,c);if(state){u.setPlain("Output Gain",-12);u.set("Amount",0);u.set("Speed",0);u.restore(*state);}
     Context ctx{&source,c.rate};u.configure(ctx,c.offline);
     Result r;r.state=u.state();r.neuralEnabled=u.get("Neural Pitch")>.5f;r.audio.l.reserve(source.l.size());r.audio.r.reserve(source.r.size());
     Float64 latency=0;UInt32 size=sizeof(latency);require(AudioUnitGetProperty(u.unit,kAudioUnitProperty_Latency,kAudioUnitScope_Global,0,&latency,&size),"latency");r.latency=int(std::llround(latency*c.rate));
@@ -226,71 +238,74 @@ double frequency(const std::vector<float>& x,double rate);
 void soak(double seconds,bool paced) {
     if(!std::isfinite(seconds)||seconds<1||seconds>86400)throw std::runtime_error("soak seconds must be 1..86400");
     constexpr double rate=48000;constexpr int block=512;const Audio source=fixture(rate,4,true);
-    struct Voice {std::unique_ptr<Unit> unit;std::unique_ptr<Context> ctx;std::vector<double> durations;double energy=0,maxLR=0,maxAbs=0;long frames=0,zeroBlocks=0,lateBlocks=0;Audio head,tail;};
+    struct Voice {std::unique_ptr<Unit> unit;std::unique_ptr<Context> ctx;std::vector<double> durations,cpuDurations;double energy=0,maxLR=0,maxAbs=0;long frames=0,zeroBlocks=0,lateBlocks=0,lateCpuBlocks=0;double maxWallMinusCpu=0;Audio head,tail;};
     std::vector<Voice> voices(4);
     for(int p=0;p<4;++p){auto& v=voices[p];v.unit=std::make_unique<Unit>();Config cfg;cfg.profile=p;cfg.heldMidi=true;setup(*v.unit,cfg);v.ctx=std::make_unique<Context>(Context{&source,rate});v.ctx->loop=true;v.unit->configure(*v.ctx,false);require(MusicDeviceMIDIEvent(v.unit->unit,0x90,72,100,0),"soak initial MIDI");v.durations.reserve(size_t(seconds*rate/block)+1);}
     std::vector<float> left(block),right(block);
     struct Buffers{UInt32 count;AudioBuffer b[2];} buffers{2,{{1,block*sizeof(float),left.data()},{1,block*sizeof(float),right.data()}}};
-    std::vector<double> batchDurations;batchDurations.reserve(size_t(seconds*rate/block)+1);long lateBatches=0;
+    std::vector<double> batchDurations,batchCpuDurations;batchDurations.reserve(size_t(seconds*rate/block)+1);long lateBatches=0,lateCpuBatches=0;
     const auto began=std::chrono::steady_clock::now();long nextAutomation=0,nextHeartbeat=0;const long total=long(seconds*rate);
     for(long pos=0;pos<total;pos+=block) {
-        const int n=int(std::min(long(block),total-pos));double batchMs=0;
+        const int n=int(std::min(long(block),total-pos));double batchMs=0,batchCpuMs=0;
         if(pos>=nextAutomation){for(auto& v:voices)v.unit->setPlain("Output Gain",((pos/long(rate*11))%3-1)*3.f);nextAutomation+=long(rate*11);}
         for(int p=0;p<4;++p) {
             auto& v=voices[p];v.ctx->position=pos;buffers.b[0].mDataByteSize=buffers.b[1].mDataByteSize=n*sizeof(float);
             AudioTimeStamp stamp={};stamp.mFlags=kAudioTimeStampSampleTimeValid;stamp.mSampleTime=pos;AudioUnitRenderActionFlags flags=0;
-            const auto t=std::chrono::steady_clock::now();require(AudioUnitRender(v.unit->unit,&flags,&stamp,0,n,reinterpret_cast<AudioBufferList*>(&buffers)),"soak render");
-            const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();batchMs+=ms;v.durations.push_back(ms);if(ms>1000*n/rate)++v.lateBlocks;
+            const double cpuStart=threadCpuMs();const auto t=std::chrono::steady_clock::now();require(AudioUnitRender(v.unit->unit,&flags,&stamp,0,n,reinterpret_cast<AudioBufferList*>(&buffers)),"soak render");
+            const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();batchMs+=ms;v.durations.push_back(ms);if(ms>1000*n/rate)++v.lateBlocks;const double cpuMs=threadCpuMs()-cpuStart;v.cpuDurations.push_back(cpuMs);batchCpuMs+=cpuMs;if(cpuMs>1000*n/rate)++v.lateCpuBlocks;v.maxWallMinusCpu=std::max(v.maxWallMinusCpu,ms-cpuMs);
             double blockEnergy=0;for(int i=0;i<n;++i){if(!std::isfinite(left[i])||!std::isfinite(right[i]))throw std::runtime_error("nonfinite soak sample");blockEnergy+=double(left[i])*left[i];v.maxLR=std::max(v.maxLR,std::abs(double(left[i]-right[i])));v.maxAbs=std::max({v.maxAbs,std::abs(double(left[i])),std::abs(double(right[i]))});}
             if(pos>long(rate)&&blockEnergy<1e-12)++v.zeroBlocks;v.energy+=blockEnergy;v.frames+=n;
             if(pos>=long(rate*2)&&pos<long(rate*3))v.head.l.insert(v.head.l.end(),left.begin(),left.begin()+n);
             if(pos>=total-long(rate))v.tail.l.insert(v.tail.l.end(),left.begin(),left.begin()+n);
         }
-        batchDurations.push_back(batchMs);if(batchMs>1000*n/rate)++lateBatches;
+        batchDurations.push_back(batchMs);batchCpuDurations.push_back(batchCpuMs);if(batchMs>1000*n/rate)++lateBatches;if(batchCpuMs>1000*n/rate)++lateCpuBatches;
         if(pos>=nextHeartbeat){std::printf("HEARTBEAT audio_seconds=%.3f elapsed_seconds=%.3f paced=%d profiles=4 late_batches=%ld\n",pos/rate,std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count(),paced,lateBatches);std::fflush(stdout);nextHeartbeat+=long(rate*60);}
         if(paced)std::this_thread::sleep_until(began+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>((pos+n)/rate)));
     }
     const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();
-    for(int p=0;p<4;++p){auto& v=voices[p];std::sort(v.durations.begin(),v.durations.end());
+    for(int p=0;p<4;++p){auto& v=voices[p];std::sort(v.durations.begin(),v.durations.end());std::sort(v.cpuDurations.begin(),v.cpuDurations.end());
         const auto quantile=[&](double q){return v.durations[size_t(q*(v.durations.size()-1))];};
         const double initialHz=frequency(v.head.l,rate),finalHz=frequency(v.tail.l,rate);const double drift=initialHz>0&&finalHz>0?1200*std::log2(finalHz/initialHz):INFINITY;
         std::printf("SOAK profile=%d seconds=%.3f elapsed=%.3f paced=%d frames=%ld rms=%.9g peak=%.9g maxLR=%.9g zero_blocks=%ld late_callbacks=%ld p99_ms=%.6f p999_ms=%.6f max_ms=%.6f initial_hz=%.9f final_hz=%.9f drift_cents=%.6f\n",p,seconds,elapsed,paced,v.frames,std::sqrt(v.energy/v.frames),v.maxAbs,v.maxLR,v.zeroBlocks,v.lateBlocks,quantile(.99),quantile(.999),v.durations.back(),initialHz,finalHz,drift);
+        std::printf("SOAK_CPU profile=%d late_cpu_callbacks=%ld cpu_p99_ms=%.6f cpu_p999_ms=%.6f cpu_max_ms=%.6f max_wall_minus_cpu_ms=%.6f\n",p,v.lateCpuBlocks,v.cpuDurations[size_t(.99*(v.cpuDurations.size()-1))],v.cpuDurations[size_t(.999*(v.cpuDurations.size()-1))],v.cpuDurations.back(),v.maxWallMinusCpu);
         verdict(v.frames==total&&v.maxLR==0&&v.zeroBlocks==0&&v.maxAbs<2&&std::abs(drift)<1,"soak-health profile="+std::to_string(p));
     }
     std::sort(batchDurations.begin(),batchDurations.end());std::printf("SOAK_BATCH profiles=4 deadline_ms=%.6f late_batches=%ld sum_render_p99_ms=%.6f sum_render_p999_ms=%.6f sum_render_max_ms=%.6f\n",1000*block/rate,lateBatches,batchDurations[size_t(.99*(batchDurations.size()-1))],batchDurations[size_t(.999*(batchDurations.size()-1))],batchDurations.back());
+    std::sort(batchCpuDurations.begin(),batchCpuDurations.end());std::printf("SOAK_BATCH_CPU profiles=4 late_cpu_batches=%ld cpu_sum_p99_ms=%.6f cpu_sum_p999_ms=%.6f cpu_sum_max_ms=%.6f\n",lateCpuBatches,batchCpuDurations[size_t(.99*(batchCpuDurations.size()-1))],batchCpuDurations[size_t(.999*(batchCpuDurations.size()-1))],batchCpuDurations.back());
     verdict(!paced||elapsed>=seconds,"soak-duration");
 }
 
-void transposeSoak(double seconds,bool paced) {
+void transposeSoak(double seconds,bool paced,double rate=48000,bool fixedRatio=false) {
     if(!std::isfinite(seconds)||seconds<6||seconds>86400)throw std::runtime_error("transpose soak seconds must be 6..86400");
-    constexpr double rate=48000;constexpr int block=512,envFrames=480;constexpr long segmentFrames=12*48000;
+    if(rate!=44100&&rate!=48000&&rate!=96000)throw std::runtime_error("transpose soak rate must be 44100,48000,96000");
+    constexpr int block=512;const int envFrames=int(std::llround(.010*rate)),lagStep=int(std::llround(.001*rate));const long segmentFrames=long(12*rate);
     // Continuous carrier avoids confusing expected silence with FIFO starvation.
     // A 35ms Gaussian AM marker every400ms supplies a sharp, known envelope.
     const auto amplitude=[](double t){const double phase=t-.4*std::floor(t/.4);const double z=(phase-.2)/.035;return .08+.15*std::exp(-.5*z*z)+.02*std::sin(2*pi*.7*t);};
-    Audio source;source.l.resize(10*48000);source.r.resize(source.l.size());
+    Audio source;source.l.resize(size_t(10*rate));source.r.resize(source.l.size());
     for(size_t i=0;i<source.l.size();++i)source.l[i]=source.r[i]=float(amplitude(i/rate)*std::sin(2*pi*440*i/rate));
-    Unit unit;Config cfg;setup(unit,cfg);unit.set("Transpose to Key",1);unit.setPlain("Transpose",-12);unit.setPlain("Output Gain",0);
+    Unit unit;Config cfg;cfg.rate=rate;setup(unit,cfg);unit.set("Transpose to Key",1);unit.setPlain("Transpose",-12);unit.setPlain("Output Gain",0);
     Context ctx{&source,rate};ctx.loop=true;unit.configure(ctx,false);
     auto latency=[&](){Float64 value=0;UInt32 bytes=sizeof(value);require(AudioUnitGetProperty(unit.unit,kAudioUnitProperty_Latency,kAudioUnitScope_Global,0,&value,&bytes),"transpose soak latency");return int(std::llround(value*rate));};
     const int declared=latency();
     std::vector<float> left(block),right(block),segment;segment.reserve(segmentFrames);
     struct Buffers{UInt32 count;AudioBuffer b[2];}buffers{2,{{1,0,left.data()},{1,0,right.data()}}};
-    std::vector<double> durations;durations.reserve(size_t(seconds*rate/block)+2);
-    double energy=0,maxAbs=0,maxLR=0,maxPitchError=0,maxEnvelopePdcErrorMs=0,minEnvelopeCorrelation=1;long zeroBlocks=0,lateCallbacks=0,segments=0,frames=0,nextHeartbeat=0;bool allLatencyFixed=declared>0;
+    std::vector<double> durations,cpuDurations;durations.reserve(size_t(seconds*rate/block)+2);
+    double energy=0,maxAbs=0,maxLR=0,maxPitchError=0,maxEnvelopePdcErrorMs=0,minEnvelopeCorrelation=1;long zeroBlocks=0,lateCallbacks=0,lateCpuCallbacks=0,segments=0,frames=0,nextHeartbeat=0;double maxWallMinusCpu=0;bool allLatencyFixed=declared>0;
     const long total=long(seconds*rate);const auto began=std::chrono::steady_clock::now();
     const auto envelopeObservation=[&](const std::vector<float>& samples,long begin){
         struct EnvelopePoint{double seconds,value;};std::vector<EnvelopePoint> envelope;
-        for(size_t s=2*48000;s+envFrames<=samples.size();s+=envFrames){double sum=0;for(size_t i=0;i<envFrames;++i)sum+=double(samples[s+i])*samples[s+i];envelope.push_back({(begin+double(s)+.5*envFrames)/rate,std::sqrt(sum/envFrames)});}
+        for(size_t s=size_t(2*rate);s+envFrames<=samples.size();s+=envFrames){double sum=0;for(size_t i=0;i<envFrames;++i)sum+=double(samples[s+i])*samples[s+i];envelope.push_back({(begin+double(s)+.5*envFrames)/rate,std::sqrt(sum/envFrames)});}
         double bestCorrelation=-2;int bestLag=0;
-        for(int lag=0;lag<=9600;lag+=48){double sx=0,sy=0,sxx=0,syy=0,sxy=0;for(const auto& point:envelope){const double x=amplitude(point.seconds-lag/rate),y=point.value;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;}const double n=envelope.size(),denom=std::sqrt(std::max(0.,(n*sxx-sx*sx)*(n*syy-sy*sy)));const double correlation=denom>0?(n*sxy-sx*sy)/denom:-2;if(correlation>bestCorrelation){bestCorrelation=correlation;bestLag=lag;}}
+        for(int lag=std::max(0,declared-int(std::llround(.080*rate)));lag<=declared+int(std::llround(.080*rate));lag+=lagStep){double sx=0,sy=0,sxx=0,syy=0,sxy=0;for(const auto& point:envelope){const double x=amplitude(point.seconds-lag/rate),y=point.value;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;}const double n=envelope.size(),denom=std::sqrt(std::max(0.,(n*sxx-sx*sx)*(n*syy-sy*sy)));const double correlation=denom>0?(n*sxy-sx*sy)/denom:-2;if(correlation>bestCorrelation){bestCorrelation=correlation;bestLag=lag;}}
         return std::pair<int,double>{bestLag,bestCorrelation};
     };
     // Calibrate this estimator independently with known AM delays at both carrier pitches.
-    for(int knownLag:{declared,declared+960})for(double hz:{220.,880.}) {
-        std::vector<float> control(4*48000);
+    for(int knownLag:{declared,declared+int(std::llround(.020*rate))})for(double hz:{220.,880.}) {
+        std::vector<float> control(size_t(4*rate));
         for(size_t i=0;i<control.size();++i){const double t=(double(i)-knownLag)/rate;control[i]=float(amplitude(t)*std::sin(2*pi*hz*t));}
         const auto observation=envelopeObservation(control,0);
-        verdict(std::abs(observation.first-knownLag)<=72&&observation.second>.98,"transpose-envelope-estimator-control","hz="+std::to_string(hz)+" known_lag="+std::to_string(knownLag)+" measured_lag="+std::to_string(observation.first)+" correlation="+std::to_string(observation.second));
+        verdict(std::abs(observation.first-knownLag)<=int(std::llround(.0015*rate))&&observation.second>.98,"transpose-envelope-estimator-control","hz="+std::to_string(hz)+" known_lag="+std::to_string(knownLag)+" measured_lag="+std::to_string(observation.first)+" correlation="+std::to_string(observation.second));
     }
     auto analyse=[&](long begin,int semitones){
         if(segment.size()<size_t(3*rate)){std::printf("TRANSPOSE_SEGMENT skipped_short samples=%zu\n",segment.size());segment.clear();return;}
@@ -299,24 +314,25 @@ void transposeSoak(double seconds,bool paced) {
         const auto observation=envelopeObservation(segment,begin);const int bestLag=observation.first;const double bestCorrelation=observation.second;
         const double pdcErrorMs=1000.*(bestLag-declared)/rate;maxEnvelopePdcErrorMs=std::max(maxEnvelopePdcErrorMs,std::abs(pdcErrorMs));minEnvelopeCorrelation=std::min(minEnvelopeCorrelation,bestCorrelation);
         CFRunLoopRunInMode(kCFRunLoopDefaultMode,0,false);const int actualLatency=latency();allLatencyFixed&=actualLatency==declared;
-        std::printf("TRANSPOSE_SEGMENT index=%ld start_seconds=%.3f seconds=%.3f semitones=%d hz=%.9f cents=%.6f declared_samples=%d observed_envelope_lag_samples=%d envelope_pdc_error_ms=%.6f envelope_correlation=%.9f estimator_step_samples=48 observed_declared_samples=%d\n",segments,begin/rate,segment.size()/rate,semitones,hz,cents,declared,bestLag,pdcErrorMs,bestCorrelation,actualLatency);
+        std::printf("TRANSPOSE_SEGMENT rate=%.0f index=%ld start_seconds=%.3f seconds=%.3f semitones=%d hz=%.9f cents=%.6f declared_samples=%d observed_envelope_lag_samples=%d envelope_pdc_error_ms=%.6f envelope_correlation=%.9f estimator_step_samples=%d observed_declared_samples=%d\n",rate,segments,begin/rate,segment.size()/rate,semitones,hz,cents,declared,bestLag,pdcErrorMs,bestCorrelation,lagStep,actualLatency);
         verdict(std::abs(cents)<20&&actualLatency==declared,"transpose-settled-pitch/fixed-pdc segment="+std::to_string(segments));++segments;segment.clear();
     };
     int semitones=-12;long segmentStart=0;
     for(long pos=0;pos<total;){
-        if(pos>segmentStart&&pos%segmentFrames==0){analyse(segmentStart,semitones);segmentStart=pos;semitones=-semitones;unit.setPlain("Transpose",float(semitones));}
+        if(pos>segmentStart&&pos%segmentFrames==0){analyse(segmentStart,semitones);segmentStart=pos;if(!fixedRatio){semitones=-semitones;unit.setPlain("Transpose",float(semitones));}}
         const int n=int(std::min({long(block),total-pos,segmentStart+segmentFrames-pos}));ctx.position=pos;buffers.b[0].mDataByteSize=buffers.b[1].mDataByteSize=n*sizeof(float);
         AudioTimeStamp stamp={};stamp.mFlags=kAudioTimeStampSampleTimeValid;stamp.mSampleTime=pos;AudioUnitRenderActionFlags flags=0;
-        const auto t=std::chrono::steady_clock::now();require(AudioUnitRender(unit.unit,&flags,&stamp,0,n,reinterpret_cast<AudioBufferList*>(&buffers)),"transpose soak render");
-        const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();durations.push_back(ms);if(ms>1000*n/rate)++lateCallbacks;
+        const double cpuStart=threadCpuMs();const auto t=std::chrono::steady_clock::now();require(AudioUnitRender(unit.unit,&flags,&stamp,0,n,reinterpret_cast<AudioBufferList*>(&buffers)),"transpose soak render");
+        const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();durations.push_back(ms);if(ms>1000*n/rate)++lateCallbacks;const double cpuMs=threadCpuMs()-cpuStart;cpuDurations.push_back(cpuMs);if(cpuMs>1000*n/rate)++lateCpuCallbacks;maxWallMinusCpu=std::max(maxWallMinusCpu,ms-cpuMs);
         double blockEnergy=0;for(int i=0;i<n;++i){if(!std::isfinite(left[i])||!std::isfinite(right[i]))throw std::runtime_error("nonfinite transpose soak sample");blockEnergy+=double(left[i])*left[i];maxLR=std::max(maxLR,std::abs(double(left[i]-right[i])));maxAbs=std::max({maxAbs,std::abs(double(left[i])),std::abs(double(right[i]))});}
         if(pos>long(rate)&&blockEnergy<1e-12)++zeroBlocks;energy+=blockEnergy;frames+=n;segment.insert(segment.end(),left.begin(),left.begin()+n);pos+=n;
-        if(pos>=nextHeartbeat){std::printf("TRANSPOSE_HEARTBEAT audio_seconds=%.3f elapsed_seconds=%.3f paced=%d semitones=%d late_callbacks=%ld\n",pos/rate,std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count(),paced,semitones,lateCallbacks);std::fflush(stdout);nextHeartbeat+=60*48000;}
+        if(pos>=nextHeartbeat){std::printf("TRANSPOSE_HEARTBEAT audio_seconds=%.3f elapsed_seconds=%.3f paced=%d semitones=%d late_callbacks=%ld\n",pos/rate,std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count(),paced,semitones,lateCallbacks);std::fflush(stdout);nextHeartbeat+=long(60*rate);}
         if(paced)std::this_thread::sleep_until(began+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(pos/rate)));
     }
-    analyse(segmentStart,semitones);const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();std::sort(durations.begin(),durations.end());
-    std::printf("TRANSPOSE_SOAK seconds=%.3f elapsed=%.3f paced=%d frames=%ld segments=%ld rms=%.9g peak=%.9g maxLR=%.9g zero_blocks=%ld late_callbacks=%ld p99_ms=%.6f p999_ms=%.6f max_ms=%.6f max_pitch_error_cents=%.6f max_envelope_pdc_error_ms=%.6f min_envelope_correlation=%.9f fixed_pdc=%d\n",seconds,elapsed,paced,frames,segments,std::sqrt(energy/frames),maxAbs,maxLR,zeroBlocks,lateCallbacks,durations[size_t(.99*(durations.size()-1))],durations[size_t(.999*(durations.size()-1))],durations.back(),maxPitchError,maxEnvelopePdcErrorMs,minEnvelopeCorrelation,allLatencyFixed);
-    std::printf("TRANSPOSE_SCOPE direct_AU_hostAPI; repeated_plus_minus_12; envelope_lag_is_observation_with_1ms_grid_not_sample_exact_alignment_gate; FIFO_health_is_output_proxy_not_internal_occupancy; no_device_or_DAW_claim\n");
+    analyse(segmentStart,semitones);const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();std::sort(durations.begin(),durations.end());std::sort(cpuDurations.begin(),cpuDurations.end());
+    std::printf("TRANSPOSE_SOAK rate=%.0f seconds=%.3f elapsed=%.3f paced=%d frames=%ld segments=%ld rms=%.9g peak=%.9g maxLR=%.9g zero_blocks=%ld late_callbacks=%ld p99_ms=%.6f p999_ms=%.6f max_ms=%.6f max_pitch_error_cents=%.6f max_envelope_pdc_error_ms=%.6f min_envelope_correlation=%.9f fixed_pdc=%d\n",rate,seconds,elapsed,paced,frames,segments,std::sqrt(energy/frames),maxAbs,maxLR,zeroBlocks,lateCallbacks,durations[size_t(.99*(durations.size()-1))],durations[size_t(.999*(durations.size()-1))],durations.back(),maxPitchError,maxEnvelopePdcErrorMs,minEnvelopeCorrelation,allLatencyFixed);
+    std::printf("TRANSPOSE_CPU fixed_ratio=%d late_cpu_callbacks=%ld cpu_p99_ms=%.6f cpu_p999_ms=%.6f cpu_max_ms=%.6f max_wall_minus_cpu_ms=%.6f\n",fixedRatio,lateCpuCallbacks,cpuDurations[size_t(.99*(cpuDurations.size()-1))],cpuDurations[size_t(.999*(cpuDurations.size()-1))],cpuDurations.back(),maxWallMinusCpu);
+    std::printf("TRANSPOSE_SCOPE direct_AU_hostAPI; ratio_policy=%s; envelope_lag_is_observation_with_1ms_grid_not_sample_exact_alignment_gate; FIFO_health_is_output_proxy_not_internal_occupancy; no_device_or_DAW_claim\n",fixedRatio?"fixed_minus_12":"repeated_plus_minus_12");
     verdict(frames==total&&segments>0&&maxLR==0&&zeroBlocks==0&&maxAbs<2&&allLatencyFixed,"transpose-soak-health");verdict(!paced||elapsed>=seconds,"transpose-soak-duration");
 }
 
@@ -377,7 +393,7 @@ int main(int argc,char** argv) {
         try {
             if(argc<2)throw std::runtime_error("Usage: au-recovery-probe plugin.component [quick|full|inspect|soak seconds|accelerated seconds|file input output-prefix]");
             const std::string session="autopitch-au-qualification-"+std::to_string(getpid());setenv("SATTARI_SESSION_ID",session.c_str(),1);
-            load(argv[1]);const std::string mode=argc==3?argv[2]:"quick";
+            configureHostQos();load(argv[1]);const std::string mode=argc==3?argv[2]:"quick";
             const std::string requested=argc>=3?argv[2]:"quick";
             if(requested=="switch") {if(argc!=3)throw std::runtime_error("switch mode accepts no extra arguments");modeSwitch();std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
             if(requested=="neural") {
@@ -387,7 +403,7 @@ int main(int argc,char** argv) {
                 std::printf("NEURAL_SCOPE enabled-control/runtime-health; no public wrapper diagnostic proves inference-result consumption; no realtime/offline bit-equality requirement\nSUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;
             }
             if(requested=="soak"||requested=="accelerated") {if(argc!=4)throw std::runtime_error("soak/accelerated requires seconds");soak(std::stod(argv[3]),requested=="soak");std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
-            if(requested=="transpose-soak"||requested=="transpose-accelerated") {if(argc!=4)throw std::runtime_error("transpose-soak/transpose-accelerated requires seconds");transposeSoak(std::stod(argv[3]),requested=="transpose-soak");std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
+            if(requested=="transpose-soak"||requested=="transpose-accelerated"||requested=="transpose-fixed-soak"||requested=="transpose-fixed-accelerated") {if(argc!=4&&argc!=5)throw std::runtime_error("transpose-soak/transpose-accelerated requires seconds and optional sample rate");transposeSoak(std::stod(argv[3]),requested=="transpose-soak"||requested=="transpose-fixed-soak",argc==5?std::stod(argv[4]):48000,requested.find("fixed")!=std::string::npos);std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
             if(requested=="file") {
                 if(argc!=5)throw std::runtime_error("file requires input-audio and output-prefix");
                 const auto source=readAudio(argv[3],48000);std::printf("LOCAL_AUDIO frames=%zu rate=48000 maximum_seconds=20 source=%s\n",source.l.size(),argv[3]);
@@ -405,12 +421,12 @@ int main(int argc,char** argv) {
                 auto c=cfg;c.offline=true;auto offline=render(source,c);verdict(peakDiff(reference.audio,offline.audio)==0,"offline-parity "+label);
                 auto restored=render(source,cfg,&reference.state);verdict(peakDiff(reference.audio,restored.audio)==0,"binary-plist-state-audio "+label);
                 c=cfg;c.stopped=true;auto stopped=render(source,c);verdict(peakDiff(reference.audio,stopped.audio)==0,"stopped-restart "+label);
-                for(bool bypass:{false,true}){c=cfg;c.bypass=bypass;c.automation=!bypass;auto a=render(source,c);c.block=127;auto b=render(source,c);verdict(peakDiff(a.audio,b.audio)==0,(bypass?"bypass":"automation")+std::string("-partition ")+label);}
+                for(bool bypass:{false,true}){c=cfg;c.bypass=bypass;c.automation=!bypass;auto a=render(source,c);c.block=127;auto b=render(source,c);const double effect=peakDiff(reference.audio,a.audio);verdict(peakDiff(a.audio,b.audio)==0&&effect>1e-5,(bypass?"bypass":"automation")+std::string("-partition ")+label,"effect_peak="+std::to_string(effect));}
                 c=cfg;c.heldMidi=true;auto midi=render(fixture(rate,3.2,true),c);const double hz=frequency(midi.audio.l,rate);const double cents=hz>0?1200*std::log2(hz/523.251130601):INFINITY;
                 verdict(midi.midiStatus==0,"native-midi-event "+label,"status="+std::to_string(midi.midiStatus));
                 verdict(midi.midiStatus==0&&std::abs(cents)<20,"held-C5-target "+label,"hz="+std::to_string(hz)+" cents="+std::to_string(cents));
                 c=cfg;c.scheduledMidi=true;const auto scheduled=render(fixture(rate,2.2,true),c);c.block=127;const auto partitionedMidi=render(fixture(rate,2.2,true),c);
-                verdict(scheduled.midiStatus==0&&partitionedMidi.midiStatus==0&&peakDiff(scheduled.audio,partitionedMidi.audio)==0,"sample-offset-midi-partition "+label,"peak="+std::to_string(peakDiff(scheduled.audio,partitionedMidi.audio))+" status="+std::to_string(scheduled.midiStatus));
+                const auto noMidi=render(fixture(rate,2.2,true),cfg);const double midiEffect=peakDiff(scheduled.audio,noMidi.audio);verdict(scheduled.midiStatus==0&&partitionedMidi.midiStatus==0&&peakDiff(scheduled.audio,partitionedMidi.audio)==0&&midiEffect>1e-5,"sample-offset-midi-partition "+label,"peak="+std::to_string(peakDiff(scheduled.audio,partitionedMidi.audio))+" effect_peak="+std::to_string(midiEffect)+" status="+std::to_string(scheduled.midiStatus));
                 const auto independent=render(fixture(rate,2.2,false,true),cfg);verdict(independent.maxLR>0.01,"independent-stereo-preserved "+label);
                 std::printf("TIMING %s p99_ms=%.6f max_ms=%.6f block=512 offline_unpaced=1\n",label.c_str(),reference.p99CallbackMs,reference.maxCallbackMs);
             }

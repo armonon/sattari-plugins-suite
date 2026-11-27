@@ -293,6 +293,7 @@ protected:
 
     struct ScaleData {
         int fftSize;
+        int windowFamilyFftSize;
         bool singleWindowMode;
         FFT fft;
         Window<process_t> analysisWindow;
@@ -301,8 +302,9 @@ protected:
         GuidedPhaseAdvance guided;
 
         ScaleData(GuidedPhaseAdvance::Parameters guidedParameters,
-                  Log log) :
+                  Log log, int windowFamilyReference) :
             fftSize(guidedParameters.fftSize),
+            windowFamilyFftSize(windowFamilyReference),
             singleWindowMode(guidedParameters.singleWindowMode),
             fft(fftSize),
             analysisWindow(analysisWindowShape(),
