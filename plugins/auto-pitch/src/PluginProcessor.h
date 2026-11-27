@@ -828,6 +828,8 @@ private:
     void processBlockCore (juce::AudioBuffer<float>&, juce::MidiBuffer&);
     void processScheduled (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypassed);
     void processScheduledQuantum();
+    void selectScheduledGuidance() noexcept;
+    float monophonicAnalysisSample (const juce::AudioBuffer<float>&, int sample) const noexcept;
     static constexpr int processingQuantum = 128;
     static constexpr int maximumMidiEventsPerQuantum = 1024;
     juce::AudioBuffer<float> scheduledInput, scheduledOutput, scheduledDry;
@@ -835,6 +837,8 @@ private:
     int scheduledFill = 0;
     int scheduledMidiEventCount = 0;
     bool scheduledMidiOverflow = false;
+    int scheduledLiveGuideChannel = 0;
+    int scheduledMonoGuideChannel = -1; // -1 retains the ordinary mono sum
     juce::Optional<juce::AudioPlayHead::PositionInfo> scheduledPosition;
     bool transportKnown = false, transportWasRunning = false;
     juce::Optional<juce::int64> expectedTransportSample;

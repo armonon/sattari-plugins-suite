@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -20,6 +21,29 @@ def digest(path):
     return value.hexdigest()
 
 
+def source_identity(source):
+    if (source / '.git').exists():
+        return {
+            'source_commit': command('git', '-C', str(source), 'rev-parse', 'HEAD').strip(),
+            'source_diff_sha256': hashlib.sha256(command('git', '-C', str(source), 'diff', 'HEAD').encode()).hexdigest(),
+        }
+    # A delivered source archive has no .git directory. Its complete inventory
+    # still identifies and verifies the exact recovered checkout for packaging.
+    manifest = json.loads((source / 'RECOVERY_SOURCE_MANIFEST.json').read_text())
+    for item in manifest['files']:
+        relative = Path(item['path'])
+        if relative.is_absolute() or '..' in relative.parts:
+            raise SystemExit('Invalid source inventory path')
+        path = source / relative
+        actual = hashlib.sha256(os.readlink(path).encode()).hexdigest() if item['type'] == 'symlink' else digest(path)
+        if actual != item['sha256']:
+            raise SystemExit('Source snapshot changed: ' + str(relative)
+                             + '. Commit edited source in Git before packaging a new version.')
+    return {'source_commit': manifest['source_commit'],
+            'source_snapshot_manifest_sha256': digest(source / 'RECOVERY_SOURCE_MANIFEST.json'),
+            'source_snapshot_verified_files': len(manifest['files'])}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--build', type=Path, required=True)
@@ -32,8 +56,7 @@ def main():
     destination.mkdir(parents=True)
     runtime = source / 'third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib'
     report = {'status': 'internal candidate; qualification recorded separately',
-              'source_commit': command('git', '-C', str(source), 'rev-parse', 'HEAD').strip(),
-              'source_diff_sha256': hashlib.sha256(command('git', '-C', str(source), 'diff', 'HEAD').encode()).hexdigest(),
+              **source_identity(source),
               'bundles': [], 'files': []}
     for format_name, extension in [('AU', 'component'), ('VST3', 'vst3')]:
         name = 'Sattari Auto Pitch.' + extension

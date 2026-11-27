@@ -736,6 +736,8 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     scheduledFill = 0;
     scheduledMidiEventCount = 0;
     scheduledMidiOverflow = false;
+    scheduledLiveGuideChannel = 0;
+    scheduledMonoGuideChannel = -1;
     scheduledPosition.reset();
     transportKnown = false;
     expectedTransportSample.reset();
@@ -1627,6 +1629,8 @@ void SattariAutoPitchAudioProcessor::reset()
     scheduledEventMidi.clear();
     scheduledMidiEventCount = 0;
     scheduledMidiOverflow = false;
+    scheduledLiveGuideChannel = 0;
+    scheduledMonoGuideChannel = -1;
     scheduledPosition.reset();
     transportKnown = false;
     expectedTransportSample.reset();
@@ -5010,8 +5014,72 @@ void SattariAutoPitchAudioProcessor::processScheduled (juce::AudioBuffer<float>&
     }
 }
 
+void SattariAutoPitchAudioProcessor::selectScheduledGuidance() noexcept
+{
+    // Main input is mono or stereo. Decide once from the complete source
+    // quantum, before any MIDI fragment or renderer changes its samples.
+    // Sidechain audio must never become a vocal pitch guide.
+    if (getMainBusNumInputChannels() < 2 || scheduledInput.getNumChannels() < 2)
+    {
+        scheduledLiveGuideChannel = 0;
+        scheduledMonoGuideChannel = -1;
+        return;
+    }
+    double leftEnergy = 0.0, rightEnergy = 0.0, sumEnergy = 0.0;
+    for (int i = 0; i < processingQuantum; ++i)
+    {
+        const double left = scheduledInput.getSample (0, i);
+        const double right = scheduledInput.getSample (1, i);
+        const double sum = 0.5 * (left + right);
+        leftEnergy += left * left;
+        rightEnergy += right * right;
+        sumEnergy += sum * sum;
+    }
+    const double strongest = juce::jmax (leftEnergy, rightEnergy);
+    constexpr double silenceEnergy = processingQuantum * 1.0e-12;
+    if (strongest <= silenceEnergy)
+    {
+        scheduledLiveGuideChannel = 0;
+        scheduledMonoGuideChannel = -1;
+        return;
+    }
+    // Preserve ordinary left-led Live behavior. Fall back only when the left
+    // is at least 60 dB below the right; require recovery above -40 dB to return.
+    const double liveThreshold = scheduledLiveGuideChannel == 1 ? 1.0e-4 : 1.0e-6;
+    scheduledLiveGuideChannel = leftEnergy < rightEnergy * liveThreshold ? 1 : 0;
+
+    // The normal mono sum is unchanged unless substantial channels cancel
+    // almost completely. Use an intact channel for analysis in that case,
+    // with the same hysteresis. This never sums or remaps the rendered audio.
+    const double cancellationThreshold = scheduledMonoGuideChannel >= 0 ? 1.0e-4 : 1.0e-6;
+    if (sumEnergy < strongest * cancellationThreshold)
+    {
+        // Keep the chosen polarity while cancellation persists. Small energy
+        // differences between opposed channels must not flip the detector input
+        // every quantum. Re-select only if its source has become silent.
+        const double selectedEnergy = scheduledMonoGuideChannel == 0 ? leftEnergy
+            : scheduledMonoGuideChannel == 1 ? rightEnergy : 0.0;
+        if (selectedEnergy < strongest * 1.0e-6)
+            scheduledMonoGuideChannel = rightEnergy > leftEnergy ? 1 : 0;
+    }
+    else
+        scheduledMonoGuideChannel = -1;
+}
+
+float SattariAutoPitchAudioProcessor::monophonicAnalysisSample (
+    const juce::AudioBuffer<float>& buffer, int sample) const noexcept
+{
+    if (juce::isPositiveAndBelow (scheduledMonoGuideChannel, buffer.getNumChannels()))
+        return buffer.getSample (scheduledMonoGuideChannel, sample);
+    float mono = 0.0f;
+    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+        mono += buffer.getSample (channel, sample);
+    return mono / (float) buffer.getNumChannels();
+}
+
 void SattariAutoPitchAudioProcessor::processScheduledQuantum()
 {
+    selectScheduledGuidance();
     // Do not apply the last event in a quantum to samples which preceded it.
     // Keep the persistent outer grid, but dispatch each MIDI boundary in source
     // time. Both wet and bypass references must use the same subrange. Storage is
@@ -5266,10 +5334,7 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
     {
         for (int i = 0; i < numSamples; ++i)
         {
-            float mono = 0.0f;
-            for (int channel = 0; channel < numChannels; ++channel)
-                mono += mainBuffer.getSample (channel, i);
-            pushPitchSample (mono / (float) numChannels);
+            pushPitchSample (monophonicAnalysisSample (mainBuffer, i));
 
             if (--pitchSamplesUntilAnalysis <= 0)
             {
@@ -5306,9 +5371,7 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
         // the ONNX inference and publishes its result into the atomics we read.
         for (int i = 0; i < numSamples; ++i)
         {
-            float m = 0.0f;
-            for (int ch = 0; ch < numChannels; ++ch) m += mainBuffer.getSample (ch, i);
-            scMonoScratch[(size_t) i] = m / (float) numChannels;
+            scMonoScratch[(size_t) i] = monophonicAnalysisSample (mainBuffer, i);
         }
         crepe.pushBlock (scMonoScratch.data(), numSamples);
 
@@ -6100,24 +6163,27 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
         fusedGuide.voiced = true;
     }
 
-    // Channel 0 plans; the rest follow its exact scale. Both live renderers expose
+    // The selected audible channel plans; the rest follow its exact scale.
+    // Both live renderers expose
     // the same contract, so selection changes latency/rendering only—not targeting.
     sattari::dsp::LivePitchTracker::Result tracked;
     int targetMidi = -1;
     double correctionCents = 0.0;
+    const int lead = juce::jlimit (0, nCh - 1, scheduledLiveGuideChannel);
     auto processBankChunk = [&] (auto& engines, int offset, int count)
     {
-        engines[0].processCorrected (buffer.getReadPointer (0) + offset,
-                                     buffer.getWritePointer (0) + offset,
-                                     count, settings, neuralGuideActive ? &fusedGuide : nullptr);
-        correctionCents = engines[0].getCorrectionCents();
+        engines[(size_t) lead].processCorrected (buffer.getReadPointer (lead) + offset,
+                                                buffer.getWritePointer (lead) + offset,
+                                                count, settings, neuralGuideActive ? &fusedGuide : nullptr);
+        correctionCents = engines[(size_t) lead].getCorrectionCents();
         const double scale = std::pow (2.0, correctionCents / 1200.0);
-        for (int ch = 1; ch < nCh; ++ch)
-            engines[(size_t) ch].process (buffer.getReadPointer (ch) + offset,
-                                          buffer.getWritePointer (ch) + offset,
-                                          count, scale, neuralGuideActive ? &fusedGuide : nullptr);
-        tracked = engines[0].getPitchResult();
-        targetMidi = engines[0].getTargetMidi();
+        for (int ch = 0; ch < nCh; ++ch)
+            if (ch != lead)
+                engines[(size_t) ch].process (buffer.getReadPointer (ch) + offset,
+                                             buffer.getWritePointer (ch) + offset,
+                                             count, scale, neuralGuideActive ? &fusedGuide : nullptr);
+        tracked = engines[(size_t) lead].getPitchResult();
+        targetMidi = engines[(size_t) lead].getTargetMidi();
     };
     if (extreme)
     {
@@ -6128,7 +6194,7 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
         for (int offset = 0; offset < n;)
         {
             const int count = juce::jmin (n - offset,
-                extremeLiveEngines[0].getSamplesUntilControlUpdate());
+                extremeLiveEngines[(size_t) lead].getSamplesUntilControlUpdate());
             processBankChunk (extremeLiveEngines, offset, count);
             offset += count;
         }

@@ -78,7 +78,16 @@ void run (int mode,double rate)
     fill(512,true);
     auto counts=callback(true);result(label("first-callback-midi").c_str(),counts);
     if(counts.allocations)sattari_allocation_audit_print_traces();
-    for(int i=0;i<96;++i){fill(512,false);callback(false);}
+    // Keep the entire startup interval armed. FFT plans and other lazy state
+    // may first be touched when a full analysis frame arrives, well after the
+    // first host callback. An unmeasured warm-up would hide those allocations.
+    AllocationSnapshot startup;bool startupTraced=false;
+    for(int i=0;i<96;++i)
+    {
+        fill(512,false);counts=callback(true);add(startup,counts);
+        if(counts.allocations&&!startupTraced){sattari_allocation_audit_print_traces();startupTraced=true;}
+    }
+    result(label("cold-start-through-first-analysis").c_str(),startup);
     for(const char* stage:{"steady","fragmented-midi","host-bypass"})
     {
         AllocationSnapshot total;bool traced=false;

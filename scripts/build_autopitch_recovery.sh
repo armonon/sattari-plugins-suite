@@ -20,6 +20,6 @@ cmake --build "$build_dir" --parallel "$jobs" --target \
   SattariAutoPitch_AU SattariAutoPitch_VST3 \
   AutoPitchCoreContract AutoPitchNoHarm AutoPitchARAContract \
   AutoPitchCallbackScheduleContract AutoPitchResamplerPhaseContract AutoPitchResamplerContinuityContract \
-  AutoPitchLiveTargetStereoContract AutoPitchLiveGuidedStereoContract \
+  AutoPitchLiveTargetStereoContract AutoPitchLiveGuidedStereoContract AutoPitchStereoGuidanceContract \
   AutoPitchRecoveryStateContract AutoPitchAllocationContract AutoPitchClassifierResetContract \
   AutoPitchRubberBandSourceAlignmentContract

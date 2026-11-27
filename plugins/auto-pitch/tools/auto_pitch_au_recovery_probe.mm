@@ -37,6 +37,7 @@ void verdict (bool pass, const std::string& name, const std::string& detail = {}
     std::printf("%s %s %s\n", pass ? "PASS" : "FAIL", name.c_str(), detail.c_str());
     std::fflush(stdout);
 }
+double wallEpochSeconds(){return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();}
 double threadCpuMs() {timespec ts{};if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&ts)!=0)throw std::runtime_error("thread CPU clock unavailable");return double(ts.tv_sec)*1000+ts.tv_nsec*.000001;}
 void configureHostQos() {
     qos_class_t before=QOS_CLASS_UNSPECIFIED,after=QOS_CLASS_UNSPECIFIED;int beforeRelative=0,afterRelative=0;
@@ -147,12 +148,12 @@ struct Unit {
         auto status=AudioUnitSetProperty(unit,kAudioUnitProperty_ClassInfo,kAudioUnitScope_Global,0,&s,sizeof(s));CFRelease(s);if(error)CFRelease(error);require(status,"restore state");
     }
 };
-struct Config {int profile=0;int block=512;bool offline=false,stopped=false,automation=false,bypass=false,heldMidi=false,scheduledMidi=false,independentStereo=false,neural=false;double rate=48000;};
+struct Config {int profile=0;int block=512;bool offline=false,stopped=false,automation=false,bypass=false,heldMidi=false,scheduledMidi=false,midiTargetOnly=false,independentStereo=false,neural=false;double rate=48000;};
 void setup(Unit& u,const Config& c) {
     u.set("Live Mode",c.profile>0);u.set("Extreme Live",c.profile==1);u.set("Live Profile",c.profile==3?1:0);
     u.set("Key Root",0);u.set("Scale Mode",2);u.set("AutoKey Follow",0);u.set("Follow Song Key",0);
     u.set("Amount",1);u.set("Speed",1);u.set("Do No Harm",0);u.set("Preserve Vibrato",0);u.set("Humanize",0);
-    u.set("Target Notes from MIDI",c.heldMidi||c.scheduledMidi);u.set("Formant Preserve",0);
+    u.set("Target Notes from MIDI",c.heldMidi||c.scheduledMidi||c.midiTargetOnly);u.set("Formant Preserve",0);
     u.set("Neural Pitch",c.neural);
 }
 Audio fixture(double rate,double seconds,bool tone=false,bool independent=false) {
@@ -245,6 +246,7 @@ void soak(double seconds,bool paced) {
     struct Buffers{UInt32 count;AudioBuffer b[2];} buffers{2,{{1,block*sizeof(float),left.data()},{1,block*sizeof(float),right.data()}}};
     std::vector<double> batchDurations,batchCpuDurations;batchDurations.reserve(size_t(seconds*rate/block)+1);long lateBatches=0,lateCpuBatches=0;
     const auto began=std::chrono::steady_clock::now();long nextAutomation=0,nextHeartbeat=0;const long total=long(seconds*rate);
+    std::printf("HOST_RUN_START kind=four-profile unix_seconds=%.6f audio_seconds=%.3f paced=%d instances=4 rate=%.0f block=%d\n",wallEpochSeconds(),seconds,paced,rate,block);
     for(long pos=0;pos<total;pos+=block) {
         const int n=int(std::min(long(block),total-pos));double batchMs=0,batchCpuMs=0;
         if(pos>=nextAutomation){for(auto& v:voices)v.unit->setPlain("Output Gain",((pos/long(rate*11))%3-1)*3.f);nextAutomation+=long(rate*11);}
@@ -263,6 +265,7 @@ void soak(double seconds,bool paced) {
         if(paced)std::this_thread::sleep_until(began+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>((pos+n)/rate)));
     }
     const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();
+    std::printf("HOST_RUN_END kind=four-profile unix_seconds=%.6f elapsed_seconds=%.6f audio_seconds=%.3f\n",wallEpochSeconds(),elapsed,seconds);
     for(int p=0;p<4;++p){auto& v=voices[p];std::sort(v.durations.begin(),v.durations.end());std::sort(v.cpuDurations.begin(),v.cpuDurations.end());
         const auto quantile=[&](double q){return v.durations[size_t(q*(v.durations.size()-1))];};
         const double initialHz=frequency(v.head.l,rate),finalHz=frequency(v.tail.l,rate);const double drift=initialHz>0&&finalHz>0?1200*std::log2(finalHz/initialHz):INFINITY;
@@ -292,7 +295,7 @@ void transposeSoak(double seconds,bool paced,double rate=48000,bool fixedRatio=f
     struct Buffers{UInt32 count;AudioBuffer b[2];}buffers{2,{{1,0,left.data()},{1,0,right.data()}}};
     std::vector<double> durations,cpuDurations;durations.reserve(size_t(seconds*rate/block)+2);
     double energy=0,maxAbs=0,maxLR=0,maxPitchError=0,maxEnvelopePdcErrorMs=0,minEnvelopeCorrelation=1;long zeroBlocks=0,lateCallbacks=0,lateCpuCallbacks=0,segments=0,frames=0,nextHeartbeat=0;double maxWallMinusCpu=0;bool allLatencyFixed=declared>0;
-    const long total=long(seconds*rate);const auto began=std::chrono::steady_clock::now();
+    const long total=long(seconds*rate);
     const auto envelopeObservation=[&](const std::vector<float>& samples,long begin){
         struct EnvelopePoint{double seconds,value;};std::vector<EnvelopePoint> envelope;
         for(size_t s=size_t(2*rate);s+envFrames<=samples.size();s+=envFrames){double sum=0;for(size_t i=0;i<envFrames;++i)sum+=double(samples[s+i])*samples[s+i];envelope.push_back({(begin+double(s)+.5*envFrames)/rate,std::sqrt(sum/envFrames)});}
@@ -317,7 +320,8 @@ void transposeSoak(double seconds,bool paced,double rate=48000,bool fixedRatio=f
         std::printf("TRANSPOSE_SEGMENT rate=%.0f index=%ld start_seconds=%.3f seconds=%.3f semitones=%d hz=%.9f cents=%.6f declared_samples=%d observed_envelope_lag_samples=%d envelope_pdc_error_ms=%.6f envelope_correlation=%.9f estimator_step_samples=%d observed_declared_samples=%d\n",rate,segments,begin/rate,segment.size()/rate,semitones,hz,cents,declared,bestLag,pdcErrorMs,bestCorrelation,lagStep,actualLatency);
         verdict(std::abs(cents)<20&&actualLatency==declared,"transpose-settled-pitch/fixed-pdc segment="+std::to_string(segments));++segments;segment.clear();
     };
-    int semitones=-12;long segmentStart=0;
+    int semitones=-12;long segmentStart=0;const auto began=std::chrono::steady_clock::now();
+    std::printf("HOST_RUN_START kind=transpose unix_seconds=%.6f audio_seconds=%.3f paced=%d instances=1 rate=%.0f block=%d fixed_ratio=%d\n",wallEpochSeconds(),seconds,paced,rate,block,fixedRatio);
     for(long pos=0;pos<total;){
         if(pos>segmentStart&&pos%segmentFrames==0){analyse(segmentStart,semitones);segmentStart=pos;if(!fixedRatio){semitones=-semitones;unit.setPlain("Transpose",float(semitones));}}
         const int n=int(std::min({long(block),total-pos,segmentStart+segmentFrames-pos}));ctx.position=pos;buffers.b[0].mDataByteSize=buffers.b[1].mDataByteSize=n*sizeof(float);
@@ -330,12 +334,25 @@ void transposeSoak(double seconds,bool paced,double rate=48000,bool fixedRatio=f
         if(paced)std::this_thread::sleep_until(began+std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(pos/rate)));
     }
     analyse(segmentStart,semitones);const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();std::sort(durations.begin(),durations.end());std::sort(cpuDurations.begin(),cpuDurations.end());
+    std::printf("HOST_RUN_END kind=transpose unix_seconds=%.6f elapsed_seconds=%.6f audio_seconds=%.3f\n",wallEpochSeconds(),elapsed,seconds);
     std::printf("TRANSPOSE_SOAK rate=%.0f seconds=%.3f elapsed=%.3f paced=%d frames=%ld segments=%ld rms=%.9g peak=%.9g maxLR=%.9g zero_blocks=%ld late_callbacks=%ld p99_ms=%.6f p999_ms=%.6f max_ms=%.6f max_pitch_error_cents=%.6f max_envelope_pdc_error_ms=%.6f min_envelope_correlation=%.9f fixed_pdc=%d\n",rate,seconds,elapsed,paced,frames,segments,std::sqrt(energy/frames),maxAbs,maxLR,zeroBlocks,lateCallbacks,durations[size_t(.99*(durations.size()-1))],durations[size_t(.999*(durations.size()-1))],durations.back(),maxPitchError,maxEnvelopePdcErrorMs,minEnvelopeCorrelation,allLatencyFixed);
     std::printf("TRANSPOSE_CPU fixed_ratio=%d late_cpu_callbacks=%ld cpu_p99_ms=%.6f cpu_p999_ms=%.6f cpu_max_ms=%.6f max_wall_minus_cpu_ms=%.6f\n",fixedRatio,lateCpuCallbacks,cpuDurations[size_t(.99*(cpuDurations.size()-1))],cpuDurations[size_t(.999*(cpuDurations.size()-1))],cpuDurations.back(),maxWallMinusCpu);
     std::printf("TRANSPOSE_SCOPE direct_AU_hostAPI; ratio_policy=%s; envelope_lag_is_observation_with_1ms_grid_not_sample_exact_alignment_gate; FIFO_health_is_output_proxy_not_internal_occupancy; no_device_or_DAW_claim\n",fixedRatio?"fixed_minus_12":"repeated_plus_minus_12");
     verdict(frames==total&&segments>0&&maxLR==0&&zeroBlocks==0&&maxAbs<2&&allLatencyFixed,"transpose-soak-health");verdict(!paced||elapsed>=seconds,"transpose-soak-duration");
 }
 
+void stereoEdges() {
+    for(double rate:{44100.,48000.,96000.})for(int profile=0;profile<4;++profile)for(bool midiTarget:{false,true})for(bool antiPhase:{false,true}) {
+        const double inputHz=midiTarget?440:440*std::pow(2.,.4/12),targetHz=midiTarget?523.251130601:440;
+        auto input=fixture(rate,3.2,true);
+        for(size_t i=0;i<input.l.size();++i){const float sample=float(.18*std::sin(2*pi*inputHz*(i+1)/rate));input.l[i]=antiPhase?sample:0;input.r[i]=antiPhase?-sample:sample;}
+        Config cfg;cfg.profile=profile;cfg.rate=rate;cfg.heldMidi=midiTarget;const auto result=render(input,cfg);
+        const double hz=frequency(result.audio.r,rate),cents=hz>0?1200*std::log2(hz/targetHz):INFINITY;double relation=0;
+        for(size_t i=0;i<result.audio.l.size();++i)relation=std::max(relation,std::abs(double(antiPhase?result.audio.l[i]+result.audio.r[i]:result.audio.l[i])));
+        const auto label="stereo-edge rate="+std::to_string(int(rate))+" profile="+std::to_string(profile)+" target="+(midiTarget?"MIDI":"automatic")+" layout="+(antiPhase?"anti-phase":"right-only");
+        verdict(result.midiStatus==0&&std::abs(cents)<20&&relation<1e-5,label,"right_hz="+std::to_string(hz)+" target_cents="+std::to_string(cents)+" relation_peak="+std::to_string(relation)+" latency="+std::to_string(result.latency));
+    }
+}
 void modeSwitch() {
     for(double rate:{44100.,48000.,96000.}) {
         Audio source;source.l.resize(size_t(rate*20));source.r.resize(source.l.size());uint32_t rng=0x31415926;
@@ -395,6 +412,7 @@ int main(int argc,char** argv) {
             const std::string session="autopitch-au-qualification-"+std::to_string(getpid());setenv("SATTARI_SESSION_ID",session.c_str(),1);
             configureHostQos();load(argv[1]);const std::string mode=argc==3?argv[2]:"quick";
             const std::string requested=argc>=3?argv[2]:"quick";
+            if(requested=="stereo-edge"){if(argc!=3)throw std::runtime_error("stereo-edge accepts no extra arguments");stereoEdges();std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
             if(requested=="switch") {if(argc!=3)throw std::runtime_error("switch mode accepts no extra arguments");modeSwitch();std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
             if(requested=="neural") {
                 if(argc!=3)throw std::runtime_error("neural mode accepts no extra arguments");
@@ -426,7 +444,7 @@ int main(int argc,char** argv) {
                 verdict(midi.midiStatus==0,"native-midi-event "+label,"status="+std::to_string(midi.midiStatus));
                 verdict(midi.midiStatus==0&&std::abs(cents)<20,"held-C5-target "+label,"hz="+std::to_string(hz)+" cents="+std::to_string(cents));
                 c=cfg;c.scheduledMidi=true;const auto scheduled=render(fixture(rate,2.2,true),c);c.block=127;const auto partitionedMidi=render(fixture(rate,2.2,true),c);
-                const auto noMidi=render(fixture(rate,2.2,true),cfg);const double midiEffect=peakDiff(scheduled.audio,noMidi.audio);verdict(scheduled.midiStatus==0&&partitionedMidi.midiStatus==0&&peakDiff(scheduled.audio,partitionedMidi.audio)==0&&midiEffect>1e-5,"sample-offset-midi-partition "+label,"peak="+std::to_string(peakDiff(scheduled.audio,partitionedMidi.audio))+" effect_peak="+std::to_string(midiEffect)+" status="+std::to_string(scheduled.midiStatus));
+                auto noMidiConfig=cfg;noMidiConfig.midiTargetOnly=true;const auto noMidi=render(fixture(rate,2.2,true),noMidiConfig);const double midiEffect=peakDiff(scheduled.audio,noMidi.audio);verdict(scheduled.midiStatus==0&&partitionedMidi.midiStatus==0&&peakDiff(scheduled.audio,partitionedMidi.audio)==0&&midiEffect>1e-5,"sample-offset-midi-partition "+label,"peak="+std::to_string(peakDiff(scheduled.audio,partitionedMidi.audio))+" effect_peak="+std::to_string(midiEffect)+" status="+std::to_string(scheduled.midiStatus));
                 const auto independent=render(fixture(rate,2.2,false,true),cfg);verdict(independent.maxLR>0.01,"independent-stereo-preserved "+label);
                 std::printf("TIMING %s p99_ms=%.6f max_ms=%.6f block=512 offline_unpaced=1\n",label.c_str(),reference.p99CallbackMs,reference.maxCallbackMs);
             }

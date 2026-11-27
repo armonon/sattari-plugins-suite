@@ -2,6 +2,14 @@
 
 Flagship automatic tuning plugin for AU, VST3, and Standalone on macOS.
 
+This checkout is the November 26 recovery candidate. It preserves the stronger
+October source lineage and reconstructs missing vendor repairs; it is not a
+byte-for-byte recovery of the October 18 build. Use
+`scripts/build_autopitch_recovery.sh` for the complete vendored universal build.
+Qualification records must identify the source commit and exact executable
+hash. Historical measurements below are not automatically results for a new
+binary.
+
 ## Current product
 
 Auto Pitch has two intentionally distinct audio paths:
@@ -59,22 +67,33 @@ feature-by-feature implementation and remaining external SDK gates.
   silently used the default R2 engine. The short window materially improves
   fast correction timing while retaining R3's non-percussive vocal quality.
 
-The integrated Studio path reports 3,173 samples at 48 kHz (66.10 ms) and
-3,038 at 44.1 kHz (68.89 ms). This replaces the older 2,885-sample RC3 report:
-6 ms of FIFO headroom passes the short underrun checks, but the 120-minute
-48 kHz soak reproduces FIFO underruns after about 81 minutes of audio. This
-remains a release blocker; see the linked release evidence. Unqualified engine rates
-are resampled internally to 48/96 kHz. The fresh synthetic rate/block and
-moving-vibrato checks pass; noise-correlation delay is within 0.78 ms of the
-host report across the tested 32/44.1/48/88.2/96 kHz rates and 64-1024 buffers.
-These checks do not establish CPU or audible DAW qualification at every point.
-R3/Finer remains a print-quality engine; use Live for monitoring.
+The integrated Studio path reports 3,301 samples at 48 kHz (68.77 ms),
+3,166 at 44.1 kHz (71.79 ms), and 6,474 at 96 kHz (67.44 ms). These totals
+include the persistent 128-sample host scheduler. Engine-only historical
+figures of 3,173/3,038 samples exclude it. Unqualified engine rates are
+resampled internally to 48/96 kHz. R3/Finer is intended for printing; use Live
+for monitoring. All processing-delay figures exclude the audio interface,
+host buffer, and pitch-detector acquisition time.
+
+Transpose to Key has its own prepared full multi-window R3 engine. Its larger
+fixed delay is 7,303/7,584/14,016 samples at 44.1/48/96 kHz
+(165.60/158.00/146.00 ms). The delay does not vary with the transpose interval.
+Source-frame alignment and sample-rate-consistent window selection are local
+opt-in vendor changes; ordinary short-window vocal correction retains its
+window selection. Sharp-marker qualification requires absolute timing error
+at most 3 ms with correlation at least 0.90, separately from FIFO safety.
+
+The historical 48 kHz soak failed after about 81 minutes of audio. The recovery
+repairs fractional resampler phase and frame-clock advancement. A completed
+120-minute test on the exact new executable is required to close that failure;
+short or interrupted runs do not qualify. Audio-duration stress, wall-clock
+host-API stress, DAW/device playback, and listening are separate evidence.
 
 Correction enable and host bypass use 10 ms transitions. Host bypass maintains
 the delayed dry path, incoming MIDI targets/releases, and the running engine,
 so re-engagement cannot replay a stale pipeline. It therefore does not save
-the engine's processing cost. Studio timing under Transpose to Key remains an
-open qualification item; FIFO safety alone does not approve transpose timing.
+the engine's processing cost. FIFO safety alone does not approve transpose
+timing or audible transient quality.
 
 Adaptive 128-sample ratio interpolation keeps note-transition timing within
 5.3 ms across 64–1024-sample host buffers without taxing stationary notes. The
@@ -99,8 +118,8 @@ instead of hiding latency/quality/range tradeoffs:
 - **Extended Range:** 1,165 samples / 24.27 ms total processing latency at 48 kHz, 0.08-cent mean /
   0.19-cent max across 40 cases from E2 through C5, with a 70 Hz detector floor.
 
-Ultra and Range measure 0.69% corrected-tone THD. All three paths pass the
-qualified 44.1/48 kHz 64-1024 buffer CPU matrix; Extreme measures a 0.370 ms
+Historical isolated-engine tests measured Ultra and Range at 0.69% corrected-tone
+THD. The historical 44.1/48 kHz 64-1024 buffer CPU matrix passed; Extreme measured a 0.370 ms
 CPU p95 against a 1.33 ms callback budget at 48 kHz / 64 samples (3.6x headroom),
 and Extreme plus four generated harmony voices passes at the 512-sample gate.
 The 96 kHz / 64-sample Extreme point remains outside qualification. Exact
@@ -199,11 +218,13 @@ release gates are real-vocal listening across voice types, dense polyphonic
 stress material, multi-instance/automation sessions in target DAWs, signed and
 notarized distribution, and a licensed model delivery decision.
 
-October 16 host testing also found a reproducible render-parity blocker: changing
-host callbacks from 512 to 1024 samples changes tuning output, including with
-AutoKey off. At a fixed block size the tested realtime/offline flags produce
-identical output. Run `scripts/qualify_autopitch_render_parity.py` on cleared
-private vocals before claiming bounce parity; see the
+October 16 host testing found a render-parity blocker when changing callbacks
+from 512 to 1024 samples. The recovered scheduler processes fixed 128-sample
+quanta and dispatches MIDI at source offsets inside them. Recovery wrapper
+tests compare 127/512/1024 callbacks and realtime/offline flags; exact results
+must be tied to the tested candidate. Run
+`scripts/qualify_autopitch_render_parity.py` on cleared private vocals before
+claiming general bounce parity; see the
 [DAW evidence](../../docs/release-evidence/autokey-readiness-2026-10-16/README.md).
 Native Logic Creator Studio on the tested Mac did not bind ARA; its arm64-only
 executable cannot use the Rosetta configuration required by Apple's published

@@ -43,6 +43,7 @@
 #include <map>
 #include <memory>
 #include <atomic>
+#include <type_traits>
 
 namespace RubberBand
 {
@@ -314,6 +315,12 @@ protected:
             windowScaleFactor(0.0),
             guided(guidedParameters, log)
         {
+            // FFT backends may create plans and scratch buffers on their first
+            // transform. ScaleData is constructed while the engine is prepared;
+            // initialise only the processing precision here, before callbacks.
+            // Reset retains this plan and does not process any warm-up audio.
+            if (std::is_same<process_t, float>::value) fft.initFloat();
+            else fft.initDouble();
             int asz = analysisWindow.getSize(), ssz = synthesisWindow.getSize();
             int off = (asz - ssz) / 2;
             for (int i = 0; i < ssz; ++i) {

@@ -24,6 +24,7 @@ jobs = [
     ('source-alignment', 'AutoPitchRubberBandSourceAlignmentContract', []),
     ('allocations', 'AutoPitchAllocationContract', []),
     ('guided-stereo', 'AutoPitchLiveGuidedStereoContract', []),
+    ('stereo-guidance', 'AutoPitchStereoGuidanceContract', []),
     ('state-recall', 'AutoPitchRecoveryStateContract', []),
     ('callback-schedule', 'AutoPitchCallbackScheduleContract', []),
     ('live-target-stereo', 'AutoPitchLiveTargetStereoContract', []),
