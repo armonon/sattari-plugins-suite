@@ -289,6 +289,19 @@ if(BUILD_TESTING)
         target_compile_options(AutoPitchStudioReacquisitionContract PRIVATE -fno-builtin -mmacosx-version-min=14.0)
         target_link_options(AutoPitchStudioReacquisitionContract PRIVATE -mmacosx-version-min=14.0)
         target_link_libraries(AutoPitchStudioReacquisitionContract PRIVATE SattariAllocationAudit)
+        if(TARGET sattari_rubberband)
+            add_executable(AutoPitchResamplerCapacityContract EXCLUDE_FROM_ALL
+                tests/resampler_capacity_contract.cpp)
+            target_include_directories(AutoPitchResamplerCapacityContract PRIVATE
+                ../../third_party/rubberband/src/common)
+            target_compile_features(AutoPitchResamplerCapacityContract PRIVATE cxx_std_17)
+            target_compile_options(AutoPitchResamplerCapacityContract PRIVATE -fno-builtin -mmacosx-version-min=14.0)
+            target_link_options(AutoPitchResamplerCapacityContract PRIVATE -mmacosx-version-min=14.0)
+            target_link_libraries(AutoPitchResamplerCapacityContract PRIVATE sattari_rubberband SattariAllocationAudit)
+            add_test(NAME AutoPitchResamplerCapacityContract COMMAND AutoPitchResamplerCapacityContract)
+            set_tests_properties(AutoPitchResamplerCapacityContract PROPERTIES
+                TIMEOUT 300 LABELS "contract;auto-pitch;realtime;allocation" RUN_SERIAL TRUE)
+        endif()
     endif()
     if(TARGET sattari_rubberband)
         add_executable(AutoPitchClassifierResetContract EXCLUDE_FROM_ALL
@@ -300,6 +313,13 @@ if(BUILD_TESTING)
         add_test(NAME AutoPitchClassifierResetContract COMMAND AutoPitchClassifierResetContract)
         set_tests_properties(AutoPitchClassifierResetContract PROPERTIES
             TIMEOUT 30 LABELS "contract;auto-pitch;realtime;reset")
+        add_executable(AutoPitchRubberBandGuidanceResetContract EXCLUDE_FROM_ALL
+            tests/rubberband_guidance_reset_contract.cpp)
+        target_compile_features(AutoPitchRubberBandGuidanceResetContract PRIVATE cxx_std_17)
+        target_link_libraries(AutoPitchRubberBandGuidanceResetContract PRIVATE sattari_rubberband)
+        add_test(NAME AutoPitchRubberBandGuidanceResetContract COMMAND AutoPitchRubberBandGuidanceResetContract)
+        set_tests_properties(AutoPitchRubberBandGuidanceResetContract PROPERTIES
+            TIMEOUT 1200 LABELS "contract;auto-pitch;reset")
         add_executable(AutoPitchRubberBandSourceAlignmentContract EXCLUDE_FROM_ALL
             tests/rubberband_source_alignment_contract.cpp)
         target_link_libraries(AutoPitchRubberBandSourceAlignmentContract PRIVATE sattari_rubberband)

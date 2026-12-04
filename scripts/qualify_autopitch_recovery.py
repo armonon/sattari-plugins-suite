@@ -30,6 +30,8 @@ jobs = [
     ('phase-carry', 'AutoPitchResamplerPhaseContract', []),
     ('resampler-reset', 'AutoPitchResamplerContinuityContract', []),
     ('classifier-reset', 'AutoPitchClassifierResetContract', []),
+    ('guidance-reset', 'AutoPitchRubberBandGuidanceResetContract', []),
+    ('resampler-capacity', 'AutoPitchResamplerCapacityContract', []),
     ('source-alignment', 'AutoPitchRubberBandSourceAlignmentContract', []),
     ('allocations', 'AutoPitchAllocationContract', []),
     ('guided-stereo', 'AutoPitchLiveGuidedStereoContract', []),
