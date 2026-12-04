@@ -19,6 +19,7 @@ args = parser.parse_args()
 args.out.mkdir(parents=True, exist_ok=False)
 jobs = [
     ('yin-difference', 'AutoPitchYinDifferenceContract', []),
+    ('live-yin', 'AutoPitchLiveYinContract', []),
     ('rubberband-polarity', 'AutoPitchRubberBandPolarityContract', []),
     ('linked-stereo', 'AutoPitchLiveLinkedStereoContract', []),
     ('extreme-wrap', 'AutoPitchExtremeWrapContinuityContract', []),

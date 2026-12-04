@@ -182,6 +182,19 @@ if(SATTARI_AUTOPITCH_ENABLE_ARA)
         ../../third_party/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp)
 endif()
 if(BUILD_TESTING)
+    add_executable(AutoPitchLiveYinContract EXCLUDE_FROM_ALL
+        tools/auto_pitch_live_yin_contract.cpp)
+    target_include_directories(AutoPitchLiveYinContract PRIVATE ../../core/include)
+    target_compile_features(AutoPitchLiveYinContract PRIVATE cxx_std_17)
+    target_compile_definitions(AutoPitchLiveYinContract PRIVATE CANDIDATE_LANES=1)
+    if(APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
+        # Match the Release arithmetic/codegen context qualified for this kernel.
+        target_compile_options(AutoPitchLiveYinContract PRIVATE $<$<CONFIG:Release>:-flto>)
+        target_link_options(AutoPitchLiveYinContract PRIVATE $<$<CONFIG:Release>:-flto>)
+    endif()
+    add_test(NAME AutoPitchLiveYinContract COMMAND AutoPitchLiveYinContract)
+    set_tests_properties(AutoPitchLiveYinContract PROPERTIES
+        TIMEOUT 120 LABELS "contract;auto-pitch;pitch;causality")
     add_executable(AutoPitchSupportedPitchContract EXCLUDE_FROM_ALL
         tests/live_supported_pitch_contract.cpp)
     target_include_directories(AutoPitchSupportedPitchContract PRIVATE ../../core/include)

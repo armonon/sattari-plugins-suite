@@ -25,6 +25,7 @@ cmake --build "$build_dir" --parallel "$jobs" --target \
   AutoPitchRubberBandGuidanceResetContract AutoPitchResamplerCapacityContract AutoPitchRationalSearchContract \
   AutoPitchRubberBandSourceAlignmentContract AutoPitchRubberBandPolarityContract \
   AutoPitchExtremeWrapContinuityContract AutoPitchFractionalGrainContract AutoPitchSupportedPitchContract \
+  AutoPitchLiveYinContract \
   AutoPitchLiveLinkedStereoContract AutoPitchYinDifferenceContract AutoPitchNeuralConsumptionContract \
   AutoPitchFormantControlsContract AutoPitchPopupControlsContract \
   AutoPitchLivePitchReacquisitionContract AutoPitchStudioReacquisitionContract AutoPitchNearestEnabledContract \
