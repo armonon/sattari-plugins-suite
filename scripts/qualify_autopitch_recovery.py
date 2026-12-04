@@ -22,6 +22,7 @@ jobs = [
     ('rubberband-polarity', 'AutoPitchRubberBandPolarityContract', []),
     ('linked-stereo', 'AutoPitchLiveLinkedStereoContract', []),
     ('extreme-wrap', 'AutoPitchExtremeWrapContinuityContract', []),
+    ('fractional-grain', 'AutoPitchFractionalGrainContract', []),
     ('neural-consumption', 'AutoPitchNeuralConsumptionContract', []),
     ('formant-controls', 'AutoPitchFormantControlsContract', []),
     ('popup-controls', 'AutoPitchPopupControlsContract', []),
