@@ -3,6 +3,16 @@
 
 namespace
 {
+bool studioFormantsAvailable (juce::AudioProcessorValueTreeState& params)
+{
+    return params.getRawParameterValue ("enableCorrection")->load() > 0.5f
+        && params.getRawParameterValue ("xposeMode")->load() < 0.5f
+        && params.getRawParameterValue ("polyphonic")->load() < 0.5f
+        && params.getRawParameterValue ("liveMode")->load() < 0.5f;
+}
+const juce::String studioFormantHint =
+    "Available in Studio correction. Live, Poly and Transpose do not use this control. Saved settings are retained.";
+
 const juce::StringArray noteNames { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 const juce::StringArray scaleNames {
     "Major", "Minor", "Chromatic", "Dorian", "Phrygian", "Lydian",
@@ -1081,6 +1091,10 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     highTrackKnob.setComponentID ("hiTrack");
     tonalFocusKnob.setComponentID ("tonalFocus");
     latencyReadout.setComponentID ("engineLatency");
+    formantPreserve.setComponentID ("formantPreserve");
+    formantShift.setComponentID ("formantShift");
+    throat.setComponentID ("throat");
+    objectFormant.setComponentID ("objectFormant");
     humanize.textFromValueFunction = [] (double v) {
         return juce::String ((int) std::round (v * 100.0));
     };
@@ -1403,6 +1417,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     proPanel.setVisible (true);    // the ADVANCED drawer band; zero-height while collapsed
     editPanel.setVisible (true);
     startTimerHz (15);
+    // Initialise mode-dependent states before the first paint, including when
+    // an editor opens onto a saved Live/Poly/Transpose session.
+    timerCallback();
 }
 
 SattariAutoPitchAudioProcessorEditor::~SattariAutoPitchAudioProcessorEditor()
@@ -1439,6 +1456,11 @@ void SattariAutoPitchAudioProcessorEditor::selectPitchEdit (juce::int64 id)
         objectGain.setValue (selectedPitchEdit.gainDb, juce::dontSendNotification);
     }
     syncingPitchEditControls = false;
+    // Selecting another note must not briefly re-enable an unsupported control
+    // until the next timer tick. Preserve the object's stored formant value.
+    const bool formantAvailable = valid && studioFormantsAvailable (audioProcessor.parameters());
+    setControlActive (objectFormant, formantAvailable);
+    setControlActive (objectFormantLabel, formantAvailable);
 }
 
 void SattariAutoPitchAudioProcessorEditor::updateSelectedPitchEdit()
@@ -2070,6 +2092,26 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
         &vibratoOnset, &vibratoOnsetCaption, &midiTarget
     };
     for (auto* c : monoOnly) setControlActive (*c, correctionActive && ! polyActive);
+
+    // These controls affect the Studio spectral-envelope renderer. None of the
+    // shipping Live engines consumes them; keep saved/automated values intact
+    // while making that limitation visible, as with harmony voice formants.
+    const bool formantsAvailable = studioFormantsAvailable (ap);
+    for (auto* c : { (juce::Component*) &formantPreserve, (juce::Component*) &formantShift,
+                     (juce::Component*) &formantCaption, (juce::Component*) &throat,
+                     (juce::Component*) &throatCaption })
+        setControlActive (*c, formantsAvailable);
+    setControlActive (objectFormant, formantsAvailable && selectedPitchEditId != 0);
+    setControlActive (objectFormantLabel, formantsAvailable && selectedPitchEditId != 0);
+    formantPreserve.setTooltip (formantsAvailable
+        ? "Preserve the vocal envelope while correcting pitch in Studio." : studioFormantHint);
+    formantShift.setTooltip (formantsAvailable
+        ? "Shift the Studio vocal envelope in semitones. Formant Preserve must be enabled." : studioFormantHint);
+    throat.setTooltip (formantsAvailable
+        ? "Adjust vocal-tract length in Studio. Formant Preserve must be enabled." : studioFormantHint);
+    objectFormant.setTooltip (formantsAvailable
+        ? "Set the selected note's Studio formant shift. Formant Preserve must be enabled." : studioFormantHint);
+
     const auto monoHint = polyActive
         ? "Not used by Poly. Use Amount, Edit Notes, High Tracking and Tonal Focus."
         : "";

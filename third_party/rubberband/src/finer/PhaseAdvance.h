@@ -30,6 +30,7 @@
 #include "../common/mathmisc.h"
 #include "../common/Profiler.h"
 
+#include <cstdint>
 #include <sstream>
 #include <functional>
 
@@ -55,7 +56,8 @@ public:
         m_log(log),
         m_binCount(parameters.fftSize / 2 + 1),
         m_peakPicker(m_binCount),
-        m_reported(false) {
+        m_reported(false),
+        m_initialised(false) {
         int ch = m_parameters.channels;
         m_currentPeaks = allocate_and_zero_channels<int>(ch, m_binCount);
         m_prevPeaks = allocate_and_zero_channels<int>(ch, m_binCount);
@@ -82,6 +84,7 @@ public:
     }
 
     void reset() {
+        m_initialised = false;
         int ch = m_parameters.channels;
         v_zero_channels(m_prevPeaks, ch, m_binCount);
         v_zero_channels(m_prevInPhase, ch, m_binCount);
@@ -178,8 +181,15 @@ public:
         for (int c = 0; c < channels; ++c) {
             for (int i = lowest; i <= highest; ++i) {
                 process_t omega = omegaFactor * process_t(i);
-                process_t expected = m_prevInPhase[c][i] + omega;
-                process_t error = princarg(phase[c][i] - expected);
+                // Reduce the expected advance on the integer FFT lattice before
+                // subtracting angles. Large omega values lose precision at the
+                // +/-pi branch (especially DC/Nyquist), where a polarity flip
+                // could select the other turn and change a non-unity advance.
+                const int phaseIndex = int((std::int64_t(inhop) * i) % m_parameters.fftSize);
+                const process_t expected = 2.0 * M_PI * process_t(phaseIndex) /
+                    process_t(m_parameters.fftSize);
+                const process_t delta = princarg(phase[c][i] - m_prevInPhase[c][i]);
+                process_t error = princarg(delta - expected);
                 process_t advance = ratio * (omega + error);
                 m_unlocked[c][i] = m_prevOutPhase[c][i] + advance;
             }
@@ -196,7 +206,11 @@ public:
                     ++phaseLockBand;
                 }
                 process_t ph = 0.0;
-                if (inRange(f, g->phaseReset) || inRange(f, g->kick)) {
+                // A new frame or a newly non-silent bin has no phase history.
+                // Seed it from the input instead of time-scaling a phase
+                // difference against an arbitrary zero angle.
+                if (!m_initialised || prevMag[c][i] == 0.0 ||
+                    inRange(f, g->phaseReset) || inRange(f, g->kick)) {
                     ph = phase[c][i];
                 } else if (usingMidSide && channels == 2 &&
                            c == 0 && inRange(f, guidance[1]->phaseReset)) {
@@ -222,10 +236,18 @@ public:
                     }
                     process_t peakAdvance =
                         m_unlocked[peakCh][peak] - m_prevOutPhase[peakCh][peak];
-                    process_t peakNew =
-                        m_prevOutPhase[peakCh][prevPeak] + peakAdvance;
-                    process_t diff =
-                        process_t(phase[c][i]) - process_t(phase[peakCh][peak]);
+                    // A newly appearing spectral peak has no temporal phase
+                    // history. Neighbouring bins must lock to its actual input
+                    // phase, just as the peak itself does above, rather than
+                    // reuse an advance measured against an arbitrary zero.
+                    process_t peakNew = prevMag[peakCh][peak] == 0.0
+                        ? phase[peakCh][peak]
+                        : m_prevOutPhase[peakCh][prevPeak] + peakAdvance;
+                    // beta need not be integral, so a difference outside
+                    // the principal interval is not equivalent after scaling.
+                    // Input polarity must not change which 2*pi turn is used.
+                    process_t diff = princarg
+                        (process_t(phase[c][i]) - process_t(phase[peakCh][peak]));
                     process_t beta =
                         process_t(g->phaseLockBands[phaseLockBand].beta);
                     ph = peakNew + beta * diff;
@@ -242,6 +264,7 @@ public:
                 m_prevOutPhase[c][i] = outPhase[c][i];
             }
         }
+        m_initialised = true;
     }
 
     void setDebugLevel(int debugLevel) {
@@ -260,6 +283,7 @@ protected:
     process_t **m_prevOutPhase;
     process_t **m_unlocked;
     bool m_reported;
+    bool m_initialised;
 
     bool inRange(process_t f, const Guide::Range &r) {
         return r.present && f >= r.f0 && f < r.f1;

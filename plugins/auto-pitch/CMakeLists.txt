@@ -170,7 +170,32 @@ if(SATTARI_AUTOPITCH_ENABLE_ARA)
         ../../third_party/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp)
 endif()
 include(CTest)
+add_executable(AutoPitchVocalEvaluation EXCLUDE_FROM_ALL tools/auto_pitch_vocal_evaluation.cpp)
+target_include_directories(AutoPitchVocalEvaluation PRIVATE
+    src $<TARGET_PROPERTY:SattariAutoPitch,INCLUDE_DIRECTORIES>)
+target_compile_definitions(AutoPitchVocalEvaluation PRIVATE
+    $<TARGET_PROPERTY:SattariAutoPitch,COMPILE_DEFINITIONS>
+    JucePlugin_Build_Standalone=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(AutoPitchVocalEvaluation PRIVATE SattariAutoPitch)
+if(SATTARI_AUTOPITCH_ENABLE_ARA)
+    target_sources(AutoPitchVocalEvaluation PRIVATE
+        ../../third_party/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp)
+endif()
 if(BUILD_TESTING)
+    add_executable(AutoPitchYinDifferenceContract EXCLUDE_FROM_ALL
+        tests/yin_difference_contract.cpp)
+    target_include_directories(AutoPitchYinDifferenceContract PRIVATE ../../core/include)
+    add_test(NAME AutoPitchYinDifferenceContract COMMAND AutoPitchYinDifferenceContract)
+    add_executable(AutoPitchLiveLinkedStereoContract EXCLUDE_FROM_ALL
+        tests/live_linked_stereo_contract.cpp)
+    target_include_directories(AutoPitchLiveLinkedStereoContract PRIVATE ../../core/include)
+    add_test(NAME AutoPitchLiveLinkedStereoContract COMMAND AutoPitchLiveLinkedStereoContract)
+    add_executable(AutoPitchRubberBandPolarityContract EXCLUDE_FROM_ALL
+        tests/rubberband_polarity_contract.cpp)
+    target_link_libraries(AutoPitchRubberBandPolarityContract PRIVATE sattari_rubberband)
+    add_test(NAME AutoPitchRubberBandPolarityContract COMMAND AutoPitchRubberBandPolarityContract)
+    set_tests_properties(AutoPitchRubberBandPolarityContract PROPERTIES
+        TIMEOUT 120 LABELS "contract;auto-pitch;stereo")
     add_executable(AutoPitchLiveGuidedStereoContract EXCLUDE_FROM_ALL
         tests/live_guided_stereo_contract.cpp)
     target_include_directories(AutoPitchLiveGuidedStereoContract PRIVATE ../../core/include)
@@ -190,12 +215,16 @@ if(BUILD_TESTING)
     add_test(NAME AutoPitchCallbackSchedule COMMAND AutoPitchCallbackScheduleContract)
     set_tests_properties(AutoPitchCallbackSchedule PROPERTIES
         TIMEOUT 300 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
-    foreach(recovery_contract IN ITEMS LiveTargetStereo RecoveryState StereoGuidance)
+    foreach(recovery_contract IN ITEMS LiveTargetStereo RecoveryState StereoGuidance NeuralConsumption FormantControls)
         set(recovery_target "AutoPitch${recovery_contract}Contract")
         if(recovery_contract STREQUAL "LiveTargetStereo")
             set(recovery_source tests/live_target_stereo_contract.cpp)
         elseif(recovery_contract STREQUAL "StereoGuidance")
             set(recovery_source tests/stereo_guidance_contract.cpp)
+        elseif(recovery_contract STREQUAL "NeuralConsumption")
+            set(recovery_source tests/neural_consumption_contract.cpp)
+        elseif(recovery_contract STREQUAL "FormantControls")
+            set(recovery_source tests/formant_controls_contract.cpp)
         else()
             set(recovery_source tests/recovery_state_contract.cpp)
         endif()

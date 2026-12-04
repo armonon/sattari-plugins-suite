@@ -345,6 +345,7 @@ public:
         smoothedPeriod = sr / 180.0;
         wasVoiced = false;
         wetMix = 0.0;
+        lastRenderCount = 0;
     }
 
     int getLatencySamples() const noexcept { return latency; }
@@ -359,6 +360,10 @@ public:
         if (input == nullptr || output == nullptr || numSamples <= 0 || mask <= 0)
             return;
 
+        lastRenderCount = numSamples;
+        lastReadStart = readPosition;
+        lastWetStart = wetMix;
+        lastGrainCount = 0;
         for (int i = 0; i < numSamples; ++i)
             inputRing[(size_t) ((writePosition + i) & mask)] = input[i];
         writePosition += numSamples;
@@ -380,6 +385,10 @@ public:
                 nextSynthesisEpoch = predictedEpoch;
             }
             discoverEpochs();
+            lastEpochStart = epochStart;
+            lastEpochCount = epochCount;
+            lastSynthesisStart = nextSynthesisEpoch;
+            lastSynthesisStep = std::max (2.0, smoothedPeriod / std::clamp (pitchScale, 0.5, 2.0));
             renderSupportedEpochs (std::clamp (pitchScale, 0.5, 2.0));
         }
         else
@@ -392,6 +401,82 @@ public:
 
         const double correctionCents = 1200.0 * std::log2 (std::max (pitchScale, 1.0e-12));
         const double targetWet = voiced && std::abs (correctionCents) > 0.10 ? 1.0 : 0.0;
+        lastTargetWet = targetWet;
+        drainOutput (output, numSamples, targetWet);
+        discardOldEpochs();
+    }
+
+    // Apply the leader's last time map to this channel's own audio. Only epoch
+    // positions, grain widths and the wet envelope are shared; samples and OLA
+    // histories never cross channels. A scale/polarity change therefore cannot
+    // select an adjacent epoch or round a different synthesis position.
+    // Call immediately after the leader, with the same prepared configuration,
+    // sample clock and count. Invalid linkage is rejected without consuming input.
+    bool canFollow (int numSamples, const LiveEpochShifter& leader) const noexcept
+    {
+        return numSamples > 0 && mask > 0 && &leader != this
+            && numSamples == leader.lastRenderCount
+            && writePosition + numSamples == leader.writePosition
+            && readPosition == leader.lastReadStart && sr == leader.sr
+            && minPeriod == leader.minPeriod && maxPeriod == leader.maxPeriod
+            && latency == leader.latency;
+    }
+
+    bool processFollowing (const float* input, float* output, int numSamples,
+                           const LiveEpochShifter& leader) noexcept
+    {
+        if (input == nullptr || output == nullptr || ! canFollow (numSamples, leader))
+            return false;
+
+        lastRenderCount = numSamples;
+        lastReadStart = readPosition;
+        lastWetStart = leader.lastWetStart;
+        lastTargetWet = leader.lastTargetWet;
+        for (int i = 0; i < numSamples; ++i)
+            inputRing[(size_t) ((writePosition + i) & mask)] = input[i];
+        writePosition += numSamples;
+
+        // discoverEpochs() finishes before the leader renders and its ring
+        // entries survive discardOldEpochs(). Replay exactly the same selection
+        // and floating-point additions, including half-sample rounding ties.
+        double synthesis = leader.lastSynthesisStart;
+        for (int grain = 0; grain < leader.lastGrainCount; ++grain)
+        {
+            const Epoch* nearest = nullptr;
+            double distance = std::numeric_limits<double>::max();
+            for (int i = 0; i < leader.lastEpochCount; ++i)
+            {
+                const auto& candidate = leader.epochs[(size_t)
+                    ((leader.lastEpochStart + i) % (int) leader.epochs.size())];
+                const double d = std::abs ((double) candidate.position - synthesis);
+                if (d < distance) { distance = d; nearest = &candidate; }
+            }
+            if (nearest != nullptr) placeGrain (*nearest, synthesis);
+            synthesis += leader.lastSynthesisStep;
+        }
+        wetMix = leader.lastWetStart;
+        drainOutput (output, numSamples, leader.lastTargetWet);
+
+        // Keep the follower's scheduling state current so either channel can
+        // become leader without discarding audio or restarting the phase clock.
+        std::copy (leader.epochs.begin(), leader.epochs.end(), epochs.begin());
+        epochStart = leader.epochStart;
+        epochCount = leader.epochCount;
+        predictedEpoch = leader.predictedEpoch;
+        nextSynthesisEpoch = leader.nextSynthesisEpoch;
+        smoothedPeriod = leader.smoothedPeriod;
+        wasVoiced = leader.wasVoiced;
+        lastEpochStart = leader.lastEpochStart;
+        lastEpochCount = leader.lastEpochCount;
+        lastSynthesisStart = leader.lastSynthesisStart;
+        lastSynthesisStep = leader.lastSynthesisStep;
+        lastGrainCount = leader.lastGrainCount;
+        return true;
+    }
+
+private:
+    void drainOutput (float* output, int numSamples, double targetWet) noexcept
+    {
         for (int i = 0; i < numSamples; ++i)
         {
             const int64_t position = readPosition + i;
@@ -411,10 +496,8 @@ public:
             output[i] = (float) ((double) dry + wetMix * ((double) shifted - (double) dry));
         }
         readPosition += numSamples;
-        discardOldEpochs();
     }
 
-private:
     struct Epoch { int64_t position = 0; double period = 0.0; };
 
     float inputAt (int64_t position) const noexcept
@@ -497,6 +580,7 @@ private:
             }
             if (nearest != nullptr)
                 placeGrain (*nearest, nextSynthesisEpoch);
+            ++lastGrainCount;
             nextSynthesisEpoch += std::max (2.0, smoothedPeriod / pitchScale);
         }
     }
@@ -544,6 +628,10 @@ private:
     std::vector<float> inputRing, outputRing, normalisationRing, hannTable;
     std::vector<Epoch> epochs;
     int epochStart = 0, epochCount = 0;
+    int lastRenderCount = 0, lastEpochStart = 0, lastEpochCount = 0, lastGrainCount = 0;
+    int64_t lastReadStart = 0;
+    double lastWetStart = 0.0, lastTargetWet = 0.0;
+    double lastSynthesisStart = 0.0, lastSynthesisStep = 2.0;
 };
 
 class LiveCorrectionPlanner
@@ -725,6 +813,12 @@ private:
 // latency and detector acquisition time.
 class ExtremePitchShifter
 {
+    struct RenderState
+    {
+        double phase, wetMix, smoothedRatio, smoothedPeriod, wantedRatio, targetWet;
+        std::int64_t writePosition, currentCycleStart, previousCycleStart;
+        bool validPeriod, hasCycle;
+    };
 public:
     void prepare (double sampleRate, int maximumBlockSize)
     {
@@ -740,6 +834,10 @@ public:
         mask = size - 1;
         ring.assign ((size_t) size, 0.0f);
         dryRing.assign ((size_t) size, 0.0f);
+        // A control interval can exceed a host's small maximum block. Every
+        // sample could at most choose one new cycle; storage is prepared here.
+        cycleEvents.resize ((size_t) std::max (maximumBlockSize,
+            std::max (8, (int) std::lround (sr / 1500.0))));
         wetCoefficient = 1.0 - std::exp (-1.0 / (0.0015 * sr));
         ratioCoefficient = 1.0 - std::exp (-1.0 / (0.0010 * sr));
 
@@ -784,6 +882,7 @@ public:
         wantedRatio = 1.0;
         targetWet = 0.0;
         validPeriod = false;
+        lastRenderCount = cycleEventCount = 0;
         resetFormantState();
     }
 
@@ -859,8 +958,51 @@ public:
     // Renders with the most recent control state. Safe when input == output.
     void render (const float* input, float* output, int numSamples) noexcept
     {
+        renderWithSchedule (input, output, numSamples, nullptr);
+    }
+
+    bool canFollow (int numSamples, const ExtremePitchShifter& leader) const noexcept
+    {
+        return numSamples > 0 && mask > 0 && &leader != this
+            && numSamples == leader.lastRenderCount
+            && writePosition == leader.renderStart.writePosition
+            && sr == leader.sr && latency == leader.latency
+            && formantPreservation == leader.formantPreservation
+            && leader.cycleEventCount <= (int) leader.cycleEvents.size()
+            && leader.cycleEventCount <= (int) cycleEvents.size();
+    }
+
+    bool renderFollowing (const float* input, float* output, int numSamples,
+                          const ExtremePitchShifter& leader) noexcept
+    {
+        if (input == nullptr || output == nullptr || ! canFollow (numSamples, leader))
+            return false;
+        // Share the causal time map, not the filtered audio or LPC state.
+        phase = leader.renderStart.phase;
+        wetMix = leader.renderStart.wetMix;
+        smoothedRatio = leader.renderStart.smoothedRatio;
+        smoothedPeriod = leader.renderStart.smoothedPeriod;
+        wantedRatio = leader.renderStart.wantedRatio;
+        targetWet = leader.renderStart.targetWet;
+        currentCycleStart = leader.renderStart.currentCycleStart;
+        previousCycleStart = leader.renderStart.previousCycleStart;
+        validPeriod = leader.renderStart.validPeriod;
+        hasCycle = leader.renderStart.hasCycle;
+        renderWithSchedule (input, output, numSamples, &leader);
+        return true;
+    }
+
+private:
+    void renderWithSchedule (const float* input, float* output, int numSamples,
+                             const ExtremePitchShifter* leader) noexcept
+    {
         if (input == nullptr || output == nullptr || numSamples <= 0 || mask <= 0)
             return;
+        renderStart = { phase, wetMix, smoothedRatio, smoothedPeriod,
+                        wantedRatio, targetWet, writePosition,
+                        currentCycleStart, previousCycleStart, validPeriod, hasCycle };
+        lastRenderCount = numSamples;
+        cycleEventCount = 0;
 
         constexpr double twoPi = 6.283185307179586476925286766559;
         for (int i = 0; i < numSamples; ++i)
@@ -900,7 +1042,12 @@ public:
                         minimumDelay + smoothedPeriod + 4.0))
                 {
                     phase -= std::floor (phase);
-                    const auto next = findCycleStart (smoothedPeriod);
+                    const auto next = leader != nullptr
+                        ? leader->cycleEvents[(size_t) cycleEventCount]
+                        : findCycleStart (smoothedPeriod);
+                    if (cycleEventCount < (int) cycleEvents.size())
+                        cycleEvents[(size_t) cycleEventCount] = next;
+                    ++cycleEventCount;
                     if (! hasCycle)
                     {
                         currentCycleStart = previousCycleStart = next;
@@ -1214,6 +1361,9 @@ private:
     std::vector<float> lpcWindow, lpcFrame;
     std::array<double, kMaxLpcOrder + 1> lagWindow {};
     std::array<double, kMaxLpcOrder> reflection {}, reflectionStep {};
+    RenderState renderStart {};
+    std::vector<std::int64_t> cycleEvents;
+    int lastRenderCount = 0, cycleEventCount = 0;
     std::array<double, kMaxLpcOrder> analysisState {}, synthesisState {};
     double preEmphasisState = 0.0, deEmphasisState = 0.0;
     double guardDry = 0.0, guardAttack = 0.5, guardRelease = 0.001;
@@ -1317,6 +1467,24 @@ public:
             }
             done += advance (input + done, output + done, numSamples - done);
         }
+    }
+
+    // Call immediately after the leader on one control-grid interval. Replay
+    // its cycle choices and control state while tracking and filtering only our
+    // own input. Both engines remain warm for a later leader-channel handover.
+    bool processFollowing (const float* input, float* output, int numSamples,
+                           const ExtremeLivePitchEngine& leader) noexcept
+    {
+        if (input == nullptr || output == nullptr
+            || ! shifter.canFollow (numSamples, leader.shifter)) return false;
+        tracker.process (input, numSamples);
+        fastTracker.process (input, numSamples);
+        if (! shifter.renderFollowing (input, output, numSamples, leader.shifter)) return false;
+        correctionResult = leader.correctionResult;
+        fallbackPeriod = leader.fallbackPeriod;
+        planner = leader.planner;
+        samplesUntilControl = leader.samplesUntilControl;
+        return true;
     }
 
     // Latency is the same fixed 2 ms in both formant modes: the LPC formant
@@ -1440,6 +1608,23 @@ public:
         const double scale = planner.update (correctionResult, numSamples, settings);
         shifter.process (input, output, numSamples, scale,
                          fallbackPeriod, tracked.voiced || guideValid);
+    }
+
+    // The leader must process this exact interval first. Keeping the local
+    // tracker warm permits source-channel changes without reacquisition, while
+    // the shared renderer map preserves stereo geometry even for polarity or
+    // tiny level differences. No audio samples are copied between channels.
+    bool processFollowing (const float* input, float* output, int numSamples,
+                           const LivePitchEngine& leader) noexcept
+    {
+        if (input == nullptr || output == nullptr
+            || ! shifter.canFollow (numSamples, leader.shifter)) return false;
+        tracker.process (input, numSamples);
+        if (! shifter.processFollowing (input, output, numSamples, leader.shifter)) return false;
+        correctionResult = leader.correctionResult;
+        fallbackPeriod = leader.fallbackPeriod;
+        planner = leader.planner;
+        return true;
     }
 
     int getLatencySamples() const noexcept { return shifter.getLatencySamples(); }

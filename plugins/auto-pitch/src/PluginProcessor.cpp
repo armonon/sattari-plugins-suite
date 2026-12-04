@@ -6,6 +6,7 @@
 
 #include <sattari_audio_core/SattariCrossPluginBus.h>
 #include <sattari_audio_core/SattariPitchDetector.h>
+#include <sattari_audio_core/SattariYinDifference.h>
 #include <chrono>
 #include <cmath>
 #include <algorithm>
@@ -293,10 +294,17 @@ void SattariAutoPitchAudioProcessor::crepeWorkerLoop()
             && apvts.getRawParameterValue ("neuralPitch")->load() > 0.5f)
         {
             const std::lock_guard<std::mutex> lk (crepeMutex);
-            const auto r = crepe.analyse (0.5f);
-            crepeResultHz.store (r.frequencyHz, std::memory_order_relaxed);
-            crepeResultConf.store (r.confidence, std::memory_order_relaxed);
-            crepeResultVoiced.store (r.voiced, std::memory_order_relaxed);
+            // A bounce can start while the worker waits for the mutex. Recheck
+            // ownership here so it cannot consume the offline renderer's frame.
+            if (! offlineMode.load (std::memory_order_acquire))
+            {
+                const auto r = crepe.analyse (0.5f);
+                if (r.inferred)
+                {
+                    crepeResults.publish (r);
+                    crepeInferred.fetch_add (1, std::memory_order_relaxed);
+                }
+            }
         }
 
         // Live neural key (AutoKey): consume the latest chroma feature stashed by
@@ -721,6 +729,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
 
 void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    // The inference worker also reads sample rate and AutoKey state. Stop it
+    // before changing ANY prepared state, not just before reloading CREPE.
+    crepeThreadRun.store (false);
+    if (crepeThread.joinable()) crepeThread.join();
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     preparedBlockSize = juce::jmax (samplesPerBlock, 512);
     scheduledInput.setSize (juce::jmax (getTotalNumInputChannels(), getTotalNumOutputChannels()), processingQuantum);
@@ -855,8 +867,10 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // race the reload (torn reads of the model being swapped, use of half-resized
     // buffers). Joining first guarantees no analyse() overlaps the reconfigure; the
     // worker is then restarted below only if a model is present.
-    crepeThreadRun.store (false);
-    if (crepeThread.joinable()) crepeThread.join();
+    crepeResults.prepareQuiescent ([] (auto& result) { result = {}; });
+    latestCrepeResult = {};
+    crepeInferred.store (0); crepeConsumed.store (0);
+    crepeUsedForFusion.store (0); crepeStaleRejected.store (0);
 
     crepe.prepare (currentSampleRate);
     crepeModelPresent = false;
@@ -1670,6 +1684,10 @@ void SattariAutoPitchAudioProcessor::resetPitchState (int)
     lastPitchFrame = {};
     cachedAppliedPitchEditValid = false;
     pitchFusion.reset();
+    crepe.reset();
+    latestCrepeResult = {};
+    lastCrepeHz = lastCrepeConfidence = 0.0f;
+    neuralWasActive = false;
     smoothedPitchScale = 1.0;
     lastFedPitchScale = 1.0;
     //  Seed the transpose ratio at the ALREADY-SELECTED transposition, not unity.
@@ -1905,13 +1923,9 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
     double runningSum = 0.0;
     for (int tau = 1; tau <= maxLag; ++tau)
     {
-        double d = 0.0;
         const int limit = pitchFrameSize - tau;
-        for (int i = 0; i < limit; ++i)
-        {
-            const double diff = (double) frame[(size_t) i] - (double) frame[(size_t) (i + tau)];
-            d += diff * diff;
-        }
+        const double d = sattari::dsp::yinSquaredDifference (
+            frame.data(), frame.data() + tau, limit);
         runningSum += d;
         // CMNDF: d'(tau) = d(tau) / ((1/tau) * sum_{j=1..tau} d(j)).
         dprime[(size_t) tau] = (runningSum > 0.0) ? (d * (double) tau / runningSum) : 1.0;
@@ -5318,6 +5332,18 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
     // (below) and the AutoKey histogram (in the loop) when a CREPE model is active.
     const bool neuralOn   = apvts.getRawParameterValue ("neuralPitch")->load() > 0.5f;
     const bool neuralHist = neuralOn && crepeModelPresent;
+    if (neuralHist != neuralWasActive || offline != neuralWasOffline)
+    {
+        // Sample timestamps do not advance while neural tracking is disabled.
+        // A new epoch prevents an old worker result surviving a toggle, reset,
+        // or realtime/offline handover and steering a different phrase.
+        crepe.reset();
+        latestCrepeResult = {};
+        lastCrepeHz = lastCrepeConfidence = 0.0f;
+        pitchFusion.reset();
+        neuralWasActive = neuralHist;
+        neuralWasOffline = offline;
+    }
 
     // Live Mode owns a causal tracker inside LivePitchEngine. Running the Studio
     // YIN pass as well duplicated the dominant analysis work and missed the
@@ -5367,8 +5393,8 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
     // rejected by the conservative shared fusion state below.
     if (neuralFusionThisBlock)
     {
-        // Audio thread: only feed the ring (lock-free) — the worker thread runs
-        // the ONNX inference and publishes its result into the atomics we read.
+        // The worker owns the published snapshot until it has finished inference.
+        // No inference thread reads the producer's mutable audio ring.
         for (int i = 0; i < numSamples; ++i)
         {
             scMonoScratch[(size_t) i] = monophonicAnalysisSample (mainBuffer, i);
@@ -5379,19 +5405,33 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
         // synchronously here — otherwise the neural detector silently degrades to YIN
         // on a render. Realtime path is unchanged (reads the worker's result atomics).
         // `offline` was computed at the top of the block (before any chroma work).
-        float crHz, crConf; bool crVoiced;
+        bool newResult = false;
         if (offline)
         {
             const std::lock_guard<std::mutex> lk (crepeMutex);
             const auto r = crepe.analyse (0.5f);
-            crHz = r.frequencyHz; crConf = r.confidence; crVoiced = r.voiced;
+            if (r.inferred)
+            {
+                latestCrepeResult = r;
+                newResult = true;
+                crepeInferred.fetch_add (1, std::memory_order_relaxed);
+            }
         }
         else
         {
-            crHz      = crepeResultHz.load (std::memory_order_relaxed);
-            crConf    = crepeResultConf.load (std::memory_order_relaxed);
-            crVoiced  = crepeResultVoiced.load (std::memory_order_relaxed);
+            newResult = crepeResults.consumeLatest (latestCrepeResult);
         }
+        if (newResult) crepeConsumed.fetch_add (1, std::memory_order_relaxed);
+        // End-of-window age; the model additionally observes a 64 ms window.
+        // Late results fall back to YIN instead of acting on an unrelated note.
+        const bool fresh = sattari::dsp::isFreshCrepePitch (latestCrepeResult,
+            crepe.currentInputEpoch(), crepe.currentInputSample(),
+            (std::uint64_t) std::ceil (0.075 * currentSampleRate));
+        if (newResult && ! fresh)
+            crepeStaleRejected.fetch_add (1, std::memory_order_relaxed);
+        const float crHz = fresh ? latestCrepeResult.frequencyHz : 0.0f;
+        const float crConf = fresh ? latestCrepeResult.confidence : 0.0f;
+        const bool crVoiced = fresh && latestCrepeResult.voiced;
         lastCrepeHz = crHz;
         lastCrepeConfidence = crConf;
 
@@ -5409,6 +5449,10 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
             neuralInRange
         };
         const auto fused = pitchFusion.fuse (yinEstimate, neuralEstimate, currentReferenceHz());
+        if (newResult && neuralInRange && fused.voiced
+            && (! yinEstimate.voiced || fused.frequencyHz != yinEstimate.frequencyHz
+                || fused.confidence != yinEstimate.confidence))
+            crepeUsedForFusion.fetch_add (1, std::memory_order_relaxed);
         if (fused.voiced)
         {
             PitchFrame nf = lastPitchFrame;
@@ -6163,7 +6207,9 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
         fusedGuide.voiced = true;
     }
 
-    // The selected audible channel plans; the rest follow its exact scale.
+    // The selected audible channel plans; the rest follow its exact render
+    // schedule while retaining their independent audio histories. Sharing only
+    // a ratio let nearly cancelling channels pick adjacent waveform epochs.
     // Both live renderers expose
     // the same contract, so selection changes latency/rendering only—not targeting.
     sattari::dsp::LivePitchTracker::Result tracked;
@@ -6179,9 +6225,17 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
         const double scale = std::pow (2.0, correctionCents / 1200.0);
         for (int ch = 0; ch < nCh; ++ch)
             if (ch != lead)
-                engines[(size_t) ch].process (buffer.getReadPointer (ch) + offset,
-                                             buffer.getWritePointer (ch) + offset,
-                                             count, scale, neuralGuideActive ? &fusedGuide : nullptr);
+            {
+                const bool followed = engines[(size_t) ch].processFollowing (
+                    buffer.getReadPointer (ch) + offset,
+                    buffer.getWritePointer (ch) + offset,
+                    count, engines[(size_t) lead]);
+                jassert (followed);
+                if (! followed)
+                    engines[(size_t) ch].process (buffer.getReadPointer (ch) + offset,
+                                                 buffer.getWritePointer (ch) + offset,
+                                                 count, scale, neuralGuideActive ? &fusedGuide : nullptr);
+            }
         tracked = engines[(size_t) lead].getPitchResult();
         targetMidi = engines[(size_t) lead].getTargetMidi();
     };

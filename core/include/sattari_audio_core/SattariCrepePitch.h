@@ -26,6 +26,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -55,7 +56,70 @@ struct CrepePitch
     float frequencyHz = 0.0f;
     float confidence  = 0.0f;   // max salience in [0,1]
     bool  voiced      = false;
+    // Timestamp of the exact immutable input snapshot used by inference.
+    // A successful unvoiced inference is still inferred=true. No new input,
+    // unavailable models and inference errors leave inferred=false.
+    bool inferred = false;
+    std::uint64_t frameSequence = 0, sampleEnd = 0, epoch = 0;
 };
+
+// Single producer / single consumer latest-value handoff. Each thread owns one
+// payload slot and exchanges ownership of the third slot; the producer NEVER
+// writes a payload the consumer can be reading. A seqlock around non-atomic
+// payloads would not meet that C++ data-race requirement. No loops, locks or
+// allocation are needed by either endpoint. Intermediate values may be dropped.
+// One consumer may move between threads only with external serialization.
+template <typename Value>
+class CrepeLatestSnapshot
+{
+public:
+    static_assert (std::atomic<unsigned>::is_always_lock_free,
+                   "CREPE handoff needs lock-free ownership exchange");
+    Value& beginWrite() noexcept { return slots[writeIndex]; }
+    void publishWritten() noexcept
+    {
+        writeIndex = middle.exchange (writeIndex | dirtyBit, std::memory_order_acq_rel) & indexMask;
+    }
+    void publish (const Value& value) noexcept
+    {
+        beginWrite() = value;
+        publishWritten();
+    }
+    const Value* readLatest() noexcept
+    {
+        if ((middle.load (std::memory_order_acquire) & dirtyBit) == 0)
+            return nullptr;
+        readIndex = middle.exchange (readIndex, std::memory_order_acq_rel) & indexMask;
+        return &slots[readIndex];
+    }
+    bool consumeLatest (Value& value) noexcept
+    {
+        if (const auto* latest = readLatest()) { value = *latest; return true; }
+        return false;
+    }
+    // prepare/reset of ownership is legal only with both endpoints stopped.
+    template <typename Function>
+    void prepareQuiescent (Function initialise)
+    {
+        for (auto& slot : slots) initialise (slot);
+        writeIndex = 0; readIndex = 2;
+        middle.store (1, std::memory_order_relaxed);
+    }
+private:
+    static constexpr unsigned dirtyBit = 4, indexMask = 3;
+    std::array<Value, 3> slots {};
+    unsigned writeIndex = 0, readIndex = 2;
+    std::atomic<unsigned> middle { 1 };
+};
+
+using CrepePitchResultMailbox = CrepeLatestSnapshot<CrepePitch>;
+
+inline bool isFreshCrepePitch (const CrepePitch& result, std::uint64_t inputEpoch,
+                              std::uint64_t inputSample, std::uint64_t maxAgeSamples) noexcept
+{
+    return result.inferred && result.epoch == inputEpoch && result.sampleEnd <= inputSample
+        && inputSample - result.sampleEnd <= maxAgeSamples;
+}
 
 // Decode a 360-bin CREPE salience vector to a frequency, using the reference
 // local-weighted-average of cents around the argmax (±4 bins). Pure std — this
@@ -112,15 +176,30 @@ public:
         ring.assign ((size_t) ringLen, 0.0f);
         frame.assign ((size_t) kFrame, 0.0f);
         pos = 0;
+        samplePosition = 0;
+        publishedSequence = 0;
+        inputEpoch.fetch_add (1, std::memory_order_release);
+        analysedEpoch = 0;
+        snapshots.prepareQuiescent ([this] (InputSnapshot& s) {
+            s.ring.assign ((size_t) ringLen, 0.0f);
+            s.pos = 0; s.sequence = 0; s.sampleEnd = 0; s.epoch = 0;
+        });
         clearPitchHistory();
     }
 
     void reset()
     {
         std::fill (ring.begin(), ring.end(), 0.0f);
-        pos.store (0, std::memory_order_release);
-        clearPitchHistory();
+        pos = 0;
+        samplePosition = 0;
+        inputEpoch.fetch_add (1, std::memory_order_release);
+        // Only the consumer touches its smoothing history. On the next snapshot
+        // it sees the new epoch and clears that history itself.
     }
+
+    // Called by the producer/audio thread, including freshness checks.
+    std::uint64_t currentInputSample() const noexcept { return samplePosition; }
+    std::uint64_t currentInputEpoch() const noexcept { return inputEpoch.load (std::memory_order_acquire); }
 
     bool isAvailable() const noexcept
     {
@@ -178,20 +257,27 @@ public:
        #endif
     }
 
-    // Realtime-safe (audio thread): just writes the ring and publishes the new
-    // write position. analyse() runs on a worker thread — single-producer /
-    // single-consumer. The worker reads a `pos` snapshot; a sample being written
-    // as it reads is at worst one noisy value, which is fine for pitch.
+    // Realtime-safe single producer. The native-rate ring belongs exclusively
+    // to this thread. A preallocated snapshot transfers ownership to analyse();
+    // the worker never reads the live ring, even if inference falls behind.
     void pushBlock (const float* mono, int numSamples)
     {
-        if (ringLen <= 0) return;
-        int p = pos.load (std::memory_order_relaxed);
+        if (ringLen <= 0 || mono == nullptr || numSamples <= 0) return;
+        int p = pos;
         for (int i = 0; i < numSamples; ++i)
         {
             ring[(size_t) p] = mono[i];
             p = (p + 1) & (ringLen - 1);
         }
-        pos.store (p, std::memory_order_release);
+        pos = p;
+        samplePosition += (std::uint64_t) numSamples;
+        auto& snapshot = snapshots.beginWrite();
+        std::copy (ring.begin(), ring.end(), snapshot.ring.begin());
+        snapshot.pos = p;
+        snapshot.sequence = ++publishedSequence;
+        snapshot.sampleEnd = samplePosition;
+        snapshot.epoch = inputEpoch.load (std::memory_order_relaxed);
+        snapshots.publishWritten();
     }
 
     // Resample the newest frame to 16 kHz, normalise, run the model, decode.
@@ -201,12 +287,20 @@ public:
         CrepePitch r;
        #if SATTARI_HAS_ONNX
         if (! isAvailable() || ringLen <= 0) return r;
+        const auto* snapshot = snapshots.readLatest();
+        if (snapshot == nullptr || snapshot->epoch != inputEpoch.load (std::memory_order_acquire))
+            return r;
+        if (snapshot->epoch != analysedEpoch)
+        {
+            clearPitchHistory();
+            analysedEpoch = snapshot->epoch;
+        }
 
         // Linear-resample the most recent kFrame*sr/16000 native samples down to
         // exactly kFrame samples at 16 kHz. Ring holds newest at (pos-1).
         const double step = sr / (double) kModelSr;           // native samples per model sample
         const double span = (double) kFrame * step;           // native samples covered
-        const int    p    = pos.load (std::memory_order_acquire);   // snapshot the producer position
+        const int    p    = snapshot->pos;
         double srcStart = (double) p - span;                  // oldest needed, in ring coords
         const int m = ringLen - 1;                            // pow2 mask: wraps negatives correctly
         double mean = 0.0;
@@ -215,8 +309,8 @@ public:
             const double s = srcStart + (double) i * step;
             const int i0 = (int) std::floor (s);
             const double f = s - i0;
-            const float a = ring[(size_t) (i0 & m)];
-            const float b = ring[(size_t) ((i0 + 1) & m)];
+            const float a = snapshot->ring[(size_t) (i0 & m)];
+            const float b = snapshot->ring[(size_t) ((i0 + 1) & m)];
             const float v = (float) ((1.0 - f) * a + f * b);
             frame[(size_t) i] = v;
             mean += v;
@@ -241,6 +335,10 @@ public:
             auto out = session->Run (Ort::RunOptions { nullptr }, inNames, &inTensor, 1, outNames, 1);
             const float* sal = out[0].GetTensorMutableData<float>();
             r = smoothDecodedPitch (decodeCrepeSalience (sal, 360, voicedThreshold));
+            r.inferred = true;
+            r.frameSequence = snapshot->sequence;
+            r.sampleEnd = snapshot->sampleEnd;
+            r.epoch = snapshot->epoch;
         }
         catch (...) { /* leave r unvoiced on any inference error */ }
        #else
@@ -286,7 +384,17 @@ private:
 
     double sr = 44100.0;
     int    ringLen = 0;
-    std::atomic<int> pos { 0 };          // producer (audio) write pos; consumer (worker) snapshots it
+    int pos = 0;                        // producer-only ring cursor
+    std::uint64_t samplePosition = 0, publishedSequence = 0;
+    std::atomic<std::uint64_t> inputEpoch { 0 };
+    std::uint64_t analysedEpoch = 0;     // consumer-only smoothing epoch
+    struct InputSnapshot
+    {
+        std::vector<float> ring;
+        int pos = 0;
+        std::uint64_t sequence = 0, sampleEnd = 0, epoch = 0;
+    };
+    CrepeLatestSnapshot<InputSnapshot> snapshots;
     std::vector<float> ring, frame;
     std::array<float, 3> pitchHistory {};
     int pitchHistoryCount = 0, pitchHistoryWrite = 0, consecutiveUnvoiced = 0;

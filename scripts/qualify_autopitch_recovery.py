@@ -18,6 +18,11 @@ parser.add_argument('--select', help='Comma-separated exact test names; default 
 args = parser.parse_args()
 args.out.mkdir(parents=True, exist_ok=False)
 jobs = [
+    ('yin-difference', 'AutoPitchYinDifferenceContract', []),
+    ('rubberband-polarity', 'AutoPitchRubberBandPolarityContract', []),
+    ('linked-stereo', 'AutoPitchLiveLinkedStereoContract', []),
+    ('neural-consumption', 'AutoPitchNeuralConsumptionContract', []),
+    ('formant-controls', 'AutoPitchFormantControlsContract', []),
     ('phase-carry', 'AutoPitchResamplerPhaseContract', []),
     ('resampler-reset', 'AutoPitchResamplerContinuityContract', []),
     ('classifier-reset', 'AutoPitchClassifierResetContract', []),

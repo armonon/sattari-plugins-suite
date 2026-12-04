@@ -285,6 +285,15 @@ public:
     // Whether the embedded CREPE model loaded at prepare time — lets the UI label
     // the Neural Pitch toggle honestly in ONNX and fallback builds.
     bool neuralModelPresent() const noexcept { return crepeModelPresent; }
+    struct NeuralPitchDiagnostics
+    {
+        std::uint64_t inferred, consumed, usedForFusion, staleRejected;
+    };
+    NeuralPitchDiagnostics neuralPitchDiagnostics() const noexcept
+    {
+        return { crepeInferred.load(), crepeConsumed.load(),
+                 crepeUsedForFusion.load(), crepeStaleRejected.load() };
+    }
 
     // Effective tuning reference. Manual Detune is used normally; when Follow
     // Song Reference is armed and the suite bus publishes a reference, that
@@ -1183,12 +1192,14 @@ private:
     float lastCrepeHz = 0.0f;
     float lastCrepeConfidence = 0.0f;
     // Inference runs on a background worker, never the audio thread. The audio
-    // thread only pushes samples (lock-free ring) and reads these result atomics.
+    // thread transfers immutable input snapshots and consumes coherent results.
     std::thread        crepeThread;
     std::atomic<bool>  crepeThreadRun { false };
-    std::atomic<float> crepeResultHz { 0.0f };
-    std::atomic<float> crepeResultConf { 0.0f };
-    std::atomic<bool>  crepeResultVoiced { false };
+    sattari::dsp::CrepePitchResultMailbox crepeResults;
+    sattari::dsp::CrepePitch latestCrepeResult;
+    bool neuralWasActive = false, neuralWasOffline = false;
+    std::atomic<std::uint64_t> crepeInferred { 0 }, crepeConsumed { 0 };
+    std::atomic<std::uint64_t> crepeUsedForFusion { 0 }, crepeStaleRejected { 0 };
     // Offline (host bounce / non-realtime): the 12 ms worker can't keep pace with
     // instant block processing, so neural pitch silently degrades to YIN. When
     // offlineMode is set, the audio thread runs the ONNX inference SYNCHRONOUSLY under
