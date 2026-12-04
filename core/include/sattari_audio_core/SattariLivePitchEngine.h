@@ -191,6 +191,8 @@ private:
         }
 
         double lag = interpolatedLag (best, lagLimit);
+        const double firstCandidateHz = analysisSr / lag;
+        const float firstCandidateConfidence = confidence;
 
         // With an established voice, inspect the shortest longer period that
         // explains materially more of the waveform. This retains a weak
@@ -270,6 +272,44 @@ private:
                         medianCount = medianWrite = 0;
                         pendingRawHz = 0.0;
                         pendingRawSamples = 0;
+                    }
+                    else
+                    {
+                        // During confirmation, the octave-folded alternative is
+                        // publishable only if that actual period has a valid
+                        // local dip passing the existing hold-confidence gate.
+                        // It may be weaker than the raw candidate: the unchanged
+                        // confirmation clock resolves that competing hypothesis.
+                        int supportedFoldLag = -1;
+                        double supportedFoldCost = 1.0;
+                        if (hz >= minHz && hz <= maxHz && priorLag >= minLag && priorLag <= lagLimit)
+                            for (int i = std::max (minLag, priorLag - 1);
+                                 i <= std::min (lagLimit, priorLag + 1); ++i)
+                            {
+                                if (yin[(size_t) i] > yin[(size_t) (i - 1)]
+                                    || (i < lagLimit && yin[(size_t) i] > yin[(size_t) (i + 1)]))
+                                    continue;
+                                const double cost = interpolatedDipCost (i, lagLimit);
+                                if (1.0f - yin[(size_t) i] >= required && cost < supportedFoldCost)
+                                {
+                                    supportedFoldLag = i;
+                                    supportedFoldCost = cost;
+                                }
+                            }
+                        if (supportedFoldLag >= minLag)
+                            confidence = std::clamp (1.0f - yin[(size_t) supportedFoldLag], 0.0f, 1.0f);
+                        else
+                        {
+                            // A continuity transform must not manufacture an
+                            // unsupported intermediate pitch such as 2F0/3.
+                            hz = latest.frequencyHz;
+                            if (firstCandidateHz >= latest.frequencyHz * 0.617
+                                && firstCandidateHz <= latest.frequencyHz * 1.62)
+                            {
+                                hz = firstCandidateHz;
+                                confidence = firstCandidateConfidence;
+                            }
+                        }
                     }
                 }
                 else

@@ -182,6 +182,13 @@ if(SATTARI_AUTOPITCH_ENABLE_ARA)
         ../../third_party/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp)
 endif()
 if(BUILD_TESTING)
+    add_executable(AutoPitchSupportedPitchContract EXCLUDE_FROM_ALL
+        tests/live_supported_pitch_contract.cpp)
+    target_include_directories(AutoPitchSupportedPitchContract PRIVATE ../../core/include)
+    target_compile_features(AutoPitchSupportedPitchContract PRIVATE cxx_std_17)
+    add_test(NAME AutoPitchSupportedPitchContract COMMAND AutoPitchSupportedPitchContract)
+    set_tests_properties(AutoPitchSupportedPitchContract PROPERTIES
+        TIMEOUT 120 LABELS "contract;auto-pitch;pitch;causality")
     add_executable(AutoPitchFractionalGrainContract EXCLUDE_FROM_ALL
         tests/fractional_grain_contract.cpp)
     target_include_directories(AutoPitchFractionalGrainContract PRIVATE ../../core/include)
