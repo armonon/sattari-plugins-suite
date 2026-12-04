@@ -66,7 +66,9 @@ void evaluate(const juce::File& input, const juce::File& output, int profile,
     processor.prepareToPlay(rate, blockSize);
 
     // Nominal causal-window centres are fixed by the source configuration, not
-    // selected to maximize corpus scores. Extreme uses two trackers and trimmed
+    // selected to maximize corpus scores. end is a count, so the N sample
+    // indices run from end-N through end-1, centred at end-(N+1)/2.
+    // Extreme uses two trackers and trimmed
     // onset analysis: export both nominal centres as sensitivity observations.
     sattari::dsp::LivePitchTracker fullTracker, fastTracker;
     fullTracker.prepare(rate, profile == 2 ? 128. : 70., 1100., 256);
@@ -95,8 +97,8 @@ void evaluate(const juce::File& input, const juce::File& output, int profile,
         const int lastFullEnd = (observedThrough / fullHop) * fullHop;
         const int lastFastEnd = (observedThrough / fastHop) * fastHop;
         const double hz = debug.voiced ? 440. * std::pow(2., (debug.detectedMidi - 69.) / 12.) : 0.;
-        trace << end << ',' << end / rate << ',' << (lastFullEnd - .5 * (fullWindow - 1)) / rate
-              << ',' << (lastFastEnd - .5 * (fastWindow - 1)) / rate << ',' << int(debug.voiced)
+        trace << end << ',' << end / rate << ',' << (lastFullEnd - .5 * (fullWindow + 1)) / rate
+              << ',' << (lastFastEnd - .5 * (fastWindow + 1)) / rate << ',' << int(debug.voiced)
               << ',' << hz << ',' << debug.confidence << ',' << debug.targetMidi << ',' << debug.appliedCents << '\n';
         ++points;
         finite &= std::isfinite(hz) && std::isfinite(debug.confidence);
@@ -109,7 +111,7 @@ void evaluate(const juce::File& input, const juce::File& output, int profile,
     manifest << input.getFileNameWithoutExtension().toStdString() << ',' << profileNames[profile] << ','
              << rate << ',' << frames << ',' << points << ',' << fullWindow << ',' << fullHop << ','
              << fastWindow << ',' << fastHop << ',' << processor.getLatencySamples() << ','
-             << outputPeak << ',' << int(finite) << '\n';
+             << outputPeak << ',' << int(finite) << ",2\n";
     manifest.flush();
     std::printf("%s clip=%s profile=%s rate=%.0f frames=%d points=%d peak=%.9g\n", finite ? "PASS" : "FAIL",
                 input.getFileNameWithoutExtension().toRawUTF8(), profileNames[profile], rate, frames, points, outputPeak);
@@ -131,7 +133,7 @@ int main(int argc, char** argv)
         const auto manifestFile = output.getChildFile("manifest.csv");
         std::ofstream manifest(manifestFile.getFullPathName().toStdString());
         if (!manifest) throw std::runtime_error("cannot open manifest");
-        manifest << std::setprecision(17) << "clip,profile,rate,input_frames,points,full_window,full_hop,fast_window,fast_hop,latency,output_peak,finite\n";
+        manifest << std::setprecision(17) << "clip,profile,rate,input_frames,points,full_window,full_hop,fast_window,fast_hop,latency,output_peak,finite,center_schema\n";
         for (int clip = 1; clip <= 40; ++clip) if (onlyClip == 0 || clip == onlyClip)
             for (int profile = 0; profile < 4; ++profile) if (onlyProfile < 0 || profile == onlyProfile)
                 evaluate(corpus.getChildFile("Audio/vocadito_" + juce::String(clip) + ".wav"), output, profile, manifest);

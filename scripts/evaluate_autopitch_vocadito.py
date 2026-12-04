@@ -80,6 +80,13 @@ def self_test():
     assert delayed['rpa50'] == 0. and delayed['voicing_false_alarm'] == 1.
     repeated = score([(.01, 220.)], [(0., 440.), (.01, 440.), (.01, 220.)])
     assert repeated['rpa50'] == 1.
+    # Four sample indices [0,1,2,3] have centre 1.5, not 2.5. Verify the
+    # versioned legacy correction without inspecting any corpus results.
+    end, window, rate = 4, 4, 44100.
+    legacy = (end - .5 * (window - 1)) / rate
+    corrected = (end - .5 * (window + 1)) / rate
+    assert abs(legacy - 1. / rate - corrected) < 1.e-15
+    assert abs(corrected * rate - 1.5) < 1.e-12
 
 
 def aggregate(rows):
@@ -109,6 +116,21 @@ def main():
     args = p.parse_args()
     self_test()
     manifest = list(csv.DictReader((args.traces / 'manifest.csv').open()))
+    schemas = {row.get('center_schema') for row in manifest}
+    schema_file = args.traces / 'timing-schema.json'
+    if schemas == {'2'}:
+        if schema_file.exists():
+            declared = json.loads(schema_file.read_text())
+            if declared.get('schema_version') != 2:
+                raise ValueError('Conflicting timing schemas; refusing a double correction')
+        center_schema, secondary_offset = 2, 0
+    elif schemas == {None} and schema_file.exists():
+        declared = json.loads(schema_file.read_text())
+        if declared.get('schema_version') != 1 or declared.get('secondary_center_adjustment_samples') != -1:
+            raise ValueError('Legacy timing requires an explicit schema1, minus-one-sample declaration')
+        center_schema, secondary_offset = 1, -1
+    else:
+        raise ValueError('Unversioned or mixed timing schema; legacy traces require timing-schema.json')
     expected = {(f'vocadito_{i}', profile) for i in range(1, 41) for profile in ('Studio', 'Extreme', 'Ultra', 'Range')}
     present = {(row['clip'], row['profile']) for row in manifest}
     if len(present) != len(manifest): raise ValueError('Duplicate clip/profile entries in manifest')
@@ -130,7 +152,7 @@ def main():
         if profile == 'Extreme': basis['nominal_fast_window_center'] = 'nominal_fast_center_seconds'
         ranges = (90., 850.) if profile == 'Studio' else (128., 1100.) if profile == 'Ultra' else (70., 1100.)
         for name, column in basis.items():
-            prediction = [(float(row[column]), float(row['frequency_hz']) if row['voiced'] == '1' else 0.) for row in trace]
+            prediction = [(float(row[column]) + (secondary_offset / float(record['rate']) if name != 'causal_as_of' else 0.), float(row['frequency_hz']) if row['voiced'] == '1' else 0.) for row in trace]
             if any(not math.isfinite(t) or not math.isfinite(hz) or hz < 0 for t, hz in prediction):
                 raise ValueError('Invalid prediction F0')
             for scope, (lo, hi) in {'all_reference': (0., math.inf), 'declared_pitch_range': ranges}.items():
@@ -147,11 +169,14 @@ def main():
         rows = [row for row in frames if (row['profile'], row['time_basis'], row['scope']) == (profile, basis, scope)]
         summary.append(dict(profile=profile, time_basis=basis, scope=scope, **aggregate(rows)))
     result = {
+        'raw_trace_center_schema': center_schema,
+        'secondary_center_adjustment_samples': secondary_offset,
+        'timestamp_correction': 'Schema1 raw nominal centre used end-(N-1)/2; subtract one source sample for end-(N+1)/2. Raw traces preserved. Schema2 is already corrected and receives no subtraction. Causal availability timestamps are unchanged.',
         'dataset': 'vocadito v3 DOI10.5281/zenodo.5578807; public annotated regression material, not an unseen or blinded holdout',
         'detector': 'actual Auto Pitch getDebugFrame() sampled every128source frames; neuralPitch=off; source-rate audio; fixed profile settings; Sound Source remains default Alto/Tenor(index4), Studio90..850Hz; Live profile ranges fixed in engine preparation',
         'method': 'score once per F0 annotation timestamp; latest prediction with time<=reference time; no interpolation across unvoiced gaps; no fitted lag; no exclusion of attacks, consonants or silence',
         'timing': 'causal_as_of includes window/acquisition/hysteresis delay. nominal_window_center subtracts predetermined analysiswindowhalf-length and hop clock. Extreme full/fast centre views are sensitivity observations because active tracker/onset-trim selection is not publicly exposed.',
-        'metrics': 'RPA20/50 denominator=allreferencevoicedframes, including detector dropouts. RCA50 folds octaves. Gross error>200c reported conditionalonbothvoiced and perreferencevoiced. Voicing false alarm denominator=referenceunvoiced. Macro is unweighted clip average.',
+        'metrics': 'RPA20/50 denominator=allreferencevoicedframes, including detector dropouts. RCA50 folds octaves. Gross error>200c reported conditionalonbothvoiced and perreferencevoiced. Voicing false alarm denominator=referenceunvoiced. Median/mean absolute cents are conditional on both reference and prediction being voiced. Macro is unweighted clip average.',
         'limitations': ['F0 labels describe actual sungpitch, not intended correctionnotes.', 'No perceptual/audio-quality or release-readiness score follows from these detector metrics.', 'No corpus tuning or best-lag search was performed.'],
         'scoring_self_test': 'PASS exact+octaveerror+voicingerror+causaldelay+duplicate-timestamp controls',
         'complete_40_clips_4_profiles': present == expected,

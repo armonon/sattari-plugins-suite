@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <sattari_audio_core/SattariEditorRender.h>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -19,6 +20,21 @@ PitchEditTimeline* timeline(juce::Component& root) {
     for(auto* child:root.getChildren())if(auto* t=timeline(*child))return t;
     return nullptr;
 }
+void serviceTimers() {
+    // The linked production JUCE build deliberately excludes modal event loops.
+    // Allow the Timer thread to mark its 15 Hz callback due, then dispatch only
+    // pending timers on this test's message thread; no nested host event loop.
+    juce::Thread::sleep(100);
+    juce::Timer::callPendingTimersSynchronously();
+}
+bool openAdvanced(juce::Component& root) {
+    if(auto* b=dynamic_cast<juce::Button*>(&root);b&&b->getButtonText().contains("ADVANCED")) {
+        b->setToggleState(true,juce::dontSendNotification);
+        if(b->onClick)b->onClick();return true;
+    }
+    for(auto* child:root.getChildren())if(openAdvanced(*child))return true;
+    return false;
+}
 bool check(juce::Component& editor,bool active) {
     bool pass=true;
     for(const char* id:{"formantPreserve","formantShift","throat","objectFormant"}) {
@@ -31,7 +47,7 @@ bool check(juce::Component& editor,bool active) {
     return pass;
 }
 }
-int main() {
+int main(int argc,char** argv) {
     juce::ScopedJuceInitialiser_GUI juce;
     SattariAutoPitchAudioProcessor p;
     set(p,"enableCorrection",1);set(p,"liveMode",0);set(p,"polyphonic",0);set(p,"xposeMode",0);
@@ -46,6 +62,7 @@ int main() {
     std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
     auto* t=timeline(*editor);if(!t||!t->onSelectionChanged)return 2;
     t->onSelectionChanged(1);
+    if(argc>1) {editor->setSize(1120,820);openAdvanced(*editor);}
     int failures=0,checks=0;
     auto verify=[&](bool active,const char* label) {
         const auto saved=p.getPitchEdits();
@@ -55,17 +72,22 @@ int main() {
             &&saved.size()==1&&saved[0].formantSemitones==4.f;
         const bool ok=check(*editor,active)&&unchanged;
         ++checks;failures+=!ok;std::printf("%s %s enabled=%d saved-values=%d\n",ok?"PASS":"FAIL",label,active,unchanged);
+        if(argc>1) {
+            const auto file=juce::File(juce::String(argv[1])).getChildFile(
+                juce::String(checks)+"-"+juce::String(active?"studio":"disabled")+".png");
+            if(!sattari::test::renderComponentToPng(*editor,file))++failures;
+        }
     };
     verify(true,"Studio initial editor and selected note");
     for(const char* mode:{"liveMode","polyphonic","xposeMode","enableCorrection"}) {
         const bool correction=juce::String(mode)=="enableCorrection";
         set(p,mode,correction?0.f:1.f);
-        juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+        serviceTimers();
         // Re-selecting a note must not re-enable an unsupported formant control.
         t->onSelectionChanged(1);
         verify(false,mode);
         set(p,mode,correction?1.f:0.f);
-        juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+        serviceTimers();
         verify(true,"Studio restored without losing saved values");
     }
     std::printf("Formant controls: %d checks, %d failures\n",checks,failures);return failures?1:0;
