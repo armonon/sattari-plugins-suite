@@ -1682,6 +1682,8 @@ void SattariAutoPitchAudioProcessor::resetPitchState (int)
     pitchSamplesUntilAnalysis = pitchHopSize;
     liveAutoKeySamplesUntilAnalysis = pitchHopSize;
     lastPitchFrame = {};
+    transposeAnalysisWasSkipped = false;
+    resetStudioPitchContinuity();
     cachedAppliedPitchEditValid = false;
     pitchFusion.reset();
     crepe.reset();
@@ -1885,7 +1887,7 @@ void SattariAutoPitchAudioProcessor::voicedRangeHzForSource (double& minHz, doub
 // bundled weights + inference) and NOT the full offline pYIN HMM. It is a clear
 // step up from autocorrelation on rough sources and at least as accurate on
 // clean tones.
-SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analyseCurrentPitchFrame() const
+SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analyseCurrentPitchFrame()
 {
     PitchFrame result;
     if (currentSampleRate <= 0.0 || pitchFrameBuffer.empty())
@@ -1906,7 +1908,10 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
     rms = std::sqrt (rms / (double) pitchFrameSize);
     result.rms = rms;
     if (rms < silenceRms)
+    {
+        resetStudioPitchContinuity();
         return result;
+    }
 
     // Source-aware pitch tracking range. Voice ranges keep the vocal-tuned
     // [70..950 Hz] window; instrument ranges widen low (40 Hz for bass) or
@@ -1924,13 +1929,42 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
     for (int tau = 1; tau <= maxLag; ++tau)
     {
         const int limit = pitchFrameSize - tau;
+        // This finite frame has fewer comparison pairs at longer periods.
+        // Compare their mean error: raw sums otherwise make long noisy periods
+        // artificially cleaner solely because they contain fewer samples.
         const double d = sattari::dsp::yinSquaredDifference (
-            frame.data(), frame.data() + tau, limit);
+            frame.data(), frame.data() + tau, limit) / (double) limit;
         runningSum += d;
         // CMNDF: d'(tau) = d(tau) / ((1/tau) * sum_{j=1..tau} d(j)).
         dprime[(size_t) tau] = (runningSum > 0.0) ? (d * (double) tau / runningSum) : 1.0;
     }
 
+    // Compare local periodicity evidence before applying the previous-pitch
+    // preference. Equivalent multiple-period dips are not a new fundamental.
+    // The fixed margin is shared with Live's candidate rule, not fitted to audio.
+    const auto evidenceMargin = [] (double cost) { return std::max (0.01, 0.10 * cost); };
+    const auto refinedLag = [&] (int at)
+    {
+        if (at <= 1 || at >= maxLag) return (double) at;
+        const double a = dprime[(size_t) (at - 1)], b = dprime[(size_t) at], c = dprime[(size_t) (at + 1)];
+        const double curvature = a - 2.0 * b + c;
+        return curvature > 1.0e-12 && b <= a && b <= c
+            ? (double) at + 0.5 * (a - c) / curvature : (double) at;
+    };
+    const auto dipCost = [&] (int at)
+    {
+        const double b = dprime[(size_t) at];
+        if (at <= 1 || at >= maxLag) return b;
+        const double a = dprime[(size_t) (at - 1)], c = dprime[(size_t) (at + 1)];
+        const double curvature = a - 2.0 * b + c;
+        return curvature > 1.0e-12 && b <= a && b <= c
+            ? std::max (0.0, b - (a - c) * (a - c) / (8.0 * curvature)) : b;
+    };
+    const auto localMinimum = [&] (int at)
+    {
+        return dprime[(size_t) at] <= dprime[(size_t) (at - 1)]
+            && (at == maxLag || dprime[(size_t) at] <= dprime[(size_t) (at + 1)]);
+    };
     // --- YIN step 3: absolute threshold (shortest period below threshold) -------
     // Classic YIN: walk tau upward and take the FIRST dip below the threshold,
     // stepping to its local minimum. Taking the shortest qualifying period is
@@ -1944,11 +1978,18 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
     {
         if (dprime[(size_t) tau] < yinThreshold)
         {
-            // Step forward to the bottom of this dip.
-            while (tau + 1 < maxLag && dprime[(size_t) (tau + 1)] < dprime[(size_t) tau])
+            // The first connected below-threshold basin can contain small noise
+            // ripples. Select its deepest local minimum, not its first ripple.
+            // A rising minLag boundary belongs to an out-of-range shorter dip;
+            // it is not a valid local minimum and must not hide the next one.
+            while (tau <= maxLag && dprime[(size_t) tau] < yinThreshold)
+            {
+                if (localMinimum (tau)
+                    && (chosenTau < 0 || dprime[(size_t) tau] < dprime[(size_t) chosenTau]))
+                    chosenTau = tau;
                 ++tau;
-            chosenTau = tau;
-            break;
+            }
+            if (chosenTau >= minLag) break;
         }
     }
 
@@ -1959,14 +2000,51 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
         double mn = 1.0e18;
         for (int tau = minLag; tau <= maxLag; ++tau)
             if (dprime[(size_t) tau] < mn) { mn = dprime[(size_t) tau]; chosenTau = tau; }
+        // Noisy global minima can favour a multiple period. Prefer the shortest
+        // period basin with equivalent periodicity evidence, using the same
+        // fixed margin as the harmonic decision below. Group noise ripples below
+        // the cumulative mean (CMNDF1), then take that basin's deepest local dip.
+        const double equivalent = dipCost (chosenTau) + evidenceMargin (dipCost (chosenTau));
+        for (int tau = minLag; tau <= maxLag; ++tau)
+        {
+            int basin = -1;
+            while (tau <= maxLag && dprime[(size_t) tau] < 1.0)
+            {
+                if (localMinimum (tau)
+                    && (basin < 0 || dprime[(size_t) tau] < dprime[(size_t) basin]))
+                    basin = tau;
+                ++tau;
+            }
+            if (basin >= minLag && dipCost (basin) <= equivalent)
+            {
+                chosenTau = basin;
+                break;
+            }
+        }
     }
     if (chosenTau < minLag) chosenTau = minLag;
 
-    // Continuity prior (online stand-in for pYIN's HMM transition smoothing):
-    // if there is an EQUALLY-VALID shorter-period candidate near the previous
-    // pitch, prefer it. This only ever pulls toward the previous octave when the
-    // CMNDF there is also below threshold, so it smooths octave flicker without
-    // forcing a wrong octave. (No effect on the very first voiced frame.)
+    {
+        const double firstCost = dipCost (chosenTau), firstLag = refinedLag (chosenTau);
+        for (int multiple = 2; multiple <= 4; ++multiple)
+        {
+            const int expected = (int) std::lround (firstLag * multiple);
+            if (expected > maxLag) break;
+            int better = chosenTau;
+            for (int i = std::max (minLag, expected - 1); i <= std::min (maxLag, expected + 1); ++i)
+                if (localMinimum (i) && dipCost (i) < dipCost (better)) better = i;
+            if (firstCost - dipCost (better) > evidenceMargin (firstCost))
+            {
+                chosenTau = better;
+                break;
+            }
+        }
+    }
+    const int candidateTau = chosenTau;
+
+    // Provisionally prefer a threshold-qualified period near the previous pitch.
+    // The confirmation clock below bounds this preference: an equally periodic
+    // multiple of a new note must not keep the old octave indefinitely.
     if (prevHz > 0.0)
     {
         const int prevTau = (int) std::lround (currentSampleRate / prevHz);
@@ -1999,22 +2077,37 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
         }
     }
 
-    // --- YIN step 4: parabolic interpolation on d' around the chosen tau --------
-    double refinedTau = chosenTau;
-    if (chosenTau > minLag && chosenTau < maxLag)
+    // A valid period near the old note is not proof that the note continued:
+    // e.g. 440 Hz remains periodic at the previous220 Hz period. Confirm a
+    // consistent independent candidate for one full analysis window, then let
+    // it replace the continuity choice unless the old period explains materially
+    // more of the waveform. This is audio-sample time, independent of host blocks.
+    if (chosenTau != candidateTau && prevHz > 0.0
+        && 1.0 - dprime[(size_t) candidateTau] >= minConfidence
+        && dipCost (candidateTau) - dipCost (chosenTau) <= evidenceMargin (dipCost (candidateTau)))
     {
-        const double s0 = dprime[(size_t) (chosenTau - 1)];
-        const double s1 = dprime[(size_t) chosenTau];
-        const double s2 = dprime[(size_t) (chosenTau + 1)];
-        const double denom = s0 - 2.0 * s1 + s2;
-        if (std::abs (denom) > 1.0e-12)
-            refinedTau += 0.5 * (s0 - s2) / denom;
+        const double candidateHz = currentSampleRate / refinedLag (candidateTau);
+        const bool consistent = studioPendingPitchHz > 0.0
+            && std::abs (1200.0 * std::log2 (candidateHz / studioPendingPitchHz)) <= 50.0;
+        studioPendingPitchSamples = consistent ? studioPendingPitchSamples + pitchHopSize : pitchHopSize;
+        studioPendingPitchHz = candidateHz;
+        if (studioPendingPitchSamples >= pitchFrameSize)
+        {
+            chosenTau = candidateTau;
+            resetStudioPitchContinuity();
+        }
     }
+    else
+        resetStudioPitchContinuity();
+
+    // --- YIN step 4: parabolic interpolation on d' around the chosen tau --------
+    const double refinedTau = refinedLag (chosenTau);
 
     // Confidence is periodicity = 1 - aperiodicity (the CMNDF value at the dip).
     const double periodicity = juce::jlimit (0.0, 1.0, 1.0 - dprime[(size_t) chosenTau]);
     if (periodicity < minConfidence)
     {
+        resetStudioPitchContinuity();
         result.confidence = periodicity;
         return result;
     }
@@ -2024,6 +2117,7 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
     result.midi = midiFromHz (frequencyHz, currentReferenceHz());
     result.confidence = periodicity;
     result.voiced = frequencyHz >= rangeMinHz && frequencyHz <= rangeMaxHz;
+    if (! result.voiced) resetStudioPitchContinuity();
     return result;
 }
 
@@ -5350,13 +5444,51 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
     // 48 kHz / 64-sample callback deadline. Neural fusion still needs the Studio
     // frame, so only the deterministic YIN-only Live path elides the duplicate.
     const bool useLiveTrackerOnly = liveModeActive() && ! polyOn && ! neuralHist;
+    const bool xposeActive = apvts.getRawParameterValue ("xposeMode")->load() > 0.5f;
+    // A fixed whole-mix transposition has no single vocal note to correct.
+    // Avoid the expensive monophonic YIN pass unless a feature actually needs
+    // it. In this mode the note readout is unvoiced and the disabled AutoKey
+    // histogram does not learn from the mix. The input ring and hop clock still
+    // advance, so enabling analysis resumes on current audio, not an old phrase.
+    const bool skipTransposeAnalysis = xposeActive && ! polyOn && ! autoKeyOn && ! neuralOn
+        && apvts.getRawParameterValue ("capturePitchEdits")->load() <= 0.5f
+        && apvts.getRawParameterValue ("usePitchEdits")->load() <= 0.5f
+        && apvts.getRawParameterValue ("graphTimeCorrection")->load() <= 0.5f;
+    if (skipTransposeAnalysis != transposeAnalysisWasSkipped)
+    {
+        lastPitchFrame = {};
+        resetStudioPitchContinuity();
+        cachedAppliedPitchEditValid = false;
+        smoothedPitchScale = lastFedPitchScale = 1.0;
+        lastTargetMidiForTransition = hysteresisAltTarget = -1000;
+        transitionBoost = flexEngageState = 0.0;
+        hysteresisAge = 999.0;
+        heldTargetMidi = heldTargetContext = -1;
+        heldTargetAwaySec = heldTargetSilentSec = 0.0;
+        classicControlPrevCents = classicControlLeadCents = classicControlElapsedSec = 0.0;
+        classicControlValid = false;
+        vibratoCenterMidi = -1000.0;
+        addVibratoPhase = addVibratoRampSamples = 0.0;
+        intentState.reset();
+        intentConfidenceUi.store (1.0f, std::memory_order_relaxed);
+        autoKeyHistogram.fill (0.0);
+        // A map or active chroma source owns this shared verdict; never erase it
+        // while invalidating only the skipped monophonic analysis history.
+        if (! keyMapDriving() && ! sidechainSeenAudio)
+            publishDetectedAutoKey (9, 1, 0.0f);
+        transposeAnalysisWasSkipped = skipTransposeAnalysis;
+    }
     // With neural fusion the frame that drives correction is the FUSED one, rebuilt
     // once per block below. Target hysteresis must run once, on that final frame,
     // with the block's real elapsed time. Running it on the YIN frame every hop AND
     // again on the fused frame every block advanced the hold clock by up to five
     // hops per real hop at 64-sample blocks (a 120 ms hold acted like ~25 ms).
     const bool neuralFusionThisBlock = neuralHist && (int) scMonoScratch.size() >= numSamples;
-    if (! useLiveTrackerOnly)
+    // Keep the Studio input history current even while Live owns detection.
+    // Otherwise a short Live -> Transpose -> Studio handover could analyse audio
+    // from before Live was enabled. Updating this ring never invokes YIN.
+    if (useLiveTrackerOnly)
+        resetStudioPitchContinuity();
     {
         for (int i = 0; i < numSamples; ++i)
         {
@@ -5364,6 +5496,9 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
 
             if (--pitchSamplesUntilAnalysis <= 0)
             {
+                pitchSamplesUntilAnalysis = pitchHopSize;
+                if (useLiveTrackerOnly || skipTransposeAnalysis)
+                    continue;
                 auto detected = analyseCurrentPitchFrame();
                 // The mono histogram and the Key Map both write the detected-key
                 // latch. While the map drives, updating the histogram here would
@@ -5382,7 +5517,6 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
                     const double bts = (double) pitchHopSize / currentSampleRate;
                     lastPitchFrame = applyIntentV2 (lastPitchFrame, root, sn, bts);
                 }
-                pitchSamplesUntilAnalysis = pitchHopSize;
             }
         }
     }
@@ -5841,7 +5975,6 @@ void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>&
 
     // Transpose to Key is a whole-mix engine (Rubber Band, single fixed ratio). Like
     // the Live/Poly swaps above, flush the pipeline on toggle so no stale audio splices.
-    const bool xposeActive = apvts.getRawParameterValue ("xposeMode")->load() > 0.5f;
     if (xposeActive != lastXposeActive)
     {
         for (auto& p : psola) p.reset();

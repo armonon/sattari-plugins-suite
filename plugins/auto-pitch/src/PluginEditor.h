@@ -93,6 +93,9 @@ public:
 
     KeyButton() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
 
+    // Opt in per instance: hosted editors can keep menus inside their own view.
+    void setPopupParent (juce::Component* parent) { popupParent = parent; }
+
     std::function<void()> onLinkAuto;                   // engage AutoKey (and drop Follow)
     std::function<void()> onLinkFollow;                 // engage Follow Song Key (and drop AutoKey)
     std::function<void(int root, int scaleIdx)> onManualKey;  // set key by hand (drops Auto/Follow)
@@ -119,6 +122,7 @@ public:
     void mouseExit  (const juce::MouseEvent&) override { hover = false; repaint(); }
 
 private:
+    juce::Component::SafePointer<juce::Component> popupParent;
     Mode mode = Mode::Manual;
     int  rootIdx = 9, scaleIndex = 1;
     float confidence = 0.0f;
@@ -216,8 +220,22 @@ private:
     // Set an APVTS param by its real value (handles the 0-1 conversion + gesture).
     void setKeyParam (const juce::String& id, float value);
 
+    class EditorLookAndFeel final : public sattari::ui::SattariLookAndFeel
+    {
+    public:
+        EditorLookAndFeel() : SattariLookAndFeel (sattari::brand::productAccent ("auto-pitch")) {}
+
+        juce::PopupMenu::Options getOptionsForComboBoxPopupMenu (juce::ComboBox& box,
+                                                               juce::Label& label) override
+        {
+            return SattariLookAndFeel::getOptionsForComboBoxPopupMenu (box, label)
+                .withParentComponent (box.findParentComponentOfClass<juce::AudioProcessorEditor>())
+                .withDeletionCheck (box);
+        }
+    };
+
     SattariAutoPitchAudioProcessor& audioProcessor;
-    sattari::ui::SattariLookAndFeel lookAndFeel { sattari::brand::productAccent ("auto-pitch") };
+    EditorLookAndFeel lookAndFeel;
 
     sattari::presets::SattariPresetManager presetManager;
     sattari::ui::SattariABRow abRow { presetManager };

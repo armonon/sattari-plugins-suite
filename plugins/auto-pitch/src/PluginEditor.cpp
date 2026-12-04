@@ -300,15 +300,17 @@ void KeyButton::mouseDown (const juce::MouseEvent&)
     }
     menu.addSubMenu ("Set key manually", manual);
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-        [this] (int id)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                           .withParentComponent (popupParent.getComponent()).withDeletionCheck (*this),
+        [safe = juce::Component::SafePointer<KeyButton> (this)] (int id)
         {
-            pressed = false;
-            repaint();
-            if (id == 1)       { if (onLinkAuto)   onLinkAuto(); }
-            else if (id == 2)  { if (onLinkFollow) onLinkFollow(); }
+            if (safe == nullptr) return;
+            safe->pressed = false;
+            safe->repaint();
+            if (id == 1)       { if (safe->onLinkAuto)   safe->onLinkAuto(); }
+            else if (id == 2)  { if (safe->onLinkFollow) safe->onLinkFollow(); }
             else if (id >= 100){ const int root = (id - 100) / 20, sc = (id - 100) % 20;
-                                 if (onManualKey) onManualKey (root, sc); }
+                                 if (safe->onManualKey) safe->onManualKey (root, sc); }
         });
 }
 
@@ -618,6 +620,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
       presetManager (p.parameters(), "auto-pitch")
 {
     setLookAndFeel (&lookAndFeel);
+    keyButton.setPopupParent (this);
     setResizable (true, true);
     setResizeLimits (960, 760, 1600, 1100);
     setSize (1120, 820);
@@ -1043,12 +1046,15 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
                              manual && curRoot == root && curScale == scaleIdx);
             menu.addSubMenu (names[root], sub);
         }
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&setKeyBtn),
-            [this, curRoot] (int id)
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&setKeyBtn)
+                               .withParentComponent (this).withDeletionCheck (*this),
+            [safe = juce::Component::SafePointer<SattariAutoPitchAudioProcessorEditor> (this)] (int id)
             {
-                juce::ignoreUnused (curRoot);
-                if (id >= 100)  { const int root = (id - 100) / 20, sc = (id - 100) % 20;
-                                       if (keyButton.onManualKey) keyButton.onManualKey (root, sc); }
+                if (safe != nullptr && id >= 100)
+                {
+                    const int root = (id - 100) / 20, sc = (id - 100) % 20;
+                    if (safe->keyButton.onManualKey) safe->keyButton.onManualKey (root, sc);
+                }
             });
     };
 
@@ -1425,6 +1431,20 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
 SattariAutoPitchAudioProcessorEditor::~SattariAutoPitchAudioProcessorEditor()
 {
     stopTimer();
+    // Clear only this editor's embedded menus before its look-and-feel dies.
+    // Their asynchronous completion callbacks may arrive after the editor closes.
+    juce::Array<juce::Component::SafePointer<juce::Component>> ownedModals;
+    if (auto* manager = juce::ModalComponentManager::getInstanceWithoutCreating())
+        for (int i = 0; i < manager->getNumModalComponents(); ++i)
+            if (auto* modal = manager->getModalComponent (i); isParentOf (modal))
+                ownedModals.add (modal);
+    for (auto modal : ownedModals)
+        if (modal != nullptr)
+        {
+            modal->setLookAndFeel (nullptr);
+            modal->setVisible (false);
+            modal->exitModalState (0);
+        }
     setLookAndFeel (nullptr);
 }
 

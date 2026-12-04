@@ -20,12 +20,20 @@ PitchEditTimeline* timeline(juce::Component& root) {
     for(auto* child:root.getChildren())if(auto* t=timeline(*child))return t;
     return nullptr;
 }
-void serviceTimers() {
+template<class Ready> void serviceTimers(Ready ready) {
     // The linked production JUCE build deliberately excludes modal event loops.
-    // Allow the Timer thread to mark its 15 Hz callback due, then dispatch only
-    // pending timers on this test's message thread; no nested host event loop.
-    juce::Thread::sleep(100);
-    juce::Timer::callPendingTimersSynchronously();
+    // The Timer thread starts asynchronously. Wait for the required UI state,
+    // dispatching due callbacks on this message thread, with a bounded timeout.
+    // This verifies state transitions, not GUI scheduling latency under load.
+    const double start=juce::Time::getMillisecondCounterHiRes();
+    int attempts=0;
+    while(attempts<100&&!ready()) {
+        juce::Thread::sleep(20);
+        juce::Timer::callPendingTimersSynchronously();
+        ++attempts;
+    }
+    std::printf("  UI timer wait_ms=%.3f attempts=%d timeout=%d\n",
+        juce::Time::getMillisecondCounterHiRes()-start,attempts,!ready());
 }
 bool openAdvanced(juce::Component& root) {
     if(auto* b=dynamic_cast<juce::Button*>(&root);b&&b->getButtonText().contains("ADVANCED")) {
@@ -72,6 +80,11 @@ int main(int argc,char** argv) {
             &&saved.size()==1&&saved[0].formantSemitones==4.f;
         const bool ok=check(*editor,active)&&unchanged;
         ++checks;failures+=!ok;std::printf("%s %s enabled=%d saved-values=%d\n",ok?"PASS":"FAIL",label,active,unchanged);
+        if(!ok)for(const char* id:{"formantPreserve","formantShift","throat","objectFormant"}) {
+            auto* c=find(*editor,id);auto* tip=dynamic_cast<juce::TooltipClient*>(c);
+            std::printf("  %s present=%d enabled=%d alpha=%g tooltip=%s\n",id,c!=nullptr,
+                c&&c->isEnabled(),c?c->getAlpha():-1.,tip?tip->getTooltip().toRawUTF8():"missing");
+        }
         if(argc>1) {
             const auto file=juce::File(juce::String(argv[1])).getChildFile(
                 juce::String(checks)+"-"+juce::String(active?"studio":"disabled")+".png");
@@ -82,12 +95,12 @@ int main(int argc,char** argv) {
     for(const char* mode:{"liveMode","polyphonic","xposeMode","enableCorrection"}) {
         const bool correction=juce::String(mode)=="enableCorrection";
         set(p,mode,correction?0.f:1.f);
-        serviceTimers();
+        serviceTimers([&]{return check(*editor,false);});
         // Re-selecting a note must not re-enable an unsupported formant control.
         t->onSelectionChanged(1);
         verify(false,mode);
         set(p,mode,correction?1.f:0.f);
-        serviceTimers();
+        serviceTimers([&]{return check(*editor,true);});
         verify(true,"Studio restored without losing saved values");
     }
     std::printf("Formant controls: %d checks, %d failures\n",checks,failures);return failures?1:0;

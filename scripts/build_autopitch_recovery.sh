@@ -24,4 +24,6 @@ cmake --build "$build_dir" --parallel "$jobs" --target \
   AutoPitchRecoveryStateContract AutoPitchAllocationContract AutoPitchClassifierResetContract \
   AutoPitchRubberBandSourceAlignmentContract AutoPitchRubberBandPolarityContract \
   AutoPitchLiveLinkedStereoContract AutoPitchYinDifferenceContract AutoPitchNeuralConsumptionContract \
-  AutoPitchFormantControlsContract AutoPitchVocalEvaluation
+  AutoPitchFormantControlsContract AutoPitchPopupControlsContract \
+  AutoPitchLivePitchReacquisitionContract AutoPitchStudioReacquisitionContract \
+  AutoPitchTransposeAnalysisContract AutoPitchVocalEvaluation

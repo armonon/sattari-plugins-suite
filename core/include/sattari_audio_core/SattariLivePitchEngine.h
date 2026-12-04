@@ -77,6 +77,8 @@ public:
         dropoutCount = 0;
         medianCount = 0;
         medianWrite = 0;
+        pendingRawHz = 0.0;
+        pendingRawSamples = 0;
         latest = {};
     }
 
@@ -175,7 +177,7 @@ private:
             lagLimit = maxLag;
         }
 
-        const float confidence = best >= minLag
+        float confidence = best >= minLag
             ? std::clamp (1.0f - yin[(size_t) best], 0.0f, 1.0f) : 0.0f;
         // Entry remains stricter than hold so breaths cannot chatter the voiced
         // switch. The values are deliberately below clean-sine confidence: real
@@ -188,22 +190,99 @@ private:
             return;
         }
 
-        double lag = (double) best;
-        if (best > minLag && best < lagLimit)
+        double lag = interpolatedLag (best, lagLimit);
+
+        // With an established voice, inspect the shortest longer period that
+        // explains materially more of the waveform. This retains a weak
+        // fundamental under a dominant second harmonic, but also lets a genuine
+        // octave transition with that same spectrum establish its NEW fundamental.
+        // Comparing only against the old pitch would confuse 4T with 2T and could
+        // keep the old octave indefinitely. The first materially better period
+        // wins; merely deeper but equivalent multiple-period dips do not.
+        if (latest.voiced)
         {
-            const double a = yin[(size_t) (best - 1)];
-            const double b = yin[(size_t) best];
-            const double c = yin[(size_t) (best + 1)];
-            const double denominator = a - 2.0 * b + c;
-            if (std::abs (denominator) > 1.0e-12)
-                lag += 0.5 * (a - c) / denominator;
+            const double firstCost = interpolatedDipCost (best, lagLimit);
+            for (int multiple = 2; multiple <= 4; ++multiple)
+            {
+                const int expected = (int) std::lround (lag * multiple);
+                if (expected > lagLimit) break;
+                int better = -1;
+                double betterCost = firstCost;
+                for (int i = std::max (minLag, expected - 1);
+                     i <= std::min (lagLimit, expected + 1); ++i)
+                {
+                    if (yin[(size_t) i] > yin[(size_t) (i - 1)]
+                        || (i < lagLimit && yin[(size_t) i] > yin[(size_t) (i + 1)]))
+                        continue;
+                    const double cost = interpolatedDipCost (i, lagLimit);
+                    if (cost < betterCost) { better = i; betterCost = cost; }
+                }
+                if (better >= minLag && firstCost - betterCost > periodicityEvidenceMargin (firstCost))
+                {
+                    best = better;
+                    lag = interpolatedLag (best, lagLimit);
+                    confidence = std::clamp (1.0f - yin[(size_t) best], 0.0f, 1.0f);
+                    break;
+                }
+            }
         }
 
         double hz = analysisSr / lag;
         if (latest.voiced && latest.frequencyHz > 0.0)
         {
+            const double rawHz = hz;
             while (hz > latest.frequencyHz * 1.62) hz *= 0.5;
             while (hz < latest.frequencyHz * 0.617) hz *= 2.0;
+            if (hz != rawHz)
+            {
+                // A continuity prior is not proof of an octave. Previously this
+                // folding could hold a real 220 -> 440 Hz transition at 220 Hz
+                // indefinitely. Give a stable, independently confident candidate
+                // one complete analysis window to establish a new pitch.
+                //
+                // Retain the prior when the longer/shorter period has materially
+                // better YIN evidence: a weak fundamental with a strong second
+                // harmonic can clear the first-dip threshold at half its period.
+                // A one-percentage-point periodicity margin ignores insignificant
+                // interpolation/noise differences; the relative margin also keeps
+                // a small residual fluctuation from overriding a noisy candidate.
+                const double rawCost = interpolatedDipCost (best, lagLimit);
+                const int priorLag = (int) std::lround (analysisSr / hz);
+                double priorCost = 1.0;
+                if (hz >= minHz && hz <= maxHz && priorLag >= minLag && priorLag <= lagLimit)
+                    for (int i = std::max (minLag, priorLag - 1);
+                         i <= std::min (lagLimit, priorLag + 1); ++i)
+                        priorCost = std::min (priorCost, interpolatedDipCost (i, lagLimit));
+                const bool priorHasStrongerEvidence = rawCost - priorCost
+                    > periodicityEvidenceMargin (rawCost);
+                // This candidate has already passed the current entry/hold
+                // confidence gate above. Requiring a second, stricter gate here
+                // could indefinitely retain an old octave on a quieter new note.
+                if (! priorHasStrongerEvidence)
+                {
+                    const bool sameCandidate = pendingRawHz > 0.0
+                        && std::abs (1200.0 * std::log2 (rawHz / pendingRawHz)) <= 50.0;
+                    pendingRawSamples = sameCandidate ? pendingRawSamples + hopDecimated : hopDecimated;
+                    pendingRawHz = rawHz;
+                    if (pendingRawSamples >= length)
+                    {
+                        hz = rawHz;
+                        medianCount = medianWrite = 0;
+                        pendingRawHz = 0.0;
+                        pendingRawSamples = 0;
+                    }
+                }
+                else
+                {
+                    pendingRawHz = 0.0;
+                    pendingRawSamples = 0;
+                }
+            }
+            else
+            {
+                pendingRawHz = 0.0;
+                pendingRawSamples = 0;
+            }
         }
         hz = std::clamp (hz, minHz, maxHz);
 
@@ -222,10 +301,45 @@ private:
         latest.voiced = latest.voiced || candidateCount >= 2;
     }
 
+    static double periodicityEvidenceMargin (double cost) noexcept
+    {
+        return std::max (0.01, 0.10 * cost);
+    }
+
+    double interpolatedLag (int at, int lagLimit) const noexcept
+    {
+        // YIN computes every lag from1, including minLag-1. The upper-frequency
+        // search boundary therefore has valid interpolation neighbours; treating
+        // it as a numerical boundary unfairly favours its2T subharmonic.
+        if (at <= 1 || at >= lagLimit)
+            return (double) at;
+        const double a = yin[(size_t) (at - 1)];
+        const double b = yin[(size_t) at];
+        const double c = yin[(size_t) (at + 1)];
+        const double curvature = a - 2.0 * b + c;
+        return curvature > 1.0e-12 && b <= a && b <= c
+            ? (double) at + std::clamp (0.5 * (a - c) / curvature, -0.5, 0.5)
+            : (double) at;
+    }
+
+    double interpolatedDipCost (int at, int lagLimit) const noexcept
+    {
+        const double b = yin[(size_t) at];
+        if (at <= 1 || at >= lagLimit)
+            return b;
+        const double a = yin[(size_t) (at - 1)];
+        const double c = yin[(size_t) (at + 1)];
+        const double curvature = a - 2.0 * b + c;
+        if (curvature <= 1.0e-12 || b > a || b > c)
+            return b;
+        return std::max (0.0, b - (a - c) * (a - c) / (8.0 * curvature));
+    }
+
     // Cumulative-mean-normalised difference over lags 1..lagLimit with a fixed
     // comparison length (every lag gets the same statistical weight). Returns
-    // the first dip under the threshold, else (when allowed) the global
-    // minimum, else -1. A dip on the edge of a restricted range is rejected.
+    // the first dip under the threshold, else (when allowed) the shortest local
+    // dip equivalent to the global minimum within the periodicity margin, else
+    // -1. A dip on the edge of a restricted range is rejected.
     int yinSearch (const float* frame, int frameLength, int lagLimit, bool allowFallback) noexcept
     {
         const int compare = frameLength - lagLimit - 1;
@@ -255,9 +369,25 @@ private:
         {
             if (yin[(size_t) tau] < threshold)
             {
-                while (tau + 1 <= lagLimit && yin[(size_t) (tau + 1)] < yin[(size_t) tau])
-                    ++tau;
                 best = tau;
+                // Search the connected first qualifying dip, not merely its
+                // first one-sample minimum. Small noise ripples on a dip's
+                // shoulder must not stop interpolation before the period's
+                // actual minimum. A threshold crossing still separates this
+                // dip from longer-period/subharmonic candidates.
+                while (tau + 1 <= lagLimit && yin[(size_t) (tau + 1)] < threshold)
+                {
+                    ++tau;
+                    if (yin[(size_t) tau] < yin[(size_t) best]) best = tau;
+                }
+                if (yin[(size_t) best] > yin[(size_t) (best - 1)]
+                    || (best < lagLimit && yin[(size_t) best] > yin[(size_t) (best + 1)]))
+                {
+                    // The rising shoulder of an out-of-range high harmonic can
+                    // enter at minLag. It is not an in-range period minimum.
+                    best = -1;
+                    continue;
+                }
                 break;
             }
         }
@@ -268,6 +398,42 @@ private:
             float score = std::numeric_limits<float>::max();
             for (int tau = minLag; tau <= lagLimit; ++tau)
                 if (yin[(size_t) tau] < score) { score = yin[(size_t) tau]; best = tau; }
+            // Noise perturbs otherwise equivalent dips at T,2T,3T. Selecting
+            // only the deepest one can make a stationary note look like a new
+            // subharmonic for several frames. Use the shortest local period with
+            // equivalent evidence, just as the absolute-threshold pass does for
+            // cleaner frames. This also avoids relying on an indefinitely folded
+            // previous pitch to conceal a fallback candidate-selection error.
+            const double minimum = interpolatedDipCost (best, lagLimit);
+            const double equivalent = minimum + periodicityEvidenceMargin (minimum);
+            for (int tau = minLag; tau <= lagLimit; ++tau)
+            {
+                const float value = yin[(size_t) tau];
+                if (value > yin[(size_t) (tau - 1)]
+                    || (tau < lagLimit && value > yin[(size_t) (tau + 1)]))
+                    continue;
+                if (interpolatedDipCost (tau, lagLimit) <= equivalent)
+                {
+                    best = tau;
+                    // Resolve small neighbouring noise minima inside this
+                    // period's neighbourhood before stopping. The next integer
+                    // subharmonic is at2T; limiting the neighbourhood to1.5T
+                    // keeps that separate while avoiding a left-shoulder bias
+                    // from choosing the first near-equivalent noisy minimum.
+                    double localCost = interpolatedDipCost (tau, lagLimit);
+                    const int neighbourhoodEnd = std::min (lagLimit, tau + tau / 2);
+                    for (int i = tau + 1; i <= neighbourhoodEnd; ++i)
+                    {
+                        const float v = yin[(size_t) i];
+                        if (v > yin[(size_t) (i - 1)]
+                            || (i < lagLimit && v > yin[(size_t) (i + 1)]))
+                            continue;
+                        const double cost = interpolatedDipCost (i, lagLimit);
+                        if (cost < localCost) { best = i; localCost = cost; }
+                    }
+                    break;
+                }
+            }
         }
         return best;
     }
@@ -275,6 +441,8 @@ private:
     void acceptUnvoiced() noexcept
     {
         candidateCount = 0;
+        pendingRawHz = 0.0;
+        pendingRawSamples = 0;
         if (++dropoutCount >= 3)
         {
             latest.voiced = false;
@@ -295,6 +463,8 @@ private:
     int candidateCount = 0, dropoutCount = 0;
     std::array<double, 3> recentHz {};
     int medianCount = 0, medianWrite = 0;
+    double pendingRawHz = 0.0;
+    int pendingRawSamples = 0;
     std::vector<float> ring, linear, yin;
     Result latest;
     bool onsetAcceleration = false;

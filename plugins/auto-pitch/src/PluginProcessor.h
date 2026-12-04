@@ -657,7 +657,12 @@ private:
     // gate (analyseCurrentPitchFrame) and the CREPE override so both reject the
     // same out-of-range estimates.
     void voicedRangeHzForSource (double& minHz, double& maxHz) const;
-    PitchFrame analyseCurrentPitchFrame() const;
+    PitchFrame analyseCurrentPitchFrame();
+    void resetStudioPitchContinuity() noexcept
+    {
+        studioPendingPitchHz = 0.0;
+        studioPendingPitchSamples = 0;
+    }
     PitchFrame buildCorrectionFrame (PitchFrame detected) const;
     int correctionTargetForMidi (double sourceMidi, const KeyOrigin& origin, int mask) const;
     void publishUiFrame() noexcept;
@@ -738,6 +743,9 @@ private:
     int pitchWriteIndex = 0;
     int pitchSamplesUntilAnalysis = 0;
     PitchFrame lastPitchFrame;
+    bool transposeAnalysisWasSkipped = false;
+    double studioPendingPitchHz = 0.0;
+    int studioPendingPitchSamples = 0;
     sattari::rt::AtomicSnapshot<UiFrame> uiFrame;
 
     // Preallocated scratch so the audio thread never calls makeCopyOf():
