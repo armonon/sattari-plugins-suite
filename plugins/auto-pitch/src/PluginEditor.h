@@ -225,6 +225,21 @@ private:
     public:
         EditorLookAndFeel() : SattariLookAndFeel (sattari::brand::productAccent ("auto-pitch")) {}
 
+        void getIdealPopupMenuItemSize (const juce::String& text, bool separator,
+                                       int standardHeight, int& width, int& height) override
+        {
+            if (separator)
+            {
+                SattariLookAndFeel::getIdealPopupMenuItemSize (text, true, standardHeight, width, height);
+                return;
+            }
+            // Match this editor's popup drawing: keep its 13px font readable and
+            // leave room for padding, tick/icon, gap and a submenu arrow.
+            height = juce::jmax (32, standardHeight);
+            const auto font = getPopupMenuFont();
+            width = juce::GlyphArrangement::getStringWidthInt (font, text) + 64;
+        }
+
         juce::PopupMenu::Options getOptionsForComboBoxPopupMenu (juce::ComboBox& box,
                                                                juce::Label& label) override
         {

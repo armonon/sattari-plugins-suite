@@ -251,6 +251,7 @@ protected:
                                BinClassifier::Classification::Residual),
             segmenter(new BinSegmenter(segmenterParameters)),
             segmentation(), prevSegmentation(), nextSegmentation(),
+            guidance(),
             mixdown(inRingBufferSize, 0.f),
             resampled(hopBufferSize, 0.f),
             inbuf(new RingBuffer<float>(inRingBufferSize)),
@@ -258,6 +259,9 @@ protected:
             formant(new FormantData(segmenterParameters.fftSize)) { }
         void reset() {
             haveReadahead = false;
+            // Guidance carries adaptive FFT band boundaries and phase-reset
+            // history. A reset must start from the same state as a fresh channel.
+            guidance = Guide::Guidance();
             classifier->reset();
             segmentation = BinSegmenter::Segmentation();
             prevSegmentation = BinSegmenter::Segmentation();

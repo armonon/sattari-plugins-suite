@@ -51,6 +51,7 @@ BQResampler::BQResampler(Parameters parameters, int channels) :
     m_initial_rate(parameters.referenceSampleRate),
     m_channels(channels),
     m_fade_count(0),
+    m_proto_length(0),
     m_initialised(false)
 {
     if (m_debug_level > 0) {
@@ -71,7 +72,17 @@ BQResampler::BQResampler(Parameters parameters, int channels) :
         m_prototype.push_back(0.0); // interpolate without fear
     }
 
+    // The rational phase grid is bounded by quality, not by the reference
+    // sample rate. Just above unity, ceil(rational_max / ratio) can select a
+    // numerator of rational_max + 1, exceeding 2*44100 and even 2*48000 at
+    // FastestTolerable quality. For Auto Pitch's supported 0.5..2 ratios,
+    // D=ceil(M/ratio) and numerator<=ceil(ratio*D)<=M+2; gcd only reduces it.
+    // Preserve the existing larger reserve at high reference sample rates.
+    const int prepared_phases = m_qparams.rational_max + 2;
     int phase_reserve = 2 * int(round(m_initial_rate));
+    if (m_dynamism == RatioOftenChanging) {
+        phase_reserve = max(phase_reserve, prepared_phases);
+    }
     int buffer_reserve = 1000 * m_channels;
     m_state_a.phase_info.reserve(phase_reserve);
     m_state_a.buffer.reserve(buffer_reserve);
@@ -79,6 +90,14 @@ BQResampler::BQResampler(Parameters parameters, int channels) :
     if (m_dynamism == RatioOftenChanging) {
         m_state_b.phase_info.reserve(phase_reserve);
         m_state_b.buffer.reserve(buffer_reserve);
+        // Touch prepared storage here as well: reserve alone leaves the first
+        // large phase grid to fault in its pages on the real-time callback.
+        for (state *prepared : { &m_state_a, &m_state_b }) {
+            prepared->phase_info.resize(prepared_phases);
+            prepared->phase_info.clear();
+            prepared->buffer.resize(buffer_reserve);
+            prepared->buffer.clear();
+        }
     }
 
     m_s = &m_state_a;
@@ -99,6 +118,22 @@ BQResampler::BQResampler(const BQResampler &other) :
     m_proto_length(other.m_proto_length),
     m_initialised(other.m_initialised)
 {
+    if (m_dynamism == RatioOftenChanging) {
+        // std::vector copying preserves elements, but need not preserve spare
+        // capacity. A copied prepared resampler must retain that preparation.
+        const size_t prepared_phases = size_t(m_qparams.rational_max + 2);
+        const auto retainCapacity = [prepared_phases](state &target, const state &source) {
+            const size_t phases = target.phase_info.size();
+            target.phase_info.reserve(source.phase_info.capacity());
+            target.phase_info.resize(max(phases, prepared_phases));
+            target.phase_info.resize(phases);
+            const size_t samples = target.buffer.size();
+            target.buffer.resize(source.buffer.capacity());
+            target.buffer.resize(samples);
+        };
+        retainCapacity(m_state_a, other.m_state_a);
+        retainCapacity(m_state_b, other.m_state_b);
+    }
     if (other.m_s == &(other.m_state_a)) {
         m_s = &m_state_a;
         m_fade = &m_state_b;

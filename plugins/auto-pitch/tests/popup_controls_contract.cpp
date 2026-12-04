@@ -7,6 +7,27 @@
 
 namespace {
 int failures = 0, checks = 0;
+// Accessibility handlers require a real native window handle in JUCE. Keep
+// the editor inside a temporary host peer, as it is inside an actual AU host;
+// the menus themselves must remain embedded children, never native windows.
+class TestHost final : public juce::Component
+{
+public:
+    TestHost()
+    {
+        setName ("Auto Pitch popup contract");
+        setBounds (40, 40, 1120, 820);
+        addToDesktop (juce::ComponentPeer::windowIsTemporary);
+        setVisible (true);
+    }
+    ~TestHost() override { setVisible (false); removeFromDesktop(); }
+    void attach (juce::AudioProcessorEditor& editor)
+    {
+        addAndMakeVisible (editor);
+        editor.setTopLeftPosition (0, 0);
+        setSize (editor.getWidth(), editor.getHeight());
+    }
+};
 void expect (bool ok, const char* label)
 {
     ++checks;
@@ -78,6 +99,27 @@ juce::Component* menuIn (juce::Component& editor, const char* label)
         && menu->isVisible() && !menu->getBounds().isEmpty()
         && editor.getLocalBounds().contains (menu->getBounds());
     expect (valid, label);
+    if (valid)
+    {
+        int rows = 0;
+        bool readable = true;
+        const auto font = sattari::brand::font (13.0f);
+        for (auto* child : menu->getChildren())
+            if (auto* handler = child->getAccessibilityHandler();
+                handler != nullptr && handler->getRole() == juce::AccessibilityRole::menuItem)
+            {
+                ++rows;
+                // The renderer reserves at most62px for its two margins,
+                // tick/icon, gap and submenu arrow. A full label must fit in
+                // the remaining area without shrinking the intended13px font.
+                const bool fits = child->getHeight() >= 30
+                    && child->getWidth() - 62 >= juce::GlyphArrangement::getStringWidthInt (font, handler->getTitle());
+                readable &= fits;
+                if (!fits) std::printf ("  clipped row title=%s width=%d height=%d\n",
+                    handler->getTitle().toRawUTF8(), child->getWidth(), child->getHeight());
+            }
+        expect (rows > 0 && readable, "menu rows preserve readable full-size labels");
+    }
     return valid ? menu : nullptr;
 }
 float value (SattariAutoPitchAudioProcessor& p, const char* id)
@@ -105,7 +147,11 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI juce;
     const auto captures = argc > 1 ? juce::File (juce::String (argv[1])) : juce::File();
     SattariAutoPitchAudioProcessor processor;
+    TestHost host;
     std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+    host.attach (*editor);
+    expect (editor->getPeer() != nullptr && editor->getWindowHandle() != nullptr,
+            "test editor has a native host peer");
     auto* key = readout (*editor);
     auto* setKeyButton = setKey (*editor);
     auto* sourceBox = source (*editor);
@@ -117,6 +163,7 @@ int main (int argc, char** argv)
     for (const int width : { 960, 1120 })
     {
         editor->setSize (width, width == 960 ? 760 : 820);
+        host.setSize (editor->getWidth(), editor->getHeight());
         set (processor, "keyRoot", 9); set (processor, "scaleMode", 1);
         setKeyButton->onClick();
         auto* root = menuIn (*editor, "SET KEY parent and bounds");
@@ -175,6 +222,7 @@ int main (int argc, char** argv)
         const auto oldRange = value (processor, "vocalRange");
         int callbacks = 0;
         editor.reset (processor.createEditor());
+        host.attach (*editor);
         if (kind == 0) setKey (*editor)->onClick();
         if (kind == 1)
         {
@@ -192,6 +240,7 @@ int main (int argc, char** argv)
             && value (processor, "vocalRange") == oldRange, "queued result safe after editor deletion");
     }
     editor.reset (processor.createEditor());
+    host.attach (*editor);
     setKey (*editor)->onClick();
     auto* menu = menuIn (*editor, "close-active root embedded");
     focusItem (menu, "C");
