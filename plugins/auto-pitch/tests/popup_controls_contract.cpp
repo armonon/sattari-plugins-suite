@@ -1,7 +1,7 @@
+#include <CoreFoundation/CoreFoundation.h>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <sattari_audio_core/SattariEditorRender.h>
-#include <CoreFoundation/CoreFoundation.h>
 #include <cstdio>
 #include <memory>
 
