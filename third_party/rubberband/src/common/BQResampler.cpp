@@ -72,29 +72,18 @@ BQResampler::BQResampler(Parameters parameters, int channels) :
         m_prototype.push_back(0.0); // interpolate without fear
     }
 
-    // The rational phase grid is bounded by quality, not by the reference
-    // sample rate. Just above unity, ceil(rational_max / ratio) can select a
-    // numerator of rational_max + 1, exceeding 2*44100 and even 2*48000 at
-    // FastestTolerable quality. For Auto Pitch's supported 0.5..2 ratios,
-    // D=ceil(M/ratio) and numerator<=ceil(ratio*D)<=M+2; gcd only reduces it.
-    // Preserve the existing larger reserve at high reference sample rates.
-    const int prepared_phases = m_qparams.rational_max + 2;
-    int phase_reserve = 2 * int(round(m_initial_rate));
-    if (m_dynamism == RatioOftenChanging) {
-        phase_reserve = max(phase_reserve, prepared_phases);
-    }
+    // Only the mostly-fixed filter needs a materialized phase grid.
+    const int phase_reserve = 2 * int(round(m_initial_rate));
     int buffer_reserve = 1000 * m_channels;
-    m_state_a.phase_info.reserve(phase_reserve);
+    if (m_dynamism == RatioMostlyFixed) {
+        m_state_a.phase_info.reserve(phase_reserve);
+    }
     m_state_a.buffer.reserve(buffer_reserve);
 
     if (m_dynamism == RatioOftenChanging) {
-        m_state_b.phase_info.reserve(phase_reserve);
         m_state_b.buffer.reserve(buffer_reserve);
-        // Touch prepared storage here as well: reserve alone leaves the first
-        // large phase grid to fault in its pages on the real-time callback.
+        // Initialize prepared input storage off the real-time callback.
         for (state *prepared : { &m_state_a, &m_state_b }) {
-            prepared->phase_info.resize(prepared_phases);
-            prepared->phase_info.clear();
             prepared->buffer.resize(buffer_reserve);
             prepared->buffer.clear();
         }
@@ -121,12 +110,7 @@ BQResampler::BQResampler(const BQResampler &other) :
     if (m_dynamism == RatioOftenChanging) {
         // std::vector copying preserves elements, but need not preserve spare
         // capacity. A copied prepared resampler must retain that preparation.
-        const size_t prepared_phases = size_t(m_qparams.rational_max + 2);
-        const auto retainCapacity = [prepared_phases](state &target, const state &source) {
-            const size_t phases = target.phase_info.size();
-            target.phase_info.reserve(source.phase_info.capacity());
-            target.phase_info.resize(max(phases, prepared_phases));
-            target.phase_info.resize(phases);
+        const auto retainCapacity = [](state &target, const state &source) {
             const size_t samples = target.buffer.size();
             target.buffer.resize(source.buffer.capacity());
             target.buffer.resize(samples);
@@ -574,14 +558,9 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
                            input_spacing,
                            parameters.denominator);
         }
-    } else {
-        phase_data_for(target_state.phase_info,
-                       target_state.phase_sorted_filter,
-                       target_state.filter_length, 0,
-                       target_state.initial_phase,
-                       input_spacing,
-                       parameters.denominator);
     }
+    // Often-changing mode reconstructs the prototype directly. Its phase
+    // length is calculated on demand, so no rational-grid table is needed.
 
     int buffer_left = half_length / input_spacing;
     int buffer_right = buffer_left + 1;
@@ -601,7 +580,8 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
     target_state.left *= m_channels;
     target_state.fill *= m_channels;
     
-    int n_phases = int(target_state.phase_info.size());
+    int n_phases = m_dynamism == RatioOftenChanging
+        ? target_state.parameters.numerator : int(target_state.phase_info.size());
 
     if (m_debug_level > 0) {
         cerr << "BQResampler: " << m_channels << " channel(s) interleaved"
@@ -632,7 +612,8 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
             }
         }
 
-        int phases_then = int(prev_state.phase_info.size());
+        int phases_then = m_dynamism == RatioOftenChanging
+            ? prev_state.parameters.numerator : int(prev_state.phase_info.size());
         double distance_through =
             double(prev_state.current_phase) / double(phases_then);
         if (m_dynamism == RatioOftenChanging) {
@@ -659,8 +640,11 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
 double
 BQResampler::reconstruct_one(state *s) const
 {
-    const phase_rec &pr = s->phase_info[s->current_phase];
-    int phase_length = pr.length;
+    const phase_rec *pr = m_dynamism == RatioMostlyFixed
+        ? &s->phase_info[s->current_phase] : nullptr;
+    const int phase_length = pr != nullptr ? pr->length
+        : int(ceil(double(s->filter_length - s->current_phase)
+                   / double(s->parameters.numerator)));
     double result = 0.0;
 
     int dot_length =
@@ -668,7 +652,7 @@ BQResampler::reconstruct_one(state *s) const
             (int(s->buffer.size()) - s->left) / m_channels);
 
     if (m_dynamism == RatioMostlyFixed) {
-        int phase_start = pr.start_index;
+        int phase_start = pr->start_index;
         if (m_channels == 1) {
             result = v_multiply_and_sum
                 (s->phase_sorted_filter.data() + phase_start,
@@ -701,8 +685,8 @@ BQResampler::reconstruct_one(state *s) const
     s->current_channel = (s->current_channel + 1) % m_channels;
     
     if (s->current_channel == 0) {
-        int inputDrop = pr.drop;
-        int nextPhase = pr.next_phase;
+        int inputDrop = pr != nullptr ? pr->drop : 0;
+        int nextPhase = pr != nullptr ? pr->next_phase : 0;
         if (m_dynamism == RatioOftenChanging) {
             // Advance in input-frame units, including the fraction carried
             // across ratio grids. Using the integer table's drop here loses

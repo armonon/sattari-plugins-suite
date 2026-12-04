@@ -230,6 +230,8 @@ class SattariAutoPitchAudioProcessor final : public juce::AudioProcessor,
                                              private juce::AsyncUpdater,
                                              private juce::Timer
 {
+    friend struct AutoPitchNearestEnabledNoteTestAccess;
+
     struct UiFrame
     {
         double midi = 0.0;

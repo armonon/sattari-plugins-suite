@@ -182,6 +182,12 @@ if(SATTARI_AUTOPITCH_ENABLE_ARA)
         ../../third_party/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp)
 endif()
 if(BUILD_TESTING)
+    add_executable(AutoPitchExtremeWrapContinuityContract EXCLUDE_FROM_ALL
+        tests/extreme_wrap_continuity_contract.cpp)
+    target_include_directories(AutoPitchExtremeWrapContinuityContract PRIVATE ../../core/include)
+    add_test(NAME AutoPitchExtremeWrapContinuityContract COMMAND AutoPitchExtremeWrapContinuityContract)
+    set_tests_properties(AutoPitchExtremeWrapContinuityContract PROPERTIES
+        TIMEOUT 120 LABELS "contract;auto-pitch;continuity")
     add_executable(AutoPitchLivePitchReacquisitionContract EXCLUDE_FROM_ALL
         tests/live_pitch_reacquisition_contract.cpp)
     target_include_directories(AutoPitchLivePitchReacquisitionContract PRIVATE ../../core/include)
@@ -221,7 +227,7 @@ if(BUILD_TESTING)
     add_test(NAME AutoPitchCallbackSchedule COMMAND AutoPitchCallbackScheduleContract)
     set_tests_properties(AutoPitchCallbackSchedule PROPERTIES
         TIMEOUT 300 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
-    set(recovery_contracts LiveTargetStereo RecoveryState StereoGuidance NeuralConsumption FormantControls TransposeAnalysis StudioReacquisition)
+    set(recovery_contracts LiveTargetStereo RecoveryState StereoGuidance NeuralConsumption FormantControls TransposeAnalysis StudioReacquisition NearestEnabled)
     if(APPLE)
         list(APPEND recovery_contracts PopupControls)
     endif()
@@ -237,6 +243,8 @@ if(BUILD_TESTING)
             set(recovery_source tests/formant_controls_contract.cpp)
         elseif(recovery_contract STREQUAL "PopupControls")
             set(recovery_source tests/popup_controls_contract.cpp)
+        elseif(recovery_contract STREQUAL "NearestEnabled")
+            set(recovery_source tests/nearest_enabled_contract.cpp)
         elseif(recovery_contract STREQUAL "StudioReacquisition")
             set(recovery_source tests/studio_reacquisition_contract.cpp)
         elseif(recovery_contract STREQUAL "TransposeAnalysis")
@@ -304,6 +312,15 @@ if(BUILD_TESTING)
         endif()
     endif()
     if(TARGET sattari_rubberband)
+        add_executable(AutoPitchRationalSearchContract EXCLUDE_FROM_ALL
+            tests/rubberband_rational_search_contract.cpp)
+        target_include_directories(AutoPitchRationalSearchContract PRIVATE
+            ../../third_party/rubberband/src)
+        target_compile_features(AutoPitchRationalSearchContract PRIVATE cxx_std_17)
+        target_link_libraries(AutoPitchRationalSearchContract PRIVATE sattari_rubberband)
+        add_test(NAME AutoPitchRationalSearchContract COMMAND AutoPitchRationalSearchContract)
+        set_tests_properties(AutoPitchRationalSearchContract PROPERTIES
+            TIMEOUT 300 LABELS "contract;auto-pitch;resampler")
         add_executable(AutoPitchClassifierResetContract EXCLUDE_FROM_ALL
             tests/rubberband_classifier_reset_contract.cpp)
         target_include_directories(AutoPitchClassifierResetContract PRIVATE
