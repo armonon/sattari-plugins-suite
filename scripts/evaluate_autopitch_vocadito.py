@@ -128,7 +128,7 @@ def main():
         if record['finite'] != '1': raise ValueError('Nonfinite render in manifest')
         basis = {'causal_as_of': 'end_seconds', 'nominal_window_center': 'nominal_center_seconds'}
         if profile == 'Extreme': basis['nominal_fast_window_center'] = 'nominal_fast_center_seconds'
-        ranges = (70., 950.) if profile == 'Studio' else (128., 1100.) if profile == 'Ultra' else (70., 1100.)
+        ranges = (90., 850.) if profile == 'Studio' else (128., 1100.) if profile == 'Ultra' else (70., 1100.)
         for name, column in basis.items():
             prediction = [(float(row[column]), float(row['frequency_hz']) if row['voiced'] == '1' else 0.) for row in trace]
             if any(not math.isfinite(t) or not math.isfinite(hz) or hz < 0 for t, hz in prediction):
@@ -148,7 +148,7 @@ def main():
         summary.append(dict(profile=profile, time_basis=basis, scope=scope, **aggregate(rows)))
     result = {
         'dataset': 'vocadito v3 DOI10.5281/zenodo.5578807; public annotated regression material, not an unseen or blinded holdout',
-        'detector': 'actual Auto Pitch getDebugFrame() sampled every128source frames; neuralPitch=off; source-rate audio; fixed profile settings',
+        'detector': 'actual Auto Pitch getDebugFrame() sampled every128source frames; neuralPitch=off; source-rate audio; fixed profile settings; Sound Source remains default Alto/Tenor(index4), Studio90..850Hz; Live profile ranges fixed in engine preparation',
         'method': 'score once per F0 annotation timestamp; latest prediction with time<=reference time; no interpolation across unvoiced gaps; no fitted lag; no exclusion of attacks, consonants or silence',
         'timing': 'causal_as_of includes window/acquisition/hysteresis delay. nominal_window_center subtracts predetermined analysiswindowhalf-length and hop clock. Extreme full/fast centre views are sensitivity observations because active tracker/onset-trim selection is not publicly exposed.',
         'metrics': 'RPA20/50 denominator=allreferencevoicedframes, including detector dropouts. RCA50 folds octaves. Gross error>200c reported conditionalonbothvoiced and perreferencevoiced. Voicing false alarm denominator=referenceunvoiced. Macro is unweighted clip average.',
