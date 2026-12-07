@@ -258,41 +258,83 @@ struct SlotState
     }
 };
 
-// Units created up front for every allowed (slot, type) pair, prepared lazily.
-// Unit must provide: void prepareUnit (double, int, int); int unitLatency() const; bool prepared.
+// One unit per (slot, type) pair, installed up front or on first use, prepared lazily.
+// Unit must provide: void prepareUnit (double, int, int); std::atomic<bool> prepared.
+//
+// Threading: install(), prepare() and swapRows() mutate the table and must be serialised
+// by the caller (Vocal Engine holds its unitsLock; Modular installs before playback).
+// get() may run concurrently with them from the audio thread: units are published with
+// release stores and read with acquire loads, and a unit is never destroyed while the
+// table lives, so a pointer read on the audio thread stays valid.
 template <typename Unit, int Slots, int Types>
 class UnitTable
 {
 public:
-    std::array<std::array<std::unique_ptr<Unit>, Types>, Slots> units;
-
     Unit* get (int slot, int type) const noexcept
     {
         if (slot < 0 || slot >= Slots || type < 0 || type >= Types) return nullptr;
-        return units[(size_t) slot][(size_t) type].get();
+        return live[(size_t) slot][(size_t) type].load (std::memory_order_acquire);
+    }
+
+    bool installed (int slot, int type) const noexcept { return get (slot, type) != nullptr; }
+
+    // Takes ownership of a new unit for an empty pair (never replaces one in use).
+    Unit* install (int slot, int type, std::unique_ptr<Unit> unit)
+    {
+        if (slot < 0 || slot >= Slots || type < 0 || type >= Types || unit == nullptr) return nullptr;
+        auto& owner = owners[(size_t) slot][(size_t) type];
+        if (owner == nullptr)
+        {
+            owner = std::move (unit);
+            live[(size_t) slot][(size_t) type].store (owner.get(), std::memory_order_release);
+        }
+        return owner.get();
+    }
+
+    // Exchanges two slots' units (pointer swaps only, no allocation; audio-thread safe).
+    void swapRows (int a, int b) noexcept
+    {
+        std::swap (owners[(size_t) a], owners[(size_t) b]);
+        for (int t = 0; t < Types; ++t)
+        {
+            auto* x = live[(size_t) a][(size_t) t].load (std::memory_order_relaxed);
+            live[(size_t) a][(size_t) t].store (live[(size_t) b][(size_t) t].load (std::memory_order_relaxed), std::memory_order_release);
+            live[(size_t) b][(size_t) t].store (x, std::memory_order_release);
+        }
     }
 
     // Prepares one unit if it is not prepared yet (message thread, or prepareToPlay).
     bool prepare (int slot, int type, double sampleRate, int block, int channels)
     {
         auto* unit = get (slot, type);
-        if (unit == nullptr || unit->prepared) return false;
+        if (unit == nullptr || unit->prepared.load (std::memory_order_acquire)) return false;
         unit->prepareUnit (sampleRate, block, channels);
-        unit->prepared = true;
+        unit->prepared.store (true, std::memory_order_release);
         return true;
     }
 
     void markAllUnprepared() noexcept
     {
-        for (auto& row : units) for (auto& unit : row) if (unit) unit->prepared = false;
+        for (auto& row : owners) for (auto& unit : row) if (unit) unit->prepared.store (false, std::memory_order_release);
     }
 
     int preparedCount() const noexcept
     {
         int count = 0;
-        for (auto& row : units) for (auto& unit : row) if (unit && unit->prepared) ++count;
+        for (auto& row : owners) for (auto& unit : row) if (unit && unit->prepared.load (std::memory_order_acquire)) ++count;
         return count;
     }
+
+    int installedCount() const noexcept
+    {
+        int count = 0;
+        for (auto& row : owners) for (auto& unit : row) if (unit) ++count;
+        return count;
+    }
+
+private:
+    std::array<std::array<std::unique_ptr<Unit>, Types>, Slots> owners;
+    std::array<std::array<std::atomic<Unit*>, Types>, Slots> live {};
 };
 
 // Bounded MIDI admission for one sub-block. Short messages inside [offset, offset+count)

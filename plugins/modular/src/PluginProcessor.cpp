@@ -210,7 +210,7 @@ public:
     std::array<P::ControlInfo, P::allControls> metadata;
     ModularDrumState drums;
     int rhythmDensity = -1, rhythmStyle = -1;
-    bool prepared = false;
+    std::atomic<bool> prepared { false };   // set on the message thread, read by the audio thread
 };
 
 using Delay = sattari::rack::LatencyDelay;
@@ -289,7 +289,7 @@ struct SattariModularProcessor::Impl
             slot.bypass = p.parameters.getRawParameterValue (nodeId (n, "bypass"));
             for (int c = 0; c < allControls; ++c) slot.values[(size_t) c] = p.parameters.getRawParameterValue (controlId (n, c));
             for (int type = 1; type < typeCount; ++type)
-                if (allowedType (n, type) && ! isHosted (type)) units.units[(size_t) n][(size_t) type] = std::make_unique<Unit> (type);
+                if (allowedType (n, type) && ! isHosted (type)) units.install (n, type, std::make_unique<Unit> (type));
         }
         for (int m = 0; m < macros; ++m)
         {
@@ -334,7 +334,7 @@ struct SattariModularProcessor::Impl
         for (int l = 0; ! curve && l < sourceSlots; ++l)
             if (l != layer && sources[(size_t) l] == sourceData) curve = onsets[(size_t) l];
         sources[(size_t) layer] = sourceData;
-        auto& unit = units.units[(size_t) (effectSlots + layer)][granulator];
+        auto* unit = units.get (effectSlots + layer, granulator);
         static_cast<sattari::dsp::GranulatorModule*> (unit->module.get())->setSource (
             sattari::dsp::GranulatorModule::Layer::A, sourceData);
         if (! curve)
@@ -375,7 +375,7 @@ struct SattariModularProcessor::Impl
         for (const auto& bounds : table.boundaries (chopped->audio.getNumSamples()))
             if (bounds.second > bounds.first && chopped->slices.size() < 92) chopped->slices.push_back (bounds);
         if (chopped->slices.empty()) chopped->slices.push_back ({ 0, chopped->audio.getNumSamples() });
-        static_cast<sattari::dsp::ChopModule*> (units.units[(size_t) (effectSlots + layer)][chop]->module.get())->setSource (chopped);
+        static_cast<sattari::dsp::ChopModule*> (units.get (effectSlots + layer, chop)->module.get())->setSource (chopped);
         chopSensitivity[(size_t) layer].store (sensitivity);
     }
 
@@ -384,7 +384,7 @@ struct SattariModularProcessor::Impl
         units.prepare (node, type, sampleRate, capacity, channels);
     }
 
-    Unit& drumUnit (int layer) { return *units.units[(size_t) (effectSlots + layer)][rhythm]; }
+    Unit& drumUnit (int layer) { return *units.get (effectSlots + layer, rhythm); }
     void copySource (int from, int to)
     {
         auto& target = drumUnit (to); target.drums.load (drumUnit (from).drums.save(), static_cast<ModularDrumState::Engine&> (*target.module));

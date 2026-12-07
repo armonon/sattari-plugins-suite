@@ -107,7 +107,7 @@ public:
     virtual void process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, const sattari::host::TransportSnapshot&) = 0;
     virtual const ControlInfo& info (int control) const;
     virtual const LockStage* pitchSource() const { return nullptr; }
-    bool prepared = false;
+    std::atomic<bool> prepared { false };   // set on the message thread, read by the audio thread
 };
 
 std::unique_ptr<Unit> makeUnit (int type, const StageContext& context);

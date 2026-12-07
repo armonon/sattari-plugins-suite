@@ -9,7 +9,7 @@
 //   --snapshot <png> [scale]  render the editor (scale 1 or 2) and exit
 //   --dump <dir>              write reference renders (raw float32) and exit
 //   --null <dir>              compare against reference renders written by another build
-//   --bench                   per-callback CPU (p50/p99/max) and memory, then exit
+//   --bench [n]               per-callback CPU (p50/p99/max) and memory (configuration n only), then exit
 
 #include "../src/PluginProcessor.h"
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -407,14 +407,19 @@ int main (int argc, char** argv)
     std::printf ("usage: --dump <dir>\n");
     return 2;
 #else
-    if (argc == 2 && juce::String (argv[1]) == "--bench")
+    if (argc >= 2 && juce::String (argv[1]) == "--bench")
     {
-        const auto vocal = phrasesAt (20.0, 48000.0);
-        for (auto [rate, block, instances] : { std::tuple<double, int, int> { 48000.0, 64, 1 }, { 96000.0, 64, 1 }, { 48000.0, 64, 8 }, { 96000.0, 64, 8 } })
+        // `--bench <n>` runs only configuration n, so its memory reading starts from a fresh process.
+        const std::tuple<double, int, int> configs[] { { 48000.0, 64, 1 }, { 96000.0, 64, 1 }, { 48000.0, 64, 8 }, { 96000.0, 64, 8 } };
+        for (int c = 0; c < 4; ++c)
         {
+            if (argc == 3 && juce::String (argv[2]).getIntValue() != c) continue;
+            const auto [rate, block, instances] = configs[c];
             const auto before = footprintBytes();
             std::vector<std::unique_ptr<VocalEngineProcessor>> procs;
-            for (int i = 0; i < instances; ++i) { procs.push_back (std::make_unique<VocalEngineProcessor>()); procs.back()->loadPreset (1); procs.back()->prepareToPlay (rate, block); }
+            for (int i = 0; i < instances; ++i) { procs.push_back (std::make_unique<VocalEngineProcessor>()); procs.back()->loadPreset (0); }
+            const auto constructed = footprintBytes();
+            for (auto& proc : procs) proc->prepareToPlay (rate, block);
             const auto after = footprintBytes();
             const auto input = phrasesAt (20.0, rate);
             juce::AudioBuffer<float> buffer (2, block);
@@ -431,9 +436,10 @@ int main (int argc, char** argv)
                 }
                 meter.record (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0) / ((double) block / rate));
             }
-            std::printf ("BENCH %d instance(s) %d Hz / %d: callback CPU p50 %.2f%% p99 %.2f%% max %.2f%% (%llu callbacks); memory +%.1f MB, prepared units %d per instance\n",
+            std::printf ("BENCH %d instance(s) %d Hz / %d: callback CPU p50 %.2f%% p99 %.2f%% max %.2f%% (%llu callbacks); memory +%.1f MB (constructed %.1f + prepared %.1f), prepared units %d, installed %d per instance\n",
                          instances, (int) rate, block, 100.0 * meter.percentile (0.5), 100.0 * meter.percentile (0.99), 100.0 * meter.max(),
-                         (unsigned long long) meter.callbacks(), (double) (after - before) / (1024.0 * 1024.0), procs.front()->preparedUnitCount());
+                         (unsigned long long) meter.callbacks(), (double) (after - before) / (1024.0 * 1024.0), (double) (constructed - before) / (1024.0 * 1024.0),
+                         (double) (after - constructed) / (1024.0 * 1024.0), procs.front()->preparedUnitCount(), procs.front()->installedUnitCount());
         }
         return 0;
     }

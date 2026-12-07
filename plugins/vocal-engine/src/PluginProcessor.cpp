@@ -52,8 +52,7 @@ VocalEngineProcessor::VocalEngineProcessor()
         sp.type = apvts.getRawParameterValue (vr::slotId (s, "type"));
         sp.bypass = apvts.getRawParameterValue (vr::slotId (s, "bypass"));
         for (int c = 0; c < vr::controls; ++c) sp.values[(size_t) c] = apvts.getRawParameterValue (vr::controlId (s, c));
-        // Units for every (slot, type) pair exist from the start; only the ones in use get prepared.
-        for (int t = 1; t < vr::typeCount; ++t) units.units[(size_t) s][(size_t) t] = vr::makeUnit (t, context);
+        // Units are created and prepared for a (slot, type) pair when it is first needed.
         slotStates[(size_t) s].snapWetOnStart = true;
         slotStates[(size_t) s].exactWhenSettled = true;
     }
@@ -174,7 +173,16 @@ bool VocalEngineProcessor::isBusesLayoutSupported (const BusesLayout& layouts) c
 
 void VocalEngineProcessor::prepareUnit (int slot, int type)
 {
+    if (! juce::isPositiveAndBelow (slot, vr::slots) || type <= vr::empty || type >= vr::typeCount) return;
+    // Built outside the lock (it allocates), installed under it: rows can be swapped by a move.
+    std::unique_ptr<vr::Unit> fresh;
+    {
+        const juce::SpinLock::ScopedLockType lock (unitsLock);
+        if (units.installed (slot, type) && units.get (slot, type)->prepared) return;
+    }
+    fresh = vr::makeUnit (type, context);
     const juce::SpinLock::ScopedLockType lock (unitsLock);
+    if (! units.installed (slot, type)) units.install (slot, type, std::move (fresh));
     units.prepare (slot, type, sr, unitBlock, 2);
 }
 
@@ -193,7 +201,7 @@ bool VocalEngineProcessor::applyMoves (unsigned revision, bool force)
     {
         const auto& move = moveQueue[(size_t) (i < size1 ? start1 + i : start2 + i - size1)];
         if (! force && (int) (revision - move.tag) <= 0) break;
-        std::swap (units.units[(size_t) move.a], units.units[(size_t) move.b]);
+        units.swapRows (move.a, move.b);
         slotStates[(size_t) move.a].swapWith (slotStates[(size_t) move.b]);
         ++consumed;
     }
@@ -509,7 +517,7 @@ void VocalEngineProcessor::processRun (const float* inL, const float* inR, float
         if (layersHere)
             for (int i = 0; i < n; ++i) context.preLayersMid[(size_t) i] = 0.5f * (bus.getSample (0, i) + bus.getSample (1, i));
         auto* unit = units.get (s, type);
-        if (unit != nullptr && ! unit->prepared) { triggerAsyncUpdate(); unit = nullptr; }
+        if (type != vr::empty && (unit == nullptr || ! unit->prepared)) { triggerAsyncUpdate(); unit = nullptr; }
         auto& slot = slotStates[(size_t) s];
         slot.process (type, frame.bypass[(size_t) s], frame.values[(size_t) s], bus, dryScratch, false,
             [&] (int previousType, int)
@@ -597,11 +605,11 @@ bool VocalEngineProcessor::slotBypassed (int slot) const
 const vr::ControlInfo& VocalEngineProcessor::controlInfo (int type, int control) const
 {
     static const vr::ControlInfo none;
-    const vr::Unit* unit = nullptr;
-    {
-        const juce::SpinLock::ScopedLockType lock (unitsLock);   // rows can be swapped by a move
-        unit = units.get (0, type);
-    }
+    if (type <= vr::empty || type >= vr::typeCount) return none;
+    // Control metadata comes from one unprepared unit per type, created on first use.
+    const juce::ScopedLock lock (infoLock);
+    auto& unit = infoUnits[(size_t) type];
+    if (unit == nullptr) unit = vr::makeUnit (type, context);
     return unit != nullptr ? unit->info (control) : none;
 }
 

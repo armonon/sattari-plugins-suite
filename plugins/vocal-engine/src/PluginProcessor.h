@@ -82,6 +82,7 @@ public:
     int getLatencyForQuality (int quality) const;
     int rackLatency() const { return currentRackLatency.load(); }
     int preparedUnitCount() const { return units.preparedCount(); }
+    int installedUnitCount() const { return units.installedCount(); }
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -175,6 +176,8 @@ private:
     juce::AbstractFifo moveFifo { moveQueueSize };
     std::array<PendingMove, moveQueueSize> moveQueue {};
     mutable juce::SpinLock unitsLock;     // message-thread unit lookups vs. the audio thread's row swaps
+    mutable juce::CriticalSection infoLock;
+    mutable std::array<std::unique_ptr<ve::rack::Unit>, ve::rack::typeCount> infoUnits;   // control metadata only, never prepared
     bool applyMoves (unsigned revision, bool force);
     bool movesDue (unsigned revision);
     std::atomic<int> currentRackLatency { 0 };
