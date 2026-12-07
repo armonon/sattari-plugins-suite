@@ -514,6 +514,11 @@ int main (int argc, char** argv)
         auto* midiTarget = findParam (*ref, { "miditarget", "midi target", "midi" });
         if (midiTarget != nullptr)
         {
+            // Mono MIDI targeting is documented as inactive while the polyphonic
+            // renderer runs (POLY's default); test it in the mono mode it applies to.
+            auto* polyMode = findParam (*ref, { "polyphonic" });
+            const bool polyWasOn = polyMode != nullptr && polyMode->getValue() > 0.5f;
+            if (polyWasOn) polyMode->setValueNotifyingHost (0.0f);
             midiTarget->setValueNotifyingHost (1.0f);
             Buffer tone (2, (int) (sr * 3.0));
             for (int i = 0; i < tone.getNumSamples(); ++i)
@@ -528,7 +533,8 @@ int main (int argc, char** argv)
             const double hzOut = medianPitch (out, sr, (int) sr, out.getNumSamples());
             const double target = 261.6256;
             const bool moved = hzOut > 0 && std::abs (std::log2 (hzOut / target)) < std::abs (std::log2 (hzIn / target)) * 0.5;
-            record ("midi target", moved, "param '" + midiTarget->getName (64) + "' on, held C4: input " + f (hzIn, 1) + " Hz -> output " + f (hzOut, 1) + " Hz");
+            record ("midi target", moved, "param '" + midiTarget->getName (64) + "' on" + (polyWasOn ? " (Polyphonic off: mono targeting)" : "")
+                                          + ", held C4: input " + f (hzIn, 1) + " Hz -> output " + f (hzOut, 1) + " Hz");
             midiTarget->setValueNotifyingHost (midiTarget->getDefaultValue());
         }
         else record ("midi target", true, "accepts MIDI; no MIDI-target parameter exposed (not applicable)");
