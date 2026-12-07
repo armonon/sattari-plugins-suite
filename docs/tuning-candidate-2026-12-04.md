@@ -166,6 +166,25 @@ The audio worker never waits for a queue. A separate metadata publication keeps
 collector reads race-free after the audio handoff. Preserve the original failed
 host, trace and source provenance alongside this corrected measurement host.
 
+Measurement-host revision 2 (2026-12-06) addresses the stalled longer vocal run.
+That run's single ordinary thread both generated input and drained output; one
+~59 ms stall starved a 64-slot input queue (42.7 ms at 96 kHz/64) while the output
+queue was full, on a host with most of its swap in use. Revision 2 changes only
+the ordinary side: 512-slot rings (341 ms at 96 kHz/64) inside a 1,536 KiB
+pre-touched, locked arena; separate user-interactive producer and collector
+threads, each still the sole owner of its queue endpoint; and capture storage
+(output PCM and per-callback measurements) pre-sized, pre-touched and locked
+before rendering, failing closed if locking fails. The render-worker code
+(pacing, half-period Mach policy, AudioWorkInterval, timing brackets, queue
+handling and failure paths), fixture generation, input digests and every
+CPU, deadline, starvation, overflow, sequence, drain, exact-audio and latency
+gate are unchanged; a source transformation refuses to apply if the render
+worker differs. The gate checks the new ring size exactly and also requires the
+capture lock to succeed. The first host, its failed run and its tests stay
+under `streaming-host-revision`; revision 2, its transformation and diffs are
+under `streaming-host-revision2`. Deeper queues tolerate ordinary-thread
+stalls. They do not hide plugin cost: any starvation still fails the run.
+
 Acceptance retains AU CPU p99 at or below 75% of the callback period and maximum
 CPU at or below 100%, including startup. It additionally requires whole-worker
 CPU maximum at or below 100% and **zero whole-worker completion deadline misses**.
