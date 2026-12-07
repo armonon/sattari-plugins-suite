@@ -119,6 +119,8 @@ public:
     juce::AudioProcessorValueTreeState parameters;
     std::array<std::atomic<float>, 2> rms { 0.0f, 0.0f }, peak { 0.0f, 0.0f };
     std::atomic<float> cpu { 0.0f };
+    sattari::rack::CallbackCpuMeter cpuMeter;   // real-time fraction per callback (p50/p99/max)
+    int preparedUnitCount() const;
     std::atomic<bool> clipped { false };
     std::atomic<unsigned> uiRevision { 0 };
 
@@ -139,8 +141,9 @@ private:
     void restoreHistory (const History&);
     juce::Result restoreState (const void*, int);
     void restore (const juce::ValueTree&);
+    void prepareTypesIn (const juce::ValueTree& values);
     void selectModuleInternal (int, int);
-    void resetEngine();
+    void resetEngine (bool editRecall = false);
     void resetLayerRouting();
     void handleAsyncUpdate() override;
     void process (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool);

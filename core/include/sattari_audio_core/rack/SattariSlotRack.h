@@ -77,10 +77,20 @@ public:
     template <typename Copy>
     bool read (Copy&& copy) const
     {
+        unsigned ignored = 0;
+        return read (std::forward<Copy> (copy), ignored);
+    }
+    // As above, and on success reports the (even) revision the snapshot belongs to: every
+    // edit whose begin() returned a smaller revision is included in it.
+    template <typename Copy>
+    bool read (Copy&& copy, unsigned& revisionRead) const
+    {
         const unsigned before = load();
         if ((before & 1u) != 0) return false;
         copy();
-        return load() == before;
+        if (load() != before) return false;
+        revisionRead = before;
+        return true;
     }
 
     // Scoped writer for the common case.
@@ -119,10 +129,17 @@ struct SlotState
     juce::SmoothedValue<float> wet;
     int lastType = -1;
     int budget = 0;
+    bool swapping = false;
+    int warmup = 0;             // samples the slot stays dry while a new module's output fills in
     LatencyDelay dryDelay, wetDelay;
     // When true, the first block after a reset starts at the slot's wet level instead of
     // fading in from dry over 10 ms (Modular keeps its fade-in; Vocal Engine starts wet).
     bool snapWetOnStart = false;
+    // When true, a slot that is fully wet (or fully dry) passes the module output (or the
+    // aligned dry signal) through untouched instead of computing dry + 1 * (wet - dry),
+    // which rounds. Vocal Engine needs this to stay bit-exact with its fixed v0.1 chain;
+    // Modular keeps its original arithmetic.
+    bool exactWhenSettled = false;
 
     void prepare (double sampleRate, int channels, int maximumLatency)
     {
@@ -134,7 +151,37 @@ struct SlotState
 
     void reset()
     {
-        lastType = -1; dryDelay.reset(); wetDelay.reset(); wet.setCurrentAndTargetValue (0.0f);
+        lastType = -1; swapping = false; warmup = 0;
+        dryDelay.reset(); wetDelay.reset(); wet.setCurrentAndTargetValue (0.0f);
+    }
+    // Exchanges everything about two slots (smoothers, crossfade, budget, delay history) so
+    // a module moved to another slot carries its running state with it. No allocation.
+    void swapWith (SlotState& other) noexcept
+    {
+        for (int c = 0; c < Controls; ++c)
+        {
+            const float a = effective[(size_t) c].load (std::memory_order_relaxed);
+            effective[(size_t) c].store (other.effective[(size_t) c].load (std::memory_order_relaxed), std::memory_order_relaxed);
+            other.effective[(size_t) c].store (a, std::memory_order_relaxed);
+        }
+        std::swap (smooth, other.smooth);
+        std::swap (wet, other.wet);
+        std::swap (lastType, other.lastType);
+        std::swap (budget, other.budget);
+        std::swap (swapping, other.swapping);
+        std::swap (warmup, other.warmup);
+        std::swap (snapWetOnStart, other.snapWetOnStart);
+        std::swap (exactWhenSettled, other.exactWhenSettled);
+        std::swap (dryDelay.ring, other.dryDelay.ring); std::swap (dryDelay.position, other.dryDelay.position);
+        std::swap (wetDelay.ring, other.wetDelay.ring); std::swap (wetDelay.position, other.wetDelay.position);
+    }
+    // True while a replaced module is fading out before the new one takes over.
+    bool swapPending() const noexcept { return swapping; }
+    // The module the next process() call will run when `type` is selected: the replaced
+    // module while it is still fading out, otherwise `type`.
+    int runningType (int type) const noexcept
+    {
+        return lastType > 0 && lastType != type && wet.getCurrentValue() > 0.0f ? lastType : type;
     }
 
     // A budget change realigns the slot, so its delay lines start clean.
@@ -147,7 +194,12 @@ struct SlotState
     // One slot, one block. `dryScratch` must hold at least buffer's channels and samples.
     //   onTypeChange (previousType, newType): reset whatever ran before and what runs now.
     //   stepped (control): true for toggles and choices, which must jump rather than glide.
-    //   run (effective): process `buffer` in place and say what happened.
+    //   run (runType, effective): process `buffer` in place with module `runType` and say
+    //   what happened.
+    // A module that is replaced while it is audible is not cut off: it keeps running with
+    // its last settings while the slot fades to dry over the 10 ms wet ramp, and the new
+    // module starts (reset) only once the slot is fully dry, then fades in. Dry and wet are
+    // latency-aligned, so the swap passes through the dry signal without a step.
     // `silentDry` makes the dry path silence (instrument layers have no input to pass on).
     template <typename TypeChange, typename Stepped, typename Run>
     void process (int type, bool bypassed, const Values& target, juce::AudioBuffer<float>& buffer,
@@ -155,19 +207,29 @@ struct SlotState
                   TypeChange&& onTypeChange, Stepped&& stepped, Run&& run)
     {
         const bool first = lastType == -1;
-        if (lastType != type)
+        swapping = ! first && lastType > 0 && lastType != type && wet.getCurrentValue() > 0.0f;
+        // A module swapped in mid-stream outputs silence for its latency and the wet delay
+        // still holds the old tail, so the slot stays dry for one latency budget before
+        // fading in. Starts after prepare or a reset do not wait.
+        bool startedMidStream = false;
+        if (lastType != type && ! swapping)
         {
+            startedMidStream = ! first;
             onTypeChange (lastType, type);
             lastType = type;
             for (int c = 0; c < Controls; ++c) smooth[(size_t) c].setCurrentAndTargetValue (target[(size_t) c]);
         }
+        const int runType = lastType;
         Values values;
         for (int c = 0; c < Controls; ++c)
         {
             auto& smoother = smooth[(size_t) c];
-            const float goal = target[(size_t) c];
-            if (stepped (c)) smoother.setCurrentAndTargetValue (goal);
-            else smoother.setTargetValue (goal);
+            if (! swapping)
+            {
+                const float goal = target[(size_t) c];
+                if (stepped (c)) smoother.setCurrentAndTargetValue (goal);
+                else smoother.setTargetValue (goal);
+            }
             values[(size_t) c] = smoother.skip (buffer.getNumSamples());
             effective[(size_t) c].store (values[(size_t) c], std::memory_order_relaxed);
         }
@@ -175,10 +237,18 @@ struct SlotState
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch) dryView.copyFrom (ch, 0, buffer, ch, 0, buffer.getNumSamples());
         if (silentDry) dryView.clear();
         dryDelay.process (dryView, budget);
-        const SlotRun result = run (static_cast<const Values&> (values));
+        const SlotRun result = run (runType, static_cast<const Values&> (values));
         wetDelay.process (buffer, budget - result.latency);
-        wet.setTargetValue (type != 0 && ! bypassed && result.active ? 1.0f : 0.0f);
+        if (startedMidStream) warmup = budget;
+        wet.setTargetValue (! swapping && warmup <= 0 && type != 0 && ! bypassed && result.active ? 1.0f : 0.0f);
+        warmup = juce::jmax (0, warmup - buffer.getNumSamples());
         if (first && snapWetOnStart) wet.setCurrentAndTargetValue (wet.getTargetValue());
+        if (exactWhenSettled && ! wet.isSmoothing())
+        {
+            if (wet.getTargetValue() <= 0.0f)
+                for (int ch = 0; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom (ch, 0, dryView, ch, 0, buffer.getNumSamples());
+            if (wet.getTargetValue() <= 0.0f || wet.getTargetValue() >= 1.0f) return;
+        }
         for (int s = 0; s < buffer.getNumSamples(); ++s)
         {
             const float mix = wet.getNextValue();
@@ -262,21 +332,36 @@ public:
     void prepare (double sampleRate, int channels)
     {
         fadeSamples = juce::jmax (1, (int) std::lround (sampleRate * 0.004));
+        // The held signal continues the last slope and settles within ~0.5 ms, so the
+        // waveform does not kink where the hold starts.
+        settle = std::exp (-1.0f / juce::jmax (1.0f, (float) (sampleRate * 0.0005)));
         last.assign ((size_t) juce::jmax (1, channels), 0.0f);
-        from = last;
+        slope = from = fromSlope = last;
         reset();
     }
     void reset() noexcept
     {
         std::fill (last.begin(), last.end(), 0.0f);
+        std::fill (slope.begin(), slope.end(), 0.0f);
         level = 1.0f; faded = false; hasOutput = false; blend = 1.0f;
+        duckGain = duckTarget = 1.0f;
     }
-    bool recovering() const noexcept { return faded || blend < 1.0f; }
+    bool recovering() const noexcept { return faded || blend < 1.0f || duckGain < 1.0f; }
+    bool producing() const noexcept { return hasOutput; }
+
+    // Duck: fade the output to silence over ~4 ms and hold it there until unduck(), then
+    // fade back in. For changes that move the signal in time (a slot's latency budget
+    // changing): the caller ducks, waits for ducked(), makes the change, waits for the
+    // delay lines to refill, and unducks.
+    void duck() noexcept   { duckTarget = 0.0f; }
+    void unduck() noexcept { duckTarget = 1.0f; }
+    bool ducked() const noexcept { return duckTarget == 0.0f && duckGain <= 0.0f; }
 
     void beginTransition() noexcept
     {
         if (! hasOutput || faded) return;
         std::copy (last.begin(), last.end(), from.begin());
+        std::copy (slope.begin(), slope.end(), fromSlope.begin());
         blend = 0.0f;
     }
 
@@ -286,16 +371,19 @@ public:
         const float step = 1.0f / (float) fadeSamples;
         for (int ch = 0; ch < b.getNumChannels(); ++ch)
         {
-            const float start = ch < (int) last.size() ? last[(size_t) ch] : 0.0f;
+            float held = ch < (int) last.size() ? last[(size_t) ch] : 0.0f;
+            float velocity = ch < (int) slope.size() ? slope[(size_t) ch] : 0.0f;
             float g = faded ? 0.0f : level;
             for (int s = 0; s < n; ++s)
             {
+                velocity *= settle; held += velocity;
                 g = juce::jmax (0.0f, g - step);
-                b.setSample (ch, s, start * g);
+                b.setSample (ch, s, held * g);
             }
         }
         level = 0.0f; faded = true; blend = 1.0f;
         std::fill (last.begin(), last.end(), 0.0f);
+        std::fill (slope.begin(), slope.end(), 0.0f);
     }
 
     void output (juce::AudioBuffer<float>& b) noexcept
@@ -319,24 +407,44 @@ public:
             for (int s = 0; s < n; ++s)
             {
                 g = juce::jmin (1.0f, g + step);
-                for (int ch = 0; ch < b.getNumChannels(); ++ch)
+                for (int ch = 0; ch < b.getNumChannels() && ch < (int) from.size(); ++ch)
                 {
-                    const float held = ch < (int) from.size() ? from[(size_t) ch] : 0.0f;
+                    fromSlope[(size_t) ch] *= settle; from[(size_t) ch] += fromSlope[(size_t) ch];
+                    const float held = from[(size_t) ch];
                     b.setSample (ch, s, held + g * (b.getSample (ch, s) - held));
                 }
             }
             blend = g;
         }
+        if (duckGain != duckTarget)
+        {
+            float g = duckGain;
+            for (int s = 0; s < n; ++s)
+            {
+                g = duckTarget > g ? juce::jmin (duckTarget, g + step) : juce::jmax (duckTarget, g - step);
+                for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, s, b.getSample (ch, s) * g);
+            }
+            duckGain = g;
+        }
+        else if (duckGain <= 0.0f)
+            b.clear();
         if (n > 0)
         {
-            for (int ch = 0; ch < b.getNumChannels() && ch < (int) last.size(); ++ch) last[(size_t) ch] = b.getSample (ch, n - 1);
+            for (int ch = 0; ch < b.getNumChannels() && ch < (int) last.size(); ++ch)
+            {
+                const float previous = n > 1 ? b.getSample (ch, n - 2) : last[(size_t) ch];
+                last[(size_t) ch] = b.getSample (ch, n - 1);
+                slope[(size_t) ch] = last[(size_t) ch] - previous;
+            }
             hasOutput = true;
         }
     }
 
 private:
-    std::vector<float> last, from;
+    std::vector<float> last, slope, from, fromSlope;
     int fadeSamples = 192;
+    float settle = 0.96f;
+    float duckGain = 1.0f, duckTarget = 1.0f;
     float level = 1.0f, blend = 1.0f;
     bool faded = false, hasOutput = false;
 };

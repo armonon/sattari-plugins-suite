@@ -41,6 +41,7 @@ using P = SattariModularProcessor;
 using Module = sattari::dsp::SattariModule;
 constexpr int maxSampleFrames = 1440000;
 constexpr int maxMidiEvents = 4096;
+constexpr int maxMidiReleases = 512;
 using Values = std::array<float, P::allControls>;
 
 using BinaryParameter = sattari::parameters::Bool;
@@ -261,6 +262,14 @@ struct SattariModularProcessor::Impl
     juce::AbstractFifo noteQueue { 128 };
     std::atomic<bool> panic { false };
     std::atomic<bool> resetRequested { false };
+    sattari::rack::OutputGuard outputGuard;
+    // A recall (preset, scene, A/B, undo) restarts every module. Mid-stream it is done under
+    // a duck: the old rack keeps playing while the output fades out, the engine resets while
+    // silent, and the output fades back in once the rack's latency has refilled.
+    enum class Recall { idle, ducking, refilling };
+    Recall recall = Recall::idle;
+    int recallHold = 0;
+    int droppedMidi = 0;
     std::array<Note, 128> notes;
     std::array<juce::ValueTree, sourceSlots> sampleStates;
     std::array<std::shared_ptr<const sattari::dsp::SourceSample>, sourceSlots> sources;
@@ -469,8 +478,21 @@ struct SattariModularProcessor::Impl
                 else if (isHosted (type)) hosted.reset (n);
             },
             [&] (int c) { return unit != nullptr && unit->stepped (c); },
-            [&] (const Values& effective) -> sattari::rack::SlotRun
+            [&] (int runType, const Values& effective) -> sattari::rack::SlotRun
             {
+                if (runType != type)
+                {
+                    // The replaced module fades out with its last settings before the swap.
+                    if (auto* previous = units.get (n, runType); previous != nullptr && previous->prepared)
+                    {
+                        previous->module->setTransport (transport); previous->module->setSidechain (nullptr);
+                        previous->module->process (buffer, midi);
+                        return { previous->unitLatency(), true };
+                    }
+                    if (isHosted (runType)) { hosted.process (n, buffer, midi); return { hosted.latency (n), hosted.ready (n) }; }
+                    if (n >= effectSlots) buffer.clear();
+                    return { 0, false };
+                }
                 if (unit != nullptr)
                 {
                     unit->apply (effective); unit->module->setTransport (transport); unit->module->setSidechain (nullptr);
@@ -606,21 +628,27 @@ bool SattariModularProcessor::isBusesLayoutSupported (const BusesLayout& b) cons
 void SattariModularProcessor::prepareToPlay (double sr, int block)
 {
     auto& e = *impl; e.prepared = false;
+    const juce::ScopedLock storage (storageLock);
     const juce::ScopedLock hostingLock (e.hosted.mutex);
     e.sampleRate = sr > 0 ? sr : 48000.0; e.capacity = juce::jmax (1, block); e.channels = getTotalNumOutputChannels(); e.budget = 0;
-    for (int n = 0; n < nodes; ++n)
-        for (int t = 1; t < typeCount; ++t)
-        {
-            auto* unit = e.units.get (n, t);
-            if (unit)
-            {
-                unit->prepared = false;
-                if (t == glassChoir) continue;
-                e.units.prepare (n, t, e.sampleRate, e.capacity, e.channels);
-                if (n < effectSlots && t <= bass808) e.budget = juce::jmax (e.budget, unit->unitLatency());
-            }
-        }
+    // Only the modules the rack can reach without an edit are prepared here: the types in
+    // the slots now and in the stored scenes and A/B sides. Any other type is prepared on
+    // the message thread when it is selected (selectModule, restore, or the async update
+    // that follows a host automation of a slot type). Preparing all ~300 slot/type pairs
+    // used to cost ~60 MB per instance.
+    e.units.markAllUnprepared();
+    // The uniform effect budget is the largest latency among the standard effect types. It
+    // depends only on the prepare arguments, so one temporary probe per type measures it.
+    for (int t = 1; t <= bass808; ++t)
+    {
+        if (t == glassChoir || isHosted (t) || ! allowedType (0, t)) continue;
+        Unit probe (t);
+        probe.prepareUnit (e.sampleRate, e.capacity, e.channels);
+        e.budget = juce::jmax (e.budget, probe.unitLatency());
+    }
     for (int n = 0; n < nodes; ++n) e.prepareUnit (n, nodeType (n));
+    for (const auto* bank : { &scenes.slots[0], &scenes.slots[1], &scenes.slots[2], &comparisons.slots[0], &comparisons.slots[1] })
+        if (bank->isValid()) prepareTypesIn (bank->getChildWithName (parameters.state.getType()));
     for (auto* b : { &e.raw, &e.branch, &e.dry, &e.source }) b->setSize (e.channels, e.capacity);
     for (auto& slot : e.slots) slot.prepare (e.sampleRate, e.channels, juce::jmax (e.budget, sattari::modular::HostedPlugins::maximumLatency));
     const int maximumNodeLatency = juce::jmax (e.budget, sattari::modular::HostedPlugins::maximumLatency);
@@ -640,6 +668,7 @@ void SattariModularProcessor::prepareToPlay (double sr, int block)
             gain.reset (e.sampleRate, .02); gain.setCurrentAndTargetValue (.7f * juce::Decibels::decibelsToGain (route[0]) * balance);
         }
     e.updateLatency (*this);
+    e.outputGuard.prepare (e.sampleRate, e.channels);
     reset(); e.resetRequested.store (false); e.prepared = true;
 }
 void SattariModularProcessor::releaseResources() { impl->prepared = false; impl->hosted.release(); }
@@ -650,8 +679,9 @@ void SattariModularProcessor::reset()
     auto& e = *impl;
     int a, as, c, cs; e.noteQueue.prepareToRead (e.noteQueue.getNumReady(), a, as, c, cs);
     e.noteQueue.finishedRead (as + cs); e.panic.store (false);
+    e.outputGuard.reset(); e.recall = Impl::Recall::idle; e.recallHold = 0;
 }
-void SattariModularProcessor::resetEngine()
+void SattariModularProcessor::resetEngine (bool editRecall)
 {
     auto& e = *impl;
     for (int n = 0; n < nodes; ++n)
@@ -664,7 +694,9 @@ void SattariModularProcessor::resetEngine()
         }
         slot.reset();
     }
-    e.branchDry.reset(); e.bypassDelay.reset(); e.freePpq = 0;
+    // An edit recall (done while the output is ducked) keeps the free-running transport.
+    e.branchDry.reset(); e.bypassDelay.reset();
+    if (! editRecall) e.freePpq = 0;
     clipped.store (false); cpu.store (0);
     for (auto& v : rms) v.store (0); for (auto& v : peak) v.store (0);
 }
@@ -675,14 +707,31 @@ void SattariModularProcessor::process (juce::AudioBuffer<float>& b, juce::MidiBu
     juce::ScopedNoDenormals noDenormals;
     auto& e = *impl;
     const juce::ScopedTryLock hostingLock (e.hosted.mutex);
-    if (! hostingLock.isLocked()) { b.clear(); midi.clear(); return; }
+    // An edit holds the engine (a module is being prepared): fade the last output out over
+    // a few milliseconds instead of cutting to silence. The next block fades back in.
+    if (! hostingLock.isLocked()) { if (e.prepared && b.getNumChannels() == e.channels) e.outputGuard.dropout (b); else b.clear(); midi.clear(); return; }
     const auto startTicks = juce::Time::getHighResolutionTicks();
     if (! e.prepared || b.getNumChannels() != e.channels) { b.clear(); midi.clear(); return; }
     e.hosted.setNonRealtime (isNonRealtime());
-    if (! e.readFrame (*this)) { b.clear(); midi.clear(); return; }
-    if (e.resetRequested.exchange (false)) resetEngine();
+    // A frame read during an edit keeps the previous frame: the rack carries on with the
+    // settings it had until the edit completes.
+    const auto previousFrame = e.current;
+    e.readFrame (*this);
+    if (e.resetRequested.load())
+    {
+        if (e.recall == Impl::Recall::idle && e.outputGuard.producing()) { e.outputGuard.duck(); e.recall = Impl::Recall::ducking; }
+        if (e.recall == Impl::Recall::ducking && ! e.outputGuard.ducked())
+            e.current = previousFrame;   // the old rack plays on while the output fades out
+        else
+        {
+            e.resetRequested.store (false);
+            resetEngine (true);
+            if (e.recall != Impl::Recall::idle) { e.recall = Impl::Recall::refilling; e.recallHold = -1; }
+        }
+    }
     e.updateLatency (*this);
     const int total = b.getNumSamples();
+    if (e.recall == Impl::Recall::refilling && e.recallHold < 0) e.recallHold = getLatencySamples() + e.capacity;
     auto transport = sattari::host::read (*this);
     if (! std::isfinite (transport.bpm)) { transport.bpm = 120; transport.hasHostBpm = false; }
     if (! std::isfinite (transport.ppqPosition)) transport.hasPpq = false;
@@ -706,13 +755,10 @@ void SattariModularProcessor::process (juce::AudioBuffer<float>& b, juce::MidiBu
             dryInput.copyFrom (ch, 0, main, ch, 0, count);
         }
         e.bypassDelay.process (dryInput, getLatencySamples());
-        e.events.clear(); int admitted = 0; bool midiOverflow = false;
-        for (const auto meta : midi)
-            if (meta.samplePosition >= offset && meta.samplePosition < offset + count && meta.numBytes <= 3)
-            {
-                if (admitted++ < maxMidiEvents) e.events.addEvent (meta.data, meta.numBytes, meta.samplePosition - offset);
-                else midiOverflow = true;
-            }
+        // Bounded admission: past the limit only note-offs get through (up to a reserve), so
+        // an overflow drops events instead of stranding voices or silencing all 16 channels.
+        e.events.clear();
+        e.droppedMidi += sattari::rack::admitMidi (midi, e.events, offset, count, maxMidiEvents, maxMidiReleases);
         if (offset == 0)
         {
             int a, as, c, cs; e.noteQueue.prepareToRead (e.noteQueue.getNumReady(), a, as, c, cs);
@@ -727,11 +773,6 @@ void SattariModularProcessor::process (juce::AudioBuffer<float>& b, juce::MidiBu
                 e.events.clear();
                 for (int channel = 1; channel <= 16; ++channel) e.events.addEvent (juce::MidiMessage::allNotesOff (channel), 0);
             }
-        }
-        if (midiOverflow)
-        {
-            e.events.clear();
-            for (int channel = 1; channel <= 16; ++channel) e.events.addEvent (juce::MidiMessage::allNotesOff (channel), 0);
         }
         if (e.current.play)
         {
@@ -813,7 +854,17 @@ void SattariModularProcessor::process (juce::AudioBuffer<float>& b, juce::MidiBu
         rms[(size_t) ch].store (total > 0 ? (float) std::sqrt (sum[sourceCh] / total) : 0.0f);
         peak[(size_t) ch].store (maximum[sourceCh]); if (maximum[sourceCh] >= 1.0f) clipped.store (true);
     }
-    if (total > 0) cpu.store ((float) (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - startTicks) / (total / e.sampleRate)));
+    if (e.recall == Impl::Recall::refilling)
+    {
+        e.recallHold -= total;
+        if (e.recallHold <= 0) { e.outputGuard.unduck(); e.recall = Impl::Recall::idle; }
+    }
+    e.outputGuard.output (b);
+    if (total > 0)
+    {
+        const double fraction = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - startTicks) / (total / e.sampleRate);
+        cpu.store ((float) fraction); cpuMeter.record (fraction);
+    }
     midi.clear();
 }
 
@@ -1035,6 +1086,7 @@ juce::ValueTree SattariModularProcessor::snapshot()
 void SattariModularProcessor::restore (const juce::ValueTree& tree)
 {
     const auto values = tree.getChildWithName ("MODULAR_VALUES"); if (! values.isValid()) return;
+    if (impl->prepared) { const juce::ScopedLock engineLock (impl->hosted.mutex); prepareTypesIn (values); }
     editRevision.begin(); parameters.replaceState (values.createCopy()); name = tree.getProperty ("name", "User Rack").toString();
     impl->hosted.restore (tree.getChildWithName ("HOSTED"));
     for (int l = 0; l < sourceSlots; ++l) { auto& u = impl->drumUnit (l); u.drums.load (tree.getChildWithName ("DRUMS").getChild (l), static_cast<ModularDrumState::Engine&> (*u.module)); }
@@ -1367,6 +1419,23 @@ juce::Result SattariModularProcessor::importLegacyPreset (const juce::File& file
     ++uiRevision; return juce::Result::ok();
 }
 void SattariModularProcessor::allNotesOff() { impl->panic.store (true); }
+// Prepares the module types a stored parameter tree would put in each slot (caller holds the engine lock).
+void SattariModularProcessor::prepareTypesIn (const juce::ValueTree& values)
+{
+    if (! values.isValid()) return;
+    const auto stored = [&values] (const juce::String& id) -> float
+    {
+        const auto child = values.getChildWithProperty ("id", id);
+        return child.isValid() ? (float) child.getProperty ("value", 0.0f) : 0.0f;
+    };
+    for (int n = 0; n < nodes; ++n)
+    {
+        const int extended = juce::roundToInt (stored (nodeId (n, "extendedType")));
+        const int type = extended > rhythm ? extended : juce::jlimit (0, (int) rhythm, juce::roundToInt (stored (nodeId (n, "type"))));
+        if (allowedType (n, type) && type > empty) impl->prepareUnit (n, type);
+    }
+}
+int SattariModularProcessor::preparedUnitCount() const { return impl->units.preparedCount(); }
 void SattariModularProcessor::queueNote (int note, float velocity, bool on)
 {
     int a, as, b, bs; impl->noteQueue.prepareToWrite (1, a, as, b, bs);

@@ -5,6 +5,15 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <mach/mach.h>
+
+static std::uint64_t footprintBytes()
+{
+    task_vm_info_data_t info {};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info (mach_task_self(), TASK_VM_INFO, (task_info_t) &info, &count) != KERN_SUCCESS) return 0;
+    return info.phys_footprint;
+}
 
 namespace
 {
@@ -88,6 +97,19 @@ void setNorm (P& p, int node, int control, float v) { p.set (P::controlId (node,
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (argc == 2 && juce::String (argv[1]) == "--memory")
+    {
+        // Memory of one instance: constructed, then prepared at 48 kHz / 512, default program.
+        const auto start = footprintBytes();
+        auto p = std::make_unique<P>();
+        const auto constructed = footprintBytes();
+        p->setPlayConfigDetails (SATTARI_MODULAR_SYNTH ? 0 : 2, 2, 48000.0, 512);
+        p->prepareToPlay (48000.0, 512);
+        const auto prepared = footprintBytes();
+        std::cout << "MEMORY constructed=" << (constructed - start) / 1048576.0 << "MB prepared=+" << (prepared - constructed) / 1048576.0
+                  << "MB total=" << (prepared - start) / 1048576.0 << "MB latency=" << p->getLatencySamples() << std::endl;
+        return 0;
+    }
     for (int i = 1; i + 1 < argc; ++i)
         if (juce::String (argv[i]) == "--raw") { rawDir = juce::File (juce::String (argv[i + 1])); rawDir.createDirectory(); }
 

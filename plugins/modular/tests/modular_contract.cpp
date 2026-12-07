@@ -2,6 +2,7 @@
 #include <sattari_audio_core/SattariEditorRender.h>
 #include <sattari_audio_core/SattariLogo.h>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 
@@ -63,6 +64,7 @@ void writeWav (const juce::File& file, const juce::AudioBuffer<float>& audio)
 #include "UpgradeChecks.h"
 #include "MergeChecks.h"
 #include "DrumChecks.h"
+#include "RackChecks.h"
 
 int main (int argc, char** argv)
 {
@@ -220,6 +222,7 @@ int main (int argc, char** argv)
         upgradeChecks (p, output);
         mergeChecks (p, output);
         drumChecks (p, output);
+        rackChecks (p);
         std::cout << "All Modular " << (SATTARI_MODULAR_SYNTH ? "Instrument" : "FX") << " contracts passed." << std::endl;
         return 0;
     }
