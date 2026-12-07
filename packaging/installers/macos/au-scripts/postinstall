@@ -1,0 +1,5 @@
+#!/bin/sh
+# Ask macOS to rebuild its Audio Unit cache so hosts see new/updated components.
+# Failure here must never fail the installation.
+/usr/bin/killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
+exit 0
