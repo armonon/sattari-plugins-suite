@@ -53,7 +53,7 @@ state rejection, zero C++ allocations on the audio thread and click-free edits.
 - `--snapshot docs/editor.png` renders the editor to an image.
 - `--dump <dir>` writes reference renders; `--null <dir>` compares against renders written by
   another build (the v0.1 session null).
-- `--bench` measures per-callback CPU (p50/p99/max) and memory for 1 and 8 instances.
+- `--bench [n]` measures per-callback CPU (p50/p99/max) and memory for 1 and 8 instances at 48 and 96 kHz / 64; `n` runs one configuration in a fresh process.
 
 ## Layout
 
@@ -73,6 +73,8 @@ state rejection, zero C++ allocations on the audio thread and click-free edits.
 - Mono stages process the mid signal; placed after Layers or Space they leave the stereo side untouched.
 - Not yet in `config/products.json`, so it is outside the release catalog and its contracts.
 - Reverb is JUCE's built-in Freeverb, a placeholder.
+- At 64-sample blocks Lock's analysis lands in some callbacks only, so p99 CPU is about 5x the median (17.5% vs about 3% of one core, 48 kHz). v0.1 behaves the same. Eight instances on one thread exceed real time at p99 at 64 samples.
+- Memory is about 7 MB per instance at 48 kHz, against 1.6 MB for v0.1. About 3 MB of that is latency-compensation headroom, so Face or Glass Choir can be inserted live without allocating on the audio thread.
 - Tested offline and with the automated host matrix; not yet listened to in Logic or Ableton.
 
 ## Licence
