@@ -42,6 +42,44 @@ public:
 private:
     VocalEngineProcessor& engine;
 };
+
+// One rack slot: module picker, bypass, move left/right and a button that opens the
+// module's controls (shared modules only; stages are voiced by the knobs).
+class SlotStrip : public juce::Component
+{
+public:
+    SlotStrip (VocalEngineProcessor& p, int slotIndex);
+    void refresh (int collection);
+    void resized() override;
+    void paint (juce::Graphics&) override;
+
+private:
+    void showControls();
+    VocalEngineProcessor& engine;
+    const int slot;
+    int shownCollection = -1, shownType = -1;
+    juce::ComboBox typeBox;
+    juce::ToggleButton bypass { "Off" };
+    juce::TextButton left { "<" }, right { ">" }, edit { "Edit" };
+    juce::Array<int> listed;
+};
+
+// One rack macro: a knob, its first target and a menu to assign, reverse or clear it.
+class MacroControl : public juce::Component
+{
+public:
+    MacroControl (VocalEngineProcessor& p, int macroIndex);
+    void refresh();
+    void resized() override;
+
+private:
+    void showMenu();
+    VocalEngineProcessor& engine;
+    const int macro;
+    juce::Slider knob;
+    juce::TextButton target;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+};
 } // namespace ve::ui
 
 class VocalEngineEditor final : public juce::AudioProcessorEditor, private juce::Timer
@@ -56,7 +94,7 @@ public:
 private:
     void timerCallback() override;
     void nudge (const char* paramId, float delta);
-    void refreshSnapshotButtons();
+    void refreshHistoryButtons();
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -68,7 +106,9 @@ private:
     juce::Label title;
     juce::ComboBox presetBox, qualityBox, keyBox, scaleBox;
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
-    std::array<juce::TextButton, 4> snapshotButtons;
+    std::array<juce::TextButton, 3> sceneButtons;
+    std::array<juce::TextButton, 2> abButtons;
+    juce::TextButton copyAB { "Copy" };
     juce::ToggleButton bypassButton { "Bypass" };
 
     std::array<juce::Slider, ve::NumKnobs> knobs;
@@ -81,6 +121,13 @@ private:
     ve::ui::MapPad mapPad;
     ve::ui::Meter inMeter, outMeter;
     std::vector<std::unique_ptr<juce::TextButton>> quickActions;
+
+    juce::Label rackLabel, macroLabel;
+    juce::ComboBox collectionBox;
+    juce::TextButton resetChainButton { "Reset chain" };
+    std::vector<std::unique_ptr<ve::ui::SlotStrip>> slotStrips;
+    std::vector<std::unique_ptr<ve::ui::MacroControl>> macroControls;
+    unsigned shownRevision = 0;
 
     std::vector<std::unique_ptr<SliderAttachment>> sliderAttachments;
     std::vector<std::unique_ptr<ComboAttachment>> comboAttachments;

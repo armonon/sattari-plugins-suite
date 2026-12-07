@@ -21,10 +21,11 @@ on it and distributed without a JUCE commercial licence must be AGPLv3 too.
 | --- | --- | --- |
 | JUCE 8 (`third_party/JUCE`) | AGPLv3 | Plugin framework, UI, reverb |
 | Steinberg VST3 SDK (inside JUCE) | MIT | VST3 format |
-| Sattari Audio Core (`core/`) | Suite licence | Auto Pitch Extreme Live engine (Lock) |
+| Sattari Audio Core (`core/`) | Suite licence | Auto Pitch Extreme Live engine (Lock), the shared slot-rack engine, the shared Vocal modules |
+| Rubber Band (`third_party/rubberband`) | GPLv2-or-later | Formant engine inside the shared Face and Glass Choir modules |
 
-Rubber Band (GPLv2-or-later, compatible with AGPLv3) is not linked yet. If the Studio
-engine is added for Mix mode later, it is allowed under this licence.
+Rubber Band is GPLv2-or-later, so it may be combined with AGPLv3 code; the combined plugin
+is distributed under AGPLv3.
 
 ## Open item for the suite owner
 

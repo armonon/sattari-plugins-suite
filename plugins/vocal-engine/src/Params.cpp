@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Params.h"
+#include "rack/VeRack.h"
 
 namespace ve
 {
@@ -67,6 +68,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid::scale, 1 }, "Scale", scaleNames(), 0));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid::quality, 1 }, "Quality", StringArray { "Tracking", "Mix" }, QualityMix));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { pid::bypass, 1 }, "Bypass", false));
+
+    // v0.2: the rack's slots and macros append after every v0.1 parameter.
+    std::vector<std::unique_ptr<RangedAudioParameter>> rackParameters;
+    rack::addParameters (rackParameters);
+    for (auto& p : rackParameters) layout.add (std::move (p));
 
     return layout;
 }

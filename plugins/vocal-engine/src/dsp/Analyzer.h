@@ -42,7 +42,9 @@ public:
         ++count;
     }
 
-    void finishChunk (const LockStage& pitch, float expression) noexcept
+    // `pitch` is the first Lock in the rack, or nullptr when no slot holds Lock (the
+    // delivery axis then reads as unvoiced).
+    void finishChunk (const LockStage* pitch, float expression) noexcept
     {
         if (count == 0) return;
         const float sec = (float) count / (float) sr;
@@ -63,13 +65,13 @@ public:
         {
             smooth (slowDb, levelDb, levelDb > slowDb ? 60.0f : 400.0f);
             smooth (brightness, brightRatio, 150.0f);
-            smooth (voicedAvg, pitch.isVoiced() ? 1.0f : 0.0f, 400.0f);
+            smooth (voicedAvg, pitch != nullptr && pitch->isVoiced() ? 1.0f : 0.0f, 400.0f);
 
             const float energy = std::clamp ((slowDb + 42.0f) / 30.0f, 0.0f, 1.0f) * 0.8f
                                + std::clamp (brightness * 4.0f, 0.0f, 1.0f) * 0.2f
                                - (1.0f - voicedAvg) * 0.1f;
-            const float hold = std::clamp (pitch.getHoldSec() / 0.45f, 0.0f, 1.0f);
-            const float steady = 1.0f - std::clamp (pitch.getJitter() / 0.6f, 0.0f, 1.0f);
+            const float hold = std::clamp ((pitch != nullptr ? pitch->getHoldSec() : 0.0f) / 0.45f, 0.0f, 1.0f);
+            const float steady = 1.0f - std::clamp ((pitch != nullptr ? pitch->getJitter() : 0.0f) / 0.6f, 0.0f, 1.0f);
             const float sung = voicedAvg * (0.55f * hold + 0.45f * steady);
 
             rawX = std::clamp (sung, 0.0f, 1.0f);

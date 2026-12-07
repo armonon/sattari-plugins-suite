@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <sattari_audio_core/rack/SattariSlotRack.h>
+#include <sattari_audio_core/rack/SattariRackMacros.h>
+#include <sattari_audio_core/SattariHostTransport.h>
+#include "../Params.h"
+#include "../Presets.h"
+#include "../dsp/Doubler.h"
+#include "../dsp/Dynamics.h"
+#include "../dsp/Lock.h"
+#include "../dsp/Presence.h"
+#include "../dsp/Space.h"
+#include "../dsp/Texture.h"
+
+// =============================================================================
+//  Vocal Engine's rack: eight slots on the shared Sattari slot-rack engine.
+//
+//  Two kinds of module can sit in a slot:
+//    * Vocal Engine stages (Lock, Presence, Impact, Texture, Layers, Space): the
+//      plugin's own DSP, ported unchanged. They are voiced by the six knobs and the
+//      Performance Map through a shared StageContext, not by rack controls.
+//    * Shared Sattari modules from Modular's "Vocal" collection (Clean, Gate,
+//      De-Ess, EQ, Comp, Heat, Double, Face, Glass Choir, Space FX), each with its
+//      own private parameter state, driven by the slot's rack controls and macros.
+//
+//  Mono stages (Lock, Presence, Impact, Texture) process the mid signal and pass
+//  the side through: before Layers the signal is mono, so this is exact; after
+//  Layers or Space the stereo side is left unprocessed by those stages.
+// =============================================================================
+
+namespace ve::rack
+{
+inline constexpr int slots = 8;
+inline constexpr int controls = 32;          // rack controls per slot (shared modules)
+inline constexpr int macroControls = 8;      // the first 8 controls of a slot can be macro targets
+inline constexpr int macros = 8;
+inline constexpr int mappings = 2;
+
+enum Type
+{
+    empty,
+    // Vocal Engine stages
+    lock, presence, impact, texture, layers, space,
+    // Shared modules (Modular's Vocal collection)
+    clean, gate, deess, eq, comp, heat, doubleFx, face, glassChoir, spaceFx,
+    typeCount
+};
+
+inline bool isStage (int type) noexcept  { return type >= lock && type <= space; }
+inline bool isShared (int type) noexcept { return type >= clean && type < typeCount; }
+
+juce::String typeName (int type);
+juce::Array<int> collection (int index);   // 0 all, 1 Vocal Engine stages, 2 Vocal (shared modules)
+juce::StringArray collectionNames();
+inline constexpr std::array<int, 6> defaultChain { lock, presence, impact, texture, layers, space };
+
+juce::String slotId (int slot, const juce::String& suffix);
+juce::String controlId (int slot, int control);
+juce::String macroId (int macro, const juce::String& suffix = "value");
+void addParameters (std::vector<std::unique_ptr<juce::RangedAudioParameter>>& out);
+
+struct ControlInfo
+{
+    juce::String name, unit, parameterId;
+    juce::NormalisableRange<float> range { 0.0f, 1.0f };
+    juce::StringArray choices;
+    float initial = 0.0f;       // normalised
+    float displayScale = 1.0f;
+    bool valid = false, toggle = false;
+    juce::String text (float normalised) const;
+};
+
+// Everything the knob engine computed for this control chunk, read by stage units.
+struct StageContext
+{
+    EngineSettings settings {};
+    std::array<int, NumKnobs> modes {};
+    SpaceProcessor::Settings space;
+    int key = 9;
+    std::array<bool, 12> scale {};
+    float activity = 0.0f;
+    double bpm = 120.0;
+    unsigned revision = 0;      // bumped whenever the values above change
+    // The mid signal just before and just after the Layers slot in the current chunk
+    // (zero when no Layers runs), written by the processor. Space feeds its delay from the
+    // signal before doubling, as the v0.1 chain did: pre + (mid - post). With Space right
+    // after Layers this is exactly the pre-doubling signal; without Layers it is the mid.
+    std::array<float, 64> preLayersMid {}, postLayersMid {};
+    // The doubles Layers added (written by the Layers unit) and whether its slot was fully
+    // wet in this chunk. With both, and Space straight after Layers, Space forms its reverb
+    // input exactly as v0.1 did: pre + 0.5 * (doubleL + doubleR).
+    mutable std::array<float, 64> layersDoubleL {}, layersDoubleR {};
+    bool layersExact = false;
+};
+
+class Unit
+{
+public:
+    virtual ~Unit() = default;
+    virtual void prepareUnit (double sampleRate, int block, int channels) = 0;
+    virtual void resetUnit() = 0;
+    virtual int unitLatency() const = 0;
+    virtual bool stepped (int) const { return false; }
+    virtual void apply (const std::array<float, controls>&) {}
+    virtual void process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, const sattari::host::TransportSnapshot&) = 0;
+    virtual const ControlInfo& info (int control) const;
+    virtual const LockStage* pitchSource() const { return nullptr; }
+    bool prepared = false;
+};
+
+std::unique_ptr<Unit> makeUnit (int type, const StageContext& context);
+
+// Shared helpers for mono stages: mid in, processed mid plus untouched side out.
+// With L == R the side is exactly zero and the result equals processing the mono signal.
+template <typename Fn>
+inline void processMid (juce::AudioBuffer<float>& b, float* mid, float* side, Fn&& fn)
+{
+    const int n = b.getNumSamples();
+    float* l = b.getWritePointer (0);
+    float* r = b.getNumChannels() > 1 ? b.getWritePointer (1) : nullptr;
+    for (int i = 0; i < n; ++i)
+    {
+        const float a = l[i], c = r != nullptr ? r[i] : l[i];
+        mid[i] = 0.5f * (a + c);
+        side[i] = 0.5f * (a - c);
+    }
+    fn (mid, n);
+    for (int i = 0; i < n; ++i)
+    {
+        l[i] = mid[i] + side[i];
+        if (r != nullptr) r[i] = mid[i] - side[i];
+    }
+}
+} // namespace ve::rack
