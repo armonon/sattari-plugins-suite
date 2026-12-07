@@ -69,6 +69,9 @@ function(sattari_add_plugin)
     # Make JUCE + the shared core available whether building from the repo root
     # (already added) or from a single plugin directory (added here on demand).
     if(NOT TARGET juce::juce_audio_utils)
+        # Focused roots reach JUCE only through here; guarantee the vendored
+        # JUCE patches (signed VST3/AU project time) exactly as the suite root does.
+        include("${SATTARI_REPO_ROOT}/cmake/SattariVendorPatches.cmake")
         add_subdirectory("${SATTARI_REPO_ROOT}/third_party/JUCE" "${CMAKE_BINARY_DIR}/third_party/JUCE")
     endif()
     if(NOT TARGET SattariAudioCore)
