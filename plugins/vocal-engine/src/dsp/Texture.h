@@ -24,6 +24,8 @@ public:
         dcBlock.highpass (sr, 15.0);
         dryEnv.set (sr, 300.0, 300.0);
         wetEnv.set (sr, 300.0, 300.0);
+        warmLow.lowShelf (sr, 250.0, warmth * 0.6f);
+        warmHigh.highShelf (sr, 4500.0, -warmth);
         reset();
     }
 
@@ -31,15 +33,22 @@ public:
     {
         os.reset();
         dryDelay.reset();
-        emph.reset(); deemph.reset(); dcBlock.reset();
+        emph.reset(); deemph.reset(); dcBlock.reset(); warmLow.reset(); warmHigh.reset();
         dryEnv.value = wetEnv.value = 0.0f;
         holdValue = 0.0f; holdCount = 0;
     }
 
     int getLatency() const { return latency; }
 
-    void setParams (int mode_, float driveDb, float mix_, float lofi_)
+    // warmthDb tilts the saturated signal: + is warmer (low shelf up, high shelf down).
+    void setParams (int mode_, float driveDb, float mix_, float lofi_, float warmthDb = 0.0f)
     {
+        if (std::abs (warmthDb - warmth) > 0.01f)
+        {
+            warmth = warmthDb;
+            warmLow.lowShelf (sr, 250.0, warmth * 0.6f);
+            warmHigh.highShelf (sr, 4500.0, -warmth);
+        }
         mode = mode_;
         drive = dbToGain (mode == TextureClean ? std::min (driveDb, 6.0f) : driveDb);
         mix = std::clamp (mix_, 0.0f, 1.0f);
@@ -101,6 +110,7 @@ public:
             const float w = wetEnv.process (std::abs (wet));
             const float match = w > 1.0e-6f ? std::clamp (d / w, 0.25f, 4.0f) : 1.0f;
             x[i] = dry[i] + mix * (wet * match - dry[i]);
+            x[i] = warmHigh.process (warmLow.process (x[i]));   // always run, so the state is primed when warmth moves
         }
     }
 
@@ -109,7 +119,8 @@ private:
     juce::dsp::Oversampling<float> os { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, false, true };
     int latency = 0;
     DelayLine dryDelay;
-    Biquad emph, deemph, dcBlock;
+    Biquad emph, deemph, dcBlock, warmLow, warmHigh;
+    float warmth = 0.0f;
     Envelope dryEnv, wetEnv;
     int mode = TextureClean, holdCount = 0;
     float drive = 1.0f, mix = 0.0f, lofi = 0.0f, holdValue = 0.0f;

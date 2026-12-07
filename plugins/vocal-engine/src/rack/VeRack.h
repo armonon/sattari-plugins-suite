@@ -7,8 +7,9 @@
 #include <sattari_audio_core/SattariHostTransport.h>
 #include "../Params.h"
 #include "../Presets.h"
-#include "../dsp/Doubler.h"
+#include "../dsp/BusStrip.h"
 #include "../dsp/Dynamics.h"
+#include "../dsp/Layers.h"
 #include "../dsp/Lock.h"
 #include "../dsp/Presence.h"
 #include "../dsp/Space.h"
@@ -78,21 +79,23 @@ struct StageContext
     EngineSettings settings {};
     std::array<int, NumKnobs> modes {};
     SpaceProcessor::Settings space;
+    LayersEngine::Settings layers;
+    MixerSettings mixer;
     int key = 9;
+    int scaleIndex = 0;
     std::array<bool, 12> scale {};
     float activity = 0.0f;
     double bpm = 120.0;
     unsigned revision = 0;      // bumped whenever the values above change
-    // The mid signal just before and just after the Layers slot in the current chunk
-    // (zero when no Layers runs), written by the processor. Space feeds its delay from the
-    // signal before doubling, as the v0.1 chain did: pre + (mid - post). With Space right
-    // after Layers this is exactly the pre-doubling signal; without Layers it is the mid.
-    std::array<float, 64> preLayersMid {}, postLayersMid {};
-    // The doubles Layers added (written by the Layers unit) and whether its slot was fully
-    // wet in this chunk. With both, and Space straight after Layers, Space forms its reverb
-    // input exactly as v0.1 did: pre + 0.5 * (doubleL + doubleR).
-    mutable std::array<float, 64> layersDoubleL {}, layersDoubleR {};
-    bool layersExact = false;
+    // Sends collected by the Layers stage in the current chunk: every source bus's post-fader
+    // signal times its Reverb, Delay and Atmosphere send. Space uses them when Layers ran
+    // before it in this chunk (sendsValid); otherwise it sends the signal it receives, at
+    // the Lead bus's send levels. The processor clears sendsValid before each chunk.
+    mutable std::array<float, 64> sendRevL {}, sendRevR {}, sendDelL {}, sendDelR {}, sendAtmL {}, sendAtmR {};
+    mutable bool sendsValid = false;
+    // Live readouts for the editor (written by the stages, read relaxed).
+    mutable std::atomic<int> leadNote { -1 }, throwCount { 0 };
+    mutable std::array<std::atomic<int>, 4> harmonyNotes {}, choirNotes {};
 };
 
 class Unit

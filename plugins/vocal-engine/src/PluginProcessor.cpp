@@ -16,9 +16,10 @@ sattari::rack::StateLimits stateLimits()
     sattari::rack::StateLimits l;
     l.maximumStateBytes = (size_t) maximumStateBytes;
     l.maximumBlobBytes = 0;          // the schema has no binary payloads
-    l.maximumDepth = 3;
-    l.maximumNodes = 4096;
+    l.maximumDepth = 4;              // state > section > snapshot > PARAM / ARCH
+    l.maximumNodes = 8192;
     l.maximumProperties = 8;
+    l.maximumStringBytes = 512 * 1024;   // the working architecture travels as one JSON string
     return l;
 }
 } // namespace
@@ -45,6 +46,18 @@ VocalEngineProcessor::VocalEngineProcessor()
     scaleParam = apvts.getRawParameterValue (pid::scale);
     qualityParam = apvts.getRawParameterValue (pid::quality);
     bypassParam = apvts.getRawParameterValue (pid::bypass);
+    morphAmountParam = apvts.getRawParameterValue (pid::morphAmount);
+    morphTargetParam = apvts.getRawParameterValue (pid::morphTarget);
+    abMatchParam = apvts.getRawParameterValue (pid::abMatch);
+    for (int k = 0; k < NumKnobs; ++k)
+        for (int d = 0; d < detailsPerKnob; ++d)
+            detailParams[(size_t) (k * detailsPerKnob + d)] = apvts.getRawParameterValue (detailId (k, d));
+    for (int b = 0; b < NumBuses; ++b)
+        for (int prop = 0; prop < NumBusProps; ++prop)
+            busParams[(size_t) b][(size_t) prop] = busHasProp (b, prop) ? apvts.getRawParameterValue (busId (b, prop)) : nullptr;
+    for (const auto& preset : factoryPresets()) factoryCompiled.push_back (compile (preset));
+    working = factoryPresets().front();
+    publishArch();
 
     for (int s = 0; s < vr::slots; ++s)
     {
@@ -248,6 +261,13 @@ void VocalEngineProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     }
     rackBuffer.setSize (2, controlChunk);
     dryScratch.setSize (2, controlChunk);
+    for (auto& m : abMeters) m.prepare (sr);
+    dryMeter.prepare (sr);
+    wetMeter.prepare (sr);
+    captureArmed.store (false);
+    captureReady.store (false);
+    captureWritten.store (0);
+    captureBuffer.assign ((size_t) (sr * voiceCaptureSeconds), 0.0f);
     for (auto& slot : slotStates) slot.prepare (sr, 2, maximumSlotLatency);
     outputGuard.prepare (sr, 2);
     enginePrepared = true;
@@ -396,8 +416,14 @@ void VocalEngineProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
 void VocalEngineProcessor::updateControl()
 {
-    const auto& presets = factoryPresets();
-    const auto& preset = presets[(size_t) juce::jlimit (0, (int) presets.size() - 1, currentPreset.load())];
+    // A newer working architecture (Studio, Assistant, preset load) replaces ours when the
+    // message thread is not writing it; otherwise the previous one carries on for this chunk.
+    if (archSeen != archRevision.load (std::memory_order_acquire))
+    {
+        const juce::SpinLock::ScopedTryLockType lock (archLock);
+        if (lock.isLocked()) { archLocal = archShared; archSeen = archRevision.load (std::memory_order_relaxed); }
+    }
+    const auto& arch = archLocal;
 
     const float knobCoef = firstControl ? 0.0f : std::exp (-(float) controlChunk / (float) (sr * 0.04));
     std::array<int, NumKnobs> modes {};
@@ -409,14 +435,16 @@ void VocalEngineProcessor::updateControl()
         modes[(size_t) k] = (int) modeParams[k]->load();
         locked[(size_t) k] = mapLockParams[k]->load() > 0.5f;
     }
+    Details details {};
+    for (size_t i = 0; i < details.size(); ++i) details[i] = detailParams[i]->load();
     expression = expressionParam->load();
 
     // Performance Map: bilinear blend of the four corners, relative to the home position.
     const float x = analyzer.getDotX(), y = analyzer.getDotY();
     auto blend = [&] (auto get, float px, float py)
     {
-        return get (preset.corners[WhisperRap]) * (1 - px) * (1 - py) + get (preset.corners[WhisperSung]) * px * (1 - py)
-             + get (preset.corners[ProjectedRap]) * (1 - px) * py + get (preset.corners[ProjectedSung]) * px * py;
+        return get (arch.corners[WhisperRap]) * (1 - px) * (1 - py) + get (arch.corners[WhisperSung]) * px * (1 - py)
+             + get (arch.corners[ProjectedRap]) * (1 - px) * py + get (arch.corners[ProjectedSung]) * px * py;
     };
     auto offset = [&] (auto get) { return blend (get, x, y) - blend (get, PerformanceAnalyzer::homeX, PerformanceAnalyzer::homeY); };
 
@@ -428,17 +456,42 @@ void VocalEngineProcessor::updateControl()
         effectiveKnobs[(size_t) k].store (eff[(size_t) k], std::memory_order_relaxed);
     }
 
-    auto s = computeSettings (preset, eff);
+    auto s = computeSettings (arch, eff, modes, details);
+
+    // Preset morph: the same knobs through a second factory architecture, blended setting by
+    // setting. Layer and space paths are levels, so they crossfade; processor characters
+    // (modes) switch at the midpoint under a short output blend.
+    auto dspModes = modes;
+    const float morph = juce::jlimit (0.0f, 1.0f, morphAmountParam->load());
+    if (morph > 0.0005f && ! factoryCompiled.empty())
+    {
+        const int target = juce::jlimit (0, (int) factoryCompiled.size() - 1, juce::roundToInt (morphTargetParam->load()));
+        const auto& targetModes = factoryPresets()[(size_t) target].modes;
+        const auto sb = computeSettings (factoryCompiled[(size_t) target], eff, targetModes, details);
+        for (int i = 0; i < numEP; ++i) s[(size_t) i] += morph * (sb[(size_t) i] - s[(size_t) i]);
+        if (morph >= 0.5f) dspModes = targetModes;
+    }
+    if (! firstControl && dspModes != context.modes) outputGuard.beginTransition();
+
+    // Expression rules: syllable onsets add punch, held notes open the delay, a whispered
+    // delivery brings detail forward. Map-locked knobs are never moved.
+    const float onset = analyzer.getOnset(), sustain = analyzer.getSustain(), whisper = analyzer.getWhisper();
+    if (! locked[Impact])   at (s, EP::TransientAmt) += expression * 0.35f * onset;
+    if (! locked[Presence]) at (s, EP::PresenceDb) += expression * 2.5f * whisper;
     if (! locked[Space])
     {
+        at (s, EP::DelaySend)  += expression * 0.25f * sustain;
         at (s, EP::ReverbDuck) += offset ([] (const Corner& c) { return c.reverbDuck; });
         at (s, EP::DelayDuck)  += offset ([] (const Corner& c) { return c.delayDuck; });
         at (s, EP::DelaySend)  += offset ([] (const Corner& c) { return c.delaySend; });
     }
+    clampSettings (s);
+    for (int i = 0; i < numEP; ++i)   // pinned settings beat everything, Expression included
+        if (std::isfinite (arch.overrides[(size_t) i])) s[(size_t) i] = juce::jlimit (epInfo (i).min, epInfo (i).max, arch.overrides[(size_t) i]);
 
     // Space modes shape the room around the same knob mapping.
     SpaceProcessor::Settings sp;
-    sp.mode = modes[Space];
+    sp.mode = dspModes[Space];
     sp.reverbSend = at (s, EP::ReverbSend);
     sp.size = at (s, EP::ReverbSize);
     sp.damp = at (s, EP::ReverbDamp);
@@ -447,6 +500,10 @@ void VocalEngineProcessor::updateControl()
     sp.feedback = at (s, EP::DelayFeedback);
     sp.reverbDuck = at (s, EP::ReverbDuck);
     sp.delayDuck = at (s, EP::DelayDuck);
+    sp.width = at (s, EP::ReverbWidth);
+    sp.distance = at (s, EP::Distance);
+    sp.throwAmount = at (s, EP::ThrowAmount);
+    sp.atmosSend = at (s, EP::AtmosSend);
     sp.bpm = bpm;
     switch (sp.mode)
     {
@@ -457,12 +514,27 @@ void VocalEngineProcessor::updateControl()
         default: break;
     }
 
+    LayersEngine::Settings ls;
+    ls.doubleMix = at (s, EP::DoubleMix);       ls.doubleWidth = at (s, EP::DoubleWidth);
+    ls.doubleDetune = at (s, EP::DoubleDetune); ls.doubleDelayMs = at (s, EP::DoubleDelayMs);
+    ls.doubleCount = at (s, EP::DoubleCount);
+    ls.wideMix = at (s, EP::WideMix);           ls.wideDetune = at (s, EP::WideDetune);   ls.wideDelayMs = at (s, EP::WideDelayMs);
+    ls.harmonyMix = at (s, EP::HarmonyMix);     ls.harmonyVoices = at (s, EP::HarmonyVoices);
+    ls.harmonySpread = at (s, EP::HarmonySpread); ls.harmonyHumanize = at (s, EP::HarmonyHumanize);
+    ls.choirMix = at (s, EP::ChoirMix);         ls.choirSize = at (s, EP::ChoirSize);     ls.choirSpread = at (s, EP::ChoirSpread);
+    ls.choirHumanize = at (s, EP::ChoirHumanize); ls.choirDistance = at (s, EP::ChoirDistance); ls.choirVox = at (s, EP::ChoirVox);
+    ls.key = (int) keyParam->load();
+    ls.scaleIndex = (int) scaleParam->load();
+
     // Stage modules read these once per chunk, wherever they sit in the rack.
     context.settings = s;
-    context.modes = modes;
+    context.modes = dspModes;
     context.space = sp;
-    context.key = (int) keyParam->load();
-    context.scale = scaleMask ((int) scaleParam->load());
+    context.layers = ls;
+    readMixer (context.mixer);
+    context.key = ls.key;
+    context.scaleIndex = ls.scaleIndex;
+    context.scale = scaleMask (ls.scaleIndex);
     context.activity = analyzer.getActivity();
     context.bpm = bpm;
     ++context.revision;
@@ -470,17 +542,76 @@ void VocalEngineProcessor::updateControl()
     inGainTarget = dbToGain (inGainParam->load());
     outGainTarget = dbToGain (outGainParam->load());
     bypassTarget = bypassParam->load() > 0.5f ? 1.0f : 0.0f;
+
+    // Loudness matching, decided on the control grid. A/B: the louder side is turned down to
+    // the quieter one, never boosted. Bypass: the dry signal is matched to the processed one.
+    const bool match = abMatchParam->load() > 0.5f;
+    const float la = abMeters[0].lufs(), lb = abMeters[1].lufs();
+    float abTrimDb = 0.0f, bypassTrimDb = 0.0f;
+    if (match && la > -90.0f && lb > -90.0f)
+        abTrimDb = juce::jlimit (-12.0f, 0.0f, std::min (la, lb) - (activeABSide.load() == 0 ? la : lb));
+    const float dryL = dryMeter.lufs(), wetL = wetMeter.lufs();
+    if (match && dryL > -90.0f && wetL > -90.0f)
+        bypassTrimDb = juce::jlimit (-12.0f, 6.0f, wetL - dryL);
+    matchTarget = dbToGain (abTrimDb);
+    bypassTrimTarget = dbToGain (bypassTrimDb);
+
     if (firstControl)
     {
         inGain = inGainTarget;
         outGain = outGainTarget;
         bypassMix = bypassTarget;
+        matchTrim = matchTarget;
+        bypassTrim = bypassTrimTarget;
     }
 
     dotX.store (x, std::memory_order_relaxed);
     dotY.store (y, std::memory_order_relaxed);
     activity.store (analyzer.getActivity(), std::memory_order_relaxed);
+
+    LiveView view;
+    view.settings = s;
+    view.activity = analyzer.getActivity();
+    view.energy = analyzer.getEnergy();
+    view.delivery = analyzer.getDelivery();
+    view.onset = onset;
+    view.sustain = sustain;
+    view.whisper = whisper;
+    view.loudA = la;
+    view.loudB = lb;
+    view.matchTrimDb = abTrimDb;
+    view.leadNote = context.leadNote.load (std::memory_order_relaxed);
+    view.throws = context.throwCount.load (std::memory_order_relaxed);
+    for (int v = 0; v < 4; ++v)
+    {
+        view.harmonyNotes[v] = context.harmonyNotes[(size_t) v].load (std::memory_order_relaxed);
+        view.choirNotes[v] = context.choirNotes[(size_t) v].load (std::memory_order_relaxed);
+    }
+    liveView.store (view);
     firstControl = false;
+}
+
+void VocalEngineProcessor::readMixer (MixerSettings& m) const
+{
+    m.anySolo = false;
+    for (int b = 0; b < NumBuses; ++b)
+    {
+        const auto& p = busParams[(size_t) b];
+        auto& bs = m.bus[(size_t) b];
+        bs.levelDb = p[BusLevel]->load();
+        bs.pan = p[BusPan]->load();
+        bs.width = p[BusWidth]->load();
+        bs.mute = p[BusMute]->load() > 0.5f;
+        bs.solo = p[BusSolo]->load() > 0.5f;
+        bs.lowCutHz = p[BusLowCut]->load();
+        bs.highCutHz = p[BusHighCut]->load();
+        bs.drive = p[BusDrive]->load();
+        bs.comp = p[BusComp]->load();
+        bs.reverbSend = p[BusReverbSend] != nullptr ? p[BusReverbSend]->load() : 0.0f;
+        bs.delaySend = p[BusDelaySend] != nullptr ? p[BusDelaySend]->load() : 0.0f;
+        bs.atmosSend = p[BusAtmosSend] != nullptr ? p[BusAtmosSend]->load() : 0.0f;
+        m.anySolo = m.anySolo || bs.solo;
+    }
 }
 
 void VocalEngineProcessor::processRun (const float* inL, const float* inR, float* outL, float* outR, int n)
@@ -499,6 +630,16 @@ void VocalEngineProcessor::processRun (const float* inL, const float* inR, float
         analyzer.push (x);
     }
 
+    // Learn My Voice: the level-set input, before the gate, into a buffer sized at prepare.
+    if (captureArmed.load (std::memory_order_acquire))
+    {
+        int w = captureWritten.load (std::memory_order_relaxed);
+        const int size = (int) captureBuffer.size();
+        for (int i = 0; i < n && w < size; ++i) captureBuffer[(size_t) w++] = main[i];
+        captureWritten.store (w, std::memory_order_release);
+        if (w >= size) { captureArmed.store (false); captureReady.store (true, std::memory_order_release); }
+    }
+
     gate.process (main, n, -55.0f);
 
     // The rack: eight slots in series on a stereo bus that starts as the mono vocal.
@@ -507,15 +648,10 @@ void VocalEngineProcessor::processRun (const float* inL, const float* inR, float
     bus.copyFrom (1, 0, main, n);
     sattari::host::TransportSnapshot transport;
     transport.bpm = bpm;
-    std::fill (context.preLayersMid.begin(), context.preLayersMid.begin() + n, 0.0f);
-    std::fill (context.postLayersMid.begin(), context.postLayersMid.begin() + n, 0.0f);
-    context.layersExact = false;
+    context.sendsValid = false;
     for (int s = 0; s < vr::slots; ++s)
     {
         const int type = frame.types[(size_t) s];
-        const bool layersHere = slotStates[(size_t) s].runningType (type) == vr::layers;
-        if (layersHere)
-            for (int i = 0; i < n; ++i) context.preLayersMid[(size_t) i] = 0.5f * (bus.getSample (0, i) + bus.getSample (1, i));
         auto* unit = units.get (s, type);
         if (type != vr::empty && (unit == nullptr || ! unit->prepared)) { triggerAsyncUpdate(); unit = nullptr; }
         auto& slot = slotStates[(size_t) s];
@@ -536,12 +672,6 @@ void VocalEngineProcessor::processRun (const float* inL, const float* inR, float
                 running->process (bus, noMidi, transport);
                 return { running->unitLatency(), true };
             });
-        if (layersHere)
-        {
-            for (int i = 0; i < n; ++i) context.postLayersMid[(size_t) i] = 0.5f * (bus.getSample (0, i) + bus.getSample (1, i));
-            const auto& wet = slotStates[(size_t) s].wet;
-            context.layersExact = ! wet.isSmoothing() && wet.getTargetValue() >= 1.0f && slotStates[(size_t) s].runningType (type) == vr::layers;
-        }
     }
 
     for (int i = 0; i < n; ++i)
@@ -552,16 +682,24 @@ void VocalEngineProcessor::processRun (const float* inL, const float* inR, float
     }
     limiter.process (wetL, wetR, n);
 
-    // Bypass crossfades to the dry input, delayed to match the reported latency.
+    // Bypass crossfades to the dry input, delayed to match the reported latency. Loudness is
+    // measured before the match trims are applied.
     const int latency = getLatencyForQuality (activeQuality);
+    const double dt = 1.0 / sr;
+    auto& abMeter = abMeters[(size_t) juce::jlimit (0, 1, activeABSide.load (std::memory_order_relaxed))];
     float outMax = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         bypassL.push (dryL[i]);
         bypassR.push (dryR[i]);
+        const float dl = bypassL.read (latency), dr = bypassR.read (latency);
+        if (bypassTarget < 0.5f) { wetMeter.push (wetL[i], wetR[i], dt); dryMeter.push (dl, dr, dt); abMeter.push (wetL[i], wetR[i], dt); }
+        matchTrim = matchTarget + gainCoef * (matchTrim - matchTarget);
+        bypassTrim = bypassTrimTarget + gainCoef * (bypassTrim - bypassTrimTarget);
         bypassMix = bypassTarget + gainCoef * (bypassMix - bypassTarget);
-        const float l = wetL[i] + bypassMix * (bypassL.read (latency) - wetL[i]);
-        const float r = wetR[i] + bypassMix * (bypassR.read (latency) - wetR[i]);
+        const float wl = wetL[i] * matchTrim, wr = wetR[i] * matchTrim;
+        const float l = wl + bypassMix * (dl * bypassTrim - wl);
+        const float r = wr + bypassMix * (dr * bypassTrim - wr);
         outMax = std::max (outMax, std::max (std::abs (l), std::abs (r)));
         if (outR != nullptr) { outL[i] = l; outR[i] = r; }
         else                 { outL[i] = 0.5f * (l + r); }
@@ -732,27 +870,160 @@ void VocalEngineProcessor::resetChain()
 // Presets, history, scenes and A/B
 // ---------------------------------------------------------------------------------
 
-// Presets set only what they list: the six knobs, their modes and Expression. The
-// rack layout and any shared-module settings are left as they are.
-void VocalEngineProcessor::loadPreset (int index)
+// ---------------------------------------------------------------------------------
+// Working architecture
+// ---------------------------------------------------------------------------------
+
+void VocalEngineProcessor::publishArch()
 {
-    const auto& presets = factoryPresets();
-    index = juce::jlimit (0, (int) presets.size() - 1, index);
-    const auto& p = presets[(size_t) index];
+    const auto compiled = compile (working);
+    {
+        const juce::SpinLock::ScopedLockType lock (archLock);
+        archShared = compiled;
+    }
+    archRevision.fetch_add (1, std::memory_order_release);
+}
+
+ve::Preset VocalEngineProcessor::workingArch() const
+{
+    const juce::ScopedLock lock (storageLock);
+    return working;
+}
+
+void VocalEngineProcessor::setWorkingArch (const ve::Preset& p, bool undoable)
+{
+    const juce::ScopedLock lock (storageLock);
+    if (undoable) captureUndo();
+    working = p;
+    publishArch();
+    ++uiRevision;
+}
+
+void VocalEngineProcessor::setPinned (int ep, float v)
+{
+    if (! juce::isPositiveAndBelow (ep, numEP)) return;
+    const juce::ScopedLock lock (storageLock);
+    captureUndo();
+    working.overrides[(size_t) ep] = std::isfinite (v) ? juce::jlimit (epInfo (ep).min, epInfo (ep).max, v) : noOverride();
+    publishArch();
+    ++uiRevision;
+}
+
+juce::StringArray VocalEngineProcessor::applyPlan (const ve::Plan& plan)
+{
+    juce::StringArray done;
+    if (plan.empty()) return done;
+    const juce::ScopedLock lock (storageLock);
+    captureUndo();
+    bool archChanged = false;
+    {
+        const sattari::rack::EditRevision::Scope edit (editRevision);
+        for (const auto& e : plan)
+        {
+            if (e.kind == Edit::Param)
+            {
+                if (apvts.getParameter (e.id) == nullptr) continue;
+                set (e.id, e.value);
+            }
+            else
+            {
+                const int ep = epFromId (e.id);
+                if (ep < 0) continue;
+                working.overrides[(size_t) ep] = e.kind == Edit::Pin ? juce::jlimit (epInfo (ep).min, epInfo (ep).max, e.value) : noOverride();
+                archChanged = true;
+            }
+            done.add (e.label);
+        }
+    }
+    if (archChanged) publishArch();
+    ++uiRevision;
+    return done;
+}
+
+// ---------------------------------------------------------------------------------
+// Presets, history, scenes and A/B
+// ---------------------------------------------------------------------------------
+
+namespace
+{
+void setToDefault (juce::AudioProcessorValueTreeState& apvts, const juce::String& id)
+{
+    if (auto* param = apvts.getParameter (id))
+    {
+        param->beginChangeGesture();
+        param->setValueNotifyingHost (param->getDefaultValue());
+        param->endChangeGesture();
+    }
+}
+} // namespace
+
+// A preset sets the six knobs, their modes, Expression, the Level 2 details, the mixer and
+// its whole architecture. Smart Lock keeps the locked categories as they are. The rack
+// layout and any shared-module settings are left alone.
+void VocalEngineProcessor::applyPresetWithSmartLock (const ve::Preset& incoming, const juce::NamedValueSet* extra, int factoryIndex)
+{
     const juce::ScopedLock lock (storageLock);
     captureUndo();
     {
         const sattari::rack::EditRevision::Scope edit (editRevision);
-        currentPreset.store (index);
+        std::array<bool, NumSmartLocks> keep {};
+        for (int c = 0; c < NumSmartLocks; ++c) keep[(size_t) c] = value (smartLockId (c)) > 0.5f;
+
+        Preset next = incoming;
         for (int k = 0; k < NumKnobs; ++k)
         {
-            set (knobIds[k], p.knobs[(size_t) k]);
-            set (modeIds[k], (float) p.modes[(size_t) k]);
+            if (! keep[(size_t) k]) continue;
+            next.maps[(size_t) k] = working.maps[(size_t) k];
+            next.knobs[(size_t) k] = value (knobIds[k]);
+            next.modes[(size_t) k] = juce::roundToInt (value (modeIds[k]));
+            for (int ep = 0; ep < numEP; ++ep)
+                if (epInfo (ep).knob == k)
+                {
+                    next.base[(size_t) ep] = working.base[(size_t) ep];
+                    next.overrides[(size_t) ep] = working.overrides[(size_t) ep];
+                }
+            for (int c = 0; c < 4; ++c) next.corners[(size_t) c].knob[(size_t) k] = working.corners[(size_t) c].knob[(size_t) k];
         }
-        set (pid::expression, p.expression);
+
+        if (factoryIndex >= 0) currentPreset.store (factoryIndex);
+        for (int k = 0; k < NumKnobs; ++k)
+        {
+            if (keep[(size_t) k]) continue;
+            set (knobIds[k], next.knobs[(size_t) k]);
+            set (modeIds[k], (float) next.modes[(size_t) k]);
+            for (int d = 0; d < detailsPerKnob; ++d)
+            {
+                const auto id = detailId (k, d);
+                if (extra != nullptr && extra->contains (id)) set (id, (float) (*extra)[id]);
+                else setToDefault (apvts, id);
+            }
+        }
+        set (pid::expression, next.expression);
+        if (! keep[SmartMixer])
+            for (int b = 0; b < NumBuses; ++b)
+                for (int prop = 0; prop < NumBusProps; ++prop)
+                {
+                    if (! busHasProp (b, prop)) continue;
+                    const auto id = busId (b, prop);
+                    if (extra != nullptr && extra->contains (id)) set (id, (float) (*extra)[id]);
+                    else setToDefault (apvts, id);
+                }
+        if (! keep[SmartKey] && extra != nullptr)
+            for (const auto* id : { pid::key, pid::scale })
+                if (extra->contains (id)) set (id, (float) (*extra)[id]);
+
+        working = next;
+        publishArch();
         transitionPending.store (true);   // modes switch instantly; blend over them
     }
     ++uiRevision;
+}
+
+void VocalEngineProcessor::loadPreset (int index)
+{
+    const auto& presets = factoryPresets();
+    index = juce::jlimit (0, (int) presets.size() - 1, index);
+    applyPresetWithSmartLock (presets[(size_t) index], nullptr, index);
 }
 
 int VocalEngineProcessor::getNumPrograms()                    { return (int) factoryPresets().size(); }
@@ -764,12 +1035,97 @@ const juce::String VocalEngineProcessor::getProgramName (int index)
     return juce::isPositiveAndBelow (index, (int) presets.size()) ? presets[(size_t) index].name : juce::String();
 }
 
+juce::String VocalEngineProcessor::presetDisplayName() const
+{
+    const juce::ScopedLock lock (storageLock);
+    return working.name;
+}
+
+juce::File VocalEngineProcessor::userDataFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        .getChildFile ("Sattari").getChildFile ("Vocal Engine");
+}
+
+juce::File VocalEngineProcessor::userPresetFolder() { return userDataFolder().getChildFile ("Presets"); }
+
+juce::Result VocalEngineProcessor::saveUserPreset (const juce::String& name)
+{
+    const auto clean = juce::File::createLegalFileName (name.trim()).substring (0, 60);
+    if (clean.isEmpty()) return juce::Result::fail ("Give the preset a name.");
+    Preset p;
+    {
+        const juce::ScopedLock lock (storageLock);
+        p = working;
+    }
+    p.name = name.trim().substring (0, 64);
+    for (int k = 0; k < NumKnobs; ++k)
+    {
+        p.knobs[(size_t) k] = value (knobIds[k]);
+        p.modes[(size_t) k] = juce::roundToInt (value (modeIds[k]));
+    }
+    p.expression = value (pid::expression);
+
+    auto* params = new juce::DynamicObject();
+    for (int k = 0; k < NumKnobs; ++k)
+        for (int d = 0; d < detailsPerKnob; ++d) params->setProperty (detailId (k, d), value (detailId (k, d)));
+    for (int b = 0; b < NumBuses; ++b)
+        for (int prop = 0; prop < NumBusProps; ++prop)
+            if (busHasProp (b, prop)) params->setProperty (busId (b, prop), value (busId (b, prop)));
+    params->setProperty (pid::key, value (pid::key));
+    params->setProperty (pid::scale, value (pid::scale));
+
+    auto* root = new juce::DynamicObject();
+    root->setProperty ("format", "sattari-vocal-engine-user-preset");
+    root->setProperty ("version", 1);
+    root->setProperty ("arch", toVar (p));
+    root->setProperty ("params", juce::var (params));
+
+    const auto folder = userPresetFolder();
+    if (! folder.createDirectory()) return juce::Result::fail ("Could not create " + folder.getFullPathName());
+    const auto file = folder.getChildFile (clean + ".vepreset");
+    if (! file.replaceWithText (juce::JSON::toString (juce::var (root)))) return juce::Result::fail ("Could not write " + file.getFullPathName());
+    {
+        const juce::ScopedLock lock (storageLock);
+        working.name = p.name;
+    }
+    ++uiRevision;
+    return juce::Result::ok();
+}
+
+juce::Result VocalEngineProcessor::loadUserPreset (const juce::File& file)
+{
+    if (! file.existsAsFile() || file.getSize() > 2 * 1024 * 1024) return juce::Result::fail ("Not a preset file.");
+    const auto root = juce::JSON::parse (file.loadFileAsString());
+    if (root["format"].toString() != "sattari-vocal-engine-user-preset") return juce::Result::fail ("Not a Vocal Engine preset.");
+    Preset p;
+    if (! fromVar (root["arch"], p)) return juce::Result::fail ("The preset's architecture is damaged.");
+    juce::NamedValueSet extra;
+    if (auto* obj = root["params"].getDynamicObject())
+        for (const auto& prop : obj->getProperties())
+        {
+            auto* param = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (prop.name.toString()));
+            if (param == nullptr || ! (prop.value.isDouble() || prop.value.isInt() || prop.value.isInt64() || prop.value.isBool())) continue;
+            const float v = (float) (double) prop.value;
+            if (! std::isfinite (v)) continue;
+            extra.set (prop.name, param->getNormalisableRange().snapToLegalValue (juce::jlimit (param->getNormalisableRange().start, param->getNormalisableRange().end, v)));
+        }
+    applyPresetWithSmartLock (p, &extra, -1);
+    return juce::Result::ok();
+}
+
 juce::ValueTree VocalEngineProcessor::snapshot()
 {
     auto state = apvts.copyState();
     state.removeProperty ("preset", nullptr);
     state.removeProperty ("version", nullptr);
     state.setProperty ("preset", currentPreset.load(), nullptr);
+    juce::ValueTree arch ("ARCH");
+    {
+        const juce::ScopedLock lock (storageLock);
+        arch.setProperty ("json", juce::JSON::toString (toVar (working), true), nullptr);
+    }
+    state.appendChild (arch, nullptr);
     return state;
 }
 
@@ -793,8 +1149,21 @@ void VocalEngineProcessor::restore (const juce::ValueTree& paramsTree, int prese
     auto copy = paramsTree.createCopy();
     copy.removeProperty ("preset", nullptr);
     copy.removeProperty ("version", nullptr);
+    Preset arch;
+    bool hasArch = false;
+    for (int i = copy.getNumChildren(); --i >= 0;)
+        if (copy.getChild (i).hasType ("ARCH"))
+        {
+            hasArch = hasArch || fromVar (juce::JSON::parse (copy.getChild (i).getProperty ("json").toString()), arch);
+            copy.removeChild (i, nullptr);
+        }
     apvts.replaceState (copy);
     currentPreset.store (juce::jlimit (0, getNumPrograms() - 1, preset));
+    {
+        const juce::ScopedLock lock (storageLock);
+        working = hasArch ? arch : factoryPresets()[(size_t) currentPreset.load()];
+    }
+    publishArch();
     transitionPending.store (true);
     ++uiRevision;
 }
@@ -828,6 +1197,7 @@ void VocalEngineProcessor::selectAB (int index)
     const juce::ScopedLock lock (storageLock);
     comparisons.select (index, [this] { captureUndo(); }, [this] { return snapshot(); },
                         [this] (const juce::ValueTree& s) { restore (s, (int) s.getProperty ("preset", 0)); });
+    activeABSide.store (comparisons.index);
 }
 int VocalEngineProcessor::selectedAB() const { const juce::ScopedLock lock (storageLock); return comparisons.index; }
 void VocalEngineProcessor::copyAB()
@@ -835,6 +1205,50 @@ void VocalEngineProcessor::copyAB()
     const juce::ScopedLock lock (storageLock);
     captureUndo();
     comparisons.slots[(size_t) (1 - comparisons.index)] = snapshot();
+}
+juce::ValueTree VocalEngineProcessor::comparisonSnapshot (int side)
+{
+    const juce::ScopedLock lock (storageLock);
+    side = juce::jlimit (0, 1, side);
+    return side == comparisons.index ? snapshot() : comparisons.slots[(size_t) side].createCopy();
+}
+
+void VocalEngineProcessor::setComparison (int side, const juce::ValueTree& tree)
+{
+    const juce::ScopedLock lock (storageLock);
+    if (! juce::isPositiveAndBelow (side, 2) || side == comparisons.index || ! tree.isValid()) return;
+    comparisons.slots[(size_t) side] = tree.createCopy();
+    {
+        const juce::ScopedLock prep (prepareLock);
+        prepareTypesIn (tree);
+    }
+}
+
+// ---------------------------------------------------------------------------------
+// Learn My Voice
+// ---------------------------------------------------------------------------------
+
+void VocalEngineProcessor::startVoiceCapture()
+{
+    if (captureBuffer.empty()) return;
+    captureReady.store (false);
+    captureWritten.store (0);
+    captureArmed.store (true, std::memory_order_release);
+}
+
+float VocalEngineProcessor::voiceCaptureProgress() const
+{
+    return captureBuffer.empty() ? 0.0f : (float) captureWritten.load() / (float) captureBuffer.size();
+}
+
+bool VocalEngineProcessor::takeVoiceCapture (juce::AudioBuffer<float>& out, double& rateOut)
+{
+    if (! captureReady.load (std::memory_order_acquire)) return false;
+    out.setSize (1, (int) captureBuffer.size());
+    out.copyFrom (0, 0, captureBuffer.data(), (int) captureBuffer.size());
+    rateOut = sr;
+    captureReady.store (false);
+    return true;
 }
 
 // ---------------------------------------------------------------------------------
@@ -864,13 +1278,23 @@ void VocalEngineProcessor::setStateInformation (const void* data, int sizeInByte
     restoreState (data, sizeInBytes);
 }
 
-// Every parameter in a stored tree must exist, be finite and sit on its legal grid.
+// Every parameter in a stored tree must exist, be finite and sit on its legal grid. An ARCH
+// child (v3) must hold a well-formed architecture.
 juce::Result VocalEngineProcessor::validParams (const juce::ValueTree& tree, bool legacy) const
 {
     if (! tree.hasType (apvts.state.getType())) return juce::Result::fail ("Not a Vocal Engine parameter set.");
     juce::StringArray seen;
+    int archCount = 0;
     for (const auto child : tree)
     {
+        if (child.hasType ("ARCH"))
+        {
+            Preset probe;
+            if (legacy || ++archCount > 1 || child.getNumChildren() != 0 || child.getNumProperties() != 1
+                || ! fromVar (juce::JSON::parse (child.getProperty ("json").toString()), probe))
+                return juce::Result::fail ("Malformed architecture.");
+            continue;
+        }
         const auto id = child.getProperty ("id").toString();
         const auto raw = child.getProperty ("value");
         auto* param = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id));
@@ -884,10 +1308,12 @@ juce::Result VocalEngineProcessor::validParams (const juce::ValueTree& tree, boo
         seen.add (id);
     }
     if (! legacy && seen.size() != getParameters().size()) return juce::Result::fail ("Incomplete parameter set.");
+    if (! legacy && archCount != 1) return juce::Result::fail ("Missing architecture.");
     return juce::Result::ok();
 }
 
-// A v0.1 session: its values over the defaults, which put the six stages in slots 1-6.
+// An older session: its values over the defaults (v0.1: the six stages in slots 1-6;
+// v0.2: every v0.3 control at its default). Keeps the stored preset index.
 juce::ValueTree VocalEngineProcessor::defaultsWith (const juce::ValueTree& legacy) const
 {
     juce::ValueTree tree (apvts.state.getType());
@@ -902,6 +1328,7 @@ juce::ValueTree VocalEngineProcessor::defaultsWith (const juce::ValueTree& legac
             child.setProperty ("value", v, nullptr);
             tree.addChild (child, -1, nullptr);
         }
+    if (legacy.hasProperty ("preset")) tree.setProperty ("preset", legacy.getProperty ("preset"), nullptr);
     return tree;
 }
 
@@ -917,44 +1344,53 @@ juce::Result VocalEngineProcessor::restoreState (const void* data, int sizeInByt
         const auto legacy = juce::ValueTree::fromXml (*xml);
         if (auto r = validParams (legacy, true); r.failed()) return r;
         const int preset = (int) legacy.getProperty ("preset", 0);
-        if (! juce::isPositiveAndBelow (preset, getNumPrograms())) return juce::Result::fail ("Invalid preset index.");
+        if (! juce::isPositiveAndBelow (preset, 6)) return juce::Result::fail ("Invalid preset index.");
         const auto tree = defaultsWith (legacy);
         const juce::ScopedLock lock (storageLock);
         restore (tree, preset);
         history.clear();
         scenes.index = comparisons.index = 0;
+        activeABSide.store (0);
         scenes.fill ([this] { return snapshot(); });
         comparisons.fill ([this] { return snapshot(); });
         return juce::Result::ok();
     }
 
-    // Version 2: bounded binary ValueTree.
+    // Versions 2 and 3: bounded binary ValueTree.
     const auto state = sattari::rack::StateReader::read (data, (size_t) sizeInBytes, stateLimits());
     if (! state.hasType ("VocalEngineState")) return juce::Result::fail ("Not a Vocal Engine session.");
     const auto version = state.getProperty ("version");
     if (! version.isInt() || (int) version < 2 || (int) version > stateVersion) return juce::Result::fail ("Unsupported state version.");
+    const bool v2 = (int) version == 2;
+    const int presetLimit = v2 ? 6 : getNumPrograms();
     const auto inRange = [] (const juce::var& v, int low, int high) { return v.isInt() && (int) v >= low && (int) v <= high; };
-    if (! inRange (state.getProperty ("preset"), 0, getNumPrograms() - 1) || ! inRange (state.getProperty ("scene"), 0, 2)
+    if (! inRange (state.getProperty ("preset"), 0, presetLimit - 1) || ! inRange (state.getProperty ("scene"), 0, 2)
         || ! inRange (state.getProperty ("ab"), 0, 1))
         return juce::Result::fail ("Invalid selection.");
     if (state.getNumChildren() != 3) return juce::Result::fail ("Missing or extra state sections.");
-    const auto params = state.getChildWithName (apvts.state.getType());
+    auto params = state.getChildWithName (apvts.state.getType());
     const auto sceneStates = state.getChildWithName ("SCENES"), abStates = state.getChildWithName ("COMPARISONS");
     if (! params.isValid() || sceneStates.getNumChildren() != 3 || abStates.getNumChildren() != 2)
         return juce::Result::fail ("Missing or extra state sections.");
-    for (const auto& tree : { params, sceneStates.getChild (0), sceneStates.getChild (1), sceneStates.getChild (2), abStates.getChild (0), abStates.getChild (1) })
+    std::array<juce::ValueTree, 6> trees { params, sceneStates.getChild (0), sceneStates.getChild (1), sceneStates.getChild (2),
+                                           abStates.getChild (0), abStates.getChild (1) };
+    for (auto& tree : trees)
     {
-        if (auto r = validParams (tree, false); r.failed()) return r;
-        if (! inRange (tree.getProperty ("preset"), 0, getNumPrograms() - 1)) return juce::Result::fail ("Invalid stored preset.");
+        // v0.2 trees hold every v0.2 control and none of v0.3's: validate what they hold,
+        // then fill the rest with defaults. Their architecture is the stored preset's.
+        if (auto r = validParams (tree, v2); r.failed()) return r;
+        if (! inRange (tree.getProperty ("preset"), 0, presetLimit - 1)) return juce::Result::fail ("Invalid stored preset.");
+        if (v2) tree = defaultsWith (tree);
     }
 
     const juce::ScopedLock lock (storageLock);
-    restore (params, (int) state.getProperty ("preset"));
+    restore (trees[0], (int) state.getProperty ("preset"));
     history.clear();
     scenes.index = (int) state.getProperty ("scene");
     comparisons.index = (int) state.getProperty ("ab");
-    for (int i = 0; i < 3; ++i) scenes.slots[(size_t) i] = sceneStates.getChild (i).createCopy();
-    for (int i = 0; i < 2; ++i) comparisons.slots[(size_t) i] = abStates.getChild (i).createCopy();
+    activeABSide.store (comparisons.index);
+    for (int i = 0; i < 3; ++i) scenes.slots[(size_t) i] = trees[(size_t) (1 + i)].createCopy();
+    for (int i = 0; i < 2; ++i) comparisons.slots[(size_t) i] = trees[(size_t) (4 + i)].createCopy();
     {
         const juce::ScopedLock prep (prepareLock);
         for (const auto& t : scenes.slots) prepareTypesIn (t);

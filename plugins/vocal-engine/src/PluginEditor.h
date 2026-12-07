@@ -82,6 +82,8 @@ private:
 };
 } // namespace ve::ui
 
+namespace ve::ui { class DetailStrip; class MixerPanel; class StudioPanel; class AssistantPanel; }
+
 class VocalEngineEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -93,8 +95,10 @@ public:
 
 private:
     void timerCallback() override;
-    void nudge (const char* paramId, float delta);
     void refreshHistoryButtons();
+    void rebuildPresetMenu();
+    void savePreset();
+    void showOverlay (int which);   // 0 none, 1 mixer, 2 studio
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -102,39 +106,46 @@ private:
 
     VocalEngineProcessor& engine;
     ve::ui::Look look;
+    juce::TooltipWindow tooltips { this, 600 };
 
     juce::Label title;
     juce::ComboBox presetBox, qualityBox, keyBox, scaleBox;
+    juce::TextButton savePresetButton { "Save" };
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     std::array<juce::TextButton, 3> sceneButtons;
     std::array<juce::TextButton, 2> abButtons;
-    juce::TextButton copyAB { "Copy" };
+    juce::TextButton copyAB { "Copy" }, matchButton { "Match" };
     juce::ToggleButton bypassButton { "Bypass" };
+    juce::TextButton mixerButton { "Mixer" }, studioButton { "Studio" }, assistantButton { "Assistant" };
 
     std::array<juce::Slider, ve::NumKnobs> knobs;
     std::array<juce::Label, ve::NumKnobs> knobLabels;
     std::array<juce::ComboBox, ve::NumKnobs> modeBoxes;
-    std::array<juce::ToggleButton, ve::NumKnobs> mapLocks;
+    std::vector<std::unique_ptr<ve::ui::DetailStrip>> details;
 
     juce::Slider expressionSlider, inGainSlider, outGainSlider;
-    juce::Label expressionLabel, mapLabel, inLabel, outLabel, quickLabel;
+    juce::Label expressionLabel, mapLabel, inLabel, outLabel;
     ve::ui::MapPad mapPad;
     ve::ui::Meter inMeter, outMeter;
-    std::vector<std::unique_ptr<juce::TextButton>> quickActions;
 
-    juce::Label rackLabel, macroLabel;
-    juce::ComboBox collectionBox;
-    juce::TextButton resetChainButton { "Reset chain" };
-    std::vector<std::unique_ptr<ve::ui::SlotStrip>> slotStrips;
-    std::vector<std::unique_ptr<ve::ui::MacroControl>> macroControls;
-    unsigned shownRevision = 0;
+    juce::Label morphLabel, smartLockLabel;
+    juce::ComboBox morphTarget;
+    juce::Slider morphAmount;
+    std::array<juce::ToggleButton, ve::NumSmartLocks> smartLocks;
+
+    std::unique_ptr<ve::ui::MixerPanel> mixer;
+    std::unique_ptr<ve::ui::StudioPanel> studio;
+    std::unique_ptr<ve::ui::AssistantPanel> assistantPanel;
+    int overlay = 0;
+
+    juce::Array<juce::File> userPresets;
+    std::unique_ptr<juce::AlertWindow> saveWindow;
 
     std::vector<std::unique_ptr<SliderAttachment>> sliderAttachments;
     std::vector<std::unique_ptr<ComboAttachment>> comboAttachments;
     std::vector<std::unique_ptr<ButtonAttachment>> buttonAttachments;
 
-    int shownPreset = -1;
-    int ticks = 0;
+    unsigned shownRevision = ~0u;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalEngineEditor)
 };

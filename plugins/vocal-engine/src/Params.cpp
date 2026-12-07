@@ -1,24 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Params.h"
+#include "Presets.h"
 #include "rack/VeRack.h"
 
 namespace ve
 {
+juce::String detailId (int knob, int detail)
+{
+    return juce::String (knobIds[juce::jlimit (0, NumKnobs - 1, knob)]) + "_d" + juce::String (detail + 1);
+}
+
+juce::String smartLockId (int category)
+{
+    return "smartlock_" + juce::String (smartLockNames[juce::jlimit (0, NumSmartLocks - 1, category)]).toLowerCase();
+}
+
+juce::String busId (int bus, int prop)
+{
+    return "bus_" + juce::String (busIds[juce::jlimit (0, NumBuses - 1, bus)]) + "_" + busPropIds[juce::jlimit (0, NumBusProps - 1, prop)];
+}
+
 juce::StringArray modeChoices (int knob)
 {
     switch (knob)
     {
         case Impact:   return { "Smooth", "Punch", "Aggressive" };
-        case Lock:     return { "Natural", "Tight", "Melodic", "Robotic" };
+        case Lock:     return { "Natural", "Tight", "Melodic", "Robotic", "Vox" };
         case Texture:  return { "Clean", "Analog", "Grit", "Digital" };
         case Presence: return { "Natural", "Forward", "Radio", "Dark" };
-        case Layers:   return { "Off", "Double" }; // Wide, Harmony and Choir arrive in phase 2
+        case Layers:   return { "Off", "Double", "Wide", "Harmony", "Choir" };
         default:       return { "Room", "Hall", "Echo", "Atmosphere" };
     }
 }
 
 juce::StringArray keyNames()   { return { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }; }
 juce::StringArray scaleNames() { return { "Chromatic", "Major", "Minor", "Harmonic Minor", "Major Pentatonic", "Minor Pentatonic", "Dorian" }; }
+
+juce::StringArray factoryPresetNames()
+{
+    juce::StringArray names;
+    for (const auto& p : factoryPresets()) names.add (p.name);
+    return names;
+}
 
 std::array<bool, 12> scaleMask (int scaleIndex)
 {
@@ -73,6 +96,53 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     std::vector<std::unique_ptr<RangedAudioParameter>> rackParameters;
     rack::addParameters (rackParameters);
     for (auto& p : rackParameters) layout.add (std::move (p));
+
+    // v0.3: Level 2 detail controls, the effects mixer, morphing, A/B matching and Smart Lock.
+    auto offset = [] (float v, int) { const int o = roundToInt ((v - 0.5f) * 200.0f); return o == 0 ? String ("0") : (o > 0 ? "+" : "") + String (o); };
+    for (int k = 0; k < NumKnobs; ++k)
+        for (int d = 0; d < detailsPerKnob; ++d)
+            layout.add (std::make_unique<AudioParameterFloat> (ParameterID { detailId (k, d), 1 },
+                                                               String (knobNames[k]) + " " + detailNames[k][d],
+                                                               NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f,
+                                                               AudioParameterFloatAttributes().withStringFromValueFunction (offset)));
+
+    for (int b = 0; b < NumBuses; ++b)
+    {
+        const String n = busNames[b];
+        auto addF = [&] (int prop, const String& name, NormalisableRange<float> r, float def, const char* label = "")
+        {
+            layout.add (std::make_unique<AudioParameterFloat> (ParameterID { busId (b, prop), 1 }, n + " " + name, r, def,
+                                                               AudioParameterFloatAttributes().withLabel (label)));
+        };
+        NormalisableRange<float> level (-60.0f, 12.0f, 0.1f); level.setSkewForCentre (-12.0f);
+        addF (BusLevel, "Level", level, 0.0f, "dB");
+        addF (BusPan, "Pan", { -1.0f, 1.0f, 0.01f }, 0.0f);
+        addF (BusWidth, "Width", { 0.0f, 2.0f, 0.01f }, 1.0f);
+        layout.add (std::make_unique<AudioParameterBool> (ParameterID { busId (b, BusMute), 1 }, n + " Mute", false));
+        layout.add (std::make_unique<AudioParameterBool> (ParameterID { busId (b, BusSolo), 1 }, n + " Solo", false));
+        NormalisableRange<float> lowCut (20.0f, 1000.0f, 1.0f); lowCut.setSkewForCentre (120.0f);
+        NormalisableRange<float> highCut (1000.0f, 20000.0f, 1.0f); highCut.setSkewForCentre (6000.0f);
+        addF (BusLowCut, "Low Cut", lowCut, 20.0f, "Hz");
+        addF (BusHighCut, "High Cut", highCut, 20000.0f, "Hz");
+        addF (BusDrive, "Drive", { 0.0f, 1.0f, 0.001f }, 0.0f);
+        addF (BusComp, "Comp", { 0.0f, 1.0f, 0.001f }, 0.0f);
+        if (isSourceBus (b))
+        {
+            addF (BusReverbSend, "Reverb Send", { 0.0f, 1.0f, 0.001f }, 1.0f);
+            addF (BusDelaySend, "Delay Send", { 0.0f, 1.0f, 0.001f }, 1.0f);
+            addF (BusAtmosSend, "Atmosphere Send", { 0.0f, 1.0f, 0.001f }, 1.0f);
+        }
+    }
+
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { pid::morphAmount, 1 }, "Morph",
+                                                       NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f,
+                                                       AudioParameterFloatAttributes().withStringFromValueFunction (percent)));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid::morphTarget, 1 }, "Morph Target", factoryPresetNames(), 1));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { pid::abMatch, 1 }, "A/B Loudness Match", true,
+                                                      AudioParameterBoolAttributes().withAutomatable (false)));
+    for (int c = 0; c < NumSmartLocks; ++c)
+        layout.add (std::make_unique<AudioParameterBool> (ParameterID { smartLockId (c), 1 }, String ("Smart Lock ") + smartLockNames[c], false,
+                                                          AudioParameterBoolAttributes().withAutomatable (false)));
 
     return layout;
 }

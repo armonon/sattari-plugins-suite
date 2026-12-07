@@ -53,21 +53,24 @@ public:
 
     void reset() { detector.value = parallel.value = fast.value = slow.value = 0.0f; }
 
-    void setMode (int newMode)
+    // speed scales the mode's attack and release (Level 2 "Speed": > 1 is faster).
+    void setMode (int newMode, float speed = 1.0f)
     {
-        if (newMode == mode) return;
+        speed = juce::jlimit (0.25f, 4.0f, speed);
+        if (newMode == mode && std::abs (speed - modeSpeed) < 0.001f) return;
         mode = newMode;
+        modeSpeed = speed;
         switch (mode)
         {
-            case ImpactSmooth:     detector.set (sr, 15.0, 200.0); transientScale = 0.3f; break;
-            case ImpactAggressive: detector.set (sr, 0.8, 45.0);   transientScale = 1.2f; break;
-            default:               detector.set (sr, 6.0, 90.0);   transientScale = 1.0f; break;
+            case ImpactSmooth:     detector.set (sr, 15.0 / speed, 200.0 / speed); transientScale = 0.3f; break;
+            case ImpactAggressive: detector.set (sr, 0.8 / speed, 45.0 / speed);   transientScale = 1.2f; break;
+            default:               detector.set (sr, 6.0 / speed, 90.0 / speed);   transientScale = 1.0f; break;
         }
     }
 
-    void setParams (int newMode, float thresholdDb, float ratio_, float parallelMix_, float transient_)
+    void setParams (int newMode, float thresholdDb, float ratio_, float parallelMix_, float transient_, float speed = 1.0f)
     {
-        setMode (newMode);
+        setMode (newMode, speed);
         threshold = thresholdDb;
         ratio = std::max (1.0f, ratio_);
         parallelMix = std::max (0.0f, parallelMix_);
@@ -107,6 +110,7 @@ private:
     double sr = 48000.0;
     Envelope detector, parallel, fast, slow;
     int mode = -1;
+    float modeSpeed = 1.0f;
     float threshold = -12.0f, ratio = 3.0f, parallelMix = 0.0f, transient = 0.0f, transientScale = 1.0f;
 };
 

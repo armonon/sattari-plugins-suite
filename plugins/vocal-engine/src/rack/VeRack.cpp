@@ -61,7 +61,8 @@ private:
     void applySettings() override
     {
         const auto& s = context.settings;
-        stage.setParams (at (s, EP::Correction), at (s, EP::RetuneMs), at (s, EP::Humanize), context.key, context.scale, context.modes[Lock]);
+        stage.setParams (at (s, EP::Correction), at (s, EP::RetuneMs), at (s, EP::Humanize), context.key, context.scale, context.modes[Lock],
+                         at (s, EP::VoxBlend), at (s, EP::LockGlide));
     }
     void processStage (juce::AudioBuffer<float>& b) override
     { processMid (b, mid.data(), side.data(), [this] (float* x, int n) { stage.process (x, n); }); }
@@ -98,7 +99,8 @@ private:
     void applySettings() override
     {
         const auto& s = context.settings;
-        stage.setParams (context.modes[Impact], at (s, EP::CompThreshDb), at (s, EP::CompRatio), at (s, EP::ParallelMix), at (s, EP::TransientAmt));
+        stage.setParams (context.modes[Impact], at (s, EP::CompThreshDb), at (s, EP::CompRatio), at (s, EP::ParallelMix), at (s, EP::TransientAmt),
+                         at (s, EP::ImpactSpeed));
     }
     void processStage (juce::AudioBuffer<float>& b) override
     { processMid (b, mid.data(), side.data(), [this] (float* x, int n) { stage.process (x, n); }); }
@@ -116,78 +118,183 @@ private:
     void applySettings() override
     {
         const auto& s = context.settings;
-        stage.setParams (context.modes[Texture], at (s, EP::Drive), at (s, EP::SatMix), at (s, EP::LoFi));
+        stage.setParams (context.modes[Texture], at (s, EP::Drive), at (s, EP::SatMix), at (s, EP::LoFi), at (s, EP::Warmth));
     }
     void processStage (juce::AudioBuffer<float>& b) override
     { processMid (b, mid.data(), side.data(), [this] (float* x, int n) { stage.process (x, n); }); }
     TextureProcessor stage;
 };
 
-// Layers: the doubler reads the mid and adds its two voices to left and right.
+// Layers: the lead passes through its bus strip; the four layer paths render from the mid
+// onto their own bus strips; everything is summed, and each bus's post-fader signal is
+// collected into the Reverb, Delay and Atmosphere sends for Space.
 class LayersUnit final : public StageUnit
 {
 public:
     using StageUnit::StageUnit;
-    void prepareUnit (double sr, int, int) override { stage.prepare (sr); }
+    void prepareUnit (double sr, int, int) override
+    {
+        stage.prepare (sr);
+        for (auto& strip : strips) strip.prepare (sr);
+    }
     int unitLatency() const override { return 0; }
 private:
-    void resetStage() override { stage.reset(); }
+    void resetStage() override { stage.reset(); for (auto& strip : strips) strip.reset(); }
     void applySettings() override
     {
-        const auto& s = context.settings;
-        stage.setParams (context.modes[Layers] == LayersOff ? 0.0f : at (s, EP::DoubleMix), at (s, EP::DoubleWidth),
-                         at (s, EP::DoubleDetune), at (s, EP::DoubleDelayMs));
+        stage.setSettings (context.layers);
+        for (int b = 0; b <= BusChoir; ++b)
+            strips[(size_t) b].set (context.mixer.bus[(size_t) b], context.mixer.soloed (b));
     }
     void processStage (juce::AudioBuffer<float>& b) override
     {
         const int n = b.getNumSamples();
         float* l = b.getWritePointer (0);
         float* r = b.getNumChannels() > 1 ? b.getWritePointer (1) : nullptr;
-        for (int i = 0; i < n; ++i) mid[(size_t) i] = 0.5f * (l[i] + (r != nullptr ? r[i] : l[i]));
-        stage.process (mid.data(), a.data(), c.data(), n);
+        float leadL[64], leadR[64], sendL[64], sendR[64];
         for (int i = 0; i < n; ++i)
         {
-            l[i] = l[i] + a[(size_t) i];
-            if (r != nullptr) r[i] = r[i] + c[(size_t) i];
-            context.layersDoubleL[(size_t) i] = a[(size_t) i];
-            context.layersDoubleR[(size_t) i] = c[(size_t) i];
+            leadL[i] = l[i];
+            leadR[i] = r != nullptr ? r[i] : l[i];
+            mid[(size_t) i] = 0.5f * (leadL[i] + leadR[i]);
+        }
+        stage.process (mid.data(), n, out);
+
+        auto& ctx = context;
+        std::fill (ctx.sendRevL.begin(), ctx.sendRevL.begin() + n, 0.0f);
+        std::fill (ctx.sendRevR.begin(), ctx.sendRevR.begin() + n, 0.0f);
+        std::fill (ctx.sendDelL.begin(), ctx.sendDelL.begin() + n, 0.0f);
+        std::fill (ctx.sendDelR.begin(), ctx.sendDelR.begin() + n, 0.0f);
+        std::fill (ctx.sendAtmL.begin(), ctx.sendAtmL.begin() + n, 0.0f);
+        std::fill (ctx.sendAtmR.begin(), ctx.sendAtmR.begin() + n, 0.0f);
+
+        float* busL[] = { leadL, out.dblL, out.wideL, out.harL, out.choL };
+        float* busR[] = { leadR, out.dblR, out.wideR, out.harR, out.choR };
+        for (int bus = 0; bus <= BusChoir; ++bus)
+        {
+            auto& strip = strips[(size_t) bus];
+            strip.process (busL[bus], busR[bus], n, sendL, sendR);
+            const auto& bs = strip.current();
+            for (int i = 0; i < n; ++i)
+            {
+                ctx.sendRevL[(size_t) i] += sendL[i] * bs.reverbSend; ctx.sendRevR[(size_t) i] += sendR[i] * bs.reverbSend;
+                ctx.sendDelL[(size_t) i] += sendL[i] * bs.delaySend;  ctx.sendDelR[(size_t) i] += sendR[i] * bs.delaySend;
+                ctx.sendAtmL[(size_t) i] += sendL[i] * bs.atmosSend;  ctx.sendAtmR[(size_t) i] += sendR[i] * bs.atmosSend;
+            }
+        }
+        ctx.sendsValid = true;
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float sl = leadL[i] + out.dblL[i] + out.wideL[i] + out.harL[i] + out.choL[i];
+            const float sr = leadR[i] + out.dblR[i] + out.wideR[i] + out.harR[i] + out.choR[i];
+            if (r != nullptr) { l[i] = sl; r[i] = sr; }
+            else              { l[i] = 0.5f * (sl + sr); }
+        }
+
+        ctx.leadNote.store (stage.getLeadNote(), std::memory_order_relaxed);
+        for (int v = 0; v < 4; ++v)
+        {
+            ctx.harmonyNotes[(size_t) v].store (stage.getHarmonyNote (v), std::memory_order_relaxed);
+            ctx.choirNotes[(size_t) v].store (stage.getChoirNote (v), std::memory_order_relaxed);
         }
     }
-    Doubler stage;
+    LayersEngine stage;
+    LayersEngine::Output out {};
+    std::array<BusStrip, 5> strips;
 };
 
-// Space: reverb and delay fed from the mid, returns added to left and right, ducked
-// by the vocal's activity from the Performance Map analyser.
+// Space: three fully wet returns (Reverb, Delay, Atmosphere) on their own bus strips, fed by
+// the sends Layers collected (or by the incoming signal when no Layers ran before it).
+// Distance pushes the dry signal back: darker and quieter, with more room around it.
 class SpaceUnit final : public StageUnit
 {
 public:
     using StageUnit::StageUnit;
-    void prepareUnit (double sr, int, int) override { stage.prepare (sr); }
+    void prepareUnit (double sr, int, int) override
+    {
+        rate = sr;
+        stage.prepare (sr);
+        for (auto& strip : strips) strip.prepare (sr);
+        lastDistance = -1.0f;
+    }
     int unitLatency() const override { return 0; }
 private:
-    void resetStage() override { stage.reset(); }
-    void applySettings() override { stage.setSettings (context.space); }
+    void resetStage() override
+    {
+        stage.reset();
+        for (auto& strip : strips) strip.reset();
+        distL.reset(); distR.reset();
+        distGain = 1.0f - 0.45f * context.space.distance;
+        distMix = juce::jlimit (0.0f, 1.0f, context.space.distance / 0.05f);
+    }
+    void applySettings() override
+    {
+        stage.setSettings (context.space);
+        for (int i = 0; i < 3; ++i)
+            strips[(size_t) i].set (context.mixer.bus[(size_t) (BusReverb + i)], context.mixer.soloed (BusReverb + i));
+        const float d = juce::jlimit (0.0f, 1.0f, context.space.distance);
+        if (std::abs (d - lastDistance) > 0.002f)
+        {
+            lastDistance = d;
+            const double cutoff = 20000.0 * std::pow (0.25, (double) d);
+            distL.lowpass (rate, cutoff);
+            distR.lowpass (rate, cutoff);
+        }
+        distTarget = 1.0f - 0.45f * d;
+        distMixTarget = juce::jlimit (0.0f, 1.0f, d / 0.05f);
+    }
     void processStage (juce::AudioBuffer<float>& b) override
     {
         const int n = b.getNumSamples();
         float* l = b.getWritePointer (0);
         float* r = b.getNumChannels() > 1 ? b.getWritePointer (1) : nullptr;
+        const auto& ctx = context;
+        const float *rl, *rr, *dl, *dr, *al, *ar;
+        float inL[64], inR[64], tmp[6][64];
+        for (int i = 0; i < n; ++i) { inL[i] = l[i]; inR[i] = r != nullptr ? r[i] : l[i]; }
+        if (ctx.sendsValid)
+        {
+            rl = ctx.sendRevL.data(); rr = ctx.sendRevR.data(); dl = ctx.sendDelL.data();
+            dr = ctx.sendDelR.data(); al = ctx.sendAtmL.data(); ar = ctx.sendAtmR.data();
+        }
+        else
+        {
+            const auto& lead = ctx.mixer.bus[BusLead];
+            for (int i = 0; i < n; ++i)
+            {
+                tmp[0][i] = inL[i] * lead.reverbSend; tmp[1][i] = inR[i] * lead.reverbSend;
+                tmp[2][i] = inL[i] * lead.delaySend;  tmp[3][i] = inR[i] * lead.delaySend;
+                tmp[4][i] = inL[i] * lead.atmosSend;  tmp[5][i] = inR[i] * lead.atmosSend;
+            }
+            rl = tmp[0]; rr = tmp[1]; dl = tmp[2]; dr = tmp[3]; al = tmp[4]; ar = tmp[5];
+        }
+        stage.process (rl, rr, dl, dr, al, ar, returns, n, ctx.activity);
+        strips[0].process (returns.revL, returns.revR, n);
+        strips[1].process (returns.delL, returns.delR, n);
+        strips[2].process (returns.atmL, returns.atmR, n);
+        const float coef = 0.999f;
         for (int i = 0; i < n; ++i)
         {
-            const size_t k = (size_t) i;
-            mid[k] = 0.5f * (l[i] + (r != nullptr ? r[i] : l[i]));
-            side[k] = context.preLayersMid[k] + (mid[k] - context.postLayersMid[k]);   // delay input: before doubling
-            if (context.layersExact && mid[k] == context.postLayersMid[k])          // reverb input as v0.1 formed it
-                mid[k] = context.preLayersMid[k] + 0.5f * (context.layersDoubleL[k] + context.layersDoubleR[k]);
+            distGain = distTarget + coef * (distGain - distTarget);
+            distMix = distMixTarget + coef * (distMix - distMixTarget);
+            // The distance filter always runs (its state stays primed) and is blended in.
+            float a = inL[i], c = inR[i];
+            a += distMix * (distL.process (a) - a);
+            c += distMix * (distR.process (c) - c);
+            a = a * distGain + returns.revL[i] + returns.delL[i] + returns.atmL[i];
+            c = c * distGain + returns.revR[i] + returns.delR[i] + returns.atmR[i];
+            if (r != nullptr) { l[i] = a; r[i] = c; }
+            else              { l[i] = 0.5f * (a + c); }
         }
-        stage.process (mid.data(), side.data(), a.data(), c.data(), n, context.activity);
-        for (int i = 0; i < n; ++i)
-        {
-            l[i] = l[i] + a[(size_t) i];
-            if (r != nullptr) r[i] = r[i] + c[(size_t) i];
-        }
+        ctx.throwCount.store (stage.throwsFired(), std::memory_order_relaxed);
     }
+    double rate = 48000.0;
     SpaceProcessor stage;
+    SpaceProcessor::Returns returns {};
+    std::array<BusStrip, 3> strips;
+    Biquad distL, distR;
+    float lastDistance = -1.0f, distGain = 1.0f, distTarget = 1.0f, distMix = 0.0f, distMixTarget = 0.0f;
 };
 
 // ---- Shared Sattari modules ------------------------------------------------------

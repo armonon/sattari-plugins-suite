@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariDeploymentTarget.cmake)
-project(SATTARI_VOCAL_ENGINE_PLUGIN VERSION 0.2.0)
+project(SATTARI_VOCAL_ENGINE_PLUGIN VERSION 0.3.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,8 +13,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariRubberBand.cmake)
 set(VOCAL_ENGINE_SOURCES
     src/Params.cpp
     src/Presets.cpp
+    src/Assistant.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    src/EditorPanels.cpp
     src/rack/VeRack.cpp)
 
 # Lock runs Auto Pitch's Extreme Live engine (sattari_audio_core/SattariLivePitchEngine.h,

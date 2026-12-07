@@ -1,9 +1,88 @@
-# Sattari Vocal Engine — v0.2
+# Sattari Vocal Engine — v0.3
 
-Vocal plugin (VST3, AU, Standalone) in the Sattari suite: six macro knobs, Tracking and Mix
-modes, the Performance Map with Expression and map locks, six factory presets, undo/redo and
-local Quick Actions — now on an eight-slot rack built on the suite's shared slot-rack engine
-(`core/include/sattari_audio_core/rack/`, the same engine Sattari Modular runs on).
+Vocal plugin (VST3, AU, Standalone) in the Sattari suite: six macro knobs (Impact, Lock,
+Texture, Presence, Layers, Space) with modes, three levels of control, internal buses with a
+mixer, smart reverb and delay, a performance-reactive engine, a preset system with morphing
+and Smart Lock, and an offline Assistant — on an eight-slot rack built on the suite's shared
+slot-rack engine (`core/include/sattari_audio_core/rack/`, the engine Sattari Modular runs on).
+
+## What v0.3 adds
+
+**Three levels of control.** Level 1 is the six knobs and their modes. Level 2 (Sound
+Shaping) gives each knob four plain-language sliders (Impact: Punch, Weight, Control, Speed;
+Lock: Speed, Humanize, Glide, Vox; Texture: Warmth, Grit, Crush, Blend; Presence: Body,
+Clarity, Brightness, Air; Layers: Voices, Spread, Humanize, Blend; Space: Distance, Width,
+Echo, Tail), centred on the preset's own voicing. Level 3 (Studio) lists every one of the 52
+settings the knobs drive with its live value. Pin any of them to hold it whatever the knobs,
+Expression and details do. Studio also holds the Performance view (live analysis and map
+locks) and the rack.
+
+**Layers on VoxSynth.** Layers has five modes:
+- Off.
+- Double: one to four voices.
+- Wide: detuned, delayed, high-passed side copies that stay mono-compatible.
+- Harmony: up to four in-key voices, formants preserved.
+- Choir: up to twelve voices, each with its own timing drift, level wander, tone and pan, a
+  distance control, and a blend with a VoxSynth tuned choir run through a vocoder modulated by
+  the lead.
+
+Lock gains a Vox mode: VoxSynth follows the corrected voice in key and is blended in through
+the vocoder. Mode changes and morphs crossfade between paths.
+
+**Internal buses and mixer.** Lead, Doubles, Wide, Harmony, Choir, Reverb, Delay and
+Atmosphere each have:
+- level, pan and width
+- mute and solo (solo-in-place: soloing a source keeps the effect returns fed)
+- low and high cut, drive and compression
+- on source buses only, post-fader reverb, delay and atmosphere sends
+
+**Space.** A new 8-line FDN reverb with diffusion, early reflections, damping and
+modulation replaces the Freeverb placeholder. Around it:
+- Smart Reverb ducks the reverb while you sing.
+- The tempo-synced ping-pong delay is ducked under the next line.
+- Delay Throws re-feed the end of each phrase into the delay, so echoes land in the gaps.
+- Atmosphere is a long, dark, wide wash for drowned ad-libs.
+- Distance (Depth) pushes the dry voice back.
+
+**Performance-reactive engine.** Expression now also follows the delivery: syllable onsets
+add punch, held notes open the delay, and whispered passages bring detail forward.
+Map-locked knobs are never moved.
+
+**Presets.** 18 factory presets in categories (the six from v0.2 keep their places), plus:
+- Morph: blend toward a second preset. Levels crossfade, and modes switch at the midpoint
+  under a short blend.
+- Smart Lock: keep any of Impact, Lock, Texture, Presence, Layers, Space, Mixer or Key when
+  another preset loads.
+- User presets (`.vepreset`, JSON) that keep everything, including Studio pins.
+
+**A/B with loudness matching.** The louder side is turned down to the quieter one, and
+bypass is matched to the processed level, so comparisons are about sound rather than level.
+
+**Assistant.** Everything runs on the computer; nothing is uploaded. Every suggestion is a
+list of real controls with a tick box each. It applies in one undo step, or goes on side B
+so you can compare it loudness-matched.
+- Quick Actions: twenty built-in actions, plus your own (saved descriptions).
+- Describe Your Sound: an offline parser for plain descriptions. It understands intensity
+  ("a bit", "way more"), negation ("less", "too"), keys ("in C minor") and genre words, and it
+  lists the words it did not understand.
+- Match a Reference: analyses a WAV, AIFF, FLAC, MP3 or Ogg file (first 90 s) for
+  compression, tonal balance, width, reverb, pitch tightness and key, then sets the knobs to
+  match.
+- Learn My Voice: records 10 s through the plugin and measures range, sibilance, low-mid
+  build-up, dynamics, pitch stability and key. It sets the high-pass, de-esser, mud cut,
+  compression, Lock and key, and saves the voice profile.
+- Learning Through Listening: "I prefer A/B" builds a running taste (which way each knob
+  leans, which modes win), and "My taste" suggests a nudge in that direction.
+
+State version 3 adds the working architecture (Studio pins and Assistant changes) to every
+snapshot. v0.2 and v0.1 sessions load: their values are kept, new controls start at their
+defaults and the architecture comes from the stored preset.
+
+![Editor](docs/editor.png)
+
+![Assistant](docs/assistant.png)
+
+![Studio](docs/studio.png)
 
 ## The rack (v0.2)
 
@@ -23,8 +102,6 @@ local Quick Actions — now on an eight-slot rack built on the suite's shared sl
   over 4 ms, and an edit that holds the engine keeps the previous settings for that block.
 - State version 2 (binary, bounded reader). v0.1 sessions load into the default chain.
   Malformed state is rejected without changing anything.
-
-![Editor](docs/editor.png)
 
 ## Build
 
@@ -48,9 +125,17 @@ Renders synthetic vocal-like signals through the real processor and checks: no c
 −1 dBFS in every preset and mode, bit-exact output across host block sizes, pitch correction
 accuracy, Performance Map behaviour, map locks, reported latency and state recall; and for the
 rack: latency under reorder and bypass (impulse alignment), undo/scene/A-B recall, malformed
-state rejection, zero C++ allocations on the audio thread and click-free edits.
+state rejection, zero C++ allocations on the audio thread and click-free edits. v0.3 adds:
+- the harmony interval in key, choir stereo width and mono compatibility of Wide
+- the reverb tail, delay throws, and mixer mute/solo semantics
+- click-free morphing, Smart Lock and pins
+- v3 state round trip and v0.2 migration
+- Describe/Quick Action/custom-action plans and one-step undo
+- taste learning, and reference analysis (pitch tightness, key, reverb, width)
+- zero allocations with every new engine automated
 
-- `--snapshot docs/editor.png` renders the editor to an image.
+Options:
+- `--snapshot docs/editor.png [scale] [Mixer|Studio|Assistant]` renders the editor (optionally with a panel open) to an image.
 - `--dump <dir>` writes reference renders; `--null <dir>` compares against renders written by
   another build (the v0.1 session null).
 - `--bench [n]` measures per-callback CPU (p50/p99/max) and memory for 1 and 8 instances at 48 and 96 kHz / 64; `n` runs one configuration in a fresh process.
@@ -59,12 +144,14 @@ state rejection, zero C++ allocations on the audio thread and click-free edits.
 
 | Path | What it holds |
 | --- | --- |
-| `src/Params.*` | The fixed parameter set the DAW sees |
-| `src/Presets.*` | Knob maps, red zones and Map corners for each preset |
+| `src/Params.*` | The fixed parameter set the DAW sees (knobs, modes, details, buses, Smart Lock, morph) |
+| `src/Presets.*` | Setting metadata, knob maps with mode masks, red zones, Map corners, details, the 18 factory presets, JSON |
+| `src/Assistant.*` | Quick Actions, Describe, reference and voice analysis, voice profiles, taste model (offline) |
 | `src/PluginProcessor.*` | Input, gate, the rack, output; 32-sample control updates, Map blending, state |
 | `src/rack/VeRack.*` | Slot types, rack parameters, stage units and shared-module units |
-| `src/dsp/` | Gate, Lock (Auto Pitch Extreme Live engine), Presence, Impact, Texture, Doubler, Space, limiter, analyser |
-| `src/PluginEditor.*` | Main screen, slot strip, macro row |
+| `src/dsp/` | Gate, Lock (Extreme Live engine + VoxSynth Vox mode), Presence, Impact, Texture, Layers (doubles, wide, harmony, VoxSynth choir), bus strip, FDN reverb, Space (delay, throws, atmosphere), limiter, analyser |
+| `src/PluginEditor.*` | Look, main screen with knobs and details, header, morph and Smart Lock strip |
+| `src/EditorPanels.*` | Mixer, Studio (Processors, Performance, Rack) and the Assistant panel |
 | `tests/render_test.cpp` | Offline render test |
 
 ## Known limits
@@ -72,7 +159,9 @@ state rejection, zero C++ allocations on the audio thread and click-free edits.
 - Lock uses Auto Pitch's Extreme Live engine in both modes (about 2 ms, reported to the host). Mix mode does not use the Studio (Rubber Band) engine yet.
 - Mono stages process the mid signal; placed after Layers or Space they leave the stereo side untouched.
 - Not yet in `config/products.json`, so it is outside the release catalog and its contracts.
-- Reverb is JUCE's built-in Freeverb, a placeholder.
+- The Assistant is local and rule-based. "Say It" (voice input) and any cloud model are not included.
+- Studio pins and corner offsets are edited per setting; there is no editor yet for the Performance Map corners or for a preset's knob curves.
+- Harmony and choir voices follow the key and scale controls; in Chromatic they use a major-scale interval set.
 - At 64-sample blocks Lock's analysis lands in some callbacks only, so p99 CPU is about 5x the median (17.5% vs about 3% of one core, 48 kHz). v0.1 behaves the same. Eight instances on one thread exceed real time at p99 at 64 samples.
 - Memory is about 7 MB per instance at 48 kHz, against 1.6 MB for v0.1. About 3 MB of that is latency-compensation headroom, so Face or Glass Choir can be inserted live without allocating on the audio thread.
 - Tested offline and with the automated host matrix; not yet listened to in Logic or Ableton.

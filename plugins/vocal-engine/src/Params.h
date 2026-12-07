@@ -14,30 +14,64 @@ inline constexpr const char* knobNames[NumKnobs]  = { "Impact", "Lock", "Texture
 inline constexpr const char* modeIds[NumKnobs]    = { "impact_mode", "lock_mode", "texture_mode", "presence_mode", "layers_mode", "space_mode" };
 inline constexpr const char* mapLockIds[NumKnobs] = { "maplock_impact", "maplock_lock", "maplock_texture", "maplock_presence", "maplock_layers", "maplock_space" };
 
+// Level 2 (Sound Shaping): four descriptive controls per knob, 0..1, 0.5 = as the preset sets it.
+inline constexpr int detailsPerKnob = 4;
+inline constexpr const char* detailNames[NumKnobs][detailsPerKnob] = {
+    { "Punch", "Weight", "Control", "Speed" },        // Impact
+    { "Speed", "Humanize", "Glide", "Vox" },          // Lock
+    { "Warmth", "Grit", "Crush", "Blend" },           // Texture
+    { "Body", "Clarity", "Brightness", "Air" },       // Presence
+    { "Voices", "Spread", "Humanize", "Blend" },      // Layers
+    { "Distance", "Width", "Echo", "Tail" },          // Space
+};
+juce::String detailId (int knob, int detail);
+
+// Smart Lock: categories kept when another preset loads.
+enum SmartLockCategory { SmartImpact, SmartLock, SmartTexture, SmartPresence, SmartLayers, SmartSpace, SmartMixer, SmartKey, NumSmartLocks };
+inline constexpr const char* smartLockNames[NumSmartLocks] = { "Impact", "Lock", "Texture", "Presence", "Layers", "Space", "Mixer", "Key" };
+juce::String smartLockId (int category);
+
+// Internal buses (the effects mixer). Sources feed the Reverb, Delay and Atmosphere returns.
+enum Bus { BusLead, BusDouble, BusWide, BusHarmony, BusChoir, BusReverb, BusDelay, BusAtmos, NumBuses };
+inline constexpr const char* busIds[NumBuses]   = { "lead", "double", "wide", "harmony", "choir", "reverb", "delay", "atmos" };
+inline constexpr const char* busNames[NumBuses] = { "Lead", "Doubles", "Wide", "Harmony", "Choir", "Reverb", "Delay", "Atmosphere" };
+inline constexpr bool isSourceBus (int b) { return b <= BusChoir; }
+enum BusProp { BusLevel, BusPan, BusWidth, BusMute, BusSolo, BusLowCut, BusHighCut, BusDrive, BusComp, BusReverbSend, BusDelaySend, BusAtmosSend, NumBusProps };
+inline constexpr const char* busPropIds[NumBusProps] = { "level", "pan", "width", "mute", "solo", "lowcut", "highcut", "drive", "comp", "rsend", "dsend", "asend" };
+juce::String busId (int bus, int prop);
+inline bool busHasProp (int bus, int prop) { return isSourceBus (bus) || prop < BusReverbSend; }
+
 namespace pid
 {
-inline constexpr const char* inGain     = "in_gain";
-inline constexpr const char* outGain    = "out_gain";
-inline constexpr const char* expression = "expression";
-inline constexpr const char* key        = "key";
-inline constexpr const char* scale      = "scale";
-inline constexpr const char* quality    = "quality";
-inline constexpr const char* bypass     = "bypass";
+inline constexpr const char* inGain      = "in_gain";
+inline constexpr const char* outGain     = "out_gain";
+inline constexpr const char* expression  = "expression";
+inline constexpr const char* key         = "key";
+inline constexpr const char* scale       = "scale";
+inline constexpr const char* quality     = "quality";
+inline constexpr const char* bypass      = "bypass";
+// v0.3
+inline constexpr const char* morphAmount = "morph_amount";
+inline constexpr const char* morphTarget = "morph_target";
+inline constexpr const char* abMatch     = "ab_match";
 } // namespace pid
 
 // Mode indices, in the order of modeChoices().
 enum ImpactMode   { ImpactSmooth, ImpactPunch, ImpactAggressive };
-enum LockMode     { LockNatural, LockTight, LockMelodic, LockRobotic };
+enum LockMode     { LockNatural, LockTight, LockMelodic, LockRobotic, LockVox };
 enum TextureMode  { TextureClean, TextureAnalog, TextureGrit, TextureDigital };
 enum PresenceMode { PresenceNatural, PresenceForward, PresenceRadio, PresenceDark };
-enum LayersMode   { LayersOff, LayersDouble };
+enum LayersMode   { LayersOff, LayersDouble, LayersWide, LayersHarmony, LayersChoir };
 enum SpaceMode    { SpaceRoom, SpaceHall, SpaceEcho, SpaceAtmosphere };
 enum Quality      { QualityTracking, QualityMix };
+
+inline constexpr unsigned modeBit (int mode) { return 1u << (unsigned) mode; }
 
 juce::StringArray modeChoices (int knob);
 juce::StringArray keyNames();
 juce::StringArray scaleNames();
 std::array<bool, 12> scaleMask (int scaleIndex);
+juce::StringArray factoryPresetNames();
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace ve

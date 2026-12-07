@@ -12,6 +12,7 @@
 //   --bench [n]               per-callback CPU (p50/p99/max) and memory (configuration n only), then exit
 
 #include "../src/PluginProcessor.h"
+#include "../src/Assistant.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include <functional>
@@ -22,11 +23,12 @@
 #include <new>
 #include <mach/mach.h>
 
-// ---- Allocation probe: counts C++ allocations while armed (audio-thread checks). ----
-namespace allocationProbe { std::atomic<bool> armed { false }; std::atomic<int> count { 0 }; }
+// ---- Allocation probe: counts C++ allocations on the armed thread (audio-thread checks).
+// Thread-local, so background threads (the shared tempo poller) are not counted. ----
+namespace allocationProbe { thread_local bool armed = false; std::atomic<int> count { 0 }; }
 void* operator new (std::size_t size)
 {
-    if (allocationProbe::armed.load (std::memory_order_relaxed)) allocationProbe::count.fetch_add (1);
+    if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
     if (void* p = std::malloc (size == 0 ? 1 : size)) return p;
     throw std::bad_alloc();
 }
@@ -357,11 +359,12 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
 
-    // --snapshot <file.png> [scale]: render the editor offscreen (scale 1 or 2, default 2)
-    // with a shared module in slot 7 and two macros assigned, save it, then exit.
-    if ((argc == 3 || argc == 4) && juce::String (argv[1]) == "--snapshot")
+    // --snapshot <file.png> [scale] [panel]: render the editor offscreen (scale 1 or 2, default 2)
+    // with a shared module in slot 7 and two macros assigned, save it, then exit. panel is
+    // one of the header buttons to press first: Mixer, Studio or Assistant.
+    if ((argc >= 3 && argc <= 5) && juce::String (argv[1]) == "--snapshot")
     {
-        const float scale = argc == 4 ? juce::jlimit (1.0f, 3.0f, (float) std::atof (argv[3])) : 2.0f;
+        const float scale = argc >= 4 ? juce::jlimit (1.0f, 3.0f, (float) std::atof (argv[3])) : 2.0f;
         VocalEngineProcessor p;
         p.loadPreset (1);
         p.selectModule (6, ve::rack::deess);
@@ -370,6 +373,10 @@ int main (int argc, char** argv)
         setParam (p, ve::rack::macroId (0).toRawUTF8(), 0.4f);
         render512 (p, tone (2.0, 220.0, 0.6f));
         std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        if (argc == 5)
+            for (auto* child : editor->getChildren())
+                if (auto* b = dynamic_cast<juce::TextButton*> (child); b != nullptr && b->getButtonText() == juce::String (argv[4]))
+                { b->setToggleState (true, juce::dontSendNotification); if (b->onClick) b->onClick(); }
         const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
         juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         file.deleteFile();
@@ -788,6 +795,373 @@ int main (int argc, char** argv)
         }
         check (allocationProbe::count.load() == 0,
                juce::String::formatted ("Zero C++ allocations in 400 automated callbacks with stages, Comp and EQ (%d counted)", allocationProbe::count.load()));
+    }
+
+    // =============================================================================
+    // v0.3
+    // =============================================================================
+    auto presetIndex = [] (const char* name)
+    {
+        const auto& presets = factoryPresets();
+        for (size_t i = 0; i < presets.size(); ++i) if (presets[i].name == name) return (int) i;
+        return 0;
+    };
+    auto rmsRange = [] (const std::vector<float>& v, size_t from, size_t to)
+    {
+        double e = 0;
+        for (size_t i = from; i < to; ++i) e += (double) v[i] * v[i];
+        return (float) std::sqrt (e / (double) std::max<size_t> (1, to - from));
+    };
+    // Energy at one frequency (Goertzel), normalised by length.
+    auto goertzel = [] (const std::vector<float>& v, size_t from, size_t to, double hz)
+    {
+        const double w = juce::MathConstants<double>::twoPi * hz / sr, c = 2.0 * std::cos (w);
+        double s1 = 0, s2 = 0;
+        for (size_t i = from; i < to; ++i) { const double s0 = v[i] + c * s1 - s2; s2 = s1; s1 = s0; }
+        return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) / (double) (to - from);
+    };
+
+    std::printf ("== Layers: harmony, choir, wide\n");
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Harmonic Backing"));
+        setParam (p, pid::key, 0.0f);     // C
+        setParam (p, pid::scale, 1.0f);   // major
+        setParam (p, knobIds[Layers], 0.8f);
+        setParam (p, pid::expression, 0.0f);
+        const auto r = render512 (p, tone (3.0, 220.0, 0.4f));
+        const auto view = p.liveView.load();
+        bool third = false;
+        for (int n : view.harmonyNotes) third = third || n == 60;
+        // A3 in C major: the diatonic third above is C4 (261.6 Hz), not C#4 (277.2 Hz).
+        const size_t from = (size_t) (1.5 * sr), to = (size_t) (2.9 * sr);
+        const double c4 = goertzel (r.left, from, to, 261.63), cs4 = goertzel (r.left, from, to, 277.18);
+        check (third && c4 > 4.0 * cs4,
+               juce::String::formatted ("Harmony on A3 in C major: voices at %s, energy C4 %.2e vs C#4 %.2e (lead %d)",
+                                        juce::String (view.harmonyNotes[0]) .toRawUTF8(), c4, cs4, view.leadNote));
+    }
+    {
+        VocalEngineProcessor dryP, choirP;
+        for (auto* p : { &dryP, &choirP }) { p->loadPreset (presetIndex ("Choir Backing")); setParam (*p, knobIds[Space], 0.0f); setParam (*p, pid::expression, 0.0f); }
+        setParam (dryP, knobIds[Layers], 0.0f);
+        setParam (choirP, knobIds[Layers], 0.9f);
+        const auto input = tone (3.0, 196.0, 0.4f);
+        const auto a = render512 (dryP, input), b = render512 (choirP, input);
+        std::vector<float> sideA (a.left.size()), sideB (b.left.size());
+        for (size_t i = 0; i < sideA.size(); ++i) { sideA[i] = 0.5f * (a.left[i] - a.right[i]); sideB[i] = 0.5f * (b.left[i] - b.right[i]); }
+        const size_t from = (size_t) (1.0 * sr), to = (size_t) (2.9 * sr);
+        const float widthDry = rmsRange (sideA, from, to) / std::max (1e-9f, rmsRange (a.left, from, to));
+        const float widthChoir = rmsRange (sideB, from, to) / std::max (1e-9f, rmsRange (b.left, from, to));
+        float diff = 0;
+        for (size_t i = from; i < to; ++i) diff += std::abs (a.left[i] - b.left[i]);
+        check (widthChoir > 0.15f && widthChoir > widthDry + 0.1f && diff / (float) (to - from) > 1e-3f,
+               juce::String::formatted ("Choir adds a stereo ensemble: side/left %.2f (Layers 0: %.2f)", widthChoir, widthDry));
+    }
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Stereo Melodic"));
+        setParam (p, knobIds[Layers], 1.0f);
+        setParam (p, knobIds[Space], 0.0f);
+        const auto r = render512 (p, tone (3.0, 220.0, 0.4f));
+        const size_t from = (size_t) (1.0 * sr), to = (size_t) (2.9 * sr);
+        std::vector<float> mid (r.left.size());
+        for (size_t i = 0; i < mid.size(); ++i) mid[i] = 0.5f * (r.left[i] + r.right[i]);
+        const float l = rmsRange (r.left, from, to), rr = rmsRange (r.right, from, to);
+        const float ratio = rmsRange (mid, from, to) / std::sqrt (0.5f * (l * l + rr * rr));
+        check (ratio > 0.75f, juce::String::formatted ("Wide layers stay mono-compatible: mono sum at %.1f dB of the stereo level", 20.0f * std::log10 (ratio)));
+    }
+
+    std::printf ("== Space: reverb tail, delay throws, atmosphere\n");
+    {
+        auto tail = [&] (float space)
+        {
+            VocalEngineProcessor p;
+            p.loadPreset (presetIndex ("Atmospheric"));
+            setParam (p, knobIds[Space], space);
+            setParam (p, knobIds[Layers], 0.0f);
+            auto input = tone (0.6, 220.0, 0.5f);
+            input.resize ((size_t) (2.6 * sr), 0.0f);
+            const auto r = render512 (p, input);
+            return 20.0f * std::log10 (std::max (1e-9f, rmsRange (r.left, (size_t) (0.9 * sr), (size_t) (1.6 * sr)))
+                                       / std::max (1e-9f, rmsRange (r.left, (size_t) (0.2 * sr), (size_t) (0.55 * sr))));
+        };
+        const float wet = tail (0.85f), dry = tail (0.0f);
+        check (wet > -40.0f && wet > dry + 20.0f,
+               juce::String::formatted ("Reverb tail 0.3-1.0 s after the note: %.1f dB with Space 85%%, %.1f dB with Space 0", wet, dry));
+    }
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Drowned Ad-Libs"));
+        setParam (p, modeIds[Space], (float) SpaceEcho);
+        setParam (p, knobIds[Space], 0.7f);
+        std::vector<float> input;
+        for (int k = 0; k < 4; ++k)
+        {
+            const auto t = tone (0.7, 196.0 * std::exp2 (k / 12.0), 0.5f);
+            input.insert (input.end(), t.begin(), t.end());
+            input.resize (input.size() + (size_t) (0.7 * sr), 0.0f);
+        }
+        render512 (p, input);
+        const int throws = p.liveView.load().throws;
+        check (throws >= 3, juce::String::formatted ("Delay throws: %d fired after 4 phrases in Echo mode", throws));
+    }
+
+    std::printf ("== Mixer\n");
+    {
+        auto renderWith = [&] (const std::function<void (VocalEngineProcessor&)>& setup)
+        {
+            VocalEngineProcessor p;
+            p.loadPreset (presetIndex ("Vintage Double"));
+            setParam (p, knobIds[Space], 0.5f);
+            setup (p);
+            return render512 (p, tone (2.0, 220.0, 0.4f));
+        };
+        const auto all = renderWith ([] (VocalEngineProcessor& p) { for (int b = 0; b < NumBuses; ++b) setParam (p, busId (b, BusMute).toRawUTF8(), 1.0f); });
+        const auto solo = renderWith ([] (VocalEngineProcessor& p) { setParam (p, busId (BusLead, BusSolo).toRawUTF8(), 1.0f); });
+        const auto others = renderWith ([] (VocalEngineProcessor& p) { for (int b = 1; b < NumBuses; ++b) setParam (p, busId (b, BusMute).toRawUTF8(), 1.0f); });
+        const auto normal = renderWith ([] (VocalEngineProcessor&) {});
+        const size_t from = (size_t) (0.5 * sr), to = all.left.size();
+        float soloDiff = 0, normalDiff = 0;
+        for (size_t i = from; i < to; ++i) { soloDiff = std::max (soloDiff, std::abs (solo.left[i] - others.left[i])); normalDiff = std::max (normalDiff, std::abs (normal.left[i] - others.left[i])); }
+        const float silent = 20.0f * std::log10 (std::max (1e-9f, rmsRange (all.left, from, to)));
+        check (silent < -80.0f, juce::String::formatted ("Every bus muted: output %.1f dBFS", silent));
+        check (soloDiff < 1.0e-4f && normalDiff > 1.0e-2f,
+               juce::String::formatted ("Solo Lead equals muting every other bus (max difference %.2e; with nothing muted %.2e)", soloDiff, normalDiff));
+    }
+
+    std::printf ("== Presets: morph, Smart Lock, pins\n");
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Clean Rap"));
+        setParam (p, pid::morphTarget, (float) presetIndex ("Atmospheric"));
+        setParam (p, pid::expression, 0.0f);
+        // A pure tone; the morph sweeps 0 -> 1 across the middle two seconds.
+        const auto input = tone (4.0, 220.0, 0.35f);
+        p.prepareToPlay (sr, 256);
+        juce::AudioBuffer<float> block (2, 256); juce::MidiBuffer midi;
+        std::vector<float> out (input.size());
+        for (size_t pos = 0; pos + 256 <= input.size(); pos += 256)
+        {
+            const float t = (float) pos / (float) sr;
+            setParam (p, pid::morphAmount, juce::jlimit (0.0f, 1.0f, (t - 1.0f) / 2.0f));
+            for (int ch = 0; ch < 2; ++ch) std::copy (input.begin() + (long) pos, input.begin() + (long) pos + 256, block.getWritePointer (ch));
+            p.processBlock (block, midi);
+            std::copy (block.getReadPointer (0), block.getReadPointer (0) + 256, out.begin() + (long) pos);
+        }
+        auto maxD2 = [&] (size_t from, size_t to) { float m = 0; for (size_t i = from + 1; i + 1 < to; ++i) m = std::max (m, std::abs (out[i + 1] - 2 * out[i] + out[i - 1])); return m; };
+        const float before = maxD2 ((size_t) (0.5 * sr), (size_t) (1.0 * sr)), after = maxD2 ((size_t) (3.4 * sr), (size_t) (3.9 * sr));
+        const float during = maxD2 ((size_t) (1.0 * sr), (size_t) (3.0 * sr));
+        check (during < 2.5f * std::max (before, after),
+               juce::String::formatted ("Morph Clean Rap -> Atmospheric without clicks: largest 2nd difference %.4f (static %.4f / %.4f)", during, before, after));
+    }
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (0);
+        setParam (p, knobIds[Impact], 0.91f);
+        setParam (p, modeIds[Impact], (float) ImpactSmooth);
+        setParam (p, detailId (Impact, 0).toRawUTF8(), 0.8f);
+        setParam (p, busId (BusLead, BusLevel).toRawUTF8(), -4.0f);
+        setParam (p, smartLockId (SmartImpact).toRawUTF8(), 1.0f);
+        setParam (p, smartLockId (SmartMixer).toRawUTF8(), 1.0f);
+        const int target = presetIndex ("Clean Pop");
+        p.loadPreset (target);
+        const auto& preset = factoryPresets()[(size_t) target];
+        const bool kept = std::abs (p.value (knobIds[Impact]) - 0.91f) < 0.01f && juce::roundToInt (p.value (modeIds[Impact])) == ImpactSmooth
+                       && std::abs (p.value (detailId (Impact, 0)) - 0.8f) < 0.01f && std::abs (p.value (busId (BusLead, BusLevel)) + 4.0f) < 0.05f;
+        const bool loaded = std::abs (p.value (knobIds[Texture]) - preset.knobs[Texture]) < 0.01f;
+        check (kept && loaded, "Smart Lock keeps Impact (knob, mode, details) and the mixer while the rest of the preset loads");
+    }
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Atmospheric"));
+        setParam (p, knobIds[Space], 1.0f);
+        p.setPinned ((int) EP::ReverbSend, 0.05f);
+        render512 (p, tone (0.5, 220.0, 0.3f));
+        const float send = at (p.liveView.load().settings, EP::ReverbSend);
+        check (std::abs (send - 0.05f) < 1e-4f, juce::String::formatted ("A pinned setting holds against the knob: Reverb Send %.3f with Space at 100%%", send));
+    }
+
+    std::printf ("== State v3 and v0.2 migration\n");
+    {
+        juce::MemoryBlock blob;
+        {
+            VocalEngineProcessor p;
+            p.loadPreset (presetIndex ("Drill"));
+            setParam (p, detailId (Presence, 3).toRawUTF8(), 0.77f);
+            setParam (p, busId (BusChoir, BusPan).toRawUTF8(), -0.4f);
+            p.setPinned ((int) EP::Warmth, 2.5f);
+            p.getStateInformation (blob);
+        }
+        VocalEngineProcessor q;
+        const bool ok = q.restoreState (blob.getData(), (int) blob.getSize()).wasOk();
+        const auto arch = q.workingArch();
+        check (ok && std::abs (arch.overrides[(size_t) EP::Warmth] - 2.5f) < 1e-4f && std::abs (q.value (detailId (Presence, 3)) - 0.77f) < 0.01f
+                  && std::abs (q.value (busId (BusChoir, BusPan)) + 0.4f) < 0.01f && q.presetDisplayName() == "Drill",
+               "v3 state keeps details, mixer, pins and the preset's architecture");
+
+        // A v0.2 session: version 2, no ARCH, only v0.2 parameters.
+        juce::StringArray v3Only;
+        for (int k = 0; k < NumKnobs; ++k) for (int d = 0; d < detailsPerKnob; ++d) v3Only.add (detailId (k, d));
+        for (int b = 0; b < NumBuses; ++b) for (int prop = 0; prop < NumBusProps; ++prop) if (busHasProp (b, prop)) v3Only.add (busId (b, prop));
+        for (int c = 0; c < NumSmartLocks; ++c) v3Only.add (smartLockId (c));
+        v3Only.addArray ({ pid::morphAmount, pid::morphTarget, pid::abMatch });
+        auto tree = juce::ValueTree::readFromData (blob.getData(), blob.getSize());
+        tree.setProperty ("version", 2, nullptr);
+        tree.setProperty ("preset", 2, nullptr);
+        std::function<void (juce::ValueTree)> strip = [&] (juce::ValueTree t)
+        {
+            for (int i = t.getNumChildren(); --i >= 0;)
+            {
+                auto c = t.getChild (i);
+                if (c.hasType ("ARCH") || (c.hasType ("PARAM") && v3Only.contains (c.getProperty ("id").toString()))) t.removeChild (i, nullptr);
+                else strip (c);
+            }
+            if (t.hasProperty ("preset")) t.setProperty ("preset", 2, nullptr);
+        };
+        strip (tree);
+        auto params = tree.getChildWithName (q.apvts.state.getType());
+        params.getChildWithProperty ("id", knobIds[Impact]).setProperty ("value", 0.37f, nullptr);
+        juce::MemoryOutputStream v2;
+        tree.writeToStream (v2);
+        VocalEngineProcessor m;
+        const auto r = m.restoreState (v2.getData(), (int) v2.getDataSize());
+        check (r.wasOk() && std::abs (m.value (knobIds[Impact]) - 0.37f) < 0.01f && std::abs (m.value (detailId (Presence, 3)) - 0.5f) < 0.01f
+                  && m.presetDisplayName() == factoryPresets()[2].name,
+               "v0.2 session migrates: its values kept, v0.3 controls at defaults, architecture from its preset (" + r.getErrorMessage() + ")");
+    }
+
+    std::printf ("== Assistant\n");
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Clean Rap"));
+        render512 (p, tone (0.3, 220.0, 0.3f));
+        const auto ctx = assistant::contextFrom (p);
+        const auto s = assistant::describe ("Make it warmer and a bit wider, with harmonies, way more reverb, less sibilant, in C minor", ctx);
+        auto has = [&s] (const juce::String& id, std::function<bool (float)> ok)
+        {
+            for (const auto& e : s.plan) if (e.id == id && ok (e.value)) return true;
+            return false;
+        };
+        const bool good = has (modeIds[Layers], [] (float v) { return juce::roundToInt (v) == LayersHarmony; })
+                       && has (detailId (Texture, 0), [&] (float v) { return v > ctx.details[Texture * detailsPerKnob]; })
+                       && has (knobIds[Space], [&] (float v) { return v > ctx.knobs[Space] + 0.2f; })
+                       && has (pid::key, [] (float v) { return juce::roundToInt (v) == 0; })
+                       && has (pid::scale, [] (float v) { return juce::roundToInt (v) == 2; })
+                       && has ("Deess", [&] (float v) { return v > at (ctx.settings, EP::Deess); });
+        check (good, "Describe: \"warmer, a bit wider, harmonies, way more reverb, less sibilant, in C minor\" -> " + juce::String ((int) s.plan.size()) + " changes, all expected ones present");
+
+        const auto before = p.currentSnapshot();
+        const auto done = p.applyPlan (s.plan);
+        const bool applied = juce::roundToInt (p.value (modeIds[Layers])) == LayersHarmony && std::isfinite (p.workingArch().overrides[(size_t) EP::Deess]);
+        p.undo();
+        const bool undone = juce::roundToInt (p.value (modeIds[Layers])) == juce::roundToInt (assistant::valueIn (before, modeIds[Layers]))
+                         && ! std::isfinite (p.workingArch().overrides[(size_t) EP::Deess]);
+        check (applied && undone && done.size() == (int) s.plan.size(), "A plan applies in one step and one undo reverts all of it");
+
+        int nonEmpty = 0;
+        for (int i = 0; i < (int) assistant::builtInActions().size(); ++i) nonEmpty += assistant::quickAction (i, ctx).plan.empty() ? 0 : 1;
+        check (nonEmpty >= (int) assistant::builtInActions().size() - 1,
+               juce::String::formatted ("Quick Actions: %d of %d propose changes from Clean Rap", nonEmpty, (int) assistant::builtInActions().size()));
+
+        auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ve-test-" + juce::String (juce::Random::getSystemRandom().nextInt64()));
+        {
+            assistant::CustomActions actions (tmp.getChildFile ("qa.json"));
+            actions.add ({ "Dark verb", "darker with a big hall", {} });
+            assistant::CustomActions reread (tmp.getChildFile ("qa.json"));
+            const auto run = reread.list().size() == 1 ? reread.run (0, ctx) : assistant::Suggestion {};
+            bool hall = false;
+            for (const auto& e : run.plan) hall = hall || (e.id == modeIds[Space] && juce::roundToInt (e.value) == SpaceHall);
+            check (hall, "Custom Quick Action saved, reloaded and run");
+
+            assistant::TasteModel taste (tmp.getChildFile ("taste.json"));
+            auto brighter = p.currentSnapshot();
+            brighter.getChildWithProperty ("id", knobIds[Presence]).setProperty ("value", std::min (1.0f, ctx.knobs[Presence] + 0.3f), nullptr);
+            for (int i = 0; i < 4; ++i) taste.recordChoice (brighter, p.currentSnapshot());
+            const auto lean = taste.suggest (assistant::contextFrom (p));
+            bool morePresence = false;
+            for (const auto& e : lean.plan) morePresence = morePresence || (e.id == knobIds[Presence] && e.value > p.value (knobIds[Presence]));
+            check (morePresence, "Learning through listening: after preferring the brighter side, it suggests more Presence");
+        }
+        tmp.deleteRecursively();
+    }
+    {
+        // Synthetic singing: notes of A natural minor, exactly in tune vs. drifting +-30 cents.
+        auto sing = [] (float drift, bool reverb)
+        {
+            const int notes[] = { 57, 60, 64, 62, 60, 59, 57, 64, 65, 64, 62, 60, 57, 69, 67, 64 };
+            juce::Random rng (5);
+            juce::AudioBuffer<float> b (2, (int) (sr * 8.0));
+            b.clear();
+            double phase = 0;
+            for (int i = 0; i < b.getNumSamples(); ++i)
+            {
+                const int idx = (int) ((double) i / (sr * 0.5));
+                const double local = std::fmod ((double) i / sr, 0.5);
+                const double cents = drift * std::sin (juce::MathConstants<double>::twoPi * 0.9 * (double) i / sr + idx);
+                const double hz = 440.0 * std::exp2 ((notes[idx % 16] - 69 + cents / 100.0) / 12.0);
+                const float env = (float) std::min (1.0, local / 0.02) * (float) std::min (1.0, (0.42 - local) / 0.03);
+                const float s = local < 0.42 ? harmonicSample (phase, hz) * 0.4f * std::max (0.0f, env) : 0.0f;
+                b.setSample (0, i, s);
+                b.setSample (1, i, s);
+            }
+            if (reverb)
+            {
+                std::vector<float> ir ((size_t) (sr * 1.2));
+                for (size_t k = 0; k < ir.size(); ++k) ir[k] = (rng.nextFloat() * 2 - 1) * std::exp (-6.9f * (float) k / (float) (sr * 1.2)) * 0.02f;
+                juce::AudioBuffer<float> wet (2, b.getNumSamples());
+                wet.clear();
+                const float* x = b.getReadPointer (0);
+                for (int i = 0; i < b.getNumSamples(); i += 1)
+                    if (x[i] != 0.0f)
+                        for (size_t k = 0; k < ir.size(); k += 3)
+                            if (i + (int) k < wet.getNumSamples()) wet.addSample ((int) (k % 2), i + (int) k, x[i] * ir[k] * 3.0f);
+                b.addFrom (0, 0, wet, 0, 0, b.getNumSamples());
+                b.addFrom (1, 0, wet, 1, 0, b.getNumSamples());
+            }
+            return b;
+        };
+        const auto tight = assistant::analyse (sing (0.0f, false), sr);
+        const auto loose = assistant::analyse (sing (30.0f, false), sr);
+        check (tight.pitchSpreadCents >= 0 && tight.pitchSpreadCents < 6.0f && loose.pitchSpreadCents > tight.pitchSpreadCents + 6.0f,
+               juce::String::formatted ("Pitch tightness: %.1f cents in tune, %.1f cents drifting", tight.pitchSpreadCents, loose.pitchSpreadCents));
+        check (tight.key == 9 && tight.scale == 2,
+               "Key detection: A natural minor melody read as " + (tight.key >= 0 ? keyNames()[tight.key] + " " + scaleNames()[tight.scale] : juce::String ("unclear")));
+        const auto wet = assistant::analyse (sing (0.0f, true), sr);
+        check (wet.reverb > tight.reverb + 0.2f && wet.width > tight.width + 0.05f,
+               juce::String::formatted ("Reference analysis sees reverb (%.2f vs dry %.2f) and width (%.2f vs %.2f)", wet.reverb, tight.reverb, wet.width, tight.width));
+        VocalEngineProcessor p;
+        const auto s = assistant::matchReference (tight, assistant::contextFrom (p));
+        bool robotic = false;
+        for (const auto& e : s.plan) robotic = robotic || (e.id == modeIds[Lock] && juce::roundToInt (e.value) == LockRobotic);
+        check (robotic, "Match a Reference: a hard-tuned reference sets Lock to Robotic");
+    }
+
+    std::printf ("== Audio thread (v0.3 engines)\n");
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Experimental Vox"));
+        setParam (p, modeIds[Space], (float) SpaceAtmosphere);
+        setParam (p, pid::morphTarget, (float) presetIndex ("Choir Backing"));
+        p.prepareToPlay (sr, 256);
+        juce::AudioBuffer<float> block (2, 256); juce::MidiBuffer midi;
+        juce::Random rng (11);
+        auto feed = [&] (int b) { for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < 256; ++i) block.setSample (ch, i, 0.3f * std::sin ((float) (b * 256 + i) * 0.03f)); };
+        for (int b = 0; b < 80; ++b) { feed (b); p.processBlock (block, midi); }
+        allocationProbe::count = 0;
+        for (int b = 0; b < 400; ++b)
+        {
+            for (int k = 0; k < NumKnobs; ++k) setParam (p, knobIds[k], rng.nextFloat());
+            setParam (p, pid::morphAmount, rng.nextFloat());
+            setParam (p, detailId (rng.nextInt (NumKnobs), rng.nextInt (detailsPerKnob)).toRawUTF8(), rng.nextFloat());
+            setParam (p, busId (rng.nextInt (NumBuses), BusLevel).toRawUTF8(), -20.0f + 20.0f * rng.nextFloat());
+            if (b % 40 == 0) setParam (p, modeIds[Layers], (float) (1 + (b / 40) % 4));
+            feed (b);
+            allocationProbe::armed = true;
+            p.processBlock (block, midi);
+            allocationProbe::armed = false;
+        }
+        check (allocationProbe::count.load() == 0,
+               juce::String::formatted ("Zero allocations with Vox lock, every Layers mode, Atmosphere, morph, details and mixer automated (%d counted)", allocationProbe::count.load()));
     }
 
     std::printf ("== Edits without clicks\n");

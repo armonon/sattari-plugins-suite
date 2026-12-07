@@ -3,11 +3,38 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <sattari_audio_core/rack/SattariRackHistory.h>
+#include <sattari_audio_core/SattariRealtime.h>
 #include "Params.h"
 #include "Presets.h"
 #include "dsp/Analyzer.h"
 #include "dsp/Dynamics.h"
 #include "rack/VeRack.h"
+
+namespace ve
+{
+// One editable change the Assistant (or a Quick Action) proposes. Every change is a real
+// control: a host parameter, or a setting pinned in the working architecture. Nothing is
+// hidden; each change is listed, applied in one undo step and can be compared or undone.
+struct Edit
+{
+    enum Kind { Param, Pin, Unpin } kind = Param;
+    juce::String id;       // Param: parameter ID; Pin/Unpin: EP id (epInfo().id)
+    float value = 0.0f;    // Param: actual (not normalised) value
+    juce::String label;    // what the user sees
+};
+using Plan = std::vector<Edit>;
+
+// What the editor reads every frame (published by the audio thread).
+struct LiveView
+{
+    EngineSettings settings {};
+    float activity = 0.0f, energy = 0.0f, delivery = 0.0f, onset = 0.0f, sustain = 0.0f, whisper = 0.0f;
+    float loudA = -100.0f, loudB = -100.0f, matchTrimDb = 0.0f;
+    int leadNote = -1, throws = 0;
+    int harmonyNotes[4] { -1, -1, -1, -1 };
+    int choirNotes[4] { -1, -1, -1, -1 };
+};
+} // namespace ve
 
 class VocalEngineProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
@@ -15,10 +42,12 @@ public:
     // Control values update every 32 samples, counted from the start of playback,
     // so output is identical whatever block size the host uses.
     static constexpr int controlChunk = 32;
-    // State schema: 1 = v0.1 XML of the fixed chain, 2 = binary rack state with scenes and A/B.
-    static constexpr int stateVersion = 2;
+    // State schema: 1 = v0.1 XML of the fixed chain, 2 = binary rack state with scenes and A/B,
+    // 3 = v0.3: adds the working architecture (Studio / Assistant edits) to every snapshot.
+    static constexpr int stateVersion = 3;
     // Largest latency one slot may report (Face and Glass Choir are the long ones).
     static constexpr int maximumSlotLatency = 16384;
+    static constexpr double voiceCaptureSeconds = 10.0;
 
     VocalEngineProcessor();
     ~VocalEngineProcessor() override;
@@ -37,7 +66,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 8.0; }
+    double getTailLengthSeconds() const override { return 10.0; }
 
     int getNumPrograms() override;
     int getCurrentProgram() override;
@@ -52,7 +81,7 @@ public:
     juce::AudioProcessorParameter* getBypassParameter() const override;
 
     // ---- Presets, history, scenes and A/B (message thread) ----
-    void loadPreset (int index);
+    void loadPreset (int index);                 // factory; honours Smart Lock
     void captureUndo();
     bool canUndo() const;
     bool canRedo() const;
@@ -63,6 +92,29 @@ public:
     void selectAB (int index);
     int selectedAB() const;
     void copyAB();
+    void setComparison (int side, const juce::ValueTree& snapshotTree);
+    juce::ValueTree currentSnapshot() { return snapshot(); }
+    juce::ValueTree comparisonSnapshot (int side);   // the live state for the selected side
+
+    // ---- User presets (message thread) ----
+    static juce::File userPresetFolder();
+    static juce::File userDataFolder();
+    juce::Result saveUserPreset (const juce::String& name);
+    juce::Result loadUserPreset (const juce::File& file);   // honours Smart Lock
+    juce::String presetDisplayName() const;
+
+    // ---- Working architecture: Studio Mode and the Assistant (message thread) ----
+    ve::Preset workingArch() const;
+    void setWorkingArch (const ve::Preset& p, bool undoable = true);
+    void setPinned (int ep, float value);        // NaN unpins
+    // Applies a plan in one undo step. Returns the labels of what changed.
+    juce::StringArray applyPlan (const ve::Plan& plan);
+
+    // ---- Learn My Voice capture (message thread starts and reads; the audio thread writes) ----
+    void startVoiceCapture();
+    bool isCapturingVoice() const { return captureArmed.load(); }
+    float voiceCaptureProgress() const;
+    bool takeVoiceCapture (juce::AudioBuffer<float>& out, double& sampleRateOut);   // false until finished
 
     // ---- Rack (message thread) ----
     int slotType (int slot) const;
@@ -83,6 +135,7 @@ public:
     int rackLatency() const { return currentRackLatency.load(); }
     int preparedUnitCount() const { return units.preparedCount(); }
     int installedUnitCount() const { return units.installedCount(); }
+    double getSampleRateForAnalysis() const { return sr; }
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -92,6 +145,7 @@ public:
     std::atomic<int> currentPreset { 0 };
     std::atomic<unsigned> uiRevision { 0 };
     sattari::rack::CallbackCpuMeter cpuMeter;
+    sattari::rt::AtomicSnapshot<ve::LiveView> liveView;
 
 private:
     struct Frame
@@ -113,6 +167,7 @@ private:
     bool readFrame();
     void updateRackLatency (int chunk);
     void handleAsyncUpdate() override;
+    void readMixer (ve::MixerSettings& m) const;
 
     juce::ValueTree snapshot();
     void restore (const juce::ValueTree& paramsTree, int preset);
@@ -121,10 +176,14 @@ private:
     void selectModuleInternal (int slot, int type);
     juce::Result validParams (const juce::ValueTree& tree, bool legacy) const;
     juce::ValueTree defaultsWith (const juce::ValueTree& legacy) const;
+    void publishArch();
+    void applyPresetWithSmartLock (const ve::Preset& incoming, const juce::NamedValueSet* extraParams, int factoryIndex);
 
     std::atomic<float>* knobParams[ve::NumKnobs] {};
     std::atomic<float>* modeParams[ve::NumKnobs] {};
     std::atomic<float>* mapLockParams[ve::NumKnobs] {};
+    std::array<std::atomic<float>*, ve::NumKnobs * ve::detailsPerKnob> detailParams {};
+    std::array<std::array<std::atomic<float>*, ve::NumBusProps>, ve::NumBuses> busParams {};
     std::atomic<float>* inGainParam = nullptr;
     std::atomic<float>* outGainParam = nullptr;
     std::atomic<float>* expressionParam = nullptr;
@@ -132,6 +191,9 @@ private:
     std::atomic<float>* scaleParam = nullptr;
     std::atomic<float>* qualityParam = nullptr;
     std::atomic<float>* bypassParam = nullptr;
+    std::atomic<float>* morphAmountParam = nullptr;
+    std::atomic<float>* morphTargetParam = nullptr;
+    std::atomic<float>* abMatchParam = nullptr;
 
     double sr = 48000.0;
     int unitBlock = controlChunk;
@@ -153,6 +215,48 @@ private:
     ve::Limiter limiter;
     ve::PerformanceAnalyzer analyzer;
     ve::DelayLine bypassL, bypassR;
+
+    // ---- Working architecture ----
+    // The message thread owns `working` and publishes a compiled copy; the audio thread
+    // takes it with a try-lock when the revision moves (keeping its previous copy otherwise).
+    ve::Preset working;                                  // under storageLock
+    ve::CompiledArch archShared;                         // under archLock
+    ve::CompiledArch archLocal;                          // audio thread
+    std::vector<ve::CompiledArch> factoryCompiled;       // read-only after construction
+    juce::SpinLock archLock;
+    std::atomic<unsigned> archRevision { 1 };
+    unsigned archSeen = 0;
+
+    // ---- Loudness matching (A/B and bypass) ----
+    struct KMeter
+    {
+        ve::Biquad shelfL, shelfR, hpL, hpR;
+        double power = 0.0, coef = 0.0;
+        double seconds = 0.0;
+        void prepare (double rate)
+        {
+            shelfL.highShelf (rate, 1681.0, 4.0); shelfR.highShelf (rate, 1681.0, 4.0);
+            hpL.highpass (rate, 38.0, 0.5); hpR.highpass (rate, 38.0, 0.5);
+            coef = std::exp (-1.0 / (rate * 3.0));
+            power = 0.0; seconds = 0.0;
+        }
+        void push (float l, float r, double dt)
+        {
+            const float a = hpL.process (shelfL.process (l)), b = hpR.process (shelfR.process (r));
+            const double p = 0.5 * ((double) a * a + (double) b * b);
+            if (p > 1.0e-8) { power = p + coef * (power - p); seconds += dt; }
+        }
+        float lufs() const { return seconds < 0.75 ? -100.0f : (float) (-0.691 + 10.0 * std::log10 (std::max (power, 1.0e-12))); }
+    };
+    std::array<KMeter, 2> abMeters;
+    KMeter dryMeter, wetMeter;
+    std::atomic<int> activeABSide { 0 };
+    float matchTrim = 1.0f, bypassTrim = 1.0f, matchTarget = 1.0f, bypassTrimTarget = 1.0f;
+
+    // ---- Learn My Voice capture ----
+    std::vector<float> captureBuffer;
+    std::atomic<bool> captureArmed { false }, captureReady { false };
+    std::atomic<int> captureWritten { 0 };
 
     // ---- Rack engine (shared with Sattari Modular) ----
     ve::rack::StageContext context;

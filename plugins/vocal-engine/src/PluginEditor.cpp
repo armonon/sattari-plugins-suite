@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginEditor.h"
+#include "EditorPanels.h"
+#include <map>
 
 using namespace ve;
 
@@ -26,6 +28,23 @@ Look::Look()
 
 void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& s)
 {
+    if (s.getProperties().contains ("compact"))
+    {
+        const auto b = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (4.0f);
+        const float rr = std::min (b.getWidth(), b.getHeight()) * 0.5f - 2.0f;
+        const auto c = b.getCentre();
+        juce::Path back, value;
+        back.addCentredArc (c.x, c.y, rr, rr, 0.0f, start, end, true);
+        value.addCentredArc (c.x, c.y, rr, rr, 0.0f, start, start + pos * (end - start), true);
+        g.setColour (track);
+        g.strokePath (back, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (accent);
+        g.strokePath (value, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const auto tip = c.getPointOnCircumference (rr - 4.0f, start + pos * (end - start));
+        g.setColour (text);
+        g.drawLine (c.x, c.y, tip.x, tip.y, 1.5f);
+        return;
+    }
     const auto bounds = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (10.0f);
     const float radius = std::min (bounds.getWidth(), bounds.getHeight()) * 0.5f - 6.0f;
     const auto centre = bounds.getCentre();
@@ -297,15 +316,15 @@ MacroControl::MacroControl (VocalEngineProcessor& p, int macroIndex) : engine (p
 void MacroControl::refresh()
 {
     const int t = engine.mappingTarget (macro, 0) - 1;
-    juce::String text = "M" + juce::String (macro + 1);
+    juce::String label = "M" + juce::String (macro + 1);
     if (t >= 0)
     {
         const int slot = t / ve::rack::macroControls, control = t % ve::rack::macroControls;
         const auto& info = engine.controlInfo (engine.slotType (slot), control);
-        text = juce::String (slot + 1) + " " + (info.valid ? info.name : "Control " + juce::String (control + 1));
-        if (engine.value (ve::rack::macroId (macro, "low1")) > engine.value (ve::rack::macroId (macro, "high1"))) text << " (rev)";
+        label = juce::String (slot + 1) + " " + (info.valid ? info.name : "Control " + juce::String (control + 1));
+        if (engine.value (ve::rack::macroId (macro, "low1")) > engine.value (ve::rack::macroId (macro, "high1"))) label << " (rev)";
     }
-    if (target.getButtonText() != text) target.setButtonText (text);
+    if (target.getButtonText() != label) target.setButtonText (label);
 }
 
 void MacroControl::showMenu()
@@ -354,22 +373,26 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     setLookAndFeel (&look);
     auto& apvts = engine.apvts;
 
-    title.setText ("VOCAL ENGINE  v0.2", juce::dontSendNotification);
+    title.setText ("VOCAL ENGINE  v0.3", juce::dontSendNotification);
     title.setFont (juce::FontOptions (16.0f, juce::Font::bold));
     addAndMakeVisible (title);
 
-    const auto& presets = factoryPresets();
-    for (int i = 0; i < (int) presets.size(); ++i)
-        presetBox.addItem (presets[(size_t) i].name, i + 1);
+    rebuildPresetMenu();
     presetBox.onChange = [this]
     {
-        const int index = presetBox.getSelectedId() - 1;
-        if (index >= 0 && index != engine.currentPreset.load())
-            engine.loadPreset (index);   // records its own undo step
+        const int id = presetBox.getSelectedId();
+        if (id <= 0) return;
+        if (id < 1000) engine.loadPreset (id - 1);   // records its own undo step; honours Smart Lock
+        else if (juce::isPositiveAndBelow (id - 1000, userPresets.size()))
+        {
+            const auto r = engine.loadUserPreset (userPresets[id - 1000]);
+            if (r.failed()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Preset", r.getErrorMessage());
+        }
     };
-    presetBox.setSelectedId (engine.currentPreset.load() + 1, juce::dontSendNotification);
-    shownPreset = engine.currentPreset.load();
     addAndMakeVisible (presetBox);
+    savePresetButton.setTooltip ("Save everything (knobs, modes, details, mixer, Studio pins) as your own preset");
+    savePresetButton.onClick = [this] { savePreset(); };
+    addAndMakeVisible (savePresetButton);
 
     auto addChoice = [&] (juce::ComboBox& box, const char* id, const juce::StringArray& items)
     {
@@ -391,7 +414,6 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
         auto& b = sceneButtons[(size_t) i];
         b.setButtonText (juce::String (i + 1));
         b.setTooltip ("Scene " + juce::String (i + 1) + ": switching keeps the scene you leave");
-        b.setClickingTogglesState (false);
         b.onClick = [this, i] { engine.selectScene (i); refreshHistoryButtons(); };
         addAndMakeVisible (b);
     }
@@ -406,10 +428,26 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     copyAB.setTooltip ("Copy this version to the other A/B side");
     copyAB.onClick = [this] { engine.copyAB(); };
     addAndMakeVisible (copyAB);
+    matchButton.setTooltip ("Loudness-matched A/B and bypass: compare sound, not level");
+    matchButton.setClickingTogglesState (true);
+    addAndMakeVisible (matchButton);
+    buttonAttachments.push_back (std::make_unique<ButtonAttachment> (apvts, pid::abMatch, matchButton));
     refreshHistoryButtons();
 
     addAndMakeVisible (bypassButton);
     buttonAttachments.push_back (std::make_unique<ButtonAttachment> (apvts, pid::bypass, bypassButton));
+
+    for (auto* b : { &mixerButton, &studioButton, &assistantButton })
+    {
+        b->setClickingTogglesState (true);
+        addAndMakeVisible (*b);
+    }
+    mixerButton.setTooltip ("The internal buses: lead, doubles, wide, harmony, choir and the effect returns");
+    studioButton.setTooltip ("Studio Mode: every processor setting, pins, live analysis and the rack");
+    assistantButton.setTooltip ("Quick Actions, Describe Your Sound, Match a Reference, Learn My Voice");
+    mixerButton.onClick = [this] { showOverlay (mixerButton.getToggleState() ? 1 : 0); };
+    studioButton.onClick = [this] { showOverlay (studioButton.getToggleState() ? 2 : 0); };
+    assistantButton.onClick = [this] { assistantPanel->setVisible (assistantButton.getToggleState()); resized(); };
 
     for (int k = 0; k < NumKnobs; ++k)
     {
@@ -428,16 +466,13 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
         addAndMakeVisible (label);
 
         addChoice (modeBoxes[(size_t) k], modeIds[k], modeChoices (k));
-
-        auto& lock = mapLocks[(size_t) k];
-        lock.setButtonText ("Map lock");
-        lock.setTooltip ("Keep this knob fixed when the Performance Map moves");
-        addAndMakeVisible (lock);
-        buttonAttachments.push_back (std::make_unique<ButtonAttachment> (apvts, mapLockIds[k], lock));
+        details.push_back (std::make_unique<ve::ui::DetailStrip> (engine, k));
+        addAndMakeVisible (*details.back());
     }
 
     expressionSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     expressionSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 48, 20);
+    expressionSlider.setTooltip ("How much your delivery moves the sound: onsets add punch, held notes open the delay, whispers bring detail forward");
     addAndMakeVisible (expressionSlider);
     sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, pid::expression, expressionSlider));
     expressionSlider.onDragStart = [this] { engine.captureUndo(); };
@@ -453,16 +488,15 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
 
     auto setupLabel = [this] (juce::Label& l, const juce::String& t)
     {
-        l.setText (t, juce::dontSendNotification);
-        l.setColour (juce::Label::textColourId, ui::quietText);
-        l.setFont (juce::FontOptions (12.0f));
+        ve::ui::styleCaption (l, t);
         addAndMakeVisible (l);
     };
     setupLabel (expressionLabel, "Expression");
     setupLabel (mapLabel, "Performance Map");
     setupLabel (inLabel, "In");
     setupLabel (outLabel, "Out");
-    setupLabel (quickLabel, "Quick actions");
+    setupLabel (morphLabel, "Morph to");
+    setupLabel (smartLockLabel, "Smart Lock");
     inLabel.setJustificationType (juce::Justification::centred);
     outLabel.setJustificationType (juce::Justification::centred);
 
@@ -470,54 +504,30 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     addAndMakeVisible (inMeter);
     addAndMakeVisible (outMeter);
 
-    struct Action { const char* name; const char* a; float da; const char* b; float db; };
-    const Action actions[] = {
-        { "More Punch", knobIds[Impact], 0.1f, nullptr, 0.0f },
-        { "Smoother",   knobIds[Impact], -0.1f, nullptr, 0.0f },
-        { "Grittier",   knobIds[Texture], 0.1f, nullptr, 0.0f },
-        { "Cleaner",    knobIds[Texture], -0.1f, nullptr, 0.0f },
-        { "Forward",    knobIds[Presence], 0.1f, nullptr, 0.0f },
-        { "Push Back",  knobIds[Presence], -0.1f, knobIds[Space], 0.1f },
-        { "Wider",      knobIds[Layers], 0.1f, nullptr, 0.0f },
-        { "Drier",      knobIds[Space], -0.1f, nullptr, 0.0f },
-    };
-    for (const auto& a : actions)
+    addChoice (morphTarget, pid::morphTarget, factoryPresetNames());
+    morphTarget.setTooltip ("A second preset to blend toward");
+    morphAmount.setSliderStyle (juce::Slider::LinearHorizontal);
+    morphAmount.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 18);
+    morphAmount.setTooltip ("Blend from the current sound to the morph target");
+    addAndMakeVisible (morphAmount);
+    sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, pid::morphAmount, morphAmount));
+    for (int c = 0; c < NumSmartLocks; ++c)
     {
-        auto b = std::make_unique<juce::TextButton> (a.name);
-        b->onClick = [this, a]
-        {
-            engine.captureUndo();
-            nudge (a.a, a.da);
-            if (a.b != nullptr) nudge (a.b, a.db);
-        };
-        addAndMakeVisible (*b);
-        quickActions.push_back (std::move (b));
+        auto& b = smartLocks[(size_t) c];
+        b.setButtonText (smartLockNames[c]);
+        b.setTooltip (juce::String ("Keep ") + smartLockNames[c] + " as it is when you load another preset");
+        addAndMakeVisible (b);
+        buttonAttachments.push_back (std::make_unique<ButtonAttachment> (apvts, smartLockId (c), b));
     }
 
-    setupLabel (rackLabel, "Rack");
-    setupLabel (macroLabel, "Macros");
-    collectionBox.addItemList (ve::rack::collectionNames(), 1);
-    collectionBox.setSelectedItemIndex (0, juce::dontSendNotification);
-    collectionBox.setTooltip ("Filter the module lists: Vocal Engine stages, or Modular's Vocal collection");
-    addAndMakeVisible (collectionBox);
-    resetChainButton.setTooltip ("Put the six Vocal Engine stages back in slots 1-6");
-    resetChainButton.onClick = [this] { engine.resetChain(); };
-    addAndMakeVisible (resetChainButton);
-    for (int s = 0; s < ve::rack::slots; ++s)
-    {
-        slotStrips.push_back (std::make_unique<ve::ui::SlotStrip> (engine, s));
-        addAndMakeVisible (*slotStrips.back());
-    }
-    for (int m = 0; m < ve::rack::macros; ++m)
-    {
-        macroControls.push_back (std::make_unique<ve::ui::MacroControl> (engine, m));
-        addAndMakeVisible (*macroControls.back());
-    }
+    mixer = std::make_unique<ve::ui::MixerPanel> (engine);
+    studio = std::make_unique<ve::ui::StudioPanel> (engine);
+    assistantPanel = std::make_unique<ve::ui::AssistantPanel> (engine);
+    addChildComponent (*mixer);
+    addChildComponent (*studio);
+    addChildComponent (*assistantPanel);
 
-    setSize (1100, 744);
-    // Fill the slot strips and macro buttons now, so the first paint is complete.
-    for (auto& strip : slotStrips) strip->refresh (collectionBox.getSelectedItemIndex());
-    for (auto& m : macroControls) m->refresh();
+    setSize (1280, 800);
     startTimerHz (30);
 }
 
@@ -527,15 +537,60 @@ VocalEngineEditor::~VocalEngineEditor()
     setLookAndFeel (nullptr);
 }
 
-void VocalEngineEditor::nudge (const char* paramId, float delta)
+void VocalEngineEditor::rebuildPresetMenu()
 {
-    if (auto* param = engine.apvts.getParameter (paramId))
+    presetBox.clear (juce::dontSendNotification);
+    auto* menu = presetBox.getRootMenu();
+    const auto& presets = factoryPresets();
+    juce::String category;
+    juce::PopupMenu sub;
+    std::map<juce::String, juce::PopupMenu> byCategory;
+    juce::StringArray order;
+    for (int i = 0; i < (int) presets.size(); ++i)
     {
-        const float current = param->convertFrom0to1 (param->getValue());
-        param->beginChangeGesture();
-        param->setValueNotifyingHost (param->convertTo0to1 (juce::jlimit (0.0f, 1.0f, current + delta)));
-        param->endChangeGesture();
+        const auto cat = presets[(size_t) i].category.isEmpty() ? juce::String ("Factory") : presets[(size_t) i].category;
+        if (! order.contains (cat)) order.add (cat);
+        byCategory[cat].addItem (i + 1, presets[(size_t) i].name);
     }
+    menu->addSectionHeader ("Factory");
+    for (const auto& cat : order) menu->addSubMenu (cat, byCategory[cat]);
+    userPresets = VocalEngineProcessor::userPresetFolder().findChildFiles (juce::File::findFiles, false, "*.vepreset");
+    userPresets.sort();
+    if (! userPresets.isEmpty())
+    {
+        menu->addSectionHeader ("Your presets");
+        for (int i = 0; i < userPresets.size() && i < 500; ++i) menu->addItem (1000 + i, userPresets[i].getFileNameWithoutExtension());
+    }
+    presetBox.setText (engine.presetDisplayName(), juce::dontSendNotification);
+}
+
+void VocalEngineEditor::savePreset()
+{
+    saveWindow = std::make_unique<juce::AlertWindow> ("Save preset", "Name your preset. It keeps the knobs, modes, details, mixer and Studio pins.",
+                                                      juce::MessageBoxIconType::NoIcon, this);
+    saveWindow->addTextEditor ("name", engine.presetDisplayName());
+    saveWindow->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    saveWindow->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    saveWindow->enterModalState (true, juce::ModalCallbackFunction::create ([this] (int result)
+    {
+        if (result == 1 && saveWindow != nullptr)
+        {
+            const auto r = engine.saveUserPreset (saveWindow->getTextEditorContents ("name"));
+            if (r.failed()) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Preset", r.getErrorMessage());
+            rebuildPresetMenu();
+        }
+        saveWindow.reset();
+    }), false);
+}
+
+void VocalEngineEditor::showOverlay (int which)
+{
+    overlay = which;
+    mixer->setVisible (which == 1);
+    studio->setVisible (which == 2);
+    mixerButton.setToggleState (which == 1, juce::dontSendNotification);
+    studioButton.setToggleState (which == 2, juce::dontSendNotification);
+    resized();
 }
 
 void VocalEngineEditor::refreshHistoryButtons()
@@ -557,27 +612,19 @@ void VocalEngineEditor::timerCallback()
         }
     }
 
-    const int preset = engine.currentPreset.load();
-    if (preset != shownPreset)
+    const unsigned revision = engine.uiRevision.load();
+    if (revision != shownRevision)
     {
-        shownPreset = preset;
-        presetBox.setSelectedId (preset + 1, juce::dontSendNotification);
+        shownRevision = revision;
+        presetBox.setText (engine.presetDisplayName(), juce::dontSendNotification);
+        refreshHistoryButtons();
     }
 
     inMeter.setLevel (engine.inPeak.load());
     outMeter.setLevel (engine.outPeak.load());
-    mapPad.repaint();
-
+    if (mapPad.isShowing()) mapPad.repaint();
     undoButton.setEnabled (engine.canUndo());
     redoButton.setEnabled (engine.canRedo());
-    const int collection = collectionBox.getSelectedItemIndex();
-    for (auto& strip : slotStrips) strip->refresh (collection);
-    if (++ticks % 3 == 0)
-    {
-        for (auto& m : macroControls) m->refresh();
-        refreshHistoryButtons();
-        for (auto& strip : slotStrips) strip->repaint();
-    }
 }
 
 void VocalEngineEditor::paint (juce::Graphics& g)
@@ -585,7 +632,7 @@ void VocalEngineEditor::paint (juce::Graphics& g)
     g.fillAll (ui::background);
     g.setColour (ui::panel);
     g.fillRect (getLocalBounds().removeFromTop (52));
-    g.fillRect (getLocalBounds().removeFromBottom (52));
+    g.fillRect (getLocalBounds().removeFromBottom (44));
 }
 
 void VocalEngineEditor::resized()
@@ -593,48 +640,51 @@ void VocalEngineEditor::resized()
     auto area = getLocalBounds();
 
     auto top = area.removeFromTop (52).reduced (12, 10);
-    title.setBounds (top.removeFromLeft (150));
-    presetBox.setBounds (top.removeFromLeft (190));
+    title.setBounds (top.removeFromLeft (124));
+    presetBox.setBounds (top.removeFromLeft (170));
+    top.removeFromLeft (4);
+    savePresetButton.setBounds (top.removeFromLeft (48));
     top.removeFromLeft (10);
-    qualityBox.setBounds (top.removeFromLeft (100));
-    top.removeFromLeft (10);
-    keyBox.setBounds (top.removeFromLeft (64));
+    qualityBox.setBounds (top.removeFromLeft (82));
     top.removeFromLeft (6);
-    scaleBox.setBounds (top.removeFromLeft (130));
-    bypassButton.setBounds (top.removeFromRight (80));
+    keyBox.setBounds (top.removeFromLeft (60));
+    top.removeFromLeft (4);
+    scaleBox.setBounds (top.removeFromLeft (106));
+    bypassButton.setBounds (top.removeFromRight (70));
+    top.removeFromRight (6);
+    assistantButton.setBounds (top.removeFromRight (74));
+    top.removeFromRight (4);
+    studioButton.setBounds (top.removeFromRight (54));
+    top.removeFromRight (4);
+    mixerButton.setBounds (top.removeFromRight (50));
     top.removeFromRight (10);
+    matchButton.setBounds (top.removeFromRight (52));
+    top.removeFromRight (4);
     copyAB.setBounds (top.removeFromRight (44));
     top.removeFromRight (4);
     for (int i = 1; i >= 0; --i) { abButtons[(size_t) i].setBounds (top.removeFromRight (26)); top.removeFromRight (2); }
     top.removeFromRight (8);
     for (int i = 2; i >= 0; --i) { sceneButtons[(size_t) i].setBounds (top.removeFromRight (26)); top.removeFromRight (2); }
-    top.removeFromRight (10);
-    redoButton.setBounds (top.removeFromRight (52));
+    top.removeFromRight (8);
+    redoButton.setBounds (top.removeFromRight (46));
     top.removeFromRight (4);
-    undoButton.setBounds (top.removeFromRight (52));
+    undoButton.setBounds (top.removeFromRight (46));
 
-    auto bottom = area.removeFromBottom (52).reduced (12, 10);
-    quickLabel.setBounds (bottom.removeFromLeft (100));
-    const int qw = bottom.getWidth() / (int) quickActions.size();
-    for (auto& b : quickActions)
-        b->setBounds (bottom.removeFromLeft (qw).reduced (3, 0));
+    auto bottom = area.removeFromBottom (44).reduced (12, 9);
+    morphLabel.setBounds (bottom.removeFromLeft (64));
+    morphTarget.setBounds (bottom.removeFromLeft (170));
+    bottom.removeFromLeft (6);
+    morphAmount.setBounds (bottom.removeFromLeft (200));
+    bottom.removeFromLeft (24);
+    smartLockLabel.setBounds (bottom.removeFromLeft (76));
+    const int lw = bottom.getWidth() / NumSmartLocks;
+    for (auto& b : smartLocks) b.setBounds (bottom.removeFromLeft (lw));
 
-    // Rack and macro rows above the quick actions.
-    auto macroRow = area.removeFromBottom (86).reduced (12, 4);
-    macroLabel.setBounds (macroRow.removeFromLeft (100).removeFromTop (20));
-    const int mw = macroRow.getWidth() / ve::rack::macros;
-    for (auto& m : macroControls) m->setBounds (macroRow.removeFromLeft (mw).reduced (8, 0));
-    auto rackRow = area.removeFromBottom (78).reduced (12, 4);
-    auto rackHead = rackRow.removeFromLeft (100);
-    rackLabel.setBounds (rackHead.removeFromTop (18));
-    collectionBox.setBounds (rackHead.removeFromTop (24).reduced (0, 1));
-    rackHead.removeFromTop (4);
-    resetChainButton.setBounds (rackHead.removeFromTop (24).reduced (0, 1));
-    const int sw = rackRow.getWidth() / ve::rack::slots;
-    for (auto& strip : slotStrips) strip->setBounds (rackRow.removeFromLeft (sw).reduced (3, 0));
+    if (assistantPanel->isVisible()) assistantPanel->setBounds (area.removeFromRight (360));
+    mixer->setBounds (area);
+    studio->setBounds (area);
 
     area.reduce (12, 12);
-
     auto inCol = area.removeFromLeft (56);
     inLabel.setBounds (inCol.removeFromTop (18));
     inGainSlider.setBounds (inCol.removeFromBottom (150));
@@ -645,26 +695,40 @@ void VocalEngineEditor::resized()
     outGainSlider.setBounds (outCol.removeFromBottom (150));
     outMeter.setBounds (outCol.reduced (18, 6));
 
-    auto mapCol = area.removeFromRight (330).reduced (12, 0);
-    mapLabel.setBounds (mapCol.removeFromTop (20));
-    mapPad.setBounds (mapCol.removeFromTop (mapCol.getWidth()));
-    mapCol.removeFromTop (12);
-    auto exprRow = mapCol.removeFromTop (26);
-    expressionLabel.setBounds (exprRow.removeFromLeft (76));
-    expressionSlider.setBounds (exprRow);
+    const bool showMap = ! assistantPanel->isVisible();
+    mapPad.setVisible (showMap);
+    mapLabel.setVisible (showMap);
+    expressionLabel.setVisible (true);
+    if (showMap)
+    {
+        auto mapCol = area.removeFromRight (320).reduced (12, 0);
+        mapLabel.setBounds (mapCol.removeFromTop (20));
+        mapPad.setBounds (mapCol.removeFromTop (mapCol.getWidth()));
+        mapCol.removeFromTop (12);
+        auto exprRow = mapCol.removeFromTop (26);
+        expressionLabel.setBounds (exprRow.removeFromLeft (76));
+        expressionSlider.setBounds (exprRow);
+    }
+    else
+    {
+        auto exprRow = area.removeFromBottom (30).reduced (60, 2);
+        expressionLabel.setBounds (exprRow.removeFromLeft (76));
+        expressionSlider.setBounds (exprRow);
+    }
 
     auto knobArea = area.reduced (4, 0);
     const int kw = knobArea.getWidth() / NumKnobs;
-    const int blockHeight = 24 + (kw - 8 + 10) + 8 + 26 + 6 + 24;
-    knobArea = knobArea.withSizeKeepingCentre (knobArea.getWidth(), blockHeight).translated (0, -20);
+    const int dial = std::min (kw - 8, 150);
+    const int blockHeight = 24 + dial + 10 + 6 + 26 + 10 + 80;
+    knobArea = knobArea.withSizeKeepingCentre (knobArea.getWidth(), std::min (blockHeight, knobArea.getHeight()));
     for (int k = 0; k < NumKnobs; ++k)
     {
         auto col = knobArea.removeFromLeft (kw).reduced (4, 0);
         knobLabels[(size_t) k].setBounds (col.removeFromTop (24));
-        knobs[(size_t) k].setBounds (col.removeFromTop (col.getWidth() + 10));
-        col.removeFromTop (8);
-        modeBoxes[(size_t) k].setBounds (col.removeFromTop (26));
+        knobs[(size_t) k].setBounds (col.removeFromTop (dial + 10).withSizeKeepingCentre (dial + 10, dial + 10));
         col.removeFromTop (6);
-        mapLocks[(size_t) k].setBounds (col.removeFromTop (24));
+        modeBoxes[(size_t) k].setBounds (col.removeFromTop (26));
+        col.removeFromTop (10);
+        details[(size_t) k]->setBounds (col.removeFromTop (80));
     }
 }
