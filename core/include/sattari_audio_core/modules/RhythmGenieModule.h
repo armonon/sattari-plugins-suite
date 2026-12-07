@@ -69,7 +69,7 @@ public:
     {
         using FloatP  = juce::AudioParameterFloat;
         using ChoiceP = juce::AudioParameterChoice;
-        using BoolP   = juce::AudioParameterBool;
+        using BoolP   = sattari::parameters::Bool;
             auto unit = [] { return juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f); };
 
         out.push_back (std::make_unique<ChoiceP> (juce::ParameterID { prefix + "style", 1 }, "Style", styleChoices(), 0));
@@ -206,6 +206,8 @@ public:
         bool generate = false;
         if (t.hasPpq) { startPpq = t.ppqPosition;  generate = t.isPlaying; }
         else          { startPpq = internalPpq;    generate = t.isPlaying || standalone; }
+
+        generate = generate && sequencerEnabled;
 
         // Loop mode: capture live pad hits and repeat them every N bars ("looper feel"). The
         // loop runs off the host PPQ when playing, else a free clock so it cycles when stopped.
@@ -376,6 +378,7 @@ public:
     }
 
     // --- Editor-facing state (all lock-free or message-thread) --------------
+    void setSequencerEnabled (bool enabled) noexcept { sequencerEnabled = enabled; }
     int  currentStep() const noexcept { return playStep.load(); }
     const BeatGrid& beatGrid() const noexcept { return grid; }
 
@@ -646,6 +649,7 @@ private:
     double currentSampleRate = 44100.0;
     double internalPpq = 0.0;          // free-run clock when the host has no PPQ
     sattari::dsp::StepClock stepClock;  // shared step emission (SattariStepClock)
+    bool   sequencerEnabled = true;
     bool   wasGenerating = false;
 
     struct PendingOff { int note; int samplesRemaining; };

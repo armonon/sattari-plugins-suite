@@ -61,6 +61,12 @@ public:
     void clearDeck (int deckIndex);
     void loadPadFileAsync (int padIndex, const juce::File& file);
     void triggerPad (int padIndex);
+    void setPadLooperEnabled (int padIndex, bool enabled);
+    bool isPadLooperEnabled (int padIndex) const;
+    void setPadLooperStep (int padIndex, int stepIndex, bool enabled);
+    bool isPadLooperStepEnabled (int padIndex, int stepIndex) const;
+    void clearPadLooperPattern (int padIndex);
+    int getPadLooperPatternLength (int padIndex) const;
     void rewindDeck (int deckIndex);
     void seekDeckSeconds (int deckIndex, double seconds);
     void beatJumpDeck (int deckIndex, double bars);      // negative = back
@@ -228,6 +234,8 @@ private:
     static juce::String deckPathProperty (int deckIndex);
     static juce::String deckStemPathProperty (int deckIndex, int stemLaneIndex);
     static juce::String padPathProperty (int padIndex);
+    static juce::String padLooperEnabledProperty (int padIndex);
+    static juce::String padLooperPatternProperty (int padIndex);
     static juce::StringArray keyTargetChoices();
     static int keyTargetChoiceToPitchClass (int choiceIndex);
 

@@ -11,6 +11,7 @@
 //   song_key_render --dynamic-follow-smoke # C->G bus update + silence hold
 //   song_key_render --analyse-file <audio> # print the production file verdict
 //   song_key_render --dynamic-file <audio> [1-5] # print accepted live-key timeline
+//   song_key_render --soak-minutes <20..120> # accelerated transparency/memory soak
 //   song_key_render --corpus <dir> [N]   # score the REAL PLUGIN on a labelled corpus
 //
 // --corpus is the honest end-to-end measurement: it streams each track through
@@ -34,9 +35,104 @@
 #include <string>
 #include <thread>
 #include <vector>
+#if JUCE_MAC
+#include <mach/mach.h>
+#endif
 
 namespace
 {
+// Accelerated audio-duration soak. The production worker remains alive and the
+// harness additionally ticks analysis at sample-counted intervals, so a fast
+// render does not accidentally test only the transparent audio callback.
+bool longSessionSoak (double minutes)
+{
+#if ! JUCE_MAC
+    std::fprintf (stderr, "SongKey soak memory measurement requires macOS; NOT VERIFIED\n");
+    return false;
+#else
+    const auto session = "song-key-soak-" + juce::Uuid().toString();
+    if (setenv ("SATTARI_SESSION_ID", session.toRawUTF8(), 1) != 0) return false;
+    auto memory = []
+    {
+        task_vm_info_data_t data {};
+        mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+        if (task_info (mach_task_self(), TASK_VM_INFO, (task_info_t) &data, &count) != KERN_SUCCESS)
+            return -1.0;
+        return (double) data.phys_footprint / 1048576.0;
+    };
+    constexpr int rate = 48000, blockSize = 512;
+    const auto total = (juce::int64) std::llround (minutes * 60 * rate);
+    SattariSongKeyAudioProcessor processor;
+    processor.prepareToPlay (rate, blockSize);
+    processor.setDynamicFollowEnabled (true);
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    std::array<float, blockSize> expected {};
+    const std::array<int, 12> roots { 0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5 };
+    std::array<double, 3> phase {};
+    const auto started = std::chrono::steady_clock::now();
+    int nextAnalysis = rate / 10, analyses = 0, validSnapshots = 0;
+    juce::int64 nextReport = rate * 600;
+    double baselineMB = -1;
+    bool transparent = true;
+    for (juce::int64 pos = 0; pos < total; pos += blockSize)
+    {
+        const int n = (int) std::min<juce::int64> (blockSize, total - pos);
+        const int root = roots[(size_t) ((pos / (rate * 300)) % 12)];
+        std::array<double, 3> step {};
+        for (int tone = 0; tone < 3; ++tone)
+            step[(size_t) tone] = juce::MathConstants<double>::twoPi * 440.0
+                * std::pow (2.0, (60 + root + (tone == 1 ? 4 : tone == 2 ? 7 : 0) - 69) / 12.0) / rate;
+        for (int i = 0; i < n; ++i)
+        {
+            float value = 0;
+            for (int tone = 0; tone < 3; ++tone)
+            {
+                value += 0.15f * (float) std::sin (phase[(size_t) tone]);
+                phase[(size_t) tone] += step[(size_t) tone];
+                if (phase[(size_t) tone] >= juce::MathConstants<double>::twoPi)
+                    phase[(size_t) tone] -= juce::MathConstants<double>::twoPi;
+            }
+            // Five seconds of silence each minute exercise evidence holds.
+            if (((pos + i) / rate) % 60 >= 55) value = 0;
+            expected[(size_t) i] = value;
+            buffer.setSample (0, i, value);
+            buffer.setSample (1, i, value);
+        }
+        juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), 2, n);
+        juce::MidiBuffer midi;
+        processor.processBlock (view, midi);
+        transparent &= std::memcmp (view.getReadPointer (0), expected.data(), (size_t) n * sizeof (float)) == 0
+                    && std::memcmp (view.getReadPointer (1), expected.data(), (size_t) n * sizeof (float)) == 0;
+        nextAnalysis -= n;
+        if (nextAnalysis <= 0)
+        {
+            nextAnalysis += rate / 10;
+            processor.analyseNow();
+            ++analyses;
+            validSnapshots += processor.detected().valid;
+        }
+        if (pos + n >= nextReport)
+        {
+            const double mb = memory();
+            if (nextReport == rate * 600) baselineMB = mb;
+            std::printf ("%.0f minutes audio; footprint %.2f MB; analyses %d; transparent %d\n",
+                         (double) (pos + n) / rate / 60, mb, analyses, transparent);
+            std::fflush (stdout);
+            nextReport += rate * 600;
+        }
+    }
+    const double endMB = memory();
+    processor.releaseResources();
+    const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - started).count();
+    const bool pass = transparent && analyses > 0 && validSnapshots > 0
+                   && baselineMB >= 0 && endMB >= 0 && endMB - baselineMB < 50;
+    std::printf ("SongKey soak %s: %.0f min audio in %.1f s; transparent=%d; footprint %.2f -> %.2f MB; "
+                 "analyses=%d validSnapshots=%d (coverage only, not accuracy)\n",
+                 pass ? "PASS" : "FAIL", minutes, elapsed, transparent, baselineMB, endMB, analyses, validSnapshots);
+    return pass;
+#endif
+}
+
 void setParam (juce::AudioProcessorValueTreeState& apvts, const juce::String& id, float v)
 {
     if (auto* p = apvts.getParameter (id)) p->setValueNotifyingHost (p->convertTo0to1 (v));
@@ -584,6 +680,17 @@ double mirexScore (int pRoot, bool pMin, int tRoot, bool tMin)
 
 int main (int argc, char** argv)
 {
+    if (argc >= 2 && std::strcmp (argv[1], "--soak-minutes") == 0)
+    {
+        if (argc != 3)
+        { std::fprintf (stderr, "usage: SongKeyRender --soak-minutes <20..120>\n"); return 2; }
+        char* end = nullptr;
+        const double minutes = std::strtod (argv[2], &end);
+        if (end == argv[2] || *end != '\0' || ! std::isfinite (minutes) || minutes < 20 || minutes > 120)
+        { std::fprintf (stderr, "--soak-minutes must be in [20, 120]\n"); return 2; }
+        juce::ScopedJuceInitialiser_GUI init;
+        return longSessionSoak (minutes) ? 0 : 1;
+    }
     if (argc == 2 && std::strcmp (argv[1], "--context-smoke") == 0)
     {
         juce::ScopedJuceInitialiser_GUI gui;

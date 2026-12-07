@@ -36,7 +36,7 @@ public:
         nTime = std::max (1, timeFrames | 1);   // odd so the median is a real sample
         fRad  = std::max (1, freqRadius);
         ring.assign ((std::size_t) bins * (std::size_t) nTime, 0.0f);
-        tcol.assign ((std::size_t) nTime, 0.0f);
+        timeSorted.assign ((std::size_t) bins * (std::size_t) nTime, 0.0f);
         fwin.assign ((std::size_t) (2 * fRad + 1), 0.0f);
         smooth.assign ((std::size_t) bins, 0.5f);
         reset();
@@ -45,6 +45,7 @@ public:
     void reset()
     {
         std::fill (ring.begin(), ring.end(), 0.0f);
+        std::fill (timeSorted.begin(), timeSorted.end(), 0.0f);
         std::fill (smooth.begin(), smooth.end(), 0.5f);
         writeIdx = 0;
         filled   = 0;
@@ -55,30 +56,41 @@ public:
     // harder split). ema = temporal smoothing of the weight in [0,1] (0 = none).
     void process (const float* mag, float* wOut, float p = 2.0f, float ema = 0.5f)
     {
-        // Store the current frame into the ring.
+        // Retain each bin's exact time-window order statistics. Only one sample
+        // leaves and enters per frame, so updating the sorted window avoids a
+        // separate copy and nth_element for every bin on every frame.
         float* row = &ring[(std::size_t) writeIdx * (std::size_t) bins];
-        for (int k = 0; k < bins; ++k) row[(std::size_t) k] = mag[k];
+        for (int k = 0; k < bins; ++k)
+        {
+            // Nonfinite FFT input must not break the sorted-window invariant
+            // or poison its history. Finite magnitudes retain their exact bits.
+            const float sample = std::isfinite (mag[k]) ? mag[k] : 0.0f;
+            float* sorted = &timeSorted[(std::size_t) k * (std::size_t) nTime];
+            if (filled == nTime)
+                replaceSorted (sorted, filled, row[(std::size_t) k], sample);
+            else
+                insertSorted (sorted, filled, sample);
+            row[(std::size_t) k] = sample;
+        }
         writeIdx = (writeIdx + 1) % nTime;
         if (filled < nTime) ++filled;
 
         const float a = std::min (std::max (ema, 0.0f), 1.0f);
 
+        // Adjacent frequency windows overlap completely except at their edges.
+        // Sort the first one once, then replace/remove/insert just those edges.
+        int freqCount = std::min (bins, fRad + 1);
+        std::copy_n (row, freqCount, fwin.data());
+        std::sort (fwin.begin(), fwin.begin() + freqCount);
+
         for (int k = 0; k < bins; ++k)
         {
             // Harmonic estimate: median over the last `filled` frames at bin k.
-            for (int t = 0; t < filled; ++t)
-                tcol[(std::size_t) t] = ring[(std::size_t) t * (std::size_t) bins + (std::size_t) k];
-            const float H = medianOf (tcol.data(), filled);
+            const float H = timeSorted[(std::size_t) k * (std::size_t) nTime
+                                       + (std::size_t) (filled / 2)];
 
             // Percussive estimate: median over the frequency window around bin k (current frame).
-            int cnt = 0;
-            for (int j = -fRad; j <= fRad; ++j)
-            {
-                const int kk = k + j;
-                if (kk < 0 || kk >= bins) continue;
-                fwin[(std::size_t) cnt++] = mag[kk];
-            }
-            const float P = medianOf (fwin.data(), cnt);
+            const float P = fwin[(std::size_t) (freqCount / 2)];
 
             const float hp = std::pow (H, p), pp = std::pow (P, p);
             const float denom = hp + pp;
@@ -88,22 +100,63 @@ public:
             const float s = a * smooth[(std::size_t) k] + (1.0f - a) * w;
             smooth[(std::size_t) k] = s;
             wOut[k] = s;
+
+            const int leaving = k - fRad;
+            const int entering = k + fRad + 1;
+            if (leaving >= 0 && entering < bins)
+                replaceSorted (fwin.data(), freqCount, row[leaving], row[entering]);
+            else if (leaving >= 0)
+                removeSorted (fwin.data(), freqCount--, row[leaving]);
+            else if (entering < bins)
+                insertSorted (fwin.data(), freqCount++, row[entering]);
         }
     }
 
     int numBins() const { return bins; }
 
 private:
-    static float medianOf (float* buf, int n)
+    static void insertSorted (float* values, int count, float value)
     {
-        if (n <= 0) return 0.0f;
-        const int mid = n / 2;
-        std::nth_element (buf, buf + mid, buf + n);
-        return buf[(std::size_t) mid];
+        int at = count;
+        while (at > 0 && value < values[at - 1])
+        {
+            values[at] = values[at - 1];
+            --at;
+        }
+        values[at] = value;
+    }
+
+    static void removeSorted (float* values, int count, float value)
+    {
+        const auto at = std::lower_bound (values, values + count, value);
+        std::move (at + 1, values + count, at);
+    }
+
+    static void replaceSorted (float* values, int count, float previous, float value)
+    {
+        int at = (int) (std::lower_bound (values, values + count, previous) - values);
+        if (value < previous)
+        {
+            while (at > 0 && value < values[at - 1])
+            {
+                values[at] = values[at - 1];
+                --at;
+            }
+        }
+        else
+        {
+            while (at + 1 < count && values[at + 1] < value)
+            {
+                values[at] = values[at + 1];
+                ++at;
+            }
+        }
+        values[at] = value;
     }
 
     int bins = 0, nTime = 1, fRad = 1, writeIdx = 0, filled = 0;
     std::vector<float> ring;               // nTime x bins, ring of recent magnitude frames
-    std::vector<float> tcol, fwin, smooth; // scratch + per-bin smoothed weight
+    std::vector<float> timeSorted;        // bins x nTime, exact sorted time windows
+    std::vector<float> fwin, smooth;      // scratch + per-bin smoothed weight
 };
 } // namespace sattari::dsp

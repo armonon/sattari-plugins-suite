@@ -19,7 +19,7 @@
 #include "WaveformDisplay.h"
 #include "XYPad.h"
 
-// Plugin-FX hosting is a scaffold: PluginHostManager discovers + instantiates plugins
+// Plugin-FX hosting is a scaffold: HostGraph discovers + instantiates plugins
 // but their audio is NOT routed into the mix yet. Exposing "Load FX" in a shipping/demo
 // build shows a control that does nothing audible, so keep the whole FX-host UI behind
 // this flag. Flip to 1 (or -DSTEMDECK_ENABLE_PLUGIN_HOST=1) while developing the routing.
@@ -118,6 +118,7 @@ private:
     {
         juce::TextButton trigger;
         juce::TextButton load { "load" };
+        juce::TextButton looper { "loop" };
         juce::Slider gain;
         std::unique_ptr<SliderAttachment> gainAttachment;
     };
@@ -607,6 +608,9 @@ private:
     void openDeckStemChooser (int deckIndex, int stemLaneIndex);
     void applyExtractedMelody (int deckIndex, const std::vector<MelodyExtractor::Note>& notes, bool neural = false);
     void applyExtractedDrums (int deckIndex, const std::vector<MelodyExtractor::Note>& hits);
+    void showPadInstrumentMenu (int padIndex);
+    void showPadLooperPatternMenu (int padIndex);
+    void refreshPadLooperButton (int padIndex);
     void openPadChooser (int padIndex);
 
     // Toolbox tab helpers

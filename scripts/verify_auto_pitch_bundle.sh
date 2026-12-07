@@ -5,7 +5,8 @@ set -euo pipefail
 bundle="${1:?usage: verify_auto_pitch_bundle.sh <component|vst3|app>}"
 [[ -d "$bundle" ]] || { echo "bundle not found: $bundle" >&2; exit 2; }
 
-binary="$bundle/Contents/MacOS/Sattari Auto Pitch"
+executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist")"
+binary="$bundle/Contents/MacOS/$executable"
 frameworks="$bundle/Contents/Frameworks"
 onnx_dylib="$frameworks/libonnxruntime.1.22.0.dylib"
 
@@ -44,4 +45,4 @@ if command -v lipo >/dev/null 2>&1; then
 fi
 
 codesign --verify --deep --strict --verbose=2 "$bundle"
-echo "Auto Pitch neural bundle verified: $bundle"
+echo "Tuning neural bundle verified: $bundle"

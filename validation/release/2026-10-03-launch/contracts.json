@@ -1,0 +1,1227 @@
+{
+  "schemaVersion": 1,
+  "startedUtc": "2026-10-04T03:50:28.041638+00:00",
+  "buildDirectory": "/Users/lillypad/Projects/sattari-plugins-main/build/local",
+  "configuration": "Release",
+  "buildFirst": true,
+  "results": [
+    {
+      "name": "SattariChordAnalysisContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariChordAnalysisContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "14a96ca7c5b61d0cbd66673b837f0f141d56d32aca4fb187b992e8758c3b8be6"
+    },
+    {
+      "name": "SattariDynamicKeyTrackerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariDynamicKeyTrackerContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "25276a1d4f3077d2a3ceabcd874b0b5b2462a79ff1ca23d3fe6c03cadbc4505a"
+    },
+    {
+      "name": "SattariHarmonyVoicesContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariHarmonyVoicesContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "485f247562e2d5e3af7a7edefc0c50106317b7f020bb69d15fc78aa5de5fa318"
+    },
+    {
+      "name": "SattariExtremeLivePitchContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariExtremeLivePitchContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "d389f1c61efcfeb2e6889eea1d646e226495b42abfd415f3506779b4d7928748"
+    },
+    {
+      "name": "SattariAudioCorePitchContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCorePitchContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9fe649e060cdc1c29f937c298378c85585533a4e511c3a71e71c481360a180ec"
+    },
+    {
+      "name": "SattariAudioCoreHarmonicContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreHarmonicContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "8b714e3dbe671d72c5c90fa6cd3b5222bfa24632d9e962c4ff39dcb18b22d3a3"
+    },
+    {
+      "name": "SattariAudioCoreKeyContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreKeyContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9dbdda51a4e5725d15ca8309f91933f8f4378508d7a04612129d691162c86f80"
+    },
+    {
+      "name": "SattariAudioCoreTempoContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreTempoContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "86e72ee65eedf264bfc8702f1df4369e397f759654774385660f97c94f497dfd"
+    },
+    {
+      "name": "SattariAudioCoreScaleIntervalContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreScaleIntervalContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "ea6f3f7822c054339736c42b0b2574b50e58cc50e04ed532e6a1248dd88de0c3"
+    },
+    {
+      "name": "SattariAudioCoreKWeightingContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreKWeightingContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1ed6c0bebb2b8ad3347b6ddc3f6de66e6ff87cde979de11e73915d45c2ba8aa2"
+    },
+    {
+      "name": "SattariAudioCoreDrumKitContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreDrumKitContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "31cc9c1a0b5d515e224083db3798169a514b040842f6c0a48ffcea57ff5328d9"
+    },
+    {
+      "name": "SattariAudioCoreDrumPadsContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreDrumPadsContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "5c1c541b5eb5ce7c24bf9733379cd56d55db2451b3021f3e7c3dd19223fdf7e4"
+    },
+    {
+      "name": "SattariAudioCoreDrumLooperContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreDrumLooperContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "71afa72de4fed468dedce3549aef660ae6ab2b167e4a7ac08e7b8acad143b18f"
+    },
+    {
+      "name": "SattariAudioCoreBeatGridContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreBeatGridContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "395ffd1ec6727f00412dac0f8e1a2528533e8b4fb8a96af52be3bc096c06392b"
+    },
+    {
+      "name": "SattariAudioCoreGrooveContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreGrooveContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "5f347d8ebbf7f7bae96ba10569e87fdf34cf4dbb0f1d4605a72907762f896317"
+    },
+    {
+      "name": "SattariAudioCoreStepClockContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreStepClockContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "b18405efb95ad88f1679fd663855d825f227b2d86d79450a404ddbca9ee1f01d"
+    },
+    {
+      "name": "SattariAudioCoreArrangementContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreArrangementContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "90b1dce6bcb2b3106006db836ad32ab0f3cbb07dde0ce32fe594a409609062f5"
+    },
+    {
+      "name": "SattariAudioCoreNoteEngineContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreNoteEngineContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "868b8b5a532f25b60dc0dde95a951a8f6c822753faf773cda292a1714a5fedf1"
+    },
+    {
+      "name": "SattariAudioCorePsolaContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCorePsolaContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "85af3ed3f8ad452b72219236c716c9b9dbeed082a462071ef0608e52be3dfd88"
+    },
+    {
+      "name": "SattariAudioCoreLivePitchContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreLivePitchContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "e86c9b0087fa4f79d96157e18059c0e6c7053afbdf2bdcd634ca0cbc76b4b076"
+    },
+    {
+      "name": "SattariAudioCoreCrepeContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreCrepeContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "2622f63777161c2d5a82c3863dd540af0e186648baf78beddf3e0503d2f72ee4"
+    },
+    {
+      "name": "SattariAudioCorePitchFusionContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCorePitchFusionContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "cca6615d2248153c6469d6d76af035a6d548ca4f7f9795ea8c72125575b6dab3"
+    },
+    {
+      "name": "SattariAudioCoreVoxContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreVoxContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "6851ce29b6e8291ed68d8f64b437a532ef61f5c856d3eb6aa7053b70c893e3dc"
+    },
+    {
+      "name": "SattariAudioCoreVoxSynthContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreVoxSynthContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "e284f95211e03d646df6c5eb6d995dea0d07ec805be7445b4fd740623c9a3f51"
+    },
+    {
+      "name": "SattariAudioCoreFormantContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreFormantContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3555bdd995af214c63df3ea2e60cb6ea3d49d2489d73b4a263d5d233bd0f49bf"
+    },
+    {
+      "name": "SattariAudioCoreVocoderContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreVocoderContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "b51d0a51e009be57434f7caca37d5d193b09ce08f8077a48d0733f8d9e4be780"
+    },
+    {
+      "name": "SattariAudioCoreSliceTableContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreSliceTableContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "fed31421c2e76e01655c8dddd4cee6bf99b3a8ff92c8f176663c9735f078cf7d"
+    },
+    {
+      "name": "SattariAudioCoreOnsetCurveContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreOnsetCurveContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9eaef6bb51b24d3e7b6a4dfa84dca025c38f2d1a7cfa7a04d269636e9769fc94"
+    },
+    {
+      "name": "SattariAudioCoreHarmonicMaskContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreHarmonicMaskContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "d367e751f0526a80731f2c2dc6113528141cc45b268f74d942c8337499f961b2"
+    },
+    {
+      "name": "SattariAudioCoreRealtimeSnapshotContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/core/SattariAudioCoreRealtimeSnapshotContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "f0a7911a9f442706f3137126306cbaf8149105ff62753654c2127439c2a7c721"
+    },
+    {
+      "name": "SattariKeyAnalysisContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariKeyAnalysisContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "4a423bf9be824958c06f29ff9f0103a571cf4cffffb13770344f0c30f99265bb"
+    },
+    {
+      "name": "SattariSongKeyEstimatorContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariSongKeyEstimatorContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "56defea7f2d8d47095eaf6c7acda1689f64746f9f3028fd4fc4917c8437d472e"
+    },
+    {
+      "name": "SattariCrossPluginBusContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariCrossPluginBusContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "a623653c8bf559e7d9127cb1044a719ab92d421bfc7543b8642e0b9296b5e2f8"
+    },
+    {
+      "name": "SattariRackHostContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariVocalProductContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/vocal/SattariVocalProductContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "d42f737c2774c8e47f810fa0e9383996234b188a1bc69927d67bb07e4088dc32"
+    },
+    {
+      "name": "SattariMixProductContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/mix/SattariMixProductContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "10eba323fc2d887b58dffef23fa62e6b0290647b3fa5b9acb19c77bb32591228"
+    },
+    {
+      "name": "SattariMixAutoMixContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/mix/SattariMixAutoMixContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "c9a65f1ae7454039c702ea7fc1c98ed598cd79488dc0f26def77cb70d8d69328"
+    },
+    {
+      "name": "SattariMixUIContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/mix/SattariMixUIContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "d9c1b98da918ad62f29f6234b6324c1b598c029e14661be150ce98da927438d0"
+    },
+    {
+      "name": "SattariArpUIContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/sattari-arp/SattariArpUIContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "6cf3e6ab54273cef12ea1a2f73094908e278b2e725efe8b947898dcc75225e0d"
+    },
+    {
+      "name": "SubConjurerUIContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/sub-conjurer/SubConjurerUIContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "ec63281fa267d6705580d1003c512e52687be0c566e483ac751aabb1f42a5b43"
+    },
+    {
+      "name": "SattariVocalUIContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/vocal/SattariVocalUIContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "c724d16c080b503bfe53cb3b82690cfe12c5a03ff252622e8dc7d7361b4774a8"
+    },
+    {
+      "name": "SattariCreateUIContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/create/SattariCreateUIContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "b4c8661fb5ac2e601199db40780d2ef91ba50664c27fbf1be7d661f7e225af66"
+    },
+    {
+      "name": "SattariCreateProductContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/create/SattariCreateProductContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "06707f2b290e8dade79f871a24efdcdf72f759b378d0e40a424194f582b7e6d9"
+    },
+    {
+      "name": "AutoPitchCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7a4bfe082f6eed1a1652f4f57de67dad2a9a700db621bf845ed7950a8ce9156d"
+    },
+    {
+      "name": "VoxKeyCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/voxkey/VoxKeyCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1fbe2e5245d076f34dc2e884f81c89cb2be25073451899ec33379ffc870895c2"
+    },
+    {
+      "name": "SattariArpTimingContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/sattari-arp/SattariArpTimingContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "22a4cfb1680a8a4d948ab1185c3a371c3498b0014d619ccc884c11679921a7a4"
+    },
+    {
+      "name": "SattariBusCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/bus/SattariBusCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9f84fcea2da5dab29ad4e1edc2c156ac0bdaa6dbd11ec5d3ad0344530b6f0cd8"
+    },
+    {
+      "name": "SideChainMasterCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/side-chain-master/SideChainMasterCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7450a445bf7d42d7b12d67e4406ba492f5ffff0fac5ff8ab9b65ebb81c50fcaa"
+    },
+    {
+      "name": "SattariAlignCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/align/SattariAlignCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "905f65994ba47fc86b895ca365943c61a7cd535f8a40d73ca3d255ddb04aed78"
+    },
+    {
+      "name": "RoyalChainColorAliasingContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/royal-chain/RoyalChainColorAliasingContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "43fa8105940b47d399dd119a3206eda747a7864f858a6db3f3c2937e4e910508"
+    },
+    {
+      "name": "RoyalChainTuneRenderContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/royal-chain/RoyalChainTuneRenderContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "755835d5b0bfe3f66d52fb0a3f7f190b86711ede9aaf2e8223f2b6fb4b998223"
+    },
+    {
+      "name": "HarmonyCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/harmony/HarmonyCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "d3f7c737a2deaf025d19306989119bd4937ee556bc8148b54e7fdc5ea4fb2760"
+    },
+    {
+      "name": "MaqamCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/maqam/MaqamCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "b4ec2490b874ea976bf83f3bb733e7557d399d4fe457f5a5eebcbcea6ab43941"
+    },
+    {
+      "name": "RhythmGenieCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/rhythm-genie/RhythmGenieCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "0e312bbd691bd171b595af5664a37e3d8eea42d8ba751cc2f7cfc1be525911a7"
+    },
+    {
+      "name": "RhythmGenieTimingContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/rhythm-genie/RhythmGenieTimingContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "013aa0a7836dd5cf3c764bdb78ff819825988dc5a82611b8385aa1a0fcb2b2b7"
+    },
+    {
+      "name": "VocalMasterCoreContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/vocal-master/VocalMasterCoreContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "f7e262e4ae9d5c1445e9f054434b2a7226789e16ceeee63fcf37401365406928"
+    },
+    {
+      "name": "SubConjurerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/sub-conjurer/SubConjurerContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1a8a198b5283c027aa63b7ef633745bb30b002a761068b0ebd92b8c6860912d4"
+    },
+    {
+      "name": "WarpContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/warp/WarpContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7a5be08e3833e3a0cccafd795c89ee0d2bb42eebd356a8f9708bcf36e467479f"
+    },
+    {
+      "name": "TunerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/tuner/TunerContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "662e6e2651eb9972090f6d89c1dd5971e4a347d9b872aa17450d0579b4ef3ca2"
+    },
+    {
+      "name": "DoubleContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/double/DoubleContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "87311a360be2a9376361a5c6600eec49c7cda17a517b8b1ff52436a4f854504a"
+    },
+    {
+      "name": "DeEssContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/deess/DeEssContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "ae4b9261dfca62a7ad9124e5196ea1ce8f259981a8d888ce7167cd2b47fa4395"
+    },
+    {
+      "name": "FaceContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/face/FaceContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "f89a5fcb5cc32b7df0defbee6b001b3ce121144c4d5a3fd6b0e62f78eb9a5387"
+    },
+    {
+      "name": "TransientContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/transient/TransientContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "74a5be626b25b17f82a6baf723017828ed6076279d1ab7ded88467161b0dd08a"
+    },
+    {
+      "name": "MeterContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/meter/MeterContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1271db96767dd3ce3cfe1b16662534a4ba4ecc67a407c7f31855c46fa6b37263"
+    },
+    {
+      "name": "EQContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/eq/EQContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "bb13290fc6852c3d603d4a49f6a6ea02cda0562e486460cc89e748e232661fb2"
+    },
+    {
+      "name": "ScalerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/scaler/ScalerContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "65bdd20732277936928752a563c8a0047501f3c37a7586df6052787ef1d99b02"
+    },
+    {
+      "name": "SpaceContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/space/SpaceContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "6b0f5d5decfb5a65be3f9885b3e8a670707e170de5c8bf79237f7b7fb20d4362"
+    },
+    {
+      "name": "CleanContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/clean/CleanContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "a8895dff10b45deae497227a0db53f17db1307497ebf699df9f5a229e8ca160f"
+    },
+    {
+      "name": "CompContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/comp/CompContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "80ffcfc29960a7d43f9ef15da3102b6f49ddc9137dce0df902f0a06bd6528b28"
+    },
+    {
+      "name": "PeakContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/peak/PeakContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "834abac8eed475bbe9b181c2d23608b7dea1c6b216223160c6f7cc8e2b8306d0"
+    },
+    {
+      "name": "VocoderContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/vocoder/VocoderContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "4ae16014ce91dfd61c72518c5bdb886cfcaac992d3b50f6576a5616a4f1f8d00"
+    },
+    {
+      "name": "ShimmerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/shimmer/ShimmerContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7a8f5ad6e7898add6e59d7d4823f704e4cf5f39d34f453393e6c7c3ebadebd96"
+    },
+    {
+      "name": "EchoContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/echo/EchoContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7a43518b0435137f9ee15bd8591ebb47f5a79d8bcb5e4b458f83ead664ac5900"
+    },
+    {
+      "name": "HeatContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/heat/HeatContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9bd5cf93de045b0e3ea37c135f6db50c36400e547917e8f2a623a2992c9e8164"
+    },
+    {
+      "name": "MultibandContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/multiband/MultibandContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "c787cf6be1690e62a0478c92c570e462fb7a3b36a0e9a19bf3bf22f30f35fa56"
+    },
+    {
+      "name": "GateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/gate/GateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "fd4929463eba2930fc1807e9b4cc2702bb9d67fed2d4a222d2fe302952814d43"
+    },
+    {
+      "name": "RiserContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/riser/RiserContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "c6be6ccf393bedc49f52e14c6f2a6051a7f03318f6d2ed74c56eb966ec605725"
+    },
+    {
+      "name": "PulseContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/pulse/PulseContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "a2b7a9bfa6a2cb03aab5414545d89dcab45bec771ffd346b47bc47e1c2dce6f4"
+    },
+    {
+      "name": "Sattari808Contract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/eightoheight/Sattari808Contract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "30e463f153e89ba72837d4bc7f1cdd4433e52b0c95a34affe26ac7d2fc132a18"
+    },
+    {
+      "name": "ImagerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/imager/ImagerContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "6499e283e1ebfff911a4cf00f3e2b3bfa22d15f72daf689db7d22c1a88ab8f33"
+    },
+    {
+      "name": "WarbleContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/warble/WarbleContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "37c5fa47c663abf9251bb7737a964901e2662cdce533f43eae68ab0320518a4b"
+    },
+    {
+      "name": "ScopeContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/scope/ScopeContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "a4c00d0671f38ab722919510fe8866f2dc867d3f80f048b730c352abad0bd013"
+    },
+    {
+      "name": "GranulatorContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/granulator/GranulatorContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "ddd77d858b6d5a29d649f8e83d7e2b0521dfa40a7de102d478aa6968f4baa061"
+    },
+    {
+      "name": "GlassChoirContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/glass-choir/GlassChoirContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "b757fa8adde9c5235e4d1b2dc682f39a7dfef50908756a31251e3ba08bd9f271"
+    },
+    {
+      "name": "BrainContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/brain/BrainContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "42d36eae54de785ab245ce631da571e9e0b12e995959e102297f769e767336d1"
+    },
+    {
+      "name": "VoxSynthMpeContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/voxsynth/VoxSynthMpeContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3d74ccb8a0221a40996ad7f4f1affb9a0fe1a8a2d851347e8e077e0068a2dfdf"
+    },
+    {
+      "name": "SattariStackLayerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/stack/SattariStackLayerContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "536c27daa835cb9e7ee405f0950fc44d10fe636d6afe9053408ead7613a9f664"
+    },
+    {
+      "name": "AutoPitchPolyphonicContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchCoreContract",
+        "--poly-contract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7a4bfe082f6eed1a1652f4f57de67dad2a9a700db621bf845ed7950a8ce9156d"
+    },
+    {
+      "name": "AutoPitchArrangementClipSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchCoreContract",
+        "--clip-smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7a4bfe082f6eed1a1652f4f57de67dad2a9a700db621bf845ed7950a8ce9156d"
+    },
+    {
+      "name": "AutoPitchSourceMatchSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchCoreContract",
+        "--source-match-smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "7a4bfe082f6eed1a1652f4f57de67dad2a9a700db621bf845ed7950a8ce9156d"
+    },
+    {
+      "name": "SongKeyARAContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyARAContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "8663c7630000ee9c7792819e97e28aea0820d8cce201bc7d63a50fa14679edd7"
+    },
+    {
+      "name": "AutoPitchARAContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchARAContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "dc08f37684290a28eb3b46740f7004614d0eece90d1d8f4574903f3b2f6541aa"
+    },
+    {
+      "name": "BrainContractEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/brain/BrainContract",
+        "--render-ui",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/brain.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "42d36eae54de785ab245ce631da571e9e0b12e995959e102297f769e767336d1"
+    },
+    {
+      "name": "SattariArpTimingContractEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/sattari-arp/SattariArpTimingContract",
+        "--render-ui",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/sattari-arp.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "22a4cfb1680a8a4d948ab1185c3a371c3498b0014d619ccc884c11679921a7a4"
+    },
+    {
+      "name": "SubConjurerContractEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/sub-conjurer/SubConjurerContract",
+        "--render-ui",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/sub-conjurer.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1a8a198b5283c027aa63b7ef633745bb30b002a761068b0ebd92b8c6860912d4"
+    },
+    {
+      "name": "SattariArpTimingContractEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/sattari-arp/SattariArpTimingContract",
+        "--render-ui-min",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/sattari-arp-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "22a4cfb1680a8a4d948ab1185c3a371c3498b0014d619ccc884c11679921a7a4"
+    },
+    {
+      "name": "SattariPresetManagerContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--preset-contract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariMixEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui",
+        "mix",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/mix.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariMixEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui-min",
+        "mix",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/mix-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariCreateEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui",
+        "create",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/create.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariCreateEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui-min",
+        "create",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/create-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariVocalEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui",
+        "vocal",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/vocal.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariVocalEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui-min",
+        "vocal",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/vocal-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariStackEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui",
+        "stack",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/stack.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "SattariStackEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRackHostContract",
+        "--render-ui-min",
+        "stack",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/stack-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c1900a3193745faf596e4ac098e3c89a97bac33e70dcd4fc90d0e8e752d1264"
+    },
+    {
+      "name": "MeterContractEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/meter/MeterContract",
+        "--render-ui",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/meter.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1271db96767dd3ce3cfe1b16662534a4ba4ecc67a407c7f31855c46fa6b37263"
+    },
+    {
+      "name": "MeterContractEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/meter/MeterContract",
+        "--render-ui-min",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/meter-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1271db96767dd3ce3cfe1b16662534a4ba4ecc67a407c7f31855c46fa6b37263"
+    },
+    {
+      "name": "ScopeContractEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/scope/ScopeContract",
+        "--render-ui",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/scope.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "a4c00d0671f38ab722919510fe8866f2dc867d3f80f048b730c352abad0bd013"
+    },
+    {
+      "name": "ScopeContractEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/scope/ScopeContract",
+        "--render-ui-min",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/scope-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "a4c00d0671f38ab722919510fe8866f2dc867d3f80f048b730c352abad0bd013"
+    },
+    {
+      "name": "TunerContractEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/tuner/TunerContract",
+        "--render-ui",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/tuner.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "662e6e2651eb9972090f6d89c1dd5971e4a347d9b872aa17450d0579b4ef3ca2"
+    },
+    {
+      "name": "TunerContractEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/tuner/TunerContract",
+        "--render-ui-min",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/tuner-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "662e6e2651eb9972090f6d89c1dd5971e4a347d9b872aa17450d0579b4ef3ca2"
+    },
+    {
+      "name": "SongKeyRenderEditorRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--render-ui",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/song-key.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "SongKeyRenderEditorMinimumRender",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--render-ui-min",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/validation/ui/song-key-minimum.png"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "SongKeyRenderSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "SongKeyFileAnalysisSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--file-smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "SongKeyArrangementClipSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--clip-smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "SongKeyLiveTempoSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--live-tempo-smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "SongKeyDynamicFollowSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--dynamic-follow-smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "SongKeyLiveContextSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/song-key/SongKeyRender",
+        "--context-smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "53515b42ce06338b65f3373a0e33fa9150b35eab26fd070e3e3f079212a85a11"
+    },
+    {
+      "name": "AutoPitchRenderSmoke",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchRender",
+        "--smoke"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9fadca5281788eaa9d46a38879a9804c503ab2ffc6f7c117af80f8ab8f7a744f"
+    },
+    {
+      "name": "AutoPitchHighTracking",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchRender",
+        "--hitracktest"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9fadca5281788eaa9d46a38879a9804c503ab2ffc6f7c117af80f8ab8f7a744f"
+    },
+    {
+      "name": "AutoPitchDynamicKeyHandoff",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/auto-pitch/AutoPitchRender",
+        "--keyhandoff"
+      ],
+      "exitCode": 0,
+      "executableSha256": "9fadca5281788eaa9d46a38879a9804c503ab2ffc6f7c117af80f8ab8f7a744f"
+    },
+    {
+      "name": "SattariMixBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariMixBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "c162793c916ecc677c84604179ac8731001adb3a2784e44b5ae3576d846424aa"
+    },
+    {
+      "name": "SattariModularFXBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariModularFXBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "2fe33330d3ac397e70b067f1665e8526d72e03f244d27419d813590803650004"
+    },
+    {
+      "name": "SattariModularInstrumentBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariModularInstrumentBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "1d73c053be30464461d241d55f236fa57d297507206564a75dc7c1a0957c8f42"
+    },
+    {
+      "name": "SubConjurerBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SubConjurerBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "f136aa2b4b9c9173252377ded86d8a7801ba09a83a6565f67d7f65ff20ba0bde"
+    },
+    {
+      "name": "SideChainMasterBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SideChainMasterBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "3c54ee8cdcd9e46251d9f219902b99a6c1ad2f97d12a7401623ba309cb018817"
+    },
+    {
+      "name": "SattariRoyalChainBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRoyalChainBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "8f9fc7a9080bba3ee28800226a690876dd34995b5c3864320ce4741d8fcee705"
+    },
+    {
+      "name": "SattariMaqamBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariMaqamBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "0455f133cffbfb2b98411808c31157045fa2cc9532e9f607798d3c18e9ae1816"
+    },
+    {
+      "name": "SattariArpBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariArpBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "b736286b41d9ce3f93a6eecb5732db0c6438e55099d5999adb1e089fd36e58e3"
+    },
+    {
+      "name": "SattariAutoPitchBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariAutoPitchBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "72e5288ededd5659f9f890602448bf520d814ba9f0c46aaf3021d5e1315d3e41"
+    },
+    {
+      "name": "SattariSongKeyBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariSongKeyBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "762b047fd5a2705bd85d139b1fcaecc6f7959557073446fde1a13f2109ad6268"
+    },
+    {
+      "name": "SattariAlignBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariAlignBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "2c6ce9f90fb6d813a2a067cb19a67173b0508b68240b832dc85b06dc2b1891ad"
+    },
+    {
+      "name": "SattariTunerBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariTunerBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "af276b73ea15f0eb62ef7a75489c528187283885882214bda3efb1e623bdce49"
+    },
+    {
+      "name": "SattariMeterBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariMeterBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "cb5c8c5717808c783fc463448afc4c2cb8e098cf047a4736387ef622684c614d"
+    },
+    {
+      "name": "SattariScalerBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariScalerBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "27f778505b8092f465ceb3aca7b0b8c1ae0c7b26a57ffd6c868623556caef83e"
+    },
+    {
+      "name": "SattariScopeBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariScopeBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "4634f3f90e8d546cee20241f25708ac2e5221a8a7a9301ccea06f7314738ee11"
+    },
+    {
+      "name": "SattariBrainBooleanStateContract",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariBrainBooleanStateContract"
+      ],
+      "exitCode": 0,
+      "executableSha256": "ca15beab21d0b60f4ec6d3036484fdf0cdc5a6a2fade68e4429a3bdfc42be4e4"
+    },
+    {
+      "name": "ModularFXHosting",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/SattariModularFXHostingContract",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/ModularHostingEffectFixture_artefacts/Release/VST3/Modular Hosting Effect Fixture.vst3",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/ModularHostingInstrumentFixture_artefacts/Release/VST3/Modular Hosting Instrument Fixture.vst3",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/modular-verification/FX/hosting"
+      ],
+      "exitCode": 0,
+      "executableSha256": "003355c81c994eeeb732df2a104c20cabb973e4ef7e7335911c90ca8cb207c7e"
+    },
+    {
+      "name": "ModularInstrumentHosting",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/SattariModularInstrumentHostingContract",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/ModularHostingEffectFixture_artefacts/Release/VST3/Modular Hosting Effect Fixture.vst3",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/ModularHostingInstrumentFixture_artefacts/Release/VST3/Modular Hosting Instrument Fixture.vst3",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/modular-verification/Instrument/hosting"
+      ],
+      "exitCode": 0,
+      "executableSha256": "6c60e7c734c0e73a979117421701aa469b81857f7a27cd1a1f9e53f3a452a03a"
+    },
+    {
+      "name": "ModularFX",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/SattariModularFXContract",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/modular-verification/FX"
+      ],
+      "exitCode": 0,
+      "executableSha256": "a3a161220e465b02de6488d5405ca182027271f0fc79762f3d25a11874950aaf"
+    },
+    {
+      "name": "ModularInstrument",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/SattariModularInstrumentContract",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/modular/modular-verification/Instrument"
+      ],
+      "exitCode": 0,
+      "executableSha256": "fbe55a520ff29fa38d051fe982fdffed74d540f838a691d1249f0130342f5313"
+    },
+    {
+      "name": "RoyalChainProduct",
+      "command": [
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/royal-chain/RoyalChainProductContract",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/plugins/royal-chain/product-verification"
+      ],
+      "exitCode": 0,
+      "executableSha256": "c56d5fb971ef7b2015f0d6d9f5db42e0bb304c9bcca5f3eade83f141f2836129"
+    }
+  ],
+  "passed": true,
+  "buildExitCode": 0,
+  "excludedTests": [],
+  "completedUtc": "2026-10-04T03:54:17.727033+00:00"
+}

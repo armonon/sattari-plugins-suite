@@ -1,0 +1,53 @@
+{
+  "scope": "Behavior comparison only; clips have no validated ground-truth key labels in this test.",
+  "clips": [
+    {
+      "clip": "dickey-prairie",
+      "framesBefore": 2441,
+      "framesAfter": 2441,
+      "usedKeyChangedFrames": 0,
+      "finalBefore": {
+        "detectedRoot": 1,
+        "detectedScale": 0,
+        "keyConfidence": 0.177110493183136
+      },
+      "finalAfter": {
+        "detectedRoot": 1,
+        "detectedScale": 0,
+        "keyConfidence": 0.177110493183136
+      }
+    },
+    {
+      "clip": "vs-belt-m6",
+      "framesBefore": 1185,
+      "framesAfter": 1185,
+      "usedKeyChangedFrames": 0,
+      "finalBefore": {
+        "detectedRoot": 1,
+        "detectedScale": 0,
+        "keyConfidence": 0.072553396224976
+      },
+      "finalAfter": {
+        "detectedRoot": 1,
+        "detectedScale": 0,
+        "keyConfidence": 0.072553396224976
+      }
+    },
+    {
+      "clip": "vs-vibrato-f5",
+      "framesBefore": 4144,
+      "framesAfter": 4144,
+      "usedKeyChangedFrames": 0,
+      "finalBefore": {
+        "detectedRoot": 6,
+        "detectedScale": 1,
+        "keyConfidence": 0.046729795634747
+      },
+      "finalAfter": {
+        "detectedRoot": 6,
+        "detectedScale": 1,
+        "keyConfidence": 0.046729795634747
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+[
+  {
+    "rate": "0",
+    "rejected": true
+  },
+  {
+    "rate": "nan",
+    "rejected": true
+  },
+  {
+    "rate": "inf",
+    "rejected": true
+  },
+  {
+    "rate": "junk",
+    "rejected": true
+  },
+  {
+    "rate": "48000junk",
+    "rejected": true
+  },
+  {
+    "rate": "7999",
+    "rejected": true
+  },
+  {
+    "rate": "192001",
+    "rejected": true
+  },
+  {
+    "rate": "",
+    "rejected": true
+  },
+  {
+    "rate": "44100",
+    "accepted": true,
+    "shortRunLimitExplicit": true
+  }
+]

@@ -1,6 +1,9 @@
 #include "PluginProcessor.h"
+#include <sattari_audio_core/SattariParameters.h>
 #include <sattari_audio_core/SattariArrangementClip.h>
 #include "PluginEditor.h"
+#include "PolyYinDifference.h"
+#include "MonoYinDifference.h"
 #include <SattariAutoPitchModelData.h>
 
 #include <sattari_audio_core/SattariCrossPluginBus.h>
@@ -19,6 +22,9 @@ constexpr int pitchFrameSize = 2048;
 constexpr int pitchHopSize = 256;
 // Fixed DSP-control grid: host callback sizes must not change pitch automation.
 constexpr int rubberBandAutomationQuantum = 128;
+constexpr double polyTrackingMinHz = 2500.0;
+constexpr double polyTrackingMaxHz = 7000.0;
+constexpr int polyTonalFrequencyRadius = 15;
 constexpr double rubberBandStationaryCents = 1.0;
 // R3's multi-resolution vocal window has additional reconstruction group delay
 // beyond getStartDelay(). The API value describes start trimming; it is not the
@@ -123,6 +129,34 @@ juce::var readObjectVar (const juce::var& object, const juce::Identifier& key)
     return {};
 }
 
+//  Session sections that live beside the parameters in the saved state. apvts.copyState() hands
+//  back whatever the last restore put into the parameter tree, so each save used to append a
+//  fresh copy after the old one (4210 -> 4262 -> 4314 bytes per cycle), and restore read the
+//  FIRST, i.e. oldest, copy: pitch notes deleted since the last reload came back. Keep exactly
+//  one copy of each: the newest.
+constexpr const char* kSessionSections[] = { "KeyMap", "PitchEdits", "MidiLearn" };
+
+void keepOnlyNewestSessionSections (juce::ValueTree& state)
+{
+    for (const char* name : kSessionSections)
+    {
+        int newest = -1;
+        for (int i = 0; i < state.getNumChildren(); ++i)
+            if (state.getChild (i).hasType (name)) newest = i;
+        for (int i = state.getNumChildren(); --i >= 0;)
+            if (i != newest && state.getChild (i).hasType (name))
+                state.removeChild (i, nullptr);
+    }
+}
+
+void removeSessionSections (juce::ValueTree& state)
+{
+    for (const char* name : kSessionSections)
+        for (int i = state.getNumChildren(); --i >= 0;)
+            if (state.getChild (i).hasType (name))
+                state.removeChild (i, nullptr);
+}
+
 double midiFromHz (double frequencyHz, double referenceHz = 440.0)
 {
     if (frequencyHz <= 0.0 || referenceHz <= 0.0)
@@ -195,6 +229,8 @@ SattariAutoPitchAudioProcessor::SattariAutoPitchAudioProcessor()
     apvts.addParameterListener ("extremeLive", this);
     apvts.addParameterListener ("lowLatency", this);
     apvts.addParameterListener ("scale", this);
+    apvts.addParameterListener ("keyRoot", this);
+    apvts.addParameterListener ("scaleMode", this);
     // Polyphonic engages the phase-vocoder path, whose STFT latency differs from
     // the mono engines — listen so a toggle refreshes the host delay-comp figure.
     apvts.addParameterListener ("polyphonic", this);
@@ -202,6 +238,7 @@ SattariAutoPitchAudioProcessor::SattariAutoPitchAudioProcessor()
     // forces Rubber Band whatever else is on, and turning correction off drops the
     // Polyphonic engine back to the mono path. Listen so the reported latency follows.
     apvts.addParameterListener ("xposeMode", this);
+    apvts.addParameterListener ("xposeSemis", this);
     apvts.addParameterListener ("enableCorrection", this);
     apvts.addParameterListener ("graphTimeCorrection", this);
 
@@ -220,8 +257,11 @@ SattariAutoPitchAudioProcessor::~SattariAutoPitchAudioProcessor()
     apvts.removeParameterListener ("extremeLive", this);
     apvts.removeParameterListener ("lowLatency", this);
     apvts.removeParameterListener ("scale", this);
+    apvts.removeParameterListener ("keyRoot", this);
+    apvts.removeParameterListener ("scaleMode", this);
     apvts.removeParameterListener ("polyphonic", this);
     apvts.removeParameterListener ("xposeMode", this);
+    apvts.removeParameterListener ("xposeSemis", this);
     apvts.removeParameterListener ("enableCorrection", this);
     apvts.removeParameterListener ("graphTimeCorrection", this);
     // A latency-refresh may be queued on the message thread; cancel it before we
@@ -255,7 +295,7 @@ void SattariAutoPitchAudioProcessor::crepeWorkerLoop()
         // is loaded. The heavy ONNX Run() happens HERE, off the audio thread. When
         // offline, the audio thread drives inference synchronously instead, so the
         // worker steps aside (offlineMode) — the mutex guards the hand-off window.
-        if (crepeModelPresent
+        if (neuralPitchCorrectionQualified && crepeModelPresent
             && ! offlineMode.load (std::memory_order_relaxed)
             && apvts.getRawParameterValue ("neuralPitch")->load() > 0.5f)
         {
@@ -320,59 +360,6 @@ void SattariAutoPitchAudioProcessor::crepeWorkerLoop()
             }
         }
 
-        //  Sattari Key live estimator: drain the SAME ring incrementally. akSpecFilled
-        //  is monotonic, so cursor arithmetic turns the rolling window into a stream.
-        //  Unlike the model above this needs no presence check — it is plain DSP and
-        //  is always compiled in. Skipped offline like every live detector here (the
-        //  offline bounce path is deterministic and uses the histogram fallback).
-        if (! offlineMode.load (std::memory_order_relaxed)
-            && akSpecRing != nullptr && akSpecRingSize > 0 && ! songKeyDrain.empty())
-        {
-            if (songKeyRescan.exchange (false, std::memory_order_acq_rel))
-            {
-                songKeyLive.reset();
-                skValid.store (false, std::memory_order_relaxed);
-                skFrames.store (0, std::memory_order_relaxed);
-                songKeyReadCursor = akSpecFilled.load (std::memory_order_acquire);
-            }
-            const long filled = akSpecFilled.load (std::memory_order_acquire);
-            long available = filled - songKeyReadCursor;
-            //  Keep clear of the live write position: skipping to exactly
-            //  filled - ringSize would start the read on the very slots the audio
-            //  thread is overwriting during the multi-millisecond drain that
-            //  follows. Half a second of forfeited history buys a clean read.
-            const long lapMargin = (long) juce::jmin (akSpecRingSize / 4,
-                                                      (int) (currentSampleRate / 2.0));
-            if (available > (long) akSpecRingSize - lapMargin)
-            {
-                songKeyReadCursor = filled - ((long) akSpecRingSize - lapMargin);
-                available = (long) akSpecRingSize - lapMargin;
-            }
-            if (available > 0)
-            {
-                //  The ring's write position IS filled % size, so the oldest unread
-                //  sample sits at cursor % size.
-                const int count = (int) juce::jmin (available, (long) songKeyDrain.size());
-                for (int i = 0; i < count; ++i)
-                    songKeyDrain[(size_t) i] = akSpecRing[(size_t) ((songKeyReadCursor + i) % akSpecRingSize)]
-                                                   .load (std::memory_order_relaxed);
-                songKeyReadCursor += count;
-                songKeyLive.addSamples (songKeyDrain.data(), count);
-                skFrames.store (songKeyLive.framesAnalysed(), std::memory_order_relaxed);
-
-                const auto r = songKeyLive.result();
-                if (r.valid)
-                {
-                    skRoot.store  (r.root, std::memory_order_relaxed);
-                    skMinor.store (r.minor ? 1 : 0, std::memory_order_relaxed);
-                    //  The REAL margin, never a forced 1.0 — the publish gate at
-                    //  kMinBusKeyConfidence depends on this being honest.
-                    skConf.store  ((float) r.confidence, std::memory_order_relaxed);
-                    skValid.store (true, std::memory_order_release);
-                }
-            }
-        }
-
         std::this_thread::sleep_for (12ms);   // ~83 Hz refresh; plenty for pitch
     }
 }
@@ -387,8 +374,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // Default to Natural. Natural, Classic and Modern Rap are all clean tuning
     // laws; only explicitly effect-named modes (Robot / Big Harmony) colour audio.
     params.push_back (std::make_unique<juce::AudioParameterChoice> ("style", "Style", styleChoices, 0));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("enableCorrection", "Enable Correction", true));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("autoKey", "AutoKey Follow", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("enableCorrection", "Enable Correction", true));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("autoKey", "AutoKey Follow", false));
     // Follow Song Key defaults OFF so the header Key & Scale menu is authoritative
     // out of the box: a user dropping Auto Pitch on a vocal picks a key and it
     // tunes to it immediately. Turning this ON is the explicit opt-in for the
@@ -396,13 +383,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // it's on, the editor disables + annotates the menu so the override is never
     // silent. Defaulting ON is what made "the menu not work" — the bus quietly
     // overrode the dropdowns with no visual feedback.
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("followSongKey", "Follow Song Key", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("followSongKey", "Follow Song Key", false));
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("amount", "Amount",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 1.0f));
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("speed", "Speed",
         juce::NormalisableRange<float> (0.05f, 1.0f, 0.01f), 0.85f));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("doNoHarm", "Do No Harm", true));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("formantPreserve", "Formant Preserve", true));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("doNoHarm", "Do No Harm", true));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("formantPreserve", "Formant Preserve", true));
     // "Sound Source" replaces the vocals-only "Vocal Range" param. Adding
     // explicit Instrument bands so the same correction engine can target a
     // bass / lead / lead-high source (electric bass, monophonic synth lead,
@@ -421,14 +408,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // an alias for Live Engine's low-latency path; kept as its own control because
     // the editor exposes both. See processBlock's engine select + prepareToPlay's
     // reported-latency block.)
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
+    params.push_back (std::make_unique<sattari::parameters::Bool> (
         "lowLatency", "Legacy Low Latency (inactive)", false,
         juce::AudioParameterBoolAttributes().withAutomatable (false)));
 
     // Live Engine (PSOLA): swap the Rubber Band phase vocoder for a streaming
     // TD-PSOLA shifter for near-zero-latency monitoring while tracking. Rubber
     // Band stays the default for the higher-fidelity printed sound.
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
+    params.push_back (std::make_unique<sattari::parameters::Bool> (
         "liveEngine", "Legacy Live Engine (inactive)", false,
         juce::AudioParameterBoolAttributes().withAutomatable (false)));
 
@@ -441,20 +428,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     //
     // Default OFF: the print path is the qualification candidate and must not move
     // because a live path was added beside it.
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
+    params.push_back (std::make_unique<sattari::parameters::Bool> (
         "liveMode", "Live Mode (low latency)", false));
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         "liveProfile", "Live Profile",
         juce::StringArray { "Ultra (C3+)", "Extended Range" }, 0));
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
-        "extremeLive", "Extreme Live (2 ms)", true));
+    params.push_back (std::make_unique<sattari::parameters::Bool> (
+        "extremeLive", "Extreme Live (Fast)", true));
 
     //  Follow Song Map: the correction target tracks the analysed song's scale
     //  regions as the transport moves, so a verse in C natural minor and a
     //  chorus in C harmonic minor are BOTH legal note sets in their own places.
     //  Default OFF — it changes what notes are legal, which is exactly the kind
     //  of thing that must be opted into rather than discovered.
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
+    params.push_back (std::make_unique<sattari::parameters::Bool> (
         "followSongMap", "Follow Song Map", false));
 
     //  --- HARMONY ---------------------------------------------------------------
@@ -469,7 +456,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         "harmonyLead", "Lead Level",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 1.0f));
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
+    params.push_back (std::make_unique<sattari::parameters::Bool> (
         "harmonyVoiceOnly", "Harmony Voice Only", false));
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         "harmonyGlide", "Harmony Glide",
@@ -504,7 +491,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     for (int v = 1; v <= 4; ++v)
     {
         const auto id = juce::String ("h") + juce::String (v);
-        params.push_back (std::make_unique<juce::AudioParameterBool> (
+        params.push_back (std::make_unique<sattari::parameters::Bool> (
             id + "Enable", "Harmony " + juce::String (v) + " Enable", false));
         params.push_back (std::make_unique<juce::AudioParameterChoice> (
             id + "Role", "Harmony " + juce::String (v) + " Role",
@@ -519,7 +506,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
             -7, 7, v == 1 ? 2 : v == 2 ? -2 : v == 3 ? 4 : -4));
         params.push_back (std::make_unique<juce::AudioParameterInt> (
             id + "Octave", "Harmony " + juce::String (v) + " Octave", -1, 1, 0));
-        params.push_back (std::make_unique<juce::AudioParameterBool> (
+        params.push_back (std::make_unique<sattari::parameters::Bool> (
             id + "Solo", "Harmony " + juce::String (v) + " Solo", false));
         params.push_back (std::make_unique<juce::AudioParameterFloat> (
             id + "Level", "Harmony " + juce::String (v) + " Level",
@@ -543,14 +530,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // Neural Pitch (CREPE): opt-in for difficult breathy/noisy sources. The tiny
     // CNN costs roughly a quarter of one performance core at an 83 Hz cadence on
     // the reference Mac, so a new session stays on efficient YIN until requested.
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("neuralPitch", "Neural Pitch", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("neuralPitch", "Neural Pitch", false));
 
     // Transpose to Key (whole-mix): instead of per-note correction, shift the ENTIRE
     // signal by a fixed number of semitones via Rubber Band (formant-aware) so a whole
     // beat / instrumental / sample lands in a target key. xposeSemis is the shift; the
     // editor's "Match Key" button sets it from a completed original-source scan
     // to the suite/manual target. This moves everything, NOT individual notes.
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("xposeMode", "Transpose to Key", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("xposeMode", "Transpose to Key", false));
     params.push_back (std::make_unique<juce::AudioParameterInt>  ("xposeSemis", "Transpose", -12, 12, 0));
 
     // Preserve Vibrato: 0 = full snap (kills vibrato under hard tune), 1 = keep
@@ -579,14 +566,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // plus an opt-in path that consumes the referenceHz published by Sattari Key.
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("referenceDetune", "Reference Detune",
         juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("followReference", "Follow Song Reference", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("followReference", "Follow Song Reference", false));
 
     // When armed, held MIDI notes override scale snapping and become exact note
     // targets. This remains independent of the existing MIDI Learn layer.
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("midiTarget", "Target Notes from MIDI", false));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("capturePitchEdits", "Capture Pitch Edits", false));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("usePitchEdits", "Use Pitch Edits", false));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("graphTimeCorrection", "Graph Time Correction", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("midiTarget", "Target Notes from MIDI", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("capturePitchEdits", "Capture Pitch Edits", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("usePitchEdits", "Use Pitch Edits", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("graphTimeCorrection", "Graph Time Correction", false));
 
     // --- Antares-class behavioural controls ----------------------------------
     // These model the *feel* of Auto-Tune Pro, not its exact code. Each is real,
@@ -597,7 +584,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // expressive gating is bypassed. This is the deliberate robotic snap, not a
     // transparent correction. (We don't ship Antares' actual A5 resampler; this
     // reproduces its behavioural signature: zero-transition hard pull.)
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("classicMode", "Classic Mode", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("classicMode", "Classic Mode", false));
 
     // Flex-Tune: correction only engages as the voice clearly heads toward a
     // target. Inside a "flex zone" around each note centre, expressive pitch
@@ -622,7 +609,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // 1.0 = natural. <1 = shorter/brighter, >1 = longer/darker.
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("throat", "Throat",
         juce::NormalisableRange<float> (0.5f, 2.0f, 0.01f), 1.0f));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("useKeyMap", "Use Key Map", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("useKeyMap", "Use Key Map", false));
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("humanize", "Humanize",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f));
     // 12-bit mask of enabled pitch classes (bit 0 = C, bit 11 = B). Default
@@ -637,7 +624,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     // 4 notes, harmonic-rich, opposing detunes. Known limit: it does NOT split partials
     // that two notes SHARE (an exact unison/octave collides — the octave case scores
     // ~46%); true source separation (Melodyne-class) is a future build.
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("polyphonic", "Polyphonic", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("polyphonic", "Polyphonic", isPolyVariant()));
     // Poly Harmony: in Polyphonic mode, add an in-key harmony voice a diatonic third above
     // every detected note, phase-coherent via a dedicated accumulator so it never perturbs
     // the corrected voice. 0 = off (the harmony pass is skipped entirely). Best-effort on
@@ -688,13 +675,34 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
 
 void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    pristinePreparedState.store (false, std::memory_order_relaxed);
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     preparedBlockSize = juce::jmax (samplesPerBlock, 512);
+    scheduledInput.setSize (juce::jmax (getTotalNumInputChannels(), getTotalNumOutputChannels()), processingQuantum);
+    scheduledOutput.setSize (getTotalNumOutputChannels(), processingQuantum);
+    scheduledDry.setSize (getTotalNumOutputChannels(), processingQuantum);
+    scheduledInput.clear();
+    scheduledOutput.clear();
+    scheduledDry.clear();
+    scheduledMidi.ensureSize (65536);
+    scheduledMidi.clear();
+    scheduledFill = 0;
+    scheduledPosition.reset();
+    transportKnown = false;
+    expectedTransportSample.reset();
     sessionReader.start();   // Follow Song Key reads the bus published by Sattari Key
     {
         const juce::ScopedLock l (pitchEditLock);
         pitchEdits.reserve (4096);
     }
+    // Covers the engine latency plus the 500 ms graph-time look-ahead.
+    bypassDelay.setSize (juce::jmax (2, getTotalNumOutputChannels()),
+                         (int) std::ceil (currentSampleRate * 0.5) + 16384);
+    bypassDelay.clear();
+    bypassDelayWrite = 0;
+    polyYinPrefix.prepareStorage();
+    monoYinPrefix.prepareStorage();
+    monoYinBatchedFrameCount = 0;
     resetPitchState (preparedBlockSize);
     {
         const auto offsetText = juce::SystemStats::getEnvironmentVariable (
@@ -754,19 +762,19 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     {
         // 128 Hz keeps the 1.5-period waveform-locked shifter below the strict
         // 12 ms gate at 48 kHz: ceil (1.5 * 48000 / 128) + 8 = 571 samples.
-        e.prepare (sampleRate, samplesPerBlock, 128.0, 1100.0);
+        e.prepare (sampleRate, processingQuantum, 128.0, 1100.0);
         e.reset();
     }
     extremeLiveEngines.resize (liveChannels);
     for (auto& e : extremeLiveEngines)
     {
-        e.prepare (sampleRate, samplesPerBlock, 70.0, 1100.0);
+        e.prepare (sampleRate, processingQuantum, 70.0, 1100.0);
         e.reset();
     }
     liveExtendedEngines.resize (liveChannels);
     for (auto& e : liveExtendedEngines)
     {
-        e.prepare (sampleRate, samplesPerBlock, 70.0, 1100.0);
+        e.prepare (sampleRate, processingQuantum, 70.0, 1100.0);
         e.reset();
     }
     // Harmony uses the same waveform-locked latency classes as the live lead.
@@ -803,6 +811,10 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     if (crepeThread.joinable()) crepeThread.join();
 
     crepe.prepare (currentSampleRate);
+    crepeResultHz.store (0.0f, std::memory_order_relaxed);
+    crepeResultConf.store (0.0f, std::memory_order_relaxed);
+    crepeResultVoiced.store (false, std::memory_order_relaxed);
+    lastCrepeHz = lastCrepeConfidence = 0.0f;
     crepeModelPresent = false;
     {
         const auto overridePath = juce::SystemStats::getEnvironmentVariable ("SATTARI_AUTOPITCH_CREPE_MODEL", {});
@@ -818,9 +830,8 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // Release key-quality lock. The optional key models remain load-compatible code,
     // but are not activated: on the only genuinely held-out evaluation the Aarden
     // chroma path scored 85.4% exact versus 37.5% for keynet_spec, and the model's
-    // confidence was not calibrated. Auto Pitch and Sattari Key therefore consume
-    // the same shared, deterministic KeyAnalysisEngine configuration until a model
-    // wins on held-out pop/rock/electronic material.
+    // confidence was not calibrated. Full-mix chroma retains Aarden; the separate
+    // vocal-fundamental histogram uses Temperley, selected on real-singer holdout.
     keyNetPresent = false;
     keyNetSpecPresent = false;
 
@@ -828,6 +839,12 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     formantScratch.setSize (scratchChannels, preparedBlockSize, false, false, true);
     harmonyScratch.setSize (scratchChannels, preparedBlockSize, false, false, true);
     harmonyWetScratch.setSize (2, preparedBlockSize, false, false, true);
+    {
+        const int allChannels = juce::jmax (2, getTotalNumInputChannels(), getTotalNumOutputChannels());
+        bypassProcessScratch.setSize (allChannels, preparedBlockSize, false, false, true);
+        bypassDryScratch.setSize (allChannels, preparedBlockSize, false, false, true);
+        hostBypassMix = -1.0f;
+    }
     formantScratch.clear();
     harmonyScratch.clear();
     harmonyWetScratch.clear();
@@ -855,24 +872,35 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     for (int i = 0; i < 12; ++i) { knMean[i] = 0.0; for (int j = 0; j < 12; ++j) knOuter[i][j] = 0.0; }
     keyNetFeatReady.store (false, std::memory_order_relaxed);
 
-    // Long ring + scratch for the live spectrogram AutoKey (allocated once per prepare).
-    akSpecRingSize = juce::jmax (1, (int) (currentSampleRate * kAkSpecSeconds));
-    akSpecRing = std::make_unique<std::atomic<float>[]> ((size_t) akSpecRingSize);
-    for (int i = 0; i < akSpecRingSize; ++i)
-        akSpecRing[(size_t) i].store (0.0f, std::memory_order_relaxed);
+    // Only an active spectrogram model consumes this 30-second history. Keeping
+    // it allocated while that model is unavailable wastes memory and makes the
+    // audio thread write an unused ring on every chroma-input block.
+    if (keyNetSpecPresent)
+    {
+        akSpecRingSize = juce::jmax (1, (int) (currentSampleRate * kAkSpecSeconds));
+        akSpecRing = std::make_unique<std::atomic<float>[]> ((size_t) akSpecRingSize);
+        for (int i = 0; i < akSpecRingSize; ++i)
+            akSpecRing[(size_t) i].store (0.0f, std::memory_order_relaxed);
+        akSpecMono.assign ((size_t) akSpecRingSize, 0.0f);
+        akSpecFeat.assign ((size_t) (sattari::dsp::LogSpec::kBins
+                                   * sattari::dsp::LogSpec::kFrames), 0.0f);
+    }
+    else
+    {
+        akSpecRing.reset();
+        akSpecRingSize = 0;
+        std::vector<float>().swap (akSpecMono);
+        std::vector<float>().swap (akSpecFeat);
+    }
     akSpecWritePos.store (0);
     akSpecFilled.store (0);
-    akSpecMono.assign ((size_t) akSpecRingSize, 0.0f);
-    //  Sattari Key live path: open-ended stream (never finalise), reset with the
-    //  ring. The drain scratch is the ring's own size — the largest one drain can be.
-    songKeyLive.prepare (currentSampleRate, 0);
-    songKeyLive.reset();
-    songKeyReadCursor = 0;
-    songKeyDrain.assign ((size_t) akSpecRingSize, 0.0f);
+    // Same bounded estimator and sample clock in playback and offline bounce.
+    // Section history is unused here and must not grow on the audio thread.
+    songKeyLive.prepare (currentSampleRate, 0, false);
+    songKeyRescan.store (false, std::memory_order_relaxed);
     skValid.store (false, std::memory_order_relaxed);
     skFrames.store (0, std::memory_order_relaxed);
-    akSpecFeat.assign ((size_t) (sattari::dsp::LogSpec::kBins
-                               * sattari::dsp::LogSpec::kFrames), 0.0f);
+    skConf.store (0.0f, std::memory_order_relaxed);
     akSpecLastRun = -1;
 
     // (Re)start the worker LAST, after every buffer it reads is rebuilt. The first
@@ -882,12 +910,16 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // cursor state while this thread was freeing and reallocating the very ring it
     // was reading: a use-after-free found in adversarial review, not in testing.
     //
-    // Started unconditionally now, not only when an ONNX model is present: the
-    // SongKeyEstimator drain is plain DSP and must not silently die with the model
-    // — this repo has already documented rebuilds dropping onnx self-containment.
-    // An idle worker costs one 12 ms poll.
-    crepeThreadRun.store (true);
-    crepeThread = std::thread ([this] { crepeWorkerLoop(); });
+    // The sample-clocked full-mix estimator and session publication do not use
+    // this worker. Do not create an 83 Hz polling thread without a consumer.
+    // Model availability, rather than the current parameter value, determines
+    // lifetime so a qualified model can still be enabled through automation.
+    if ((neuralPitchCorrectionQualified && crepeModelPresent)
+        || keyNetPresent || keyNetSpecPresent)
+    {
+        crepeThreadRun.store (true);
+        crepeThread = std::thread ([this] { crepeWorkerLoop(); });
+    }
     akSpecValid.store (false);
     keyNetLiveValid.store (false, std::memory_order_relaxed);
 
@@ -943,6 +975,7 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
         else
             ssStretch.configure (numCh, 4096, 1024);
 
+        ssConfigured = true;
         ssStretch.reset();
         ssOutput.setSize (numCh, preparedBlockSize);
         ssInputPtrs.resize  ((size_t) numCh);
@@ -995,14 +1028,20 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
               | RubberBand::RubberBandStretcher::OptionPitchHighQuality
               | RubberBand::RubberBandStretcher::OptionWindowShort;
 
+    rbEngineRate = qualifiedEngineRate (currentSampleRate);
+    rbResampling = std::abs (rbEngineRate - currentSampleRate) > 0.5;
+    rbUp.clear(); rbDown.clear();
+    rbReportedHost = 0; rbHeadroomHost = 0; rbStreamOffsetHost = 0; rbFlushLen = 0; rbZeros.clear();
     for (int channel = 0; channel < numChannels; ++channel)
     {
         auto stretcher = std::make_unique<RubberBand::RubberBandStretcher> (
-            currentSampleRate, 1, opts, 1.0, 1.0);
+            (size_t) rbEngineRate, 1, opts, 1.0, 1.0);
         jassert (stretcher->getEngineVersion() >= 3);
         // Stationary ratios use chunks up to 512 samples; moving ratios use the
         // finer automation grid below. This cap is independent of host buffers.
-        stretcher->setMaxProcessSize (512);
+        //  Resampled mode feeds ceil(512 * engine/host) samples per leaf call.
+        stretcher->setMaxProcessSize (rbResampling
+            ? (size_t) std::ceil (512.0 * rbEngineRate / currentSampleRate) + 64 : (size_t) 512);
         stretcher->setPitchScale (1.0);
         rubberBand.push_back (std::move (stretcher));
     }
@@ -1010,6 +1049,60 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // it headroom for one full block of Rubber Band output at a time.
     rubberBandOutput.setSize (numChannels, preparedBlockSize);
     rubberBandScratch.resize ((size_t) preparedBlockSize, 0.0f);
+
+    rbResamplerDelayHost = 0;
+    if (rbResampling)
+    {
+        const double up = rbEngineRate / currentSampleRate;          // host -> engine
+        const int maxLeaf = 512;                                     // processWithRubberBand leaf cap
+        auto makeResampler = [] (double rate, int maxIn)
+        {
+            RubberBand::Resampler::Parameters rp;
+            rp.quality = RubberBand::Resampler::Best;
+            rp.dynamism = RubberBand::Resampler::RatioMostlyFixed;
+            rp.ratioChange = RubberBand::Resampler::SuddenRatioChange;
+            rp.initialSampleRate = rate;
+            rp.maxBufferSize = maxIn;
+            return std::make_unique<RubberBand::Resampler> (rp, 1);
+        };
+        for (int channel = 0; channel < numChannels; ++channel)
+        {
+            rbUp.push_back (makeResampler (currentSampleRate, maxLeaf));
+            rbDown.push_back (makeResampler (rbEngineRate, maxLeaf));
+        }
+        rbEngineIn.setSize (numChannels, (int) std::ceil (maxLeaf * up) + 256, false, true, false);
+        rbHostOut.setSize (numChannels, (int) std::ceil (maxLeaf / up) + 256, false, true, false);
+
+        //  Measure the up+down resampling delay once, here (allocation is fine in prepare):
+        //  an impulse through a fresh pair, in leaf-sized blocks, then find the output peak.
+        auto u = makeResampler (currentSampleRate, maxLeaf);
+        auto d = makeResampler (rbEngineRate, maxLeaf);
+        const int probeLen = (int) currentSampleRate / 4;
+        std::vector<float> probeIn ((size_t) probeLen, 0.0f), mid ((size_t) std::ceil (maxLeaf * up) + 256),
+                           outBlk ((size_t) std::ceil (maxLeaf / up) + 256), probeOut;
+        probeIn[(size_t) (probeLen / 4)] = 1.0f;
+        for (int pos = 0; pos < probeLen; pos += maxLeaf)
+        {
+            const int n = juce::jmin (maxLeaf, probeLen - pos);
+            const float* ip = probeIn.data() + pos; float* mp = mid.data();
+            const int m = u->resample (&mp, (int) mid.size(), &ip, n, up, false);
+            const float* mcp = mid.data(); float* op = outBlk.data();
+            const int o = d->resample (&op, (int) outBlk.size(), &mcp, m, 1.0 / up, false);
+            probeOut.insert (probeOut.end(), outBlk.begin(), outBlk.begin() + o);
+        }
+        int peak = 0;
+        for (int i = 1; i < (int) probeOut.size(); ++i)
+            if (std::abs (probeOut[(size_t) i]) > std::abs (probeOut[(size_t) peak])) peak = i;
+        // The pair is index-aligned (the impulse lands at the same stream index: measured offset 0) but
+        // it runs behind: it withholds its filter length of frames. That withholding is production lag,
+        // which the counted priming below must allow for.
+        rbResamplerDelayHost = juce::jmax (0, probeLen - (int) probeOut.size());
+        jassert (peak == probeLen / 4);
+        //  Flush length for resetRbFifo: well past both filters' history (their withheld frames are
+        //  about half a filter length each).
+        rbFlushLen = juce::jmax (1024, 4 * rbResamplerDelayHost);
+        rbZeros.assign ((size_t) maxLeaf, 0.0f);
+    }
 
     // --- Output FIFO ---------------------------------------------------------
     // We keep a one-block cushion in the ring so Rubber Band's per-call
@@ -1021,14 +1114,54 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // samples). Sizing the cushion to RB's own start delay gives ample headroom
     // so the pop path never starves — starvation would zero-pad the block tail
     // and click. A one-block floor covers the trivial (unity) case.
-    const int startDelay = rubberBand.empty() ? 0 : (int) rubberBand.front()->getStartDelay();
-    rbLatency = startDelay;
+    const int engineStartDelay = rubberBand.empty() ? 0 : (int) rubberBand.front()->getStartDelay();
+    const int startDelay = rbResampling
+        ? (int) std::lround (engineStartDelay * currentSampleRate / rbEngineRate) : engineStartDelay;
+    rbGroupBase = startDelay;
+    rbLatency = startDelay + rbResamplerDelayHost;
+    if (! rbResampling)
+    {
+        //  (rbCushion is assigned just below; use its definition here.)
+        const int nativeReported = rbLatency + juce::jmax (512, startDelay)
+            + (int) std::ceil ((double) rbGroupBase * rubberBandR3GroupDelayFraction);
+        const int off = -(int) std::lround (0.00077 * currentSampleRate);
+        const int headroom = (int) std::lround (kRbHeadroomSeconds * currentSampleRate);
+        rbRealDelayHost = nativeReported + off + headroom;
+        rbHeadroomHost = headroom;
+        rbStreamOffsetHost = 0;
+    }
+    if (rbResampling)
+    {
+        //  Mirror the native engine's calibrated timing, scaled to the host rate. Native at the
+        //  engine rate: reported = S + cushion + group, and the real delay sits ~0.77 ms earlier (the
+        //  documented midpoint between unity and tuned onsets). Measured 2026-09-29: Rubber Band's
+        //  output stream is index-aligned with its input (stream offset 0; its start delay shows up
+        //  as production lag, 2015-2517 host samples at 44.1 kHz, block-independent), and the
+        //  resampler pair withholds rbResamplerDelayHost more. Both targets include that withholding
+        //  so the counted priming keeps a margin over the lag similar to the native path's.
+        const double scale = currentSampleRate / rbEngineRate;
+        const int engineCushion = juce::jmax (512, engineStartDelay);
+        const int engineGroup = (int) std::ceil ((double) engineStartDelay * rubberBandR3GroupDelayFraction);
+        const int nativeReported = engineStartDelay + engineCushion + engineGroup;
+        const int nativeReal = nativeReported - (int) std::lround (0.00077 * rbEngineRate);
+        const int headroomHost = (int) std::lround (kRbHeadroomSeconds * currentSampleRate);
+        rbHeadroomHost     = headroomHost;
+        rbReportedHost     = (int) std::lround (nativeReported * scale) + rbResamplerDelayHost + headroomHost;
+        rbRealDelayHost    = (int) std::lround (nativeReal * scale) + rbResamplerDelayHost + headroomHost;
+        //  resetRbFifo flushes the resamplers with zeros (never reset(), see there), leaving them in
+        //  steady state: they no longer withhold their frames but emit the zeros still in flight
+        //  first, so the output stream runs rbResamplerDelayHost samples behind the input index
+        //  instead of lagging in production. Measured: +2.77 ms at 44.1 kHz until this was set.
+        rbStreamOffsetHost = rbResamplerDelayHost;
+        juce::ignoreUnused (engineCushion);
+    }
     // Fixed latency floor: a host's declared buffer size must not change the
     // engine's delay or the amount of automation queued ahead of playback.
     rbCushion = juce::jmax (512, startDelay);
     rbFifoCap = rbCushion + startDelay + 8 * preparedBlockSize + 16384;
     rbFifo.setSize (numChannels, rbFifoCap);
     resetRbFifo();
+    rbStats = {};
 #endif
 
     // Always run a sample-identical dry reference at the exact monophonic engine
@@ -1072,7 +1205,7 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // latency on the message thread (setLatencySamples must not run on the audio
     // thread). Computed here AFTER the PSOLA (min-Hz) and Rubber Band FIFO setup, so
     // it reflects the actual prepared engines.
-    reportedLatencySamples = activeEngineLatencySamples();
+    reportedLatencySamples = activeEngineLatencySamples() + processingQuantum;
     setLatencySamples (reportedLatencySamples);
 
     // Seed the engine-swap detector with the engine that will run first, so the
@@ -1083,6 +1216,57 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // with Transpose already ON doesn't fire a spurious engine flush on the first block.
     lastXposeActive = (apvts.getRawParameterValue ("xposeMode") != nullptr
                        && apvts.getRawParameterValue ("xposeMode")->load() > 0.5f);
+    // Establish the same canonical state that the first playing callback used
+    // to create. All engines and their buffers now exist, so this reset belongs
+    // in preparation rather than in a 64-sample audio deadline.
+    if (canUsePreparedResetState())
+        reset();
+}
+
+bool SattariAutoPitchAudioProcessor::purePolyActive() const noexcept
+{
+    const auto on = [this] (const char* id)
+    {
+        const auto* value = apvts.getRawParameterValue (id);
+        return value != nullptr && value->load() > 0.5f;
+    };
+    return on ("polyphonic") && on ("enableCorrection") && ! on ("xposeMode");
+}
+
+bool SattariAutoPitchAudioProcessor::canUsePreparedResetState() const noexcept
+{
+    if (purePolyActive()) return true;
+    const auto on = [this] (const char* id)
+    {
+        const auto* value = apvts.getRawParameterValue (id);
+        return value != nullptr && value->load() > 0.5f;
+    };
+    // Keep the legacy transpose/live paths unchanged. The Studio print engine
+    // has already been canonically reset at the end of host preparation.
+    return preparedStartOptimizationEnabled && ! on ("polyphonic")
+        && on ("enableCorrection") && ! on ("xposeMode") && ! liveModeActive()
+        && ! on ("liveEngine") && ! on ("lowLatency");
+}
+
+unsigned SattariAutoPitchAudioProcessor::currentResetModeSignature() const noexcept
+{
+    constexpr const char* ids[] { "polyphonic", "enableCorrection", "xposeMode",
+        "liveMode", "liveProfile", "extremeLive", "lowLatency", "liveEngine",
+        "graphTimeCorrection" };
+    unsigned signature = 0, bit = 1;
+    for (const char* id : ids)
+    {
+        const auto* value = apvts.getRawParameterValue (id);
+        if (value != nullptr && value->load() > 0.5f) signature |= bit;
+        bit <<= 1;
+    }
+    return signature;
+}
+
+int SattariAutoPitchAudioProcessor::currentTransposeSemitones() const noexcept
+{
+    const auto* value = apvts.getRawParameterValue ("xposeSemis");
+    return value != nullptr ? juce::jlimit (-12, 12, (int) std::round (value->load())) : 0;
 }
 
 // Active engine's reported latency (samples). PSOLA (Low Latency / Live Engine)
@@ -1147,7 +1331,7 @@ int SattariAutoPitchAudioProcessor::activeEngineLatencySamples() const
     //   Transpose-to-Key always runs Rubber Band, whatever else is on;
     //   then Polyphonic (phase vocoder); otherwise the print engine above.
     int engineLatency = printLat;
-    if (xposeOn)                 engineLatency = rbLat;
+    if (xposeOn)                 engineLatency = rbLat + transposeLatencyOffsetSamples();
     else if (polyOn && corrOn)   engineLatency = pvFrameSize;
     else if (liveModeActive())   engineLatency = liveEngineLatencySamples();
     const bool timeOn = apvts.getRawParameterValue ("graphTimeCorrection") != nullptr
@@ -1223,16 +1407,49 @@ int SattariAutoPitchAudioProcessor::printEngineLatencySamples() const noexcept
 int SattariAutoPitchAudioProcessor::monoEngineLatencySamples() const noexcept
 {
 #if SATTARI_AUTOPITCH_HAS_RUBBERBAND
+    if (rbResampling)
+        return rbReportedHost;
+    if (rbHeadroomHost > 0)
+        return rbLatency + rbCushion + (int) std::ceil ((double) rbGroupBase * rubberBandR3GroupDelayFraction) + rbHeadroomHost;
     const int reconstructionGroupDelay =
-        (int) std::ceil ((double) rbLatency * rubberBandR3GroupDelayFraction);
+        (int) std::ceil ((double) rbGroupBase * rubberBandR3GroupDelayFraction);
     return rbLatency + rbCushion + reconstructionGroupDelay;
 #else
     return 0;   // no Rubber Band: the formant-guide fallback is block-local
 #endif
 }
 
+int SattariAutoPitchAudioProcessor::transposeLatencyOffsetSamples() const noexcept
+{
+#if SATTARI_AUTOPITCH_HAS_RUBBERBAND
+    if (rbEngineRate <= 0.0 || currentSampleRate <= 0.0) return 0;
+    const auto* parameter = apvts.getRawParameterValue ("xposeSemis");
+    const int semitones = parameter == nullptr ? 0
+        : juce::jlimit (-12, 12, (int) std::round (parameter->load()));
+    const double ratio = std::pow (2.0, semitones / 12.0);
+    // R3 Short's analysis/synthesis centre is half its classification FFT
+    // (Guide.h), excluding the classifier's extra look-ahead input. With the
+    // unpadded, resample-after stream, that centre lands at S/ratio instead of S.
+    // Report the resulting fixed transpose delay to the host; do not move an
+    // output tap, which would add a second pitch shift during ratio changes.
+    const int fftSize = juce::jmax (1024, juce::nextPowerOfTwo ((int) std::ceil (rbEngineRate / 32.0)));
+    return (int) std::lround ((fftSize * 0.5) * (1.0 / ratio - 1.0)
+                             * currentSampleRate / rbEngineRate);
+#else
+    return 0;
+#endif
+}
+
 void SattariAutoPitchAudioProcessor::parameterChanged (const juce::String& parameterID, float newValue)
 {
+    // A manual Key / Scale choice by the user or host (not a session restore and not
+    // the internal Scale -> scaleMode mirror) makes the manual key an explicit
+    // decision that AutoKey may fall back to.
+    if ((parameterID == "keyRoot" || parameterID == "scale" || parameterID == "scaleMode")
+        && ! restoringKeyState.load (std::memory_order_acquire)
+        && ! scaleMirrorInProgress.load (std::memory_order_acquire))
+        manualKeyExplicit.store (true, std::memory_order_relaxed);
+
     // Preserve automation/session compatibility for the original 3-choice Scale
     // parameter. New UI selections write scaleMode immediately afterwards, while
     // old hosts/presets that only know Scale still select the expected base mode.
@@ -1253,7 +1470,11 @@ void SattariAutoPitchAudioProcessor::parameterChanged (const juce::String& param
         if (juce::MessageManager::existsAndIsCurrentThread())
         {
             if (auto* extended = apvts.getParameter ("scaleMode"))
+            {
+                scaleMirrorInProgress.store (true, std::memory_order_release);
                 extended->setValueNotifyingHost (extended->convertTo0to1 ((float) wantScaleMode));
+                scaleMirrorInProgress.store (false, std::memory_order_release);
+            }
         }
         else
         {
@@ -1270,7 +1491,7 @@ void SattariAutoPitchAudioProcessor::parameterChanged (const juce::String& param
     if (parameterID == "liveEngine" || parameterID == "lowLatency" || parameterID == "liveMode"
         || parameterID == "liveProfile" || parameterID == "extremeLive"
         || parameterID == "polyphonic"
-        || parameterID == "xposeMode" || parameterID == "enableCorrection"
+        || parameterID == "xposeMode" || parameterID == "xposeSemis" || parameterID == "enableCorrection"
         || parameterID == "graphTimeCorrection")
         triggerAsyncUpdate();
 }
@@ -1316,7 +1537,11 @@ void SattariAutoPitchAudioProcessor::handleAsyncUpdate()
         const int wantScaleMode = pendingScaleMirror.exchange (-1, std::memory_order_acquire);
         if (wantScaleMode >= 0)
             if (auto* extended = apvts.getParameter ("scaleMode"))
+            {
+                scaleMirrorInProgress.store (true, std::memory_order_release);
                 extended->setValueNotifyingHost (extended->convertTo0to1 ((float) wantScaleMode));
+                scaleMirrorInProgress.store (false, std::memory_order_release);
+            }
     }
 
     // If the Low Latency floor changed, build a fresh PSOLA set on THIS (message)
@@ -1337,7 +1562,7 @@ void SattariAutoPitchAudioProcessor::handleAsyncUpdate()
         psolaSwapReady.store (true, std::memory_order_release);
     }
 
-    reportedLatencySamples = activeEngineLatencySamples();
+    reportedLatencySamples = activeEngineLatencySamples() + processingQuantum;
     setLatencySamples (reportedLatencySamples);
 }
 
@@ -1360,7 +1585,8 @@ void SattariAutoPitchAudioProcessor::releaseResources()
 #endif
 
 #if SATTARI_AUTOPITCH_HAS_SIGNALSMITH
-    ssStretch.reset();
+    if (ssConfigured)
+        ssStretch.reset();
     ssOutput.setSize (0, 0);
     ssInputPtrs.clear();
     ssOutputPtrs.clear();
@@ -1393,6 +1619,21 @@ double SattariAutoPitchAudioProcessor::getTailLengthSeconds() const
 // host calls reset() from the audio thread.
 void SattariAutoPitchAudioProcessor::reset()
 {
+    ++resetCount;
+    pristinePreparedState.store (false, std::memory_order_relaxed);
+    scheduledFill = 0;
+    scheduledInput.clear();
+    scheduledOutput.clear();
+    scheduledDry.clear();
+    scheduledMidi.clear();
+    scheduledPosition.reset();
+    transportKnown = false;
+    expectedTransportSample.reset();
+    bypassDelay.clear();
+    bypassDelayWrite = bypassDelayBlockStart = 0;
+    hostBypassMix = -1.0f;
+    midiNotesHeld.fill (false);
+    midiTargetNote.store (-1, std::memory_order_relaxed);
     lastCapturedPitchEdit = -1;
     lastCapturedEndSec = -1.0;
     resetPitchState (preparedBlockSize);
@@ -1403,19 +1644,42 @@ void SattariAutoPitchAudioProcessor::reset()
 #if SATTARI_AUTOPITCH_HAS_RUBBERBAND
     for (auto& s : rubberBand)
         if (s != nullptr)
+        {
+            s->setPitchScale (1.0);
             s->reset();
+        }
 #endif
+    pristineResetModeSignature = currentResetModeSignature();
+    pristinePreparedState.store (canUsePreparedResetState(), std::memory_order_release);
 }
 
 void SattariAutoPitchAudioProcessor::resetPitchState (int)
 {
+    correctionMix = -1.0f;
+    humanizeRng.setSeed (humanizeSeed);
+    humanizeTargetCents = 0.0;
+    humanizeSmoothedCents = 0.0;
+    humanizeBlocksUntilNewTarget = 0;
     pitchFrameBuffer.assign ((size_t) pitchFrameSize, 0.0f);
     pitchWriteIndex = 0;
     pitchSamplesUntilAnalysis = pitchHopSize;
+    polyYinPrefix.invalidate();
+    monoYinPrefix.invalidate();
+    monoYinPrefixPending = false;
+    pitchSamplesProcessed = 0;
+    polyYinPrefixSource = -1;
+    polyYinPrefixMode = -1;
+    monoYinPrefixSource = -1;
+    monoYinPrefixMode = -1;
     liveAutoKeySamplesUntilAnalysis = pitchHopSize;
     lastPitchFrame = {};
     cachedAppliedPitchEditValid = false;
     pitchFusion.reset();
+    crepe.reset();
+    crepeResultHz.store (0.0f, std::memory_order_relaxed);
+    crepeResultConf.store (0.0f, std::memory_order_relaxed);
+    crepeResultVoiced.store (false, std::memory_order_relaxed);
+    lastCrepeHz = lastCrepeConfidence = 0.0f;
     smoothedPitchScale = 1.0;
     lastFedPitchScale = 1.0;
     //  Seed the transpose ratio at the ALREADY-SELECTED transposition, not unity.
@@ -1432,12 +1696,16 @@ void SattariAutoPitchAudioProcessor::resetPitchState (int)
             ? juce::jlimit (-12, 12, (int) std::round (xposeSemisParam->load()))
             : 0;
         smoothedXposeScale = std::pow (2.0, (double) seedSemis / 12.0);
+        pristineTransposeSemitones = seedSemis;
     }
     autoKeyHistogram.fill (0.0);
+    autoKeyChromaHistogram.fill (0.0);
     publishDetectedAutoKey (9, 1, 0.0f);
-    //  The live estimator accumulates whole-session chroma, so everything that
-    //  clears the histogram must clear it too — via the flag, because it is
-    //  worker-thread-owned and this can run on the audio thread.
+    // Invalidate the published full-mix verdict immediately, even when stopped
+    // or offline. Its bounded DSP state is cleared by the next audio callback.
+    skValid.store (false, std::memory_order_release);
+    skFrames.store (0, std::memory_order_relaxed);
+    skConf.store (0.0f, std::memory_order_relaxed);
     songKeyRescan.store (true, std::memory_order_release);
     lastTargetMidiForTransition = -1000;
     transitionBoost = 0.0;
@@ -1448,6 +1716,10 @@ void SattariAutoPitchAudioProcessor::resetPitchState (int)
     // Vibrato-boundary hysteresis + Intent v2 state clear with everything else,
     // or a stale bias survives a re-prepare.
     hysteresisAltTarget = -1000;
+    heldTargetMidi = -1;
+    heldTargetContext = -1;
+    heldTargetAwaySec = 0.0;
+    heldTargetSilentSec = 0.0;
     hysteresisAge       = 999.0;
     intentState.reset();
     // Synthetic vibrato generator: clear phase + onset ramp.
@@ -1567,6 +1839,71 @@ void SattariAutoPitchAudioProcessor::pushPitchSample (float sample)
 {
     pitchFrameBuffer[(size_t) pitchWriteIndex] = sample;
     pitchWriteIndex = (pitchWriteIndex + 1) % pitchFrameSize;
+    ++pitchSamplesProcessed;
+}
+
+void SattariAutoPitchAudioProcessor::prepareNextPolyYinPrefix()
+{
+    static_assert (pitchFrameSize == sattari::poly::YinPrefix2048::length);
+    static_assert (pitchFrameSize - processingQuantum == sattari::poly::YinPrefix2048::known);
+    polyYinPrefix.invalidate();
+    if (! polyYinPrefixEnabled || currentSampleRate <= 0.0
+        || pitchFrameBuffer.size() != (size_t) pitchFrameSize
+        || pitchSamplesUntilAnalysis != processingQuantum)
+        return;
+
+    // The next 128 samples will rotate the ring by one quantum. Its remaining
+    // 1920 samples are already known, so most YIN additions can precede the PV
+    // frame instead of sharing its callback. Silence must retain its cheap path.
+    std::array<float, sattari::poly::YinPrefix2048::known> knownFrame;
+    double energy = 0.0;
+    for (int i = 0; i < (int) knownFrame.size(); ++i)
+    {
+        const float sample = pitchFrameBuffer[(size_t) ((pitchWriteIndex + processingQuantum + i) % pitchFrameSize)];
+        knownFrame[(size_t) i] = sample;
+        energy += (double) sample * (double) sample;
+    }
+    if (! (energy >= silenceRms * silenceRms * (double) pitchFrameSize))
+        return; // An onset uses the unchanged full helper at the actual analysis.
+
+    double rangeMinHz = minVoiceHz, rangeMaxHz = maxVoiceHz;
+    voicedRangeHzForSource (rangeMinHz, rangeMaxHz);
+    const int minLag = juce::jlimit (1, pitchFrameSize - 2, (int) std::floor (currentSampleRate / rangeMaxHz));
+    const int maxLag = juce::jlimit (minLag + 1, pitchFrameSize - 2, (int) std::ceil (currentSampleRate / rangeMinHz));
+    if (polyYinPrefix.prepare (knownFrame.data(), maxLag, pitchSamplesProcessed + processingQuantum))
+        ++polyYinPrefixStats.prepared;
+}
+
+void SattariAutoPitchAudioProcessor::prepareNextMonoYinPrefix()
+{
+    static_assert (pitchFrameSize == sattari::mono::YinPrefix2048::length);
+    static_assert (pitchFrameSize - processingQuantum == sattari::mono::YinPrefix2048::known);
+    monoYinPrefix.invalidate();
+    if (! monoYinBatchedEnabled || ! monoYinPrefixEnabled
+        || ! sattari::mono::YinPrefix2048::supported || currentSampleRate <= 0.0
+        || pitchFrameBuffer.size() != (size_t) pitchFrameSize
+        || pitchSamplesUntilAnalysis != processingQuantum)
+        return;
+
+    // Only sample-dependent sums move to the preceding quantum. The original
+    // frame's RMS, correction targets and publication remain on its hop.
+    std::array<float, sattari::mono::YinPrefix2048::known> knownFrame;
+    double energy = 0.0;
+    for (int i = 0; i < (int) knownFrame.size(); ++i)
+    {
+        const float sample = pitchFrameBuffer[(size_t) ((pitchWriteIndex + processingQuantum + i) % pitchFrameSize)];
+        knownFrame[(size_t) i] = sample;
+        energy += (double) sample * (double) sample;
+    }
+    if (! (energy >= silenceRms * silenceRms * (double) pitchFrameSize))
+        return; // Silence stays cheap; an onset takes the exact full fallback.
+
+    double rangeMinHz = minVoiceHz, rangeMaxHz = maxVoiceHz;
+    voicedRangeHzForSource (rangeMinHz, rangeMaxHz);
+    const int minLag = juce::jlimit (1, pitchFrameSize - 2, (int) std::floor (currentSampleRate / rangeMaxHz));
+    const int maxLag = juce::jlimit (minLag + 1, pitchFrameSize - 2, (int) std::ceil (currentSampleRate / rangeMinHz));
+    if (monoYinPrefix.prepare (knownFrame.data(), maxLag, pitchSamplesProcessed + processingQuantum))
+        ++monoYinPrefixStats.prepared;
 }
 
 // Source-aware voiced pitch range (Hz). Voice ranges keep the vocal-tuned
@@ -1608,11 +1945,15 @@ void SattariAutoPitchAudioProcessor::voicedRangeHzForSource (double& minHz, doub
 // bundled weights + inference) and NOT the full offline pYIN HMM. It is a clear
 // step up from autocorrelation on rough sources and at least as accurate on
 // clean tones.
-SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analyseCurrentPitchFrame() const
+SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analyseCurrentPitchFrame (bool polyphonic)
 {
     PitchFrame result;
     if (currentSampleRate <= 0.0 || pitchFrameBuffer.empty())
+    {
+        polyYinPrefix.invalidate();
+        monoYinPrefix.invalidate();
         return result;
+    }
 
     // YIN works on the raw (unwindowed) frame - the difference function already
     // handles edge effects, and windowing would bias d(tau) at larger lags.
@@ -1629,7 +1970,11 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
     rms = std::sqrt (rms / (double) pitchFrameSize);
     result.rms = rms;
     if (rms < silenceRms)
+    {
+        polyYinPrefix.invalidate();
+        monoYinPrefix.invalidate();
         return result;
+    }
 
     // Source-aware pitch tracking range. Voice ranges keep the vocal-tuned
     // [70..950 Hz] window; instrument ranges widen low (40 Hz for bass) or
@@ -1642,20 +1987,52 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analy
 
     // --- YIN step 1+2: difference function and cumulative-mean normalisation ---
     std::array<double, pitchFrameSize> dprime {};
-    dprime[0] = 1.0;
-    double runningSum = 0.0;
-    for (int tau = 1; tau <= maxLag; ++tau)
+    if (polyphonic)
     {
-        double d = 0.0;
-        const int limit = pitchFrameSize - tau;
-        for (int i = 0; i < limit; ++i)
+        monoYinPrefix.invalidate();
+        if (polyYinPrefixEnabled
+            && polyYinPrefix.complete (frame.data(), maxLag, pitchSamplesProcessed, dprime.data()))
+            ++polyYinPrefixStats.consumed;
+        else
         {
-            const double diff = (double) frame[(size_t) i] - (double) frame[(size_t) (i + tau)];
-            d += diff * diff;
+            polyYinPrefix.invalidate();
+            sattari::poly::yinDifference (frame.data(), pitchFrameSize, maxLag, dprime.data());
+            ++polyYinPrefixStats.fallback;
         }
-        runningSum += d;
-        // CMNDF: d'(tau) = d(tau) / ((1/tau) * sum_{j=1..tau} d(j)).
-        dprime[(size_t) tau] = (runningSum > 0.0) ? (d * (double) tau / runningSum) : 1.0;
+    }
+    else if (monoYinBatchedEnabled)
+    {
+        polyYinPrefix.invalidate();
+        if (monoYinPrefixEnabled
+            && monoYinPrefix.complete (frame.data(), maxLag, pitchSamplesProcessed, dprime.data()))
+            ++monoYinPrefixStats.consumed;
+        else
+        {
+            monoYinPrefix.invalidate();
+            sattari::mono::yinDifference (frame.data(), pitchFrameSize, maxLag, dprime.data());
+            ++monoYinPrefixStats.fallback;
+        }
+        ++monoYinBatchedFrameCount;
+    }
+    else
+    {
+        polyYinPrefix.invalidate();
+        monoYinPrefix.invalidate();
+        dprime[0] = 1.0;
+        double runningSum = 0.0;
+        for (int tau = 1; tau <= maxLag; ++tau)
+        {
+            double d = 0.0;
+            const int limit = pitchFrameSize - tau;
+            for (int i = 0; i < limit; ++i)
+            {
+                const double diff = (double) frame[(size_t) i] - (double) frame[(size_t) (i + tau)];
+                d += diff * diff;
+            }
+            runningSum += d;
+            // CMNDF: d'(tau) = d(tau) / ((1/tau) * sum_{j=1..tau} d(j)).
+            dprime[(size_t) tau] = (runningSum > 0.0) ? (d * (double) tau / runningSum) : 1.0;
+        }
     }
 
     // --- YIN step 3: absolute threshold (shortest period below threshold) -------
@@ -1856,7 +2233,17 @@ int SattariAutoPitchAudioProcessor::effectiveScaleIndex() const
         && (userScale == 0 || userScale == 1))
         return juce::jlimit (0, 1, detectedScale);
 
+    if (autoKeyFallsBackToChromatic (detectedConfidence))
+        return 2;   // chromatic: no trusted key and no key the user chose
+
     return juce::jlimit (0, scaleChoices.size() - 1, userScale);
+}
+
+bool SattariAutoPitchAudioProcessor::autoKeyFallsBackToChromatic (float detectedConfidence) const
+{
+    return apvts.getRawParameterValue ("autoKey")->load() > 0.5f
+        && detectedConfidence < kMinBusKeyConfidence
+        && ! manualKeyExplicit.load (std::memory_order_relaxed);
 }
 
 bool SattariAutoPitchAudioProcessor::keyMapDriving() const
@@ -1920,7 +2307,7 @@ SattariAutoPitchAudioProcessor::KeyOrigin SattariAutoPitchAudioProcessor::curren
         o.scale = detectedConfidence >= kMinBusKeyConfidence
                   && (userScale == 0 || userScale == 1)
                 ? juce::jlimit (0, 1, detectedScale)
-                : userScale;
+                : (autoKeyFallsBackToChromatic (detectedConfidence) ? 2 : userScale);
         o.confidence = detectedConfidence;
         return o;
     }
@@ -1939,15 +2326,21 @@ void SattariAutoPitchAudioProcessor::updateAutoKeyHistogram (const PitchFrame& f
 
     const int note = ((int) std::round (frame.midi) % 12 + 12) % 12;
     const double weight = juce::jlimit (0.0, 1.0, frame.confidence) * juce::jlimit (0.0, 1.0, frame.rms * 30.0);
+    // A key needs a memory of phrases, not of the current chord. The old fixed
+    // 0.995 per analysis hop (every 5.3 ms) forgot in ~1 s, so the "key" followed
+    // the harmony bar by bar (a I-IV-V-I melody read as IV half the time).
+    // Time-based decay: ~15 s time constant regardless of hop size or sample rate.
+    const double decay = std::exp (-((double) pitchHopSize / juce::jmax (1.0, currentSampleRate)) / autoKeyMemorySec);
     for (auto& value : autoKeyHistogram)
-        value *= 0.995;
+        value *= decay;
     autoKeyHistogram[(size_t) note] += weight;
 
     correlateAutoKeyHistogram();
 }
 
-void SattariAutoPitchAudioProcessor::correlateAutoKeyHistogram()
+void SattariAutoPitchAudioProcessor::correlateAutoKeyHistogram (bool useChroma)
 {
+    const auto& histogram = useChroma ? autoKeyChromaHistogram : autoKeyHistogram;
     const int scaleIndex = juce::roundToInt (apvts.getRawParameterValue ("scaleMode")->load());
     const auto scaleName = scaleChoices[juce::jlimit (0, scaleChoices.size() - 1, scaleIndex)];
 
@@ -1965,9 +2358,10 @@ void SattariAutoPitchAudioProcessor::correlateAutoKeyHistogram()
     // reserved for the major/minor modes, where AutoKey chooses the mode itself.
     //
     // Order is by MEASURED accuracy: the finalised whole-file verdict, then the
-    // live SongKeyEstimator once warm (57.6% exact / 65.12 MIREX on 1337 labelled
-    // tracks). The spectrogram model below is now a warm-up fallback — its 72.1
-    // MIREX claim did not survive held-out evaluation (37.5% exact, last of six).
+    // streaming SongKeyEstimator once warm (57.6% exact / 65.12 MIREX on 1337 labelled
+    // tracks). The full-mix estimate is eligible only while analysing
+    // that source, never after a sidechain disconnect switches back to vocals.
+    // Neural key models remain quarantined after the held-out evaluation.
     {
         constexpr int kSongKeyWarmFrames = 16;   // ~4 s of 256 ms frames
         const bool modal = (scaleName == "major" || scaleName == "minor");
@@ -1984,7 +2378,8 @@ void SattariAutoPitchAudioProcessor::correlateAutoKeyHistogram()
                                     fileKeyConf.load (std::memory_order_relaxed));
             return;
         }
-        if (skValid.load (std::memory_order_acquire)
+        if (useChroma && ! songKeyRescan.load (std::memory_order_acquire)
+            && skValid.load (std::memory_order_acquire)
             && skFrames.load (std::memory_order_relaxed) >= kSongKeyWarmFrames
             && skConf.load (std::memory_order_relaxed) >= kMinBusKeyConfidence)
         {
@@ -2020,7 +2415,9 @@ void SattariAutoPitchAudioProcessor::correlateAutoKeyHistogram()
         }
         else
         {
-            const auto kr = keyAnalysis.analyseChroma (autoKeyHistogram.data());
+            sattari::dsp::KeyAnalysisConfig histogramCfg;
+            histogramCfg.profile = useChroma ? sattari::dsp::KeyProfile::Aarden : autoKeyHistogramProfile;
+            const auto kr = keyAnalysis.analyseChroma (histogram.data(), histogramCfg);
             if (kr.valid)
             {
                 bestRoot = kr.root;
@@ -2047,7 +2444,7 @@ void SattariAutoPitchAudioProcessor::correlateAutoKeyHistogram()
             for (int noteIndex = 0; noteIndex < 12; ++noteIndex)
             {
                 const int degree = ((noteIndex - root) % 12 + 12) % 12;
-                score += autoKeyHistogram[(size_t) noteIndex]
+                score += histogram[(size_t) noteIndex]
                        * (scaleAllowsDegree (degree, scaleName) ? 1.0 : -0.18);
             }
             if (score > bestScore) { secondScore = bestScore; bestScore = score; bestRoot = root; }
@@ -2063,6 +2460,22 @@ void SattariAutoPitchAudioProcessor::correlateAutoKeyHistogram()
         pendingConf = denom > 1.0e-9
                           ? (float) juce::jlimit (0.0, 1.0, (bestScore - secondScore) / denom)
                           : 0.0f;
+    }
+
+    if (! useChroma)
+    {
+        // A profile margin is not evidence that a sparse vocal established a
+        // key. For example B3+45c briefly tracks as C then B at onset and clears
+        // the 0.10 margin for E minor after ~53 ms. Require three materially
+        // represented pitch classes; negligible detector blips must not count.
+        // This is an evidence floor, not a new estimator or a calibrated
+        // probability. Keep OpenClaw's profile, memory and margin unchanged.
+        double total = 0.0;
+        for (const auto value : histogram) total += value;
+        int supportedClasses = 0;
+        for (const auto value : histogram)
+            if (value > 0.0 && value >= 0.05 * total) ++supportedClasses;
+        if (supportedClasses < 3) pendingConf = 0.0f;
     }
 
     //  One publish for the whole verdict. Previously mode and confidence were
@@ -2216,6 +2629,22 @@ void SattariAutoPitchAudioProcessor::pushSidechainBlock (const float* mono, int 
 {
     if (chromaRing.empty())
         return;
+
+    // This source has already been selected once for the current processing
+    // quantum. Analyse exactly those samples in both realtime and offline mode;
+    // a worker-completion timestamp must never choose the correction key.
+    const int previousFrames = songKeyLive.framesAnalysed();
+    songKeyLive.addSamples (mono, numSamples);
+    const int frames = songKeyLive.framesAnalysed();
+    if (frames != previousFrames)
+    {
+        const auto result = songKeyLive.result();
+        skRoot.store (result.root, std::memory_order_relaxed);
+        skMinor.store (result.minor ? 1 : 0, std::memory_order_relaxed);
+        skConf.store (result.valid ? (float) result.confidence : 0.0f, std::memory_order_relaxed);
+        skFrames.store (frames, std::memory_order_relaxed);
+        skValid.store (result.valid, std::memory_order_release);
+    }
     for (int i = 0; i < numSamples; ++i)
     {
         chromaRing[(size_t) chromaWritePos] = mono[i];
@@ -2233,11 +2662,7 @@ void SattariAutoPitchAudioProcessor::pushSidechainBlock (const float* mono, int 
             sp = (sp + 1) % akSpecRingSize;
         }
         akSpecWritePos.store (sp, std::memory_order_release);
-        //  RELEASE, not relaxed: the songKey drain acquire-loads THIS counter to
-        //  learn how far it may read. A relaxed increment has no happens-before
-        //  edge to the sample stores above, so on ARM the drain could see the new
-        //  count before the new samples — and feed last lap's 30-second-old audio
-        //  into an estimator whose histogram never decays.
+        // Publish the completed sample writes to the optional neural reader.
         akSpecFilled.fetch_add (numSamples, std::memory_order_release);
     }
 
@@ -2253,7 +2678,7 @@ void SattariAutoPitchAudioProcessor::pushSidechainBlock (const float* mono, int 
         if (! keyMapDriving())
         {
             runChromaAnalysis();
-            correlateAutoKeyHistogram();
+            correlateAutoKeyHistogram (true);
         }
     }
 }
@@ -2288,8 +2713,8 @@ void SattariAutoPitchAudioProcessor::runChromaAnalysis()
     if (total < 1.0e-9) return;   // silent window -> leave the histogram untouched
 
     constexpr double blend = 0.35;
-    for (size_t i = 0; i < autoKeyHistogram.size(); ++i)
-        autoKeyHistogram[i] = (1.0 - blend) * autoKeyHistogram[i] + blend * pcAccum[i];
+    for (size_t i = 0; i < autoKeyChromaHistogram.size(); ++i)
+        autoKeyChromaHistogram[i] = (1.0 - blend) * autoKeyChromaHistogram[i] + blend * pcAccum[i];
 
     // --- Live neural key: decayed mean + covariance of the L1-normalised chroma.
     // Same feature as the offline Key Map / training (chroma summed to 1 per frame),
@@ -2432,11 +2857,16 @@ void SattariAutoPitchAudioProcessor::preparePolyVocoder (int numChannels)
     pvPeakTrackers.resize ((size_t) nc);
     for (auto& tracker : pvPeakTrackers) tracker.prepare (half + 1);
 
-    // Tonal Focus: one causal HPSS mask per channel (own history), shared per-frame scratch.
-    // Freq radius ~ a few semitones' worth of bins at this resolution isolates a partial from
-    // broadband neighbours; 15 time frames ≈ 0.35 s of history at this hop marks steady tones.
+    // Only peak-owned bins consume the mask, and their maximum possible band is
+    // 7 kHz. Retain that whole band even when High Tracking is lower so its history
+    // is already warm on automation, plus the frequency-median neighbourhood at
+    // its upper edge. Every consumed time/frequency median is identical to a
+    // full-spectrum mask; the FFT and unshifted high-frequency audio stay full size.
+    const double polyBinHz = juce::jmax (1.0, currentSampleRate) / (double) N;
+    const int maxTrackedBin = juce::jmin (half - 2, (int) std::floor (polyTrackingMaxHz / polyBinHz));
+    const int tonalBins = juce::jmin (half + 1, maxTrackedBin + 1 + polyTonalFrequencyRadius);
     pvHarmMask.assign ((size_t) nc, sattari::dsp::HarmonicMask {});
-    for (auto& m : pvHarmMask) m.prepare (half + 1, 15, 15);
+    for (auto& m : pvHarmMask) m.prepare (tonalBins, 15, polyTonalFrequencyRadius);
     pvTonal.assign ((size_t) (half + 1), 1.0f);
 
     pvRover = pvInFifoLatency;
@@ -2501,9 +2931,9 @@ void SattariAutoPitchAudioProcessor::polyVocoderFrame (int channel)
         pvFreq[(size_t) k] = (float) (((double) k + tmp) * freqPerBin);        // Hz
     }
 
-    // Tonal Focus: classify every analysis bin harmonic-vs-percussive from this channel's
-    // own recent-spectra history. Computed every frame (cheap, causal, no latency) so the
-    // history stays warm and the mask is ready the instant the user raises Tonal Focus.
+    // Classify the maximum correctable band plus its frequency-median halo from
+    // this channel's own history. Updated every frame even at Tonal Focus zero;
+    // bins outside that band never own a peak and never consume pvTonal below.
     if (channel < (int) pvHarmMask.size())
         pvHarmMask[(size_t) channel].process (pvMag.data(), pvTonal.data());
 
@@ -2517,7 +2947,7 @@ void SattariAutoPitchAudioProcessor::polyVocoderFrame (int channel)
     // now-corrected root). 0 = 2.5 kHz (legacy); 1 = 7 kHz. Tonal Focus keeps the added
     // high-band shifting off percussive/noise content.
     const double hiTrack   = (double) apvts.getRawParameterValue ("hiTrack")->load();
-    const double trackCeil = 2500.0 + hiTrack * 4500.0;
+    const double trackCeil = polyTrackingMinHz + hiTrack * (polyTrackingMaxHz - polyTrackingMinHz);
     const int lastBin  = juce::jmin (half - 2, (int) std::floor (trackCeil / freqPerBin));
     float gmax = 0.0f;
     for (int k = firstBin; k <= lastBin; ++k) gmax = juce::jmax (gmax, pvMag[(size_t) k]);
@@ -3875,7 +4305,65 @@ SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::build
 
     detected.targetMidi = (double) targetMidi;
     detected.correctionCents = (detected.targetMidi - detected.midi) * 100.0;
+    detected.targetContext = (juce::jlimit (0, 11, rootIndex))
+                           | (juce::jlimit (0, 31, scaleIndex) << 4)
+                           | (mask << 9);
     return detected;
+}
+
+void SattariAutoPitchAudioProcessor::applyTargetHysteresis (PitchFrame& frame, double hopSec)
+{
+    // Explicit targets (MIDI / graph edits) are exact requests, never held.
+    if (! targetHysteresisEnabled
+        || apvts.getRawParameterValue ("midiTarget")->load() > 0.5f
+        || apvts.getRawParameterValue ("usePitchEdits")->load() > 0.5f)
+    {
+        heldTargetMidi = -1;
+        return;
+    }
+
+    if (! frame.voiced)
+    {
+        heldTargetSilentSec += hopSec;
+        if (heldTargetSilentSec > 0.150)
+            heldTargetMidi = -1;             // a new phrase starts fresh
+        return;
+    }
+    heldTargetSilentSec = 0.0;
+
+    // A key, scale or Edit-Notes change redefines which notes are legal. The held
+    // target was chosen under the old rules and may now be out of scale or
+    // blocked, so drop it instead of letting it sit there for up to 120 ms.
+    if (frame.targetContext != heldTargetContext)
+    {
+        heldTargetContext = frame.targetContext;
+        heldTargetMidi = -1;
+    }
+
+    const int nearest = juce::roundToInt (frame.targetMidi);
+    if (heldTargetMidi < 0 || nearest == heldTargetMidi)
+    {
+        heldTargetMidi = nearest;
+        heldTargetAwaySec = 0.0;
+        return;
+    }
+
+    // Switch once the new note is nearer by more than half a semitone (25 c past
+    // the midpoint between neighbouring semitones) or the pitch has stayed nearer
+    // it for 120 ms. Real note changes (>= 100 c) switch immediately.
+    constexpr double switchMarginSemis = 0.5;
+    constexpr double switchAfterSec    = 0.120;
+    const double margin = std::abs (frame.midi - (double) heldTargetMidi) - std::abs (frame.midi - (double) nearest);
+    heldTargetAwaySec += hopSec;
+    if (margin > switchMarginSemis || heldTargetAwaySec >= switchAfterSec)
+    {
+        heldTargetMidi = nearest;
+        heldTargetAwaySec = 0.0;
+        return;
+    }
+
+    frame.targetMidi = (double) heldTargetMidi;
+    frame.correctionCents = (frame.targetMidi - frame.midi) * 100.0;
 }
 
 void SattariAutoPitchAudioProcessor::setRegionKey (int regionIndex, int root, bool minor)
@@ -4088,17 +4576,14 @@ double SattariAutoPitchAudioProcessor::estimateIntentConfidence (const PitchFram
     const double motion = juce::jlimit (0.0, 1.0, (transitionBoost - 0.55) / 0.45);
     const double stability = 1.0 - 0.30 * motion;
 
-    //  4. KEY TRUST. If the note set itself came from a low-confidence DETECTION,
-    //     every target derived from it inherits that doubt. Crucially this must
-    //     key off where the correction key ACTUALLY came from, not merely whether
-    //     the AutoKey switch is on: a manual, bus, or song-map key is not made
-    //     doubtful by an unrelated AutoKey estimate running alongside it.
-    const auto origin = currentKeyOrigin();
-    const double keyTrust = origin.source == KeyOrigin::Source::AutoKey
-        ? juce::jlimit (0.35, 1.0, (double) origin.confidence / (double) kMinBusKeyConfidence)
-        : 1.0;
-
-    return juce::jlimit (0.0, 1.0, distance * detector * stability * keyTrust);
+    //  There is deliberately NO key-trust factor. AutoKey never hands correction a
+    //  low-confidence key: below kMinBusKeyConfidence the note set is the user's
+    //  manual key or Chromatic, neither of which is a guess; at or above it the
+    //  detection is accepted. The old factor (confidence / gate, floor 0.35) could
+    //  therefore only ever weaken the FALLBACK key, scaling a No Result vocal's
+    //  correction to as little as 35% - measured on real choir singers as up to
+    //  40 points fewer notes within 10 c with AutoKey on (accuracy Round 10).
+    return juce::jlimit (0.0, 1.0, distance * detector * stability);
 }
 
 // ---------------------------------------------------------------------------
@@ -4442,15 +4927,214 @@ double SattariAutoPitchAudioProcessor::pitchScaleForFrame (const PitchFrame& fra
     return std::pow (2.0, limitedCents / 1200.0);
 }
 
+void SattariAutoPitchAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    processScheduled (buffer, midi, true);
+}
+
+void SattariAutoPitchAudioProcessor::readBypassDelayed (juce::AudioBuffer<float>& out, int numSamples) const
+{
+    const int size = bypassDelay.getNumSamples();
+    const int latency = juce::jmax (0, getLatencySamples() - processingQuantum);
+    const bool canDelay = size > 0 && latency > 0 && latency < size;
+    for (int ch = 0; ch < out.getNumChannels(); ++ch)
+    {
+        auto* data = out.getWritePointer (ch);
+        if (! canDelay || ch >= bypassDelay.getNumChannels())
+        {
+            if (! canDelay && ch < bypassDelay.getNumChannels() && size > 0)
+                for (int i = 0; i < numSamples; ++i)
+                    data[i] = bypassDelay.getSample (ch, (bypassDelayBlockStart + i) % size);
+            else
+                juce::FloatVectorOperations::clear (data, numSamples);
+            continue;
+        }
+        const auto* line = bypassDelay.getReadPointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+            data[i] = line[(bypassDelayBlockStart + i - latency + size) % size];
+    }
+}
+
+void SattariAutoPitchAudioProcessor::fadeHostBypass (juce::AudioBuffer<float>& out,
+                                                     const juce::AudioBuffer<float>& processed,
+                                                     float target, int numSamples)
+{
+    // out holds the side we are fading TO for target 0 (dry) and FROM for target 1 is
+    // handled by the caller passing the processed block as `processed`.
+    if (hostBypassMix < 0.0f)
+        hostBypassMix = target;
+    if (hostBypassMix == target)
+        return;
+    const float step = 1.0f / (float) juce::jmax (1.0, kHostBypassFadeSeconds * getSampleRate());
+    const int channels = juce::jmin (out.getNumChannels(), processed.getNumChannels());
+    float mix = hostBypassMix;
+    for (int i = 0; i < numSamples; ++i)
+    {
+        mix = target > mix ? juce::jmin (target, mix + step) : juce::jmax (target, mix - step);
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const float dry = out.getSample (ch, i);
+            out.setSample (ch, i, dry + mix * (processed.getSample (ch, i) - dry));
+        }
+    }
+    hostBypassMix = mix;
+}
+
+void SattariAutoPitchAudioProcessor::writeBypassDelay (juce::AudioBuffer<float>& main, bool replaceWithDelayed)
+{
+    // The ring is written on every block, processed or bypassed. It used to be
+    // written only while bypassed, so engaging bypass after a stretch of normal
+    // processing replayed ~one latency of audio left over from the PREVIOUS bypass.
+    const int size = bypassDelay.getNumSamples();
+    const int n = main.getNumSamples();
+    bypassDelayBlockStart = bypassDelayWrite;
+    if (size <= 0 || n <= 0)
+        return;
+    const int latency = juce::jmax (0, getLatencySamples() - processingQuantum);
+    const bool canDelay = latency > 0 && latency < size;
+
+    for (int ch = 0; ch < bypassDelay.getNumChannels(); ++ch)
+    {
+        auto* line = bypassDelay.getWritePointer (ch);
+        if (ch >= main.getNumChannels())
+        {
+            for (int i = 0; i < n; ++i)
+                line[(bypassDelayWrite + i) % size] = 0.0f;
+            continue;
+        }
+        auto* data = main.getWritePointer (ch);
+        for (int i = 0; i < n; ++i)
+        {
+            const int w = (bypassDelayWrite + i) % size;
+            line[w] = data[i];
+            if (replaceWithDelayed && canDelay)
+                data[i] = line[(w - latency + size) % size];
+        }
+    }
+    bypassDelayWrite = (bypassDelayWrite + n) % size;
+}
+
 void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
-    juce::ScopedNoDenormals noDenormals;
+    processScheduled (buffer, midi, false);
+}
+
+void SattariAutoPitchAudioProcessor::processScheduled (juce::AudioBuffer<float>& buffer,
+                                                       juce::MidiBuffer& midi, bool bypassed)
+{
+    // ARA and the insert scheduler must use the same host snapshot. The ARA
+    // playhead overload queries even when unbound, which otherwise asks the
+    // host for transport twice on every callback.
+    auto* const playhead = getPlayHead();
+    const auto position = playhead != nullptr ? playhead->getPosition()
+                                              : juce::Optional<juce::AudioPlayHead::PositionInfo>{};
+    // ARA renders once in host coordinates. The insert, sidechain, MIDI and
+    // transport metadata then share the same persistent processing schedule.
 #if JucePlugin_Enable_ARA
-    // When bound by an ARA-capable host this replaces the ordinary insert input
-    // with the host-managed source regions; the existing tuning DSP then runs on
-    // that audio, so ARA and insert mode stay sonically identical.
-    processBlockForARA (buffer, isRealtime(), getPlayHead());
+    processBlockForARA (buffer, isRealtime(),
+                       position.orFallback (juce::AudioPlayHead::PositionInfo{}));
 #endif
+    if (scheduledInput.getNumSamples() != processingQuantum
+        || buffer.getNumChannels() > scheduledInput.getNumChannels())
+    {
+        buffer.clear();
+        return;
+    }
+    // Hosts need not call reset() when starting playback or relocating. Clear
+    // stopped-input analysis and queued audio before the new timeline begins.
+    // Stopped monitoring itself remains continuous, even with a stationary clock.
+    if (position)
+    {
+        const bool running = position->getIsPlaying() || isNonRealtime();
+        const auto sample = position->getTimeInSamples();
+        if (running && (! transportKnown || ! transportWasRunning
+                        || (sample && expectedTransportSample
+                            && *sample != *expectedTransportSample)))
+        {
+            if (! pristinePreparedState.load (std::memory_order_acquire)
+                || ! canUsePreparedResetState()
+                || pristineResetModeSignature != currentResetModeSignature()
+                || pristineTransposeSemitones != currentTransposeSemitones())
+                reset();
+        }
+        transportKnown = true;
+        transportWasRunning = running;
+        expectedTransportSample = running && sample
+            ? juce::Optional<juce::int64> (*sample + buffer.getNumSamples())
+            : juce::Optional<juce::int64>{};
+    }
+    else
+    {
+        transportKnown = false;
+        expectedTransportSample.reset();
+    }
+    // Stopped monitoring, unknown transport and host bypass still feed the
+    // scheduler. A partial quantum is already history that a later seek/start
+    // must discard, even when the input is silence.
+    if (buffer.getNumSamples() > 0)
+        pristinePreparedState.store (false, std::memory_order_release);
+    for (int offset = 0; offset < buffer.getNumSamples();)
+    {
+        if (scheduledFill == 0)
+        {
+            scheduledPosition = position;
+            if (scheduledPosition)
+            {
+                if (const auto time = scheduledPosition->getTimeInSeconds())
+                    scheduledPosition->setTimeInSeconds (*time + offset / currentSampleRate);
+                if (const auto sample = scheduledPosition->getTimeInSamples())
+                    scheduledPosition->setTimeInSamples (*sample + offset);
+                if (const auto ppq = scheduledPosition->getPpqPosition())
+                    if (const auto bpm = scheduledPosition->getBpm())
+                        scheduledPosition->setPpqPosition (*ppq + offset / currentSampleRate * *bpm / 60.0);
+            }
+        }
+        const int count = juce::jmin (processingQuantum - scheduledFill, buffer.getNumSamples() - offset);
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            scheduledInput.copyFrom (ch, scheduledFill, buffer, ch, offset, count);
+        scheduledMidi.addEvents (midi, offset, count, scheduledFill - offset);
+        juce::AudioBuffer<float> out (buffer.getArrayOfWritePointers(), scheduledOutput.getNumChannels(), offset, count);
+        juce::AudioBuffer<float> wet (scheduledOutput.getArrayOfWritePointers(), scheduledOutput.getNumChannels(), scheduledFill, count);
+        if (! bypassed && (hostBypassMix < 0.0f || hostBypassMix >= 1.0f))
+        {
+            for (int ch = 0; ch < out.getNumChannels(); ++ch)
+                out.copyFrom (ch, 0, wet, ch, 0, count);
+            hostBypassMix = 1.0f;
+        }
+        else
+        {
+            for (int ch = 0; ch < out.getNumChannels(); ++ch)
+                out.copyFrom (ch, 0, scheduledDry, ch, scheduledFill, count);
+            fadeHostBypass (out, wet, bypassed ? 0.0f : 1.0f, count);
+        }
+        scheduledFill += count;
+        offset += count;
+        // The previous core quantum armed this sample-only prefix. At 64-sample
+        // host blocks, compute it in the otherwise idle half before the next
+        // core quantum, rather than alongside Rubber Band's preceding burst.
+        // The pitch ring has not advanced, so its known frame and token match
+        // the old end-of-core calculation exactly. Preserve its FP environment.
+        if (monoYinPrefixPending)
+        {
+            monoYinPrefixPending = false;
+            const juce::ScopedNoDenormals noDenormals;
+            prepareNextMonoYinPrefix();
+        }
+        if (scheduledFill == processingQuantum)
+        {
+            processBlockCore (scheduledInput, scheduledMidi);
+            readBypassDelayed (scheduledDry, processingQuantum);
+            for (int ch = 0; ch < scheduledOutput.getNumChannels(); ++ch)
+                scheduledOutput.copyFrom (ch, 0, scheduledInput, ch, 0, processingQuantum);
+            scheduledMidi.clear();
+            scheduledFill = 0;
+        }
+    }
+}
+
+void SattariAutoPitchAudioProcessor::processBlockCore (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
     updateMidiTargets (midi);
     midiLearn.processMidi (midi);
 
@@ -4460,6 +5144,20 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
     // realtime thread for the first playback block. Computed once here and reused below.
     const bool offline = isNonRealtime();
     offlineMode.store (offline, std::memory_order_relaxed);
+
+    if (songKeyRescan.exchange (false, std::memory_order_acq_rel))
+    {
+        songKeyLive.reset();
+        skValid.store (false, std::memory_order_release);
+        skFrames.store (0, std::memory_order_relaxed);
+        skConf.store (0.0f, std::memory_order_relaxed);
+        autoKeyChromaHistogram.fill (0.0);
+        std::fill (chromaRing.begin(), chromaRing.end(), 0.0f);
+        chromaWritePos = 0;
+        chromaSamplesSinceFft = 0;
+        sidechainHoldSamples = 0;
+        sidechainSeenAudio = false;
+    }
 
     // Low-latency toggle: swap in the message-thread-built PSOLA set (O(1), no alloc).
     // The old shifters stay in pendingPsola and are freed on the next message-thread
@@ -4512,6 +5210,8 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
     // Capture the untouched insert input before analysis or any DSP mutates it.
     // The reference ring runs continuously so Correction Off can become a true,
     // sample-identical bypass without changing the plugin's declared latency.
+    // The host-bypass ring is fed here too, so engaging bypass is seamless.
+    writeBypassDelay (mainBuffer, false);
     renderDelayedDryReference (mainBuffer);
     // Keep an untouched vocal source for harmony. Pitching an already-corrected
     // lead again compounds formant/phase processing; every generated singer is
@@ -4526,6 +5226,7 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
     double hostTimeSeconds = -1.0;
     bool chromaSourceActiveThisBlock = false;
     bool sidechainHasAudioThisBlock = false;
+    int chromaSamplesThisBlock = 0;
 
     if (! autoKeyOn)
     {
@@ -4537,8 +5238,7 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
     // correction key follows the offline-scanned map. This is how a single
     // Auto Pitch instance keeps the vocal in the right key as the song
     // modulates - no per-section automation needed.
-    if (auto* ph = getPlayHead())
-        if (auto pos = ph->getPosition())
+        if (auto pos = scheduledPosition)
         {
             // Cache host tempo for the cross-plugin session bus (read by the
             // editor timer, published off the audio thread).
@@ -4593,7 +5293,7 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
                     sidechainHasAudioThisBlock = true;
                     chromaSourceActiveThisBlock = true;
                 }
-                pushSidechainBlock (scMonoScratch.data(), scN);
+                chromaSamplesThisBlock = scN;
             }
         }
     }
@@ -4627,7 +5327,7 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
         }
         if (energy > 1.0e-6f)
             chromaSourceActiveThisBlock = true;
-        pushSidechainBlock (scMonoScratch.data(), n);
+        chromaSamplesThisBlock = n;
     }
 
     // Prefer full-mix chroma briefly after real analysis audio, then expire. The old
@@ -4640,16 +5340,63 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
         sidechainHoldSamples = juce::jmax (0, sidechainHoldSamples - numSamples);
     sidechainSeenAudio = autoKeyOn && sidechainHoldSamples > 0;
 
+    // A silent connected sidechain falls back to Poly's main input. Feeding
+    // both inserted alternating silence and doubled the analysis sample clock.
+    if (chromaSamplesThisBlock > 0)
+        pushSidechainBlock (scMonoScratch.data(), chromaSamplesThisBlock);
+
     // Computed once per block: neural pitch feeds BOTH the correction override
     // (below) and the AutoKey histogram (in the loop) when a CREPE model is active.
     const bool neuralOn   = apvts.getRawParameterValue ("neuralPitch")->load() > 0.5f;
-    const bool neuralHist = neuralOn && crepeModelPresent;
+    const bool neuralHist = neuralPitchCorrectionQualified && neuralOn && crepeModelPresent;
 
     // Live Mode owns a causal tracker inside LivePitchEngine. Running the Studio
     // YIN pass as well duplicated the dominant analysis work and missed the
     // 48 kHz / 64-sample callback deadline. Neural fusion still needs the Studio
     // frame, so only the deterministic YIN-only Live path elides the duplicate.
     const bool useLiveTrackerOnly = liveModeActive() && ! polyOn && ! neuralHist;
+    // With neural fusion the frame that drives correction is the FUSED one, rebuilt
+    // once per block below. Target hysteresis must run once, on that final frame,
+    // with the block's real elapsed time. Running it on the YIN frame every hop AND
+    // again on the fused frame every block advanced the hold clock by up to five
+    // hops per real hop at 64-sample blocks (a 120 ms hold acted like ~25 ms).
+    const bool neuralFusionThisBlock = neuralHist && (int) scMonoScratch.size() >= numSamples;
+    if (polyOn && polyYinPrefixEnabled)
+    {
+        const int prefixSource = juce::roundToInt (apvts.getRawParameterValue ("vocalRange")->load());
+        const int prefixMode = (liveModeActive() ? 1 : 0)
+            | (apvts.getRawParameterValue ("xposeMode")->load() > 0.5f ? 2 : 0)
+            | (apvts.getRawParameterValue ("enableCorrection")->load() > 0.5f ? 4 : 0);
+        if (prefixSource != polyYinPrefixSource || prefixMode != polyYinPrefixMode)
+            polyYinPrefix.invalidate();
+        polyYinPrefixSource = prefixSource;
+        polyYinPrefixMode = prefixMode;
+    }
+    else
+    {
+        polyYinPrefix.invalidate();
+        polyYinPrefixSource = -1;
+        polyYinPrefixMode = -1;
+    }
+    if (! polyOn && monoYinBatchedEnabled && monoYinPrefixEnabled && ! useLiveTrackerOnly)
+    {
+        const int prefixSource = juce::roundToInt (apvts.getRawParameterValue ("vocalRange")->load());
+        const int prefixMode = (liveModeActive() ? 1 : 0)
+            | (apvts.getRawParameterValue ("xposeMode")->load() > 0.5f ? 2 : 0)
+            | (apvts.getRawParameterValue ("enableCorrection")->load() > 0.5f ? 4 : 0)
+            | (neuralFusionThisBlock ? 8 : 0);
+        if (prefixSource != monoYinPrefixSource || prefixMode != monoYinPrefixMode)
+            monoYinPrefix.invalidate();
+        monoYinPrefixSource = prefixSource;
+        monoYinPrefixMode = prefixMode;
+    }
+    else
+    {
+        monoYinPrefix.invalidate();
+        monoYinPrefixPending = false;
+        monoYinPrefixSource = -1;
+        monoYinPrefixMode = -1;
+    }
     if (! useLiveTrackerOnly)
     {
         for (int i = 0; i < numSamples; ++i)
@@ -4661,13 +5408,15 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
 
             if (--pitchSamplesUntilAnalysis <= 0)
             {
-                auto detected = analyseCurrentPitchFrame();
+                auto detected = analyseCurrentPitchFrame (polyOn);
                 // The mono histogram and the Key Map both write the detected-key
                 // latch. While the map drives, updating the histogram here would
                 // clobber the map with the singer's own pitch.
                 if (! keyMapDriving() && ! sidechainSeenAudio)
                     updateAutoKeyHistogram (detected);
                 lastPitchFrame = buildCorrectionFrame (detected);
+                if (! neuralFusionThisBlock)
+                    applyTargetHysteresis (lastPitchFrame, (double) pitchHopSize / currentSampleRate);
                 // Intent Engine v2: override targetMidi when mode != PRODUCTION
                 if (intentMode.load (std::memory_order_relaxed) != 0)
                 {
@@ -4680,13 +5429,18 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
                 pitchSamplesUntilAnalysis = pitchHopSize;
             }
         }
+        if (polyOn && polyYinPrefixEnabled && pitchSamplesUntilAnalysis == processingQuantum)
+            prepareNextPolyYinPrefix();
+        if (! polyOn && monoYinBatchedEnabled && monoYinPrefixEnabled
+            && pitchSamplesUntilAnalysis == processingQuantum)
+            monoYinPrefixPending = true;
     }
 
     // Neural pitch (CREPE) fusion: the CNN refines an agreeing YIN estimate and
     // can rescue high-confidence breathy/noisy frames that YIN declines. It does
     // not blindly override YIN: conflicting or octave-displaced estimates are
     // rejected by the conservative shared fusion state below.
-    if (neuralHist && (int) scMonoScratch.size() >= numSamples)
+    if (neuralFusionThisBlock)
     {
         // Audio thread: only feed the ring (lock-free) — the worker thread runs
         // the ONNX inference and publishes its result into the atomics we read.
@@ -4745,6 +5499,8 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
         {
             lastPitchFrame.voiced = false;
         }
+        // The one hysteresis update for this block (see neuralFusionThisBlock).
+        applyTargetHysteresis (lastPitchFrame, (double) numSamples / juce::jmax (1.0, currentSampleRate));
     }
     else if (! neuralHist)
     {
@@ -5139,6 +5895,16 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
         && (! correctionOn || objectDisablesCorrection
             || (! classicActive && selectedAmount <= 1.0e-6f));
 
+    //  Switching correction off/on (Enable Correction, Amount reaching 0, a disabled note
+    //  object) used to swap engine output and the delayed dry reference at a block edge.
+    //  They are not sample-identical, so every switch clicked (up to 0.48 on a 0.23-peak
+    //  tone). Crossfade the two over kCorrectionFadeSeconds instead. No switch, no fade:
+    //  steady-state output is unchanged.
+    const float correctionMixTarget = pitchEngineBypassed ? 0.0f : 1.0f;
+    if (correctionMix < 0.0f)
+        correctionMix = correctionMixTarget;       // first block after prepare/reset: no fade
+    const bool correctionFading = correctionMix != correctionMixTarget;
+
     if (pitchEngineBypassed)
     {
         // Keep the print engine warm at unity so re-enabling correction does not
@@ -5167,9 +5933,12 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
             processFallbackFormantGuide (mainBuffer, 1.0, inputGain);
 #endif
         }
-        copyDelayedDryReferenceTo (mainBuffer);
-        if (std::abs (inputGain - 1.0f) > 1.0e-6f)
-            mainBuffer.applyGain (inputGain);
+        if (! correctionFading)                    // mid-fade the warm output is the wet side
+        {
+            copyDelayedDryReferenceTo (mainBuffer);
+            if (std::abs (inputGain - 1.0f) > 1.0e-6f)
+                mainBuffer.applyGain (inputGain);
+        }
     }
     else if (xposeActive)
     {
@@ -5221,6 +5990,25 @@ void SattariAutoPitchAudioProcessor::processBlock (juce::AudioBuffer<float>& buf
 #else
         processFallbackFormantGuide (mainBuffer, engineScale, inputGain);
 #endif
+    }
+    if (correctionFading)
+    {
+        const float step = 1.0f / (float) juce::jmax (1.0, kCorrectionFadeSeconds * currentSampleRate);
+        const int channels = juce::jmin (mainBuffer.getNumChannels(), dryDelayOutput.getNumChannels());
+        const int samples = juce::jmin (mainBuffer.getNumSamples(), dryDelayOutput.getNumSamples());
+        float mix = correctionMix;
+        for (int i = 0; i < samples; ++i)
+        {
+            mix = correctionMixTarget > mix ? juce::jmin (correctionMixTarget, mix + step)
+                                            : juce::jmax (correctionMixTarget, mix - step);
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                const float wet = mainBuffer.getSample (ch, i);
+                const float dry = dryDelayOutput.getSample (ch, i) * inputGain;
+                mainBuffer.setSample (ch, i, dry + mix * (wet - dry));
+            }
+        }
+        correctionMix = mix;
     }
     applyModeCharacter (mainBuffer);
     renderHarmonyInto (mainBuffer, harmonyScratch, hostTimeSeconds);
@@ -5431,7 +6219,7 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
     // YIN result anyway. Feed the guarded fusion into note planning while retaining
     // the channel-local tracker for phase-coherent epoch placement.
     sattari::dsp::LivePitchTracker::Result fusedGuide;
-    const bool neuralGuideActive = crepeModelPresent
+    const bool neuralGuideActive = neuralPitchCorrectionQualified && crepeModelPresent
         && apvts.getRawParameterValue ("neuralPitch")->load() > 0.5f
         && lastPitchFrame.voiced && lastPitchFrame.frequencyHz > 0.0;
     if (neuralGuideActive)
@@ -5450,15 +6238,25 @@ void SattariAutoPitchAudioProcessor::processWithLiveEngine (juce::AudioBuffer<fl
     double correctionCents = 0.0;
     auto processBank = [&] (auto& engines)
     {
-        engines[0].processCorrected (buffer.getReadPointer (0), buffer.getWritePointer (0),
-                                     n, settings, neuralGuideActive ? &fusedGuide : nullptr);
-        correctionCents = engines[0].getCorrectionCents();
-        if (nCh > 1)
+        for (int start = 0; start < n;)
         {
-            const double scale = std::pow (2.0, correctionCents / 1200.0);
-            for (int ch = 1; ch < nCh; ++ch)
-                engines[(size_t) ch].process (buffer.getReadPointer (ch),
-                                              buffer.getWritePointer (ch), n, scale);
+            // Extreme can update its ratio several times within this quantum.
+            // Link followers on the lead's control grid so they receive each
+            // ratio at the same sample, including grids crossing callbacks.
+            const int count = extreme && nCh > 1
+                ? juce::jmin (extremeLiveEngines[0].getSamplesUntilControlUpdate(), n - start)
+                : n - start;
+            engines[0].processCorrected (buffer.getReadPointer (0, start), buffer.getWritePointer (0, start),
+                                         count, settings, neuralGuideActive ? &fusedGuide : nullptr);
+            correctionCents = engines[0].getCorrectionCents();
+            if (nCh > 1)
+            {
+                const double scale = std::pow (2.0, correctionCents / 1200.0);
+                for (int ch = 1; ch < nCh; ++ch)
+                    engines[(size_t) ch].process (buffer.getReadPointer (ch, start),
+                                                  buffer.getWritePointer (ch, start), count, scale);
+            }
+            start += count;
         }
         tracked = engines[0].getPitchResult();
         targetMidi = engines[0].getTargetMidi();
@@ -5601,7 +6399,20 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
         stretcher.setFormantScale (formantPreserve ? formantScale : 0.0);
         stretcher.setPitchScale (pitchScale);
         const float* input = buffer.getReadPointer (channel);
-        stretcher.process (&input, (size_t) numSamples, false);
+        if (rbResampling)
+        {
+            if (channel == 0) rbConsumedTotal += numSamples;
+            float* engineIn = rbEngineIn.getWritePointer (channel);
+            const int m = rbUp[(size_t) channel]->resample (&engineIn, rbEngineIn.getNumSamples(), &input, numSamples,
+                                                            rbEngineRate / currentSampleRate, false);
+            const float* ep = engineIn;
+            stretcher.process (&ep, (size_t) m, false);
+        }
+        else
+        {
+            if (channel == 0) rbConsumedTotal += numSamples;
+            stretcher.process (&input, (size_t) numSamples, false);
+        }
     }
 
     // 2. Drain everything Rubber Band produced into the FIFO. All channels share
@@ -5621,33 +6432,63 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
             float* dst = rubberBandOutput.getWritePointer (channel);
             rubberBand[(size_t) channel]->retrieve (&dst, (size_t) chunk);
         }
-        pushRbFifo (rubberBandOutput, 0, chunk);
+        if (rbResampling)
+        {
+            int produced = 0;
+            for (int channel = 0; channel < numChannels; ++channel)
+            {
+                const float* src = rubberBandOutput.getReadPointer (channel);
+                float* hostOut = rbHostOut.getWritePointer (channel);
+                produced = rbDown[(size_t) channel]->resample (&hostOut, rbHostOut.getNumSamples(), &src, chunk,
+                                                               currentSampleRate / rbEngineRate, false);
+            }
+            if (produced > 0)
+            {
+                pushRbFifo (rbHostOut, 0, produced);
+                rbPushedTotal += produced;
+            }
+        }
+        else
+        {
+            pushRbFifo (rubberBandOutput, 0, chunk);
+            rbPushedTotal += chunk;
+        }
     }
 
     // 3. Pop exactly numSamples from the ring. Hold silence until the one-block
     //    cushion has filled (this is the reported start-up latency); after that
     //    the ring always has enough, so output is continuous — no dry splices.
-    if (! rbPrimed && rbFifoCount >= rbCushion)
+    //  COUNTED PRIMING (2026-09-29). The output read head is placed from sample counters so the real
+    //  delay equals rbRealDelayHost exactly, at every sample rate and host buffer. The old rule ("start
+    //  once the FIFO holds a cushion, drop the overshoot") made the delay depend on the buffer size and
+    //  on what the signal was doing at that instant: at 48 kHz it ran +8.5 ms late at 64 samples, and
+    //  +10 ms late at 88.2/96 kHz at every buffer (AutoPitchNoHarm check 10). Rubber Band's output
+    //  stream is index-aligned with its input (stream offset 0); its start delay is production lag.
+    if (! rbPrimed)
     {
-        // Drop the overshoot so the REAL delay equals the REPORTED one. This
-        // threshold can only be tested at block boundaries, and Rubber Band's output
-        // is bursty, so the ring typically crosses rbCushion by a few hundred
-        // samples. In steady state we pop exactly numSamples per block, so whatever
-        // surplus is sitting here at priming never drains — it becomes permanent
-        // latency on top of activeEngineLatencySamples()'s startDelay + rbCushion.
-        // Measured at 48k/512 that was ~239 samples (~5 ms) of UNDER-report, i.e. the
-        // host under-compensated and the tuned track sat late against the dry.
-        // Discarding the surplus (rather than inflating the reported figure) keeps
-        // the pipeline as short as it claims to be.
-        const int overshoot = rbFifoCount - rbCushion;
-        if (overshoot > 0)
+        const juce::int64 t0 = rbConsumedTotal - numSamples;                 // input index of this block
+        const juce::int64 r  = t0 - rbRealDelayHost + rbStreamOffsetHost;    // stream index due now
+        const juce::int64 head = rbPushedTotal - rbFifoCount;                // stream index at the read head
+        if (r >= head && rbPushedTotal - r >= numSamples)
         {
-            rbFifoRead   = (rbFifoRead + overshoot) % rbFifoCap;
-            rbFifoCount -= overshoot;
+            const int drop = (int) (r - head);
+            rbFifoRead   = (rbFifoRead + drop) % rbFifoCap;
+            rbFifoCount -= drop;
+            rbPrimed = true;
         }
-        rbPrimed = true;
+        else if (t0 > (juce::int64) rbRealDelayHost + 4 * (juce::int64) rbCushion && rbFifoCount >= numSamples)
+        {
+            //  Fail-safe: the chain lags more than the target allows (not seen in qualification).
+            //  Output late rather than stay silent; the delay then exceeds the reported latency.
+            //  Keep the headroom margin in the FIFO so the bursty engine output does not underrun
+            //  on the next blocks.
+            const int drop = juce::jmax (0, rbFifoCount - numSamples - rbHeadroomHost);
+            rbFifoRead   = (rbFifoRead + drop) % rbFifoCap;
+            rbFifoCount -= drop;
+            rbPrimed = true;
+            ++rbStats.failSafePrimes;
+        }
     }
-
     if (! rbPrimed)
     {
         buffer.clear();
@@ -5669,6 +6510,7 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
                 out[i] = 0.0f;
         }
         const int consumed = juce::jmin (numSamples, rbFifoCount);
+        rbStats.underrunSamples += numSamples - consumed;
         rbFifoRead = (rbFifoRead + consumed) % rbFifoCap;
         rbFifoCount -= consumed;
     }
@@ -5681,8 +6523,35 @@ void SattariAutoPitchAudioProcessor::processWithRubberBand (juce::AudioBuffer<fl
 }
 
 #if SATTARI_AUTOPITCH_HAS_RUBBERBAND
+double SattariAutoPitchAudioProcessor::qualifiedEngineRate (double hostRate) noexcept
+{
+    //  Rates at which the Rubber Band R3 short-window engine passes AutoPitchNoHarm check 9.
+    for (const double r : { 32000.0, 48000.0, 88200.0, 96000.0 })
+        if (std::abs (hostRate - r) < 0.5)
+            return r;
+    return hostRate >= 64000.0 ? 96000.0 : 48000.0;
+}
+
 void SattariAutoPitchAudioProcessor::resetRbFifo()
 {
+    // Reset fractional phase as well as history. The local BQ reset retains
+    // matching fixed-rate filters, so this no longer rebuilds them on the audio
+    // thread. The zero warm-up preserves the calibrated stream offset.
+    for (size_t ch = 0; ch < rbUp.size(); ++ch)
+    {
+        rbUp[ch]->reset();
+        rbDown[ch]->reset();
+        for (int done = 0; done < rbFlushLen; done += (int) rbZeros.size())
+        {
+            const float* zp = rbZeros.data();
+            float* mp = rbEngineIn.getWritePointer ((int) ch);
+            rbUp[ch]->resample (&mp, rbEngineIn.getNumSamples(), &zp, (int) rbZeros.size(), rbEngineRate / currentSampleRate, false);
+            float* hp = rbHostOut.getWritePointer ((int) ch);
+            rbDown[ch]->resample (&hp, rbHostOut.getNumSamples(), &zp, (int) rbZeros.size(), currentSampleRate / rbEngineRate, false);
+        }
+    }
+    rbConsumedTotal = 0;
+    rbPushedTotal = 0;
     rbFifo.clear();
     rbFifoRead  = 0;
     rbFifoCount = 0;
@@ -5873,6 +6742,15 @@ void SattariAutoPitchAudioProcessor::renderHarmonyInto (
         (double) harmonyChordConfidence.load (std::memory_order_relaxed),
         numHeld > 0 ? held : nullptr, numHeld);
 
+    // A saved float can round-trip through host normalisation a few ULPs away
+    // from its constructor default. Honour the declared control steps so the
+    // waveform-locked voices take the same decisions after project reopen.
+    const auto harmonyValue = [this] (const char* id)
+    {
+        const auto* parameter = apvts.getParameter (id);
+        return parameter->getNormalisableRange().snapToLegalValue (
+            apvts.getRawParameterValue (id)->load());
+    };
     std::array<sattari::dsp::HarmonyRenderer::Voice, 4> voices;
     for (int v = 0; v < 4; ++v)
     {
@@ -5896,12 +6774,12 @@ void SattariAutoPitchAudioProcessor::renderHarmonyInto (
             voice.targetMidi = sattari::dsp::fitHarmonyMidiToRange (voice.targetMidi,
                 juce::jlimit (0, 127, (int) std::llround (lastPitchFrame.midi)));
         voice.level = juce::Decibels::decibelsToGain (
-            apvts.getRawParameterValue (harmonyLevelIds[(size_t) v])->load(), -60.0f);
-        voice.pan = apvts.getRawParameterValue (harmonyPanIds[(size_t) v])->load();
-        voice.delayMs = apvts.getRawParameterValue (harmonyDelayIds[(size_t) v])->load();
-        voice.detuneCents = apvts.getRawParameterValue (harmonyDetuneIds[(size_t) v])->load();
-        voice.vibratoCents = apvts.getRawParameterValue (harmonyVibratoIds[(size_t) v])->load();
-        voice.formantSemitones = apvts.getRawParameterValue (harmonyFormantIds[(size_t) v])->load();
+            harmonyValue (harmonyLevelIds[(size_t) v]), -60.0f);
+        voice.pan = harmonyValue (harmonyPanIds[(size_t) v]);
+        voice.delayMs = harmonyValue (harmonyDelayIds[(size_t) v]);
+        voice.detuneCents = harmonyValue (harmonyDetuneIds[(size_t) v]);
+        voice.vibratoCents = harmonyValue (harmonyVibratoIds[(size_t) v]);
+        voice.formantSemitones = harmonyValue (harmonyFormantIds[(size_t) v]);
     }
 
     HarmonyReadout readout;
@@ -5938,16 +6816,16 @@ void SattariAutoPitchAudioProcessor::renderHarmonyInto (
     const int leadLatency = liveModeActive() ? liveEngineLatencySamples()
                                              : printEngineLatencySamples();
     sattari::dsp::HarmonyRenderer::Settings renderSettings;
-    renderSettings.glideMs = apvts.getRawParameterValue ("harmonyGlide")->load();
-    renderSettings.humanPitchCents = apvts.getRawParameterValue ("harmonyHumanPitch")->load();
-    renderSettings.humanTimingMs = apvts.getRawParameterValue ("harmonyHumanTime")->load();
-    renderSettings.vibratoRateHz = apvts.getRawParameterValue ("harmonyVibratoRate")->load();
-    renderSettings.ensemble = apvts.getRawParameterValue ("harmonyEnsemble")->load();
-    renderSettings.ensembleDepthMs = apvts.getRawParameterValue ("harmonyEnsembleDepth")->load();
-    renderSettings.ensembleRateHz = apvts.getRawParameterValue ("harmonyEnsembleRate")->load();
-    renderSettings.ensembleSpread = apvts.getRawParameterValue ("harmonyEnsembleSpread")->load();
-    renderSettings.lowCutHz = apvts.getRawParameterValue ("harmonyLowCut")->load();
-    renderSettings.highCutHz = apvts.getRawParameterValue ("harmonyHighCut")->load();
+    renderSettings.glideMs = harmonyValue ("harmonyGlide");
+    renderSettings.humanPitchCents = harmonyValue ("harmonyHumanPitch");
+    renderSettings.humanTimingMs = harmonyValue ("harmonyHumanTime");
+    renderSettings.vibratoRateHz = harmonyValue ("harmonyVibratoRate");
+    renderSettings.ensemble = harmonyValue ("harmonyEnsemble");
+    renderSettings.ensembleDepthMs = harmonyValue ("harmonyEnsembleDepth");
+    renderSettings.ensembleRateHz = harmonyValue ("harmonyEnsembleRate");
+    renderSettings.ensembleSpread = harmonyValue ("harmonyEnsembleSpread");
+    renderSettings.lowCutHz = harmonyValue ("harmonyLowCut");
+    renderSettings.highCutHz = harmonyValue ("harmonyHighCut");
     renderSettings.formantsEnabled = formantsEnabled;
     renderSettings.alignmentDelaySamples = juce::jmax (0, leadLatency - renderer.getLatencySamples (formantsEnabled));
 
@@ -6012,7 +6890,7 @@ juce::String SattariAutoPitchAudioProcessor::getLiveStatusSummary() const
         engine = "Guide";
 #endif
     }
-    const bool neuralActive = crepeModelPresent
+    const bool neuralActive = neuralPitchCorrectionQualified && crepeModelPresent
         && apvts.getRawParameterValue ("neuralPitch")->load() > 0.5f;
     const juce::String detector = neuralActive ? "Neural" : "YIN";
     const juce::String dot = juce::String::fromUTF8 ("   \xc2\xb7   ");   // "  ·  "
@@ -6090,7 +6968,10 @@ juce::String SattariAutoPitchAudioProcessor::getKeyDetectionTabSummary() const
     if (origin.source == KeyOrigin::Source::AutoKey
         && origin.confidence < kMinBusKeyConfidence)
         return "Key   No Result"
-            + juce::String::fromUTF8 ("   \xc2\xb7   ") + "manual " + root + " " + scale + " retained"
+            + juce::String::fromUTF8 ("   \xc2\xb7   ")
+            + (autoKeyFallsBackToChromatic (origin.confidence)
+                   ? juce::String ("Chromatic until a key is detected")
+                   : "manual " + root + " " + scale + " retained")
             + juce::String::fromUTF8 ("   \xc2\xb7   ") + engine;
     return "Key   " + root + " " + scale
         + juce::String::fromUTF8 ("   \xc2\xb7   ") + juce::String (confidence) + "% confidence"
@@ -6099,7 +6980,9 @@ juce::String SattariAutoPitchAudioProcessor::getKeyDetectionTabSummary() const
 
 int SattariAutoPitchAudioProcessor::rootToChoiceIndex (const juce::String& root)
 {
-    const auto normalized = root.trim().toUpperCase().replace ("♯", "#").replace ("♭", "B");
+    const auto normalized = root.trim().toUpperCase()
+        .replace (juce::String::fromUTF8 ("\xe2\x99\xaf"), "#")
+        .replace (juce::String::fromUTF8 ("\xe2\x99\xad"), "B");
     const juce::String flatNormalized = normalized == "DB" ? "C#"
         : normalized == "EB" ? "D#"
         : normalized == "GB" ? "F#"
@@ -6210,14 +7093,10 @@ juce::AudioProcessorEditor* SattariAutoPitchAudioProcessor::createEditor()
 void SattariAutoPitchAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
+    removeSessionSections (state);   // re-written fresh below
     state.setProperty ("lastTraceSummary", lastTraceSummary, nullptr);
-    // Restored APVTS state still contains its old extension trees. Replace
-    // those snapshots instead of appending duplicates: readers select the
-    // first child and would otherwise resurrect stale notes/key maps forever.
-    for (const auto* name : { "KeyMap", "PitchEdits" })
-        for (auto previous = state.getChildWithName (name); previous.isValid();
-             previous = state.getChildWithName (name))
-            state.removeChild (previous, nullptr);
+    state.setProperty ("manualKeyExplicit", manualKeyExplicit.load (std::memory_order_relaxed), nullptr);
+    state.setProperty ("humanizeSeed", humanizeSeed, nullptr);
 
     // Persist the Track Key Map so reloading a project restores the timeline.
     juce::ValueTree km ("KeyMap");
@@ -6284,6 +7163,9 @@ void SattariAutoPitchAudioProcessor::getStateInformation (juce::MemoryBlock& des
 
 void SattariAutoPitchAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
+    // Restored state can change the humanize seed and other reset-time values.
+    // Defer the canonical reset to the next transport start as before.
+    pristinePreparedState.store (false, std::memory_order_release);
     //  A restored project must not inherit the previous song's dropped-file
     //  verdict: the file key is runtime evidence about audio THIS session heard,
     //  and is deliberately not serialized (same policy as Sattari Key).
@@ -6301,12 +7183,16 @@ void SattariAutoPitchAudioProcessor::setStateInformation (const void* data, int 
         readDetectedAutoKey (root, scale, confidence);
         publishDetectedAutoKey (root, scale, 0.0f);
     }
+    skValid.store (false, std::memory_order_release);
+    skFrames.store (0, std::memory_order_relaxed);
+    skConf.store (0.0f, std::memory_order_relaxed);
     songKeyRescan.store (true, std::memory_order_release);
 
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
     if (xml && xml->hasTagName (apvts.state.getType()))
     {
         auto restored = juce::ValueTree::fromXml (*xml);
+        keepOnlyNewestSessionSections (restored);
         // APVTS retains the current value for absent parameter nodes. An old
         // project loaded into a reused instance must not inherit new formant
         // settings from the project/preset that happened to be open before it.
@@ -6419,6 +7305,11 @@ void SattariAutoPitchAudioProcessor::setStateInformation (const void* data, int 
 
         midiLearn.loadFrom (restored);
 
+        removeSessionSections (restored);
+        // Restoring a session is not a user key choice; the saved flag decides.
+        // Sessions saved before the flag existed keep their manual key as the
+        // fallback, exactly as they behaved when saved.
+        restoringKeyState.store (true, std::memory_order_release);
         apvts.replaceState (restored);
         if (! hasExtendedScale)
         {
@@ -6426,7 +7317,15 @@ void SattariAutoPitchAudioProcessor::setStateInformation (const void* data, int 
                 juce::roundToInt (apvts.getRawParameterValue ("scale")->load()));
             setParameterValue ("scaleMode", (float) legacy);
         }
+        manualKeyExplicit.store (restored.hasProperty ("manualKeyExplicit")
+                                     ? (bool) restored.getProperty ("manualKeyExplicit") : true,
+                                 std::memory_order_relaxed);
+        restoringKeyState.store (false, std::memory_order_release);
+        // Sessions saved before the seed existed keep this instance's fresh seed.
+        if (restored.hasProperty ("humanizeSeed"))
+            humanizeSeed = (juce::int64) restored.getProperty ("humanizeSeed");
     }
+    pristinePreparedState.store (false, std::memory_order_release);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

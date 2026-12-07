@@ -287,7 +287,7 @@ private:
     //  components survive as layout bands so no child is reparented.
     juce::TextButton liveModeButton { "LIVE" };    // the low-latency engine, at last in the UI
     std::unique_ptr<ButtonAttachment> liveModeAttachment;
-    juce::TextButton extremeLiveButton { "2MS" };
+    juce::TextButton extremeLiveButton { "FAST" };
     std::unique_ptr<ButtonAttachment> extremeLiveAttachment;
     juce::ComboBox liveProfile;
     std::unique_ptr<ComboAttachment> liveProfileAttachment;

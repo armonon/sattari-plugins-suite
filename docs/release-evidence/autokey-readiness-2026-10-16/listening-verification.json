@@ -1,0 +1,14 @@
+[
+  {
+    "clip": "dickey-prairie",
+    "rmsDifferenceDb": 2.5679162725111837e-06
+  },
+  {
+    "clip": "vs-belt-m6",
+    "rmsDifferenceDb": 1.1132562686810843e-05
+  },
+  {
+    "clip": "vs-vibrato-f5",
+    "rmsDifferenceDb": 1.7300725936308936e-06
+  }
+]

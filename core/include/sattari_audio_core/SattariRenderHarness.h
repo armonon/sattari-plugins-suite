@@ -124,8 +124,8 @@ inline juce::AudioBuffer<float> renderThrough (juce::AudioProcessor& proc,
 
 inline bool writeWav (const juce::File& file, const juce::AudioBuffer<float>& buf, double sr)
 {
-    file.getParentDirectory().createDirectory();
-    file.deleteFile();
+    if (file.isDirectory() || ! file.getParentDirectory().createDirectory().wasOk()) return false;
+    if (file.exists() && ! file.deleteFile()) return false;
     juce::WavAudioFormat fmt;
     std::unique_ptr<juce::FileOutputStream> stream (file.createOutputStream());
     if (stream == nullptr) return false;

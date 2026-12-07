@@ -1,0 +1,807 @@
+{
+  "passed": false,
+  "audioMinutes": 120,
+  "wallSeconds": 1285.3,
+  "underrunSamples": 232,
+  "underrunEvents": 113,
+  "firstUnderrunAudioSeconds": 4864.394667,
+  "failSafePrimes": 0,
+  "finite": true,
+  "latencySamples": 3173,
+  "latencyChanges": 0,
+  "footprintGrowthMB": 0.1,
+  "callbackTimeLastFirstRatio": 0.92,
+  "events": [
+    {
+      "audioSeconds": 4864.394667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 1
+    },
+    {
+      "audioSeconds": 4864.874667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 4,
+      "totalMissingSamples": 5
+    },
+    {
+      "audioSeconds": 4868.789333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 7
+    },
+    {
+      "audioSeconds": 4869.461333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 3,
+      "totalMissingSamples": 10
+    },
+    {
+      "audioSeconds": 4870.592,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 4,
+      "totalMissingSamples": 14
+    },
+    {
+      "audioSeconds": 4914.677333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 15
+    },
+    {
+      "audioSeconds": 4915.818667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 4,
+      "totalMissingSamples": 19
+    },
+    {
+      "audioSeconds": 4916.298667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 21
+    },
+    {
+      "audioSeconds": 4926.432,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 22
+    },
+    {
+      "audioSeconds": 4926.442667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 23
+    },
+    {
+      "audioSeconds": 4926.901333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 24
+    },
+    {
+      "audioSeconds": 4950.986667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 25
+    },
+    {
+      "audioSeconds": 4951.818667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 27
+    },
+    {
+      "audioSeconds": 4953.418667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 5,
+      "totalMissingSamples": 32
+    },
+    {
+      "audioSeconds": 4954.261333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 33
+    },
+    {
+      "audioSeconds": 4954.741333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 34
+    },
+    {
+      "audioSeconds": 4954.752,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 4,
+      "totalMissingSamples": 38
+    },
+    {
+      "audioSeconds": 4954.976,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 39
+    },
+    {
+      "audioSeconds": 4956.149333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 3,
+      "totalMissingSamples": 42
+    },
+    {
+      "audioSeconds": 4958.154667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 44
+    },
+    {
+      "audioSeconds": 4958.421333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 4,
+      "totalMissingSamples": 48
+    },
+    {
+      "audioSeconds": 4958.56,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 3,
+      "totalMissingSamples": 51
+    },
+    {
+      "audioSeconds": 4961.546667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 53
+    },
+    {
+      "audioSeconds": 4962.026667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 3,
+      "totalMissingSamples": 56
+    },
+    {
+      "audioSeconds": 5026.773333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 58
+    },
+    {
+      "audioSeconds": 5026.944,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 59
+    },
+    {
+      "audioSeconds": 5027.392,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 60
+    },
+    {
+      "audioSeconds": 5027.552,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 62
+    },
+    {
+      "audioSeconds": 5028.0,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 3,
+      "totalMissingSamples": 65
+    },
+    {
+      "audioSeconds": 5029.216,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 66
+    },
+    {
+      "audioSeconds": 5029.674667,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 1,
+      "totalMissingSamples": 67
+    },
+    {
+      "audioSeconds": 5037.269333,
+      "section": 16,
+      "inputTransposeSemitones": 4,
+      "missingSamples": 2,
+      "totalMissingSamples": 69
+    },
+    {
+      "audioSeconds": 5489.696,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 70
+    },
+    {
+      "audioSeconds": 5547.477333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 3,
+      "totalMissingSamples": 73
+    },
+    {
+      "audioSeconds": 5549.088,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 74
+    },
+    {
+      "audioSeconds": 5591.786667,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 2,
+      "totalMissingSamples": 76
+    },
+    {
+      "audioSeconds": 5592.352,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 77
+    },
+    {
+      "audioSeconds": 5592.362667,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 2,
+      "totalMissingSamples": 79
+    },
+    {
+      "audioSeconds": 5592.64,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 80
+    },
+    {
+      "audioSeconds": 5592.810667,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 81
+    },
+    {
+      "audioSeconds": 5592.821333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 82
+    },
+    {
+      "audioSeconds": 5594.293333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 83
+    },
+    {
+      "audioSeconds": 5594.730667,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 84
+    },
+    {
+      "audioSeconds": 5600.544,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 85
+    },
+    {
+      "audioSeconds": 5601.12,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 86
+    },
+    {
+      "audioSeconds": 5604.362667,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 87
+    },
+    {
+      "audioSeconds": 5604.373333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 2,
+      "totalMissingSamples": 89
+    },
+    {
+      "audioSeconds": 5604.384,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 2,
+      "totalMissingSamples": 91
+    },
+    {
+      "audioSeconds": 5604.394667,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 2,
+      "totalMissingSamples": 93
+    },
+    {
+      "audioSeconds": 5607.936,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 3,
+      "totalMissingSamples": 96
+    },
+    {
+      "audioSeconds": 5655.413333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 4,
+      "totalMissingSamples": 100
+    },
+    {
+      "audioSeconds": 5655.882667,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 101
+    },
+    {
+      "audioSeconds": 5655.893333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 3,
+      "totalMissingSamples": 104
+    },
+    {
+      "audioSeconds": 5658.805333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 105
+    },
+    {
+      "audioSeconds": 5659.488,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 106
+    },
+    {
+      "audioSeconds": 5659.541333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 107
+    },
+    {
+      "audioSeconds": 5660.405333,
+      "section": 18,
+      "inputTransposeSemitones": 6,
+      "missingSamples": 1,
+      "totalMissingSamples": 108
+    },
+    {
+      "audioSeconds": 5751.850667,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 2,
+      "totalMissingSamples": 110
+    },
+    {
+      "audioSeconds": 5753.248,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 6,
+      "totalMissingSamples": 116
+    },
+    {
+      "audioSeconds": 5797.226667,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 5,
+      "totalMissingSamples": 121
+    },
+    {
+      "audioSeconds": 5799.477333,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 2,
+      "totalMissingSamples": 123
+    },
+    {
+      "audioSeconds": 5808.170667,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 1,
+      "totalMissingSamples": 124
+    },
+    {
+      "audioSeconds": 5956.426667,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 1,
+      "totalMissingSamples": 125
+    },
+    {
+      "audioSeconds": 5956.853333,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 2,
+      "totalMissingSamples": 127
+    },
+    {
+      "audioSeconds": 5959.509333,
+      "section": 19,
+      "inputTransposeSemitones": 1,
+      "missingSamples": 1,
+      "totalMissingSamples": 128
+    },
+    {
+      "audioSeconds": 6021.824,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 3,
+      "totalMissingSamples": 131
+    },
+    {
+      "audioSeconds": 6021.930667,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 2,
+      "totalMissingSamples": 133
+    },
+    {
+      "audioSeconds": 6023.157333,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 1,
+      "totalMissingSamples": 134
+    },
+    {
+      "audioSeconds": 6023.626667,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 2,
+      "totalMissingSamples": 136
+    },
+    {
+      "audioSeconds": 6024.074667,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 1,
+      "totalMissingSamples": 137
+    },
+    {
+      "audioSeconds": 6027.168,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 1,
+      "totalMissingSamples": 138
+    },
+    {
+      "audioSeconds": 6027.733333,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 3,
+      "totalMissingSamples": 141
+    },
+    {
+      "audioSeconds": 6032.768,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 3,
+      "totalMissingSamples": 144
+    },
+    {
+      "audioSeconds": 6034.485333,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 3,
+      "totalMissingSamples": 147
+    },
+    {
+      "audioSeconds": 6034.965333,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 5,
+      "totalMissingSamples": 152
+    },
+    {
+      "audioSeconds": 6035.402667,
+      "section": 20,
+      "inputTransposeSemitones": 8,
+      "missingSamples": 4,
+      "totalMissingSamples": 156
+    },
+    {
+      "audioSeconds": 6816.405333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 157
+    },
+    {
+      "audioSeconds": 6824.821333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 158
+    },
+    {
+      "audioSeconds": 6824.832,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 159
+    },
+    {
+      "audioSeconds": 6826.250667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 5,
+      "totalMissingSamples": 164
+    },
+    {
+      "audioSeconds": 6833.813333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 3,
+      "totalMissingSamples": 167
+    },
+    {
+      "audioSeconds": 6836.885333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 5,
+      "totalMissingSamples": 172
+    },
+    {
+      "audioSeconds": 6845.738667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 2,
+      "totalMissingSamples": 174
+    },
+    {
+      "audioSeconds": 6848.149333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 6,
+      "totalMissingSamples": 180
+    },
+    {
+      "audioSeconds": 6868.533333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 181
+    },
+    {
+      "audioSeconds": 6868.917333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 3,
+      "totalMissingSamples": 184
+    },
+    {
+      "audioSeconds": 6869.162667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 2,
+      "totalMissingSamples": 186
+    },
+    {
+      "audioSeconds": 6869.248,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 187
+    },
+    {
+      "audioSeconds": 6869.514667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 2,
+      "totalMissingSamples": 189
+    },
+    {
+      "audioSeconds": 6869.738667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 190
+    },
+    {
+      "audioSeconds": 6869.749333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 191
+    },
+    {
+      "audioSeconds": 6869.856,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 192
+    },
+    {
+      "audioSeconds": 6871.626667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 3,
+      "totalMissingSamples": 195
+    },
+    {
+      "audioSeconds": 6880.106667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 2,
+      "totalMissingSamples": 197
+    },
+    {
+      "audioSeconds": 6881.258667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 3,
+      "totalMissingSamples": 200
+    },
+    {
+      "audioSeconds": 6881.269333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 2,
+      "totalMissingSamples": 202
+    },
+    {
+      "audioSeconds": 6881.28,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 203
+    },
+    {
+      "audioSeconds": 6881.290667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 2,
+      "totalMissingSamples": 205
+    },
+    {
+      "audioSeconds": 6881.301333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 3,
+      "totalMissingSamples": 208
+    },
+    {
+      "audioSeconds": 6882.314667,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 2,
+      "totalMissingSamples": 210
+    },
+    {
+      "audioSeconds": 6888.352,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 211
+    },
+    {
+      "audioSeconds": 6890.496,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 3,
+      "totalMissingSamples": 214
+    },
+    {
+      "audioSeconds": 6891.605333,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 3,
+      "totalMissingSamples": 217
+    },
+    {
+      "audioSeconds": 6891.616,
+      "section": 22,
+      "inputTransposeSemitones": 10,
+      "missingSamples": 1,
+      "totalMissingSamples": 218
+    },
+    {
+      "audioSeconds": 6984.629333,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 1,
+      "totalMissingSamples": 219
+    },
+    {
+      "audioSeconds": 6993.429333,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 1,
+      "totalMissingSamples": 220
+    },
+    {
+      "audioSeconds": 6993.44,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 1,
+      "totalMissingSamples": 221
+    },
+    {
+      "audioSeconds": 6993.824,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 1,
+      "totalMissingSamples": 222
+    },
+    {
+      "audioSeconds": 6994.048,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 2,
+      "totalMissingSamples": 224
+    },
+    {
+      "audioSeconds": 6994.058667,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 1,
+      "totalMissingSamples": 225
+    },
+    {
+      "audioSeconds": 6995.466667,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 3,
+      "totalMissingSamples": 228
+    },
+    {
+      "audioSeconds": 6997.493333,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 2,
+      "totalMissingSamples": 230
+    },
+    {
+      "audioSeconds": 6997.642667,
+      "section": 23,
+      "inputTransposeSemitones": 5,
+      "missingSamples": 2,
+      "totalMissingSamples": 232
+    }
+  ]
+}

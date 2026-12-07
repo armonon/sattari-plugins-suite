@@ -605,7 +605,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
       AudioProcessorEditorARAExtension (&p),
 #endif
       audioProcessor (p),
-      presetManager (p.parameters(), "auto-pitch")
+      presetManager (p.parameters(), p.isPolyVariant() ? "poly" : "auto-pitch")
 {
     setLookAndFeel (&lookAndFeel);
     setResizable (true, true);
@@ -615,7 +615,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     // Header
     // The shared title treatment already paints the full Sattari mark. Keep the
     // adjacent wordmark product-only so the brand is not repeated or clipped.
-    sattari::ui::SattariLookAndFeel::styleTitle (title, "Auto Pitch");
+    sattari::ui::SattariLookAndFeel::styleTitle (title, p.isPolyVariant() ? "POLY" : "Auto Pitch");
+    title.setTooltip (p.getName() + " candidate " + juce::String (SATTARI_CANDIDATE_ID));
     addAndMakeVisible (title);
 
     vocalRange.addItemList ({
@@ -640,7 +641,13 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     factoryPresets.addItemList (presetManager.factoryPresetNames(), 1);
     factoryPresets.onChange = [this] {
         const int i = factoryPresets.getSelectedItemIndex();
-        if (i >= 0) presetManager.loadFactoryPreset (i);
+        if (i >= 0 && presetManager.loadFactoryPreset (i)
+            && audioProcessor.isPolyVariant() && factoryPresets.getText() == "AutoKey Chords")
+        {
+            // This workflow asks detection to choose the key. Its modal setup
+            // must not turn an inherited/default root into a manual decision.
+            audioProcessor.manualKeyExplicit.store (false, std::memory_order_relaxed);
+        }
     };
     userPresets.setTextWhenNothingSelected ("User presets...");
     userPresets.onChange = [this] {
@@ -662,24 +669,25 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     //  ADVANCED drawer (the old PRO tab) starts collapsed — the everyday controls
     //  are the whole first impression, which is the "minimal" in minimal UI.
     liveModeButton.setClickingTogglesState (true);
-    liveModeButton.setTooltip ("Live Mode: causal tracking and monitoring. Enable 2MS for "
+    liveModeButton.setTooltip ("Live Mode: causal tracking and monitoring. Enable FAST for "
                                "the Extreme renderer; disable it for waveform-locked Ultra. "
-                               "Extended Range reaches 70 Hz at about 22 ms.");
+                               "Extended Range reaches 70 Hz at 24.27 ms at 48 kHz.");
     liveModeAttachment = std::make_unique<ButtonAttachment> (
         audioProcessor.parameters(), "liveMode", liveModeButton);
     addAndMakeVisible (liveModeButton);
 
     extremeLiveButton.setClickingTogglesState (true);
-    extremeLiveButton.setTooltip ("Extreme Live: fixed 96-sample / 2.0 ms processing latency "
-                                  "at 48 kHz. Available with the Ultra profile.");
+    extremeLiveButton.setTooltip ("Extreme Live: 224-sample / 4.67 ms plugin processing latency "
+                                  "at 48 kHz, including input scheduling. Available with the Ultra profile.");
     extremeLiveAttachment = std::make_unique<ButtonAttachment> (
         audioProcessor.parameters(), "extremeLive", extremeLiveButton);
     addAndMakeVisible (extremeLiveButton);
 
     liveProfile.addItemList ({ "ULTRA C3+", "RANGE 70HZ" }, 1);
-    liveProfile.setTooltip ("Ultra + 2MS: 96 samples at 48 kHz. Ultra without 2MS: "
-                            "571 samples, waveform-locked and optimized for C3 and above. "
-                            "Range: 1,037 samples, tracking down to 70 Hz.");
+    liveProfile.setTooltip ("Ultra + FAST: 224 samples at 48 kHz. Ultra without FAST: "
+                            "699 samples / 14.56 ms, waveform-locked for C3 and above. "
+                            "Range: 1,165 samples / 24.27 ms, tracking down to 70 Hz. "
+                            "All figures include input scheduling.");
     liveProfileAttachment = std::make_unique<ComboAttachment> (
         audioProcessor.parameters(), "liveProfile", liveProfile);
     addAndMakeVisible (liveProfile);
@@ -994,6 +1002,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     };
     keyButton.onManualKey = [this] (int root, int scaleIdx)
     {
+        audioProcessor.confirmManualKeyChoice();
         setKeyParam ("autoKey", 0.0f);
         setKeyParam ("followSongKey", 0.0f);
         setKeyParam ("keyRoot", (float) root);
@@ -1191,7 +1200,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         return (s > 0 ? "+" : "") + juce::String (s) + " st"; };
     proPanel.addAndMakeVisible (transposeSemis);
     transposeMode.setTooltip ("Transpose the whole beat or instrument by a fixed interval. Rhythm duration is preserved; drums and all tonal layers shift together. This is not per-note correction.");
-    matchKeyButton.setTooltip ("Scan the original beat in Auto Pitch, then match its complete key to Sattari Key's published target (Follow Song), or your manual target. Major/minor mode must match. Click again if the target changes.");
+    transposeSemis.setTooltip ("Choose a fixed transpose while stopped, then restart playback so the host "
+                               "can update delay compensation. Continuous pitch automation is not timing-qualified.");
+    matchKeyButton.setTooltip ("Scan the original beat, then match its complete key to Sattari Key's published target (Follow Song), or your manual target. Major/minor mode must match. Apply while stopped, then restart playback for host delay compensation. Click again if the target changes.");
     matchKeyButton.onClick = [this]
     {
         juce::String error;
@@ -1474,8 +1485,8 @@ void SattariAutoPitchAudioProcessorEditor::registerFactoryPresets()
     // normal preset used to leave MIDI targeting, graph correction, generated
     // vibrato, or other advanced modes silently active. Start every workflow
     // from a neutral tuning engine, then layer its intentional differences.
-    const PV neutral {
-        {"style",0},{"enableCorrection",1},{"amount",1.0f},{"speed",0.85f},
+    PV neutral {
+        {"style",0},{"vocalRange",0},{"enableCorrection",1},{"amount",1.0f},{"speed",0.85f},
         {"doNoHarm",1},{"formantPreserve",1},{"formantShift",0},{"classicMode",0},
         {"flexTune",0},{"transition",0.5f},{"throat",1.0f},{"humanize",0},
         {"vibrato",0},{"addVibrato",0},{"midiTarget",0},{"capturePitchEdits",0},
@@ -1496,12 +1507,38 @@ void SattariAutoPitchAudioProcessorEditor::registerFactoryPresets()
         {"h1Solo",0},{"h2Solo",0},{"h3Solo",0},{"h4Solo",0},
         {"h1Formant",0},{"h2Formant",0},{"h3Formant",0},{"h4Formant",0}
     };
+    //  Every per-voice harmony parameter (h1..h4 level, pan, role, degrees, octave, delay,
+    //  detune, vibrato, formant ...) returns to its default too. Listing them by hand left pan
+    //  and level out, so a Harmony preset's voice placement carried into the next preset.
+    //  Taken from the processor's own defaults so a new per-voice parameter is covered.
+    for (auto* p : audioProcessor.getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+        {
+            const auto id = rp->getParameterID();
+            if (id.length() >= 2 && id[0] == 'h' && id[1] >= '1' && id[1] <= '4'
+                && std::none_of (neutral.begin(), neutral.end(), [&] (const auto& kv) { return kv.first == id; }))
+                neutral.emplace_back (id, rp->convertFrom0to1 (rp->getDefaultValue()));
+        }
     auto addWorkflow = [this, &neutral] (const juce::String& name, PV values)
     {
         PV complete = neutral;
         complete.insert (complete.end(), values.begin(), values.end());
         presetManager.addFactoryPreset (name, std::move (complete));
     };
+
+    if (audioProcessor.isPolyVariant())
+    {
+        addWorkflow ("Sustained Chords", PV { {"polyphonic",1},{"tonalFocus",1},{"autoKey",0} });
+        addWorkflow ("Chromatic Center", PV { {"polyphonic",1},{"tonalFocus",1},{"autoKey",0},
+                                              {"scale",2},{"scaleMode",2} });
+        // Enter a major/minor mode so detection can select either. A previous
+        // Chromatic Center workflow must not leave AutoKey limited to chromatic.
+        addWorkflow ("AutoKey Chords", PV { {"polyphonic",1},{"tonalFocus",1},{"autoKey",1},
+                                           {"scale",0},{"scaleMode",0} });
+        addWorkflow ("Poly Harmony", PV { {"polyphonic",1},{"tonalFocus",1},{"polyHarmony",0.35f},
+                                          {"autoKey",0} });
+        return;
+    }
 
     addWorkflow ("Natural", PV {
         {"style",0},{"amount",0.86f},{"speed",0.58f},{"doNoHarm",1},
@@ -1557,13 +1594,13 @@ void SattariAutoPitchAudioProcessorEditor::registerFactoryPresets()
         {"amount",0.9f},{"speed",0.75f},
         {"doNoHarm",1},{"formantPreserve",1},{"flexTune",0.12f},
         {"transition",0.7f},{"humanize",0.08f},{"vibrato",0.55f} });
-    addWorkflow ("Harmony · Pop Stack", PV {
+    addWorkflow (juce::String::fromUTF8 ("Harmony \xc2\xb7 Pop Stack"), PV {
         {"harmonyMode",0},{"h1Enable",1},{"h2Enable",1},
         {"h1Role",0},{"h2Role",1},{"h1Level",-8.0f},{"h2Level",-9.0f},
         {"h1Pan",-0.32f},{"h2Pan",0.32f},{"harmonyMix",0.72f},
         {"harmonyHumanPitch",4.0f},{"harmonyHumanTime",6.0f},
         {"harmonyEnsemble",0.16f},{"harmonyEnsembleSpread",0.62f} });
-    addWorkflow ("Harmony · Wide Choir", PV {
+    addWorkflow (juce::String::fromUTF8 ("Harmony \xc2\xb7 Wide Choir"), PV {
         {"harmonyMode",0},{"h1Enable",1},{"h2Enable",1},{"h3Enable",1},{"h4Enable",1},
         {"h1Role",0},{"h2Role",1},{"h3Role",2},{"h4Role",3},
         {"h1Level",-10.0f},{"h2Level",-10.0f},{"h3Level",-13.0f},{"h4Level",-13.0f},
@@ -1571,7 +1608,7 @@ void SattariAutoPitchAudioProcessorEditor::registerFactoryPresets()
         {"harmonyEnsemble",0.72f},{"harmonyEnsembleDepth",11.0f},
         {"harmonyEnsembleRate",0.28f},{"harmonyEnsembleSpread",1.0f},
         {"harmonyLowCut",120.0f},{"harmonyHighCut",13500.0f} });
-    addWorkflow ("Harmony · MIDI Choir", PV {
+    addWorkflow (juce::String::fromUTF8 ("Harmony \xc2\xb7 MIDI Choir"), PV {
         {"harmonyMode",2},{"h1Enable",1},{"h2Enable",1},{"h3Enable",1},{"h4Enable",1},
         {"h1Level",-9.0f},{"h2Level",-9.0f},{"h3Level",-9.0f},{"h4Level",-9.0f},
         {"harmonyMix",0.76f},{"harmonyHumanPitch",3.0f},{"harmonyHumanTime",5.0f},
@@ -2015,8 +2052,12 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
 
     // Honest Neural Pitch label + state: the toggle silently falls back to YIN when no
     // crepe.onnx model is installed — say so AND disable it, so it never looks functional.
-    const bool neuralOk = audioProcessor.neuralModelPresent();
-    const juce::String wantedNeuralText = neuralOk ? "Neural Pitch" : "Neural Pitch (no model installed)";
+    const bool neuralOk = audioProcessor.neuralPitchCorrectionQualified && audioProcessor.neuralModelPresent();
+    const juce::String wantedNeuralText = ! audioProcessor.neuralPitchCorrectionQualified
+        ? "Neural Pitch (not qualified)" : neuralOk ? "Neural Pitch" : "Neural Pitch (no model installed)";
+    neuralPitch.setTooltip ("This candidate uses YIN correction. Neural Pitch remains unavailable "
+                             "until realtime performance and render consistency are qualified. "
+                             "Saved Neural Pitch settings are retained.");
     if (neuralPitch.getButtonText() != wantedNeuralText)
         neuralPitch.setButtonText (wantedNeuralText);
     setControlActive (neuralPitch, neuralOk);

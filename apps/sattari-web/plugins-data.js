@@ -2,38 +2,72 @@
 // Each entry renders both a card on index.html and a full page on plugin.html?id=<id>.
 window.SATTARI_PLUGINS = [
   {
-    id: "auto-pitch", name: "Sattari Auto Pitch",
-    category: "Vocal tuning", cats: "Vocal Key",
-    formats: ["AU", "VST3", "Standalone"],
-    tagline: "Realtime pitch correction — from transparent control to deliberate hard-tune.",
-    what: "Auto Pitch corrects monophonic vocals in real time, from restrained natural tuning to a deliberately snapped effect. AutoKey, Song Key follow, manual key and a scanned Key Map give the correction engine a clear musical target. Its separate Polyphonic mode is built for sustained tonal instruments and well-separated chords, with High Tracking and Tonal Focus to keep upper harmonics coherent while reducing damage to transients and noise.",
-    how: "The default detector is a realtime YIN pitch follower. When the separately provisioned CREPE model is installed, Neural Pitch can improve tracking on breathy or noisy monophonic sources. Rubber Band provides the higher-fidelity Studio shift; the PSOLA Live and Low Latency paths trade some polish for faster monitoring. A transition model retunes quickly at note changes and relaxes on sustains so some vibrato can remain. Polyphonic mode uses a phase-vocoder path: it can pull clear tonal material toward a scale, but it is not source separation and is not a promise that every dense mix or chord will retune cleanly.",
-    features: [
-      "One tactile key button: Auto-detect (AutoKey), Follow Song Key, or set by hand",
-      "AutoKey now detects both the root AND major/minor (full 24-key)",
-      "Polyphonic mode for sustained tonal instruments and separated chords",
-      "High Tracking + Tonal Focus manage upper harmonics and transients",
-      "Scale Lock: one click snaps a whole instrumental to its detected key",
-      "Neural Pitch when an external CREPE model is installed",
-      "Studio, Live and Low Latency engines (15.9 ms measured Low Latency benchmark)",
-      "Styles: Natural, Classic, Modern Rap, Robot, Big Harmony",
-      "Preserve Vibrato, Flex-Tune, Throat/formant, Edit Notes per pitch class"
+    "id": "auto-pitch",
+    "name": "Sattari Auto Pitch",
+    "category": "Vocal tuning",
+    "cats": "Vocal Key",
+    "formats": [
+      "AU",
+      "VST3",
+      "Standalone"
+    ],
+    "tagline": "Vocal tuning, captured-note editing and harmony in one focused workspace.",
+    "what": "Auto Pitch combines realtime monophonic correction with editable captured notes and four generated harmony voices. Choose a restrained correction or a deliberate hard-tuned sound, set a manual key, use AutoKey, or follow a changing session key. A separate polyphonic tonal path is intended for sustained instruments and well-separated chords.",
+    "how": "YIN tracks the lead; optional Neural Pitch conservatively fuses the embedded CREPE-tiny model in neural builds. Rubber Band R3 handles Studio correction, with internal sample-rate conversion and reported FIFO headroom. Live offers Extreme, Ultra and Extended Range monitoring profiles. Vocal AutoKey uses sung fundamentals; full-mix and sidechain detection use chroma. A rejected key falls back to your explicit manual choice, or Chromatic when untouched, without weakening correction. Captured-note edits, MIDI targets and four harmony voices share the musical context. Polyphonic correction remains an internal sustained-tonal experiment, not source separation or a promise to retune dense mixes cleanly. Current real-vocal listening and DAW qualification are still required.",
+    "features": [
+      "Studio HQ and Extreme, Ultra or Extended Range Live profiles",
+      "Capture and edit note targets in the timeline",
+      "Up to four generated harmony voices with individual controls",
+      "AutoKey, Dynamic Key follow and scanned Key Map",
+      "Manual scales, MIDI targeting and reference tuning",
+      "Embedded CREPE-tiny in neural builds",
+      "Separate polyphonic tonal mode; not stem separation",
+      "No Result uses explicit manual key or Chromatic without weakening correction",
+      "Studio rate, bypass and session regression checks; human listening pending"
     ]
   },
   {
-    id: "song-key", name: "Sattari Key",
-    category: "Key detection", cats: "Key",
-    formats: ["AU", "VST3", "Standalone"],
-    tagline: "Put it on the master. It tells the whole suite what key you're in.",
-    what: "Sattari Key listens to your full mix and continuously works out the song's key. It then broadcasts that key to every other Sattari plugin in the session, so Auto Pitch, Harmony, Maqam, VoxKey and Arp all follow automatically.",
-    how: "An HPCP chromagram runs on a background thread, places each spectral peak at a fractional pitch class, sums harmonics and corrects for the track's tuning. A separately provisioned neural key model can add a log-spectrogram vote across all 12 transpositions. The verdict is written to a project-isolated, file-backed session channel off the audio thread, then delivered to DSP consumers through a lock-free snapshot. Corpus accuracy is treated as release evidence and is refreshed against the exact shipping model before any public metric is claimed.",
-    features: [
-      "Neural key model + HPCP chroma, not a raw-FFT chromagram",
-      "Versioned corpus evaluation required for every shipping neural model",
-      "Scans the full mix (chords + bass), not just a solo line",
-      "Full 24-key detection: root and major/minor",
-      "One authoritative key for the whole session",
-      "Confidence readout; manual override without affecting others"
+    "id": "poly",
+    "name": "POLY",
+    "category": "Polyphonic tuning",
+    "cats": "Vocal Key Instrument",
+    "formats": [
+      "AU",
+      "VST3"
+    ],
+    "tagline": "Key-aware polyphonic correction built from the Sattari Auto Pitch engine.",
+    "what": "POLY is the polyphonic tuning variant in the Sattari Auto Pitch suite. It uses the same production Auto Pitch processor and Auto Key detector under its own AU and VST3 identity, with a focused workflow for sustained instruments and well-separated chords.",
+    "how": "The shared Auto Key path establishes the musical note set, then the production 4096-point spectral engine moves resolvable peaks toward legal notes while preserving stereo behavior and reporting its processing delay to the host. The current validation build is spectral retuning, not source separation: dense or strongly percussive mixes and separated editable note objects remain outside its present claim.",
+    "features": [
+      "Production Sattari Auto Key and Auto Pitch code paths",
+      "AU and VST3 host formats",
+      "Key-aware correction for sustained tonal material",
+      "Shared state, scale and correction controls with Auto Pitch",
+      "Measured host delay compensation across 44.1, 48 and 96 kHz",
+      "Validation-stage spectral retuning; not source separation"
+    ]
+  },
+  {
+    "id": "song-key",
+    "name": "Sattari Key",
+    "category": "Key detection",
+    "cats": "Key",
+    "formats": [
+      "AU",
+      "VST3",
+      "Standalone"
+    ],
+    "tagline": "Find the song’s key. Choose when the session should follow.",
+    "what": "Sattari Key provides full-song, drag-and-drop and live key analysis. Review a fixed key or use confidence-gated Dynamic Follow as the harmony changes. Publish that musical context to compatible Sattari plugins, including Auto Pitch.",
+    "how": "Full-mix key detection combines chroma and harmonic evidence. The Dynamic Engine adds bass, beat-weighted chord evidence and a temporal decoder, requiring stable observations before accepting a change. Ambiguous material holds the accepted key rather than broadcasting each isolated chord. Neural key models remain quarantined; this path is distinct from Auto Pitch's solo-vocal fundamental histogram. Accepted decisions and confidence travel through a project-isolated session channel to realtime-safe consumers. Wider held-out modulation and confidence calibration remain release gates.",
+    "features": [
+      "Full-song, drag-and-drop and live analysis",
+      "Root and major/minor key detection",
+      "Reviewed fixed lock or Dynamic Follow",
+      "Confidence-gated 1–5 second follow windows",
+      "Session context for compatible Sattari plugins",
+      "Deterministic full-mix detection; no shipping neural key model",
+      "Dynamic Engine with bass, chord and temporal stability evidence"
     ]
   },
   {
@@ -52,17 +86,26 @@ window.SATTARI_PLUGINS = [
     ]
   },
   {
-    id: "royal-chain", name: "Sattari Royal Chain",
-    category: "Vocal chain", cats: "Vocal",
-    formats: ["AU", "VST3", "Standalone"],
-    tagline: "A whole vocal channel strip in one plugin — with a living visualizer.",
-    what: "Royal Chain is a complete vocal signal path: clean up, control, tone, air, and space, all staged in the right order so a raw take sounds finished with a couple of macro moves. A Portal-inspired cymatic compass reacts to your audio while you work.",
-    how: "The chain runs gate → EQ → compression → de-ess → saturation → reverb, driven by a few musical macros instead of dozens of knobs. It can pull the current key from the cross-plugin bus for its Tune stage, so it stays in the song's key.",
-    features: [
-      "Full strip: gate, EQ, comp, de-ess, saturation, reverb",
-      "Macro controls — finished vocal in a couple of moves",
-      "Cymatic 'compass' visualizer reacts to the audio",
-      "Key-aware Tune stage via the cross-plugin bus"
+    "id": "royal-chain",
+    "name": "Sattari Royal Chain",
+    "category": "Vocal chain",
+    "cats": "Vocal",
+    "formats": [
+      "AU",
+      "VST3",
+      "Standalone"
+    ],
+    "tagline": "Nine stages. One focused vocal finish. Compare every move.",
+    "what": "Royal Chain brings Clean, Tune, Control, Tone, De-Esser, Color, Width, Space and Finish into a purpose-built vocal chain. Musical macros and the Vocal Crown Compass keep the performance at the center, while individual stage bypasses let you hear what each part contributes.",
+    "how": "The fixed chain combines dedicated vocal processing with key-aware Live tuning. Original audition compares the latency-aligned input, and level matching attenuates louder processed audio to help comparisons. Eighteen factory programs are shared between the host and editor. These development features still require real-vocal listening and DAW acceptance before public release.",
+    "features": [
+      "Nine processing stages with individual bypasses",
+      "18 factory programs shared by host and editor",
+      "Original audition with latency alignment",
+      "RMS-based level matching for comparison",
+      "Key-aware Live Tune stage",
+      "Vocal Crown Compass and musical macro controls",
+      "Preserved parameter identities for older sessions"
     ]
   },
   {
@@ -642,17 +685,27 @@ window.SATTARI_PLUGINS = [
     status: "early"
   },
   {
-    id: "mix", name: "Sattari Mix",
-    category: "Mix rack", cats: "Mixing",
-    formats: ["AU", "VST3", "Standalone"],
-    tagline: "One rack, eight slots — the mixing chain in a single window.",
-    what: "Mix hosts the suite's mixing tools as modules in one rack, so a channel strip is a single plugin instance instead of five. Load what you need into the slots and reorder them.",
-    how: "Each module implements a shared interface and runs inside the rack's chain, so the same DSP powers both the standalone plugin and the hosted module — one implementation, two shells. Latency is reported up to the host correctly as modules change.",
-    features: [
-      "8 module slots in one instance",
-      "Hosts Transient, EQ, Clean, Meter and Peak today",
-      "Same DSP as the standalone plugins",
-      "Correct latency reporting as the chain changes"
+    "id": "mix",
+    "name": "Sattari Mix",
+    "category": "Session mixing",
+    "cats": "Mixing",
+    "formats": [
+      "AU",
+      "VST3",
+      "Standalone"
+    ],
+    "tagline": "A linked-track mixing assistant. Proposals you can edit, compare and undo.",
+    "what": "Mix connects participating source tracks into a group and helps build a session balance. Assign track roles, lock the parts you want to preserve, then analyze a representative passage. Review proposed gain, EQ and dynamics changes before deciding what to keep. The eight-slot, fourteen-module processing rack remains available alongside the assistant.",
+    "how": "Insert Mix on each participating source track, create or join a group, and capture 8, 16 or 30 seconds of audio. A role-based planner creates bounded proposals you can edit and audition against the original. Keep mix retains your choices; Undo mix restores the baseline. Decision history survives session recall. Mix does not control DAW faders or infer routing, and its proposals are a starting point for listening.",
+    "features": [
+      "Linked-track groups with explicit roles and track locks",
+      "8, 16 or 30 second analysis passages",
+      "Editable gain, low EQ, presence EQ and dynamics",
+      "Original / Proposal audition with level matching",
+      "Keep mix and Undo mix",
+      "Persistent decision history with explanations",
+      "Eight-slot rack with fourteen native modules",
+      "Local analysis; no cloud audio upload"
     ]
   },
   {

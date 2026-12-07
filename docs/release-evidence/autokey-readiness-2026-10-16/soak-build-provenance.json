@@ -1,0 +1,13 @@
+{
+  "qualifiedOriginalHarnessSha256": "85301b22d8dc190203bfe6e46876ccf86424eec3a8f9c7520094027ad8d15efc",
+  "diagnosticHarnessSha256": "f57c473b94fc6c6e91489768e2e47e80b1b43d1d0f173832aeebab4308e5fd73",
+  "sharedProductionLibrarySha256": "b7dae422509efdef3c2732da60f7251d0dec9beb8c1b58ce9f62ccc27d4eb37c",
+  "sharedLibraryMtimeNs": 1792135628154265000,
+  "ninjaHistory": [
+    "18829\t20561\t1792134729061009229\tplugins/auto-pitch/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a\t3f51d13b2770240d",
+    "15978\t17438\t1792135626695504710\tplugins/auto-pitch/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a\t3f51d13b2770240d",
+    "23460\t104733\t1792135634176665683\tplugins/auto-pitch/AutoPitchNoHarm\t997a9dd47db1a972",
+    "27143\t163763\t1792137861217370678\tplugins/auto-pitch/AutoPitchNoHarm\t997a9dd47db1a972",
+    "8667\t61014\t1792139432532538532\tplugins/auto-pitch/AutoPitchNoHarm\t997a9dd47db1a972"
+  ]
+}

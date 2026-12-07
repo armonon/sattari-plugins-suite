@@ -1,0 +1,2 @@
+# Historical exports retain original CSV line endings and patch context spaces.
+* -whitespace

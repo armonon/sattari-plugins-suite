@@ -1,0 +1,2 @@
+  renderFileSafety=PASS (replace, frame count, existing directory retained)
+Auto Pitch arrangement reader PASS (trim, key/tempo, timeline offset, invalidation, ownership)

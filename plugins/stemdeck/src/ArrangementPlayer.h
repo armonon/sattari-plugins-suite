@@ -13,10 +13,9 @@
  * master output. Clips are free-positioning: timelineStart is independent of the
  * source region, so the same recording can be cut, moved, and replayed.
  *
- * RT-safety model: the schedule is immutable while playing. setSchedule() is
- * only honoured when stopped, so the audio thread never races a swap and never
- * frees a schedule (the member always holds a reference; the audio thread only
- * copies the shared_ptr into a block-local under a brief, uncontended SpinLock).
+ * RT-safety model: schedules are immutable and published with atomic shared_ptr
+ * load/store. The audio thread takes a block-local reference without blocking
+ * the message thread or freeing a schedule mid-render.
  * Linear-interpolated reads handle any source/engine sample-rate mismatch with
  * no pre-resample allocation.
  */
@@ -50,8 +49,7 @@ public:
             for (const auto& c : *newSchedule)
                 len = juce::jmax (len, c.timelineStartSamples + c.timelineLengthSamples);
 
-        const juce::SpinLock::ScopedLockType l (lock);
-        active = std::move (newSchedule);
+        std::atomic_store_explicit (&active, std::move (newSchedule), std::memory_order_release);
         lengthSamples.store (len, std::memory_order_relaxed);
     }
 
@@ -82,11 +80,7 @@ public:
         if (! playing.load (std::memory_order_relaxed))
             return;
 
-        std::shared_ptr<const Schedule> sched;
-        {
-            const juce::SpinLock::ScopedLockType l (lock);
-            sched = active;   // member keeps a ref alive; this local is never the last owner
-        }
+        auto sched = std::atomic_load_explicit (&active, std::memory_order_acquire);
         const int n = out.getNumSamples();
         const int outCh = out.getNumChannels();
         juce::int64 pos = playhead.load (std::memory_order_relaxed);
@@ -158,7 +152,6 @@ private:
     }
 
     double sr = 44100.0;
-    juce::SpinLock lock;
     std::shared_ptr<const Schedule> active;
     std::atomic<bool>        playing { false };
     std::atomic<juce::int64> playhead { 0 };

@@ -1,0 +1,37 @@
+diff --git a/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm b/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm
+index 2e45c21..c76959d 100644
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm
+@@ -1284,7 +1284,13 @@ explicit ScopedPlayHead (JuceAU& juceAudioUnit)
+ 
+             const auto setTimeInSamples = [&] (auto timeInSamples)
+             {
++               #if defined (SATTARI_AU_SIGNED_PROJECT_TIME) && SATTARI_AU_SIGNED_PROJECT_TIME
++                // Adding 0.5 before truncation advances negative integer clocks
++                // by one sample, creating a false seek when pre-roll crosses zero.
++                info.setTimeInSamples ((int64) std::llround (timeInSamples));
++               #else
+                 info.setTimeInSamples ((int64) (timeInSamples + 0.5));
++               #endif
+                 info.setTimeInSeconds ((double) (*info.getTimeInSamples()) / audioUnit.getSampleRate());
+             };
+ 
+diff --git a/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp b/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
+index c7b02c3..d4bb271 100644
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
+@@ -3120,7 +3120,14 @@ public:
+     Optional<PositionInfo> getPosition() const override
+     {
+         PositionInfo info;
++       #if defined (SATTARI_VST3_SIGNED_PROJECT_TIME) && SATTARI_VST3_SIGNED_PROJECT_TIME
++        // Latency-compensated pre-roll can have a continuous negative clock.
++        // Clamping it to zero makes the tuning scheduler mistake each block
++        // for a seek, discarding audio already fed ahead for compensation.
++        info.setTimeInSamples (processContext.projectTimeSamples);
++       #else
+         info.setTimeInSamples (jmax ((Steinberg::int64) 0, processContext.projectTimeSamples));
++       #endif
+         info.setTimeInSeconds (static_cast<double> (*info.getTimeInSamples()) / processContext.sampleRate);
+         info.setIsRecording ((processContext.state & Vst::ProcessContext::kRecording) != 0);
+         info.setIsPlaying ((processContext.state & Vst::ProcessContext::kPlaying) != 0);

@@ -1,0 +1,332 @@
+{
+  "scope": "synthetic acquisition and CLI only; no held-out accuracy claim",
+  "executableSha256": "d58eb4dee1918b92667a0699841f9ab6ce6633122eb6d88eed11b18465def9e7",
+  "cases": [
+    {
+      "name": "single-0",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-0",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.053333333333333,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025569343939424
+    },
+    {
+      "name": "melody-0",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 0,
+      "finalScale": 0,
+      "finalConfidence": 0.296146541833878
+    },
+    {
+      "name": "single-1",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-1",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.064,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.026911683380604
+    },
+    {
+      "name": "melody-1",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 1,
+      "finalScale": 0,
+      "finalConfidence": 0.29569748044014
+    },
+    {
+      "name": "single-2",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-2",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.064,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.026973776519299
+    },
+    {
+      "name": "melody-2",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 2,
+      "finalScale": 0,
+      "finalConfidence": 0.296073794364929
+    },
+    {
+      "name": "single-3",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-3",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.064,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.027052331715822
+    },
+    {
+      "name": "melody-3",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 3,
+      "finalScale": 0,
+      "finalConfidence": 0.296816915273666
+    },
+    {
+      "name": "single-4",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-4",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.042666666666667,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025185979902744
+    },
+    {
+      "name": "melody-4",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 4,
+      "finalScale": 0,
+      "finalConfidence": 0.29621496796608
+    },
+    {
+      "name": "single-5",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-5",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.042666666666667,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025269774720073
+    },
+    {
+      "name": "melody-5",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 5,
+      "finalScale": 0,
+      "finalConfidence": 0.316542595624924
+    },
+    {
+      "name": "single-6",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-6",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.042666666666667,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025343088433146
+    },
+    {
+      "name": "melody-6",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 6,
+      "finalScale": 0,
+      "finalConfidence": 0.296669065952301
+    },
+    {
+      "name": "single-7",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-7",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.042666666666667,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025381304323673
+    },
+    {
+      "name": "melody-7",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 7,
+      "finalScale": 0,
+      "finalConfidence": 0.296594977378845
+    },
+    {
+      "name": "single-8",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-8",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.042666666666667,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025430561974645
+    },
+    {
+      "name": "melody-8",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 8,
+      "finalScale": 0,
+      "finalConfidence": 0.317018777132034
+    },
+    {
+      "name": "single-9",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-9",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.042666666666667,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025494670495391
+    },
+    {
+      "name": "melody-9",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 9,
+      "finalScale": 0,
+      "finalConfidence": 0.313712358474731
+    },
+    {
+      "name": "single-10",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-10",
+      "passed": false,
+      "acceptedBlocks": 1,
+      "firstAcceptedSeconds": 0.042666666666667,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.025550911203027
+    },
+    {
+      "name": "melody-10",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 10,
+      "finalScale": 0,
+      "finalConfidence": 0.290736109018326
+    },
+    {
+      "name": "single-11",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.021946957334876
+    },
+    {
+      "name": "detuned-11",
+      "passed": true,
+      "acceptedBlocks": 0,
+      "firstAcceptedSeconds": null,
+      "finalRoot": 9,
+      "finalScale": 2,
+      "finalConfidence": 0.023629734292626
+    },
+    {
+      "name": "melody-11",
+      "passed": true,
+      "acceptedBlocks": 509,
+      "firstAcceptedSeconds": 0.576,
+      "finalRoot": 11,
+      "finalScale": 0,
+      "finalConfidence": 0.288941234350204
+    }
+  ],
+  "passed": 25,
+  "total": 36
+}

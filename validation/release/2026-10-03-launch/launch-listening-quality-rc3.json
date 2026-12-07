@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "scored": false,
+  "sets": [
+    {
+      "set": "A",
+      "rmsSpreadDb": 6.294801828040259e-09,
+      "peakDbfs": -1.0000008709134622,
+      "samples": 603501,
+      "sampleRate": 44100
+    },
+    {
+      "set": "B",
+      "rmsSpreadDb": 1.7876741146223862e-09,
+      "peakDbfs": -1.0000008709134622,
+      "samples": 2118433,
+      "sampleRate": 44100
+    },
+    {
+      "set": "C",
+      "rmsSpreadDb": 2.3018920927662067e-09,
+      "peakDbfs": -1.0000008709134622,
+      "samples": 982139,
+      "sampleRate": 48000
+    },
+    {
+      "set": "D",
+      "rmsSpreadDb": 1.4036033132173712e-08,
+      "peakDbfs": -1.0000008709134622,
+      "samples": 1264009,
+      "sampleRate": 44100
+    },
+    {
+      "set": "E",
+      "rmsSpreadDb": 3.5602738619258754e-09,
+      "peakDbfs": -1.0000008709134622,
+      "samples": 1246464,
+      "sampleRate": 48000
+    },
+    {
+      "set": "F",
+      "rmsSpreadDb": 2.2282020451012867e-09,
+      "peakDbfs": -1.0000008709134622,
+      "samples": 3895419,
+      "sampleRate": 48000
+    }
+  ]
+}

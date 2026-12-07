@@ -107,6 +107,9 @@ private:
         params parameters;
         int initial_phase;
         int current_phase;
+        // Fraction of an input frame not representable on the current ratio's
+        // phase grid. Carry it across ratio changes instead of rounding it away.
+        double phase_remainder;
         int current_channel;
         int filter_length;
         std::vector<phase_rec> phase_info;
@@ -115,7 +118,7 @@ private:
         int left;
         int centre;
         int fill;
-        state() : initial_phase(0), current_phase(0), current_channel(0),
+        state() : initial_phase(0), current_phase(0), phase_remainder(0.0), current_channel(0),
                   filter_length(0), left(0), centre(0), fill(0) { }
     };
 
@@ -145,6 +148,9 @@ private:
 
     std::vector<double> make_filter(int filter_length,
                                     double peak_to_zero) const;
+
+    phase_rec phase_for(int phase, int filter_length,
+                        int input_spacing, int output_spacing) const;
     
     void phase_data_for(std::vector<phase_rec> &target_phase_data,
                         floatbuf &target_phase_sorted_filter,
@@ -156,7 +162,7 @@ private:
     
     void state_for_ratio(state &target_state,
                          double ratio,
-                         const state &R__ prev_state) const;
+                         const state &R__ prev_state, bool fresh = false) const;
     
     double reconstruct_one(state *s) const;
 

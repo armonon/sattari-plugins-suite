@@ -1,0 +1,75 @@
+{
+  "productionDspChangedThisRound": false,
+  "autoPitchAcquisition": {
+    "passed": 36,
+    "total": 36,
+    "invalidCliCasesRejected": 15
+  },
+  "auval": {
+    "arm64": [
+      "auto-pitch",
+      "song-key"
+    ],
+    "x86_64_Rosetta": [
+      "auto-pitch",
+      "song-key"
+    ]
+  },
+  "nativeLogic": {
+    "version": "12.0 (6584)",
+    "testSampleRate": 48000,
+    "deviceBuffer": 512,
+    "processBuffer": "Large",
+    "insertLoopBounceRecall": "passed focused smoke",
+    "bounceParity": "failed",
+    "differenceRmsDbfs": -15.193091984687788,
+    "ara": "unbound; installed host arm64-only"
+  },
+  "openIssues": [
+    "Auto Pitch 48 kHz long-session FIFO underrun reproduced twice: 232 missing samples each; diagnostic onset at 4864.394667 audio seconds",
+    "callback-size-dependent output, reproduced with AutoKey off and on",
+    "transpose-to-key delay offset beyond reported latency",
+    "ARA needs qualification in a compatible host",
+    "long elapsed-time DAW soak and full host matrix outstanding"
+  ],
+  "soaks": {
+    "autoPitch48k": {
+      "audioMinutes": 120,
+      "wallSeconds": 1942,
+      "passed": false,
+      "underrunSamples": 232,
+      "latencyChanges": 0,
+      "finite": true,
+      "footprintGrowthMB": 0.1
+    },
+    "autoPitch44k1": {
+      "audioMinutes": 20,
+      "wallSeconds": 304,
+      "passed": true,
+      "underrunSamples": 0,
+      "footprintGrowthMB": 0
+    },
+    "songKey48k": {
+      "audioMinutes": 120,
+      "wallSeconds": 31.1,
+      "passed": true,
+      "transparent": true,
+      "forcedAnalysisTicks": 72000,
+      "footprintGrowthMB": 0.2
+    },
+    "autoPitch48kDiagnostic": {
+      "passed": false,
+      "audioMinutes": 120,
+      "wallSeconds": 1285.3,
+      "underrunSamples": 232,
+      "underrunEvents": 113,
+      "firstUnderrunAudioSeconds": 4864.394667,
+      "failSafePrimes": 0,
+      "finite": true,
+      "latencySamples": 3173,
+      "latencyChanges": 0,
+      "footprintGrowthMB": 0.1,
+      "callbackTimeLastFirstRatio": 0.92
+    }
+  }
+}

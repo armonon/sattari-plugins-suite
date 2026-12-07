@@ -3311,17 +3311,25 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
             pad.trigger.setColour (juce::TextButton::textColourOffId, pc.brighter (0.5f));
         }
         setupButton (pad.load);
+        pad.load.setButtonText ("add");
+        pad.load.setTooltip ("Add an instrument: load a one-shot sample or turn this pad into a synced looper");
+        setupButton (pad.looper);
+        pad.looper.setTooltip ("Beat-synced looper pattern for this pad");
+        pad.looper.setColour (juce::TextButton::buttonOnColourId, juce::Colour (sattari::brand::kAccent).withAlpha (0.65f));
         setupSlider (pad.gain, false, " dB");
         pad.trigger.onClick = [this, i]
         {
             processorRef.triggerPad (i);
             padFlashMs[(size_t) i] = juce::Time::getMillisecondCounterHiRes();
         };
-        pad.load.onClick = [this, i] { openPadChooser (i); };
+        pad.load.onClick = [this, i] { showPadInstrumentMenu (i); };
+        pad.looper.onClick = [this, i] { showPadLooperPatternMenu (i); };
         pad.gainAttachment = std::make_unique<SliderAttachment> (processorRef.parameters(), "pad" + juce::String (i + 1) + "Gain", pad.gain);
         addAndMakeVisible (pad.trigger);
         addAndMakeVisible (pad.load);
+        addAndMakeVisible (pad.looper);
         addAndMakeVisible (pad.gain);
+        refreshPadLooperButton (i);
     }
 
     startTimerHz (30);   // smooth meters, nav-underline slide, and pad flashes
@@ -3677,6 +3685,131 @@ void MainPluginEditor::openPadChooser (int padIndex)
             const auto file = chooser.getResult();
             if (file.existsAsFile())
                 processorRef.loadPadFileAsync (padIndex, file);
+        });
+}
+
+void MainPluginEditor::refreshPadLooperButton (int padIndex)
+{
+    if (! juce::isPositiveAndBelow (padIndex, PadBank::numPads))
+        return;
+
+    auto& button = pads[(size_t) padIndex].looper;
+    const bool enabled = processorRef.isPadLooperEnabled (padIndex);
+    button.setButtonText (enabled ? "LOOP ON" : "LOOP");
+    button.setToggleState (enabled, juce::dontSendNotification);
+    button.setColour (juce::TextButton::buttonColourId,
+                      enabled ? juce::Colour (sattari::brand::kAccent).withAlpha (0.34f)
+                              : juce::Colour (sattari::brand::kPanelRaised));
+}
+
+void MainPluginEditor::showPadInstrumentMenu (int padIndex)
+{
+    if (! juce::isPositiveAndBelow (padIndex, PadBank::numPads))
+        return;
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Add Instrument");
+    menu.addItem (1, "Load one-shot sample...");
+    menu.addItem (2, "Add synced looper", true, processorRef.isPadLooperEnabled (padIndex));
+    menu.addItem (3, "Edit looper pattern...");
+    menu.addSeparator();
+    menu.addItem (4, "Clear looper pattern", true, false);
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pads[(size_t) padIndex].load),
+        [this, padIndex] (int choice)
+        {
+            switch (choice)
+            {
+                case 1:
+                    openPadChooser (padIndex);
+                    break;
+                case 2:
+                {
+                    const bool shouldEnable = ! processorRef.isPadLooperEnabled (padIndex);
+                    if (shouldEnable)
+                    {
+                        bool hasPattern = false;
+                        for (int step = 0; step < 16; ++step)
+                            hasPattern = hasPattern || processorRef.isPadLooperStepEnabled (padIndex, step);
+                        if (! hasPattern)
+                            for (int step : { 0, 4, 8, 12 })
+                                processorRef.setPadLooperStep (padIndex, step, true);
+                    }
+                    processorRef.setPadLooperEnabled (padIndex, shouldEnable);
+                    refreshPadLooperButton (padIndex);
+                    break;
+                }
+                case 3:
+                    showPadLooperPatternMenu (padIndex);
+                    break;
+                case 4:
+                    processorRef.clearPadLooperPattern (padIndex);
+                    processorRef.setPadLooperEnabled (padIndex, false);
+                    refreshPadLooperButton (padIndex);
+                    break;
+                default:
+                    break;
+            }
+        });
+}
+
+void MainPluginEditor::showPadLooperPatternMenu (int padIndex)
+{
+    if (! juce::isPositiveAndBelow (padIndex, PadBank::numPads))
+        return;
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Synced Looper - Pad " + juce::String (padIndex + 1));
+    menu.addItem (1, "Looper enabled", true, processorRef.isPadLooperEnabled (padIndex));
+    menu.addSeparator();
+    menu.addSectionHeader ("16-step pattern");
+
+    for (int step = 0; step < 16; ++step)
+    {
+        const bool downbeat = (step % 4) == 0;
+        const juce::String label = (downbeat ? "| " : "  ")
+            + juce::String (step + 1).paddedLeft ('0', 2)
+            + ((step % 4) == 0 ? "  beat" : "  step");
+        menu.addItem (100 + step, label, true, processorRef.isPadLooperStepEnabled (padIndex, step));
+    }
+
+    menu.addSeparator();
+    menu.addItem (2, "Classic four-on-floor");
+    menu.addItem (3, "Offbeat bounce");
+    menu.addItem (4, "Clear pattern");
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pads[(size_t) padIndex].looper),
+        [this, padIndex] (int choice)
+        {
+            if (choice == 1)
+            {
+                processorRef.setPadLooperEnabled (padIndex, ! processorRef.isPadLooperEnabled (padIndex));
+                refreshPadLooperButton (padIndex);
+                return;
+            }
+
+            if (choice >= 100 && choice < 116)
+            {
+                const int step = choice - 100;
+                processorRef.setPadLooperStep (padIndex, step, ! processorRef.isPadLooperStepEnabled (padIndex, step));
+                processorRef.setPadLooperEnabled (padIndex, true);
+                refreshPadLooperButton (padIndex);
+                return;
+            }
+
+            if (choice == 2 || choice == 3 || choice == 4)
+            {
+                processorRef.clearPadLooperPattern (padIndex);
+                if (choice == 2)
+                    for (int step : { 0, 4, 8, 12 })
+                        processorRef.setPadLooperStep (padIndex, step, true);
+                else if (choice == 3)
+                    for (int step : { 2, 6, 10, 14 })
+                        processorRef.setPadLooperStep (padIndex, step, true);
+
+                processorRef.setPadLooperEnabled (padIndex, choice != 4);
+                refreshPadLooperButton (padIndex);
+            }
         });
 }
 
@@ -5667,7 +5800,10 @@ void MainPluginEditor::resized()
         auto top = cell.removeFromTop (cell.getHeight() * 58 / 100);
         pads[(size_t) i].trigger.setBounds (top.reduced (1, 1));
         cell.removeFromTop (2);
-        pads[(size_t) i].load.setBounds (cell.removeFromLeft (cell.getWidth() * 42 / 100).reduced (1, 0));
+        const int buttonW = juce::jmax (34, cell.getWidth() * 30 / 100);
+        pads[(size_t) i].load.setBounds (cell.removeFromLeft (buttonW).reduced (1, 0));
+        cell.removeFromLeft (3);
+        pads[(size_t) i].looper.setBounds (cell.removeFromLeft (buttonW).reduced (1, 0));
         cell.removeFromLeft (3);
         pads[(size_t) i].gain.setBounds (cell.reduced (1, 0));
     }
@@ -5780,8 +5916,11 @@ void MainPluginEditor::timerCallback()
     {
         const double nowMs = juce::Time::getMillisecondCounterHiRes();
         for (int i = 0; i < PadBank::numPads; ++i)
+        {
             if (padFlashMs[(size_t) i] > 0.0 && nowMs - padFlashMs[(size_t) i] < 360.0)
                 repaint (pads[(size_t) i].trigger.getBounds().expanded (8));
+            refreshPadLooperButton (i);
+        }
     }
 
     // MIDI learn feedback — reflect bindings as they happen.

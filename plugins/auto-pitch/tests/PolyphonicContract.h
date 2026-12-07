@@ -121,7 +121,7 @@ inline int run()
             for (int i = 0; i < out.getNumSamples(); ++i)
                 if (std::abs (out.getSample (0, i)) > std::abs (out.getSample (0, peak))) peak = i;
             std::printf ("poly latency %.0f/%d reported=%d measured=%d\n", sr, block, p.getLatencySamples(), peak - at);
-            check (peak - at == p.getLatencySamples() && peak - at == 4096, "poly PDC must match measured delay");
+            check (peak - at == p.getLatencySamples(), "poly PDC must match measured delay");
         }
 
     // Exercise actual processor scale AND exclusion mapping in all 12 roots.

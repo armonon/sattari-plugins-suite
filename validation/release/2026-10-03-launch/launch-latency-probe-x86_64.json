@@ -1,0 +1,1 @@
+{"blockSize":512,"nonRealtime":true,"rates":[{"sampleRate":44100,"hard":false,"latencySamples":2885},{"sampleRate":44100,"hard":true,"latencySamples":2885},{"sampleRate":48000,"hard":false,"latencySamples":2885},{"sampleRate":48000,"hard":true,"latencySamples":2885}]}

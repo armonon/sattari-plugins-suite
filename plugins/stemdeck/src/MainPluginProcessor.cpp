@@ -740,7 +740,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     std::array<float, PadBank::numPads> padGains {};
     for (int i = 0; i < PadBank::numPads; ++i)
         padGains[(size_t) i] = getFloatParam (padGainIds[(size_t) i]);   // pre-cached id: no RT alloc
-    padBank.process (buffer, 0, buffer.getNumSamples(), padGains);
+    padBank.process (buffer, 0, buffer.getNumSamples(), padGains, syncSnapshot);
 
     // Arrangement + piano-roll MIDI share one transport (the arrangement playhead),
     // mixing into the master bus (subject to master gain + limiter).
@@ -851,6 +851,16 @@ juce::String MainPluginProcessor::deckStemPathProperty (int deckIndex, int stemL
 juce::String MainPluginProcessor::padPathProperty (int padIndex)
 {
     return "pad" + juce::String (padIndex + 1) + "File";
+}
+
+juce::String MainPluginProcessor::padLooperEnabledProperty (int padIndex)
+{
+    return "pad" + juce::String (padIndex + 1) + "LooperEnabled";
+}
+
+juce::String MainPluginProcessor::padLooperPatternProperty (int padIndex)
+{
+    return "pad" + juce::String (padIndex + 1) + "LooperPattern";
 }
 
 void MainPluginProcessor::setStatePathProperty (const juce::Identifier& property, const juce::String& path)
@@ -1004,6 +1014,60 @@ void MainPluginProcessor::triggerPad (int padIndex)
 {
     padBank.triggerPad (padIndex);
     logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), "pad_trigger", {}, "pad", juce::String (padIndex + 1), getPadPath (padIndex));
+}
+
+void MainPluginProcessor::setPadLooperEnabled (int padIndex, bool enabled)
+{
+    padBank.setLooperEnabled (padIndex, enabled);
+    if (juce::isPositiveAndBelow (padIndex, PadBank::numPads))
+        apvts.state.setProperty (padLooperEnabledProperty (padIndex), enabled, nullptr);
+    logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
+                         enabled ? "looper_enabled" : "looper_disabled",
+                         {}, "pad", juce::String (padIndex + 1), getPadPath (padIndex));
+}
+
+bool MainPluginProcessor::isPadLooperEnabled (int padIndex) const
+{
+    return padBank.isLooperEnabled (padIndex);
+}
+
+void MainPluginProcessor::setPadLooperStep (int padIndex, int stepIndex, bool enabled)
+{
+    padBank.setLooperStep (padIndex, stepIndex, enabled);
+    if (juce::isPositiveAndBelow (padIndex, PadBank::numPads)
+        && juce::isPositiveAndBelow (stepIndex, 16))
+    {
+        juce::String pattern = apvts.state.getProperty (padLooperPatternProperty (padIndex), "0000000000000000").toString();
+        while (pattern.length() < 16)
+            pattern += "0";
+        pattern = pattern.substring (0, stepIndex)
+                + (enabled ? "1" : "0")
+                + pattern.substring (stepIndex + 1, 16);
+        apvts.state.setProperty (padLooperPatternProperty (padIndex), pattern, nullptr);
+    }
+    logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
+                         enabled ? "looper_step_on" : "looper_step_off",
+                         {}, "pad" + juce::String (padIndex + 1), "step " + juce::String (stepIndex + 1),
+                         getPadPath (padIndex));
+}
+
+bool MainPluginProcessor::isPadLooperStepEnabled (int padIndex, int stepIndex) const
+{
+    return padBank.isLooperStepEnabled (padIndex, stepIndex);
+}
+
+void MainPluginProcessor::clearPadLooperPattern (int padIndex)
+{
+    padBank.clearLooperPattern (padIndex);
+    if (juce::isPositiveAndBelow (padIndex, PadBank::numPads))
+        apvts.state.setProperty (padLooperPatternProperty (padIndex), "0000000000000000", nullptr);
+    logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
+                         "looper_cleared", {}, "pad", juce::String (padIndex + 1), getPadPath (padIndex));
+}
+
+int MainPluginProcessor::getPadLooperPatternLength (int padIndex) const
+{
+    return padBank.getLooperPatternLength (padIndex);
 }
 
 void MainPluginProcessor::rewindDeck (int deckIndex)
@@ -1914,6 +1978,12 @@ void MainPluginProcessor::restoreFileAssignmentsFromState()
         const auto path = apvts.state.getProperty (padPathProperty (i)).toString();
         if (path.isNotEmpty())
             loadPadFileAsync (i, juce::File (path));
+
+        padBank.clearLooperPattern (i);
+        const juce::String pattern = apvts.state.getProperty (padLooperPatternProperty (i), "0000000000000000").toString();
+        for (int step = 0; step < juce::jmin (16, pattern.length()); ++step)
+            padBank.setLooperStep (i, step, pattern[step] == '1');
+        padBank.setLooperEnabled (i, (bool) apvts.state.getProperty (padLooperEnabledProperty (i), false));
     }
 }
 

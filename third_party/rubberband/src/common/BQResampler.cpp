@@ -51,6 +51,7 @@ BQResampler::BQResampler(Parameters parameters, int channels) :
     m_initial_rate(parameters.referenceSampleRate),
     m_channels(channels),
     m_fade_count(0),
+    m_proto_length(0),
     m_initialised(false)
 {
     if (m_debug_level > 0) {
@@ -71,13 +72,14 @@ BQResampler::BQResampler(Parameters parameters, int channels) :
         m_prototype.push_back(0.0); // interpolate without fear
     }
 
-    int phase_reserve = 2 * int(round(m_initial_rate));
     int buffer_reserve = 1000 * m_channels;
-    m_state_a.phase_info.reserve(phase_reserve);
+    if (m_dynamism == RatioMostlyFixed) {
+        int phase_reserve = 2 * int(round(m_initial_rate));
+        m_state_a.phase_info.reserve(phase_reserve);
+    }
     m_state_a.buffer.reserve(buffer_reserve);
 
     if (m_dynamism == RatioOftenChanging) {
-        m_state_b.phase_info.reserve(phase_reserve);
         m_state_b.buffer.reserve(buffer_reserve);
     }
 
@@ -163,7 +165,18 @@ BQResampler::resampleInterleaved(float *const out,
     }
         
     if (!m_initialised) {
-        state_for_ratio(*m_s, ratio, *m_fade);
+        // A reset must not inherit the previous fade state's samples or phase.
+        // Reuse a matching filter so fixed-rate resets remain allocation-free.
+        if (m_dynamism == RatioMostlyFixed
+            && !m_s->buffer.empty() && m_s->parameters.ratio == ratio) {
+            std::fill(m_s->buffer.begin(), m_s->buffer.end(), 0.f);
+            m_s->fill = m_s->centre;
+            m_s->current_phase = m_s->initial_phase;
+            m_s->phase_remainder = 0.0;
+            m_s->current_channel = 0;
+        } else {
+            state_for_ratio(*m_s, ratio, *m_fade, true);
+        }
         m_initialised = true;
     } else if (ratio != m_s->parameters.ratio) {
         state *tmp = m_fade;
@@ -392,6 +405,24 @@ BQResampler::pick_params(double ratio) const
     return fill_params(ratio, num, denom);
 }
 
+BQResampler::phase_rec
+BQResampler::phase_for(int p, int filter_length,
+                       int input_spacing, int output_spacing) const
+{
+    int next_phase = p - output_spacing;
+    while (next_phase < 0) next_phase += input_spacing;
+    next_phase %= input_spacing;
+    double dspace = double(input_spacing);
+    int zip_length = int(ceil(double(filter_length - p) / dspace));
+    int drop = int(ceil(double(max(0, output_spacing - p)) / dspace));
+    phase_rec phase;
+    phase.next_phase = next_phase;
+    phase.drop = drop;
+    phase.length = zip_length;
+    phase.start_index = 0; // the fixed-ratio table fills this in below
+    return phase;
+}
+
 void
 BQResampler::phase_data_for(vector<BQResampler::phase_rec> &target_phase_data,
                             floatbuf &target_phase_sorted_filter,
@@ -405,18 +436,8 @@ BQResampler::phase_data_for(vector<BQResampler::phase_rec> &target_phase_data,
     target_phase_data.reserve(input_spacing);
         
     for (int p = 0; p < input_spacing; ++p) {
-        int next_phase = p - output_spacing;
-        while (next_phase < 0) next_phase += input_spacing;
-        next_phase %= input_spacing;
-        double dspace = double(input_spacing);
-        int zip_length = int(ceil(double(filter_length - p) / dspace));
-        int drop = int(ceil(double(max(0, output_spacing - p)) / dspace));
-        phase_rec phase;
-        phase.next_phase = next_phase;
-        phase.drop = drop;
-        phase.length = zip_length;
-        phase.start_index = 0; // we fill this in below if needed
-        target_phase_data.push_back(phase);
+        target_phase_data.push_back
+            (phase_for(p, filter_length, input_spacing, output_spacing));
     }
 
     if (m_dynamism == RatioMostlyFixed) {
@@ -477,7 +498,7 @@ BQResampler::make_filter(int filter_length, double peak_to_zero) const
 void
 BQResampler::state_for_ratio(BQResampler::state &target_state,
                              double ratio,
-                             const BQResampler::state &BQ_R__ prev_state) const
+                             const BQResampler::state &BQ_R__ prev_state, bool fresh) const
 {
     params parameters = pick_params(ratio);
     target_state.parameters = parameters;
@@ -495,6 +516,7 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
 
     target_state.initial_phase = initial_phase;
     target_state.current_phase = initial_phase;
+    target_state.phase_remainder = 0.0;
 
     if (m_dynamism == RatioMostlyFixed) {
         
@@ -512,21 +534,16 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
                        target_state.initial_phase,
                        input_spacing,
                        parameters.denominator);
-    } else {
-        phase_data_for(target_state.phase_info,
-                       target_state.phase_sorted_filter,
-                       target_state.filter_length, 0,
-                       target_state.initial_phase,
-                       input_spacing,
-                       parameters.denominator);
     }
 
     int buffer_left = half_length / input_spacing;
     int buffer_right = buffer_left + 1;
 
     int buffer_length = buffer_left + buffer_right;
-    buffer_length = max(buffer_length,
-                        int(prev_state.buffer.size() / m_channels));
+    if (!fresh) {
+        buffer_length = max(buffer_length,
+                            int(prev_state.buffer.size() / m_channels));
+    }
 
     target_state.centre = buffer_length / 2;
     target_state.left = target_state.centre - buffer_left;
@@ -537,7 +554,11 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
     target_state.left *= m_channels;
     target_state.fill *= m_channels;
     
-    int n_phases = int(target_state.phase_info.size());
+    // Often-changing ratios need only the phase actually reconstructed. Their
+    // phase grid still has numerator entries, without rebuilding that table on
+    // each ratio change (which can otherwise contain hundreds of thousands).
+    int n_phases = (m_dynamism == RatioOftenChanging ? parameters.numerator :
+                    int(target_state.phase_info.size()));
 
     if (m_debug_level > 0) {
         cerr << "BQResampler: " << m_channels << " channel(s) interleaved"
@@ -551,7 +572,7 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
              << " of " << n_phases << endl;
     }
 
-    if (prev_state.buffer.size() > 0) {
+    if (!fresh && prev_state.buffer.size() > 0) {
         if (int(prev_state.buffer.size()) == buffer_length) {
             target_state.buffer = prev_state.buffer;
             target_state.fill = prev_state.fill;
@@ -567,22 +588,37 @@ BQResampler::state_for_ratio(BQResampler::state &target_state,
             }
         }
 
-        int phases_then = int(prev_state.phase_info.size());
+        int phases_then = (m_dynamism == RatioOftenChanging ?
+                           prev_state.parameters.numerator :
+                           int(prev_state.phase_info.size()));
         double distance_through =
-            double(prev_state.current_phase) / double(phases_then);
-        target_state.current_phase = int(round(n_phases * distance_through));
-        if (target_state.current_phase >= n_phases) {
-            target_state.current_phase = n_phases - 1;
+            double(prev_state.current_phase) / double(phases_then)
+            + prev_state.phase_remainder;
+        if (m_dynamism == RatioOftenChanging) {
+            target_state.current_phase = std::min(n_phases - 1,
+                int(floor(n_phases * distance_through)));
+            target_state.phase_remainder = distance_through
+                - double(target_state.current_phase) / double(n_phases);
+        } else {
+            // The fixed-ratio path uses precomputed discrete phase filters,
+            // without the fractional prototype interpolation below.
+            target_state.current_phase = std::min(n_phases - 1,
+                int(round(n_phases * distance_through)));
         }
     } else {
-        target_state.buffer = floatbuf(buffer_length, 0.0);
+        target_state.buffer.resize(buffer_length);
+        std::fill(target_state.buffer.begin(), target_state.buffer.end(), 0.f);
+        target_state.current_channel = 0;
     }
 }
 
 double
 BQResampler::reconstruct_one(state *s) const
 {
-    const phase_rec &pr = s->phase_info[s->current_phase];
+    const phase_rec pr = (m_dynamism == RatioOftenChanging ?
+        phase_for(s->current_phase, s->filter_length,
+                  s->parameters.numerator, s->parameters.denominator) :
+        s->phase_info[s->current_phase]);
     int phase_length = pr.length;
     double result = 0.0;
 
@@ -609,9 +645,14 @@ BQResampler::reconstruct_one(state *s) const
         for (int i = 0; i < dot_length; ++i) {
             double sample =
                 s->buffer[s->left + i * m_channels + s->current_channel];
-            int filter_index = i * s->parameters.numerator + s->current_phase;
+            // The ratio grid can change (including to the single phase at
+            // unity). Retain and render the fractional input-frame position
+            // instead of repeatedly quantising the stream's time origin.
+            double filter_index = i * s->parameters.numerator + s->current_phase
+                + s->phase_remainder * s->parameters.numerator;
             double proto_index = m * filter_index;
             int iix = int(floor(proto_index));
+            if (iix >= m_proto_length) continue;
             double remainder = proto_index - iix;
             double filter_value = m_prototype[iix] * (1.0 - remainder);
             filter_value += m_prototype[iix+1] * remainder;

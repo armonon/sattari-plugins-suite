@@ -12,7 +12,7 @@
  * One small polyphonic sine synth per editable lane, so each lane's MIDI can be
  * scaled by its own gain (independent of note velocity) and summed into the
  * output. The editor pushes a flat lane-tagged note list via setNotes(); per-lane
- * gain is a live atomic. RT-safe schedule swap via a brief SpinLock.
+ * gain is a live atomic. RT-safe schedule swap uses atomic shared_ptr publish.
  */
 class MidiClipPlayer
 {
@@ -34,7 +34,7 @@ public:
             }
         }
         for (auto& g : laneGain) g.store (1.0f, std::memory_order_relaxed);
-        scratch.setSize (2, juce::jmax (16, blockSize));
+        scratch.setSize (2, juce::jmax (8192, juce::jmax (16, blockSize)));
     }
 
     void setLaneGain (int lane, float g) noexcept
@@ -42,7 +42,7 @@ public:
         if (juce::isPositiveAndBelow (lane, numLanes)) laneGain[(size_t) lane].store (g, std::memory_order_relaxed);
     }
 
-    // Message thread. Safe any time (brief locked pointer swap per lane).
+    // Message thread. Safe any time (atomic pointer publish per lane).
     void setNotes (const std::vector<SourceNote>& notes, double bpm)
     {
         const double secsPerBeat = 60.0 / (bpm > 0.0 ? bpm : 120.0);
@@ -58,14 +58,18 @@ public:
             e.off      = (juce::int64) std::llround ((n.startBeats + juce::jmax (0.02, n.lengthBeats)) * secsPerBeat * sr);
             built[(size_t) lane]->push_back (e);
         }
-        const juce::SpinLock::ScopedLockType l (lock);
-        for (int i = 0; i < numLanes; ++i) active[(size_t) i] = built[(size_t) i];
+        for (int i = 0; i < numLanes; ++i)
+        {
+            std::shared_ptr<const std::vector<Evt>> published = std::move (built[(size_t) i]);
+            std::atomic_store_explicit (&active[(size_t) i], std::move (published), std::memory_order_release);
+        }
     }
 
     double lengthSeconds() const
     {
         std::array<std::shared_ptr<const std::vector<Evt>>, numLanes> sched;
-        { const juce::SpinLock::ScopedLockType l (lock); for (int i = 0; i < numLanes; ++i) sched[(size_t) i] = active[(size_t) i]; }
+        for (int i = 0; i < numLanes; ++i)
+            sched[(size_t) i] = std::atomic_load_explicit (&active[(size_t) i], std::memory_order_acquire);
         juce::int64 maxOff = 0;
         for (const auto& s : sched)
             if (s != nullptr)
@@ -77,9 +81,12 @@ public:
     void process (juce::AudioBuffer<float>& out, juce::int64 pos, int n)
     {
         std::array<std::shared_ptr<const std::vector<Evt>>, numLanes> sched;
-        { const juce::SpinLock::ScopedLockType l (lock); for (int i = 0; i < numLanes; ++i) sched[(size_t) i] = active[(size_t) i]; }
+        for (int i = 0; i < numLanes; ++i)
+            sched[(size_t) i] = std::atomic_load_explicit (&active[(size_t) i], std::memory_order_acquire);
 
-        if (scratch.getNumSamples() < n) scratch.setSize (2, n, false, false, true);
+        const int scratchCapacity = scratch.getNumSamples();
+        if (scratchCapacity <= 0)
+            return;
         const int outCh = out.getNumChannels();
         const int scrCh = scratch.getNumChannels();
 
@@ -89,22 +96,27 @@ public:
             for (auto& s : synths) s.allNotesOff (1, false);
         expectedPos = pos + n;
 
-        for (int lane = 0; lane < numLanes; ++lane)
+        for (int offset = 0; offset < n; offset += scratchCapacity)
         {
-            laneMidi.clear();   // reuse — MidiBuffer::clear keeps capacity (no RT alloc)
-            if (sched[(size_t) lane] != nullptr)
-                for (const auto& e : *sched[(size_t) lane])
-                {
-                    if (e.on  >= pos && e.on  < pos + n) laneMidi.addEvent (juce::MidiMessage::noteOn  (1, e.pitch, (juce::uint8) e.velocity), (int) (e.on  - pos));
-                    if (e.off >= pos && e.off < pos + n) laneMidi.addEvent (juce::MidiMessage::noteOff (1, e.pitch), (int) (e.off - pos));
-                }
+            const int chunk = juce::jmin (scratchCapacity, n - offset);
+            const juce::int64 chunkPos = pos + offset;
+            for (int lane = 0; lane < numLanes; ++lane)
+            {
+                laneMidi.clear();   // reuse — MidiBuffer::clear keeps capacity (no RT alloc)
+                if (sched[(size_t) lane] != nullptr)
+                    for (const auto& e : *sched[(size_t) lane])
+                    {
+                        if (e.on  >= chunkPos && e.on  < chunkPos + chunk) laneMidi.addEvent (juce::MidiMessage::noteOn  (1, e.pitch, (juce::uint8) e.velocity), (int) (e.on  - chunkPos));
+                        if (e.off >= chunkPos && e.off < chunkPos + chunk) laneMidi.addEvent (juce::MidiMessage::noteOff (1, e.pitch), (int) (e.off - chunkPos));
+                    }
 
-            for (int ch = 0; ch < scrCh; ++ch) scratch.clear (ch, 0, n);
-            synths[(size_t) lane].renderNextBlock (scratch, laneMidi, 0, n);
+                for (int ch = 0; ch < scrCh; ++ch) scratch.clear (ch, 0, chunk);
+                synths[(size_t) lane].renderNextBlock (scratch, laneMidi, 0, chunk);
 
-            const float g = laneGain[(size_t) lane].load (std::memory_order_relaxed);
-            for (int ch = 0; ch < outCh; ++ch)
-                out.addFrom (ch, 0, scratch, juce::jmin (ch, scrCh - 1), 0, n, g);
+                const float g = laneGain[(size_t) lane].load (std::memory_order_relaxed);
+                for (int ch = 0; ch < outCh; ++ch)
+                    out.addFrom (ch, offset, scratch, juce::jmin (ch, scrCh - 1), 0, chunk, g);
+            }
         }
     }
 
@@ -176,5 +188,4 @@ private:
     juce::AudioBuffer<float> scratch;
     juce::MidiBuffer laneMidi;            // reused per lane/block — no RT alloc
     juce::int64 expectedPos = -1;         // detects transport jumps for note-off
-    juce::SpinLock lock;
 };
