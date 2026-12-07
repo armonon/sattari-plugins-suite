@@ -4,6 +4,8 @@
 #include "StateReader.h"
 #include "HostedPlugins.h"
 #include <sattari_audio_core/SattariModule.h>
+#include <sattari_audio_core/rack/SattariSlotRack.h>
+#include <sattari_audio_core/rack/SattariRackMacros.h>
 #include <sattari_audio_core/modules/CleanModule.h>
 #include <sattari_audio_core/modules/EqModule.h>
 #include <sattari_audio_core/modules/CompModule.h>
@@ -180,6 +182,9 @@ public:
             }
         }
     }
+    void prepareUnit (double sampleRate, int block, int channels) { module->prepare (sampleRate, block, channels); }
+    int unitLatency() const { return module->latencySamples(); }
+    bool stepped (int control) const { return metadata[(size_t) control].toggle || ! metadata[(size_t) control].choices.isEmpty(); }
     const juce::String getName() const override { return "Module state"; }
     void prepareToPlay (double, int) override {}
     void releaseResources() override {}
@@ -207,49 +212,23 @@ public:
     bool prepared = false;
 };
 
-struct Delay
-{
-    juce::AudioBuffer<float> ring;
-    int position = 0;
-    void prepare (int channels, int maximum) { ring.setSize (channels, juce::jmax (1, maximum + 1)); reset(); }
-    void reset() { ring.clear(); position = 0; }
-    void process (juce::AudioBuffer<float>& b, int delay)
-    {
-        const int capacity = ring.getNumSamples();
-        delay = juce::jlimit (0, capacity - 1, delay);
-        for (int s = 0; s < b.getNumSamples(); ++s)
-        {
-            const int read = (position + capacity - delay) % capacity;
-            for (int ch = 0; ch < b.getNumChannels(); ++ch)
-            {
-                const float input = b.getSample (ch, s);
-                ring.setSample (ch, position, input);
-                b.setSample (ch, s, ring.getSample (ch, read));
-            }
-            position = (position + 1) % capacity;
-        }
-    }
-};
+using Delay = sattari::rack::LatencyDelay;
 
-float sane (float value, float fallback = 0.0f) { return std::isfinite (value) ? value : fallback; }
+float sane (float value, float fallback = 0.0f) { return sattari::rack::finiteOr (value, fallback); }
 }
 
 struct SattariModularProcessor::Impl
 {
-    struct Node
+    // Rack engine state per slot (smoothing, crossfade, latency alignment) is shared
+    // with Vocal Engine; Modular adds its parameter bindings.
+    struct Node : sattari::rack::SlotState<allControls>
     {
-        std::array<std::unique_ptr<Unit>, typeCount> units;
         std::atomic<float>* type = nullptr;
         std::atomic<float>* extendedType = nullptr;
         std::atomic<float>* bypass = nullptr;
         std::array<std::atomic<float>*, allControls> values {};
-        std::array<std::atomic<float>, allControls> effective {};
-        std::array<juce::SmoothedValue<float>, allControls> smooth;
-        juce::SmoothedValue<float> wet;
-        int lastType = -1;
-        Delay dryDelay, wetDelay;
     };
-    struct Map { std::atomic<float>* target = nullptr; std::atomic<float>* extendedTarget = nullptr; std::atomic<float>* low = nullptr; std::atomic<float>* high = nullptr; };
+    using Map = sattari::rack::MacroMapping;
     struct Frame
     {
         std::array<int, nodes> types {};
@@ -265,8 +244,8 @@ struct SattariModularProcessor::Impl
     std::array<std::array<int, 3>, sourceSlots> previousRoute {};
     std::array<std::array<juce::SmoothedValue<float>, 2>, sourceSlots> layerGains;
     std::array<Node, nodes> slots;
+    sattari::rack::UnitTable<Unit, nodes, typeCount> units;
     sattari::modular::HostedPlugins hosted;
-    std::array<int, nodes> nodeBudgets {};
     int sourceBudget = 0, returnBudget = 0;
     std::array<std::atomic<float>*, macros> macroValues {};
     std::array<std::array<Map, mappings>, macros> maps;
@@ -301,7 +280,7 @@ struct SattariModularProcessor::Impl
             slot.bypass = p.parameters.getRawParameterValue (nodeId (n, "bypass"));
             for (int c = 0; c < allControls; ++c) slot.values[(size_t) c] = p.parameters.getRawParameterValue (controlId (n, c));
             for (int type = 1; type < typeCount; ++type)
-                if (allowedType (n, type) && ! isHosted (type)) slot.units[(size_t) type] = std::make_unique<Unit> (type);
+                if (allowedType (n, type) && ! isHosted (type)) units.units[(size_t) n][(size_t) type] = std::make_unique<Unit> (type);
         }
         for (int m = 0; m < macros; ++m)
         {
@@ -346,7 +325,7 @@ struct SattariModularProcessor::Impl
         for (int l = 0; ! curve && l < sourceSlots; ++l)
             if (l != layer && sources[(size_t) l] == sourceData) curve = onsets[(size_t) l];
         sources[(size_t) layer] = sourceData;
-        auto& unit = slots[(size_t) (effectSlots + layer)].units[granulator];
+        auto& unit = units.units[(size_t) (effectSlots + layer)][granulator];
         static_cast<sattari::dsp::GranulatorModule*> (unit->module.get())->setSource (
             sattari::dsp::GranulatorModule::Layer::A, sourceData);
         if (! curve)
@@ -387,17 +366,16 @@ struct SattariModularProcessor::Impl
         for (const auto& bounds : table.boundaries (chopped->audio.getNumSamples()))
             if (bounds.second > bounds.first && chopped->slices.size() < 92) chopped->slices.push_back (bounds);
         if (chopped->slices.empty()) chopped->slices.push_back ({ 0, chopped->audio.getNumSamples() });
-        static_cast<sattari::dsp::ChopModule*> (slots[(size_t) (effectSlots + layer)].units[chop]->module.get())->setSource (chopped);
+        static_cast<sattari::dsp::ChopModule*> (units.units[(size_t) (effectSlots + layer)][chop]->module.get())->setSource (chopped);
         chopSensitivity[(size_t) layer].store (sensitivity);
     }
 
     void prepareUnit (int node, int type)
     {
-        if (auto* unit = slots[(size_t) node].units[(size_t) type].get(); unit && ! unit->prepared)
-        { unit->module->prepare (sampleRate, capacity, channels); unit->prepared = true; }
+        units.prepare (node, type, sampleRate, capacity, channels);
     }
 
-    Unit& drumUnit (int layer) { return *slots[(size_t) (effectSlots + layer)].units[rhythm]; }
+    Unit& drumUnit (int layer) { return *units.units[(size_t) (effectSlots + layer)][rhythm]; }
     void copySource (int from, int to)
     {
         auto& target = drumUnit (to); target.drums.load (drumUnit (from).drums.save(), static_cast<ModularDrumState::Engine&> (*target.module));
@@ -417,9 +395,9 @@ struct SattariModularProcessor::Impl
 
     bool readFrame (SattariModularProcessor& p)
     {
-        const unsigned revision = p.editRevision.load (std::memory_order_acquire);
-        if ((revision & 1u) != 0) return false;
         Frame next;
+        const bool consistent = p.editRevision.read ([&]
+        {
         for (int n = 0; n < nodes; ++n)
         {
             auto& slot = slots[(size_t) n];
@@ -429,16 +407,7 @@ struct SattariModularProcessor::Impl
             next.bypass[(size_t) n] = slot.bypass->load() >= 0.5f;
             for (int c = 0; c < allControls; ++c) next.values[(size_t) n][(size_t) c] = juce::jlimit (0.0f, 1.0f, sane (slot.values[(size_t) c]->load()));
         }
-        for (int m = 0; m < macros; ++m)
-            for (auto& map : maps[(size_t) m])
-            {
-                const float extended = map.extendedTarget->load();
-                const int target = juce::jlimit (0, nodes * controls, juce::roundToInt (sane (extended > 0 ? extended : map.target->load()))) - 1;
-                if (target < 0) continue;
-                const float low = sane (map.low->load()), high = sane (map.high->load());
-                next.values[(size_t) (target / controls)][(size_t) (target % controls)] = juce::jlimit (0.0f, 1.0f,
-                    low + sane (macroValues[(size_t) m]->load()) * (high - low));
-            }
+        sattari::rack::applyMacros<macros, mappings, nodes, allControls> (next.values, macroValues, maps, controls);
         next.gain = juce::jlimit (-48.0f, 12.0f, sane (gain->load()));
         next.returnLevel = juce::jlimit (0.0f, 1.0f, sane (returnLevel->load()));
         next.wet = bypass->load() >= 0.5f ? 0.0f : 1.0f;
@@ -447,7 +416,8 @@ struct SattariModularProcessor::Impl
         next.play = SATTARI_MODULAR_SYNTH != 0 || workspace->load() >= 1.5f;
         for (int l = 0; l < sourceSlots; ++l) for (int c = 0; c < 6; ++c)
             next.routing[(size_t) l][(size_t) c] = sane (layerControls[(size_t) l][(size_t) c]->load());
-        if (p.editRevision.load (std::memory_order_acquire) != revision) return false;
+        });
+        if (! consistent) return false;
         current = next; return true;
     }
 
@@ -457,19 +427,18 @@ struct SattariModularProcessor::Impl
         const auto latency = [this] (int n)
         {
             const int type = current.types[(size_t) n];
-            auto* unit = slots[(size_t) n].units[(size_t) type].get();
-            return isHosted (type) ? hosted.latency (n) : unit && unit->prepared ? unit->module->latencySamples() : 0;
+            auto* unit = units.get (n, type);
+            return isHosted (type) ? hosted.latency (n) : unit && unit->prepared ? unit->unitLatency() : 0;
         };
         if (current.play) for (int n = effectSlots; n < nodes; ++n) sourceLatency = juce::jmax (sourceLatency, latency (n));
         for (int n = 0; n < nodes; ++n)
         {
             const int latencyBudget = n < effectSlots ? juce::jmax (budget, latency (n)) : sourceLatency;
-            if (latencyBudget != nodeBudgets[(size_t) n]) { slots[(size_t) n].dryDelay.reset(); slots[(size_t) n].wetDelay.reset(); }
-            nodeBudgets[(size_t) n] = latencyBudget;
+            slots[(size_t) n].setBudget (latencyBudget);
             if (n < effectSlots) totalLatency += latencyBudget;
         }
         totalLatency += sourceLatency; sourceBudget = sourceLatency;
-        returnBudget = nodeBudgets[6] + nodeBudgets[7];
+        returnBudget = slots[6].budget + slots[7].budget;
         if (p.getLatencySamples() != totalLatency)
         { branchDry.reset(); bypassDelay.reset(); p.setLatencySamples (totalLatency); }
     }
@@ -479,20 +448,8 @@ struct SattariModularProcessor::Impl
     {
         auto& slot = slots[(size_t) n];
         const int type = current.types[(size_t) n];
-        auto* unit = slot.units[(size_t) type].get();
+        auto* unit = units.get (n, type);
         if (unit && ! unit->prepared) { owner.triggerAsyncUpdate(); unit = nullptr; }
-        if (slot.lastType != type)
-        {
-            if (slot.lastType > 0)
-            {
-                if (auto* previous = slot.units[(size_t) slot.lastType].get()) previous->module->reset();
-                else if (isHosted (slot.lastType)) hosted.reset (n);
-            }
-            if (unit != nullptr) unit->module->reset();
-            else if (isHosted (type)) hosted.reset (n);
-            slot.lastType = type;
-            for (int c = 0; c < allControls; ++c) slot.smooth[(size_t) c].setCurrentAndTargetValue (current.values[(size_t) n][(size_t) c]);
-        }
         if (type == rhythm && unit && unit->drums.learning.load() >= 0)
         {
             const juce::SpinLock::ScopedTryLockType lock (unit->drums.mutex);
@@ -500,40 +457,32 @@ struct SattariModularProcessor::Impl
             if (lock.isLocked() && lane >= 0) for (const auto event : midi) if (event.getMessage().isNoteOn())
             { unit->drums.bind (lane, event.getMessage().getNoteNumber(), false); midi.clear(); break; }
         }
-        Values effective;
-        for (int c = 0; c < allControls; ++c)
-        {
-            auto& smoother = slot.smooth[(size_t) c];
-            const float target = current.values[(size_t) n][(size_t) c];
-            if (unit && (unit->metadata[(size_t) c].toggle || ! unit->metadata[(size_t) c].choices.isEmpty()))
-                smoother.setCurrentAndTargetValue (target);
-            else smoother.setTargetValue (target);
-            effective[(size_t) c] = smoother.skip (buffer.getNumSamples());
-            slot.effective[(size_t) c].store (effective[(size_t) c], std::memory_order_relaxed);
-        }
-        juce::AudioBuffer<float> dryView (dry.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) dryView.copyFrom (ch, 0, buffer, ch, 0, buffer.getNumSamples());
-        if (n >= effectSlots) dryView.clear();
-        const int latencyBudget = nodeBudgets[(size_t) n];
-        slot.dryDelay.process (dryView, latencyBudget);
-        if (unit != nullptr)
-        {
-            unit->apply (effective); unit->module->setTransport (transport); unit->module->setSidechain (nullptr);
-            unit->module->process (buffer, midi);
-            if (type == chop && std::abs (current.values[(size_t) n][0] - chopSensitivity[(size_t) (n - effectSlots)].load()) > .0001f)
-                owner.triggerAsyncUpdate();
-        }
-        else if (isHosted (type)) hosted.process (n, buffer, midi);
-        else if (n >= effectSlots) buffer.clear();
-        const int actualLatency = isHosted (type) ? hosted.latency (n) : unit ? unit->module->latencySamples() : 0;
-        slot.wetDelay.process (buffer, latencyBudget - actualLatency);
-        slot.wet.setTargetValue (type != empty && ! current.bypass[(size_t) n] && (unit != nullptr || (isHosted (type) && hosted.ready (n))) ? 1.0f : 0.0f);
-        for (int s = 0; s < buffer.getNumSamples(); ++s)
-        {
-            const float mix = slot.wet.getNextValue();
-            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-                buffer.setSample (ch, s, dryView.getSample (ch, s) + mix * (buffer.getSample (ch, s) - dryView.getSample (ch, s)));
-        }
+        slot.process (type, current.bypass[(size_t) n], current.values[(size_t) n], buffer, dry, n >= effectSlots,
+            [&] (int previousType, int)
+            {
+                if (previousType > 0)
+                {
+                    if (auto* previous = units.get (n, previousType)) previous->module->reset();
+                    else if (isHosted (previousType)) hosted.reset (n);
+                }
+                if (unit != nullptr) unit->module->reset();
+                else if (isHosted (type)) hosted.reset (n);
+            },
+            [&] (int c) { return unit != nullptr && unit->stepped (c); },
+            [&] (const Values& effective) -> sattari::rack::SlotRun
+            {
+                if (unit != nullptr)
+                {
+                    unit->apply (effective); unit->module->setTransport (transport); unit->module->setSidechain (nullptr);
+                    unit->module->process (buffer, midi);
+                    if (type == chop && std::abs (current.values[(size_t) n][0] - chopSensitivity[(size_t) (n - effectSlots)].load()) > .0001f)
+                        owner.triggerAsyncUpdate();
+                    return { unit->unitLatency(), true };
+                }
+                if (isHosted (type)) { hosted.process (n, buffer, midi); return { hosted.latency (n), hosted.ready (n) }; }
+                if (n >= effectSlots) buffer.clear();
+                return { 0, false };
+            });
     }
 };
 
@@ -646,7 +595,7 @@ SattariModularProcessor::SattariModularProcessor()
     : AudioProcessor (SATTARI_MODULAR_SYNTH ? BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)
         : BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true).withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       parameters (*this, nullptr, "MODULAR_VALUES", layout()), impl (std::make_unique<Impl> (*this))
-{ loadFactory (SATTARI_MODULAR_SYNTH ? 2 : 0); undoStates.clear(); }
+{ loadFactory (SATTARI_MODULAR_SYNTH ? 2 : 0); history.clear(); }
 SattariModularProcessor::~SattariModularProcessor() { cancelPendingUpdate(); }
 bool SattariModularProcessor::isBusesLayoutSupported (const BusesLayout& b) const
 {
@@ -662,29 +611,22 @@ void SattariModularProcessor::prepareToPlay (double sr, int block)
     for (int n = 0; n < nodes; ++n)
         for (int t = 1; t < typeCount; ++t)
         {
-            auto& unit = e.slots[(size_t) n].units[(size_t) t];
+            auto* unit = e.units.get (n, t);
             if (unit)
             {
                 unit->prepared = false;
                 if (t == glassChoir) continue;
-                unit->module->prepare (e.sampleRate, e.capacity, e.channels);
-                unit->prepared = true;
-                if (n < effectSlots && t <= bass808) e.budget = juce::jmax (e.budget, unit->module->latencySamples());
+                e.units.prepare (n, t, e.sampleRate, e.capacity, e.channels);
+                if (n < effectSlots && t <= bass808) e.budget = juce::jmax (e.budget, unit->unitLatency());
             }
         }
     for (int n = 0; n < nodes; ++n) e.prepareUnit (n, nodeType (n));
     for (auto* b : { &e.raw, &e.branch, &e.dry, &e.source }) b->setSize (e.channels, e.capacity);
-    for (auto& slot : e.slots)
-    {
-        slot.dryDelay.prepare (e.channels, juce::jmax (e.budget, sattari::modular::HostedPlugins::maximumLatency));
-        slot.wetDelay.prepare (e.channels, juce::jmax (e.budget, sattari::modular::HostedPlugins::maximumLatency));
-        slot.wet.reset (e.sampleRate, 0.01);
-        for (auto& smooth : slot.smooth) smooth.reset (e.sampleRate, 0.02);
-    }
+    for (auto& slot : e.slots) slot.prepare (e.sampleRate, e.channels, juce::jmax (e.budget, sattari::modular::HostedPlugins::maximumLatency));
     const int maximumNodeLatency = juce::jmax (e.budget, sattari::modular::HostedPlugins::maximumLatency);
     e.branchDry.prepare (e.channels, 2 * maximumNodeLatency); e.bypassDelay.prepare (e.channels, (effectSlots + 1) * maximumNodeLatency);
     e.hosted.prepare (e.sampleRate, e.capacity, e.channels);
-    e.nodeBudgets.fill (e.budget); e.sourceBudget = 0; e.returnBudget = 2 * e.budget;
+    for (auto& slot : e.slots) slot.budget = e.budget; e.sourceBudget = 0; e.returnBudget = 2 * e.budget;
     e.events.ensureSize (131072); e.layerEvents.ensureSize (131072); e.effectEvents.ensureSize (131072);
     e.outputGain.reset (e.sampleRate, 0.02); e.sendGain.reset (e.sampleRate, 0.02); e.masterWet.reset (e.sampleRate, 0.01);
     e.readFrame (*this); e.outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (e.current.gain));
@@ -717,10 +659,10 @@ void SattariModularProcessor::resetEngine()
         auto& slot = e.slots[(size_t) n];
         if (slot.lastType > 0)
         {
-            if (auto* unit = slot.units[(size_t) slot.lastType].get()) unit->module->reset();
+            if (auto* unit = e.units.get (n, slot.lastType)) unit->module->reset();
             else if (isHosted (slot.lastType)) e.hosted.reset (n);
         }
-        slot.lastType = -1; slot.dryDelay.reset(); slot.wetDelay.reset(); slot.wet.setCurrentAndTargetValue (0.0f);
+        slot.reset();
     }
     e.branchDry.reset(); e.bypassDelay.reset(); e.freePpq = 0;
     clipped.store (false); cpu.store (0);
@@ -835,7 +777,7 @@ void SattariModularProcessor::process (juce::AudioBuffer<float>& b, juce::MidiBu
                 auto& slot = e.slots[(size_t) n];
                 if (slot.lastType > 0)
                 {
-                    if (auto* unit = slot.units[(size_t) slot.lastType].get()) unit->module->reset();
+                    if (auto* unit = e.units.get (n, slot.lastType)) unit->module->reset();
                     else if (isHosted (slot.lastType)) e.hosted.reset (n);
                     slot.lastType = -1;
                 }
@@ -885,7 +827,7 @@ int SattariModularProcessor::nodeType (int node) const
 SattariModularProcessor::ControlInfo SattariModularProcessor::info (int type, int control) const
 {
     if (type <= empty || type >= typeCount || control < 0 || control >= allControls) return {};
-    const auto& unit = impl->slots[(size_t) (isInstrument (type) ? effectSlots : 0)].units[(size_t) type];
+    const auto* unit = impl->units.get (isInstrument (type) ? effectSlots : 0, type);
     return unit ? unit->metadata[(size_t) control] : ControlInfo {};
 }
 float SattariModularProcessor::value (const juce::String& id) const
@@ -921,8 +863,8 @@ void SattariModularProcessor::selectModuleInternal (int node, int type)
 void SattariModularProcessor::selectModule (int node, int type)
 {
     if (node < 0 || node >= nodes || type < 0 || type >= typeCount || ! allowedType (node, type)) return;
-    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.fetch_add (1);
-    selectModuleInternal (node, type); editRevision.fetch_add (1); ++uiRevision;
+    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.begin();
+    selectModuleInternal (node, type); editRevision.end(); ++uiRevision;
 }
 bool SattariModularProcessor::duplicateModule (int node)
 {
@@ -933,7 +875,7 @@ bool SattariModularProcessor::duplicateModule (int node)
     for (int dest = first; dest < end; ++dest)
         if (nodeType (dest) == empty)
         {
-            const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.fetch_add (1);
+            const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.begin();
             selectModuleInternal (dest, nodeType (node)); set (nodeId (dest, "bypass"), value (nodeId (node, "bypass")));
             if (isHosted (nodeType (node))) impl->hosted.copy (node, dest);
             for (int c = 0; c < allControls; ++c)
@@ -953,7 +895,7 @@ bool SattariModularProcessor::duplicateModule (int node)
                 impl->copySource (node - effectSlots, dest - effectSlots);
                 for (const auto* key : { "level", "pan", "keyLow", "keyHigh", "transpose", "velocity" }) set (nodeId (dest, key), value (nodeId (node, key)));
             }
-            editRevision.fetch_add (1); ++uiRevision; return true;
+            editRevision.end(); ++uiRevision; return true;
         }
     return false;
 }
@@ -962,7 +904,7 @@ void SattariModularProcessor::moveModule (int node, int direction)
     if (node < 0 || node >= nodes || (direction != -1 && direction != 1)) return;
     const int other = node + direction;
     if (other < 0 || other >= nodes || (value ("serial") < .5f && (node < mainSlots) != (other < mainSlots)) || (node < effectSlots) != (other < effectSlots)) return;
-    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.fetch_add (1);
+    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.begin();
     juce::StringArray moved { "type", "extendedType", "bypass" };
     if (node >= effectSlots) moved.addArray ({ "level", "pan", "keyLow", "keyHigh", "transpose", "velocity" });
     for (int c = 0; c < allControls; ++c) moved.add ("control" + juce::String (c + 1));
@@ -980,15 +922,15 @@ void SattariModularProcessor::moveModule (int node, int direction)
         }
     if (node >= effectSlots) impl->swapSources (node - effectSlots, other - effectSlots);
     impl->hosted.swap (node, other);
-    editRevision.fetch_add (1); ++uiRevision;
+    editRevision.end(); ++uiRevision;
 }
 void SattariModularProcessor::clearRack()
 {
-    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.fetch_add (1);
+    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.begin();
     for (int n = 0; n < nodes; ++n) selectModuleInternal (n, empty);
     resetLayerRouting(); set ("protect", 0); set ("serial", 0);
     set ("return", 0); set ("output", 0); set ("bypass", 0); name = "Empty Rack";
-    editRevision.fetch_add (1); ++uiRevision;
+    editRevision.end(); ++uiRevision;
 }
 void SattariModularProcessor::resetLayerRouting()
 {
@@ -1005,7 +947,7 @@ void SattariModularProcessor::setCurrentProgram (int p) { loadFactory (p); }
 void SattariModularProcessor::loadFactory (int program)
 {
     program = juce::jlimit (0, getNumPrograms() - 1, program);
-    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.fetch_add (1);
+    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.begin();
     for (int n = 0; n < nodes; ++n) selectModuleInternal (n, empty);
     resetLayerRouting(); set ("protect", 0); set ("serial", 0);
     for (int m = 0; m < macros; ++m)
@@ -1075,10 +1017,10 @@ void SattariModularProcessor::loadFactory (int program)
         if (program == 13) chain ({ eq, comp, multiband, peakFx });
         if (program != 11 && program != 12 && SATTARI_MODULAR_SYNTH) selectModuleInternal (effectSlots, granulator);
     }
-    currentProgram.store (program); name = getProgramName (program); sceneIndex = abIndex = 0;
+    currentProgram.store (program); name = getProgramName (program); scenes.index = comparisons.index = 0;
     impl->resetRequested.store (true);
-    editRevision.fetch_add (1);
-    for (auto& scene : scenes) scene = snapshot(); for (auto& comparison : comparisons) comparison = snapshot();
+    editRevision.end();
+    scenes.fill ([this] { return snapshot(); }); comparisons.fill ([this] { return snapshot(); });
     ++uiRevision;
 }
 juce::ValueTree SattariModularProcessor::snapshot()
@@ -1093,46 +1035,46 @@ juce::ValueTree SattariModularProcessor::snapshot()
 void SattariModularProcessor::restore (const juce::ValueTree& tree)
 {
     const auto values = tree.getChildWithName ("MODULAR_VALUES"); if (! values.isValid()) return;
-    editRevision.fetch_add (1); parameters.replaceState (values.createCopy()); name = tree.getProperty ("name", "User Rack").toString();
+    editRevision.begin(); parameters.replaceState (values.createCopy()); name = tree.getProperty ("name", "User Rack").toString();
     impl->hosted.restore (tree.getChildWithName ("HOSTED"));
     for (int l = 0; l < sourceSlots; ++l) { auto& u = impl->drumUnit (l); u.drums.load (tree.getChildWithName ("DRUMS").getChild (l), static_cast<ModularDrumState::Engine&> (*u.module)); }
     triggerAsyncUpdate();
-    impl->resetRequested.store (true); editRevision.fetch_add (1); ++uiRevision;
+    impl->resetRequested.store (true); editRevision.end(); ++uiRevision;
 }
 SattariModularProcessor::History SattariModularProcessor::historySnapshot()
 {
     juce::ValueTree result ("HISTORY"); result.addChild (snapshot(), -1, nullptr);
-    result.setProperty ("scene", sceneIndex, nullptr); result.setProperty ("ab", abIndex, nullptr);
+    result.setProperty ("scene", scenes.index, nullptr); result.setProperty ("ab", comparisons.index, nullptr);
     result.setProperty ("program", currentProgram.load(), nullptr);
     juce::ValueTree sceneStates ("SCENES"), abStates ("COMPARISONS");
-    for (const auto& s : scenes) if (s.isValid()) sceneStates.addChild (s.createCopy(), -1, nullptr);
-    for (const auto& s : comparisons) if (s.isValid()) abStates.addChild (s.createCopy(), -1, nullptr);
+    for (const auto& s : scenes.slots) if (s.isValid()) sceneStates.addChild (s.createCopy(), -1, nullptr);
+    for (const auto& s : comparisons.slots) if (s.isValid()) abStates.addChild (s.createCopy(), -1, nullptr);
     result.addChild (sceneStates, -1, nullptr); result.addChild (abStates, -1, nullptr);
     return { result, impl->sources, impl->sampleStates, impl->sampleNames };
 }
-void SattariModularProcessor::restoreHistory (const History& history)
+void SattariModularProcessor::restoreHistory (const History& entry)
 {
-    const auto& tree = history.rack;
-    for (int layer = 0; layer < sourceSlots; ++layer) impl->publishSource (layer, history.sources[(size_t) layer]);
-    impl->sampleStates = history.sampleStates; impl->sampleNames = history.sampleNames;
-    restore (tree.getChildWithName ("RACK")); sceneIndex = (int) tree["scene"]; abIndex = (int) tree["ab"];
+    const auto& tree = entry.rack;
+    for (int layer = 0; layer < sourceSlots; ++layer) impl->publishSource (layer, entry.sources[(size_t) layer]);
+    impl->sampleStates = entry.sampleStates; impl->sampleNames = entry.sampleNames;
+    restore (tree.getChildWithName ("RACK")); scenes.index = (int) tree["scene"]; comparisons.index = (int) tree["ab"];
     currentProgram.store ((int) tree["program"]);
-    for (int i = 0; i < 3; ++i) { auto s = tree.getChildWithName ("SCENES").getChild (i); scenes[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
-    for (int i = 0; i < 2; ++i) { auto s = tree.getChildWithName ("COMPARISONS").getChild (i); comparisons[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
+    for (int i = 0; i < 3; ++i) { auto s = tree.getChildWithName ("SCENES").getChild (i); scenes.slots[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
+    for (int i = 0; i < 2; ++i) { auto s = tree.getChildWithName ("COMPARISONS").getChild (i); comparisons.slots[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
 }
 void SattariModularProcessor::captureUndo()
-{ const juce::ScopedLock lock (storageLock); undoStates.push_back (historySnapshot()); if (undoStates.size() > 40) undoStates.erase (undoStates.begin()); redoStates.clear(); }
-bool SattariModularProcessor::canUndo() const { const juce::ScopedLock lock (storageLock); return ! undoStates.empty(); }
-bool SattariModularProcessor::canRedo() const { const juce::ScopedLock lock (storageLock); return ! redoStates.empty(); }
+{ const juce::ScopedLock lock (storageLock); history.capture (historySnapshot()); }
+bool SattariModularProcessor::canUndo() const { const juce::ScopedLock lock (storageLock); return history.canUndo(); }
+bool SattariModularProcessor::canRedo() const { const juce::ScopedLock lock (storageLock); return history.canRedo(); }
 void SattariModularProcessor::undo()
-{ const juce::ScopedLock lock (storageLock); if (undoStates.empty()) return; redoStates.push_back (historySnapshot()); const auto s = undoStates.back(); undoStates.pop_back(); restoreHistory (s); }
+{ const juce::ScopedLock lock (storageLock); history.undo ([this] { return historySnapshot(); }, [this] (const History& s) { restoreHistory (s); }); }
 void SattariModularProcessor::redo()
-{ const juce::ScopedLock lock (storageLock); if (redoStates.empty()) return; undoStates.push_back (historySnapshot()); const auto s = redoStates.back(); redoStates.pop_back(); restoreHistory (s); }
+{ const juce::ScopedLock lock (storageLock); history.redo ([this] { return historySnapshot(); }, [this] (const History& s) { restoreHistory (s); }); }
 void SattariModularProcessor::selectScene (int index)
-{ const juce::ScopedLock lock (storageLock); if (index < 0 || index > 2 || index == sceneIndex) return; captureUndo(); scenes[(size_t) sceneIndex] = snapshot(); sceneIndex = index; restore (scenes[(size_t) index]); }
+{ const juce::ScopedLock lock (storageLock); scenes.select (index, [this] { captureUndo(); }, [this] { return snapshot(); }, [this] (const juce::ValueTree& s) { restore (s); }); }
 void SattariModularProcessor::selectAB (int index)
-{ const juce::ScopedLock lock (storageLock); if (index < 0 || index > 1 || index == abIndex) return; captureUndo(); comparisons[(size_t) abIndex] = snapshot(); abIndex = index; restore (comparisons[(size_t) index]); }
-void SattariModularProcessor::copyAB() { const juce::ScopedLock lock (storageLock); captureUndo(); comparisons[(size_t) (1 - abIndex)] = snapshot(); }
+{ const juce::ScopedLock lock (storageLock); comparisons.select (index, [this] { captureUndo(); }, [this] { return snapshot(); }, [this] (const juce::ValueTree& s) { restore (s); }); }
+void SattariModularProcessor::copyAB() { const juce::ScopedLock lock (storageLock); captureUndo(); comparisons.slots[(size_t) (1 - comparisons.index)] = snapshot(); }
 bool SattariModularProcessor::isMapped (int n, int c) const
 {
     if (c < 0 || c >= controls) return false;
@@ -1181,19 +1123,19 @@ juce::Result SattariModularProcessor::loadSample (int layer, const juce::File& f
     sampleState.setProperty ("length", length, nullptr); sampleState.setProperty ("pcm", juce::var (pcm.getMemoryBlock()), nullptr);
     const juce::ScopedLock lock (storageLock); impl->publishSource (layer, source);
     impl->sampleStates[(size_t) layer] = sampleState; impl->sampleNames[(size_t) layer] = file.getFileName(); ++uiRevision;
-    undoStates.clear(); redoStates.clear();
+    history.clear();
     return juce::Result::ok();
 }
 void SattariModularProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const juce::ScopedLock lock (storageLock);
     juce::ValueTree state ("SATTARI_MODULAR"); state.setProperty ("version", 5, nullptr);
-    state.setProperty ("scene", sceneIndex, nullptr); state.setProperty ("ab", abIndex, nullptr);
+    state.setProperty ("scene", scenes.index, nullptr); state.setProperty ("ab", comparisons.index, nullptr);
     state.setProperty ("program", currentProgram.load(), nullptr);
     state.addChild (snapshot(), -1, nullptr);
     juce::ValueTree sceneStates ("SCENES"), abStates ("COMPARISONS");
-    for (int i = 0; i < 3; ++i) sceneStates.addChild ((i == sceneIndex ? snapshot() : scenes[(size_t) i].createCopy()), -1, nullptr);
-    for (int i = 0; i < 2; ++i) abStates.addChild ((i == abIndex ? snapshot() : comparisons[(size_t) i].createCopy()), -1, nullptr);
+    for (int i = 0; i < 3; ++i) sceneStates.addChild ((i == scenes.index ? snapshot() : scenes.slots[(size_t) i].createCopy()), -1, nullptr);
+    for (int i = 0; i < 2; ++i) abStates.addChild ((i == comparisons.index ? snapshot() : comparisons.slots[(size_t) i].createCopy()), -1, nullptr);
     state.addChild (sceneStates, -1, nullptr); state.addChild (abStates, -1, nullptr);
     for (int layer = 0; layer < sourceSlots; ++layer)
         if (const auto& sample = impl->sampleStates[(size_t) layer]; sample.isValid())
@@ -1309,11 +1251,11 @@ juce::Result SattariModularProcessor::restoreState (const void* data, int size)
         impl->publishSource (l, sources[(size_t) l]); impl->sampleStates[(size_t) l] = sampleStates[(size_t) l];
         impl->sampleNames[(size_t) l] = sampleStates[(size_t) l].isValid() ? sampleStates[(size_t) l]["name"].toString() : "Factory harmonic source";
     }
-    restore (state.getChildWithName ("RACK")); sceneIndex = juce::jlimit (0, 2, (int) state["scene"]); abIndex = juce::jlimit (0, 1, (int) state["ab"]);
+    restore (state.getChildWithName ("RACK")); scenes.index = juce::jlimit (0, 2, (int) state["scene"]); comparisons.index = juce::jlimit (0, 1, (int) state["ab"]);
     currentProgram.store (juce::jlimit (0, getNumPrograms() - 1, (int) state["program"]));
-    undoStates.clear(); redoStates.clear();
-    for (int i = 0; i < 3; ++i) { const auto s = state.getChildWithName ("SCENES").getChild (i); scenes[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
-    for (int i = 0; i < 2; ++i) { const auto s = state.getChildWithName ("COMPARISONS").getChild (i); comparisons[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
+    history.clear();
+    for (int i = 0; i < 3; ++i) { const auto s = state.getChildWithName ("SCENES").getChild (i); scenes.slots[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
+    for (int i = 0; i < 2; ++i) { const auto s = state.getChildWithName ("COMPARISONS").getChild (i); comparisons.slots[(size_t) i] = s.isValid() ? s.createCopy() : snapshot(); }
     ++uiRevision; return juce::Result::ok();
 }
 juce::Result SattariModularProcessor::savePreset (const juce::File& file)
@@ -1414,14 +1356,14 @@ juce::Result SattariModularProcessor::importLegacyPreset (const juce::File& file
             writes.emplace_back (controlId (n, c), meta.range.convertTo0to1 (actual));
         }
     }
-    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.fetch_add (1);
+    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.begin();
     for (int n = 0; n < nodes; ++n) selectModuleInternal (n, n < effectSlots ? types[(size_t) n] : empty);
     resetLayerRouting(); set ("workspace", 0); set ("output", 0); set ("return", 0); set ("protect", 0); set ("bypass", 0); set ("serial", 1);
     for (int n = 0; n < effectSlots; ++n) set (nodeId (n, "bypass"), bypasses[(size_t) n] ? 1.0f : 0.0f);
     for (const auto& write : writes) set (write.first, write.second);
-    name = product + " / " + file.getFileNameWithoutExtension(); sceneIndex = abIndex = 0; currentProgram.store (3);
-    impl->resetRequested.store (true); editRevision.fetch_add (1);
-    for (auto& scene : scenes) scene = snapshot(); for (auto& comparison : comparisons) comparison = snapshot();
+    name = product + " / " + file.getFileNameWithoutExtension(); scenes.index = comparisons.index = 0; currentProgram.store (3);
+    impl->resetRequested.store (true); editRevision.end();
+    scenes.fill ([this] { return snapshot(); }); comparisons.fill ([this] { return snapshot(); });
     ++uiRevision; return juce::Result::ok();
 }
 void SattariModularProcessor::allNotesOff() { impl->panic.store (true); }
@@ -1440,7 +1382,7 @@ juce::Result SattariModularProcessor::loadHostedPlugin (int node, const juce::Pl
     if (node < 0 || node >= nodes) return juce::Result::fail ("Invalid plugin slot.");
     const juce::ScopedLock lock (storageLock); captureUndo();
     auto result = impl->hosted.load (node, description);
-    if (result.wasOk()) { editRevision.fetch_add (1); selectModuleInternal (node, node < effectSlots ? externalEffect : externalInstrument); editRevision.fetch_add (1); ++uiRevision; }
+    if (result.wasOk()) { editRevision.begin(); selectModuleInternal (node, node < effectSlots ? externalEffect : externalInstrument); editRevision.end(); ++uiRevision; }
     return result;
 }
 juce::String SattariModularProcessor::hostedStatus (int node) const { return impl->hosted.status (node); }
@@ -1532,7 +1474,7 @@ void SattariModularProcessor::clearDrumSample (int layer, int lane)
 }
 void SattariModularProcessor::startDrumWorkspace()
 {
-    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.fetch_add (1);
+    const juce::ScopedLock lock (storageLock); captureUndo(); editRevision.begin();
     for (int n = 0; n < nodes; ++n) selectModuleInternal (n, empty);
     resetLayerRouting();
     for (int m = 0; m < macros; ++m) { set (macroId (m), 0); for (int i = 0; i < mappings; ++i) setMappingTarget (m, i, 0); }
@@ -1545,7 +1487,7 @@ void SattariModularProcessor::startDrumWorkspace()
     set ("workspace", 2); set ("serial", 0); set ("bypass", 0); set ("output", -6); set ("return", .08f);
     name = "Drum Workspace";
     auto& u = impl->drumUnit (0); u.drums.load ({}, static_cast<ModularDrumState::Engine&> (*u.module));
-    impl->resetRequested.store (true); editRevision.fetch_add (1); ++uiRevision;
+    impl->resetRequested.store (true); editRevision.end(); ++uiRevision;
 }
 
 void SattariModularProcessor::learnDrum (int layer, int lane)

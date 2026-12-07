@@ -3,6 +3,8 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <sattari_audio_core/rack/SattariSlotRack.h>
+#include <sattari_audio_core/rack/SattariRackHistory.h>
 
 class SattariModularProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
@@ -78,9 +80,9 @@ public:
     void undo();
     void redo();
     void selectScene (int);
-    int selectedScene() const { const juce::ScopedLock lock (storageLock); return sceneIndex; }
+    int selectedScene() const { const juce::ScopedLock lock (storageLock); return scenes.index; }
     void selectAB (int);
-    int selectedAB() const { const juce::ScopedLock lock (storageLock); return abIndex; }
+    int selectedAB() const { const juce::ScopedLock lock (storageLock); return comparisons.index; }
     void copyAB();
     bool isMapped (int node, int control) const;
     int mappingTarget (int macro, int mapping) const;
@@ -126,13 +128,12 @@ private:
     struct History;
     std::unique_ptr<Impl> impl;
     mutable juce::CriticalSection storageLock;
-    std::vector<History> undoStates, redoStates;
-    std::array<juce::ValueTree, 3> scenes;
-    std::array<juce::ValueTree, 2> comparisons;
+    sattari::rack::UndoStack<History> history;
+    sattari::rack::SnapshotBank<juce::ValueTree, 3> scenes;
+    sattari::rack::SnapshotBank<juce::ValueTree, 2> comparisons;
     juce::String name { "Studio Vocal" }, error;
-    int sceneIndex = 0, abIndex = 0;
     std::atomic<int> currentProgram { 0 };
-    std::atomic<unsigned> editRevision { 0 };
+    sattari::rack::EditRevision editRevision;
     juce::ValueTree snapshot();
     History historySnapshot();
     void restoreHistory (const History&);

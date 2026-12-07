@@ -45,6 +45,14 @@ foreach(kind IN ITEMS FX Instrument)
     target_compile_definitions(SattariModular${kind}Contract PRIVATE
         $<TARGET_PROPERTY:SattariModular${kind},COMPILE_DEFINITIONS>)
     target_link_libraries(SattariModular${kind}Contract PRIVATE SattariModular${kind})
+    # Bit-exact render hashes, used to prove the shared rack engine changes no audio.
+    add_executable(SattariModular${kind}RackParity EXCLUDE_FROM_ALL tests/rack_parity_render.cpp)
+    target_include_directories(SattariModular${kind}RackParity PRIVATE src
+        ${CMAKE_CURRENT_BINARY_DIR}/SattariModular${kind}_artefacts/JuceLibraryCode
+        $<TARGET_PROPERTY:SattariModular${kind},INCLUDE_DIRECTORIES>)
+    target_compile_definitions(SattariModular${kind}RackParity PRIVATE
+        $<TARGET_PROPERTY:SattariModular${kind},COMPILE_DEFINITIONS>)
+    target_link_libraries(SattariModular${kind}RackParity PRIVATE SattariModular${kind})
 endforeach()
 include(CTest)
 if(BUILD_TESTING)
