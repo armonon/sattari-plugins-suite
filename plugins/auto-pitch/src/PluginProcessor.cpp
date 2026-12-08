@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include "PolyYinDifference.h"
 #include "MonoYinDifference.h"
+#include "ImagePrefault.h"
 #include <SattariAutoPitchModelData.h>
 
 #include <sattari_audio_core/SattariCrossPluginBus.h>
@@ -673,6 +674,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SattariAutoPitchAudioProcess
     return { params.begin(), params.end() };
 }
 
+// Internal-linkage object that lives inside this plugin image; dladdr() on its
+// address finds this image's Mach-O header (not the host's or another plugin's).
+static const volatile int kImagePrefaultAnchor = 0;
+
 void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     pristinePreparedState.store (false, std::memory_order_relaxed);
@@ -1221,6 +1226,16 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
     // in preparation rather than in a 64-sample audio deadline.
     if (canUsePreparedResetState())
         reset();
+
+    // Make this image's code and read-only constants resident before the first
+    // callback. Final10's only deadline misses were single startup callbacks
+    // whose wall time far exceeded their CPU time under heavy swap: page-ins of
+    // code first reached a few dozen callbacks into playback. This changes no
+    // DSP state. SATTARI_AUTOPITCH_IMAGE_PREFAULT=0 disables it for A/B diagnostics.
+    lastImagePrefault = {};
+    if (juce::SystemStats::getEnvironmentVariable ("SATTARI_AUTOPITCH_IMAGE_PREFAULT", "1").trim() != "0")
+        lastImagePrefault = sattari::autopitch::prefaultOwnImage (
+            const_cast<const int*> (&kImagePrefaultAnchor));
 }
 
 bool SattariAutoPitchAudioProcessor::purePolyActive() const noexcept

@@ -203,6 +203,44 @@ retained with its source identity; a subsequent shared-source change requires
 qualification of the final staged bytes. Vocal Style and the separate
 `classicMode` control must be named independently in coverage reports.
 
+### Final10 result and startup page residency (2026-12-07)
+
+The ad-hoc signed final10 stage passed all 30 build, wrapper-MIDI, pluginval
+and native checks, plus the AU/VST3 negative-timeline wrapper checks on arm64
+and x86_64 and whole-AU parity. Its timing run with measurement-host
+revision 2 completed 14 of the planned 120-second rows. POLY 48 kHz/128 was
+not reached. All 14 rows had exact audio. **11 passed and 3 failed** on a
+single whole-worker completion miss each:
+
+| Row | Callback | Wall | CPU | Period |
+|---|---|---|---|---|
+| Studio 96 kHz/64 Natural, AutoKey on | 79 | 891 us | 561 us | 667 us |
+| Studio 96 kHz/128 Classic, AutoKey off | 64 | 2,206 us | 257 us | 1,333 us |
+| Studio 48 kHz/128 Natural, AutoKey off | 19 | 2,761 us | 853 us | 2,667 us |
+
+All three misses fall in the 1-second startup window. Wall time far exceeds
+thread CPU time, so the worker was off-CPU, not computing. Startup CPU maximums
+stayed under budget. Outside startup, the highest wall fraction across all
+rows was 0.80 (POLY: 0.60). The host had about 10.9 GB of its 12 GB swap in
+use and about 66 MB free. The ordinary producer thread stalled for up to
+14.5 ms in the same runs, and other sessions were building concurrently. The
+working hypothesis is page-ins of plugin code first executed a few dozen
+callbacks into playback. These are failures. They stay recorded as final10
+evidence and are not re-labelled as host noise.
+
+The next iteration adds `plugins/auto-pitch/src/ImagePrefault.h`. At the end
+of `prepareToPlay` it applies `MADV_WILLNEED` to the plugin image's
+file-backed `__TEXT` and `__DATA_CONST` segments, then reads one byte per
+page. On the native arm64 build that is 2 segments, 435 pages, 7.1 MB. It
+changes no DSP state, allocates nothing and never runs on the audio thread.
+`SATTARI_AUTOPITCH_IMAGE_PREFAULT=0` disables it so the same bytes can be
+compared with and without it. The prepared-start contract now requires exact
+PCM and tracker output, unchanged latency and pristine-reset reuse with the
+residency pass on and off (48/96 kHz; 64, 128 and irregular buffers). The OS
+can still evict pages under later memory pressure. Deadline benefit is **not
+established** until the full timing matrix passes once on a freshly staged,
+signed candidate on an idle host without swap pressure.
+
 ## Build and exact-artifact sequence
 
 Use `/tmp/sattari-tuning-20261204/build-native` for native correctness and a

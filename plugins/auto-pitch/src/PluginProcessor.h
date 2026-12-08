@@ -6,6 +6,7 @@
 
 #include <JuceHeader.h>
 #include <juce_dsp/juce_dsp.h>
+#include "ImagePrefault.h"
 #include <sattari_audio_core/SattariAudioCore.h>
 #include <sattari_audio_core/SattariKeyDetector.h>
 #include <sattari_audio_core/SattariKeyAnalysis.h>
@@ -263,6 +264,8 @@ public:
     void reset() override;
     // Contract diagnostics; read only while audio/control processing is stopped.
     uint64_t getResetCountForTesting() const noexcept { return resetCount; }
+    // Result of the last prepare-time image residency pass (see ImagePrefault.h).
+    sattari::autopitch::ImagePrefaultResult getImagePrefaultForTesting() const noexcept { return lastImagePrefault; }
     // Set only before prepare, with processing stopped. The reference retains
     // the previous mono first-transport reset; this is not a product parameter.
     void setPreparedStartOptimizationEnabledForTesting (bool enabled) noexcept
@@ -929,6 +932,7 @@ private:
     unsigned pristineResetModeSignature = 0;
     int pristineTransposeSemitones = 0;
     uint64_t resetCount = 0;
+    sattari::autopitch::ImagePrefaultResult lastImagePrefault;
     void fadeHostBypass (juce::AudioBuffer<float>& out, const juce::AudioBuffer<float>& processed,
                          float target, int numSamples);
     static constexpr double kHostBypassFadeSeconds = 0.010;

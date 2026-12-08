@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <vector>
 
 namespace prepared_start_contract
@@ -329,11 +330,65 @@ inline bool lifecycle()
     lateState.setPlayHead (nullptr); fromState.setPlayHead (nullptr);
     return pass;
 }
+
+// Prepare-time image residency must be observable and audio-neutral. It may not
+// change PCM, tracker state, reported latency or the pristine first-start reuse.
+inline bool imagePrefault()
+{
+    bool pass = true;
+    int rows = 0;
+    for (double rate : { 48000.0, 96000.0 })
+    for (const auto sizes : { std::vector<int> {64}, {128}, {7, 257, 31, 1024} })
+    {
+        Processor withPrefault, withoutPrefault;
+        bool ok = configure (withPrefault);
+        juce::MemoryBlock saved;
+        withPrefault.getStateInformation (saved);
+        saved = withSeed (saved, 0x1234567);
+        ok &= saved.getSize() > 0;
+        PlayHead head; head.rate = rate; head.playing = true;
+        for (auto* p : { &withPrefault, &withoutPrefault })
+        {
+            p->setStateInformation (saved.getData(), int (saved.getSize()));
+            p->setMonoYinBatchedEnabledForTesting (true);
+            p->setMonoYinPrefixEnabledForTesting (true);
+            p->setPreparedStartOptimizationEnabledForTesting (true);
+            p->setPlayHead (&head);
+            p->setNonRealtime (false);
+            if (p == &withoutPrefault) setenv ("SATTARI_AUTOPITCH_IMAGE_PREFAULT", "0", 1);
+            p->prepareToPlay (rate, 1024);
+            unsetenv ("SATTARI_AUTOPITCH_IMAGE_PREFAULT");
+        }
+        const auto on = withPrefault.getImagePrefaultForTesting();
+        const auto off = withoutPrefault.getImagePrefaultForTesting();
+       #if defined(__APPLE__) && defined(__LP64__)
+        const bool observed = on.imageFound && on.segments >= 1 && on.pages > 0 && on.bytes > 0;
+       #else
+        const bool observed = true;
+       #endif
+        const bool disabled = ! off.imageFound && off.pages == 0 && off.segments == 0;
+        const auto resetsOn = withPrefault.getResetCountForTesting();
+        const auto resetsOff = withoutPrefault.getResetCountForTesting();
+        const bool exact = renderAndCompare ({ &withPrefault, &withoutPrefault }, head, sizes,
+                                             "image prefault on/off", false);
+        // The pristine prepared reset is reused by both: no reset during playback.
+        const bool reuse = withPrefault.getResetCountForTesting() == resetsOn
+                        && withoutPrefault.getResetCountForTesting() == resetsOff;
+        ok &= observed && disabled && exact && reuse;
+        std::printf ("%s Image prefault rate=%.0f firstBlock=%d observed=%d disabled=%d exact=%d reuse=%d segments=%d pages=%zu bytes=%zu\n",
+                     ok ? "PASS" : "FAIL", rate, sizes.front(), observed, disabled, exact, reuse,
+                     on.segments, on.pages, on.bytes);
+        for (auto* p : { &withPrefault, &withoutPrefault }) p->setPlayHead (nullptr);
+        pass &= ok; ++rows;
+    }
+    return pass && rows == 6;
+}
 } // namespace prepared_start_contract
 
 inline bool runPreparedStartContract()
 {
     const bool lifecycle = prepared_start_contract::lifecycle();
     const bool pcm = prepared_start_contract::pcmMatrix();
-    return lifecycle && pcm;
+    const bool prefault = prepared_start_contract::imagePrefault();
+    return lifecycle && pcm && prefault;
 }
