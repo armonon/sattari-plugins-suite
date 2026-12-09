@@ -3,277 +3,103 @@
 
 namespace
 {
-const juce::StringArray noteNames { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-const juce::StringArray scaleNames {
-    "Major", "Minor", "Chromatic", "Dorian", "Phrygian", "Lydian",
-    "Mixolydian", "Locrian", "Harmonic Minor", "Melodic Minor",
-    "Major Pentatonic", "Minor Pentatonic", "Blues"
-};
-constexpr std::array<unsigned short, 13> uiScaleMasks {
-    (1u<<0)|(1u<<2)|(1u<<4)|(1u<<5)|(1u<<7)|(1u<<9)|(1u<<11),
-    (1u<<0)|(1u<<2)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<8)|(1u<<10),
-    0x0fffu,
-    (1u<<0)|(1u<<2)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<9)|(1u<<10),
-    (1u<<0)|(1u<<1)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<8)|(1u<<10),
-    (1u<<0)|(1u<<2)|(1u<<4)|(1u<<6)|(1u<<7)|(1u<<9)|(1u<<11),
-    (1u<<0)|(1u<<2)|(1u<<4)|(1u<<5)|(1u<<7)|(1u<<9)|(1u<<10),
-    (1u<<0)|(1u<<1)|(1u<<3)|(1u<<5)|(1u<<6)|(1u<<8)|(1u<<10),
-    (1u<<0)|(1u<<2)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<8)|(1u<<11),
-    (1u<<0)|(1u<<2)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<9)|(1u<<11),
-    (1u<<0)|(1u<<2)|(1u<<4)|(1u<<7)|(1u<<9),
-    (1u<<0)|(1u<<3)|(1u<<5)|(1u<<7)|(1u<<10),
-    (1u<<0)|(1u<<3)|(1u<<5)|(1u<<6)|(1u<<7)|(1u<<10)
-};
+const juce::StringArray& scaleNames = tuning::scaleNames();
+
+// A name for screen readers; captions are separate labels and cannot supply it.
+void name (juce::Component& c, const juce::String& title) { c.setTitle (title); }
+
+void fineLabel (juce::Label& l, const juce::String& text)
+{
+    l.setText (text, juce::dontSendNotification);
+    l.setFont (graphite::font (12.5f));
+    l.setColour (juce::Label::textColourId, graphite::soft);
+    l.setJustificationType (juce::Justification::centredLeft);
+    l.setBorderSize ({ 0, 0, 0, 0 });
+    l.setInterceptsMouseClicks (false, false);
 }
 
-// ============================================================================
-// NoteDisplay
-// ============================================================================
-void NoteDisplay::paint (juce::Graphics& g)
+// Place a "fine" slider and lay its caption over the slider's own caption strip.
+void placeFine (juce::Slider& s, juce::Label& caption, juce::Rectangle<int> r)
 {
-    auto bounds = getLocalBounds().toFloat();
-    const auto accent = juce::Colour (sattari::brand::productAccent ("auto-pitch"));
-
-    auto noteArea = bounds.removeFromTop (bounds.getHeight() * 0.65f);
-    auto barArea  = bounds;
-
-    // Big note
-    g.setColour (juce::Colour (sattari::brand::kTextPrimary));
-    g.setFont (sattari::brand::fontOptions (juce::jmin (170.0f, noteArea.getHeight() * 0.9f),
-                                  juce::Font::plain).withStyle ("Italic"));
-    juce::String noteText = "-";
-    if (snapshot.voiced && snapshot.detectedMidi >= 0)
-    {
-        const int pc = ((snapshot.detectedMidi % 12) + 12) % 12;
-        noteText = noteNames[pc];
-    }
-    g.drawText (noteText, noteArea.toNearestInt(), juce::Justification::centred, false);
-
-    // Cents bar — wide -100..+100 with a coloured indicator at correctionCents.
-    barArea = barArea.reduced (10.0f, 6.0f);
-    const float trackH = 14.0f;
-    auto track = juce::Rectangle<float> (barArea.getX(),
-                                          barArea.getCentreY() - trackH * 0.5f,
-                                          barArea.getWidth(),
-                                          trackH);
-    g.setColour (juce::Colour (sattari::brand::kPanelRaised));
-    g.fillRoundedRectangle (track, trackH * 0.5f);
-    g.setColour (juce::Colour (sattari::brand::kHairline));
-    g.drawRoundedRectangle (track, trackH * 0.5f, 1.0f);
-
-    // Centre tick.
-    const float centerX = track.getCentreX();
-    g.setColour (juce::Colour (sattari::brand::kTextMuted));
-    g.drawLine (centerX, track.getY() - 4.0f, centerX, track.getBottom() + 4.0f, 1.0f);
-
-    // Tick marks every 25 cents.
-    for (int c = -100; c <= 100; c += 25)
-    {
-        if (c == 0) continue;
-        const float x = juce::jmap ((float) c, -100.0f, 100.0f, track.getX(), track.getRight());
-        g.setColour (juce::Colour (sattari::brand::kHairline));
-        g.drawLine (x, track.getY() + 1.0f, x, track.getBottom() - 1.0f, 1.0f);
-    }
-
-    // Indicator: a coloured block sliding along the track, width ~= correction magnitude.
-    if (snapshot.voiced)
-    {
-        const float cents = juce::jlimit (-100.0f, 100.0f, snapshot.correctionCents);
-        const float w = juce::jmax (8.0f, std::abs (cents) * (track.getWidth() * 0.5f / 100.0f));
-        const float x = (cents >= 0.0f) ? centerX : centerX - w;
-        juce::Rectangle<float> indicator (cents >= 0.0f ? centerX : centerX - w,
-                                          track.getY(),
-                                          (cents >= 0.0f ? w : w),
-                                          track.getHeight());
-        juce::ignoreUnused (x);
-        g.setColour (accent.withAlpha (0.55f));
-        g.fillRoundedRectangle (indicator.reduced (1.0f), trackH * 0.5f - 1.0f);
-    }
-
-    // Scale labels
-    g.setColour (juce::Colour (sattari::brand::kTextMuted));
-    g.setFont (sattari::brand::fontOptions (10.0f));
-    auto labelArea = juce::Rectangle<float> (track.getX(), track.getBottom() + 4.0f, track.getWidth(), 14.0f);
-    g.drawText ("-100", labelArea.removeFromLeft (40.0f).toNearestInt(), juce::Justification::centredLeft, false);
-    g.drawText ("+100", labelArea.removeFromRight (40.0f).toNearestInt(), juce::Justification::centredRight, false);
-    g.drawText ("0", labelArea.toNearestInt(), juce::Justification::centred, false);
+    s.setBounds (r);
+    caption.setBounds (r.withHeight (18).withTrimmedRight (76));
 }
 
-// ============================================================================
-// KeyPillRow
-// ============================================================================
-void KeyPillRow::paint (juce::Graphics& g)
+void placeMini (juce::Slider& s, juce::Label& caption, juce::Rectangle<int> r)
 {
-    auto bounds = getLocalBounds().toFloat();
-    const auto accent = juce::Colour (sattari::brand::productAccent ("auto-pitch"));
-
-    // Two rows in the screenshot: top row has the 5 sharps/flats (C# D# F# G# A#),
-    // bottom row has the 7 naturals (C D E F G A B). Render the same way.
-    const float pillH = bounds.getHeight() * 0.42f;
-    auto topRow = bounds.removeFromTop (pillH);
-    bounds.removeFromTop (6.0f);
-    auto botRow = bounds.removeFromTop (pillH);
-
-    // Scale intervals mirror the processor's stable scale-index table.
-    auto inScale = [&] (int pc) -> bool
-    {
-        const int degree = ((pc - keyRootIdx) % 12 + 12) % 12;
-        const int idx = juce::jlimit (0, (int) uiScaleMasks.size() - 1, scaleIdx);
-        return (uiScaleMasks[(size_t) idx] & (1u << degree)) != 0;
-    };
-
-    auto drawPill = [&] (juce::Rectangle<float> r, int pc)
-    {
-        const bool lit        = inScale (pc);
-        const bool enabled    = (enabledMask >> pc) & 1;
-        const bool isDetected = (detectedMidi >= 0)
-                                && (((detectedMidi % 12) + 12) % 12) == pc;
-        const auto pillBg = (lit && enabled) ? accent.withAlpha (isDetected ? 0.95f : 0.50f)
-                                              : juce::Colour (sattari::brand::kPanelRaised);
-        const auto stroke = (lit && enabled) ? accent.withAlpha (0.85f)
-                                              : juce::Colour (sattari::brand::kHairline);
-        const auto textCol = (! enabled) ? juce::Colour (sattari::brand::kTextFaint)
-                                          : ((lit) ? juce::Colour (sattari::brand::kBackground)
-                                                   : juce::Colour (sattari::brand::kTextMuted));
-        g.setColour (pillBg);
-        g.fillRoundedRectangle (r.reduced (2.0f), r.getHeight() * 0.5f);
-        g.setColour (stroke);
-        g.drawRoundedRectangle (r.reduced (2.0f), r.getHeight() * 0.5f, 1.0f);
-        g.setColour (textCol);
-        g.setFont (sattari::brand::fontOptions (r.getHeight() * 0.42f, juce::Font::plain));
-        g.drawText (noteNames[pc], r.toNearestInt(), juce::Justification::centred, false);
-        // Strike-through for blocked notes.
-        if (! enabled)
-        {
-            g.setColour (juce::Colour (sattari::brand::kDanger).withAlpha (0.7f));
-            const auto centre = r.getCentre();
-            g.drawLine (r.getX() + 6.0f, centre.y, r.getRight() - 6.0f, centre.y, 1.4f);
-        }
-    };
-
-    // Top row: positions match the black-key positions on a keyboard.
-    // C#=1, D#=3, F#=6, G#=8, A#=10 → 5 pills, but laid out under the naturals
-    // they're between. Simpler: just space the 5 sharps evenly.
-    const int sharps[5] = { 1, 3, 6, 8, 10 };
-    const float gapTop = 8.0f;
-    const float pillWTop = (topRow.getWidth() - gapTop * 4.0f) / 5.0f;
-    auto cursor = topRow;
-    for (int i = 0; i < 5; ++i)
-    {
-        auto cell = cursor.removeFromLeft (pillWTop);
-        sharpRects[i] = cell;       // cache hit-test rect
-        drawPill (cell, sharps[i]);
-        cursor.removeFromLeft (gapTop);
-    }
-
-    // Bottom row: 7 naturals
-    const int naturals[7] = { 0, 2, 4, 5, 7, 9, 11 };
-    const float gapBot = 6.0f;
-    const float pillWBot = (botRow.getWidth() - gapBot * 6.0f) / 7.0f;
-    cursor = botRow;
-    for (int i = 0; i < 7; ++i)
-    {
-        auto cell = cursor.removeFromLeft (pillWBot);
-        naturalRects[i] = cell;     // cache hit-test rect
-        drawPill (cell, naturals[i]);
-        cursor.removeFromLeft (gapBot);
-    }
+    caption.setBounds (r.removeFromBottom (15));
+    s.setBounds (r);
 }
-
-int KeyPillRow::hitTestPill (juce::Point<float> p) const
-{
-    static const int sharps[5] = { 1, 3, 6, 8, 10 };
-    for (int i = 0; i < 5; ++i)
-        if (sharpRects[i].contains (p)) return sharps[i];
-    static const int naturals[7] = { 0, 2, 4, 5, 7, 9, 11 };
-    for (int i = 0; i < 7; ++i)
-        if (naturalRects[i].contains (p)) return naturals[i];
-    return -1;
-}
-
-void KeyPillRow::mouseDown (const juce::MouseEvent& e)
-{
-    const int pc = hitTestPill (e.position);
-    if (pc < 0) return;
-    if (e.mods.isShiftDown())
-    {
-        if (onPillShiftClicked) onPillShiftClicked (pc);
-    }
-    else
-    {
-        if (onPillClicked) onPillClicked (pc);
-    }
 }
 
 // ============================================================================
 // KeyButton — one tactile control for the whole key story
 // ============================================================================
-void KeyButton::paint (juce::Graphics& g)
+juce::String KeyButton::keyText() const
 {
-    const auto accent = juce::Colour (sattari::brand::productAccent ("auto-pitch"));
-    const bool linked = (mode != Mode::Manual);
-    auto r = getLocalBounds().toFloat().reduced (1.5f);
-
-    // Tactile body: hover brightens, press darkens; accent wash + border when a
-    // link (AutoKey / Follow) is driving the key.
-    auto body = juce::Colour (sattari::brand::kPanelRaised);
-    if (pressed)     body = body.darker (0.30f);
-    else if (hover)  body = body.brighter (0.14f);
-    g.setColour (linked ? accent.withAlpha (pressed ? 0.30f : 0.16f) : body);
-    g.fillRoundedRectangle (r, 10.0f);
-    g.setColour (linked ? accent.withAlpha (0.9f) : juce::Colour (sattari::brand::kHairline));
-    g.drawRoundedRectangle (r, 10.0f, linked ? 1.8f : 1.0f);
-
-    auto inner = r.reduced (14.0f, 10.0f);
-
-    // Top row: mode chip (left) + confidence lock meter (right, only while auto).
-    auto topRow = inner.removeFromTop (14.0f);
-    const char* chip = mode == Mode::Auto ? "AUTO-DETECT"
-                     : mode == Mode::Follow ? "FOLLOWING SONG KEY"
-                     : mode == Mode::Map ? "KEY MAP" : "MANUAL KEY";
-    g.setFont (sattari::brand::fontOptions (10.0f, juce::Font::bold));
-    g.setColour (linked ? accent : juce::Colour (sattari::brand::kTextMuted));
-    const juce::String chipText = (linked ? juce::String::fromUTF8 ("\xe2\x9b\x93  ") : juce::String())
-                                + chip;   // U+26D3 chains glyph when linked
-    g.drawText (chipText, topRow, juce::Justification::centredLeft, false);
-
-    // Confidence lock meter: 5 dots that fill as detection settles. Shown for the
-    // live detectors (Auto / Follow / Map); hidden for a hand-set key (no detection).
-    if (linked)
-    {
-        auto meter = topRow.removeFromRight (78.0f);
-        g.setFont (sattari::brand::fontOptions (8.5f, juce::Font::bold));
-        g.setColour (juce::Colour (sattari::brand::kTextFaint));
-        g.drawText ("LOCK", meter.removeFromLeft (26.0f), juce::Justification::centredRight, false);
-        meter.removeFromLeft (4.0f);
-        const int lit = juce::roundToInt (confidence * 5.0f);
-        const float d = 6.0f, gap = 3.0f;
-        float x = meter.getX();
-        const float cy = meter.getCentreY();
-        for (int i = 0; i < 5; ++i)
-        {
-            juce::Rectangle<float> dot (x, cy - d * 0.5f, d, d);
-            g.setColour (i < lit ? accent : accent.withAlpha (0.22f));
-            g.fillEllipse (dot);
-            x += d + gap;
-        }
-    }
-
-    // Big key name (centre) — the headline the whole plugin is tuning to.
-    static const char* names[]   = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
-    const juce::String keyText = juce::String (names[juce::jlimit (0, 11, rootIdx)])
-                               + "  " + scaleNames[juce::jlimit (0, scaleNames.size() - 1, scaleIndex)].toLowerCase();
-    g.setColour (juce::Colour (sattari::brand::kTextPrimary));
-    g.setFont (sattari::brand::fontOptions (juce::jmin (32.0f, inner.getHeight() * 0.9f), juce::Font::bold));
-    g.drawText (keyText, inner, juce::Justification::centredLeft, false);
+    return juce::String (tuning::noteNames[(size_t) juce::jlimit (0, 11, rootIdx)])
+         + " " + scaleNames[juce::jlimit (0, scaleNames.size() - 1, scaleIndex)].toLowerCase();
 }
 
-void KeyButton::mouseDown (const juce::MouseEvent&)
+juce::String KeyButton::statusText() const
 {
-    pressed = true;
-    repaint();
+    if (noSongKey && mode != Mode::Map)
+        return mode == Mode::Auto ? "No song key yet - auto-detecting" : "No song key yet - using yours";
+    switch (mode)
+    {
+        case Mode::Auto:   return listening ? "Listening - all notes allowed for now"
+                                : trusted ? "Detected from this track" : "Not detected yet - using yours";
+        case Mode::Follow: return "Following the song key";
+        case Mode::Map:    return "Following the key map";
+        case Mode::Manual: break;
+    }
+    return "Set by hand";
+}
 
-    static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
+void KeyButton::describe()
+{
+    setTitle ("Key: " + (listening ? juce::String ("not detected yet") : keyText()));
+    setDescription (statusText() + ". Opens the key menu.");
+}
+
+void KeyButton::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
+    auto r = getLocalBounds().toFloat().reduced (0.5f);
+    g.setColour (down ? graphite::background : over ? graphite::raised : graphite::panel);
+    g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (over ? graphite::edge : graphite::hairline);
+    g.drawRoundedRectangle (r, 8.0f, 1.0f);
+
+    auto inner = r.reduced (14.0f, 10.0f);
+    g.setColour (graphite::muted);
+    g.setFont (graphite::font (11.0f, true).withExtraKerningFactor (0.08f));
+    g.drawText ("KEY", inner.removeFromTop (14.0f), juce::Justification::centredLeft, false);
+    auto status = inner.removeFromBottom (17.0f);
+    if (mode != Mode::Manual)
+    {
+        g.setColour (trusted && ! listening ? accent : graphite::muted);
+        g.fillEllipse (status.removeFromLeft (7.0f).withSizeKeepingCentre (7.0f, 7.0f));
+        status.removeFromLeft (7.0f);
+    }
+    g.setColour (graphite::soft);
+    g.setFont (graphite::font (12.5f));
+    g.drawFittedText (statusText(), status.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    g.setColour (graphite::text);
+    g.setFont (graphite::font (juce::jmin (28.0f, inner.getHeight() * 0.86f), true));
+    g.drawFittedText (listening ? juce::String ("Any key") : keyText(), inner.toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+
+    juce::Path chevron;
+    const float cx = r.getRight() - 18.0f, cy = r.getY() + 18.0f;
+    chevron.startNewSubPath (cx - 4.0f, cy - 2.0f);
+    chevron.lineTo (cx, cy + 2.0f);
+    chevron.lineTo (cx + 4.0f, cy - 2.0f);
+    g.setColour (graphite::muted);
+    g.strokePath (chevron, juce::PathStrokeType (1.5f));
+}
+
+void KeyButton::clicked()
+{
     juce::PopupMenu menu;
     menu.addItem (1, "Link AutoKey  (auto-detect from this track)", true, mode == Mode::Auto);
     menu.addItem (2, "Follow Song Key  (from Sattari Key on master)", true, mode == Mode::Follow);
@@ -286,19 +112,18 @@ void KeyButton::mouseDown (const juce::MouseEvent&)
         for (int scale = 0; scale < scaleNames.size(); ++scale)
             sub.addItem (100 + root * 20 + scale, scaleNames[scale], true,
                          mode == Mode::Manual && rootIdx == root && scaleIndex == scale);
-        manual.addSubMenu (names[root], sub);
+        manual.addSubMenu (tuning::noteNames[(size_t) root], sub);
     }
     menu.addSubMenu ("Set key manually", manual);
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-        [this] (int id)
+        [safe = juce::Component::SafePointer<KeyButton> (this)] (int id)
         {
-            pressed = false;
-            repaint();
-            if (id == 1)       { if (onLinkAuto)   onLinkAuto(); }
-            else if (id == 2)  { if (onLinkFollow) onLinkFollow(); }
+            if (safe == nullptr) return;
+            if (id == 1)       { if (safe->onLinkAuto)   safe->onLinkAuto(); }
+            else if (id == 2)  { if (safe->onLinkFollow) safe->onLinkFollow(); }
             else if (id >= 100){ const int root = (id - 100) / 20, sc = (id - 100) % 20;
-                                 if (onManualKey) onManualKey (root, sc); }
+                                 if (safe->onManualKey) safe->onManualKey (root, sc); }
         });
 }
 
@@ -422,24 +247,24 @@ void PitchEditTimeline::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
     const auto plot = bounds.reduced (44.0f, 20.0f);
-    const auto accent = juce::Colour (sattari::brand::productAccent ("auto-pitch"));
-    g.setColour (juce::Colour (sattari::brand::kPanel));
-    g.fillRoundedRectangle (bounds, 14.0f);
-    g.setColour (juce::Colour (sattari::brand::kHairline));
-    g.drawRoundedRectangle (bounds.reduced (0.5f), 14.0f, 1.0f);
+    const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
+    g.setColour (graphite::panel);
+    g.fillRoundedRectangle (bounds, 8.0f);
+    g.setColour (graphite::hairline);
+    g.drawRoundedRectangle (bounds.reduced (0.5f), 8.0f, 1.0f);
 
     const int lo = minMidi(), hi = maxMidi();
     const float row = plot.getHeight() / (float) juce::jmax (1, hi - lo + 1);
-    g.setFont (sattari::brand::fontOptions (9.0f));
+    g.setFont (sattari::brand::fontOptions (11.0f));
     for (int midi = lo; midi <= hi; ++midi)
     {
         const float y = plot.getBottom() - ((float) (midi - lo) + 0.5f) * row;
         const bool cLine = midi % 12 == 0;
-        g.setColour (juce::Colour (cLine ? sattari::brand::kHairline : sattari::brand::kPanelRaised));
+        g.setColour (cLine ? graphite::edge : graphite::hairline);
         g.drawHorizontalLine ((int) y, plot.getX(), plot.getRight());
         if (cLine)
         {
-            g.setColour (juce::Colour (sattari::brand::kTextMuted));
+            g.setColour (graphite::muted);
             g.drawText ("C" + juce::String (midi / 12 - 1), 4, (int) y - 7, 36, 14,
                         juce::Justification::centredRight, false);
         }
@@ -461,7 +286,7 @@ void PitchEditTimeline::paint (juce::Graphics& g)
         g.drawRoundedRectangle (r, 3.0f, 1.0f);
         if (r.getWidth() > 44.0f)
         {
-            g.setFont (sattari::brand::fontOptions (8.0f, juce::Font::bold));
+            g.setFont (sattari::brand::fontOptions (10.0f, juce::Font::bold));
             g.drawText ("H" + juce::String (voice.voice + 1) + (voice.muted ? " M" : voice.overridden ? " *" : ""), r.toNearestInt().reduced (3, 0),
                         juce::Justification::centredLeft, false);
         }
@@ -470,7 +295,7 @@ void PitchEditTimeline::paint (juce::Graphics& g)
     {
         const auto& e = entries[(size_t) i];
         auto r = entryRect (i);
-        const auto colour = e.enabled ? accent : juce::Colour (sattari::brand::kTextFaint);
+        const auto colour = e.enabled ? accent : graphite::muted;
         g.setColour (colour.withAlpha (i == selected ? 0.95f : 0.62f));
         g.fillRoundedRectangle (r, 4.0f);
         g.setColour (colour.brighter (0.2f));
@@ -478,8 +303,8 @@ void PitchEditTimeline::paint (juce::Graphics& g)
         if (r.getWidth() > 30.0f)
         {
             const int pc = ((e.targetMidi % 12) + 12) % 12;
-            g.setColour (juce::Colour (sattari::brand::kBackground));
-            g.setFont (sattari::brand::fontOptions (9.0f, juce::Font::bold));
+            g.setColour (graphite::background);
+            g.setFont (sattari::brand::fontOptions (11.0f, juce::Font::bold));
             g.drawText (names[pc], r.toNearestInt(), juce::Justification::centred, false);
         }
     }
@@ -494,7 +319,7 @@ void PitchEditTimeline::paint (juce::Graphics& g)
 
     if (entries.empty())
     {
-        g.setColour (juce::Colour (sattari::brand::kTextMuted));
+        g.setColour (graphite::muted);
         g.setFont (sattari::brand::fontOptions (14.0f));
         g.drawText ("Arm Capture notes and play the vocal", plot.toNearestInt(),
                     juce::Justification::centred, false);
@@ -610,7 +435,6 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     setLookAndFeel (&lookAndFeel);
     setResizable (true, true);
     setResizeLimits (960, 760, 1600, 1100);
-    setSize (1120, 820);
 
     // Header
     // The shared title treatment already paints the full Sattari mark. Keep the
@@ -633,22 +457,13 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     for (auto* c : { &vocalRange, &factoryPresets, &userPresets })
         addAndMakeVisible (*c);
 
-    styleCaption (vocalRangeCaption, "SOUND SOURCE");
+    styleCaption (vocalRangeCaption, "Source");
     addAndMakeVisible (vocalRangeCaption);
 
     factoryPresets.setTextWhenNothingSelected ("Factory");
     registerFactoryPresets();
     factoryPresets.addItemList (presetManager.factoryPresetNames(), 1);
-    factoryPresets.onChange = [this] {
-        const int i = factoryPresets.getSelectedItemIndex();
-        if (i >= 0 && presetManager.loadFactoryPreset (i)
-            && audioProcessor.isPolyVariant() && factoryPresets.getText() == "AutoKey Chords")
-        {
-            // This workflow asks detection to choose the key. Its modal setup
-            // must not turn an inherited/default root into a manual decision.
-            audioProcessor.manualKeyExplicit.store (false, std::memory_order_relaxed);
-        }
-    };
+    factoryPresets.onChange = [this] { loadFactoryWorkflow (factoryPresets.getSelectedItemIndex()); };
     userPresets.setTextWhenNothingSelected ("User presets...");
     userPresets.onChange = [this] {
         const auto n = userPresets.getText();
@@ -664,10 +479,6 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     savePresetButton.onClick = [this] { saveCurrentAsUserPreset(); };
     refreshUserPresets();
 
-    // Tabs
-    //  Single view: all three former tab panels are bands of one page. The
-    //  ADVANCED drawer (the old PRO tab) starts collapsed — the everyday controls
-    //  are the whole first impression, which is the "minimal" in minimal UI.
     liveModeButton.setClickingTogglesState (true);
     liveModeButton.setTooltip ("Live Mode: causal tracking and monitoring. Enable FAST for "
                                "the Extreme renderer; disable it for waveform-locked Ultra. "
@@ -697,25 +508,20 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     latencyReadout.setText ("60.1 ms STUDIO", juce::dontSendNotification);   // real value on the first tick
     addAndMakeVisible (latencyReadout);
 
-    advancedToggle.setClickingTogglesState (true);
-    advancedToggle.onClick = [this]
+    //  Workspace navigation. Radio-style; DIAL is the everyday default.
+    workspaceTabs = { { &wsDialButton, Workspace::dial } };
+    if (! audioProcessor.isPolyVariant()) workspaceTabs.push_back ({ &wsLensButton, Workspace::lens });
+    workspaceTabs.insert (workspaceTabs.end(), { { &wsKeyButton, Workspace::key }, { &wsHarmonyButton, Workspace::harmony },
+                                                 { &wsEditButton, Workspace::edit }, { &wsAdvancedButton, Workspace::advanced } });
+    for (auto& [button, target] : workspaceTabs)
     {
-        advancedOpen = advancedToggle.getToggleState();
-        resized();
-    };
-    addAndMakeVisible (advancedToggle);
-
-    //  Workspace navigation. Radio-style; TUNE is the everyday default.
-    for (auto* b : { &wsKeyButton, &wsTuneButton, &wsHarmonyButton, &wsEditButton })
-    {
-        b->setClickingTogglesState (true);
-        b->setRadioGroupId (77);
-        addAndMakeVisible (*b);
+        button->setClickingTogglesState (true);
+        button->setRadioGroupId (77);
+        button->getProperties().set (graphite::roleId, "tab");
+        button->onClick = [this, w = target] { setWorkspace (w); };
+        addAndMakeVisible (*button);
     }
-    wsTuneButton.setToggleState (true, juce::dontSendNotification);
-    wsKeyButton.onClick     = [this] { setWorkspace (Workspace::key); };
-    wsTuneButton.onClick    = [this] { setWorkspace (Workspace::tune); };
-    wsEditButton.onClick    = [this] { setWorkspace (Workspace::edit); };
+    wsDialButton.setToggleState (true, juce::dontSendNotification);
 
     headerSummary.setJustificationType (juce::Justification::centredLeft);
     headerSummary.setInterceptsMouseClicks (false, false);
@@ -727,7 +533,6 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         juce::String error;
         if (audioProcessor.analyseSelectedArrangementClip (error))
         {
-            wsKeyButton.setToggleState (true, juce::dontSendNotification);
             setWorkspace (Workspace::key);
         }
         else
@@ -869,6 +674,10 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         "HARMONY", "LEAD", "GLIDE MS", "PITCH HUMAN", "TIME HUMAN", "VIB RATE",
         "CHOIR", "CHOIR DEPTH", "CHOIR RATE", "CHOIR WIDTH", "LOW CUT", "HIGH CUT"
     };
+    const std::array<const char*, 12> macroTitles {
+        "level", "lead level", "glide", "pitch humanize", "time humanize", "vibrato rate",
+        "choir amount", "choir depth", "choir rate", "choir width", "low cut", "high cut"
+    };
     for (int i = 0; i < (int) macroSliders.size(); ++i)
     {
         auto& slider = *macroSliders[(size_t) i];
@@ -878,8 +687,10 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         auto& label = harmonyMacroLabels[(size_t) i];
         label.setText (macroNames[(size_t) i], juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centredLeft);
-        label.setFont (juce::Font (sattari::brand::fontOptions (9.0f, juce::Font::bold)));
-        label.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+        label.setFont (graphite::font (11.0f));
+        label.setColour (juce::Label::textColourId, graphite::muted);
+        label.setBorderSize ({ 0, 0, 0, 0 });
+        name (slider, "Harmony " + juce::String (macroTitles[(size_t) i]));
         harmonyPanel.addAndMakeVisible (label);
         harmonyMacroAttachments[(size_t) i] = std::make_unique<SliderAttachment> (
             audioProcessor.parameters(), macroIds[(size_t) i], slider);
@@ -943,6 +754,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         };
         const std::array<const char*, 6> suffixes { " dB", "", " ms", " ct", " ct", " st" };
         const std::array<const char*, 6> names { "LEVEL", "PAN", "DELAY", "DETUNE", "VIBRATO", "FORMANT (STUDIO)" };
+        const std::array<const char*, 6> titles { "level", "pan", "delay", "detune", "vibrato", "formant" };
         const std::array<juce::String, 6> ids {
             id + "Level", id + "Pan", id + "Delay", id + "Detune", id + "Vibrato", id + "Formant"
         };
@@ -955,10 +767,18 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
             harmonyPanel.addAndMakeVisible (slider);
             auto& label = *voiceLabels[(size_t) i];
             label.setText (names[(size_t) i], juce::dontSendNotification);
-            label.setFont (juce::Font (sattari::brand::fontOptions (8.5f, juce::Font::bold)));
-            label.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+            label.setFont (graphite::font (11.0f));
+            label.setColour (juce::Label::textColourId, graphite::muted);
+            label.setBorderSize ({ 0, 0, 0, 0 });
+            name (slider, "Voice " + juce::String (v + 1) + " " + juce::String (titles[(size_t) i]));
             harmonyPanel.addAndMakeVisible (label);
         }
+        const auto voice = "Voice " + juce::String (v + 1) + " ";
+        name (strip.enable, voice + "on");
+        name (strip.solo, voice + "solo");
+        name (strip.role, voice + "role");
+        name (strip.degrees, voice + "degrees");
+        name (strip.octave, voice + "octave");
         strip.levelAttach = std::make_unique<SliderAttachment> (audioProcessor.parameters(), ids[0], strip.level);
         strip.panAttach = std::make_unique<SliderAttachment> (audioProcessor.parameters(), ids[1], strip.pan);
         strip.delayAttach = std::make_unique<SliderAttachment> (audioProcessor.parameters(), ids[2], strip.delay);
@@ -968,8 +788,6 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         strip.formant.setComponentID (ids[5]);
         strip.formant.setTooltip ("Independent vocal-envelope shift in Studio mode. Disabled in Live to preserve its latency. Saved values are retained.");
     }
-    wsHarmonyButton.setEnabled (true);
-    wsHarmonyButton.onClick = [this] { setWorkspace (Workspace::harmony); };
     wsHarmonyButton.setTooltip ("Four rendered voices with chord-aware planning and choir controls.");
 
     songStatusLabel.setJustificationType (juce::Justification::centredRight);
@@ -980,7 +798,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
 
     // Panels
     addAndMakeVisible (basicPanel);
-    addAndMakeVisible (proPanel);
+    addChildComponent (proPanel);
     addAndMakeVisible (editPanel);
 
     // ----- Basic -----
@@ -1040,44 +858,29 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
             menu.addSubMenu (names[root], sub);
         }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&setKeyBtn),
-            [this, curRoot] (int id)
+            [safe = juce::Component::SafePointer<KeyButton> (&keyButton)] (int id)
             {
-                juce::ignoreUnused (curRoot);
-                if (id >= 100)  { const int root = (id - 100) / 20, sc = (id - 100) % 20;
-                                       if (keyButton.onManualKey) keyButton.onManualKey (root, sc); }
+                if (safe != nullptr && id >= 100)  { const int root = (id - 100) / 20, sc = (id - 100) % 20;
+                                       if (safe->onManualKey) safe->onManualKey (root, sc); }
             });
     };
 
-    basicPanel.addAndMakeVisible (noteDisplay);
-    basicPanel.addAndMakeVisible (pillRow);
-    // Plain click toggles whether the note is a valid correction target.
-    pillRow.onPillClicked = [this] (int pc) {
-        if (auto* param = audioProcessor.parameters().getParameter ("enabledNotes"))
-        {
-            const auto& range = param->getNormalisableRange();
-            const int current = (int) std::round (range.convertFrom0to1 (param->getValue()));
-            const int flipped = current ^ (1 << pc);
-            param->beginChangeGesture();
-            param->setValueNotifyingHost (range.convertTo0to1 ((float) flipped));
-            param->endChangeGesture();
-        }
+    //  One Dial: the ring edits the same note mask and key root as before.
+    basicPanel.addAndMakeVisible (oneDial);
+    oneDial.onToggleNote = [this] (int pc)
+    {
+        const int current = juce::roundToInt (audioProcessor.parameters().getRawParameterValue ("enabledNotes")->load());
+        setKeyParam ("enabledNotes", (float) (current ^ (1 << pc)));
     };
-    // Shift-click sets the key root (the previous behaviour).
-    pillRow.onPillShiftClicked = [this] (int pc) {
-        if (auto* param = audioProcessor.parameters().getParameter ("keyRoot"))
-        {
-            param->beginChangeGesture();
-            param->setValueNotifyingHost (param->convertTo0to1 ((float) pc));
-            param->endChangeGesture();
-        }
-    };
-    styleCaption (editNotesLabel, "EDIT NOTES");
-    basicPanel.addAndMakeVisible (editNotesLabel);
+    oneDial.onSetRoot = [this] (int pc) { setKeyParam ("keyRoot", (float) pc); };
+    fineLabel (keyHelp, "Click a note on the ring to allow or skip it. Shift-click sets the root.");
+    keyHelp.setColour (juce::Label::textColourId, graphite::muted);
+    keyHelp.setJustificationType (juce::Justification::topLeft);
+    keyHelp.setMinimumHorizontalScale (1.0f);
+    basicPanel.addAndMakeVisible (keyHelp);
 
-
-    styleKnob (retuneSpeed, true);
-    styleKnob (flexTune);
-    styleKnob (humanize);
+    flexTune.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    flexTune.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 120, 60);
     retuneSpeed.setComponentID ("speed");
     flexTune.setComponentID ("amount");
     humanize.setComponentID ("humanize");
@@ -1087,37 +890,128 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     highTrackKnob.setComponentID ("hiTrack");
     tonalFocusKnob.setComponentID ("tonalFocus");
     latencyReadout.setComponentID ("engineLatency");
-    humanize.textFromValueFunction = [] (double v) {
-        return juce::String ((int) std::round (v * 100.0));
-    };
-    flexTune.textFromValueFunction = [] (double v) {
-        return juce::String ((int) std::round (v * 100.0));
-    };
-    retuneSpeed.textFromValueFunction = [] (double v) {
-        return juce::String ((int) std::round (v * 100.0));
-    };
-    styleCaption (retuneSpeedCaption, "RETUNE SPEED");
-    // This Basic knob is attached to the `amount` param (correction strength), NOT the
-    // Flex-Tune param — label it accordingly so it doesn't collide with the Pro Flex-Tune.
-    styleCaption (flexTuneCaption, "AMOUNT");
-    styleCaption (humanizeCaption, "HUMANIZE");
-    basicPanel.addAndMakeVisible (retuneSpeed);
-    basicPanel.addAndMakeVisible (flexTune);
-    basicPanel.addAndMakeVisible (humanize);
-    basicPanel.addAndMakeVisible (retuneSpeedCaption);
-    basicPanel.addAndMakeVisible (flexTuneCaption);
-    basicPanel.addAndMakeVisible (humanizeCaption);
 
-    styleCaption (styleCaptionLabel, "STYLE");
+    //  The dial view carries the controls that do something in this product's own
+    //  mode; the rest sit in ADVANCED. Auto Pitch is monophonic, POLY per-peak.
+    const bool polyProduct = audioProcessor.isPolyVariant();
+    auto& monoHome = polyProduct ? (juce::Component&) proPanel : (juce::Component&) basicPanel;
+    auto& polyHome = polyProduct ? (juce::Component&) basicPanel : (juce::Component&) proPanel;
+    styleFine (retuneSpeed, retuneSpeedCaption, "Retune speed");
+    styleFine (humanize, humanizeCaption, "Humanize");
+    styleFine (formantShift, formantCaption, "Formant shift");
+    formantShift.setTextValueSuffix (" st");
+    styleFine (polyHarmonyKnob, polyHarmonyCaption, "Harmony third");
+    styleFine (highTrackKnob, highTrackCaption, "High tracking");
+    styleFine (tonalFocusKnob, tonalFocusCaption, "Tonal focus");
+    polyHarmonyKnob.setTooltip ("Poly: adds an in-key third to the corrected chord.");
+    highTrackKnob.setTooltip ("Poly: follows a corrected note's overtones so the highs land in key.");
+    tonalFocusKnob.setTooltip ("Poly: spares drums, hats and air from being pitched.");
+    for (auto* c : { (juce::Component*) &retuneSpeed, (juce::Component*) &retuneSpeedCaption, (juce::Component*) &humanize,
+                     (juce::Component*) &humanizeCaption, (juce::Component*) &formantShift, (juce::Component*) &formantCaption })
+        monoHome.addAndMakeVisible (*c);
+    for (auto* c : { (juce::Component*) &polyHarmonyKnob, (juce::Component*) &polyHarmonyCaption, (juce::Component*) &highTrackKnob,
+                     (juce::Component*) &highTrackCaption, (juce::Component*) &tonalFocusKnob, (juce::Component*) &tonalFocusCaption })
+        polyHome.addAndMakeVisible (*c);
+    styleFine (outputGain, outputCaption, "Output");
+    outputGain.setTextValueSuffix (" dB");
+    basicPanel.addAndMakeVisible (outputGain);
+    basicPanel.addAndMakeVisible (outputCaption);
+    basicPanel.addAndMakeVisible (enableCorrection);
+
+    fineLabel (styleCaptionLabel, "Style");
     styleSelect.addItemList ({ "Natural", "Classic", "Modern Rap", "Robot", "Big Harmony" }, 1);
-    basicPanel.addAndMakeVisible (styleCaptionLabel);
-    basicPanel.addAndMakeVisible (styleSelect);
+    name (styleSelect, "Correction style");
+    proPanel.addAndMakeVisible (styleCaptionLabel);
+    proPanel.addAndMakeVisible (styleSelect);
 
-    styleCaption (detuneLabel, "Detune live");
-    basicPanel.addAndMakeVisible (detuneLabel);
+    styleCaption (characterCaption, polyProduct ? "WORKFLOW PRESETS" : "CHARACTER");
+    characterCaption.setJustificationType (juce::Justification::centredLeft);
+    characterCaption.setBorderSize ({ 0, 2, 0, 0 });
+    basicPanel.addAndMakeVisible (characterCaption);
+    struct Character { const char* name; const char* hint; };
+    const std::vector<Character> characters = polyProduct
+        ? std::vector<Character> { { "Sustained Chords", "Tunes held chords to the key you set" },
+                                   { "Chromatic Center", "Centres every note, no key needed" },
+                                   { "AutoKey Chords",   "Finds the key, then tunes to it" },
+                                   { "Poly Harmony",     "Adds an in-key third to the chord" } }
+        : std::vector<Character> { { "Natural",     "Slow glide, gentle until Amount is high" },
+                                   { "Classic",     "Firmer pull, still a smooth glide" },
+                                   { "Modern Rap",  "Fast glide, close to full strength" },
+                                   { "Robot",       "Snaps to the note, with added grit" },
+                                   { "Big Harmony", "Medium glide, medium pull" } };
+    for (size_t i = 0; i < characters.size(); ++i)
+    {
+        auto tile = std::make_unique<CharacterTile> (characters[i].name, characters[i].hint);
+        if (polyProduct) tile->setTooltip ("Loads this factory preset. It replaces the current settings.");
+        tile->onClick = [this, index = (int) i]
+        {
+            if (audioProcessor.isPolyVariant())
+            {
+                factoryPresets.setSelectedItemIndex (index, juce::dontSendNotification);
+                loadFactoryWorkflow (index);
+            }
+            else
+                styleSelect.setSelectedItemIndex (index, juce::sendNotificationSync);
+        };
+        basicPanel.addAndMakeVisible (*tile);
+        characterTiles.push_back (std::move (tile));
+    }
+
+    // ----- Lens (Auto Pitch) -----
+    addChildComponent (lensPanel);
+    if (! polyProduct)
+    {
+        lensPanel.addAndMakeVisible (pitchLens);
+        for (auto* b : { &lensCapture, &lensUse }) lensPanel.addAndMakeVisible (*b);
+        for (auto* b : { &lensUndo, &lensRedo }) { b->getProperties().set ("noParameter", true); lensPanel.addAndMakeVisible (*b); }
+        lensCapture.setTooltip ("Turn what you sing into note blocks while the host plays.");
+        lensUse.setTooltip ("Tune to the edited blocks instead of the nearest key note.");
+        lensUndo.onClick = [this] { audioProcessor.undoPitchEdit(); refreshPitchEdits(); };
+        lensRedo.onClick = [this] { audioProcessor.redoPitchEdit(); refreshPitchEdits(); };
+        lensAmount.setSliderStyle (juce::Slider::LinearVertical);
+        lensAmount.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 56, 20);
+        styleCaption (lensAmountCaption, "Amount");
+        name (lensAmount, "Amount");
+        lensPanel.addAndMakeVisible (lensAmount);
+        lensPanel.addAndMakeVisible (lensAmountCaption);
+        const auto fine = [this] (graphite::Slider& s, juce::Label& l, const char* text)
+        {
+            styleFine (s, l, text);
+            lensPanel.addAndMakeVisible (s);
+            lensPanel.addAndMakeVisible (l);
+        };
+        fine (lensSpeed, lensSpeedCaption, "Retune speed");
+        fine (lensTransition, lensTransitionCaption, "Transition");
+        fine (lensFlex, lensFlexCaption, "Flex-tune");
+        fine (lensHumanize, lensHumanizeCaption, "Humanize");
+        fine (lensVibrato, lensVibratoCaption, "Natural vibrato");
+        auto& a = audioProcessor.parameters();
+        lensAmountAttach     = std::make_unique<SliderAttachment> (a, "amount", lensAmount);
+        lensSpeedAttach      = std::make_unique<SliderAttachment> (a, "speed", lensSpeed);
+        lensTransitionAttach = std::make_unique<SliderAttachment> (a, "transition", lensTransition);
+        lensFlexAttach       = std::make_unique<SliderAttachment> (a, "flexTune", lensFlex);
+        lensHumanizeAttach   = std::make_unique<SliderAttachment> (a, "humanize", lensHumanize);
+        lensVibratoAttach    = std::make_unique<SliderAttachment> (a, "vibrato", lensVibrato);
+        lensCaptureAttach    = std::make_unique<ButtonAttachment> (a, "capturePitchEdits", lensCapture);
+        lensUseAttach        = std::make_unique<ButtonAttachment> (a, "usePitchEdits", lensUse);
+        pitchLens.onEntryChanged = [this] (const PitchLens::Entry& entry)
+        {
+            // Capture may have extended this note since the drag began: change only what the Lens edits.
+            for (auto latest : audioProcessor.getPitchEdits())
+                if (latest.id == entry.id)
+                {
+                    latest.targetMidi = entry.targetMidi;
+                    latest.enabled = entry.enabled;
+                    audioProcessor.setPitchEditEntry (latest.id, latest);
+                    break;
+                }
+        };
+        pitchLens.onSelectionChanged = [this] (juce::int64 id) { selectPitchEdit (id); };
+        pitchLens.onGestureBegin = [this] { audioProcessor.beginPitchEditGesture(); };
+        pitchLens.onGestureEnd = [this] { audioProcessor.endPitchEditGesture(); };
+    }
 
     // ----- Pro -----
-    proPanel.addAndMakeVisible (enableCorrection);
     proPanel.addAndMakeVisible (doNoHarm);
     proPanel.addAndMakeVisible (formantPreserve);
     // Per-peak retuning is best-effort on separated chord tones, not a complete
@@ -1139,48 +1033,10 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         setKeyParam ("hiTrack",    lock ? 1.0f : 0.0f);
         setKeyParam ("tonalFocus", lock ? 1.0f : 0.0f);
     };
-    // Poly Harmony amount — an in-key diatonic-3rd voice added on top of polyphonic
-    // correction (best-effort on dense material; 0 = off).
-    polyHarmonyCaption.setText (juce::String::fromUTF8 ("POLY HARMONY  \xc2\xb7  in-key 3rd (poly)"), juce::dontSendNotification);
-    polyHarmonyCaption.setFont (juce::Font (sattari::brand::fontOptions (11.0f)));
-    polyHarmonyCaption.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
-    proPanel.addAndMakeVisible (polyHarmonyCaption);
-    polyHarmonyKnob.setSliderStyle (juce::Slider::LinearHorizontal);
-    polyHarmonyKnob.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 18);
-    proPanel.addAndMakeVisible (polyHarmonyKnob);
-    // Poly high-end (instrumentals). High Tracking follows a corrected note's tonal
-    // overtones up into the top end so the highs land in key; Tonal Focus protects
-    // percussive/noise content (hats/air) from being pitched while it does. The Scale
-    // Lock macro arms both at full; these knobs let you dial them independently.
-    highTrackCaption.setText (juce::String::fromUTF8 ("HIGH TRACKING  \xc2\xb7  tune the highs (poly)"), juce::dontSendNotification);
-    highTrackCaption.setFont (juce::Font (sattari::brand::fontOptions (11.0f)));
-    highTrackCaption.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
-    proPanel.addAndMakeVisible (highTrackCaption);
-    highTrackKnob.setSliderStyle (juce::Slider::LinearHorizontal);
-    highTrackKnob.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 18);
-    proPanel.addAndMakeVisible (highTrackKnob);
-    tonalFocusCaption.setText (juce::String::fromUTF8 ("TONAL FOCUS  \xc2\xb7  spare the noise (poly)"), juce::dontSendNotification);
-    tonalFocusCaption.setFont (juce::Font (sattari::brand::fontOptions (11.0f)));
-    tonalFocusCaption.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
-    proPanel.addAndMakeVisible (tonalFocusCaption);
-    tonalFocusKnob.setSliderStyle (juce::Slider::LinearHorizontal);
-    tonalFocusKnob.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 18);
-    proPanel.addAndMakeVisible (tonalFocusKnob);
-    styleKnob (inputGain);
-    styleKnob (outputGain);
-    styleKnob (formantShift);
+    styleFine (inputGain, inputCaption, "Input");
     inputGain.setTextValueSuffix (" dB");
-    outputGain.setTextValueSuffix (" dB");
-    formantShift.setTextValueSuffix (" st");
-    styleCaption (inputCaption, "INPUT");
-    styleCaption (outputCaption, "OUTPUT");
-    styleCaption (formantCaption, "FORMANT");
     proPanel.addAndMakeVisible (inputGain);
-    proPanel.addAndMakeVisible (outputGain);
-    proPanel.addAndMakeVisible (formantShift);
     proPanel.addAndMakeVisible (inputCaption);
-    proPanel.addAndMakeVisible (outputCaption);
-    proPanel.addAndMakeVisible (formantCaption);
 
     // Antares-class behaviour controls.
     proPanel.addAndMakeVisible (classicMode);
@@ -1190,10 +1046,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     // slider is a manual shift; Match Key explicitly uses the completed source
     // scan and the suite/manual target. It is a fixed match, not dynamic retuning.
     proPanel.addAndMakeVisible (transposeMode);
-    styleCaption (transposeCaption, "TRANSPOSE TO KEY  (beats / instruments)");
+    styleFine (transposeSemis, transposeCaption, "Shift (beats, instruments)");
     proPanel.addAndMakeVisible (transposeCaption);
-    transposeSemis.setSliderStyle (juce::Slider::LinearHorizontal);
-    transposeSemis.setTextBoxStyle (juce::Slider::TextBoxRight, false, 56, 20);
     transposeSemis.setRange (-12.0, 12.0, 1.0);
     transposeSemis.textFromValueFunction = [] (double v) {
         const int s = juce::roundToInt (v);
@@ -1212,24 +1066,16 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     };
     proPanel.addAndMakeVisible (matchKeyButton);
     transposeReadout.setJustificationType (juce::Justification::centredLeft);
-    transposeReadout.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+    transposeReadout.setColour (juce::Label::textColourId, graphite::muted);
     proPanel.addAndMakeVisible (transposeReadout);
-    styleKnob (flexAmt);
-    styleKnob (transition);
-    styleKnob (throat);
-    styleKnob (vibratoKnob);
-    vibratoKnob.textFromValueFunction = [] (double v) {
-        return v < 0.005 ? juce::String ("Off") : juce::String (juce::roundToInt (v * 100.0)) + "%"; };
-    styleCaption (vibratoCaption, "VIBRATO");
+    styleMini (flexAmt, flexAmtCaption, "Flex-tune");
+    styleMini (transition, transitionCaption, "Transition");
+    styleMini (throat, throatCaption, "Throat");
+    styleMini (vibratoKnob, vibratoCaption, "Nat. vibrato");
+    name (vibratoKnob, "Natural vibrato");
     proPanel.addAndMakeVisible (vibratoKnob);
     proPanel.addAndMakeVisible (vibratoCaption);
-    flexAmt.textFromValueFunction    = [] (double v) { return v < 0.005 ? juce::String ("Rigid")
-                                                                        : juce::String (juce::roundToInt (v * 100.0)) + "%"; };
-    transition.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
-    throat.textFromValueFunction     = [] (double v) { return juce::String (v, 2) + "x"; };
-    styleCaption (flexAmtCaption, "FLEX-TUNE");
-    styleCaption (transitionCaption, "TRANSITION");
-    styleCaption (throatCaption, "THROAT");
+    throat.textFromValueFunction = [] (double v) { return juce::String (v, 2) + "x"; };
     proPanel.addAndMakeVisible (flexAmt);
     proPanel.addAndMakeVisible (transition);
     proPanel.addAndMakeVisible (throat);
@@ -1239,23 +1085,21 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
 
     // Full vibrato creation controls: preserve the singer's vibrato above, or
     // generate a new one with independent depth, rate, and onset.
-    for (auto* s : { &addVibrato, &vibratoRate, &vibratoOnset })
-        styleKnob (*s);
+    styleMini (addVibrato, addVibratoCaption, "Add vibrato");
+    styleMini (vibratoRate, vibratoRateCaption, "Rate");
+    styleMini (vibratoOnset, vibratoOnsetCaption, "Onset");
+    name (vibratoRate, "Added vibrato rate");
+    name (vibratoOnset, "Added vibrato onset");
     addVibrato.setTextValueSuffix (" ct");
     vibratoRate.setTextValueSuffix (" Hz");
     vibratoOnset.setTextValueSuffix (" ms");
-    styleCaption (addVibratoCaption, "ADD VIBRATO");
-    styleCaption (vibratoRateCaption, "RATE");
-    styleCaption (vibratoOnsetCaption, "ONSET");
     for (auto* c : { &addVibratoCaption, &vibratoRateCaption, &vibratoOnsetCaption })
         proPanel.addAndMakeVisible (*c);
     for (auto* s : { &addVibrato, &vibratoRate, &vibratoOnset })
         proPanel.addAndMakeVisible (*s);
 
-    referenceDetune.setSliderStyle (juce::Slider::LinearHorizontal);
-    referenceDetune.setTextBoxStyle (juce::Slider::TextBoxRight, false, 68, 20);
+    styleFine (referenceDetune, referenceDetuneCaption, "Reference tuning");
     referenceDetune.setTextValueSuffix (" ct");
-    styleCaption (referenceDetuneCaption, "REFERENCE TUNING");
     proPanel.addAndMakeVisible (referenceDetuneCaption);
     proPanel.addAndMakeVisible (referenceDetune);
     proPanel.addAndMakeVisible (followReference);
@@ -1266,8 +1110,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     loadTraceButton.onClick = [this] { loadTraceFromClipboard(); };
     traceStatus.setJustificationType (juce::Justification::topLeft);
     keyDetectionStatus.setJustificationType (juce::Justification::topLeft);
-    traceStatus.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
-    keyDetectionStatus.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+    traceStatus.setColour (juce::Label::textColourId, graphite::muted);
+    keyDetectionStatus.setColour (juce::Label::textColourId, graphite::muted);
     proPanel.addAndMakeVisible (traceStatus);
     proPanel.addAndMakeVisible (keyDetectionStatus);
 
@@ -1276,7 +1120,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     proPanel.addAndMakeVisible (clearMapButton);
     proPanel.addAndMakeVisible (useKeyMap);
     keyMapStatusLabel.setJustificationType (juce::Justification::topLeft);
-    keyMapStatusLabel.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+    keyMapStatusLabel.setColour (juce::Label::textColourId, graphite::muted);
     keyMapStatusLabel.setText (juce::String::fromUTF8 ("No key map \xe2\x80\x94 scan a track to follow key changes across a song."),
                                juce::dontSendNotification);
     proPanel.addAndMakeVisible (keyMapStatusLabel);
@@ -1314,9 +1158,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     pitchEditHelp.setText (
         "Select a note, then tune its pitch, feel, formant, level or timing. Drag vertically to retarget; wheel to zoom.",
         juce::dontSendNotification);
-    pitchEditHelp.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+    pitchEditHelp.setColour (juce::Label::textColourId, graphite::muted);
     pitchEditHelp.setJustificationType (juce::Justification::centredLeft);
-    pitchEditStatus.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+    pitchEditStatus.setColour (juce::Label::textColourId, graphite::muted);
     clearPitchEdits.onClick = [this] { audioProcessor.clearPitchEdits(); };
     undoPitchEdit.onClick = [this] { audioProcessor.undoPitchEdit(); };
     redoPitchEdit.onClick = [this] { audioProcessor.redoPitchEdit(); };
@@ -1356,7 +1200,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         control.slider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 58, 20);
         control.slider->setRange (control.lo, control.hi, control.step);
         control.slider->setTextValueSuffix (control.suffix);
-        styleCaption (*control.label, control.name);
+        fineLabel (*control.label, control.name);
+        name (*control.slider, "Note " + juce::String (control.name).toLowerCase());
+        control.slider->getProperties().set ("noParameter", true);
         control.slider->setEnabled (false);
         control.slider->onDragStart = [this] { audioProcessor.beginPitchEditGesture(); };
         control.slider->onDragEnd = [this] { audioProcessor.endPitchEditGesture(); };
@@ -1407,15 +1253,69 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     graphTimeCorrectionAttach = std::make_unique<ButtonAttachment> (params, "graphTimeCorrection", graphTimeCorrection);
     transposeSemisAttach   = std::make_unique<SliderAttachment> (params, "xposeSemis", transposeSemis);
 
-    basicPanel.setVisible (true);
-    proPanel.setVisible (true);    // the ADVANCED drawer band; zero-height while collapsed
-    editPanel.setVisible (true);
-    startTimerHz (15);
+    //  Attachments install their own number format, so this comes after them.
+    for (auto* s : { &humanize, &flexTune, &retuneSpeed, &polyHarmonyKnob, &highTrackKnob, &tonalFocusKnob, &transition, &flexAmt, &vibratoKnob,
+                     &lensAmount, &lensSpeed, &lensTransition, &lensFlex, &lensHumanize, &lensVibrato,
+                     &harmonyMix, &harmonyLead, &harmonyEnsemble, &harmonyEnsembleSpread,
+                     &objectAmount, &objectRetune, &objectTransition, &objectHumanize, &objectVibrato })
+    {
+        s->textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
+        s->valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() * 0.01; };
+        s->updateText();
+    }
+    throat.textFromValueFunction = [] (double v) { return juce::String (v, 2) + "x"; };
+    throat.updateText();
+
+    for (auto* l : { &headerSummary, &songStatusLabel, &pitchEditStatus, &pitchEditHelp, &harmonyStatusLabel, &keyMapStatusLabel,
+                     &traceStatus, &keyDetectionStatus, &transposeReadout, &keyInspectorLabel })
+    {
+        l->setFont (graphite::font (13.0f));
+        l->setColour (juce::Label::textColourId, graphite::soft);
+        l->setBorderSize ({ 0, 0, 0, 0 });
+    }
+    latencyReadout.setFont (graphite::font (13.0f));
+    latencyReadout.setColour (juce::Label::textColourId, graphite::text);
+    keyHintLabel.setColour (juce::Label::backgroundColourId, graphite::panel);
+    keyHintLabel.setColour (juce::Label::outlineColourId, graphite::hairline);
+
+    //  Names and roles for the controls whose caption is a separate label, or
+    //  whose button text is not a full name.
+    name (vocalRange, "Sound source");
+    name (factoryPresets, "Factory preset");
+    name (userPresets, "User preset");
+    name (savePresetButton, "Save user preset");
+    name (liveModeButton, "Live mode");
+    name (extremeLiveButton, "Fast live engine");
+    name (liveProfile, "Live range");
+    name (harmonyModeBox, "Harmony mode");
+    name (regionRootBox, "Region root");
+    name (regionScaleBox, "Region scale");
+    name (pitchEditTimeline, "Note timeline");
+    name (zoomInPitchEdit, "Zoom in");
+    name (zoomOutPitchEdit, "Zoom out");
+    name (fitPitchEdit, "Fit all notes");
+    for (auto* b : { (juce::Component*) &regionRootBox, (juce::Component*) &regionScaleBox,
+                     (juce::Component*) &factoryPresets, (juce::Component*) &userPresets })
+        b->getProperties().set ("noParameter", true);
+
+    for (const auto& [button, id] : std::initializer_list<std::pair<juce::Button*, const char*>> {
+             { &liveModeButton, "liveMode" }, { &extremeLiveButton, "extremeLive" }, { &doNoHarm, "doNoHarm" },
+             { &formantPreserve, "formantPreserve" }, { &polyphonic, "polyphonic" }, { &classicMode, "classicMode" },
+             { &midiTarget, "midiTarget" }, { &followReference, "followReference" }, { &neuralPitch, "neuralPitch" } })
+        button->getProperties().set ("paramId", id);
+
+    lastPlayhead = audioProcessor.getKeyMapPlayheadSec();
+    lastFrame = audioProcessor.getDebugFrame();
+    setSize (1120, 820);
+    setWorkspace (Workspace::dial);
+    timerCallback();
+    startTimerHz (30);
 }
 
 SattariAutoPitchAudioProcessorEditor::~SattariAutoPitchAudioProcessorEditor()
 {
     stopTimer();
+    audioProcessor.endPitchEditGesture();       // closed mid-drag: do not merge the next edit into this one
     setLookAndFeel (nullptr);
 }
 
@@ -1426,6 +1326,8 @@ void SattariAutoPitchAudioProcessorEditor::selectPitchEdit (juce::int64 id)
     const bool valid = it != edits.end() && id != 0;
     selectedPitchEditId = valid ? id : 0;
     if (valid) selectedPitchEdit = *it;
+    pitchLens.showSelection (selectedPitchEditId);
+    pitchEditTimeline.showSelection (selectedPitchEditId);
 
     syncingPitchEditControls = true;
     for (auto* slider : { &objectAmount, &objectRetune, &objectTransition, &objectHumanize, &objectVibrato,
@@ -1463,18 +1365,58 @@ void SattariAutoPitchAudioProcessorEditor::updateSelectedPitchEdit()
     audioProcessor.setPitchEditEntry (selectedPitchEditId, selectedPitchEdit);
 }
 
-void SattariAutoPitchAudioProcessorEditor::styleKnob (juce::Slider& s, bool feature)
+void SattariAutoPitchAudioProcessorEditor::styleFine (juce::Slider& s, juce::Label& caption, const juce::String& text)
 {
+    s.getProperties().set (graphite::roleId, "fine");
+    s.setSliderStyle (juce::Slider::LinearHorizontal);
+    s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 74, 18);
+    s.setTitle (text);
+    fineLabel (caption, text);
+    caption.getProperties().set (graphite::overlapOkId, true);
+}
+
+void SattariAutoPitchAudioProcessorEditor::styleMini (juce::Slider& s, juce::Label& caption, const juce::String& text)
+{
+    s.getProperties().set (graphite::roleId, "mini");
     s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, feature ? 90 : 70, feature ? 24 : 18);
+    s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
+    s.setTitle (text);
+    fineLabel (caption, text);
+    caption.setFont (graphite::font (12.0f));
+    caption.setJustificationType (juce::Justification::centred);
 }
 
 void SattariAutoPitchAudioProcessorEditor::styleCaption (juce::Label& l, const juce::String& text)
 {
     l.setText (text, juce::dontSendNotification);
-    l.setFont (sattari::brand::fontOptions (10.0f, juce::Font::bold));
-    l.setColour (juce::Label::textColourId, juce::Colour (sattari::brand::kTextMuted));
+    l.setFont (graphite::font (11.5f, true));
+    l.setColour (juce::Label::textColourId, graphite::muted);
     l.setJustificationType (juce::Justification::centred);
+    l.setBorderSize ({ 0, 0, 0, 0 });
+}
+
+void SattariAutoPitchAudioProcessorEditor::loadFactoryWorkflow (int index)
+{
+    if (index >= 0 && presetManager.loadFactoryPreset (index)
+        && audioProcessor.isPolyVariant() && presetManager.factoryPresetNames()[index] == "AutoKey Chords")
+    {
+        // This workflow asks detection to choose the key. Its modal setup
+        // must not turn an inherited/default root into a manual decision.
+        audioProcessor.manualKeyExplicit.store (false, std::memory_order_relaxed);
+    }
+}
+
+// Which tile describes the current state? Read from parameters, so automation,
+// presets and restored sessions light the right one (or none).
+int SattariAutoPitchAudioProcessorEditor::activeCharacter() const
+{
+    auto& a = const_cast<SattariAutoPitchAudioProcessor&> (audioProcessor).parameters();
+    const auto value = [&a] (const char* id) { return a.getRawParameterValue (id)->load(); };
+    if (! audioProcessor.isPolyVariant()) return juce::roundToInt (value ("style"));
+    if (value ("polyphonic") < 0.5f || value ("xposeMode") > 0.5f) return -1;
+    if (value ("autoKey") > 0.5f) return 2;
+    if (value ("polyHarmony") > 0.005f) return 3;
+    return juce::roundToInt (value ("scaleMode")) == 2 ? 1 : 0;
 }
 
 void SattariAutoPitchAudioProcessorEditor::registerFactoryPresets()
@@ -1679,32 +1621,98 @@ void SattariAutoPitchAudioProcessorEditor::onScanTrackClicked()
     });
 }
 
+void SattariAutoPitchAudioProcessorEditor::updateLive()
+{
+    const double clock = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const auto frame = audioProcessor.getDebugFrame();
+    const double playhead = audioProcessor.getKeyMapPlayheadSec();
+    if (frame.detectedMidi != lastFrame.detectedMidi || frame.confidence != lastFrame.confidence
+        || frame.appliedCents != lastFrame.appliedCents || frame.voiced != lastFrame.voiced)
+        lastFrameChange = clock;
+    if (playhead != lastPlayhead) lastPlayheadMove = clock;
+    lastFrame = frame;
+    lastPlayhead = playhead;
+
+    auto& a = audioProcessor.parameters();
+    const auto on = [&a] (const char* id) { return a.getRawParameterValue (id)->load() > 0.5f; };
+    const bool correcting = on ("enableCorrection") && ! on ("xposeMode");
+    const bool poly = correcting && on ("polyphonic");
+    const bool hostMoving = clock - lastPlayheadMove < 0.4;
+    //  When processing stops, the last detector frame stays published. Showing it
+    //  would claim someone is still singing, so a frame only counts while fresh.
+    //  The detector also runs on a chord and reports one dominant pitch. That is not
+    //  a sung note, so Polyphonic (even bypassed) and Transpose never light one.
+    const bool live = frame.voiced && ! on ("polyphonic") && ! on ("xposeMode") && (hostMoving || clock - lastFrameChange < 0.25);
+
+    const auto origin = audioProcessor.currentKeyOrigin();
+    const int mask = juce::jlimit (0, 4095, juce::roundToInt (a.getRawParameterValue ("enabledNotes")->load()));
+    const int sung = live ? juce::jlimit (0, 127, juce::roundToInt (frame.detectedMidi)) : -1;
+    oneDial.setKey (origin.root, origin.scale, mask, sung);
+    oneDial.setNotesActive (correcting);
+    //  Poly tunes every peak of the chord but publishes no note list, so the ring
+    //  shows the allowed notes and the line says so instead of inventing pitches.
+    const bool mono = correcting && ! poly;
+    const bool liveEngine = mono && on ("liveMode"), hardTune = mono && ! liveEngine && on ("classicMode");
+    oneDial.setHeading (hardTune ? "HARD TUNE - ALWAYS FULL" : "AMOUNT");
+    if (! audioProcessor.isPolyVariant())
+        characterCaption.setText (hardTune ? "CHARACTER  (Hard Tune overrides)"
+                                  : liveEngine ? "CHARACTER  (Studio only)" : "CHARACTER", juce::dontSendNotification);
+    oneDial.setReadout (on ("xposeMode")          ? juce::String ("Transposing the whole mix")
+                        : ! correcting            ? juce::String ("Correction is off")
+                        : poly                    ? juce::String ("Tuning every chord tone")
+                        : live                    ? tuning::noteName (sung) + "  tuned " + tuning::signedCents ((float) frame.appliedCents)
+                                                  : juce::String ("Waiting for a voice"), live && correcting);
+
+    if (! audioProcessor.isPolyVariant())      // records on every tab, so the line is there when you look
+    {
+        PitchLens::Frame f;
+        f.playhead = playhead;
+        f.hostMoving = hostMoving;
+        f.live = live;
+        f.correcting = correcting && ! poly;
+        f.midi = (float) frame.detectedMidi;
+        f.targetMidi = (float) frame.targetMidi;
+        f.appliedCents = (float) frame.appliedCents;
+        f.wantedCents = (float) frame.wantedCents;
+        pitchLens.setKey (origin.root, origin.scale, mask);
+        pitchLens.setMessage (on ("xposeMode") ? "Transpose shifts the whole mix, so there is no pitch line"
+                              : on ("polyphonic") ? "Polyphonic mode tunes a whole chord, so there is no single pitch line"
+                                   : juce::String());
+        pitchLens.push (f, clock);
+    }
+}
+
+void SattariAutoPitchAudioProcessorEditor::refreshPitchEdits()
+{
+    auto edits = audioProcessor.getPitchEdits();
+    const int revision = audioProcessor.getPitchEditRevision();
+    const bool used = audioProcessor.parameters().getRawParameterValue ("usePitchEdits")->load() > 0.5f;
+    pitchEditStatus.setText (juce::String ((int) edits.size()) + (edits.size() == 1 ? " note" : " notes")
+                                 + (used ? ", edits in use" : ", edits not in use"), juce::dontSendNotification);
+    pitchEditTimeline.setData (edits, audioProcessor.getKeyMapPlayheadSec());
+    pitchEditTimeline.setHarmonyOverlays (audioProcessor.getHarmonyEditOverlays());
+    pitchLens.setEntries (std::move (edits));
+    if (revision != pitchEditShownRevision && selectedPitchEditId != 0
+        && ! objectAmount.isMouseButtonDown() && ! objectRetune.isMouseButtonDown()
+        && ! objectTransition.isMouseButtonDown() && ! objectHumanize.isMouseButtonDown()
+        && ! objectVibrato.isMouseButtonDown()
+        && ! objectFormant.isMouseButtonDown() && ! objectTime.isMouseButtonDown()
+        && ! objectGain.isMouseButtonDown())
+        selectPitchEdit (selectedPitchEditId);
+    pitchEditShownRevision = revision;
+    for (auto* b : { &undoPitchEdit, &lensUndo }) b->setEnabled (audioProcessor.canUndoPitchEdit());
+    for (auto* b : { &redoPitchEdit, &lensRedo }) b->setEnabled (audioProcessor.canRedoPitchEdit());
+}
+
 void SattariAutoPitchAudioProcessorEditor::timerCallback()
 {
-    const auto snap = audioProcessor.getLiveSnapshot();
-    noteDisplay.setSnapshot (snap);
+    updateLive();
+    if ((tick++ & 1u) != 0) return;     // everything below stays at 15 Hz
+    refreshPitchEdits();
 
-    {   // graph widgets are always visible now; update them every tick
-        auto edits = audioProcessor.getPitchEdits();
-        const int revision = audioProcessor.getPitchEditRevision();
-        pitchEditTimeline.setData (edits, audioProcessor.getKeyMapPlayheadSec());
-        pitchEditTimeline.setHarmonyOverlays (audioProcessor.getHarmonyEditOverlays());
-        if (revision != pitchEditShownRevision && selectedPitchEditId != 0
-            && ! objectAmount.isMouseButtonDown() && ! objectRetune.isMouseButtonDown()
-            && ! objectTransition.isMouseButtonDown() && ! objectHumanize.isMouseButtonDown()
-            && ! objectVibrato.isMouseButtonDown()
-            && ! objectFormant.isMouseButtonDown() && ! objectTime.isMouseButtonDown()
-            && ! objectGain.isMouseButtonDown())
-            selectPitchEdit (selectedPitchEditId);
-        pitchEditShownRevision = revision;
-        undoPitchEdit.setEnabled (audioProcessor.canUndoPitchEdit());
-        redoPitchEdit.setEnabled (audioProcessor.canRedoPitchEdit());
-        pitchEditStatus.setText (juce::String ((int) edits.size()) + " note objects"
-            + juce::String::fromUTF8 ("   \xc2\xb7   ")
-            + juce::String (audioProcessor.parameters().getRawParameterValue ("usePitchEdits")->load() > 0.5f
-                                ? "edited playback active" : "edited playback off"),
-            juce::dontSendNotification);
-    }
+    const int character = activeCharacter();
+    for (int i = 0; i < (int) characterTiles.size(); ++i)
+        characterTiles[(size_t) i]->setToggleState (i == character, juce::dontSendNotification);
 
     // Keep the Scale Lock macro lit only while it is actually armed (Polyphonic + AutoKey),
     // so toggling either underlying control directly stays reflected.
@@ -1731,31 +1739,19 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
                         : origin.source == SattariAutoPitchAudioProcessor::KeyOrigin::Source::KeyMap    ? KBMode::Map
                         : origin.source == SattariAutoPitchAudioProcessor::KeyOrigin::Source::AutoKey  ? KBMode::Auto
                         : KBMode::Manual;
-    keyButton.setState (kbMode, origin.root, origin.scale);
+    const bool detected = kbMode == KBMode::Auto;
+    const bool wantsSongKey = audioProcessor.parameters().getRawParameterValue ("followSongKey")->load() > 0.5f;
+    keyButton.setState (kbMode, origin.root, origin.scale,
+                        ! detected || origin.confidence >= SattariAutoPitchAudioProcessor::kMinBusKeyConfidence,
+                        detected && audioProcessor.autoKeyFallsBackToChromatic (origin.confidence),
+                        wantsSongKey && kbMode != KBMode::Follow);
 
-    // Smoothed "lock" meter: track pitch confidence while voiced, hold between notes
-    // so the meter reflects how settled detection is rather than flickering per-note.
-    const float lockTarget = snap.voiced ? snap.confidence : keyLock;
-    keyLock += 0.12f * (lockTarget - keyLock);
-    keyButton.setConfidence (keyLock);
-
-    // Highlight the button matching the active source so the current mode is obvious.
-    const auto acc = juce::Colour (sattari::brand::productAccent ("auto-pitch"));
-    const auto idle = juce::Colour (sattari::brand::kPanelRaised);
-    autoDetectBtn.setColour (juce::TextButton::buttonColourId, kbMode == KBMode::Auto   ? acc.withAlpha (0.85f) : idle);
-    followSongBtn.setColour (juce::TextButton::buttonColourId, kbMode == KBMode::Follow ? acc.withAlpha (0.85f) : idle);
-    setKeyBtn.setColour     (juce::TextButton::buttonColourId, kbMode == KBMode::Manual ? acc.withAlpha (0.85f) : idle);
-
-    // Pills light for the key actually in use (the followed/detected key when
-    // overriding, the manual key otherwise) — not the stale dropdown value.
-    pillRow.setScale (origin.root, origin.scale);
-    pillRow.setDetectedMidi (snap.detectedMidi);
-    pillRow.setEnabledMask (juce::jlimit (0, 4095,
-        juce::roundToInt (audioProcessor.parameters().getRawParameterValue ("enabledNotes")->load())));
-
-    detuneLabel.setText (snap.voiced
-        ? "Detune " + juce::String (snap.correctionCents, 1) + " ct"
-        : "Detune -", juce::dontSendNotification);
+    // Light what the user chose; the key card says when it has no result yet. A
+    // driving key map overrides all three, so none is lit.
+    const bool mapped = kbMode == KBMode::Map;
+    followSongBtn.setToggleState (! mapped && wantsSongKey, juce::dontSendNotification);
+    autoDetectBtn.setToggleState (! mapped && ! wantsSongKey && detected, juce::dontSendNotification);
+    setKeyBtn.setToggleState     (! mapped && ! wantsSongKey && ! detected, juce::dontSendNotification);
 
     //  Persistent musical summary. The song model when it exists (it is the
     //  richer truth), otherwise the live key state — ALWAYS labelled with its
@@ -1783,7 +1779,7 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
                             : summaryOrigin.source == SattariAutoPitchAudioProcessor::KeyOrigin::Source::AutoKey   ? "AUTO"
                                                                                                                    : "MANUAL";
             text << src << "  " << nm[juce::jlimit (0, 11, summaryOrigin.root)]
-                 << (summaryOrigin.scale == 1 ? " minor" : summaryOrigin.scale == 2 ? "" : " major");
+                 << " " << scaleNames[juce::jlimit (0, scaleNames.size() - 1, summaryOrigin.scale)].toLowerCase();
             if (summaryOrigin.dynamic)
                 text << "  -  rev " << summaryOrigin.revision;
             if (summaryOrigin.source == SattariAutoPitchAudioProcessor::KeyOrigin::Source::AutoKey
@@ -1907,7 +1903,7 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
         const bool transpose = params.getRawParameterValue ("xposeMode")->load() > 0.5f;
         const bool poly = params.getRawParameterValue ("polyphonic")->load() > 0.5f
                        && params.getRawParameterValue ("enableCorrection")->load() > 0.5f;
-        const bool live = liveModeButton.getToggleState() && ! transpose && ! poly;
+        const bool live = audioProcessor.parameters().getRawParameterValue ("liveMode")->load() > 0.5f && ! transpose && ! poly;
         const auto mode = transpose ? "TRANSPOSE" : poly ? "POLY"
                          : live ? (liveProfile.getSelectedItemIndex() == 1 ? "RANGE"
                                 : extremeLiveButton.getToggleState() ? "EXTREME" : "ULTRA")
@@ -2073,12 +2069,13 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
     const bool polyActive = correctionActive && ap.getRawParameterValue ("polyphonic")->load() > 0.5f;
     juce::Component* correctionControls[] = {
         &retuneSpeed, &flexTune, &humanize, &styleSelect, &styleCaptionLabel,
-        &retuneSpeedCaption, &flexTuneCaption, &humanizeCaption, &pillRow, &editNotesLabel,
+        &retuneSpeedCaption, &humanizeCaption, &lensAmount, &lensAmountCaption,
         &flexAmt, &transition, &throat, &vibratoKnob, &classicMode, &doNoHarm,
         &formantPreserve, &polyphonic, &scaleLock, &formantShift, &flexAmtCaption, &transitionCaption,
         &throatCaption, &vibratoCaption, &formantCaption, &addVibrato, &vibratoRate,
         &vibratoOnset, &addVibratoCaption, &vibratoRateCaption, &vibratoOnsetCaption,
-        &midiTarget
+        &midiTarget, &lensSpeed, &lensSpeedCaption, &lensTransition, &lensTransitionCaption,
+        &lensFlex, &lensFlexCaption, &lensHumanize, &lensHumanizeCaption, &lensVibrato, &lensVibratoCaption
     };
     for (auto* c : correctionControls)
         setControlActive (*c, correctionActive);
@@ -2093,13 +2090,16 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
         &throat, &throatCaption, &vibratoKnob, &vibratoCaption,
         &classicMode, &doNoHarm, &formantPreserve, &formantShift, &formantCaption,
         &addVibrato, &addVibratoCaption, &vibratoRate, &vibratoRateCaption,
-        &vibratoOnset, &vibratoOnsetCaption, &midiTarget
+        &vibratoOnset, &vibratoOnsetCaption, &midiTarget,
+        &lensSpeed, &lensSpeedCaption, &lensTransition, &lensTransitionCaption,
+        &lensFlex, &lensFlexCaption, &lensHumanize, &lensHumanizeCaption, &lensVibrato, &lensVibratoCaption
     };
     for (auto* c : monoOnly) setControlActive (*c, correctionActive && ! polyActive);
     const auto monoHint = polyActive
         ? "Not used by Poly. Use Amount, Edit Notes, High Tracking and Tonal Focus."
         : "";
-    for (auto* slider : { &retuneSpeed, &humanize, &flexAmt }) slider->setTooltip (monoHint);
+    for (auto* slider : { &retuneSpeed, &humanize, &flexAmt, &lensSpeed, &lensTransition, &lensFlex, &lensHumanize, &lensVibrato })
+        slider->setTooltip (monoHint);
     doNoHarm.setTooltip (polyActive ? monoHint : "Conservative monophonic correction.");
     for (auto* c : { (juce::Component*) &polyHarmonyKnob, (juce::Component*) &polyHarmonyCaption,
                      (juce::Component*) &highTrackKnob, (juce::Component*) &highTrackCaption,
@@ -2113,14 +2113,25 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
 
 void SattariAutoPitchAudioProcessorEditor::setControlActive (juce::Component& c, bool on)
 {
-    if (c.isEnabled() != on)       c.setEnabled (on);
-    const float a = on ? 1.0f : 0.4f;
+    if (c.isEnabled() != on)
+    {
+        c.setEnabled (on);
+        // JUCE drops toggle changes on a disabled button, so catch up with any
+        // automation or preset that arrived meanwhile.
+        if (const auto id = c.getProperties()["paramId"].toString(); on && id.isNotEmpty())
+            if (auto* b = dynamic_cast<juce::Button*> (&c))
+                b->setToggleState (audioProcessor.parameters().getRawParameterValue (id)->load() > 0.5f, juce::dontSendNotification);
+    }
+    const float a = on ? 1.0f : 0.5f;
     if (std::abs (c.getAlpha() - a) > 1.0e-6f) c.setAlpha (a);
 }
 
 void SattariAutoPitchAudioProcessorEditor::setWorkspace (Workspace w)
 {
+    if (w == Workspace::lens && audioProcessor.isPolyVariant()) w = Workspace::dial;
     workspace = w;
+    for (auto& [button, target] : workspaceTabs)
+        button->setToggleState (target == w, juce::dontSendNotification);
     for (auto& voice : harmonyVoices)
         setControlActive (voice.formant, audioProcessor.harmonyFormantsAvailable());
     resized();
@@ -2128,7 +2139,10 @@ void SattariAutoPitchAudioProcessorEditor::setWorkspace (Workspace w)
 
 void SattariAutoPitchAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    lookAndFeel.paintSuiteBackground (g, getLocalBounds());
+    g.fillAll (graphite::background);
+    g.setColour (graphite::hairline);
+    g.drawHorizontalLine (84, 0.0f, (float) getWidth());
+    g.drawHorizontalLine (getHeight() - 33, 0.0f, (float) getWidth());
 }
 
 void SattariAutoPitchAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
@@ -2180,500 +2194,411 @@ void SattariAutoPitchAudioProcessorEditor::filesDropped (const juce::StringArray
     {
         audioProcessor.analyseSongFileAsync (juce::File (files[0]));
         //  The analysis lands in the KEY workspace — take the user there.
-        wsKeyButton.setToggleState (true, juce::dontSendNotification);
         setWorkspace (Workspace::key);
     }
 }
 
 void SattariAutoPitchAudioProcessorEditor::resized()
 {
-    //  One page, four bands: header / everyday controls / graph / ADVANCED drawer.
-    //  The former tab panels survive as the band containers so that none of their
-    //  ~60 children needed reparenting — only this function changed shape.
-    auto area = getLocalBounds().reduced (16);
+    //  Header (presets, source) / tabs + engine / one workspace / status footer.
+    auto all = getLocalBounds();
+    auto header = all.removeFromTop (84).reduced (16, 0);
+    auto footer = all.removeFromBottom (32).reduced (16, 0);
+    const auto body = all.reduced (16, 12);
 
-    // ---- Header band -----------------------------------------------------------
-    auto header = area.removeFromTop (50);
-    title.setBounds (header.removeFromLeft (240));
-    header.removeFromLeft (10);
+    auto top = header.removeFromTop (46).withTrimmedTop (9).withTrimmedBottom (7);
+    title.setBounds (top.removeFromLeft (212));
+    top.removeFromLeft (10);
+    vocalRange.setBounds (top.removeFromRight (138));
+    top.removeFromRight (6);
+    vocalRangeCaption.setBounds (top.removeFromRight (46));
+    top.removeFromRight (12);
+    abRow.setBounds (top.removeFromRight (124));
+    top.removeFromRight (8);
+    savePresetButton.setBounds (top.removeFromRight (54));
+    top.removeFromRight (6);
+    const int presetWidth = juce::jmin (220, (top.getWidth() - 6) / 2);
+    factoryPresets.setBounds (top.removeFromLeft (presetWidth));
+    top.removeFromLeft (6);
+    userPresets.setBounds (top.removeFromLeft (presetWidth));
 
-    auto vocalBlock = header.removeFromLeft (150);
-    vocalRangeCaption.setBounds (vocalBlock.removeFromTop (14));
-    vocalRange.setBounds (vocalBlock);
-    header.removeFromLeft (12);
-
-    //  Engine mode: one pill, lit while Live Mode runs, with the ACTIVE engine's
-    //  reported delay beside it. The old three-item combo pretending to offer
-    //  locked-off engines is gone.
-    auto engineBlock = header.removeFromLeft (310);
-    engineBlock.removeFromTop (10);
-    liveModeButton.setBounds (engineBlock.removeFromLeft (58).reduced (0, 2));
-    engineBlock.removeFromLeft (6);
-    extremeLiveButton.setBounds (engineBlock.removeFromLeft (48).reduced (0, 2));
-    engineBlock.removeFromLeft (6);
-    liveProfile.setBounds (engineBlock.removeFromLeft (102).reduced (0, 2));
-    engineBlock.removeFromLeft (6);
-    latencyReadout.setBounds (engineBlock);
-
-    auto presetCol = header.removeFromRight (300);
-    auto factoryRow = presetCol.removeFromTop (24);
-    abRow.setBounds (factoryRow.removeFromRight (84));
-    factoryRow.removeFromRight (6);
-    factoryPresets.setBounds (factoryRow);
-    presetCol.removeFromTop (2);
-    auto userRow = presetCol;
-    savePresetButton.setBounds (userRow.removeFromRight (60));
-    userRow.removeFromRight (4);
-    userPresets.setBounds (userRow);
-
-    area.removeFromTop (4);
-
-    // ---- Workspace bar: KEY | TUNE | HARMONY | EDIT + the persistent summary ----
+    auto bar = header.withTrimmedTop (2);
+    for (auto& [button, target] : workspaceTabs)
     {
-        auto wsRow = area.removeFromTop (26);
-        for (auto* b : { &wsKeyButton, &wsTuneButton, &wsHarmonyButton, &wsEditButton })
-        {
-            b->setBounds (wsRow.removeFromLeft (86));
-            wsRow.removeFromLeft (6);
-        }
-        wsRow.removeFromLeft (10);
-        scanClipButton.setBounds (wsRow.removeFromRight (136));
-        wsRow.removeFromRight (8);
-        headerSummary.setBounds (wsRow);
+        const int width = juce::roundToInt (juce::GlyphArrangement::getStringWidth (graphite::font (12.0f, true), button->getButtonText())) + 26;
+        button->setBounds (bar.removeFromLeft (width));
+        bar.removeFromLeft (4);
     }
+    auto engine = bar.withTrimmedTop (4).withTrimmedBottom (6);
+    latencyReadout.setBounds (engine.removeFromRight (132));
+    engine.removeFromRight (8);
+    liveProfile.setBounds (engine.removeFromRight (132));
+    engine.removeFromRight (6);
+    extremeLiveButton.setBounds (engine.removeFromRight (54));
+    engine.removeFromRight (6);
+    liveModeButton.setBounds (engine.removeFromRight (54));
+
+    auto foot = footer.withTrimmedTop (4).withTrimmedBottom (4);
+    scanClipButton.setBounds (foot.removeFromRight (112));
+    foot.removeFromRight (12);
+    songStatusLabel.setBounds (foot.removeFromRight (foot.getWidth() / 2));
+    foot.removeFromRight (8);
+    headerSummary.setBounds (foot);
+
+    const std::pair<juce::Component*, Workspace> panels[] {
+        { &basicPanel, Workspace::dial }, { &lensPanel, Workspace::lens }, { &keyPanel, Workspace::key },
+        { &harmonyPanel, Workspace::harmony }, { &editPanel, Workspace::edit }, { &proPanel, Workspace::advanced } };
+    for (const auto& [panel, target] : panels)
+    {
+        panel->setVisible (target == workspace);
+        panel->setBounds (target == workspace ? body : juce::Rectangle<int>());
+    }
+    const auto local = body.withZeroOrigin();
+    switch (workspace)
+    {
+        case Workspace::dial:     layoutDial (local); break;
+        case Workspace::lens:     layoutLens (local); break;
+        case Workspace::key:      layoutKey (local); break;
+        case Workspace::harmony:  layoutHarmony (local); break;
+        case Workspace::edit:     layoutEdit (local); break;
+        case Workspace::advanced: layoutAdvanced (local); break;
+    }
+}
+
+void SattariAutoPitchAudioProcessorEditor::layoutDial (juce::Rectangle<int> area)
+{
+    auto left = area.removeFromLeft (juce::jlimit (204, 280, area.getWidth() * 21 / 100));
+    auto right = area.removeFromRight (juce::jlimit (244, 330, area.getWidth() * 30 / 100));
+
+    characterCaption.setBounds (left.removeFromTop (20));
+    left.removeFromTop (4);
+    const int tiles = juce::jmax (1, (int) characterTiles.size());
+    const int tileHeight = juce::jmin (104, (left.getHeight() - 8 * (tiles - 1)) / tiles);
+    for (auto& tile : characterTiles)
+    {
+        tile->setBounds (left.removeFromTop (tileHeight));
+        left.removeFromTop (8);
+    }
+
+    oneDial.setBounds (area.reduced (14, 0));
+
+    keyButton.setBounds (right.removeFromTop (96));
+    right.removeFromTop (8);
+    auto row = right.removeFromTop (28);
+    const int third = (row.getWidth() - 12) / 3;
+    followSongBtn.setBounds (row.removeFromLeft (third + 10));
+    row.removeFromLeft (6);
+    autoDetectBtn.setBounds (row.removeFromLeft (third + 10));
+    row.removeFromLeft (6);
+    setKeyBtn.setBounds (row);
+    right.removeFromTop (8);
+    keyHelp.setBounds (right.removeFromTop (34));
+    right.removeFromTop (14);
+
+    enableCorrection.setBounds (right.removeFromBottom (24));
+    right.removeFromBottom (10);
+    std::vector<std::pair<juce::Slider*, juce::Label*>> fine;
+    if (audioProcessor.isPolyVariant())
+        fine = { { &tonalFocusKnob, &tonalFocusCaption }, { &highTrackKnob, &highTrackCaption }, { &polyHarmonyKnob, &polyHarmonyCaption } };
+    else
+        fine = { { &retuneSpeed, &retuneSpeedCaption }, { &humanize, &humanizeCaption }, { &formantShift, &formantCaption } };
+    fine.push_back ({ &outputGain, &outputCaption });
+    const int pitch = juce::jlimit (44, 88, right.getHeight() / (int) fine.size());
+    for (auto& [slider, caption] : fine)
+        placeFine (*slider, *caption, right.removeFromTop (pitch).removeFromTop (40));
+}
+
+void SattariAutoPitchAudioProcessorEditor::layoutLens (juce::Rectangle<int> area)
+{
+    auto bar = area.removeFromTop (28);
+    lensCapture.setBounds (bar.removeFromLeft (140));
+    bar.removeFromLeft (8);
+    lensUse.setBounds (bar.removeFromLeft (158));
+    lensRedo.setBounds (bar.removeFromRight (64));
+    bar.removeFromRight (6);
+    lensUndo.setBounds (bar.removeFromRight (64));
     area.removeFromTop (8);
 
-    const bool inKey  = workspace == Workspace::key;
-    const bool inTune = workspace == Workspace::tune;
-    const bool inEdit = workspace == Workspace::edit;
-    const bool inHarm = workspace == Workspace::harmony;
-    harmonyPanel.setVisible (inHarm);
-    keyPanel.setVisible (inKey);
-    basicPanel.setVisible (inTune);
-    editPanel.setVisible (inTune || inEdit);
-    advancedToggle.setVisible (inTune);
-    songStatusLabel.setVisible (inTune);    // KEY and EDIT have their own status surfaces
-
-    // keyPanel and harmonyPanel are added after the shared header in the
-    // constructor. Some JUCE host repaint paths therefore promoted a workspace
-    // panel over the header when it became visible, producing a completely blank
-    // top band in KEY/HARMONY. Reassert the persistent chrome's z-order whenever
-    // the workspace changes.
-    for (auto* c : { (juce::Component*) &title, (juce::Component*) &vocalRangeCaption,
-                     (juce::Component*) &vocalRange, (juce::Component*) &liveModeButton,
-                     (juce::Component*) &extremeLiveButton, (juce::Component*) &liveProfile,
-                     (juce::Component*) &latencyReadout, (juce::Component*) &factoryPresets,
-                     (juce::Component*) &userPresets, (juce::Component*) &savePresetButton,
-                     (juce::Component*) &abRow, (juce::Component*) &wsKeyButton,
-                     (juce::Component*) &wsTuneButton, (juce::Component*) &wsHarmonyButton,
-                     (juce::Component*) &wsEditButton, (juce::Component*) &headerSummary,
-                     (juce::Component*) &scanClipButton })
-        c->toFront (false);
-
-    // ---- HARMONY workspace -------------------------------------------------------
-    if (inHarm)
+    auto fineRow = area.removeFromBottom (44);
+    area.removeFromBottom (12);
+    const std::pair<juce::Slider*, juce::Label*> fine[] {
+        { &lensSpeed, &lensSpeedCaption }, { &lensTransition, &lensTransitionCaption }, { &lensFlex, &lensFlexCaption },
+        { &lensHumanize, &lensHumanizeCaption }, { &lensVibrato, &lensVibratoCaption } };
+    const int gap = 22, width = (fineRow.getWidth() - 4 * gap) / 5;
+    for (const auto& [slider, caption] : fine)
     {
-        basicPanel.setBounds ({}); proPanel.setBounds ({}); editPanel.setBounds ({});
-        harmonyPanel.setBounds (area);
-        auto h = juce::Rectangle<int> (0, 0, harmonyPanel.getWidth(),
-                                       harmonyPanel.getHeight()).reduced (8);
-        auto top = h.removeFromTop (30);
-        harmonyHeaderLabel.setBounds (top.removeFromLeft (140));
-        harmonyModeBox.setBounds (top.removeFromLeft (260).reduced (0, 2));
-        top.removeFromLeft (10);
-        harmonyVoiceOnly.setBounds (top.removeFromLeft (126).reduced (0, 3));
-        h.removeFromTop (4);
-        harmonyStatusLabel.setBounds (h.removeFromTop (22));
-        h.removeFromTop (6);
-
-        const std::array<juce::Slider*, 12> macroSliders {
-            &harmonyMix, &harmonyLead, &harmonyGlide, &harmonyHumanPitch,
-            &harmonyHumanTime, &harmonyVibratoRate, &harmonyEnsemble, &harmonyEnsembleDepth,
-            &harmonyEnsembleRate, &harmonyEnsembleSpread, &harmonyLowCut,
-            &harmonyHighCut
-        };
-        for (int rowIndex = 0; rowIndex < 2; ++rowIndex)
-        {
-            auto macroRow = h.removeFromTop (48);
-            const int first = rowIndex == 0 ? 0 : 6;
-            const int count = 6;
-            const int cells = 6;
-            const int cellWidth = macroRow.getWidth() / cells;
-            for (int i = 0; i < count; ++i)
-            {
-                auto cell = macroRow.removeFromLeft (cellWidth).reduced (3, 0);
-                harmonyMacroLabels[(size_t) (first + i)].setBounds (cell.removeFromTop (14));
-                macroSliders[(size_t) (first + i)]->setBounds (cell.reduced (0, 2));
-            }
-        }
-        h.removeFromTop (6);
-
-        for (int v = 0; v < 4; ++v)
-        {
-            auto& strip = harmonyVoices[(size_t) v];
-            auto voiceArea = h.removeFromTop (76);
-            auto row = voiceArea.removeFromTop (32);
-            strip.caption.setBounds (row.removeFromLeft (36));
-            strip.enable.setBounds (row.removeFromLeft (50).reduced (2, 5));
-            strip.solo.setBounds (row.removeFromLeft (34).reduced (2, 5));
-            row.removeFromLeft (6);
-            strip.role.setBounds (row.removeFromLeft (138).reduced (0, 4));
-            row.removeFromLeft (8);
-            strip.degrees.setBounds (row.removeFromLeft (112).reduced (0, 6));
-            row.removeFromLeft (6);
-            strip.octave.setBounds (row.removeFromLeft (112).reduced (0, 6));
-            row.removeFromLeft (10);
-            strip.readout.setBounds (row);
-
-            const std::array<juce::Slider*, 6> sliders {
-                &strip.level, &strip.pan, &strip.delay, &strip.detune, &strip.vibrato, &strip.formant
-            };
-            const std::array<juce::Label*, 6> labels {
-                &strip.levelLabel, &strip.panLabel, &strip.delayLabel,
-                &strip.detuneLabel, &strip.vibratoLabel, &strip.formantLabel
-            };
-            const int cellWidth = voiceArea.getWidth() / 6;
-            for (int i = 0; i < 6; ++i)
-            {
-                auto cell = voiceArea.removeFromLeft (cellWidth).reduced (4, 0);
-                labels[(size_t) i]->setBounds (cell.removeFromTop (13));
-                sliders[(size_t) i]->setBounds (cell.reduced (0, 1));
-            }
-            h.removeFromTop (3);
-        }
-        return;
+        placeFine (*slider, *caption, fineRow.removeFromLeft (width));
+        fineRow.removeFromLeft (gap);
     }
 
-    // ---- KEY workspace -----------------------------------------------------------
-    if (inKey)
-    {
-        keyPanel.setBounds (area);
-        auto k = juce::Rectangle<int> (0, 0, keyPanel.getWidth(), keyPanel.getHeight()).reduced (8);
-        const bool haveModel = songModelSeenRegions > 0;
-        keyHintLabel.setVisible (! haveModel);
-        if (! haveModel)
-        {
-            keyHintLabel.setBounds (k);
-            //  Zero EVERY populated-state child, not just some: going populated
-            //  -> empty (clearSongFileResult, or loading a project) otherwise
-            //  leaves these floating at their last bounds over the drop hint.
-            for (auto* c : { (juce::Component*) &keyBigLabel, (juce::Component*) &keyMetaLabel,
-                             (juce::Component*) &keyAltLabel, (juce::Component*) &songMapView,
-                             (juce::Component*) &keySectionsLabel,
-                             (juce::Component*) &keyChordsLabel, (juce::Component*) &keyModsLabel,
-                             (juce::Component*) &keyInspectorLabel,
-                             (juce::Component*) &followSongMapButton,
-                             (juce::Component*) &regionRootBox, (juce::Component*) &regionScaleBox,
-                             (juce::Component*) &regionApplyButton })
-                c->setBounds ({});
-        }
-        else
-        {
-            auto head = k.removeFromTop (52);
-            keyBigLabel.setBounds (head.removeFromLeft (juce::jmax (260, head.getWidth() / 2)));
-            //  Follow Song Map sits WITH the map it follows, not in a drawer.
-            followSongMapButton.setBounds (head.removeFromRight (190).reduced (0, 12));
-            keyMetaLabel.setBounds (k.removeFromTop (24));
-            keyAltLabel.setBounds (k.removeFromTop (20));
-            k.removeFromTop (6);
+    auto amountColumn = area.removeFromRight (64);
+    area.removeFromRight (8);
+    lensAmountCaption.setBounds (amountColumn.removeFromTop (20));
+    lensAmount.setBounds (amountColumn);
+    pitchLens.setBounds (area);
+}
 
-            //  Region editing row: pick a region on the map, set its key.
-            auto editRow = k.removeFromBottom (26);
-            regionApplyButton.setBounds (editRow.removeFromLeft (150));
-            editRow.removeFromLeft (8);
-            regionRootBox.setBounds (editRow.removeFromLeft (80));
-            editRow.removeFromLeft (6);
-            regionScaleBox.setBounds (editRow.removeFromLeft (90));
-            editRow.removeFromLeft (12);
-            keyInspectorLabel.setBounds (editRow);
-            k.removeFromBottom (4);
-            keyModsLabel.setBounds (k.removeFromBottom (20));
-            keyChordsLabel.setBounds (k.removeFromBottom (20));
-            keySectionsLabel.setBounds (k.removeFromBottom (20));
-            k.removeFromBottom (6);
-            songMapView.setBounds (k);
-        }
-        proPanel.setBounds ({});
-        harmonyPanel.setBounds ({});
-        return;   // KEY owns the whole body; the other bands are hidden
-    }
-
-    // ---- EDIT workspace: the graph gets everything ------------------------------
-    if (inEdit)
-    {
-        basicPanel.setBounds ({});
-        proPanel.setBounds ({});
-        editPanel.setBounds (area);
-        layoutEditPanel (true);
-        return;
-    }
-
-    // ---- Everyday band (the old BASIC panel, compacted) -------------------------
-    const int basicH = 236;
-    basicPanel.setBounds (area.removeFromTop (basicH));
-    {
-        auto b = juce::Rectangle<int> (0, 0, basicPanel.getWidth(), basicH);
-        auto left = b.removeFromLeft ((int) (b.getWidth() * 0.56f));
-        b.removeFromLeft (12);
-        auto right = b;
-
-        keyButton.setBounds (left.removeFromTop (46));
-        left.removeFromTop (4);
-        auto keyBtnRow = left.removeFromTop (26);
-        const int keyBw = (keyBtnRow.getWidth() - 12) / 3;
-        autoDetectBtn.setBounds (keyBtnRow.removeFromLeft (keyBw));
-        keyBtnRow.removeFromLeft (6);
-        followSongBtn.setBounds (keyBtnRow.removeFromLeft (keyBw));
-        keyBtnRow.removeFromLeft (6);
-        setKeyBtn.setBounds (keyBtnRow);
-        left.removeFromTop (6);
-
-        auto meterRow = left;
-        noteDisplay.setBounds (meterRow.removeFromLeft ((int) (meterRow.getWidth() * 0.46f)));
-        meterRow.removeFromLeft (10);
-        editNotesLabel.setBounds (meterRow.removeFromTop (14));
-        pillRow.setBounds (meterRow.removeFromTop (72));
-        meterRow.removeFromTop (4);
-        detuneLabel.setBounds (meterRow.removeFromTop (22));
-
-        //  Right: the everyday knobs in one row — the big retune plus two smalls —
-        //  and the style selector under them.
-        auto knobRow = right.removeFromTop (170);
-        auto bigCell = knobRow.removeFromLeft ((int) (knobRow.getWidth() * 0.44f));
-        retuneSpeedCaption.setBounds (bigCell.removeFromTop (14));
-        const int bigSide = juce::jmin (bigCell.getWidth(), bigCell.getHeight());
-        retuneSpeed.setBounds (bigCell.withSizeKeepingCentre (bigSide, bigSide));
-        const int kw = knobRow.getWidth() / 2;
-        auto flexCell = knobRow.removeFromLeft (kw);
-        flexTuneCaption.setBounds (flexCell.removeFromTop (14));
-        flexTune.setBounds (flexCell.reduced (6));
-        auto humanCell = knobRow;
-        humanizeCaption.setBounds (humanCell.removeFromTop (14));
-        humanize.setBounds (humanCell.reduced (6));
-
-        right.removeFromTop (4);
-        auto styleRow = right.removeFromTop (44);
-        styleCaptionLabel.setBounds (styleRow.removeFromTop (14));
-        styleSelect.setBounds (styleRow.removeFromTop (28).removeFromLeft (juce::jmin (280, styleRow.getWidth())));
-    }
-
+void SattariAutoPitchAudioProcessorEditor::layoutEdit (juce::Rectangle<int> area)
+{
+    auto bar = area.removeFromTop (28);
+    capturePitchEdits.setBounds (bar.removeFromLeft (140));
+    bar.removeFromLeft (8);
+    usePitchEdits.setBounds (bar.removeFromLeft (158));
+    bar.removeFromLeft (8);
+    graphTimeCorrection.setBounds (bar.removeFromLeft (150));
+    bar.removeFromLeft (12);
+    pitchEditStatus.setBounds (bar);
     area.removeFromTop (6);
 
-    // ---- ADVANCED drawer (bottom): toggle bar + the old PRO panel ---------------
-    auto drawerBar = area.removeFromBottom (24);
-    advancedToggle.setBounds (drawerBar.removeFromLeft (110));
-    drawerBar.removeFromLeft (10);
-    songStatusLabel.setBounds (drawerBar);
-
-    //  An open drawer gets its full height before the graph does: its content is
-    //  fixed-size rows that clip, while the timeline shrinks gracefully. 100 px of
-    //  graph stays as a floor so the playhead never vanishes entirely.
-    const int drawerH = advancedOpen ? juce::jmin (280, area.getHeight() - 124) : 0;
-    if (drawerH > 0)
+    auto commands = area.removeFromTop (28);
+    for (auto* button : { &undoPitchEdit, &redoPitchEdit, &splitPitchEdit, &joinPitchEdit, &deletePitchEdit, &clearPitchEdits })
     {
-        area.removeFromBottom (6);
-        proPanel.setBounds (area.removeFromBottom (drawerH));
+        button->setBounds (commands.removeFromLeft (66));
+        commands.removeFromLeft (6);
+    }
+    fitPitchEdit.setBounds (commands.removeFromRight (52));
+    commands.removeFromRight (4);
+    zoomInPitchEdit.setBounds (commands.removeFromRight (34));
+    commands.removeFromRight (4);
+    zoomOutPitchEdit.setBounds (commands.removeFromRight (34));
+    area.removeFromTop (4);
+    pitchEditHelp.setBounds (area.removeFromTop (22));
+    area.removeFromTop (4);
+
+    auto controls = area.removeFromBottom (102);
+    area.removeFromBottom (10);
+    const std::pair<juce::Label*, juce::Slider*> cells[] {
+        { &objectAmountLabel, &objectAmount }, { &objectRetuneLabel, &objectRetune }, { &objectTransitionLabel, &objectTransition },
+        { &objectHumanizeLabel, &objectHumanize }, { &objectVibratoLabel, &objectVibrato }, { &objectFormantLabel, &objectFormant },
+        { &objectTimeLabel, &objectTime }, { &objectGainLabel, &objectGain } };
+    const int gap = 18, width = (controls.getWidth() - 3 * gap) / 4;
+    for (int i = 0; i < 8; ++i)
+    {
+        auto cell = juce::Rectangle<int> (controls.getX() + (i % 4) * (width + gap), controls.getY() + (i / 4) * 54, width, 46);
+        cells[i].first->setBounds (cell.removeFromTop (17));
+        cells[i].second->setBounds (cell);
+    }
+    pitchEditTimeline.setBounds (area);
+}
+
+void SattariAutoPitchAudioProcessorEditor::layoutAdvanced (juce::Rectangle<int> area)
+{
+    //  Three columns of cards. Heights are natural at the minimum window and
+    //  stretch evenly with it, so a large window is spacious rather than empty.
+    proPanel.cards.clear();
+    const bool poly = audioProcessor.isPolyVariant();
+    const int gap = 12, columnWidth = (area.getWidth() - 2 * gap) / 3;
+    const float k = juce::jlimit (1.0f, 1.55f, (float) area.getHeight() / 606.0f);
+    const auto px = [k] (int v) { return juce::roundToInt ((float) v * k); };
+    const auto card = [this] (juce::Rectangle<int>& column, int height, const char* cardTitle)
+    {
+        const auto r = column.removeFromTop (height);
+        column.removeFromTop (12);
+        proPanel.cards.push_back ({ r, cardTitle });
+        return r.reduced (14, 0).withTrimmedTop (30).withTrimmedBottom (10);
+    };
+
+    auto c1 = area.removeFromLeft (columnWidth);
+    area.removeFromLeft (gap);
+    auto c2 = area.removeFromLeft (columnWidth);
+    area.removeFromLeft (gap);
+    auto c3 = area;
+
+    {
+        auto in = card (c1, 40 + px (25) * 7 + px (34), "ENGINE");
+        for (auto* t : { &doNoHarm, &formantPreserve, &classicMode, &midiTarget, &polyphonic, &scaleLock, &neuralPitch })
+            t->setBounds (in.removeFromTop (px (25)).withSizeKeepingCentre (in.getWidth(), 24));
+        auto row = in.withSizeKeepingCentre (in.getWidth(), 26);
+        styleCaptionLabel.setBounds (row.removeFromLeft (50));
+        styleSelect.setBounds (row);
+    }
+    {
+        auto in = card (c1, 40 + px (48) * 2 + 24, "INPUT AND REFERENCE");
+        placeFine (inputGain, inputCaption, in.removeFromTop (px (48)).removeFromTop (40));
+        placeFine (referenceDetune, referenceDetuneCaption, in.removeFromTop (px (48)).removeFromTop (40));
+        followReference.setBounds (in.removeFromTop (24));
+    }
+    {
+        auto in = card (c1, c1.getHeight(), "STATUS");
+        midiLearnButton.setBounds (in.removeFromBottom (28).removeFromLeft (130));
+        in.removeFromBottom (6);
+        traceStatus.setBounds (in.removeFromTop (juce::jmin (48, in.getHeight() / 2)));
+        in = in.removeFromTop (48);
+        keyDetectionStatus.setBounds (in);
+    }
+
+    {
+        const int knob = px (74);
+        auto in = card (c2, 40 + knob * 2 + 6, "FEEL AND VIBRATO");
+        const auto knobRow = [] (juce::Rectangle<int> row, int columns, std::initializer_list<std::pair<juce::Slider*, juce::Label*>> knobs)
+        {
+            const int w = row.getWidth() / columns;
+            for (const auto& [slider, caption] : knobs) placeMini (*slider, *caption, row.removeFromLeft (w));
+        };
+        knobRow (in.removeFromTop (knob), 4, { { &flexAmt, &flexAmtCaption }, { &transition, &transitionCaption },
+                                               { &throat, &throatCaption }, { &vibratoKnob, &vibratoCaption } });
+        in.removeFromTop (6);
+        knobRow (in.removeFromTop (knob), 4, { { &addVibrato, &addVibratoCaption }, { &vibratoRate, &vibratoRateCaption },
+                                               { &vibratoOnset, &vibratoOnsetCaption } });
+    }
+    {
+        auto in = card (c2, 40 + px (46) * 3, poly ? "SINGLE VOICE MODE" : "POLYPHONIC MODE");
+        const std::array<std::pair<juce::Slider*, juce::Label*>, 3> rows = poly
+            ? std::array<std::pair<juce::Slider*, juce::Label*>, 3> { { { &retuneSpeed, &retuneSpeedCaption }, { &humanize, &humanizeCaption }, { &formantShift, &formantCaption } } }
+            : std::array<std::pair<juce::Slider*, juce::Label*>, 3> { { { &tonalFocusKnob, &tonalFocusCaption }, { &highTrackKnob, &highTrackCaption }, { &polyHarmonyKnob, &polyHarmonyCaption } } };
+        for (const auto& [slider, caption] : rows)
+            placeFine (*slider, *caption, in.removeFromTop (px (46)).removeFromTop (40));
+    }
+    {
+        auto in = card (c2, c2.getHeight(), "TRANSPOSE TO KEY");
+        auto row = in.removeFromTop (28);
+        matchKeyButton.setBounds (row.removeFromRight (84));
+        row.removeFromRight (6);
+        transposeMode.setBounds (row);
+        in.removeFromTop (4);
+        placeFine (transposeSemis, transposeCaption, in.removeFromTop (40));
+        in.removeFromTop (2);
+        transposeReadout.setBounds (in.removeFromTop (20));
+    }
+
+    {
+        auto in = card (c3, c3.getHeight(), "TRACK KEY MAP");
+        useKeyMap.setBounds (in.removeFromTop (24));
+        in.removeFromTop (6);
+        auto row = in.removeFromTop (28);
+        scanTrackButton.setBounds (row.removeFromLeft ((row.getWidth() - 8) / 2));
+        row.removeFromLeft (8);
+        clearMapButton.setBounds (row);
+        in.removeFromTop (8);
+        keyMapStatusLabel.setBounds (in.removeFromBottom (66));
+        in.removeFromBottom (4);
+        keyMapTimeline.setBounds (in);
+    }
+    proPanel.repaint();
+}
+
+void SattariAutoPitchAudioProcessorEditor::layoutKey (juce::Rectangle<int> area)
+{
+    auto k = area;
+    const bool haveModel = songModelSeenRegions > 0;
+    keyHintLabel.setVisible (! haveModel);
+    if (! haveModel)
+    {
+        //  Reachable before a scan too: it is a saved parameter.
+        followSongMapButton.setBounds (k.removeFromTop (28).removeFromRight (190));
+        k.removeFromTop (8);
+        keyHintLabel.setBounds (k);
+        //  Zero EVERY populated-state child, not just some: going populated
+        //  -> empty (clearSongFileResult, or loading a project) otherwise
+        //  leaves these floating at their last bounds over the drop hint.
+        for (auto* c : { (juce::Component*) &keyBigLabel, (juce::Component*) &keyMetaLabel,
+                         (juce::Component*) &keyAltLabel, (juce::Component*) &songMapView,
+                         (juce::Component*) &keySectionsLabel,
+                         (juce::Component*) &keyChordsLabel, (juce::Component*) &keyModsLabel,
+                         (juce::Component*) &keyInspectorLabel,
+                         (juce::Component*) &regionRootBox, (juce::Component*) &regionScaleBox,
+                         (juce::Component*) &regionApplyButton })
+            c->setBounds ({});
     }
     else
     {
-        proPanel.setBounds (area.removeFromBottom (0));
+        auto head = k.removeFromTop (52);
+        keyBigLabel.setBounds (head.removeFromLeft (juce::jmax (260, head.getWidth() / 2)));
+        //  Follow Song Map sits WITH the map it follows, not in a drawer.
+        followSongMapButton.setBounds (head.removeFromRight (190).reduced (0, 12));
+        keyMetaLabel.setBounds (k.removeFromTop (24));
+        keyAltLabel.setBounds (k.removeFromTop (20));
+        k.removeFromTop (6);
+
+        //  Region editing row: pick a region on the map, set its key.
+        auto editRow = k.removeFromBottom (26);
+        regionApplyButton.setBounds (editRow.removeFromLeft (150));
+        editRow.removeFromLeft (8);
+        regionRootBox.setBounds (editRow.removeFromLeft (80));
+        editRow.removeFromLeft (6);
+        regionScaleBox.setBounds (editRow.removeFromLeft (90));
+        editRow.removeFromLeft (12);
+        keyInspectorLabel.setBounds (editRow);
+        k.removeFromBottom (4);
+        keyModsLabel.setBounds (k.removeFromBottom (20));
+        keyChordsLabel.setBounds (k.removeFromBottom (20));
+        keySectionsLabel.setBounds (k.removeFromBottom (20));
+        k.removeFromBottom (6);
+        songMapView.setBounds (k);
     }
-
-    area.removeFromBottom (6);
-
-    // ---- Graph band (the old EDIT panel) — everything that remains --------------
-    editPanel.setBounds (area);
-
-    // ---- Drawer internals: the PRO content reflowed into three columns ----------
-    if (drawerH > 0)
-    {
-        auto pArea = juce::Rectangle<int> (0, 0, proPanel.getWidth(), drawerH).reduced (8, 4);
-        const int colW = (pArea.getWidth() - 24) / 3;
-
-        auto c1 = pArea.removeFromLeft (colW);
-        pArea.removeFromLeft (12);
-        auto c2 = pArea.removeFromLeft (colW);
-        pArea.removeFromLeft (12);
-        auto c3 = pArea;
-
-        //  Column 1: switches + gain/formant knobs.
-        auto t1 = c1.removeFromTop (22);
-        enableCorrection.setBounds (t1.removeFromLeft (t1.getWidth() / 2));
-        doNoHarm.setBounds (t1);
-        auto t2 = c1.removeFromTop (22);
-        formantPreserve.setBounds (t2.removeFromLeft (t2.getWidth() / 2));
-        polyphonic.setBounds (t2);
-        auto t3 = c1.removeFromTop (22);
-        scaleLock.setBounds (t3.removeFromLeft (t3.getWidth() / 2));
-        neuralPitch.setBounds (t3);
-        auto t4 = c1.removeFromTop (22);
-        classicMode.setBounds (t4.removeFromLeft (t4.getWidth() / 2));
-        midiTarget.setBounds (t4);
-        c1.removeFromTop (6);
-        auto gains = c1.removeFromTop (82);
-        const int gw = gains.getWidth() / 3;
-        auto iCell = gains.removeFromLeft (gw);
-        inputCaption.setBounds (iCell.removeFromTop (14));
-        inputGain.setBounds (iCell);
-        auto oCell = gains.removeFromLeft (gw);
-        outputCaption.setBounds (oCell.removeFromTop (14));
-        outputGain.setBounds (oCell);
-        auto fCell = gains;
-        formantCaption.setBounds (fCell.removeFromTop (14));
-        formantShift.setBounds (fCell);
-        c1.removeFromTop (4);
-        referenceDetuneCaption.setBounds (c1.removeFromTop (14));
-        referenceDetune.setBounds (c1.removeFromTop (22));
-        followReference.setBounds (c1.removeFromTop (22));
-
-        //  Column 2: behaviour + generated vibrato.
-        auto beh = c2.removeFromTop (78);
-        const int bw = beh.getWidth() / 4;
-        auto flexAmtCell = beh.removeFromLeft (bw);
-        flexAmtCaption.setBounds (flexAmtCell.removeFromTop (14));
-        flexAmt.setBounds (flexAmtCell);
-        auto transCell = beh.removeFromLeft (bw);
-        transitionCaption.setBounds (transCell.removeFromTop (14));
-        transition.setBounds (transCell);
-        auto throatCell = beh.removeFromLeft (bw);
-        throatCaption.setBounds (throatCell.removeFromTop (14));
-        throat.setBounds (throatCell);
-        auto vibCell = beh;
-        vibratoCaption.setBounds (vibCell.removeFromTop (14));
-        vibratoKnob.setBounds (vibCell);
-        c2.removeFromTop (6);
-        auto gen = c2.removeFromTop (72);
-        const int gw2 = gen.getWidth() / 3;
-        auto depthCell = gen.removeFromLeft (gw2);
-        addVibratoCaption.setBounds (depthCell.removeFromTop (14));
-        addVibrato.setBounds (depthCell);
-        auto rateCell = gen.removeFromLeft (gw2);
-        vibratoRateCaption.setBounds (rateCell.removeFromTop (14));
-        vibratoRate.setBounds (rateCell);
-        auto onsetCell = gen;
-        vibratoOnsetCaption.setBounds (onsetCell.removeFromTop (14));
-        vibratoOnset.setBounds (onsetCell);
-        c2.removeFromTop (6);
-        transposeCaption.setBounds (c2.removeFromTop (14));
-        auto xRow = c2.removeFromTop (24);
-        transposeMode.setBounds (xRow.removeFromLeft ((int) (xRow.getWidth() * 0.62f)));
-        xRow.removeFromLeft (8);
-        matchKeyButton.setBounds (xRow);
-        transposeSemis.setBounds (c2.removeFromTop (24));
-        transposeReadout.setBounds (c2.removeFromTop (16));
-
-        //  Column 3: fine tracking, status, and the Track Key Map.
-        auto ph = c3.removeFromTop (18);
-        polyHarmonyCaption.setBounds (ph.removeFromLeft (ph.getWidth() / 2));
-        polyHarmonyKnob.setBounds (ph);
-        auto ht = c3.removeFromTop (18);
-        highTrackCaption.setBounds (ht.removeFromLeft (ht.getWidth() / 2));
-        highTrackKnob.setBounds (ht);
-        auto tf = c3.removeFromTop (18);
-        tonalFocusCaption.setBounds (tf.removeFromLeft (tf.getWidth() / 2));
-        tonalFocusKnob.setBounds (tf);
-        c3.removeFromTop (4);
-        traceStatus.setBounds (c3.removeFromTop (30));
-        keyDetectionStatus.setBounds (c3.removeFromTop (30));
-        c3.removeFromTop (4);
-        auto kmHeader = c3.removeFromTop (24);
-        //  Proportional, not fixed: at the editor's minimum width this column is
-        //  296 px, and 296 px of fixed widths left MIDI Learn a zero-width button.
-        const int kmW = kmHeader.getWidth() - 12;
-        scanTrackButton.setBounds (kmHeader.removeFromLeft (kmW * 30 / 100));
-        kmHeader.removeFromLeft (4);
-        clearMapButton.setBounds (kmHeader.removeFromLeft (kmW * 20 / 100));
-        kmHeader.removeFromLeft (4);
-        useKeyMap.setBounds (kmHeader.removeFromLeft (kmW * 32 / 100));
-        kmHeader.removeFromLeft (4);
-        midiLearnButton.setBounds (kmHeader);
-        c3.removeFromTop (4);
-        keyMapTimeline.setBounds (c3.removeFromTop (juce::jmax (40, c3.getHeight() - 22)));
-        c3.removeFromTop (2);
-        keyMapStatusLabel.setBounds (c3);
-    }
-
-    layoutEditPanel (false);
 }
 
-void SattariAutoPitchAudioProcessorEditor::layoutEditPanel (bool editMode)
+void SattariAutoPitchAudioProcessorEditor::layoutHarmony (juce::Rectangle<int> area)
 {
-    auto eArea = juce::Rectangle<int> (0, 0, editPanel.getWidth(), editPanel.getHeight()).reduced (4);
-    auto editToolbar = eArea.removeFromTop (28);
-    capturePitchEdits.setBounds (editToolbar.removeFromLeft (132));
-    editToolbar.removeFromLeft (8);
-    usePitchEdits.setBounds (editToolbar.removeFromLeft (152));
-    editToolbar.removeFromLeft (8);
-    graphTimeCorrection.setBounds (editToolbar.removeFromLeft (158));
-    editToolbar.removeFromLeft (14);
-    pitchEditStatus.setBounds (editToolbar);
+    auto h = area;
+    //  Natural at the minimum window, roomier in a larger one.
+    const float k = juce::jlimit (1.0f, 1.45f, (float) area.getHeight() / 600.0f);
+    harmonyPanel.cards.clear();
+    auto top = h.removeFromTop (30);
+    harmonyHeaderLabel.setBounds (top.removeFromLeft (118));
+    harmonyModeBox.setBounds (top.removeFromLeft (230).reduced (0, 2));
+    top.removeFromLeft (10);
+    harmonyVoiceOnly.setBounds (top.removeFromLeft (126).reduced (0, 3));
+    h.removeFromTop (4);
+    harmonyStatusLabel.setBounds (h.removeFromTop (22));
+    h.removeFromTop (6);
 
-    eArea.removeFromTop (4);
-    auto commandBar = editMode ? eArea.removeFromTop (26) : juce::Rectangle<int>();
-    for (auto* button : { &undoPitchEdit, &redoPitchEdit, &splitPitchEdit, &joinPitchEdit, &deletePitchEdit, &clearPitchEdits })
-    {
-        button->setBounds (commandBar.removeFromLeft (70));
-        commandBar.removeFromLeft (5);
-    }
-    commandBar.removeFromLeft (10);
-    zoomOutPitchEdit.setBounds (commandBar.removeFromLeft (34));
-    commandBar.removeFromLeft (3);
-    zoomInPitchEdit.setBounds (commandBar.removeFromLeft (34));
-    commandBar.removeFromLeft (3);
-    fitPitchEdit.setBounds (commandBar.removeFromLeft (52));
-
-    //  On a tight layout (drawer open on a short window) the help line and the
-    //  per-object slider rows yield to the timeline: editing objects is a
-    //  drawer-closed activity, and a graph you cannot see is worth less than
-    //  eight sliders you are not touching.
-    //  TUNE keeps the graph as a monitor: toggles + timeline. The surgical
-    //  chrome — command bar and per-object sliders — is the EDIT workspace.
-    const bool roomy = editMode && eArea.getHeight() >= 260;
-    for (auto* b : { &undoPitchEdit, &redoPitchEdit, &splitPitchEdit, &joinPitchEdit,
-                     &deletePitchEdit, &clearPitchEdits, &zoomOutPitchEdit,
-                     &zoomInPitchEdit, &fitPitchEdit })
-        b->setVisible (editMode);
-    pitchEditHelp.setVisible (roomy);
-    if (roomy)
-    {
-        eArea.removeFromTop (4);
-        pitchEditHelp.setBounds (eArea.removeFromTop (22));
-    }
-
-    auto layoutControlRow = [] (juce::Rectangle<int> row,
-                                std::initializer_list<std::pair<juce::Label*, juce::Slider*>> controls)
-    {
-        const int gap = 8;
-        const int width = (row.getWidth() - gap * ((int) controls.size() - 1)) / (int) controls.size();
-        for (const auto& control : controls)
-        {
-            auto cell = row.removeFromLeft (width);
-            control.first->setBounds (cell.removeFromTop (16));
-            control.second->setBounds (cell);
-            row.removeFromLeft (gap);
-        }
+    const std::array<juce::Slider*, 12> macroSliders {
+        &harmonyMix, &harmonyLead, &harmonyGlide, &harmonyHumanPitch,
+        &harmonyHumanTime, &harmonyVibratoRate, &harmonyEnsemble, &harmonyEnsembleDepth,
+        &harmonyEnsembleRate, &harmonyEnsembleSpread, &harmonyLowCut,
+        &harmonyHighCut
     };
-    for (auto* c : { (juce::Component*) &objectAmount, (juce::Component*) &objectRetune,
-                     (juce::Component*) &objectTransition, (juce::Component*) &objectHumanize,
-                     (juce::Component*) &objectVibrato, (juce::Component*) &objectFormant,
-                     (juce::Component*) &objectTime, (juce::Component*) &objectGain,
-                     (juce::Component*) &objectAmountLabel, (juce::Component*) &objectRetuneLabel,
-                     (juce::Component*) &objectTransitionLabel, (juce::Component*) &objectHumanizeLabel,
-                     (juce::Component*) &objectVibratoLabel, (juce::Component*) &objectFormantLabel,
-                     (juce::Component*) &objectTimeLabel, (juce::Component*) &objectGainLabel })
-        c->setVisible (roomy);
-    if (roomy)
+    for (int rowIndex = 0; rowIndex < 2; ++rowIndex)
     {
-        eArea.removeFromTop (4);
-        auto controlsArea = eArea.removeFromBottom (100);
-        layoutControlRow (controlsArea.removeFromTop (47), {
-            { &objectAmountLabel, &objectAmount }, { &objectRetuneLabel, &objectRetune },
-            { &objectTransitionLabel, &objectTransition }, { &objectHumanizeLabel, &objectHumanize } });
-        controlsArea.removeFromTop (6);
-        layoutControlRow (controlsArea.removeFromTop (47), {
-            { &objectVibratoLabel, &objectVibrato }, { &objectFormantLabel, &objectFormant },
-            { &objectTimeLabel, &objectTime }, { &objectGainLabel, &objectGain } });
-        eArea.removeFromBottom (6);
+        auto macroRow = h.removeFromTop (juce::roundToInt (50.0f * k));
+        const int first = rowIndex == 0 ? 0 : 6;
+        const int count = 6;
+        const int cells = 6;
+        const int cellWidth = macroRow.getWidth() / cells;
+        for (int i = 0; i < count; ++i)
+        {
+            auto cell = macroRow.removeFromLeft (cellWidth).reduced (3, 0);
+            harmonyMacroLabels[(size_t) (first + i)].setBounds (cell.removeFromTop (16));
+            macroSliders[(size_t) (first + i)]->setBounds (cell.reduced (0, 2));
+        }
     }
-    pitchEditTimeline.setBounds (eArea);
+    h.removeFromTop (6);
+
+    for (int v = 0; v < 4; ++v)
+    {
+        auto& strip = harmonyVoices[(size_t) v];
+        const auto card = h.removeFromTop (juce::roundToInt (96.0f * k));
+        harmonyPanel.cards.push_back ({ card, {} });
+        auto voiceArea = card.reduced (10, 0).withSizeKeepingCentre (card.getWidth() - 20, 84);
+        auto row = voiceArea.removeFromTop (36);
+        strip.caption.setBounds (row.removeFromLeft (36));
+        strip.enable.setBounds (row.removeFromLeft (50).reduced (2, 6));
+        strip.solo.setBounds (row.removeFromLeft (34).reduced (2, 5));
+        row.removeFromLeft (6);
+        strip.role.setBounds (row.removeFromLeft (138).reduced (0, 4));
+        row.removeFromLeft (8);
+        strip.degrees.setBounds (row.removeFromLeft (112).reduced (0, 6));
+        row.removeFromLeft (6);
+        strip.octave.setBounds (row.removeFromLeft (112).reduced (0, 6));
+        row.removeFromLeft (10);
+        strip.readout.setBounds (row);
+
+        const std::array<juce::Slider*, 6> sliders {
+            &strip.level, &strip.pan, &strip.delay, &strip.detune, &strip.vibrato, &strip.formant
+        };
+        const std::array<juce::Label*, 6> labels {
+            &strip.levelLabel, &strip.panLabel, &strip.delayLabel,
+            &strip.detuneLabel, &strip.vibratoLabel, &strip.formantLabel
+        };
+        const int cellWidth = voiceArea.getWidth() / 6;
+        for (int i = 0; i < 6; ++i)
+        {
+            auto cell = voiceArea.removeFromLeft (cellWidth).reduced (4, 0);
+            labels[(size_t) i]->setBounds (cell.removeFromTop (16));
+            sliders[(size_t) i]->setBounds (cell);
+        }
+        h.removeFromTop (6);
+    }
+    harmonyPanel.repaint();
 }

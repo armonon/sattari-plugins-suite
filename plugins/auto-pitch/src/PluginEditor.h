@@ -8,76 +8,11 @@
 #include <sattari_audio_core/SattariPresetManager.h>
 #include <sattari_audio_core/SattariKeyMapTimeline.h>
 #include "PluginProcessor.h"
+#include "GraphiteUI.h"
+#include "OneDial.h"
+#include "PitchLens.h"
 
 class SattariAutoPitchAudioProcessorEditor;
-
-// -----------------------------------------------------------------------------
-// NoteDisplay: large stylised note ("F#" / "C") + cents-off bar (live-driven).
-// -----------------------------------------------------------------------------
-class NoteDisplay final : public juce::Component
-{
-public:
-    NoteDisplay() = default;
-
-    void setSnapshot (const SattariAutoPitchAudioProcessor::LiveSnapshot& s) noexcept
-    {
-        snapshot = s;
-        repaint();
-    }
-
-    void paint (juce::Graphics&) override;
-
-private:
-    SattariAutoPitchAudioProcessor::LiveSnapshot snapshot;
-};
-
-// -----------------------------------------------------------------------------
-// KeyPillRow: 12 chromatic note pills. Pills lit when the note is in the
-// current key/scale; the currently-detected pitch is highlighted.
-// -----------------------------------------------------------------------------
-class KeyPillRow final : public juce::Component
-{
-public:
-    KeyPillRow() = default;
-
-    // Click handlers. Plain click toggles the note's bit in the enabled-notes
-    // mask (block / unblock for correction). Shift+click sets the key root to
-    // that pitch class. Editor wires both to APVTS params.
-    std::function<void(int)> onPillClicked;       // plain click -> toggle enabled bit
-    std::function<void(int)> onPillShiftClicked;  // shift-click -> set key root
-
-    void setScale (int keyRoot, int scaleIndex) noexcept
-    {
-        keyRootIdx = keyRoot;
-        scaleIdx   = scaleIndex;
-        repaint();
-    }
-
-    void setEnabledMask (int mask) noexcept
-    {
-        enabledMask = mask;
-        repaint();
-    }
-
-    void setDetectedMidi (int midi) noexcept
-    {
-        detectedMidi = midi;
-        repaint();
-    }
-
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-
-private:
-    int hitTestPill (juce::Point<float> p) const;
-
-    int keyRootIdx = 0;
-    int scaleIdx   = 0;
-    int detectedMidi = -1;
-    int enabledMask = 4095;   // all 12 bits on by default
-    juce::Rectangle<float> sharpRects[5];
-    juce::Rectangle<float> naturalRects[7];
-};
 
 // -----------------------------------------------------------------------------
 // KeyButton: ONE tactile control for the whole key story. The face shows the key
@@ -86,43 +21,46 @@ private:
 // (from the master bus), or set any key by hand. Replaces the separate AutoKey /
 // Follow toggles + status label with a single button.
 // -----------------------------------------------------------------------------
-class KeyButton final : public juce::Component
+class KeyButton final : public juce::Button
 {
 public:
     enum class Mode { Manual, Auto, Follow, Map };
 
-    KeyButton() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    KeyButton() : juce::Button ({})
+    {
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        setWantsKeyboardFocus (true);
+        setMouseClickGrabsKeyboardFocus (false);
+        describe();
+    }
 
     std::function<void()> onLinkAuto;                   // engage AutoKey (and drop Follow)
     std::function<void()> onLinkFollow;                 // engage Follow Song Key (and drop AutoKey)
     std::function<void(int root, int scaleIdx)> onManualKey;  // set key by hand (drops Auto/Follow)
 
-    void setState (Mode m, int root, int scaleIdx) noexcept
+    // `trusted`: the detector's margin passes the same gate the engine uses.
+    // `listening`: AutoKey has no trusted verdict yet, so every note is allowed.
+    // `songKeyMissing`: Follow Song is on but nothing publishes a song key, so the
+    // engine is using the next source in line.
+    void setState (Mode m, int root, int scaleIdx, bool isTrusted, bool isListening, bool songKeyMissing)
     {
-        if (m == mode && root == rootIdx && scaleIdx == scaleIndex) return;
-        mode = m; rootIdx = root; scaleIndex = scaleIdx; repaint();
+        if (m == mode && root == rootIdx && scaleIdx == scaleIndex
+            && isTrusted == trusted && isListening == listening && songKeyMissing == noSongKey) return;
+        mode = m; rootIdx = root; scaleIndex = scaleIdx; trusted = isTrusted; listening = isListening; noSongKey = songKeyMissing;
+        describe();
+        repaint();
     }
 
-    // Live "lock" strength 0..1 (detection confidence). Drawn as a 5-dot meter in
-    // the readout while auto-detecting so the user can see the key settle.
-    void setConfidence (float c) noexcept
-    {
-        c = juce::jlimit (0.0f, 1.0f, c);
-        if (std::abs (c - confidence) < 0.03f) return;
-        confidence = c; repaint();
-    }
-
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseUp    (const juce::MouseEvent&) override { pressed = false; repaint(); }
-    void mouseEnter (const juce::MouseEvent&) override { hover = true;  repaint(); }
-    void mouseExit  (const juce::MouseEvent&) override { hover = false; repaint(); }
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+    void clicked() override;
 
 private:
+    juce::String keyText() const, statusText() const;
+    void describe();
+
     Mode mode = Mode::Manual;
     int  rootIdx = 9, scaleIndex = 1;
-    float confidence = 0.0f;
-    bool hover = false, pressed = false;
+    bool trusted = true, listening = false, noSongKey = false;
 };
 
 // -----------------------------------------------------------------------------
@@ -145,6 +83,14 @@ public:
     void zoomOut();
     void fitAll();
     juce::int64 selectedId() const noexcept { return selectedEntryId; }
+    void showSelection (juce::int64 id)
+    {
+        if (id == selectedEntryId) return;
+        selectedEntryId = id;
+        selected = -1;
+        for (int i = 0; i < (int) entries.size(); ++i) if (entries[(size_t) i].id == id) selected = i;
+        repaint();
+    }
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -206,6 +152,9 @@ private:
     void timerCallback() override;
     void styleKnob (juce::Slider& s, bool feature = false);
     void styleCaption (juce::Label& l, const juce::String& text);
+    // Caption + value on one line, flat track underneath.
+    void styleFine (juce::Slider& s, juce::Label& caption, const juce::String& text);
+    void styleMini (juce::Slider& s, juce::Label& caption, const juce::String& text);
     // Dim + disable a control when the current mode makes it inert (idempotent — safe
     // to call every timer tick; JUCE only repaints when the state actually changes).
     void setControlActive (juce::Component& c, bool on);
@@ -217,23 +166,47 @@ private:
     void setKeyParam (const juce::String& id, float value);
 
     SattariAutoPitchAudioProcessor& audioProcessor;
-    sattari::ui::SattariLookAndFeel lookAndFeel { sattari::brand::productAccent ("auto-pitch") };
+    graphite::LookAndFeel lookAndFeel { sattari::brand::productAccent (
+        SattariAutoPitchAudioProcessor::isPolyVariant() ? "poly" : "auto-pitch") };
+    juce::TooltipWindow tooltips { this, 650 };
 
     sattari::presets::SattariPresetManager presetManager;
     sattari::ui::SattariABRow abRow { presetManager };
 
     // --- Workspaces ---------------------------------------------------------------
-    // KEY | TUNE | HARMONY | EDIT. One primary workspace at a time; the header
-    // and its musical summary persist across all of them.
-    enum class Workspace { key, tune, harmony, edit };
-    Workspace workspace = Workspace::tune;
+    // DIAL | LENS | KEY | HARMONY | EDIT | ADVANCED (POLY has no LENS: the engine
+    // does not separate voices, so there is no pitch line to show). One primary
+    // workspace at a time; header and footer persist across all of them.
+    enum class Workspace { dial, lens, key, harmony, edit, advanced };
+    Workspace workspace = Workspace::dial;
     void setWorkspace (Workspace w);
-    //  Lays out the graph band inside editPanel's current bounds. editMode gates
-    //  the surgical chrome: command bar and per-object sliders live in EDIT, while
-    //  TUNE keeps the always-visible graph with just the capture toggles.
-    void layoutEditPanel (bool editMode);
-    juce::TextButton wsKeyButton { "KEY" }, wsTuneButton { "TUNE" },
-                     wsHarmonyButton { "HARMONY" }, wsEditButton { "EDIT" };
+    void layoutDial (juce::Rectangle<int> area);
+    void layoutLens (juce::Rectangle<int> area);
+    void layoutKey (juce::Rectangle<int> area);
+    void layoutHarmony (juce::Rectangle<int> area);
+    void layoutEdit (juce::Rectangle<int> area);
+    void layoutAdvanced (juce::Rectangle<int> area);
+    void updateLive();          // 30 Hz: detector snapshot, dial line, lens trace
+    juce::TextButton wsDialButton { "DIAL" }, wsLensButton { "LENS" }, wsKeyButton { "KEY" },
+                     wsHarmonyButton { "HARMONY" }, wsEditButton { "EDIT" }, wsAdvancedButton { "ADVANCED" };
+    std::vector<std::pair<juce::TextButton*, Workspace>> workspaceTabs;
+
+    // A panel that paints titled cards behind its children.
+    struct CardPanel final : juce::Component
+    {
+        struct Card { juce::Rectangle<int> bounds; juce::String title; };
+        std::vector<Card> cards;
+        void paint (juce::Graphics& g) override
+        {
+            for (const auto& c : cards)
+            {
+                graphite::LookAndFeel::paintCard (g, c.bounds.toFloat());
+                g.setColour (graphite::muted);
+                g.setFont (graphite::font (11.0f, true).withExtraKerningFactor (0.08f));
+                g.drawText (c.title, c.bounds.reduced (14, 0).removeFromTop (30), juce::Justification::centredLeft, true);
+            }
+        }
+    };
     juce::Label headerSummary;             // key - bpm - tuning - confidence, always honest
 
     //  KEY workspace: the musical-analysis centre. Reads ONLY the shared song
@@ -243,7 +216,7 @@ private:
                 keyInspectorLabel, keyHintLabel;
     sattari::ui::KeyMapTimeline songMapView;
     juce::Label keyChordsLabel, keyModsLabel;
-    juce::TextButton followSongMapButton { "FOLLOW SONG MAP" };
+    juce::TextButton followSongMapButton { "Follow song map" };
     std::unique_ptr<ButtonAttachment> followSongMapAttachment;
     //  Region editing: the user's assertion outranks detection, permanently.
     juce::ComboBox regionRootBox, regionScaleBox;
@@ -252,11 +225,11 @@ private:
     juce::String pendingRegionConfirm;   // survives the model rebuild it triggers
 
     //  HARMONY workspace.
-    juce::Component harmonyPanel;
+    CardPanel harmonyPanel;
     juce::ComboBox harmonyModeBox;
     std::unique_ptr<ComboAttachment> harmonyModeAttachment;
     juce::Label harmonyHeaderLabel, harmonyStatusLabel;
-    juce::Slider harmonyMix, harmonyLead, harmonyGlide, harmonyHumanPitch,
+    graphite::Slider harmonyMix, harmonyLead, harmonyGlide, harmonyHumanPitch,
                  harmonyHumanTime, harmonyVibratoRate, harmonyEnsemble, harmonyEnsembleDepth,
                  harmonyEnsembleRate, harmonyEnsembleSpread,
                  harmonyLowCut, harmonyHighCut;
@@ -268,7 +241,7 @@ private:
     {
         juce::TextButton enable, solo;
         juce::ComboBox   role;
-        juce::Slider     degrees, octave, level, pan, delay, detune, vibrato, formant;
+        graphite::Slider     degrees, octave, level, pan, delay, detune, vibrato, formant;
         juce::Label      caption, readout, levelLabel, panLabel, delayLabel,
                          detuneLabel, vibratoLabel, formantLabel;
         std::unique_ptr<ButtonAttachment> enableAttach, soloAttach;
@@ -281,10 +254,7 @@ private:
     double songModelSeenDuration = -1.0;   // repopulate the map only on change
     int    songModelSeenRegions = -1;
 
-    // --- Single-view chrome -----------------------------------------------------
-    //  The BASIC/PRO/EDIT tab strip is gone: everything lives on one view, with the
-    //  former PRO panel as a collapsible ADVANCED drawer. The three container
-    //  components survive as layout bands so no child is reparented.
+    // --- Header and footer --------------------------------------------------------
     juce::TextButton liveModeButton { "LIVE" };    // the low-latency engine, at last in the UI
     std::unique_ptr<ButtonAttachment> liveModeAttachment;
     juce::TextButton extremeLiveButton { "FAST" };
@@ -292,15 +262,13 @@ private:
     juce::ComboBox liveProfile;
     std::unique_ptr<ComboAttachment> liveProfileAttachment;
     juce::Label latencyReadout;                    // reported delay of the ACTIVE engine
-    juce::TextButton advancedToggle { "ADVANCED" };
     juce::Label songStatusLabel;                   // drop-analysis progress / verdict
     juce::TextButton scanClipButton { "Scan DAW clip" };
     int songModelSeenRevision = -1;
-    bool advancedOpen = false;
     bool dragActive = false;
 
-    float keyLock = 0.0f;   // smoothed detection-confidence for the readout meter
-    juce::Component basicPanel, proPanel, editPanel;
+    juce::Component basicPanel, lensPanel, editPanel;   // DIAL, LENS, EDIT
+    CardPanel proPanel;                                 // ADVANCED
 
     // --- Header (shared by both tabs) ----------------------------------------
     juce::Label title;
@@ -312,19 +280,40 @@ private:
     // --- Basic tab widgets ---------------------------------------------------
     juce::ToggleButton autoKey { "AutoKey (this track)" };
     juce::ToggleButton followKey { "Follow Song Key (Sattari Key)" };
-    NoteDisplay noteDisplay;
-    KeyPillRow pillRow;
-    juce::Label editNotesLabel, detuneLabel;
     // Key control: a big live readout (KeyButton) + a row of three explicit
     // action buttons under it. The readout shows the key + how it's driven +
     // a confidence lock meter; the buttons make every mode a single visible click.
     KeyButton keyButton;
-    juce::TextButton autoDetectBtn { "AUTO-DETECT" }, followSongBtn { "FOLLOW SONG" }, setKeyBtn { "SET KEY" };
+    juce::Label keyHelp, characterCaption;
+    juce::TextButton autoDetectBtn { "Auto-detect" }, followSongBtn { "Follow song" }, setKeyBtn { "Set key" };
     // Quality-locked Studio selector. Legacy live parameters remain in the
     // processor so old sessions still deserialize safely.
 
     juce::Label retuneSpeedCaption, flexTuneCaption, humanizeCaption, styleCaptionLabel;
-    juce::Slider retuneSpeed, flexTune, humanize;
+    graphite::Slider retuneSpeed, flexTune, humanize;
+    OneDial oneDial { flexTune };       // Amount + note ring + live line
+    // Auto Pitch: the five `style` choices. POLY: its four factory workflows,
+    // because `style` only shapes the monophonic correction law.
+    std::vector<std::unique_ptr<CharacterTile>> characterTiles;
+    void loadFactoryWorkflow (int index);
+    int  activeCharacter() const;
+
+    // --- Lens ----------------------------------------------------------------
+    //  Second views of the same parameters: each has its own attachment.
+    PitchLens pitchLens;
+    juce::ToggleButton lensCapture { "Capture notes" }, lensUse { "Use edited notes" };
+    juce::TextButton lensUndo { "Undo" }, lensRedo { "Redo" };
+    graphite::Slider lensAmount, lensSpeed, lensTransition, lensFlex, lensHumanize, lensVibrato;
+    juce::Label lensAmountCaption, lensSpeedCaption, lensTransitionCaption, lensFlexCaption, lensHumanizeCaption, lensVibratoCaption;
+    std::unique_ptr<ButtonAttachment> lensCaptureAttach, lensUseAttach;
+    std::unique_ptr<SliderAttachment> lensAmountAttach, lensSpeedAttach, lensTransitionAttach,
+                                      lensFlexAttach, lensHumanizeAttach, lensVibratoAttach;
+    void refreshPitchEdits();
+
+    // Is the detector snapshot fresh? A stopped host leaves the last one behind.
+    SattariAutoPitchAudioProcessor::DebugFrame lastFrame;
+    double lastPlayhead = 0.0, lastFrameChange = -100.0, lastPlayheadMove = -100.0;
+    unsigned tick = 0;
     // Five real DSP styles are exposed directly. The previous two-position
     // Modern/Classic switch could display "Modern" while a preset had actually
     // selected Natural, Robot, or Big Harmony.
@@ -337,28 +326,28 @@ private:
     // Per-peak polyphonic macro; keeps the selected manual/suite key authority.
     // This is not the whole-beat transpose workflow.
     juce::ToggleButton scaleLock { "Poly Scale Lock" };
-    juce::Slider inputGain, outputGain, formantShift;
+    graphite::Slider inputGain, outputGain, formantShift;
     juce::Label inputCaption, outputCaption, formantCaption;
 
     // --- Antares-class behaviour controls (Pro tab) --------------------------
     juce::ToggleButton classicMode { "Hard Tune" };   // instant/robotic retune — distinct from the Style=Classic character
-    juce::Slider flexAmt, transition, throat, vibratoKnob;
-    juce::Slider addVibrato, vibratoRate, vibratoOnset, referenceDetune;
+    graphite::Slider flexAmt, transition, throat, vibratoKnob;
+    graphite::Slider addVibrato, vibratoRate, vibratoOnset, referenceDetune;
     juce::Label addVibratoCaption, vibratoRateCaption, vibratoOnsetCaption, referenceDetuneCaption;
     juce::ToggleButton followReference { "Follow song reference" };
     juce::ToggleButton midiTarget { "Target notes from MIDI" };
     // Poly Harmony amount — adds an in-key diatonic-3rd voice in Polyphonic mode.
-    juce::Slider polyHarmonyKnob;
+    graphite::Slider polyHarmonyKnob;
     juce::Label  polyHarmonyCaption;
     // Poly high-end (instrumentals): follow tonal overtones up into the top end so the
     // highs land in key, and protect percussive/noise content while doing it.
-    juce::Slider highTrackKnob, tonalFocusKnob;
+    graphite::Slider highTrackKnob, tonalFocusKnob;
     juce::Label  highTrackCaption, tonalFocusCaption;
     juce::Label flexAmtCaption, transitionCaption, throatCaption, vibratoCaption;
 
     // --- Transpose to Key (Pro tab): whole-mix musical transpose for beats/instruments
     juce::ToggleButton transposeMode { "Transpose to Key (whole mix)" };
-    juce::Slider transposeSemis;
+    graphite::Slider transposeSemis;
     juce::Label transposeCaption, transposeReadout;
     juce::TextButton matchKeyButton { "Match Key" };
 
@@ -391,7 +380,7 @@ private:
     juce::TextButton clearPitchEdits { "Clear" }, undoPitchEdit { "Undo" }, redoPitchEdit { "Redo" },
                      splitPitchEdit { "Split" }, joinPitchEdit { "Join" }, deletePitchEdit { "Delete" },
                      zoomInPitchEdit { "+" }, zoomOutPitchEdit { "-" }, fitPitchEdit { "Fit" };
-    juce::Slider objectAmount, objectRetune, objectTransition, objectHumanize, objectVibrato,
+    graphite::Slider objectAmount, objectRetune, objectTransition, objectHumanize, objectVibrato,
                  objectFormant, objectTime, objectGain;
     juce::Label objectAmountLabel, objectRetuneLabel, objectTransitionLabel, objectHumanizeLabel, objectVibratoLabel,
                 objectFormantLabel, objectTimeLabel, objectGainLabel;

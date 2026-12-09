@@ -174,6 +174,46 @@ sattari_enable_elastique(AutoPitchCoreContract SATTARI_AUTOPITCH_HAS_ELASTIQUE)
 sattari_enable_signalsmith(AutoPitchCoreContract SATTARI_AUTOPITCH_HAS_SIGNALSMITH)
 sattari_configure_auto_pitch_print_engine(AutoPitchCoreContract)
 
+# The editor contract: layout, two-way parameter binding, accessibility, reopen.
+# Also renders every workspace to PNG (--shots <dir>).
+add_executable(AutoPitchEditorContract
+    EXCLUDE_FROM_ALL
+        tests/editor_ui_contract.cpp
+        src/PluginProcessor.cpp
+        src/PluginEditor.cpp)
+
+add_dependencies(AutoPitchEditorContract SattariAutoPitch)
+
+target_include_directories(AutoPitchEditorContract
+    PRIVATE
+        src
+        ${CMAKE_CURRENT_BINARY_DIR}/SattariAutoPitch_artefacts/JuceLibraryCode)
+
+target_compile_definitions(AutoPitchEditorContract
+    PUBLIC
+        JucePlugin_Build_Standalone=1
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0)
+
+target_link_libraries(AutoPitchEditorContract
+    PRIVATE
+        SattariAutoPitchModelData
+        SattariAudioCore
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+
+sattari_enable_rubberband(AutoPitchEditorContract SATTARI_AUTOPITCH_HAS_RUBBERBAND)
+sattari_enable_onnx(AutoPitchEditorContract SATTARI_HAS_ONNX)
+sattari_enable_elastique(AutoPitchEditorContract SATTARI_AUTOPITCH_HAS_ELASTIQUE)
+sattari_enable_signalsmith(AutoPitchEditorContract SATTARI_AUTOPITCH_HAS_SIGNALSMITH)
+sattari_configure_auto_pitch_print_engine(AutoPitchEditorContract)
+
 add_executable(AutoPitchNoHarm EXCLUDE_FROM_ALL tools/auto_pitch_noharm.cpp)
 target_include_directories(AutoPitchNoHarm PRIVATE
     src
@@ -298,6 +338,9 @@ if(BUILD_TESTING)
         set_tests_properties(AutoPitchResamplerPhaseCarry PROPERTIES
             TIMEOUT 120 LABELS "contract;auto-pitch;non-stemdeck")
     endif()
+    add_test(NAME AutoPitchEditor COMMAND AutoPitchEditorContract)
+    set_tests_properties(AutoPitchEditor PROPERTIES
+        TIMEOUT 600 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
     add_test(NAME AutoPitchAutoKeyEvidence COMMAND AutoPitchCoreContract --autokey-evidence)
     set_tests_properties(AutoPitchAutoKeyEvidence PROPERTIES
         TIMEOUT 180 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)

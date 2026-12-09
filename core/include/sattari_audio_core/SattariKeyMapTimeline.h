@@ -74,8 +74,8 @@ public:
         {
             g.setColour (juce::Colour (sattari::brand::kTextMuted));
             g.setFont (juce::Font (sattari::brand::fontOptions (12.0f)));
-            g.drawText (juce::String::fromUTF8 ("Scan a track to map its key changes \xe2\x80\x94 then Use Key Map follows them."),
-                        getLocalBounds(), juce::Justification::centred);
+            g.drawFittedText (juce::String::fromUTF8 ("Scan a track to map its key changes \xe2\x80\x94 then Use Key Map follows them."),
+                              getLocalBounds().reduced (12, 4), juce::Justification::centred, 3);
             return;
         }
 
