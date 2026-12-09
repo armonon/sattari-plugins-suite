@@ -3290,7 +3290,7 @@ void SattariAutoPitchAudioProcessor::runKeyMapScan (juce::File audioFile)
             break;
 
         readBuf.clear();
-        const int validSamples = (int) juce::jmin<juce::int64> ((juce::int64) windowSamples,
+        const int validSamples = (int) std::min<juce::int64> ((juce::int64) windowSamples,
                                                                  totalLen - pos);
         reader->read (&readBuf, 0, validSamples, pos, true, true);
         // Mono-sum the window.
@@ -3332,7 +3332,7 @@ void SattariAutoPitchAudioProcessor::runKeyMapScan (juce::File audioFile)
                 if (kn.valid) { specRoot = kn.root; specMode = kn.minor ? 1 : 0; specConf = kn.confidence; }
             }
             wins.push_back ({ (double) pos / sr, specRoot, specMode, specConf });
-            pos += juce::jmin<juce::int64> ((juce::int64) hopSamples, totalLen - pos);
+            pos += std::min<juce::int64> ((juce::int64) hopSamples, totalLen - pos);
             keyMapProgress.store (juce::jlimit (0, 100, totalLen > 0 ? (int) (100.0 * (double) pos / (double) totalLen) : 0));
             continue;
         }
@@ -3386,7 +3386,7 @@ void SattariAutoPitchAudioProcessor::runKeyMapScan (juce::File audioFile)
 
         wins.push_back ({ (double) pos / sr, bestRoot, bestMode, bestScore });
 
-        pos += juce::jmin<juce::int64> ((juce::int64) hopSamples, totalLen - pos);
+        pos += std::min<juce::int64> ((juce::int64) hopSamples, totalLen - pos);
         const int pct = totalLen > 0 ? (int) (100.0 * (double) pos / (double) totalLen) : 0;
         keyMapProgress.store (juce::jlimit (0, 100, pct));
     }

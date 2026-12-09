@@ -660,7 +660,7 @@ protected:
         if (reader == nullptr || reader->lengthInSamples <= 1)
             return false;
 
-        const auto length64 = juce::jmin<juce::int64> (
+        const auto length64 = std::min<juce::int64> (
             reader->lengthInSamples, (juce::int64) std::numeric_limits<int>::max());
         const int length = (int) length64;
         auto source = dsp::ChopModule::Source::Ptr (
@@ -711,7 +711,7 @@ protected:
         if (reader == nullptr || reader->lengthInSamples <= 1)
             return false;
 
-        const int length = (int) juce::jmin<juce::int64> (
+        const int length = (int) std::min<juce::int64> (
             reader->lengthInSamples, (juce::int64) std::numeric_limits<int>::max());
         const int channels = (int) juce::jmax (
             1u, juce::jmin (2u, reader->numChannels));

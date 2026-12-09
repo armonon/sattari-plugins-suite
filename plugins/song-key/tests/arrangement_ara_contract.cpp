@@ -177,7 +177,7 @@ int main (int argc, char** argv)
                     juce::AudioBuffer<float> block (2, 4096);
                     for (juce::int64 position = 0; position < request.reader->lengthInSamples; position += block.getNumSamples())
                     {
-                        const int count = (int) juce::jmin<juce::int64> (block.getNumSamples(), request.reader->lengthInSamples - position);
+                        const int count = (int) std::min<juce::int64> (block.getNumSamples(), request.reader->lengthInSamples - position);
                         readOK &= request.reader->read (&block, 0, count, position, true, true);
                     }
                 });
