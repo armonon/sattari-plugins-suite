@@ -29,6 +29,16 @@
       "kind": "flagship"
     },
     {
+      "id": "vocal-engine",
+      "name": "Sattari Vocal Engine",
+      "verb": "performs",
+      "accent": "violet",
+      "tier": "paid",
+      "tagline": "Six performance knobs over a full vocal chain: pitch lock, presence, impact, texture, layers and space.",
+      "primary": "vocal-engine",
+      "kind": "flagship"
+    },
+    {
       "id": "auto-pitch",
       "name": "Sattari Auto Pitch",
       "verb": "tunes",
@@ -608,6 +618,46 @@
           "kind": "Standalone",
           "installSubpath": "Applications/Sattari Royal Chain.app",
           "relativeSourcePath": "build/all/plugins/royal-chain/SattariRoyalChain_artefacts/Release/Standalone/Sattari Royal Chain.app"
+        }
+      ]
+    },
+    {
+      "id": "vocal-engine",
+      "name": "Sattari Vocal Engine",
+      "category": "Vocal performance",
+      "accent": "#9b7bff",
+      "description": "Sattari Vocal Engine \u2014 Vocal performance.",
+      "formats": [
+        "AU",
+        "VST3",
+        "Standalone"
+      ],
+      "status": "alpha",
+      "lifecycle": "alpha",
+      "shippingProfile": null,
+      "version": "0.2.0-alpha",
+      "suite": "vocal-engine",
+      "suiteRole": "primary",
+      "portfolioStatus": "active",
+      "collections": [],
+      "bundles": [
+        {
+          "kind": "AU",
+          "installSubpath": "Library/Audio/Plug-Ins/Components/Sattari Vocal Engine.component",
+          "relativeSourcePath": "build/all/plugins/vocal-engine/SattariVocalEngine_artefacts/Release/AU/Sattari Vocal Engine.component",
+          "expectedVersion": "0.3.0"
+        },
+        {
+          "kind": "VST3",
+          "installSubpath": "Library/Audio/Plug-Ins/VST3/Sattari Vocal Engine.vst3",
+          "relativeSourcePath": "build/all/plugins/vocal-engine/SattariVocalEngine_artefacts/Release/VST3/Sattari Vocal Engine.vst3",
+          "expectedVersion": "0.3.0"
+        },
+        {
+          "kind": "Standalone",
+          "installSubpath": "Applications/Sattari Vocal Engine.app",
+          "relativeSourcePath": "build/all/plugins/vocal-engine/SattariVocalEngine_artefacts/Release/Standalone/Sattari Vocal Engine.app",
+          "expectedVersion": "0.3.0"
         }
       ]
     },

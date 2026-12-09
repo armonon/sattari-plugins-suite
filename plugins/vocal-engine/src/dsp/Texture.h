@@ -86,16 +86,15 @@ public:
         for (int i = 0; i < un; ++i)
         {
             const float v = u[i];
+            // Grit's emphasis filters run in every mode, so switching to Grit starts from
+            // primed state rather than from whatever Grit last left behind.
+            const float g = std::clamp (emph.process (v) * drive, -1.5f, 1.5f);
+            const float grit = deemph.process (g - (4.0f / 27.0f) * g * g * g);
             float y;
             switch (mode)
             {
                 case TextureAnalog: y = std::tanh (drive * v + 0.25f) - 0.244919f; break;
-                case TextureGrit:
-                {
-                    const float g = std::clamp (emph.process (v) * drive, -1.5f, 1.5f);
-                    y = deemph.process (g - (4.0f / 27.0f) * g * g * g);
-                    break;
-                }
+                case TextureGrit:   y = grit; break;
                 default: y = std::tanh (drive * v); break;
             }
             u[i] = y;

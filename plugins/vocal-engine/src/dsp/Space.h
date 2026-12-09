@@ -101,6 +101,23 @@ public:
 
     int throwsFired() const { return throwCount; }
 
+    // How long the returns can ring after the input stops, for the host's tail length: the
+    // delay's feedback ring-out to -60 dB (ignoring the loop filters, so it errs long), the
+    // reverb decay plus pre-delay, and the Atmosphere wash. Mirrors setSettings.
+    static double tailSeconds (const Settings& s)
+    {
+        const double beats = s.mode == SpaceEcho ? 0.5 : s.mode == SpaceAtmosphere ? 1.0 : 0.75;
+        const double delay = std::min (60.0 / std::clamp (s.bpm, 40.0, 300.0) * beats, 2.5);
+        const double fb = std::clamp ((double) s.feedback, 0.0, 0.95);
+        double echo = 0.0;
+        if (s.delaySend > 0.0f || s.throwAmount > 0.001f)
+            echo = 1.0 + delay * (fb > 0.001 ? 1.0 + std::log (1.0e-3) / std::log (fb) : 1.0);   // + up to ~0.9 s of throw
+        const double size = std::clamp ((double) s.size, 0.0, 1.0);
+        const double verb = s.reverbSend > 0.0f ? 0.2 + 0.35 + 6.5 * std::pow (size, 1.6) : 0.0;
+        const double atmos = s.atmosSend > 0.0f ? 0.1 + 5.0 + 4.0 * size : 0.0;
+        return std::max ({ echo, verb, atmos });
+    }
+
     // Sends are stereo and already include each bus's send level; activity (0..1) drives
     // ducking and phrase detection. Fills the three returns.
     void process (const float* revInL, const float* revInR, const float* delInL, const float* delInR,

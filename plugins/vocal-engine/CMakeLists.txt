@@ -30,13 +30,23 @@ sattari_add_plugin(
     SOURCES ${VOCAL_ENGINE_SOURCES})
 sattari_enable_rubberband(SattariVocalEngine SATTARI_HAS_RUBBERBAND)
 
+# juce::dsp snaps IIR state to zero at the end of every process call on x86 only (a no-op on
+# ARM). Calls follow host block splits, so the snap made output depend on the host block size
+# on Intel. processBlock already runs under ScopedNoDenormals, so the snap adds nothing.
+# JUCE_USE_MP3AUDIOFORMAT: Match a Reference reads MP3 on every platform (macOS and Windows
+# could already through the OS; Linux could not). JUCE's decoder is part of JUCE.
+set(VOCAL_ENGINE_DEFINITIONS JUCE_DSP_ENABLE_SNAP_TO_ZERO=0 JUCE_USE_MP3AUDIOFORMAT=1)
+target_compile_definitions(SattariVocalEngine PRIVATE ${VOCAL_ENGINE_DEFINITIONS})
+
 # Offline render test: safety in every preset and mode, block-size determinism,
 # Lock accuracy, Performance Map, latency and state recall. --snapshot <png> renders the editor.
 juce_add_console_app(VocalEngineRenderTest PRODUCT_NAME "VocalEngineRenderTest")
 set_target_properties(VocalEngineRenderTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
 target_sources(VocalEngineRenderTest PRIVATE tests/render_test.cpp ${VOCAL_ENGINE_SOURCES})
 target_compile_definitions(VocalEngineRenderTest PRIVATE
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 VE_HEADLESS_TEST=1)
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 VE_HEADLESS_TEST=1 ${VOCAL_ENGINE_DEFINITIONS}
+    # Editor lifetime tests pump the message loop (MessageManager::runDispatchLoopUntil).
+    JUCE_MODAL_LOOPS_PERMITTED=1)
 target_link_libraries(VocalEngineRenderTest
     PRIVATE SattariAudioCore juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)

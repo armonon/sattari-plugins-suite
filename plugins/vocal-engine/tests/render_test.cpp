@@ -13,6 +13,7 @@
 
 #include "../src/PluginProcessor.h"
 #include "../src/Assistant.h"
+#include "../src/EditorPanels.h"   // UI suite (suite_ui.inc): editor lifetime, accessibility, layout
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include <functional>
@@ -21,14 +22,75 @@
 #include <cstdio>
 #include <cstdlib>
 #include <new>
-#include <mach/mach.h>
+#if defined (__APPLE__)
+ #include <mach/mach.h>
+#else
+ #include <fstream>
+ #include <unistd.h>
+#endif
 
-// ---- Allocation probe: counts C++ allocations on the armed thread (audio-thread checks).
-// Thread-local, so background threads (the shared tempo poller) are not counted. ----
+// ---- Allocation probe: counts allocations on the armed thread (audio-thread checks).
+// Thread-local, so background threads (the shared tempo poller) are not counted.
+// On Linux/glibc the C allocator itself is wrapped (malloc, calloc, realloc and the aligned
+// allocators behind aligned operator new), so JUCE HeapBlock / Array growth is seen too;
+// operator new reaches malloc and is counted there. Elsewhere only operator new is counted. ----
+#if defined (__linux__) && defined (__GLIBC__)
+ #define VE_PROBE_MALLOC 1
+#else
+ #define VE_PROBE_MALLOC 0
+#endif
 namespace allocationProbe { thread_local bool armed = false; std::atomic<int> count { 0 }; }
-void* operator new (std::size_t size)
+#if VE_PROBE_MALLOC
+extern "C"
+{
+void* __libc_malloc (std::size_t);
+void* __libc_calloc (std::size_t, std::size_t);
+void* __libc_realloc (void*, std::size_t);
+void* __libc_memalign (std::size_t, std::size_t);
+void __libc_free (void*);
+
+void* malloc (std::size_t size)
 {
     if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
+    return __libc_malloc (size);
+}
+void* calloc (std::size_t count, std::size_t size)
+{
+    if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
+    return __libc_calloc (count, size);
+}
+void* realloc (void* p, std::size_t size)
+{
+    if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
+    return __libc_realloc (p, size);
+}
+void free (void* p) { __libc_free (p); }
+void* memalign (std::size_t alignment, std::size_t size)
+{
+    if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
+    return __libc_memalign (alignment, size);
+}
+void* aligned_alloc (std::size_t alignment, std::size_t size)
+{
+    if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
+    return __libc_memalign (alignment, size);
+}
+int posix_memalign (void** out, std::size_t alignment, std::size_t size)
+{
+    if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
+    if (alignment < sizeof (void*) || (alignment & (alignment - 1)) != 0) return 22;   // EINVAL
+    void* p = __libc_memalign (alignment, size);
+    if (p == nullptr) return 12;   // ENOMEM
+    *out = p;
+    return 0;
+}
+}
+#endif
+void* operator new (std::size_t size)
+{
+#if ! VE_PROBE_MALLOC
+    if (allocationProbe::armed) allocationProbe::count.fetch_add (1);
+#endif
     if (void* p = std::malloc (size == 0 ? 1 : size)) return p;
     throw std::bad_alloc();
 }
@@ -348,10 +410,18 @@ ClickReport clickAround (const Render& r, size_t at)
 
 std::uint64_t footprintBytes()
 {
+#if defined (__APPLE__)
     task_vm_info_data_t info {};
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     if (task_info (mach_task_self(), TASK_VM_INFO, (task_info_t) &info, &count) != KERN_SUCCESS) return 0;
     return info.phys_footprint;
+#else
+    // Linux (cloud builds): resident set size from /proc/self/statm, in pages.
+    std::ifstream statm ("/proc/self/statm");
+    std::uint64_t sizePages = 0, residentPages = 0;
+    if (! (statm >> sizePages >> residentPages)) return 0;
+    return residentPages * (std::uint64_t) sysconf (_SC_PAGESIZE);
+#endif
 }
 } // namespace
 
@@ -362,7 +432,7 @@ int main (int argc, char** argv)
     // --snapshot <file.png> [scale] [panel]: render the editor offscreen (scale 1 or 2, default 2)
     // with a shared module in slot 7 and two macros assigned, save it, then exit. panel is
     // one of the header buttons to press first: Mixer, Studio or Assistant.
-    if ((argc >= 3 && argc <= 5) && juce::String (argv[1]) == "--snapshot")
+    if ((argc >= 3 && argc <= 5) && (juce::String (argv[1]) == "--snapshot" || juce::String (argv[1]) == "--render-ui"))   // --render-ui: the suite CI name
     {
         const float scale = argc >= 4 ? juce::jlimit (1.0f, 3.0f, (float) std::atof (argv[3])) : 2.0f;
         VocalEngineProcessor p;
@@ -751,12 +821,29 @@ int main (int argc, char** argv)
             static_cast<unsigned char*> (bent.getData())[(size_t) rng.nextInt ((int) bent.getSize())] ^= (unsigned char) (1 + rng.nextInt (255));
             if (p.restoreState (bent.getData(), (int) bent.getSize()).wasOk()) p.restoreState (before.getData(), (int) before.getSize());
         }
+        p.getStateInformation (after);
+        check (rejected == total && after == before,
+               juce::String::formatted ("%d/%d malformed states rejected (random bytes, truncations), state unchanged", rejected, total));
+        // S1: a newer version, an out-of-range value, an unknown parameter ID, a missing
+        // section and an unknown selection are understandable damage: loaded with repairs and
+        // reported (they were refused wholesale before), with every value legal.
+        int repaired = 0, edits = 0;
         auto edited = [&] (const std::function<void (juce::ValueTree&)>& edit)
         {
             auto tree = juce::ValueTree::readFromData (good.getData(), good.getSize());
             edit (tree);
             juce::MemoryOutputStream out; tree.writeToStream (out);
-            attempt (out.getData(), (int) out.getDataSize());
+            ++edits;
+            const bool loaded = p.restoreState (out.getData(), (int) out.getDataSize()).wasOk();
+            bool legal = true;
+            for (auto* prm : p.getParameters())
+                if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (prm))
+                {
+                    const float v = ranged->convertFrom0to1 (ranged->getValue());
+                    legal = legal && std::isfinite (v) && v >= ranged->getNormalisableRange().start && v <= ranged->getNormalisableRange().end;
+                }
+            if (loaded && legal && p.getLastStateLoadReport().outcome == VocalEngineProcessor::StateLoadReport::Outcome::repaired) ++repaired;
+            p.restoreState (before.getData(), (int) before.getSize());
         };
         edited ([] (juce::ValueTree& t) { t.setProperty ("version", 99, nullptr); });
         edited ([] (juce::ValueTree& t) { t.getChild (0).getChild (0).setProperty ("value", 1.0e9, nullptr); });
@@ -764,8 +851,8 @@ int main (int argc, char** argv)
         edited ([] (juce::ValueTree& t) { t.removeChild (1, nullptr); });
         edited ([] (juce::ValueTree& t) { t.setProperty ("scene", 7, nullptr); });
         p.getStateInformation (after);
-        check (rejected == total && after == before,
-               juce::String::formatted ("%d/%d malformed states rejected (random bytes, truncations, bad version/range/id/section), state unchanged", rejected, total));
+        check (repaired == edits && after == before,
+               juce::String::formatted ("%d/%d damaged states (newer version, value out of range, unknown id, missing section, bad scene) loaded with repairs and reported", repaired, edits));
         const bool roundTrip = p.restoreState (good.getData(), (int) good.getSize()).wasOk() && p.slotType (6) == ve::rack::deess;
         check (roundTrip, "A valid state still loads after the malformed ones");
     }
@@ -1076,7 +1163,12 @@ int main (int argc, char** argv)
             assistant::TasteModel taste (tmp.getChildFile ("taste.json"));
             auto brighter = p.currentSnapshot();
             brighter.getChildWithProperty ("id", knobIds[Presence]).setProperty ("value", std::min (1.0f, ctx.knobs[Presence] + 0.3f), nullptr);
-            for (int i = 0; i < 4; ++i) taste.recordChoice (brighter, p.currentSnapshot());
+            // Four separate comparisons (a repeated click on one comparison counts once).
+            for (int i = 0; i < 4; ++i)
+            {
+                brighter.getChildWithProperty ("id", knobIds[Presence]).setProperty ("value", std::min (1.0f, ctx.knobs[Presence] + 0.2f + 0.05f * (float) i), nullptr);
+                taste.recordChoice (brighter, p.currentSnapshot());
+            }
             const auto lean = taste.suggest (assistant::contextFrom (p));
             bool morePresence = false;
             for (const auto& e : lean.plan) morePresence = morePresence || (e.id == knobIds[Presence] && e.value > p.value (knobIds[Presence]));
@@ -1212,6 +1304,12 @@ int main (int argc, char** argv)
                                                     e.name, c.edit, c.whenMs, c.steady));
         }
     }
+    // Area suites: each file is a block of main() and may use every helper above.
+    #include "suite_state.inc"
+    #include "suite_dsp.inc"
+    #include "suite_assistant.inc"
+    #include "suite_ui.inc"
+    #include "suite_merge.inc"
 #endif // ! VE_REFERENCE_DUMP_ONLY
 
     std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL PASSED" : "FAILED", failures);

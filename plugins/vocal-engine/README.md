@@ -12,7 +12,7 @@ slot-rack engine (`core/include/sattari_audio_core/rack/`, the engine Sattari Mo
 Shaping) gives each knob four plain-language sliders (Impact: Punch, Weight, Control, Speed;
 Lock: Speed, Humanize, Glide, Vox; Texture: Warmth, Grit, Crush, Blend; Presence: Body,
 Clarity, Brightness, Air; Layers: Voices, Spread, Humanize, Blend; Space: Distance, Width,
-Echo, Tail), centred on the preset's own voicing. Level 3 (Studio) lists every one of the 52
+Echo, Tail), centred on the preset's own voicing. Level 3 (Studio) lists every one of the 50
 settings the knobs drive with its live value. Pin any of them to hold it whatever the knobs,
 Expression and details do. Studio also holds the Performance view (live analysis and map
 locks) and the rack.
@@ -56,15 +56,17 @@ Map-locked knobs are never moved.
 - User presets (`.vepreset`, JSON) that keep everything, including Studio pins.
 
 **A/B with loudness matching.** The louder side is turned down to the quieter one, and
-bypass is matched to the processed level, so comparisons are about sound rather than level.
+bypass is turned down to the processed level when that is quieter (never up, so bypass can't
+clip), so comparisons are about sound rather than level.
 
 **Assistant.** Everything runs on the computer; nothing is uploaded. Every suggestion is a
 list of real controls with a tick box each. It applies in one undo step, or goes on side B
 so you can compare it loudness-matched.
 - Quick Actions: twenty built-in actions, plus your own (saved descriptions).
 - Describe Your Sound: an offline parser for plain descriptions. It understands intensity
-  ("a bit", "way more"), negation ("less", "too"), keys ("in C minor") and genre words, and it
-  lists the words it did not understand.
+  ("a bit", "way more"), negation ("less", "not too bright", "no reverb or delay"), keys
+  ("in C minor", "key of F# major"; "a minor tweak" is not a key) and genre words, and it lists
+  the words it did not understand.
 - Match a Reference: analyses a WAV, AIFF, FLAC, MP3 or Ogg file (first 90 s) for
   compression, tonal balance, width, reverb, pitch tightness and key, then sets the knobs to
   match.
@@ -158,13 +160,13 @@ Options:
 
 - Lock uses Auto Pitch's Extreme Live engine in both modes (about 2 ms, reported to the host). Mix mode does not use the Studio (Rubber Band) engine yet.
 - Mono stages process the mid signal; placed after Layers or Space they leave the stereo side untouched.
-- Not yet in `config/products.json`, so it is outside the release catalog and its contracts.
 - The Assistant is local and rule-based. "Say It" (voice input) and any cloud model are not included.
 - Studio pins and corner offsets are edited per setting; there is no editor yet for the Performance Map corners or for a preset's knob curves.
 - Harmony and choir voices follow the key and scale controls; in Chromatic they use a major-scale interval set.
 - At 64-sample blocks Lock's analysis lands in some callbacks only, so p99 CPU is about 5x the median (17.5% vs about 3% of one core, 48 kHz). v0.1 behaves the same. Eight instances on one thread exceed real time at p99 at 64 samples.
 - Memory is about 7 MB per instance at 48 kHz, against 1.6 MB for v0.1. About 3 MB of that is latency-compensation headroom, so Face or Glass Choir can be inserted live without allocating on the audio thread.
-- Tested offline and with the automated host matrix; not yet listened to in Logic or Ableton.
+- Tested offline only (the render suite, on macOS and Linux). Not yet run through pluginval or
+  auval, not yet tested in any DAW, and not yet listened to. Release stays blocked on those.
 
 ## Licence
 

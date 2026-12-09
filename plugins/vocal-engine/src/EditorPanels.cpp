@@ -10,6 +10,18 @@ void styleCaption (juce::Label& l, const juce::String& t, float size)
     l.setFont (juce::FontOptions (size));
 }
 
+juce::String formatSetting (int ep, float v)
+{
+    const auto& info = epInfo (ep);
+    const juce::String unit (info.unit);
+    // Whole numbers for wide ranges (ms, Hz, cents), one decimal for dB, two otherwise.
+    const juce::String number = info.max > 20.0f ? juce::String (juce::roundToInt (v))
+                              : unit == "dB"     ? juce::String (v, 1)
+                                                 : juce::String (v, 2);
+    if (unit.isEmpty()) return number;
+    return number + (unit.startsWith (":") ? unit : " " + unit);
+}
+
 namespace
 {
 void compactRotary (juce::Slider& s)
@@ -20,12 +32,19 @@ void compactRotary (juce::Slider& s)
     s.setPopupDisplayEnabled (true, true, nullptr);
 }
 
+// Overlays are fully opaque: nothing behind them shows through or needs repainting.
 void fillPanel (juce::Graphics& g, juce::Rectangle<int> r)
 {
-    g.setColour (background.withAlpha (0.97f));
+    g.setColour (background);
     g.fillRect (r);
     g.setColour (track);
     g.drawRect (r, 1);
+}
+
+juce::String detailOffset (double v)
+{
+    const int offset = juce::roundToInt ((v - 0.5) * 200.0);
+    return offset == 0 ? juce::String ("0") : (offset > 0 ? "+" : "") + juce::String (offset);
 }
 } // namespace
 
@@ -35,19 +54,27 @@ void fillPanel (juce::Graphics& g, juce::Rectangle<int> r)
 
 DetailStrip::DetailStrip (VocalEngineProcessor& p, int knob)
 {
+    setTitle (juce::String (knobNames[knob]) + " sound shaping");
     for (int d = 0; d < detailsPerKnob; ++d)
     {
         auto& l = labels[(size_t) d];
         styleCaption (l, detailNames[knob][d], 11.0f);
         addAndMakeVisible (l);
+        auto& v = values[(size_t) d];
+        styleCaption (v, {}, 11.0f);
+        v.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (v);
         auto& s = sliders[(size_t) d];
         s.setSliderStyle (juce::Slider::LinearHorizontal);
         s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         s.setDoubleClickReturnValue (true, 0.5);
-        s.setTooltip (juce::String (knobNames[knob]) + " > " + detailNames[knob][d] + ": middle is the preset's own value");
+        describe (s, juce::String (knobNames[knob]) + " " + detailNames[knob][d],
+                  juce::String (knobNames[knob]) + " > " + detailNames[knob][d] + ": middle is the preset's own value (double-click to return there)");
         s.onDragStart = [&p] { p.captureUndo(); };
+        s.onValueChange = [&s, &v] { v.setText (detailOffset (s.getValue()), juce::dontSendNotification); };
         addAndMakeVisible (s);
         attachments.push_back (std::make_unique<SliderAttachment> (p.apvts, detailId (knob, d), s));
+        v.setText (detailOffset (s.getValue()), juce::dontSendNotification);
     }
 }
 
@@ -58,8 +85,10 @@ void DetailStrip::resized()
     for (int d = 0; d < detailsPerKnob; ++d)
     {
         auto row = r.removeFromTop (h);
-        labels[(size_t) d].setBounds (row.removeFromLeft (64));
-        sliders[(size_t) d].setBounds (row);
+        auto captionRow = row.removeFromTop (std::min (14, row.getHeight() / 2));
+        values[(size_t) d].setBounds (captionRow.removeFromRight (36));
+        labels[(size_t) d].setBounds (captionRow);
+        sliders[(size_t) d].setBounds (row.withTrimmedBottom (2));
     }
 }
 
@@ -70,15 +99,18 @@ void DetailStrip::resized()
 ChannelStrip::ChannelStrip (VocalEngineProcessor& p, int b) : bus (b)
 {
     auto& apvts = p.apvts;
+    setTitle (juce::String (busNames[b]) + " bus");
     name.setText (busNames[b], juce::dontSendNotification);
     name.setJustificationType (juce::Justification::centred);
     name.setFont (juce::FontOptions (13.0f, juce::Font::bold));
     addAndMakeVisible (name);
 
     level.setSliderStyle (juce::Slider::LinearVertical);
-    level.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 56, 16);
+    level.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 16);
+    describe (level, juce::String (busNames[b]) + " level");
     addAndMakeVisible (level);
     sliders.push_back (std::make_unique<SliderAttachment> (apvts, busId (b, BusLevel), level));
+    if (auto* param = apvts.getParameter (busId (b, BusLevel))) showUnit (level, *param);
 
     struct Knob { juce::Slider* s; juce::Label* l; int prop; const char* caption; };
     const Knob knobs[] = { { &pan, &panL, BusPan, "Pan" }, { &width, &widthL, BusWidth, "Width" },
@@ -88,14 +120,22 @@ ChannelStrip::ChannelStrip (VocalEngineProcessor& p, int b) : bus (b)
                            { &asend, &asendL, BusAtmosSend, "Atmos" } };
     for (const auto& k : knobs)
     {
-        if (! busHasProp (b, k.prop)) continue;
+        if (! busHasProp (b, k.prop))
+        {
+            k.s->setAccessible (false);
+            k.l->setAccessible (false);
+            continue;
+        }
         compactRotary (*k.s);
+        describe (*k.s, juce::String (busNames[b]) + " " + (k.prop >= BusReverbSend ? juce::String (k.caption) + " send" : juce::String (k.caption)));
         addAndMakeVisible (*k.s);
         styleCaption (*k.l, k.caption, 10.0f);
         k.l->setJustificationType (juce::Justification::centred);
         addAndMakeVisible (*k.l);
         sliders.push_back (std::make_unique<SliderAttachment> (apvts, busId (b, k.prop), *k.s));
     }
+    describe (mute, "Mute " + juce::String (busNames[b]), "Mute this bus");
+    describe (solo, "Solo " + juce::String (busNames[b]), "Solo this bus (the effect returns stay fed)");
     for (auto* button : { &mute, &solo })
     {
         button->setClickingTogglesState (true);
@@ -153,6 +193,8 @@ void ChannelStrip::resized()
 
 MixerPanel::MixerPanel (VocalEngineProcessor& p)
 {
+    setOpaque (true);
+    setTitle ("Mixer");
     heading.setText ("Mixer", juce::dontSendNotification);
     heading.setFont (juce::FontOptions (16.0f, juce::Font::bold));
     addAndMakeVisible (heading);
@@ -185,25 +227,34 @@ void MixerPanel::resized()
 ProcessorsPage::Row::Row (VocalEngineProcessor& p, int e) : engine (p), ep (e)
 {
     const auto& info = epInfo (ep);
+    setTitle (info.name);
     name.setText (info.name, juce::dontSendNotification);
     name.setFont (juce::FontOptions (12.0f));
     addAndMakeVisible (name);
     styleCaption (live, {}, 11.0f);
     live.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (live);
+    describe (pin, juce::String ("Pin ") + info.name, "Hold this setting at the slider's value whatever the knobs do");
     addAndMakeVisible (pin);
     value.setSliderStyle (juce::Slider::LinearHorizontal);
     value.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 18);
     value.setRange (info.min, info.max, 0.0);
     value.setTextValueSuffix (juce::String (info.unit).isEmpty() ? juce::String() : " " + juce::String (info.unit));
     value.setNumDecimalPlacesToDisplay (info.max > 20.0f ? 0 : 2);
+    // The page scrolls: the wheel must scroll it, never move a pinned value by accident.
+    value.setScrollWheelEnabled (false);
+    describe (value, juce::String (info.name) + " pinned value", "Pin the setting to edit its value");
     addAndMakeVisible (value);
     pin.onClick = [this]
     {
         engine.setPinned (ep, pin.getToggleState() ? (float) value.getValue() : std::numeric_limits<float>::quiet_NaN());
+        value.setEnabled (pin.getToggleState());
     };
-    value.onDragEnd = [this] { if (pin.getToggleState()) engine.setPinned (ep, (float) value.getValue()); };
-    value.onValueChange = [this] { if (pin.getToggleState() && ! value.isMouseButtonDown()) engine.setPinned (ep, (float) value.getValue()); };
+    // Applied live while dragging (and on every keyboard step), not only on release.
+    value.onValueChange = [this] { if (pin.getToggleState()) engine.setPinned (ep, (float) value.getValue()); };
+    // A whole drag is one undo step; keyboard steps are coalesced by setPinned itself.
+    value.onDragStart = [this] { engine.beginPinEdit (ep); };
+    value.onDragEnd = [this] { engine.endPinEdit(); };
 }
 
 void ProcessorsPage::Row::resized()
@@ -224,13 +275,16 @@ void ProcessorsPage::Row::refresh (const ve::Preset& arch, const EngineSettings&
     value.setEnabled (isPinned);
     if (! value.isMouseButtonDown())
         value.setValue (isPinned ? pinned : settings[(size_t) ep], juce::dontSendNotification);
-    live.setText ("now " + juce::String (settings[(size_t) ep], epInfo (ep).max > 20.0f ? 0 : 2), juce::dontSendNotification);
+    const auto now = "now " + formatSetting (ep, settings[(size_t) ep]);
+    if (live.getText() != now) live.setText (now, juce::dontSendNotification);
 }
 
 ProcessorsPage::ProcessorsPage (VocalEngineProcessor& p) : engine (p)
 {
+    setTitle ("Processors");
     styleCaption (hint, "Each setting the six knobs drive. Pin one to hold it at a fixed value whatever the knobs, Expression and details do.");
     addAndMakeVisible (hint);
+    describe (unpinAll, "Unpin all", "Release every pinned setting back to the knobs");
     unpinAll.onClick = [this]
     {
         auto arch = engine.workingArch();
@@ -255,6 +309,7 @@ ProcessorsPage::ProcessorsPage (VocalEngineProcessor& p) : engine (p)
     }
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (true, false);
+    viewport.setTitle ("Processor settings");
     addAndMakeVisible (viewport);
     refreshRows();
     startTimerHz (8);
@@ -307,6 +362,7 @@ void ProcessorsPage::refreshRows()
 
 PerformancePage::PerformancePage (VocalEngineProcessor& p) : engine (p), pad (p)
 {
+    setTitle ("Performance");
     addAndMakeVisible (pad);
     styleCaption (locksLabel, "Map lock: keep a knob still while the Performance Map moves");
     addAndMakeVisible (locksLabel);
@@ -314,6 +370,7 @@ PerformancePage::PerformancePage (VocalEngineProcessor& p) : engine (p), pad (p)
     {
         auto& l = locks[(size_t) k];
         l.setButtonText (knobNames[k]);
+        describe (l, juce::String ("Map lock ") + knobNames[k], juce::String ("Keep ") + knobNames[k] + " still while the Performance Map moves");
         addAndMakeVisible (l);
         buttons.push_back (std::make_unique<ButtonAttachment> (p.apvts, mapLockIds[k], l));
     }
@@ -321,6 +378,7 @@ PerformancePage::PerformancePage (VocalEngineProcessor& p) : engine (p), pad (p)
     addAndMakeVisible (expressionLabel);
     expression.setSliderStyle (juce::Slider::LinearHorizontal);
     expression.setTextBoxStyle (juce::Slider::TextBoxRight, false, 48, 18);
+    describe (expression, "Expression", "How much your delivery moves the sound");
     addAndMakeVisible (expression);
     expressionAttachment = std::make_unique<SliderAttachment> (p.apvts, pid::expression, expression);
     startTimerHz (20);
@@ -393,13 +451,16 @@ void PerformancePage::paint (juce::Graphics& g)
 
 RackPage::RackPage (VocalEngineProcessor& p) : engine (p)
 {
+    setTitle ("Rack");
     styleCaption (rackLabel, "Rack: the six stages in any order, plus Sattari modules in the free slots");
     styleCaption (macroLabel, "Macros");
     addAndMakeVisible (rackLabel);
     addAndMakeVisible (macroLabel);
     collectionBox.addItemList (ve::rack::collectionNames(), 1);
     collectionBox.setSelectedItemIndex (0, juce::dontSendNotification);
+    describe (collectionBox, "Module collection", "Which Sattari modules the slot menus list");
     addAndMakeVisible (collectionBox);
+    describe (resetChain, "Reset chain", "Put the six stages back in their default order and empty the free slots");
     resetChain.onClick = [this] { engine.resetChain(); };
     addAndMakeVisible (resetChain);
     for (int s = 0; s < ve::rack::slots; ++s)
@@ -449,10 +510,14 @@ void RackPage::timerCallback()
 
 StudioPanel::StudioPanel (VocalEngineProcessor& p)
 {
+    setOpaque (true);
+    setTitle ("Studio");
     tabs.setTabBarDepth (30);
     tabs.addTab ("Processors", panel, new ProcessorsPage (p), true);
     tabs.addTab ("Performance", panel, new PerformancePage (p), true);
     tabs.addTab ("Rack", panel, new RackPage (p), true);
+    for (int i = 0; i < tabs.getNumTabs(); ++i)
+        if (auto* tab = tabs.getTabbedButtonBar().getTabButton (i)) tab->setTitle ("Studio " + tabs.getTabNames()[i] + " tab");
     tabs.setOutline (0);
     addAndMakeVisible (tabs);
 }
@@ -471,10 +536,12 @@ void PlanView::show (const assistant::Suggestion& s)
     if (! s.unknown.isEmpty()) lines.add ("Not understood: " + s.unknown.joinIntoString (", "));
     if (s.plan.empty()) lines.add ("No changes to make.");
     notesText = lines.joinIntoString ("\n");
+    layoutWidth = -1;
     ticks.clear();
     for (const auto& e : s.plan)
     {
         auto t = std::make_unique<juce::ToggleButton> (e.label);
+        t->setTitle (e.label);
         t->setToggleState (true, juce::dontSendNotification);
         addAndMakeVisible (*t);
         ticks.push_back (std::move (t));
@@ -482,7 +549,10 @@ void PlanView::show (const assistant::Suggestion& s)
     for (auto* b : { &apply, &compare, &dismiss }) addAndMakeVisible (*b);
     apply.setEnabled (! s.plan.empty());
     compare.setEnabled (! s.plan.empty());
-    compare.setTooltip ("Keep the current sound as A and put the changes on B, loudness-matched");
+    describe (apply, "Apply changes", "Apply the ticked changes (one undo step)");
+    describe (compare, "Apply as B", "Keep your current sound on A and put the ticked changes on B, so you can switch between them. "
+                                     "Asks before replacing a different version on the other side.");
+    describe (dismiss, "Dismiss suggestion");
     auto selected = [this]
     {
         Plan plan;
@@ -494,7 +564,7 @@ void PlanView::show (const assistant::Suggestion& s)
     compare.onClick = [this, selected] { if (onApply) onApply (selected(), true); };
     dismiss.onClick = [this] { clear(); };
     setVisible (true);
-    if (auto* parent = getParentComponent()) parent->resized();
+    if (onLayoutChanged) onLayoutChanged();
     resized();
     repaint();
 }
@@ -503,18 +573,28 @@ void PlanView::clear()
 {
     suggestion = {};
     notesText.clear();
+    layoutWidth = -1;
     ticks.clear();
     setVisible (false);
-    if (auto* parent = getParentComponent()) parent->resized();
+    if (onLayoutChanged) onLayoutChanged();   // give back the space the plan took
+}
+
+const juce::TextLayout& PlanView::notesLayout (int width) const
+{
+    width = std::max (50, width - 16);
+    if (width != layoutWidth)
+    {
+        juce::AttributedString a;
+        a.append (notesText, juce::FontOptions (12.0f), quietText);
+        layout.createLayout (a, (float) width);
+        layoutWidth = width;
+    }
+    return layout;
 }
 
 int PlanView::idealHeight (int width) const
 {
-    juce::AttributedString a;
-    a.append (notesText, juce::FontOptions (12.0f), quietText);
-    juce::TextLayout layout;
-    layout.createLayout (a, (float) std::max (50, width - 16));
-    return 8 + (int) std::ceil (layout.getHeight()) + 6 + (int) ticks.size() * 22 + 8 + 26 + 8;
+    return 8 + (int) std::ceil (notesLayout (width).getHeight()) + 6 + (int) ticks.size() * 22 + 8 + 26 + 8;
 }
 
 void PlanView::paint (juce::Graphics& g)
@@ -523,20 +603,13 @@ void PlanView::paint (juce::Graphics& g)
     g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
     g.setColour (accent.withAlpha (0.4f));
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
-    juce::AttributedString a;
-    a.append (notesText, juce::FontOptions (12.0f), quietText);
-    juce::TextLayout layout;
-    layout.createLayout (a, (float) getWidth() - 16.0f);
-    layout.draw (g, juce::Rectangle<float> (8.0f, 8.0f, (float) getWidth() - 16.0f, (float) notesHeight));
+    const auto& l = notesLayout (getWidth());
+    l.draw (g, juce::Rectangle<float> (8.0f, 8.0f, (float) getWidth() - 16.0f, l.getHeight()));
 }
 
 void PlanView::resized()
 {
-    juce::AttributedString a;
-    a.append (notesText, juce::FontOptions (12.0f), quietText);
-    juce::TextLayout layout;
-    layout.createLayout (a, (float) std::max (50, getWidth() - 16));
-    notesHeight = (int) std::ceil (layout.getHeight());
+    const int notesHeight = (int) std::ceil (notesLayout (getWidth()).getHeight());
     auto r = getLocalBounds().reduced (8);
     r.removeFromTop (notesHeight + 6);
     for (auto& t : ticks) t->setBounds (r.removeFromTop (22));
@@ -548,55 +621,63 @@ void PlanView::resized()
     dismiss.setBounds (row.reduced (2, 0));
 }
 
+BackgroundJob::BackgroundJob (const juce::String& name, std::function<void()> work) : juce::Thread (name), job (std::move (work)) {}
+BackgroundJob::~BackgroundJob() { stopThread (5000); }
+void BackgroundJob::run() { if (job) job(); }
+
 AssistantPanel::AssistantPanel (VocalEngineProcessor& p) : engine (p)
 {
+    setOpaque (true);
+    setTitle ("Assistant");
     heading.setText ("Assistant", juce::dontSendNotification);
     heading.setFont (juce::FontOptions (16.0f, juce::Font::bold));
-    styleCaption (privacy, "Runs on this computer. Nothing is uploaded. Every change is listed before it is applied, in one undo step.", 11.0f);
+    styleCaption (status, "Pick a Quick Action, describe your sound, match a reference or learn your voice.", 12.0f);
+    status.setColour (juce::Label::textColourId, accent);
+    status.setJustificationType (juce::Justification::topLeft);
+    status.setMinimumHorizontalScale (1.0f);
+    status.setTitle ("Assistant status");
+    addAndMakeVisible (heading);
+    addAndMakeVisible (status);
+
+    styleCaption (privacy, "Runs on this computer. Nothing is uploaded. Every change is listed before it is applied; Apply is one undo step.", 11.0f);
     styleCaption (quickLabel, "Quick actions");
     styleCaption (describeLabel, "Describe your sound");
     styleCaption (referenceLabel, "Match a reference track");
     styleCaption (voiceLabel, "Learn my voice");
     styleCaption (tasteLabel, "Learning through listening (A/B)");
-    styleCaption (status, {}, 11.0f);
-    status.setColour (juce::Label::textColourId, accent);
-    for (auto* c : std::initializer_list<juce::Component*> { &heading, &privacy, &quickLabel, &describeLabel, &referenceLabel, &voiceLabel, &tasteLabel, &status })
+    for (auto* c : std::initializer_list<juce::Component*> { &privacy, &quickLabel, &describeLabel, &referenceLabel, &voiceLabel, &tasteLabel })
         content.addAndMakeVisible (*c);
 
     const auto& actions = assistant::builtInActions();
     for (int i = 0; i < (int) actions.size(); ++i)
     {
         auto b = std::make_unique<juce::TextButton> (actions[(size_t) i].name);
-        b->setTooltip (actions[(size_t) i].description);
+        describe (*b, juce::String ("Quick action: ") + actions[(size_t) i].name, actions[(size_t) i].description);
         b->onClick = [this, i] { present (assistant::quickAction (i, assistant::contextFrom (engine))); };
         content.addAndMakeVisible (*b);
         quick.push_back (std::move (b));
     }
 
     customBox.setTextWhenNothingSelected ("Your actions");
+    describe (customBox, "Your actions", "Quick Actions you saved");
     content.addAndMakeVisible (customBox);
+    describe (runCustom, "Run your action");
     runCustom.onClick = [this]
     {
         const int i = customBox.getSelectedItemIndex();
         if (i >= 0) present (custom.run (i, assistant::contextFrom (engine)));
+        else showStatus ("Pick one of your actions first.");
     };
-    saveCustom.setTooltip ("Save the description below as your own Quick Action");
-    saveCustom.onClick = [this]
-    {
-        const auto description = describeText.getText().trim();
-        if (description.isEmpty()) { showStatus ("Type a description first, then save it as an action."); return; }
-        assistant::CustomAction a;
-        a.name = description.substring (0, 32);
-        a.text = description;
-        const auto r = custom.add (a);
-        showStatus (r.wasOk() ? "Saved \"" + a.name + "\" to your actions." : r.getErrorMessage());
-        refreshCustom();
-    };
+    describe (saveCustom, "Save description as action", "Save the description below as your own Quick Action");
+    saveCustom.onClick = [this] { saveDescriptionAsAction(); };
+    describe (deleteCustom, "Delete your action");
     deleteCustom.onClick = [this]
     {
         const int i = customBox.getSelectedItemIndex();
         if (i < 0) return;
-        custom.remove (i);
+        const auto name = custom.list()[(size_t) i].name;
+        const auto r = custom.remove (i);
+        showStatus (r.wasOk() ? "Deleted \"" + name + "\"." : r.getErrorMessage());
         refreshCustom();
     };
     for (auto* b : { &runCustom, &saveCustom, &deleteCustom }) content.addAndMakeVisible (*b);
@@ -604,37 +685,40 @@ AssistantPanel::AssistantPanel (VocalEngineProcessor& p) : engine (p)
 
     describeText.setMultiLine (true);
     describeText.setReturnKeyStartsNewLine (false);
+    describeText.setInputRestrictions (1000);
     describeText.setTextToShowWhenEmpty ("e.g. warmer, a bit brighter, wide harmonies, delay throws, in A minor", quietText);
     describeText.setColour (juce::TextEditor::backgroundColourId, track);
     describeText.setColour (juce::TextEditor::outlineColourId, track);
+    describe (describeText, "Describe your sound", "Words like warmer, brighter, wider, more reverb, harmonies, robotic, in C minor");
     describeText.onReturnKey = [this] { describeButton.triggerClick(); };
     content.addAndMakeVisible (describeText);
+    describe (describeButton, "Suggest changes from the description");
     describeButton.onClick = [this] { present (assistant::describe (describeText.getText(), assistant::contextFrom (engine))); };
     content.addAndMakeVisible (describeButton);
 
+    describe (referenceButton, "Match a reference", "Pick a finished track; the Assistant measures it and suggests settings to match");
     referenceButton.onClick = [this] { chooseReference(); };
     content.addAndMakeVisible (referenceButton);
 
-    recordVoice.setTooltip ("Sing or rap through the plugin for 10 seconds; the Assistant measures your range, sibilance, dynamics and key");
-    recordVoice.onClick = [this]
-    {
-        engine.startVoiceCapture();
-        showStatus ("Listening... sing or rap for 10 seconds.");
-    };
+    describe (recordVoice, "Learn my voice", "Sing or rap through the plugin for 10 seconds; the Assistant measures your range, sibilance, dynamics and key");
+    recordVoice.onClick = [this] { toggleVoiceCapture(); };
     voiceBox.setTextWhenNothingSelected ("Saved voices");
+    describe (voiceBox, "Saved voices");
     voiceName.setTextToShowWhenEmpty ("Voice name", quietText);
     voiceName.setColour (juce::TextEditor::backgroundColourId, track);
     voiceName.setColour (juce::TextEditor::outlineColourId, track);
+    describe (voiceName, "Voice name");
+    describe (applyVoice, "Use voice", "Save the voice you just recorded (or use the saved one you picked) and suggest settings for it");
     applyVoice.onClick = [this]
     {
         if (hasPendingVoice)
         {
             assistant::VoiceProfile v { voiceName.getText().trim().isEmpty() ? juce::String ("My voice") : voiceName.getText().trim(), pendingVoice };
             const auto r = assistant::saveVoice (v);
-            if (r.failed()) showStatus (r.getErrorMessage());
             hasPendingVoice = false;
             refreshVoices();
             present (assistant::fromVoice (v, assistant::contextFrom (engine)));
+            if (r.failed()) showStatus (r.getErrorMessage());
             return;
         }
         const int i = voiceBox.getSelectedItemIndex();
@@ -647,37 +731,77 @@ AssistantPanel::AssistantPanel (VocalEngineProcessor& p) : engine (p)
     auto prefer = [this] (int side)
     {
         const auto chosen = engine.comparisonSnapshot (side), other = engine.comparisonSnapshot (1 - side);
-        taste.recordChoice (chosen, other);
-        showStatus ("Noted (" + juce::String (taste.choices()) + " choices). " + taste.summary()[0]);
+        const auto r = taste.recordChoice (chosen, other);
+        showStatus (r.wasOk() ? "Noted (" + juce::String (taste.choices()) + " choices). " + taste.summary()[0] : r.getErrorMessage());
     };
+    describe (preferA, "I prefer A", "Tell the Assistant you prefer side A of the current comparison");
+    describe (preferB, "I prefer B", "Tell the Assistant you prefer side B of the current comparison");
     preferA.onClick = [prefer] { prefer (0); };
     preferB.onClick = [prefer] { prefer (1); };
-    leanTaste.setTooltip ("Nudge the sound the way your past A/B choices lean");
+    describe (leanTaste, "My taste", "Nudge the sound the way your past A/B choices lean");
     leanTaste.onClick = [this] { present (taste.suggest (assistant::contextFrom (engine))); };
     for (auto* b : { &preferA, &preferB, &leanTaste }) content.addAndMakeVisible (*b);
 
     planView.onApply = [this] (const Plan& plan, bool compare) { applyPlan (plan, compare); };
+    planView.onLayoutChanged = [this] { resized(); };
+    planView.setTitle ("Suggested changes");
     content.addChildComponent (planView);
 
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (true, false);
+    viewport.setTitle ("Assistant tools");
     addAndMakeVisible (viewport);
     startTimerHz (10);
 }
 
 AssistantPanel::~AssistantPanel()
 {
-    cancel->store (true);
     stopTimer();
+    cancel.store (true);
+    // Join the workers: the analysis polls `cancel` between chunks, so this is quick.
+    referenceJob.reset();
+    voiceJob.reset();
+    if (confirmWindow != nullptr) confirmWindow->exitModalState (0);
+    confirmWindow.reset();
+    chooser.reset();
 }
 
 void AssistantPanel::showStatus (const juce::String& s) { status.setText (s, juce::dontSendNotification); }
 
 void AssistantPanel::refreshCustom()
 {
+    custom.reload();   // other instances may have saved since
     customBox.clear (juce::dontSendNotification);
     int id = 1;
     for (const auto& a : custom.list()) customBox.addItem (a.name, id++);
+}
+
+void AssistantPanel::saveDescriptionAsAction()
+{
+    const auto description = describeText.getText().trim();
+    if (description.isEmpty()) { showStatus ("Type a description first, then save it as an action."); return; }
+    custom.reload();
+    const auto base = description.substring (0, 32).trim();
+    auto nameTaken = [this] (const juce::String& n, bool& sameText, const juce::String& wanted)
+    {
+        for (const auto& a : custom.list())
+            if (a.name.equalsIgnoreCase (n)) { sameText = a.text == wanted; return true; }
+        return false;
+    };
+    // Never replace a different action that happens to start with the same words.
+    juce::String name = base;
+    bool sameText = false;
+    for (int n = 2; nameTaken (name, sameText, description.substring (0, 500)); ++n)
+    {
+        if (sameText) { showStatus ("\"" + name + "\" is already in your actions."); return; }
+        name = base + " (" + juce::String (n) + ")";
+    }
+    assistant::CustomAction a;
+    a.name = name;
+    a.text = description;
+    const auto r = custom.add (a);
+    showStatus (r.wasOk() ? "Saved \"" + a.name + "\" to your actions." : r.getErrorMessage());
+    refreshCustom();
 }
 
 void AssistantPanel::refreshVoices()
@@ -691,75 +815,177 @@ void AssistantPanel::refreshVoices()
 void AssistantPanel::present (const assistant::Suggestion& s)
 {
     planView.show (s);
-    showStatus (s.plan.empty() ? juce::String() : juce::String ((int) s.plan.size()) + " change(s) proposed. Untick any you do not want.");
+    showStatus (s.plan.empty() ? juce::String ("Nothing to change for that. See the notes below.")
+                               : juce::String ((int) s.plan.size()) + " change(s) proposed below. Untick any you do not want.");
     resized();
-    viewport.setViewPosition (0, planView.getY() - 8);
+    viewport.setViewPosition (0, std::max (0, planView.getY() - 8));
+}
+
+void AssistantPanel::confirm (const juce::String& title, const juce::String& message, const juce::String& okText, std::function<void()> onOk)
+{
+    if (confirmWindow != nullptr) confirmWindow->exitModalState (0);
+    confirmWindow = std::make_unique<juce::AlertWindow> (title, message, juce::MessageBoxIconType::QuestionIcon, this);
+    confirmWindow->addButton (okText, 1, juce::KeyPress (juce::KeyPress::returnKey));
+    confirmWindow->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    // The panel owns the window and closes it in its destructor; the callback can still run
+    // afterwards (JUCE delivers it later), so it only reaches the panel through a SafePointer.
+    juce::Component::SafePointer<AssistantPanel> safe (this);
+    auto* window = confirmWindow.get();
+    confirmWindow->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window, onOk] (int result)
+    {
+        if (safe == nullptr || safe->confirmWindow.get() != window) return;
+        safe->confirmWindow.reset();
+        if (result == 1 && onOk) onOk();
+    }), false);
 }
 
 void AssistantPanel::applyPlan (const Plan& plan, bool compare)
 {
     if (plan.empty()) return;
+    if (! compare) { applyNow (plan, false); return; }
+    // The current sound goes on A, the changes on B. The side that receives the copy is
+    // overwritten: ask first when it holds a different version.
+    const int side = engine.selectedAB();
+    const auto current = engine.currentSnapshot();
+    const auto other = engine.comparisonSnapshot (1 - side);
+    if (other.isValid() && ! other.isEquivalentTo (current))
+    {
+        juce::Component::SafePointer<AssistantPanel> safe (this);
+        confirm (side == 0 ? "Replace B?" : "Replace A?",
+                 side == 0 ? "B holds a different version. Replace it with the current sound plus these changes?"
+                           : "A holds a different version. Replace A with the current sound, and put these changes on B?",
+                 side == 0 ? "Replace B" : "Replace A",
+                 [safe, plan] { if (safe != nullptr) safe->applyNow (plan, true); });
+        return;
+    }
+    applyNow (plan, true);
+}
+
+void AssistantPanel::applyNow (const Plan& plan, bool compare)
+{
+    const VocalEngineProcessor::OneUndoStep step (engine);   // A/B setup and the plan: one Undo reverts all of it
     if (compare)
     {
-        // Current sound stays on A; the change goes on B, loudness-matched for comparison.
-        if (engine.selectedAB() != 0) engine.selectAB (0);
-        engine.copyAB();
-        engine.selectAB (1);
-        engine.set (pid::abMatch, 1.0f);
+        if (engine.selectedAB() == 0)
+        {
+            engine.setComparison (1, engine.currentSnapshot());
+            engine.selectAB (1);
+        }
+        else engine.setComparison (0, engine.currentSnapshot());
     }
     const auto done = engine.applyPlan (plan);
-    showStatus ("Applied " + juce::String (done.size()) + " change(s)" + (compare ? " on B. Switch A/B to compare." : ". Undo reverts them."));
+    juce::String message = "Applied " + juce::String (done.size()) + " change(s)";
+    if (compare)
+    {
+        message << " on B. Your previous sound is on A: switch A/B to compare.";
+        if (engine.value (pid::abMatch) < 0.5f) message << " Turn on Match to compare at equal loudness.";
+    }
+    else message << ". Undo reverts them.";
+    showStatus (message);
     planView.clear();
-    resized();
 }
 
 void AssistantPanel::chooseReference()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Choose a reference track", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
+    chooser = std::make_unique<juce::FileChooser> ("Choose a reference track", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    juce::Component::SafePointer<AssistantPanel> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& fc)
     {
         const auto file = fc.getResult();
-        if (file == juce::File()) return;
-        showStatus ("Analysing " + file.getFileName() + "...");
-        referenceButton.setEnabled (false);
-        auto flag = cancel;
-        juce::Component::SafePointer<AssistantPanel> safe (this);
-        juce::Thread::launch ([file, flag, safe]
+        if (safe == nullptr || file == juce::File()) return;
+        safe->analyseReference (file);
+    });
+}
+
+bool AssistantPanel::isAnalysing() const
+{
+    return (referenceJob != nullptr && referenceJob->isThreadRunning()) || (voiceJob != nullptr && voiceJob->isThreadRunning());
+}
+
+void AssistantPanel::analyseReference (const juce::File& file)
+{
+    if (referenceJob != nullptr && referenceJob->isThreadRunning()) { showStatus ("Still analysing the last reference..."); return; }
+    referenceJob.reset();
+    showStatus ("Analysing " + file.getFileName() + "...");
+    referenceButton.setEnabled (false);
+    const auto* flag = &cancel;   // outlives the job: the destructor joins it first
+    juce::Component::SafePointer<AssistantPanel> safe (this);
+    referenceJob = std::make_unique<BackgroundJob> ("Vocal Engine reference analysis", [file, flag, safe]
+    {
+        assistant::AudioFeatures f;
+        const auto r = assistant::analyseFile (file, f, flag);
+        if (flag->load()) return;
+        juce::MessageManager::callAsync ([safe, r, f, name = file.getFileName()]
         {
-            assistant::AudioFeatures f;
-            const auto r = assistant::analyseFile (file, f, flag.get());
-            if (flag->load()) return;
-            juce::MessageManager::callAsync ([safe, r, f, name = file.getFileName()]
-            {
-                if (safe == nullptr) return;
-                safe->referenceButton.setEnabled (true);
-                if (r.failed()) { safe->showStatus (r.getErrorMessage()); return; }
-                safe->showStatus ("Matched to " + name);
-                safe->present (assistant::matchReference (f, assistant::contextFrom (safe->engine)));
-            });
+            if (safe == nullptr) return;
+            safe->referenceButton.setEnabled (true);
+            if (r.failed()) { safe->showStatus (r.getErrorMessage()); return; }
+            safe->present (assistant::matchReference (f, assistant::contextFrom (safe->engine)));
+            safe->showStatus ("Matched to " + name + ". " + safe->statusText());
         });
     });
+    referenceJob->startThread (juce::Thread::Priority::low);
+}
+
+void AssistantPanel::toggleVoiceCapture()
+{
+    if (listening)
+    {
+        finishListening ("Stopped listening.");
+        return;
+    }
+    engine.startVoiceCapture();
+    if (! engine.isCapturingVoice())
+    {
+        showStatus ("The plugin is not running yet. Start playback (or arm and monitor the track) so audio reaches it, then try again.");
+        return;
+    }
+    listening = true;
+    discardCapture = false;
+    listenStarted = juce::Time::getMillisecondCounter();
+    recordVoice.setButtonText ("Cancel");
+    showStatus ("Listening... sing or rap for 10 seconds. Press Cancel to stop.");
+}
+
+void AssistantPanel::finishListening (const juce::String& message)
+{
+    listening = false;
+    discardCapture = true;   // a capture that still completes is dropped
+    recordVoice.setButtonText ("Learn my voice (10 s)");
+    showStatus (message);
 }
 
 void AssistantPanel::timerCallback()
 {
-    if (engine.isCapturingVoice())
+    if (listening)
     {
-        recordVoice.setButtonText ("Listening " + juce::String (juce::roundToInt (engine.voiceCaptureProgress() * 100.0f)) + "%");
-        return;
+        const float progress = engine.voiceCaptureProgress();
+        if (engine.isCapturingVoice())
+        {
+            if (progress <= 0.0f && juce::Time::getMillisecondCounter() - listenStarted > 4000)
+            {
+                finishListening ("No audio is reaching the plugin. Check the track's input and monitoring, then try again.");
+                return;
+            }
+            recordVoice.setButtonText ("Cancel (" + juce::String (juce::roundToInt (progress * 100.0f)) + "%)");
+            return;
+        }
+        listening = false;
+        recordVoice.setButtonText ("Learn my voice (10 s)");
     }
-    recordVoice.setButtonText ("Learn my voice (10 s)");
     if (analysingVoice) return;
     juce::AudioBuffer<float> capture;
     double rate = 0.0;
     if (! engine.takeVoiceCapture (capture, rate)) return;
+    if (discardCapture) { discardCapture = false; return; }
     analysingVoice = true;
     showStatus ("Analysing your voice...");
-    auto flag = cancel;
+    voiceJob.reset();
+    const auto* flag = &cancel;
     juce::Component::SafePointer<AssistantPanel> safe (this);
-    juce::Thread::launch ([capture, rate, flag, safe]
+    voiceJob = std::make_unique<BackgroundJob> ("Vocal Engine voice analysis", [capture, rate, flag, safe]
     {
-        const auto f = assistant::analyse (capture, rate, flag.get());
+        const auto f = assistant::analyse (capture, rate, flag);
         if (flag->load()) return;
         juce::MessageManager::callAsync ([safe, f]
         {
@@ -772,16 +998,22 @@ void AssistantPanel::timerCallback()
                               + ". Name it and press Use voice to save it.");
         });
     });
+    voiceJob->startThread (juce::Thread::Priority::low);
 }
 
 void AssistantPanel::paint (juce::Graphics& g) { fillPanel (g, getLocalBounds()); }
 
 void AssistantPanel::resized()
 {
-    viewport.setBounds (getLocalBounds().reduced (1));
+    // Heading and status are fixed above the scrolling tools, so a message is always in view.
+    auto area = getLocalBounds().reduced (1);
+    auto top = area.removeFromTop (70).reduced (10, 6);
+    heading.setBounds (top.removeFromTop (22));
+    status.setBounds (top);
+    viewport.setBounds (area);
+
     const int w = viewport.getWidth() - viewport.getScrollBarThickness() - 2;
-    auto r = juce::Rectangle<int> (0, 0, w, 10000).reduced (10, 8);
-    heading.setBounds (r.removeFromTop (22));
+    auto r = juce::Rectangle<int> (0, 0, w, 10000).reduced (10, 4);
     privacy.setBounds (r.removeFromTop (30));
     r.removeFromTop (6);
 
@@ -804,7 +1036,7 @@ void AssistantPanel::resized()
     describeLabel.setBounds (r.removeFromTop (18));
     describeText.setBounds (r.removeFromTop (54));
     auto describeRow = r.removeFromTop (30).reduced (0, 2);
-    describeButton.setBounds (describeRow.removeFromLeft (describeRow.getWidth() / 2).reduced (0, 0).withTrimmedRight (2));
+    describeButton.setBounds (describeRow.removeFromLeft (describeRow.getWidth() / 2).withTrimmedRight (2));
     saveCustom.setBounds (describeRow.withTrimmedLeft (2));
     r.removeFromTop (8);
 
@@ -826,12 +1058,10 @@ void AssistantPanel::resized()
     preferA.setBounds (tasteRow.removeFromLeft (tw).reduced (2, 0));
     preferB.setBounds (tasteRow.removeFromLeft (tw).reduced (2, 0));
     leanTaste.setBounds (tasteRow.reduced (2, 0));
-    r.removeFromTop (6);
-    status.setBounds (r.removeFromTop (34));
 
     if (planView.isVisible())
     {
-        r.removeFromTop (4);
+        r.removeFromTop (10);
         planView.setBounds (r.removeFromTop (planView.idealHeight (r.getWidth())));
     }
     content.setSize (w, r.getY() + 12);

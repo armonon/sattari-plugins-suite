@@ -521,9 +521,12 @@ EngineSettings computeSettings (const CompiledArch& arch, const std::array<float
         }
     }
 
+    // Space at 0 is dry: its details fade out over the bottom 5% of the knob.
+    const float spaceGate = juce::jlimit (0.0f, 1.0f, knobs[Space] / 0.05f);
     for (const auto& d : detailTargets())
     {
-        const float offset = (juce::jlimit (0.0f, 1.0f, details[(size_t) (d.knob * detailsPerKnob + d.detail)]) - 0.5f) * 2.0f;
+        float offset = (juce::jlimit (0.0f, 1.0f, details[(size_t) (d.knob * detailsPerKnob + d.detail)]) - 0.5f) * 2.0f;
+        if (d.knob == Space && ! d.multiply) offset *= spaceGate;
         if (offset == 0.0f) continue;
         if (d.multiply) at (s, d.param) *= std::exp2 (offset * d.amount);
         else            at (s, d.param) += offset * d.amount;
@@ -655,11 +658,11 @@ bool fromVar (const juce::var& v, Preset& out)
     {
         const auto& m = modes->getReference (k);
         if (! m.isInt() && ! m.isInt64()) return false;
-        const int mode = (int) m;
-        if (! juce::isPositiveAndBelow (mode, modeChoices (k).size())) return false;
-        p.modes[(size_t) k] = mode;
+        const auto mode = (juce::int64) m;
+        // A mode from a newer build (or a damaged index) falls back to the default mode.
+        p.modes[(size_t) k] = mode >= 0 && mode < modeChoices (k).size() ? (int) mode : 0;
     }
-    for (auto& kv : p.knobs) if (kv < 0.0f || kv > 1.0f) return false;
+    for (auto& kv : p.knobs) kv = juce::jlimit (0.0f, 1.0f, kv);
     p.expression = juce::jlimit (0.0f, 1.0f, (float) (double) v["expression"]);
     p.base = factoryPresets().empty() ? EngineSettings {} : factoryPresets().front().base;
     if (! settingsFromVar (v["base"], p.base)) return false;
@@ -713,5 +716,34 @@ bool fromVar (const juce::var& v, Preset& out)
     }
     out = std::move (p);
     return true;
+}
+
+bool jsonNestingWithin (const juce::String& text, int maximumDepth)
+{
+    // juce::JSON accepts strings in double or single quotes; brackets inside either are text.
+    int depth = 0;
+    juce::juce_wchar quote = 0;
+    bool escaped = false;
+    for (auto c = text.getCharPointer(); ! c.isEmpty(); ++c)
+    {
+        const auto ch = *c;
+        if (quote != 0)
+        {
+            if (escaped) escaped = false;
+            else if (ch == '\\') escaped = true;
+            else if (ch == quote) quote = 0;
+            continue;
+        }
+        if (ch == '"' || ch == '\'') quote = ch;
+        else if (ch == '[' || ch == '{') { if (++depth > maximumDepth) return false; }
+        else if (ch == ']' || ch == '}') depth = std::max (0, depth - 1);
+    }
+    return true;
+}
+
+juce::var parseJsonBounded (const juce::String& text, int maximumDepth)
+{
+    if (! jsonNestingWithin (text, maximumDepth)) return {};
+    return juce::JSON::parse (text);
 }
 } // namespace ve

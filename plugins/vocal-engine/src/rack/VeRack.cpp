@@ -183,6 +183,7 @@ private:
             }
         }
         ctx.sendsValid = true;
+        ctx.sendsWritten = true;
 
         for (int i = 0; i < n; ++i)
         {
@@ -253,7 +254,7 @@ private:
         const float *rl, *rr, *dl, *dr, *al, *ar;
         float inL[64], inR[64], tmp[6][64];
         for (int i = 0; i < n; ++i) { inL[i] = l[i]; inR[i] = r != nullptr ? r[i] : l[i]; }
-        if (ctx.sendsValid)
+        if (ctx.sendsValid && ctx.sendsFull)
         {
             rl = ctx.sendRevL.data(); rr = ctx.sendRevR.data(); dl = ctx.sendDelL.data();
             dr = ctx.sendDelR.data(); al = ctx.sendAtmL.data(); ar = ctx.sendAtmR.data();
@@ -266,6 +267,14 @@ private:
                 tmp[0][i] = inL[i] * lead.reverbSend; tmp[1][i] = inR[i] * lead.reverbSend;
                 tmp[2][i] = inL[i] * lead.delaySend;  tmp[3][i] = inR[i] * lead.delaySend;
                 tmp[4][i] = inL[i] * lead.atmosSend;  tmp[5][i] = inR[i] * lead.atmosSend;
+            }
+            if (ctx.sendsValid)
+            {
+                // A Layers slot fading in or out: its (pre-scaled) sends plus the rest from here.
+                const std::array<float, 64>* sends[] = { &ctx.sendRevL, &ctx.sendRevR, &ctx.sendDelL, &ctx.sendDelR, &ctx.sendAtmL, &ctx.sendAtmR };
+                for (int k = 0; k < 6; ++k)
+                    for (int i = 0; i < n; ++i)
+                        tmp[k][i] = (*sends[k])[(size_t) i] + (1.0f - ctx.sendWeight[(size_t) i]) * tmp[k][i];
             }
             rl = tmp[0]; rr = tmp[1]; dl = tmp[2]; dr = tmp[3]; al = tmp[4]; ar = tmp[5];
         }

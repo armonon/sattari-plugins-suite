@@ -143,7 +143,7 @@ public:
         for (int i = 0; i < n; ++i)
         {
             const float pk = std::max (std::abs (l[i]), std::abs (r[i]));
-            gains.push (pk > ceiling ? ceiling / pk : 1.0f);
+            gains.push (pk > ceiling ? ceiling / pk : 1.0f);   // NaN compares false: unity, and safeClamp silences it
             delayL.push (l[i]);
             delayR.push (r[i]);
 
@@ -154,10 +154,13 @@ public:
             if (target < env) env = target + attackCoef * (env - target);
             else              env = target + releaseCoef * (env - target);
 
-            l[i] = std::clamp (delayL.read (lookahead) * env, -ceiling, ceiling);
-            r[i] = std::clamp (delayR.read (lookahead) * env, -ceiling, ceiling);
+            l[i] = safeClamp (delayL.read (lookahead) * env);
+            r[i] = safeClamp (delayR.read (lookahead) * env);
         }
     }
+
+    // std::clamp passes NaN through; a non-finite sample becomes silence instead.
+    static float safeClamp (float v) noexcept { return std::isfinite (v) ? std::clamp (v, -ceiling, ceiling) : 0.0f; }
 
     static constexpr float ceiling = 0.891251f; // -1 dBFS sample peak
 

@@ -36,7 +36,9 @@ struct LiveView
 };
 } // namespace ve
 
-class VocalEngineProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
+class VocalEngineProcessor final : public juce::AudioProcessor,
+                                   private juce::AsyncUpdater,
+                                   private juce::AudioProcessorParameter::Listener
 {
 public:
     // Control values update every 32 samples, counted from the start of playback,
@@ -66,7 +68,8 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 10.0; }
+    // At least 10 s; longer when the current Space settings ring longer (Echo feedback).
+    double getTailLengthSeconds() const override { return juce::jmax (10.0, (double) tailSeconds.load (std::memory_order_relaxed)); }
 
     int getNumPrograms() override;
     int getCurrentProgram() override;
@@ -76,13 +79,52 @@ public:
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
-    // Like setStateInformation, but says why a state was refused. A refused state changes nothing.
+    // Like setStateInformation, but returns the outcome. Everything that can be understood is
+    // loaded (unknown parameters ignored, missing ones at their defaults, out-of-range values
+    // clamped to their legal grid, an unknown preset index kept as a custom preset, a newer
+    // version loaded as far as this build understands it); the repairs are listed in the
+    // load report. Only unreadable data is refused, and a refused state changes nothing.
     juce::Result restoreState (const void* data, int sizeInBytes);
+
+    // The outcome of the most recent session load (setStateInformation / restoreState).
+    // Any thread may read it; the editor shows it when revision moves.
+    struct StateLoadReport
+    {
+        enum class Outcome { none, loaded, repaired, refused };
+        Outcome outcome = Outcome::none;
+        juce::String summary;          // one line for the user; empty when nothing to say
+        juce::StringArray details;     // one line per repair, or the reason for refusal
+        unsigned revision = 0;         // increments on every load attempt
+    };
+    StateLoadReport getLastStateLoadReport() const;
+    unsigned stateLoadReportRevision() const noexcept { return loadReportRevision.load(); }
     juce::AudioProcessorParameter* getBypassParameter() const override;
 
     // ---- Presets, history, scenes and A/B (message thread) ----
     void loadPreset (int index);                 // factory; honours Smart Lock
+    // Records one undo step (the rack, the working architecture, the selected scene and A/B
+    // side and every stored scene and A/B slot). A capture identical to the newest step is
+    // dropped, so calling this before an edit that also begins a parameter gesture (which
+    // records a step by itself) gives one step, not two.
     void captureUndo();
+private:
+    struct InternalEdit;
+public:
+    // Everything done while one of these lives is a single undo step: menus and Assistant flows
+    // that change several controls, A/B sides or the comparison slot at once. Message thread.
+    class OneUndoStep
+    {
+    public:
+        explicit OneUndoStep (VocalEngineProcessor&);
+        ~OneUndoStep();
+    private:
+        VocalEngineProcessor& owner;
+        const juce::ScopedLock lock;
+        std::unique_ptr<InternalEdit> internal;
+    };
+    // Gestures that arrive off the message thread are recorded here (called by the async
+    // updater; tests may call it to flush).
+    void flushPendingGestureUndo();
     bool canUndo() const;
     bool canRedo() const;
     void undo();
@@ -106,13 +148,19 @@ public:
     // ---- Working architecture: Studio Mode and the Assistant (message thread) ----
     ve::Preset workingArch() const;
     void setWorkingArch (const ve::Preset& p, bool undoable = true);
-    void setPinned (int ep, float value);        // NaN unpins
+    // NaN unpins. Repeated edits of the same pin within pinCoalesceMs of each other (mouse
+    // wheel, arrow keys, typed values) form one undo step. For a drag, wrap the edits in
+    // beginPinEdit / endPinEdit: one step for the whole drag, whatever its length.
+    void setPinned (int ep, float value);
+    void beginPinEdit (int ep);
+    void endPinEdit();
+    static constexpr double pinCoalesceMs = 500.0;
     // Applies a plan in one undo step. Returns the labels of what changed.
     juce::StringArray applyPlan (const ve::Plan& plan);
 
     // ---- Learn My Voice capture (message thread starts and reads; the audio thread writes) ----
     void startVoiceCapture();
-    bool isCapturingVoice() const { return captureArmed.load(); }
+    bool isCapturingVoice() const { return captureRequested.load() != captureCompleted.load(); }
     float voiceCaptureProgress() const;
     bool takeVoiceCapture (juce::AudioBuffer<float>& out, double& sampleRateOut);   // false until finished
 
@@ -142,8 +190,9 @@ public:
     // Read by the editor.
     std::atomic<float> dotX { 0.5f }, dotY { 0.5f }, activity { 0.0f }, inPeak { 0.0f }, outPeak { 0.0f };
     std::array<std::atomic<float>, ve::NumKnobs> effectiveKnobs;
-    std::atomic<int> currentPreset { 0 };
+    std::atomic<int> currentPreset { 0 };   // factory index; -1 = a user preset or a session's own (custom)
     std::atomic<unsigned> uiRevision { 0 };
+    std::atomic<int> editorWidth { 0 };   // last editor width the user chose (saved with the session; 0 = default)
     sattari::rack::CallbackCpuMeter cpuMeter;
     sattari::rt::AtomicSnapshot<ve::LiveView> liveView;
 
@@ -162,20 +211,67 @@ private:
     };
 
     void updateControl();
-    void processRun (const float* inL, const float* inR, float* outL, float* outR, int n);
+    // Returns false when a slot produced a non-finite sample (the run is then silenced).
+    bool processRun (const float* inL, const float* inR, float* outL, float* outR, int n, bool chunkStart);
+    void recoverPoisonedSlots();
     void applyQuality (int quality);
     bool readFrame();
     void updateRackLatency (int chunk);
     void handleAsyncUpdate() override;
     void readMixer (ve::MixerSettings& m) const;
 
+    // One undo step: everything a recall can change, so undo and redo put back the selected
+    // scene and A/B side together with the stored slots (the trees are shared, never edited
+    // in place, so a step costs a few handles plus the live tree).
+    struct HistoryState
+    {
+        juce::ValueTree live;
+        std::array<juce::ValueTree, 3> scenes;
+        std::array<juce::ValueTree, 2> comparisons;
+        int scene = 0, ab = 0;
+    };
+    HistoryState historyState();
+    void restoreHistory (const HistoryState& h);
+    bool recordStep (HistoryState h);
+
     juce::ValueTree snapshot();
+    // Applies a canonical snapshot (see repairSnapshot): only parameters whose value differs
+    // change, each inside a host gesture.
     void restore (const juce::ValueTree& paramsTree, int preset);
     void prepareTypesIn (const juce::ValueTree& paramsTree);
     void prepareUnit (int slot, int type);
     void selectModuleInternal (int slot, int type);
-    juce::Result validParams (const juce::ValueTree& tree, bool legacy) const;
-    juce::ValueTree defaultsWith (const juce::ValueTree& legacy) const;
+
+    // State loading. A canonical snapshot holds every parameter of this build exactly once
+    // (unknown dropped, missing at default, values clamped to their grid), a "preset"
+    // property in -1 (custom) .. getNumPrograms()-1, and exactly one well-formed ARCH child,
+    // last. Every snapshot the processor stores or writes is canonical, so it always reloads.
+    enum class Schema { v1, v2, v3 };
+    struct LoadLog
+    {
+        int unknown = 0, missing = 0, adjusted = 0, duplicates = 0;
+        juce::StringArray notes;
+        void note (const juce::String& s) { notes.addIfNotAlreadyThere (s); }
+        bool repaired() const { return unknown + missing + adjusted + duplicates > 0 || ! notes.isEmpty(); }
+    };
+    juce::ValueTree repairSnapshot (const juce::ValueTree& tree, Schema schema, int preset, LoadLog& log) const;
+    bool isCanonical (const juce::ValueTree& tree) const;
+    int validPreset (const juce::var& v, Schema schema) const;   // -2 if not a valid index
+    juce::Result restoreStateInternal (const void* data, int sizeInBytes, LoadLog& log);
+    void publishLoadReport (const juce::Result& r, const LoadLog& log);
+    void notifyProgramChanged();
+
+    // Undo from parameter gestures (AudioProcessorParameter::Listener).
+    void parameterValueChanged (int, float) override {}
+    void parameterGestureChanged (int index, bool starting) override;
+    bool internalEditOnThisThread() const noexcept;
+    struct InternalEdit   // marks the processor's own parameter changes (held under storageLock)
+    {
+        explicit InternalEdit (VocalEngineProcessor& o);
+        ~InternalEdit();
+        VocalEngineProcessor& owner;
+        juce::Thread::ThreadID previous;
+    };
     void publishArch();
     void applyPresetWithSmartLock (const ve::Preset& incoming, const juce::NamedValueSet* extraParams, int factoryIndex);
 
@@ -194,6 +290,7 @@ private:
     std::atomic<float>* morphAmountParam = nullptr;
     std::atomic<float>* morphTargetParam = nullptr;
     std::atomic<float>* abMatchParam = nullptr;
+    std::atomic<bool> snapControlsPending { false };   // a host state load: controls jump, no glide
 
     double sr = 48000.0;
     int unitBlock = controlChunk;
@@ -202,6 +299,9 @@ private:
     bool firstControl = true;
     bool enginePrepared = false;
     int activeQuality = -1;
+    int wantedQuality = 0;                  // read on the control grid; applied under the realign duck
+    unsigned poisonedSlots = 0;             // slots that produced NaN/Inf: reset at the next chunk start
+    std::atomic<float> tailSeconds { 10.0f };
     int mixLookahead = 72;
 
     std::array<float, ve::NumKnobs> knobSmoothed {};
@@ -254,9 +354,16 @@ private:
     float matchTrim = 1.0f, bypassTrim = 1.0f, matchTarget = 1.0f, bypassTrimTarget = 1.0f;
 
     // ---- Learn My Voice capture ----
+    // Generations instead of flags: the message thread only bumps captureRequested; the audio
+    // thread alone resets its write position when it sees a new request, and publishes which
+    // request it is writing (captureActive) and which one finished (captureCompleted). The
+    // buffer is reallocated only in prepareToPlay, and the message thread reads it under
+    // prepareLock, so a re-arm or a re-prepare can never interleave with a write or a copy.
     std::vector<float> captureBuffer;
-    std::atomic<bool> captureArmed { false }, captureReady { false };
-    std::atomic<int> captureWritten { 0 };
+    std::atomic<int> captureRequested { 0 }, captureActive { 0 }, captureCompleted { 0 };
+    std::atomic<int> captureWritten { 0 }, captureSize { 0 };
+    int captureSeen = 0, captureDone = 0, captureWrite = 0;   // audio thread (and prepareToPlay)
+    int captureTaken = 0;                                     // message thread, under prepareLock
 
     // ---- Rack engine (shared with Sattari Modular) ----
     ve::rack::StageContext context;
@@ -289,13 +396,40 @@ private:
     Realign realign = Realign::idle;
     int realignRemaining = 0;
     std::atomic<int> publishedLatency { -1 };
+    // ---- Lock order (B3) ----
+    // storageLock -> prepareLock -> unitsLock. A thread may take a later lock while holding
+    // an earlier one, never the other way round: prepareToPlay, restore, undo/redo, scene and
+    // A/B selection, selectModule, moveModule and setComparison all take storageLock first.
+    // infoLock, archLock and reportLock are leaves (nothing is taken while holding them).
+    // The audio thread only ever try-locks (archLock, unitsLock).
     juce::CriticalSection prepareLock;
 
     // ---- History (message thread, under storageLock) ----
     mutable juce::CriticalSection storageLock;
-    sattari::rack::UndoStack<juce::ValueTree> history;
+    sattari::rack::UndoStack<HistoryState> history;
     sattari::rack::SnapshotBank<juce::ValueTree, 3> scenes;
     sattari::rack::SnapshotBank<juce::ValueTree, 2> comparisons;
+
+    // Internal edits: gestures from the processor's own parameter changes are not user edits.
+    int internalDepth = 0;                                        // under storageLock
+    std::atomic<juce::Thread::ThreadID> internalThread { nullptr };
+    // Gesture coalescing: one step when the first of overlapping gestures begins.
+    std::unique_ptr<std::atomic<float>[]> gestureStartValue;      // normalised, any thread
+    std::unique_ptr<std::atomic<bool>[]> gestureStartPending, gestureEndPending;
+    std::atomic<bool> gesturesPending { false };
+    std::atomic<bool> programChangePending { false };            // a recall changed the program: tell the host (async)
+    int numParams = 0;
+    // Pin coalescing (under storageLock).
+    int pinCoalesceEp = -1;
+    double pinCoalesceUntil = 0.0;
+    bool pinEditOpen = false;
+    int undoBatchDepth = 0;   // OneUndoStep nesting (under storageLock)
+    double pinEditStartedAt = 0.0;
+    static constexpr double pinDragLimitMs = 30000.0;
+
+    mutable juce::CriticalSection reportLock;
+    StateLoadReport lastLoadReport;                               // under reportLock
+    std::atomic<unsigned> loadReportRevision { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalEngineProcessor)
 };

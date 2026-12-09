@@ -72,6 +72,13 @@ juce::StringArray keyNames();
 juce::StringArray scaleNames();
 std::array<bool, 12> scaleMask (int scaleIndex);
 juce::StringArray factoryPresetNames();
+// Morph Target is a choice over a fixed number of slots so its automation mapping
+// (normalised = index / (morphTargetSlots - 1)) never moves when factory presets are added.
+// Slot i morphs toward factory preset i; slots past the end of the factory list are labelled
+// "Preset N (not installed)" and use the last factory preset. The stored state value is the
+// slot index, as before, so sessions keep their target.
+inline constexpr int morphTargetSlots = 64;
+juce::StringArray morphTargetChoices();
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace ve

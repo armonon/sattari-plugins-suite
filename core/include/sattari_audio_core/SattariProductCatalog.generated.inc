@@ -14,6 +14,7 @@
 { "sub-conjurer", "Sub Conjurer", "Low-end", kAccent },
 { "side-chain-master", "Side Chain Master", "Dynamics", kAccent },
 { "royal-chain", "Sattari Royal Chain", "Vocal chain", kAccent },
+{ "vocal-engine", "Sattari Vocal Engine", "Vocal performance", kAccentViolet },
 { "harmony", "Sattari Harmony", "Vocal harmony", kAccent },
 { "maqam", "Sattari Maqam", "Microtonal tuning", kAccent },
 { "vocal-master", "Sattari Vocal Master", "Vocal master", kAccent },

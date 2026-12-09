@@ -28,7 +28,7 @@ class SuiteConsolidationTests(unittest.TestCase):
 
     def test_current_catalog_covers_every_source_directory(self):
         products = validate(self.catalog)
-        self.assertEqual(len(products), 52)
+        self.assertEqual(len(products), 53)
         variants = [p for p in products if p.get("sourceDirectory") == "modular"]
         self.assertEqual({deployment(p)[0] for p in variants}, {"SattariModularFX", "SattariModularInstrument"})
         self.assertNotEqual(deployment(variants[0])[2], deployment(variants[1])[2])

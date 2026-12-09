@@ -16,7 +16,7 @@
 #  -> links the engine and sets MY_HAS_RUBBERBAND_DEFINE=1, or =0 (with a
 #     warning) if the submodule isn't checked out yet, so the tree still builds.
 #
-#  LICENSE: Rubber Band is GPLv2-or-commercial. Vendoring/linking it is fine for
+#  LICENSE: Rubber Band is GPLv2-or-later, or commercial. Vendoring/linking it is fine for
 #  GPL or internal builds; a closed-source PAID release needs the commercial
 #  Rubber Band licence. See third_party/rubberband/COPYING and
 #  docs/sattari-platform-roadmap.md.

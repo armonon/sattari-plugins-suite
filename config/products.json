@@ -26,6 +26,16 @@
       "kind": "flagship"
     },
     {
+      "id": "vocal-engine",
+      "name": "Sattari Vocal Engine",
+      "verb": "performs",
+      "accent": "violet",
+      "tier": "paid",
+      "tagline": "Six performance knobs over a full vocal chain: pitch lock, presence, impact, texture, layers and space.",
+      "primary": "vocal-engine",
+      "kind": "flagship"
+    },
+    {
       "id": "auto-pitch",
       "name": "Sattari Auto Pitch",
       "verb": "tunes",
@@ -314,6 +324,27 @@
       "suiteRole": "primary",
       "collections": [],
       "portfolioStatus": "active"
+    },
+    {
+      "id": "vocal-engine",
+      "name": "Sattari Vocal Engine",
+      "category": "Vocal performance",
+      "accent": "violet",
+      "lifecycle": "alpha",
+      "lifecycleEvidence": "plugins/vocal-engine/REVIEW-v0.3.md",
+      "role": "effect",
+      "shippingProfile": null,
+      "webVisible": true,
+      "suite": "vocal-engine",
+      "suiteRole": "primary",
+      "collections": [],
+      "portfolioStatus": "active",
+      "candidateVersion": "0.3.0",
+      "binaryVersion": "0.3.0",
+      "ci": {
+        "test": "VocalEngineRenderTest",
+        "uiRender": true
+      }
     },
     {
       "id": "harmony",

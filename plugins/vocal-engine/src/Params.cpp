@@ -43,6 +43,15 @@ juce::StringArray factoryPresetNames()
     return names;
 }
 
+juce::StringArray morphTargetChoices()
+{
+    auto names = factoryPresetNames();
+    jassert (names.size() <= morphTargetSlots);
+    names.removeRange (morphTargetSlots, names.size());
+    for (int i = names.size(); i < morphTargetSlots; ++i) names.add ("Preset " + juce::String (i + 1) + " (not installed)");
+    return names;
+}
+
 std::array<bool, 12> scaleMask (int scaleIndex)
 {
     static const std::vector<std::vector<int>> intervals {
@@ -137,7 +146,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { pid::morphAmount, 1 }, "Morph",
                                                        NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f,
                                                        AudioParameterFloatAttributes().withStringFromValueFunction (percent)));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid::morphTarget, 1 }, "Morph Target", factoryPresetNames(), 1));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid::morphTarget, 1 }, "Morph Target", morphTargetChoices(), 1));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { pid::abMatch, 1 }, "A/B Loudness Match", true,
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
     for (int c = 0; c < NumSmartLocks; ++c)

@@ -36,9 +36,9 @@ class SuiteQualificationTests(unittest.TestCase):
 
     def test_launch_tracks_the_consolidated_catalog_not_old_wrappers(self):
         products, plan = suite.products_for_launch()
-        self.assertEqual(len(products), 17)
+        self.assertEqual(len(products), 18)
         ids = {p["id"] for p in products}
-        self.assertTrue({"modular", "modular-instrument", "royal-chain", "mix", "auto-pitch", "poly"}.issubset(ids))
+        self.assertTrue({"modular", "modular-instrument", "royal-chain", "mix", "auto-pitch", "poly", "vocal-engine"}.issubset(ids))
         self.assertFalse({"vocal", "create", "stack", "bus", "voxkey", "stemdeck"} & ids)
         self.assertFalse(plan["publicReleaseApproved"])
         self.assertTrue(all(p["requiredContracts"] for p in products))

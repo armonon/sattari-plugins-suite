@@ -14,6 +14,8 @@ def consolidate(catalog: dict) -> dict:
              tagline="Native effects and layered instruments in one chain platform, with VST3 hosting.", primary="modular", kind="flagship", page="modular.html"),
         dict(id="royal-chain", name="Sattari Royal Chain", verb="finishes", accent="mint", tier="paid",
              tagline="A focused vocal finishing chain with tuning, dynamics, tone and ambience.", primary="royal-chain", kind="flagship"),
+        dict(id="vocal-engine", name="Sattari Vocal Engine", verb="performs", accent="violet", tier="paid",
+             tagline="Six performance knobs over a full vocal chain: pitch lock, presence, impact, texture, layers and space.", primary="vocal-engine", kind="flagship"),
         dict(id="auto-pitch", name="Sattari Auto Pitch", verb="tunes", accent="mint", tier="paid",
              tagline="Precision vocal tuning, captured-note editing and harmony.", primary="auto-pitch", kind="flagship"),
         dict(id="mix", name="Sattari Mix", verb="balances", accent="blue", tier="paid",

@@ -14,7 +14,11 @@ using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
 
 void styleCaption (juce::Label&, const juce::String& text, float size = 12.0f);
 
-// Level 2 (Sound Shaping): a knob's four descriptive controls as small sliders.
+// A Studio setting's value as the user reads it: "-18.0 dB", "14 ms", "0.86".
+juce::String formatSetting (int ep, float value);
+
+// Level 2 (Sound Shaping): a knob's four descriptive controls as small sliders, each with
+// its offset from the preset's own value.
 class DetailStrip : public juce::Component
 {
 public:
@@ -22,8 +26,8 @@ public:
     void resized() override;
 
 private:
-    std::array<juce::Label, detailsPerKnob> labels;
-    std::array<juce::Slider, detailsPerKnob> sliders;
+    std::array<juce::Label, detailsPerKnob> labels, values;
+    std::array<ParamSlider, detailsPerKnob> sliders;
     std::vector<std::unique_ptr<SliderAttachment>> attachments;
 };
 
@@ -38,7 +42,7 @@ public:
 private:
     const int bus;
     juce::Label name;
-    juce::Slider level, pan, width, lowCut, highCut, drive, comp, rsend, dsend, asend;
+    ParamSlider level, pan, width, lowCut, highCut, drive, comp, rsend, dsend, asend;
     juce::Label panL, widthL, lowL, highL, driveL, compL, rsendL, dsendL, asendL;
     juce::TextButton mute { "M" }, solo { "S" };
     std::vector<std::unique_ptr<SliderAttachment>> sliders;
@@ -75,7 +79,7 @@ private:
         const int ep;
         juce::Label name, live;
         juce::ToggleButton pin { "Pin" };
-        juce::Slider value;
+        ParamSlider value;
     };
     void timerCallback() override;
     void refreshRows();
@@ -101,7 +105,7 @@ private:
     VocalEngineProcessor& engine;
     MapPad pad;
     std::array<juce::ToggleButton, NumKnobs> locks;
-    juce::Slider expression;
+    ParamSlider expression;
     juce::Label expressionLabel, locksLabel;
     std::vector<std::unique_ptr<ButtonAttachment>> buttons;
     std::unique_ptr<SliderAttachment> expressionAttachment;
@@ -143,6 +147,7 @@ class PlanView : public juce::Component
 {
 public:
     std::function<void (const Plan&, bool compare)> onApply;
+    std::function<void()> onLayoutChanged;   // shown, cleared: the owner re-lays out
     void show (const assistant::Suggestion&);
     void clear();
     bool hasPlan() const { return ! suggestion.plan.empty(); }
@@ -151,11 +156,26 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
+    const juce::TextLayout& notesLayout (int width) const;   // cached per width
     assistant::Suggestion suggestion;
     juce::String notesText;
     std::vector<std::unique_ptr<juce::ToggleButton>> ticks;
     juce::TextButton apply { "Apply" }, compare { "Apply as B" }, dismiss { "Dismiss" };
-    int notesHeight = 0;
+    mutable juce::TextLayout layout;
+    mutable int layoutWidth = -1;
+};
+
+// A worker thread owned by a panel. Its destructor signals the job (through the panel's
+// cancel flag, which the job polls) and joins it, so no analysis outlives the editor.
+class BackgroundJob : public juce::Thread
+{
+public:
+    BackgroundJob (const juce::String& name, std::function<void()> work);
+    ~BackgroundJob() override;
+    void run() override;
+
+private:
+    std::function<void()> job;
 };
 
 class AssistantPanel : public juce::Component, private juce::Timer
@@ -166,29 +186,47 @@ public:
     void resized() override;
     void paint (juce::Graphics&) override;
     void showStatus (const juce::String&);
+    juce::String statusText() const { return status.getText(); }
+
+    // Shows a suggestion's changes for review.
+    void present (const assistant::Suggestion&);
+    // Applies the ticked changes. compare: the current sound stays on A and the changes go on
+    // B; asks first when the other side holds a different version.
+    void applyPlan (const Plan&, bool compare);
+    // Analyses a reference track on a worker thread (what "Match a reference..." runs).
+    void analyseReference (const juce::File&);
+    bool isAnalysing() const;
 
 private:
     void timerCallback() override;
-    void present (const assistant::Suggestion&);
-    void applyPlan (const Plan&, bool compare);
     void chooseReference();
     void refreshVoices();
     void refreshCustom();
+    void saveDescriptionAsAction();
+    void toggleVoiceCapture();
+    void finishListening (const juce::String& message);
+    void confirm (const juce::String& title, const juce::String& message, const juce::String& okText, std::function<void()> onOk);
+    void applyNow (const Plan&, bool compare);
 
     VocalEngineProcessor& engine;
     assistant::CustomActions custom;
     assistant::TasteModel taste;
     std::vector<assistant::VoiceProfile> voices;
-    std::shared_ptr<std::atomic<bool>> cancel = std::make_shared<std::atomic<bool>> (false);
+    std::atomic<bool> cancel { false };
+    std::unique_ptr<BackgroundJob> referenceJob, voiceJob;
     std::unique_ptr<juce::FileChooser> chooser;
+    std::unique_ptr<juce::AlertWindow> confirmWindow;
     bool analysingVoice = false;
+    bool listening = false, discardCapture = false;
+    juce::uint32 listenStarted = 0;
 
+    juce::Label heading, status;                 // fixed at the top, always visible
     juce::Viewport viewport;
     juce::Component content;
-    juce::Label heading, privacy, quickLabel, describeLabel, referenceLabel, voiceLabel, tasteLabel, status;
+    juce::Label privacy, quickLabel, describeLabel, referenceLabel, voiceLabel, tasteLabel;
     std::vector<std::unique_ptr<juce::TextButton>> quick;
     juce::ComboBox customBox;
-    juce::TextButton runCustom { "Run" }, saveCustom { "Save" }, deleteCustom { "Delete" };
+    juce::TextButton runCustom { "Run" }, saveCustom { "Save as action" }, deleteCustom { "Delete" };
     juce::TextEditor describeText;
     juce::TextButton describeButton { "Suggest" };
     juce::TextButton referenceButton { "Match a reference..." };

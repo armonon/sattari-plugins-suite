@@ -109,6 +109,28 @@ window.SATTARI_PLUGINS = [
     ]
   },
   {
+    "id": "vocal-engine",
+    "name": "Sattari Vocal Engine",
+    "category": "Vocal performance",
+    "cats": "Vocal",
+    "formats": [
+      "AU",
+      "VST3",
+      "Standalone"
+    ],
+    "tagline": "Six performance knobs over a full vocal chain.",
+    "what": "Vocal Engine puts a complete vocal chain behind six knobs: Lock, Presence, Impact, Texture, Layers and Space. Each knob has musical modes, a red zone for extreme settings and detail controls, so a vocal can go from natural to heavily produced without leaving the main screen.",
+    "how": "The knobs drive an eight-slot rack that you can reorder, bypass and extend, with a bus mixer for harmony, choir and effect returns, scenes, A/B compare and undo. An offline Assistant turns plain-language requests into a list of visible changes you approve first, and runs entirely on your computer. These development features still require real-vocal listening and DAW acceptance before public release.",
+    "features": [
+      "Six performance knobs with modes and detail controls",
+      "Eight-slot rack: reorder, bypass and add modules",
+      "Pitch Lock, harmony and choir layers",
+      "Bus mixer with sends, solo and returns",
+      "Scenes, A/B compare and full undo",
+      "Offline Assistant: every change listed before it is applied"
+    ]
+  },
+  {
     id: "harmony", name: "Sattari Harmony",
     category: "Vocal harmony engine", cats: "Vocal Key",
     formats: ["AU", "VST3", "Standalone"],

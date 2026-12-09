@@ -44,18 +44,26 @@ struct CustomAction
     juce::String name, text;
     Plan plan;
 };
+// Several plugin instances (in one host or several) share the file: every change re-reads it
+// under a lock, applies itself and writes it back atomically, so no instance's save is lost.
+// Plans may only touch user-facing controls (knobs, modes, details, Expression, key and scale,
+// the mixer and Studio pins); anything else in a file is dropped when it is read.
 class CustomActions
 {
 public:
+    static constexpr int maxActions = 64;
     explicit CustomActions (juce::File file = VocalEngineProcessor::userDataFolder().getChildFile ("Quick Actions.json"));
     const std::vector<CustomAction>& list() const { return actions; }
+    // Adds an action, or replaces the one with the same name (case-insensitive).
     juce::Result add (const CustomAction&);
-    juce::Result remove (int index);
+    juce::Result remove (int index);   // index into list()
     Suggestion run (int index, const Context&) const;
     void reload();
+    static bool isAllowedParam (const juce::String& parameterId);
 
 private:
-    juce::Result save() const;
+    std::vector<CustomAction> readFile() const;
+    juce::Result write (const std::vector<CustomAction>&) const;
     juce::File file;
     std::vector<CustomAction> actions;
 };
@@ -82,7 +90,11 @@ struct AudioFeatures
 };
 // Analyses up to the first 90 s. `cancel` is polled; a cancelled analysis returns early.
 AudioFeatures analyse (const juce::AudioBuffer<float>&, double sampleRate, const std::atomic<bool>* cancel = nullptr);
+// Reads the file in chunks (checking `cancel` between them), mixing to mono and decimating
+// high sample rates as it goes, so memory stays small whatever the file's format.
 juce::Result analyseFile (const juce::File&, AudioFeatures& out, const std::atomic<bool>* cancel = nullptr);
+// How many analyses are running right now, on any thread (lifetime tests).
+int analysesRunning();
 juce::StringArray describeFeatures (const AudioFeatures&);
 Suggestion matchReference (const AudioFeatures& reference, const Context&);
 
@@ -102,23 +114,33 @@ Suggestion fromVoice (const VoiceProfile&, const Context&);
 // Each time the user says which side of an A/B comparison they prefer, the difference
 // between the sides is folded into a running taste: which way each knob tends to move and
 // which modes win. The model only ever suggests; it never changes anything on its own.
+// Several instances share the file (re-read under a lock before each change). Choosing again
+// on the same comparison counts once; mode scores decay, so recent choices weigh more. The
+// suggestion moves toward the knob values you preferred, so applying it twice does not
+// push further.
 class TasteModel
 {
 public:
+    static constexpr float modeDecay = 0.85f;
     explicit TasteModel (juce::File file = VocalEngineProcessor::userDataFolder().getChildFile ("Taste.json"));
-    void recordChoice (const juce::ValueTree& preferred, const juce::ValueTree& other);
+    // Fails (with a message for the user) if this comparison was already counted or the
+    // file could not be written.
+    juce::Result recordChoice (const juce::ValueTree& preferred, const juce::ValueTree& other);
     Suggestion suggest (const Context&) const;
     juce::StringArray summary() const;
     int choices() const { return count; }
-    void clear();
+    juce::Result clear();
 
 private:
+    void reset();
     void load();
-    void save() const;
+    juce::Result save() const;
     juce::File file;
     std::array<float, NumKnobs> lean {};
+    std::array<float, NumKnobs> preferred {};   // running average of the preferred side's knobs
     std::array<std::array<float, 5>, NumKnobs> modeScore {};
     int count = 0;
+    juce::String lastComparison;   // fingerprint of the last counted comparison
 };
 
 // Reads one parameter's value out of a snapshot (NaN if absent).

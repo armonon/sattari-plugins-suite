@@ -8,13 +8,38 @@ namespace ve
 {
 // One internal bus's channel strip: low/high cut, leveling compressor, drive, width,
 // pan and level with mute and solo. Stereo, in place, allocation-free.
-// Every value is smoothed, so automation and mixer moves never click.
+// Every value is smoothed, so automation and mixer moves never click. The cut filters
+// always run (their state stays primed) and are blended in and out over 10 ms rather than
+// switched, and Drive has unity small-signal gain, so turning it on never jumps in level.
 struct BusSettings
 {
     float levelDb = 0.0f, pan = 0.0f, width = 1.0f;
     bool mute = false, solo = false;
     float lowCutHz = 20.0f, highCutHz = 20000.0f, drive = 0.0f, comp = 0.0f;
     float reverbSend = 1.0f, delaySend = 1.0f, atmosSend = 1.0f;
+};
+
+// Two-pole TPT state-variable filter (Zavalishin): the same bilinear, pre-warped response
+// as an RBJ biquad, but its state stays meaningful when the cut-off moves, so the bus cuts
+// can glide while they are heard.
+struct BusSvf
+{
+    float g = 0.0f, k = 1.41421356f, a1 = 1.0f, a2 = 0.0f, a3 = 0.0f, ic1 = 0.0f, ic2 = 0.0f;
+    void set (double sampleRate, double hz, double q = 0.7071)
+    {
+        g = (float) std::tan (juce::MathConstants<double>::pi * std::clamp (hz, 10.0, sampleRate * 0.45) / sampleRate);
+        k = (float) (1.0 / q);
+        a1 = 1.0f / (1.0f + g * (g + k)); a2 = g * a1; a3 = g * a2;
+    }
+    void reset() noexcept { ic1 = ic2 = 0.0f; }
+    float lowpass (float x) noexcept  { float lp, hp; tick (x, lp, hp); return lp; }
+    float highpass (float x) noexcept { float lp, hp; tick (x, lp, hp); return hp; }
+    void tick (float x, float& lp, float& hp) noexcept
+    {
+        const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1; ic2 = 2.0f * v2 - ic2;
+        lp = v2; hp = x - k * v1 - v2;
+    }
 };
 
 class BusStrip
@@ -24,6 +49,7 @@ public:
     {
         sr = sampleRate;
         smooth = poleCoef (sr, 15.0);
+        cutStep = 1.0f / (float) std::max (1.0, sr * 0.01);
         env.set (sr, 8.0, 150.0);
         lastLow = lastHigh = -1.0f;
         reset();
@@ -54,19 +80,37 @@ public:
         soloTarget = soloed ? 1.0f : 0.0f;
         const float lo = juce::jlimit (20.0f, 1000.0f, s.lowCutHz);
         const float hi = juce::jlimit (1000.0f, 20000.0f, s.highCutHz);
-        if (std::abs (lo - lastLow) > 0.5f)
+        lowOn = lo > 21.0f;
+        highOn = hi < 19900.0f;
+        // A cut is switched in at its new corner while its blend is still at zero, switched out
+        // at its old corner until the blend has reached zero, and only a corner that moves
+        // while the cut is fully heard glides (in octaves, once per control chunk). So a running
+        // filter never jumps its coefficients while it is heard.
+        const auto corner = [this] (float now, float goal, bool on, float mix)
         {
-            lastLow = lo;
-            lowActive = lo > 21.0f;
-            for (auto* f : { &lowL[0], &lowL[1], &lowR[0], &lowR[1] }) f->highpass (sr, lo);
-        }
-        if (std::abs (hi - lastHigh) > 1.0f)
+            if (! primed || mix <= 0.0f) return goal;
+            if (! on || mix < 1.0f) return now;
+            const float next = goal * std::pow (now / goal, 0.9f);
+            return std::abs (next / goal - 1.0f) < 1.0e-3f ? goal : next;
+        };
+        lowHz = corner (lowHz, lo, lowOn, lowMix);
+        highHz = corner (highHz, hi, highOn, highMix);
+        if (std::abs (lowHz - lastLow) > 0.01f * lastLow || (juce::exactlyEqual (lowHz, lo) && ! juce::exactlyEqual (lowHz, lastLow)))
         {
-            lastHigh = hi;
-            highActive = hi < 19900.0f;
-            for (auto* f : { &highL[0], &highL[1], &highR[0], &highR[1] }) f->lowpass (sr, hi);
+            lastLow = lowHz;
+            for (auto* f : { &lowL[0], &lowL[1], &lowR[0], &lowR[1] }) f->set (sr, lowHz);
         }
-        if (! primed) { gain = target; soloGain = soloTarget; widthNow = s.width; driveNow = s.drive; compNow = s.comp; primed = true; }
+        if (std::abs (highHz - lastHigh) > 0.01f * lastHigh || (juce::exactlyEqual (highHz, hi) && ! juce::exactlyEqual (highHz, lastHigh)))
+        {
+            lastHigh = highHz;
+            for (auto* f : { &highL[0], &highL[1], &highR[0], &highR[1] }) f->set (sr, highHz);
+        }
+        if (! primed)
+        {
+            gain = target; soloGain = soloTarget; widthNow = s.width; driveNow = s.drive; compNow = s.comp;
+            lowMix = lowOn ? 1.0f : 0.0f; highMix = highOn ? 1.0f : 0.0f;
+            primed = true;
+        }
     }
 
     // Post-fader gain this chunk ended on (for send scaling by callers that need it).
@@ -83,8 +127,19 @@ public:
         for (int i = 0; i < n; ++i)
         {
             float a = l[i], b = r[i];
-            if (lowActive)  { a = lowL[1].process (lowL[0].process (a));   b = lowR[1].process (lowR[0].process (b)); }
-            if (highActive) { a = highL[1].process (highL[0].process (a)); b = highR[1].process (highR[0].process (b)); }
+            // Cuts: always filtered, blended by a 10 ms S-curve; exact when settled.
+            lowMix = lowOn ? std::min (1.0f, lowMix + cutStep) : std::max (0.0f, lowMix - cutStep);
+            highMix = highOn ? std::min (1.0f, highMix + cutStep) : std::max (0.0f, highMix - cutStep);
+            {
+                const float fa = lowL[1].highpass (lowL[0].highpass (a)), fb = lowR[1].highpass (lowR[0].highpass (b));
+                if (lowMix >= 1.0f) { a = fa; b = fb; }
+                else if (lowMix > 0.0f) { const float m = sCurve (lowMix); a += m * (fa - a); b += m * (fb - b); }
+            }
+            {
+                const float fa = highL[1].lowpass (highL[0].lowpass (a)), fb = highR[1].lowpass (highR[0].lowpass (b));
+                if (highMix >= 1.0f) { a = fa; b = fb; }
+                else if (highMix > 0.0f) { const float m = sCurve (highMix); a += m * (fa - a); b += m * (fb - b); }
+            }
 
             compNow = s.comp + smooth * (compNow - s.comp);
             if (compNow > 0.001f)
@@ -99,11 +154,14 @@ public:
             }
 
             driveNow = s.drive + smooth * (driveNow - s.drive);
-            if (driveNow > 0.001f)
+            if (driveNow > 1.0e-4f)
             {
-                const float d = 1.0f + driveNow * 9.0f, norm = 1.0f / std::tanh (d);
-                a = std::tanh (a * d) * norm * (1.0f / (1.0f + driveNow));
-                b = std::tanh (b * d) * norm * (1.0f / (1.0f + driveNow));
+                // tanh (d x) / d: unity gain for small signals at every setting and continuous
+                // from drive 0 (it tends to x as d -> 0); louder peaks are rounded off, never
+                // raised, so Drive adds harmonics without adding level.
+                const float d = driveNow * maxDrive, inv = 1.0f / d;
+                a = std::tanh (a * d) * inv;
+                b = std::tanh (b * d) * inv;
             }
 
             widthNow = s.width + smooth * (widthNow - s.width);
@@ -125,11 +183,14 @@ public:
 private:
     double sr = 48000.0;
     BusSettings settings;
-    std::array<Biquad, 2> lowL, lowR, highL, highR;
+    std::array<BusSvf, 2> lowL, lowR, highL, highR;
+    static float sCurve (float x) noexcept { return 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * x); }
     Envelope env;
     float smooth = 0.0f, gain = 1.0f, target = 1.0f, soloGain = 1.0f, soloTarget = 1.0f, gainL = 1.0f, gainR = 1.0f;
     float widthNow = 1.0f, driveNow = 0.0f, compNow = 0.0f, lastLow = -1.0f, lastHigh = -1.0f;
-    bool lowActive = false, highActive = false, primed = false;
+    float lowMix = 0.0f, highMix = 0.0f, cutStep = 0.002f, lowHz = 20.0f, highHz = 20000.0f;
+    bool lowOn = false, highOn = false, primed = false;
+    static constexpr float maxDrive = 6.0f;
 };
 
 // Mixer state for every bus, published to the stages once per control chunk.

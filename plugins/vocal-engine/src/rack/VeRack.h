@@ -93,6 +93,18 @@ struct StageContext
     // the Lead bus's send levels. The processor clears sendsValid before each chunk.
     mutable std::array<float, 64> sendRevL {}, sendRevR {}, sendDelL {}, sendDelR {}, sendAtmL {}, sendAtmR {};
     mutable bool sendsValid = false;
+    // The Layers slot's sends follow its wet ramp: a bypassed (or swapped-out, fully dry)
+    // Layers contributes no sends, and in between they fade with the slot. The processor
+    // pre-scales the sends above by the slot's wet level and sets sendWeight per sample; Space
+    // then adds (1 - sendWeight) of its own fallback (the signal it receives at the Lead bus's
+    // send levels). sendsFull means every weight is 1 (the settled case, used as is).
+    // sendsWritten is set by Layers whenever it writes the sends (cleared per slot).
+    mutable std::array<float, 64> sendWeight {};
+    mutable bool sendsFull = true, sendsWritten = false;
+    // Not aligned: slots between Layers and Space delay the signal by their latency budgets,
+    // while the sends reach Space at once. Aligning them would need a six-channel delay of up
+    // to slots * maximumSlotLatency per position (about 3 MB per instance); the default chain
+    // has nothing between Layers and Space, so this is left until a module there needs it.
     // Live readouts for the editor (written by the stages, read relaxed).
     mutable std::atomic<int> leadNote { -1 }, throwCount { 0 };
     mutable std::array<std::atomic<int>, 4> harmonyNotes {}, choirNotes {};

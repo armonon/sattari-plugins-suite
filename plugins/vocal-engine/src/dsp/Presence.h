@@ -44,7 +44,7 @@ public:
             case PresenceForward: presF = 4000.0; presG += 2.0; break;
             case PresenceRadio:   hpf = std::max (hpf, 320.0); presF = 2000.0; presG += 4.0; lpOn = true; lp.lowpass (sr, 5500.0); break;
             case PresenceDark:    presF = 2500.0; presG -= 2.0; airG -= 4.0; mudF = 300.0; lpOn = true; lp.lowpass (sr, 9000.0); break;
-            default: break;
+            default: lp.lowpass (sr, 9000.0); break;   // runs unheard, so Radio/Dark start primed
         }
 
         hp.highpass (sr, hpf);
@@ -60,7 +60,8 @@ public:
         for (int i = 0; i < n; ++i)
         {
             float v = air.process (pres.process (mud.process (body.process (hp.process (x[i])))));
-            if (lpOn) v = lp.process (v);
+            const float filtered = lp.process (v);   // always runs: its state stays primed
+            if (lpOn) v = filtered;
 
             const float level = gainToDb (deEnv.process (std::abs (deBand.process (v))));
             const float grDb = std::min (12.0f, std::max (0.0f, level - deThreshold) * 0.75f) * deess * 1.5f;

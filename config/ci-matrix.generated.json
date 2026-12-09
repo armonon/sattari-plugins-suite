@@ -44,6 +44,11 @@
       "uiRender": true
     },
     {
+      "plugin": "vocal-engine",
+      "test": "VocalEngineRenderTest",
+      "uiRender": true
+    },
+    {
       "plugin": "harmony",
       "test": "HarmonyCoreContract",
       "render": "HarmonyRender"

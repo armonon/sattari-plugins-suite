@@ -25,6 +25,16 @@ public:
         if (undoStates.size() > Depth) undoStates.erase (undoStates.begin());
         redoStates.clear();
     }
+    // Records s unless it equals the newest undo state (same (newest, s) is true): a
+    // repeated capture of an unchanged rack adds no empty step and keeps the redo list.
+    // Returns true if a step was recorded.
+    template <typename Same>
+    bool captureUnlessSame (Snapshot s, Same&& same)
+    {
+        if (! undoStates.empty() && same (undoStates.back(), s)) return false;
+        capture (std::move (s));
+        return true;
+    }
     bool canUndo() const noexcept { return ! undoStates.empty(); }
     bool canRedo() const noexcept { return ! redoStates.empty(); }
     void clear() { undoStates.clear(); redoStates.clear(); }

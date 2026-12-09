@@ -309,7 +309,9 @@ const juce::StringArray& stopWords()
                                        "add", "keep", "also", "just", "feel", "feeling", "vibe", "style", "type", "track", "song", "beat", "so", "too",
                                        "very", "really", "super", "more", "less", "not", "no", "without", "much", "way", "slightly", "subtle",
                                        "touch", "extremely", "less", "reduce", "remove", "lower", "fewer", "dont", "don't", "isn't", "should", "would",
-                                       "like", "than", "over", "under", "all", "maybe", "um", "then", "while", "at", "end", "of", "lines", "line" };
+                                       "like", "than", "over", "under", "all", "maybe", "um", "then", "while", "at", "end", "of", "lines", "line",
+                                       "key", "enough", "neither", "nor", "any", "anymore", "tweak", "change", "it", "doesnt", "shouldnt",
+                                       "wont", "arent", "nothing", "never" };
     return w;
 }
 
@@ -348,88 +350,190 @@ Context contextFrom (VocalEngineProcessor& p)
 // Describe Your Sound
 // ---------------------------------------------------------------------------------
 
-Suggestion describe (const juce::String& text, const Context& ctx)
+namespace
+{
+constexpr int maxDescribeLength = 1000;   // characters; keeps the message thread responsive
+
+bool isNegator (const juce::String& w)
+{
+    return w == "less" || w == "not" || w == "no" || w == "without" || w == "fewer" || w == "reduce" || w == "remove"
+        || w == "lower" || w == "dont" || w == "isnt" || w == "minus" || w == "cut" || w == "never" || w == "neither"
+        || w == "doesnt" || w == "shouldnt" || w == "wont" || w == "arent" || w == "nothing";
+}
+bool isSoftener (const juce::String& w)
+{
+    return w == "slightly" || w == "subtle" || w == "subtly" || w == "touch" || w == "bit" || w == "little" || w == "hint";
+}
+bool isIntensifier (const juce::String& w)
+{
+    return w == "very" || w == "really" || w == "super" || w == "much" || w == "lots" || w == "extremely" || w == "way"
+        || w == "crazy" || w == "insanely" || w == "massively" || w == "heavily";
+}
+// "brighter", "wider", "drier": a comparative states its own direction.
+bool isComparative (const juce::String& w) { return w.length() > 4 && w.endsWith ("er"); }
+} // namespace
+
+Suggestion describe (const juce::String& rawText, const Context& ctx)
 {
     Builder b (ctx);
-    juce::String clean = text.toLowerCase().replace ("-", " ").replace ("'", "");
-    for (auto c : juce::String (",.;:!?()\"/&+")) clean = clean.replaceCharacter (c, ' ');
+
+    // Bounded input; curly apostrophes and quotes read like ASCII ("don’t" is "dont").
+    auto text = rawText.substring (0, maxDescribeLength)
+                    .replaceCharacter ((juce::juce_wchar) 0x2019, '\'').replaceCharacter ((juce::juce_wchar) 0x2018, '\'')
+                    .replaceCharacter ((juce::juce_wchar) 0x201c, '"').replaceCharacter ((juce::juce_wchar) 0x201d, '"');
+    text = text.replace ("-", " ").replace ("'", "");
+    // Punctuation ends a phrase: modifiers and negation never reach across it.
+    for (auto c : juce::String (",.;:!?\n")) text = text.replace (juce::String::charToString (c), " | ");
+    for (auto c : juce::String ("()\"/&+\t\r")) text = text.replaceCharacter (c, ' ');
+    juce::StringArray original;
+    original.addTokens (text, " ", "");
+    original.removeEmptyStrings();
     juce::StringArray tokens;
-    tokens.addTokens (clean, " \t\r\n", "");
-    tokens.removeEmptyStrings();
+    for (const auto& t : original) tokens.add (t == "but" || t == "But" ? juce::String ("|") : t.toLowerCase());
+
+    auto boundaryAt = [&tokens] (int i) { return i >= tokens.size() || tokens[i] == "|"; };
+
+    // A key name with major/minor: "in C minor", "key of F# major", "Eb maj", "F sharp minor".
+    // "a" is usually the article ("a minor tweak", "a major hall"): it is a key only after
+    // "in"/"key"/"key of", or as a whole phrase of its own ("A minor").
+    auto keyAt = [&] (int i, int& key, int& scale) -> int
+    {
+        juce::String name = tokens[i];
+        int next = i + 1;
+        if (next < tokens.size() && (tokens[next] == "sharp" || tokens[next] == "flat"))
+        {
+            name += tokens[next] == "sharp" ? "#" : "b";
+            ++next;
+        }
+        key = parseKeyName (name);
+        if (key < 0 || next >= tokens.size()) return 0;
+        const auto& q = tokens[next];
+        const bool major = q == "major" || q == "maj", minor = q == "minor" || q == "min" || q == "m";
+        if (! major && ! minor) return 0;
+        scale = major ? 1 : 2;
+        const bool keyContext = (i >= 1 && (tokens[i - 1] == "in" || tokens[i - 1] == "key"))
+                             || (i >= 2 && tokens[i - 1] == "of" && tokens[i - 2] == "key");
+        if (tokens[i] == "a" && ! keyContext && ! (boundaryAt (next + 1) && (i == 0 || boundaryAt (i - 1) || original[i] == "A")))
+            return 0;
+        return next + 1 - i;
+    };
 
     float pendingAmount = 1.0f;
-    int pendingLife = 0;
+    int pendingLife = 0;          // words left before a modifier lapses
+    bool carrying = false;        // a negation carried over "or"/"and"/"nor"
     bool matchedAny = false;
     juce::StringArray understood;
 
     for (int i = 0; i < tokens.size();)
     {
         const auto& w = tokens[i];
-        // Intensity and direction words apply to the next concept within three words.
-        auto setPending = [&] (float amount) { pendingAmount = (pendingLife > 0 ? pendingAmount : 1.0f) * amount; pendingLife = 3; };
-        if (w == "less" || w == "not" || w == "no" || w == "without" || w == "fewer" || w == "reduce" || w == "remove"
-            || w == "lower" || w == "dont" || w == "too" || w == "isnt" || w == "minus" || w == "cut") { setPending (-1.0f); ++i; continue; }
-        if (w == "slightly" || w == "subtle" || w == "subtly" || w == "touch" || w == "bit" || w == "little" || w == "hint") { setPending (0.5f); ++i; continue; }
-        if (w == "very" || w == "really" || w == "super" || w == "much" || w == "lots" || w == "extremely" || w == "way"
-            || w == "crazy" || w == "insanely" || w == "massively" || w == "heavily") { setPending (1.6f); ++i; continue; }
-        if (w == "more" || w == "extra") { setPending (1.0f); ++i; continue; }
+        if (w == "|") { pendingLife = 0; carrying = false; ++i; continue; }
 
-        // Key: "in C minor", "key of F# major", "Ab maj".
-        if (i + 1 < tokens.size())
+        // Intensity and direction words apply to the next concept within three words. An
+        // explicit word replaces a negation carried over a conjunction ("no reverb and more delay").
+        auto modify = [&] (float amount)
         {
-            juce::String name = w;
-            int next = i + 1;
-            if (next < tokens.size() && (tokens[next] == "sharp" || tokens[next] == "flat"))
+            if (carrying) { carrying = false; pendingLife = 0; }
+            pendingAmount = (pendingLife > 0 ? pendingAmount : 1.0f) * amount;
+            pendingLife = 3;
+        };
+        if (isNegator (w))      { modify (-1.0f); ++i; continue; }
+        if (isSoftener (w))     { modify (0.5f); ++i; continue; }
+        if (isIntensifier (w))  { modify (1.6f); ++i; continue; }
+        if (w == "more" || w == "extra") { modify (1.0f); ++i; continue; }
+        if (w == "too")
+        {
+            // "too bright", "not too bright", "don't make it too bright", "way too much reverb":
+            // all ask for less. "too" sets the direction; a negation before it does not flip it back.
+            if (carrying) { carrying = false; pendingLife = 0; }
+            pendingAmount = -(pendingLife > 0 ? std::abs (pendingAmount) : 1.0f);
+            pendingLife = 3;
+            ++i;
+            continue;
+        }
+
+        {
+            int key = -1, scale = 0;
+            if (const int used = keyAt (i, key, scale))
             {
-                name += tokens[next] == "sharp" ? "#" : "b";
-                ++next;
-            }
-            const int k = parseKeyName (name);
-            if (k >= 0 && next < tokens.size())
-            {
-                const auto& q = tokens[next];
-                const bool major = q == "major" || q == "maj", minor = q == "minor" || q == "min" || q == "m";
-                if (major || minor)
-                {
-                    b.key (k, major ? 1 : 2);
-                    understood.add (keyNames()[k] + (major ? " major" : " minor"));
-                    i = next + 1;
-                    matchedAny = true;
-                    continue;
-                }
+                b.key (key, scale);
+                understood.add (keyNames()[key] + (scale == 1 ? " major" : " minor"));
+                i += used;
+                matchedAny = true;
+                pendingLife = 0;
+                continue;
             }
         }
 
-        // Concepts: try the longest phrase first (up to four words).
-        bool hit = false;
-        for (int len = std::min (4, tokens.size() - i); len >= 1 && ! hit; --len)
+        // Words that never cross a phrase boundary.
+        const int maxLen = [&] { int n = 0; while (n < 4 && ! boundaryAt (i + n)) ++n; return n; }();
+        auto phraseOf = [&] (int len)
         {
             juce::StringArray part;
             for (int j = 0; j < len; ++j) part.add (tokens[i + j]);
-            const auto phrase = part.joinIntoString (" ");
+            return part.joinIntoString (" ");
+        };
+
+        // Genre and style words suggest a preset, even when they also move controls ("pop", "dark").
+        if (b.out.presetIndex < 0)
+            for (int len = maxLen; len >= 1 && b.out.presetIndex < 0; --len)
+            {
+                const auto phrase = phraseOf (len);
+                for (const auto& [word, preset] : presetWords())
+                    if (phrase == word) { b.out.presetIndex = findPreset (preset); break; }
+            }
+
+        // Concepts: try the longest phrase first (up to four words).
+        bool hit = false;
+        for (int len = maxLen; len >= 1 && ! hit; --len)
+        {
+            const auto phrase = phraseOf (len);
             for (const auto& e : vocabulary())
-                if (phrase == e.words)
+            {
+                if (phrase != e.words) continue;
+                const bool explicitAmount = pendingLife > 0;
+                float amount = explicitAmount ? pendingAmount : 1.0f;
+                if (carrying && isComparative (tokens[i])) amount = 1.0f;
+                int used = len;
+                // "not bright enough" asks for more; "bright enough" asks for nothing.
+                if (i + len < tokens.size() && tokens[i + len] == "enough")
                 {
-                    const float amount = pendingLife > 0 ? pendingAmount : 1.0f;
+                    amount = amount < 0 ? -amount : 0.0f;
+                    ++used;
+                }
+                if (std::abs (amount) > 1.0e-6f)
+                {
                     e.apply (b, amount);
                     understood.add ((amount < 0 ? "less " : amount > 1.2f ? "very " : amount < 0.8f ? "a bit " : "") + phrase);
-                    pendingLife = 0;
-                    i += len;
-                    hit = matchedAny = true;
-                    break;
                 }
-            if (! hit && b.out.presetIndex < 0)
-                for (const auto& [word, preset] : presetWords())
-                    if (phrase == word) b.out.presetIndex = findPreset (preset);
+                else understood.add (phrase + " as it is");
+                i += used;
+                // A negation covers a list: "no reverb or delay", "without doubles and harmonies".
+                if (explicitAmount && amount < 0 && i < tokens.size() && (tokens[i] == "or" || tokens[i] == "and" || tokens[i] == "nor"))
+                {
+                    carrying = true;
+                    pendingAmount = amount;
+                    pendingLife = 3;
+                }
+                else
+                {
+                    carrying = false;
+                    pendingLife = 0;
+                }
+                hit = matchedAny = true;
+                break;
+            }
         }
         if (hit) continue;
         if (pendingLife > 0) --pendingLife;
-        if (! stopWords().contains (w) && w.length() > 2 && ! w.containsOnly ("0123456789")) b.out.unknown.addIfNotAlreadyThere (w);
+        if (! stopWords().contains (w) && w.length() > 2 && ! w.containsOnly ("0123456789") && b.out.unknown.size() < 20)
+            b.out.unknown.addIfNotAlreadyThere (w);
         ++i;
     }
 
     if (matchedAny) b.out.notes.add ("Heard: " + understood.joinIntoString (", "));
     else            b.out.notes.add ("Nothing in that description maps to a control yet. Try words like brighter, warmer, wider, more reverb, harmonies, robotic, dry, punchy.");
+    if (rawText.length() > maxDescribeLength) b.out.notes.add ("Only the first " + juce::String (maxDescribeLength) + " characters were read.");
     if (b.out.presetIndex >= 0) b.out.notes.add ("The \"" + factoryPresets()[(size_t) b.out.presetIndex].name + "\" preset is a close starting point.");
     auto s = b.finish();
     return s;
@@ -534,62 +638,168 @@ Plan planFromVar (const juce::var& v)
         }
     return plan;
 }
+
+// The same limits whether an action comes from the panel or from the file.
+CustomAction sanitised (const CustomAction& a)
+{
+    CustomAction c;
+    c.name = a.name.trim().substring (0, 48);
+    c.text = a.text.trim().substring (0, 500);
+    for (const auto& e : a.plan)
+    {
+        if (c.plan.size() >= 256) break;
+        const bool allowed = e.kind == Edit::Param ? CustomActions::isAllowedParam (e.id) : epFromId (e.id) >= 0;
+        if (! allowed || ! std::isfinite (e.value) || e.id.length() > 64) continue;
+        auto copy = e;
+        copy.label = copy.label.substring (0, 200);
+        c.plan.push_back (copy);
+    }
+    return c;
+}
+
+// User files are shared by every instance of the plugin, in this process and in others:
+// an in-process mutex (InterProcessLock does not exclude threads of one process on every
+// platform) and an inter-process lock named after the file.
+juce::CriticalSection& userFileMutex()
+{
+    static juce::CriticalSection m;
+    return m;
+}
+
+class UserFileLock
+{
+public:
+    explicit UserFileLock (const juce::File& f)
+        : inProcess (userFileMutex()),
+          interProcess ("SattariVE-" + juce::String::toHexString (f.getFullPathName().hashCode64()))
+    {
+        locked = interProcess.enter (3000);
+    }
+    ~UserFileLock() { if (locked) interProcess.exit(); }
+    bool isLocked() const { return locked; }
+
+private:
+    const juce::ScopedLock inProcess;
+    juce::InterProcessLock interProcess;
+    bool locked = false;
+};
+
+juce::Result writeJson (const juce::File& file, const juce::var& root)
+{
+    if (! file.getParentDirectory().createDirectory()) return juce::Result::fail ("Could not create " + file.getParentDirectory().getFullPathName());
+    // replaceWithText writes a temporary file and moves it over the old one (atomic).
+    return file.replaceWithText (juce::JSON::toString (root)) ? juce::Result::ok() : juce::Result::fail ("Could not write " + file.getFullPathName());
+}
 } // namespace
+
+bool CustomActions::isAllowedParam (const juce::String& id)
+{
+    // User-facing controls only: never Quality, bypass, input/output gain, morphing, Smart
+    // Lock or the rack (slot types, bypass, controls, macros).
+    static const juce::StringArray allowed = []
+    {
+        juce::StringArray ids;
+        for (int k = 0; k < NumKnobs; ++k)
+        {
+            ids.add (knobIds[k]);
+            ids.add (modeIds[k]);
+            for (int d = 0; d < detailsPerKnob; ++d) ids.add (detailId (k, d));
+        }
+        ids.add (pid::expression);
+        ids.add (pid::key);
+        ids.add (pid::scale);
+        for (int bus = 0; bus < NumBuses; ++bus)
+            for (int prop = 0; prop < NumBusProps; ++prop)
+                if (busHasProp (bus, prop)) ids.add (busId (bus, prop));
+        return ids;
+    }();
+    return allowed.contains (id);
+}
 
 CustomActions::CustomActions (juce::File f) : file (std::move (f)) { reload(); }
 
-void CustomActions::reload()
+std::vector<CustomAction> CustomActions::readFile() const
 {
-    actions.clear();
-    if (! file.existsAsFile() || file.getSize() > 1024 * 1024) return;
-    const auto root = juce::JSON::parse (file.loadFileAsString());
-    if (auto* list = root["actions"].getArray())
-        for (const auto& item : *list)
+    std::vector<CustomAction> list;
+    if (! file.existsAsFile() || file.getSize() > 1024 * 1024) return list;
+    const auto root = ve::parseJsonBounded (file.loadFileAsString());
+    if (auto* items = root["actions"].getArray())
+        for (const auto& item : *items)
         {
-            CustomAction a;
-            a.name = item["name"].toString().substring (0, 48);
-            a.text = item["text"].toString().substring (0, 500);
-            a.plan = planFromVar (item["plan"]);
-            if (a.name.isNotEmpty() && (a.text.isNotEmpty() || ! a.plan.empty())) actions.push_back (a);
+            if ((int) list.size() >= maxActions) break;
+            CustomAction raw;
+            raw.name = item["name"].toString();
+            raw.text = item["text"].toString();
+            raw.plan = planFromVar (item["plan"]);
+            const auto a = sanitised (raw);
+            if (a.name.isNotEmpty() && (a.text.isNotEmpty() || ! a.plan.empty())) list.push_back (a);
         }
+    return list;
 }
 
-juce::Result CustomActions::save() const
+void CustomActions::reload()
 {
-    juce::Array<juce::var> list;
-    for (const auto& a : actions)
+    const juce::ScopedLock lock (userFileMutex());
+    actions = readFile();
+}
+
+juce::Result CustomActions::write (const std::vector<CustomAction>& list) const
+{
+    juce::Array<juce::var> items;
+    for (const auto& a : list)
     {
         auto* o = new juce::DynamicObject();
         o->setProperty ("name", a.name);
         o->setProperty ("text", a.text);
         o->setProperty ("plan", planToVar (a.plan));
-        list.add (juce::var (o));
+        items.add (juce::var (o));
     }
     auto* root = new juce::DynamicObject();
     root->setProperty ("format", "sattari-vocal-engine-quick-actions");
-    root->setProperty ("actions", list);
-    if (! file.getParentDirectory().createDirectory()) return juce::Result::fail ("Could not create " + file.getParentDirectory().getFullPathName());
-    return file.replaceWithText (juce::JSON::toString (juce::var (root))) ? juce::Result::ok() : juce::Result::fail ("Could not write " + file.getFullPathName());
+    root->setProperty ("actions", items);
+    return writeJson (file, juce::var (root));
 }
 
 juce::Result CustomActions::add (const CustomAction& a)
 {
-    if (a.name.trim().isEmpty()) return juce::Result::fail ("Give the action a name.");
-    if (a.text.trim().isEmpty() && a.plan.empty()) return juce::Result::fail ("The action needs a description or a list of changes.");
-    if (actions.size() >= 64) return juce::Result::fail ("You can keep up to 64 custom actions.");
-    auto copy = a;
-    copy.name = copy.name.trim().substring (0, 48);
-    for (auto& existing : actions)
-        if (existing.name.equalsIgnoreCase (copy.name)) { existing = copy; return save(); }
-    actions.push_back (copy);
-    return save();
+    const auto copy = sanitised (a);
+    if (copy.name.isEmpty()) return juce::Result::fail ("Give the action a name.");
+    if (copy.text.isEmpty() && copy.plan.empty())
+        return juce::Result::fail (a.plan.empty() ? "The action needs a description or a list of changes."
+                                                  : "An action can only change the knobs, modes, details, Expression, key, mixer and Studio pins.");
+    UserFileLock lock (file);
+    if (! lock.isLocked()) return juce::Result::fail ("Another Vocal Engine is saving its actions. Try again.");
+    auto list = readFile();   // what other instances saved since we last read
+    bool replaced = false;
+    for (auto& existing : list)
+        if (existing.name.equalsIgnoreCase (copy.name)) { existing = copy; replaced = true; break; }
+    if (! replaced)
+    {
+        if ((int) list.size() >= maxActions)
+        {
+            actions = list;
+            return juce::Result::fail ("You can keep up to " + juce::String (maxActions) + " custom actions. Delete one first.");
+        }
+        list.push_back (copy);
+    }
+    const auto r = write (list);
+    actions = r.wasOk() ? list : readFile();
+    return r;
 }
 
 juce::Result CustomActions::remove (int index)
 {
     if (! juce::isPositiveAndBelow (index, (int) actions.size())) return juce::Result::fail ("No such action.");
-    actions.erase (actions.begin() + index);
-    return save();
+    const auto name = actions[(size_t) index].name;
+    UserFileLock lock (file);
+    if (! lock.isLocked()) return juce::Result::fail ("Another Vocal Engine is saving its actions. Try again.");
+    auto list = readFile();
+    const auto it = std::find_if (list.begin(), list.end(), [&name] (const CustomAction& x) { return x.name.equalsIgnoreCase (name); });
+    if (it == list.end()) { actions = list; return juce::Result::ok(); }   // already gone
+    list.erase (it);
+    const auto r = write (list);
+    actions = r.wasOk() ? list : readFile();
+    return r;
 }
 
 Suggestion CustomActions::run (int index, const Context& ctx) const
@@ -636,26 +846,61 @@ float percentile (std::vector<float> v, float q)
 }
 } // namespace
 
+namespace
+{
+std::atomic<int> runningAnalyses { 0 };
+struct RunningAnalysis
+{
+    RunningAnalysis()  { ++runningAnalyses; }
+    ~RunningAnalysis() { --runningAnalyses; }
+};
+
+// Mid/side energy and peak, accumulated while the signal is mixed to mono.
+struct StereoStats
+{
+    double mid2 = 0, side2 = 0;
+    float peak = 0;
+    void add (float l, float r)
+    {
+        const float m = 0.5f * (l + r), s = 0.5f * (l - r);
+        mid2 += (double) m * m; side2 += (double) s * s;
+        peak = std::max (peak, std::max (std::abs (l), std::abs (r)));
+    }
+};
+
+AudioFeatures analyseMono (const std::vector<float>& mono, double sr, const StereoStats& stats, const std::atomic<bool>* cancel);
+} // namespace
+
+int analysesRunning() { return runningAnalyses.load(); }
+
 AudioFeatures analyse (const juce::AudioBuffer<float>& input, double sr, const std::atomic<bool>* cancel)
 {
-    AudioFeatures f;
-    if (sr <= 0 || input.getNumChannels() == 0 || input.getNumSamples() < 1024) return f;
+    const RunningAnalysis running;
+    if (sr <= 0 || input.getNumChannels() == 0 || input.getNumSamples() < 1024) return {};
     const int n = std::min (input.getNumSamples(), (int) (sr * 90.0));
     const float* l = input.getReadPointer (0);
     const float* r = input.getNumChannels() > 1 ? input.getReadPointer (1) : l;
-    f.seconds = (float) (n / sr);
-    auto cancelled = [cancel] { return cancel != nullptr && cancel->load(); };
-
     std::vector<float> mono ((size_t) n);
-    double mid2 = 0, side2 = 0;
-    float peak = 0;
+    StereoStats stats;
     for (int i = 0; i < n; ++i)
     {
-        const float m = 0.5f * (l[i] + r[i]), s = 0.5f * (l[i] - r[i]);
-        mono[(size_t) i] = m;
-        mid2 += (double) m * m; side2 += (double) s * s;
-        peak = std::max (peak, std::max (std::abs (l[i]), std::abs (r[i])));
+        mono[(size_t) i] = 0.5f * (l[i] + r[i]);
+        stats.add (l[i], r[i]);
     }
+    return analyseMono (mono, sr, stats, cancel);
+}
+
+namespace
+{
+AudioFeatures analyseMono (const std::vector<float>& mono, double sr, const StereoStats& stats, const std::atomic<bool>* cancel)
+{
+    AudioFeatures f;
+    const int n = (int) mono.size();
+    if (sr <= 0 || n < 1024) return f;
+    f.seconds = (float) (n / sr);
+    auto cancelled = [cancel] { return cancel != nullptr && cancel->load(); };
+    const double mid2 = stats.mid2, side2 = stats.side2;
+    const float peak = stats.peak;
     f.width = mid2 > 1e-12 ? (float) std::sqrt (side2 / mid2) : 0.0f;
 
     // Short-term level, 10 ms frames.
@@ -778,20 +1023,50 @@ AudioFeatures analyse (const juce::AudioBuffer<float>& input, double sr, const s
     }
     return f;
 }
+} // namespace
 
 juce::Result analyseFile (const juce::File& file, AudioFeatures& out, const std::atomic<bool>* cancel)
 {
+    const RunningAnalysis running;
+    auto cancelled = [cancel] { return cancel != nullptr && cancel->load(); };
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
     if (reader == nullptr) return juce::Result::fail ("Could not read " + file.getFileName() + " (WAV, AIFF, FLAC, Ogg and MP3 are supported).");
-    if (reader->sampleRate < 8000 || reader->sampleRate > 384000 || reader->numChannels == 0) return juce::Result::fail ("Unsupported audio format.");
-    const auto samples = (int) std::min<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 90.0));
-    if (samples < (int) (reader->sampleRate * 2.0)) return juce::Result::fail ("The reference is shorter than two seconds.");
-    juce::AudioBuffer<float> buffer ((int) std::min (2u, reader->numChannels), samples);
-    reader->read (&buffer, 0, samples, 0, true, buffer.getNumChannels() > 1);
-    out = analyse (buffer, reader->sampleRate, cancel);
-    if (cancel != nullptr && cancel->load()) return juce::Result::fail ("Cancelled.");
+    const double rate = reader->sampleRate;
+    if (rate < 8000 || rate > 384000 || reader->numChannels == 0) return juce::Result::fail ("Unsupported audio format.");
+    const auto total = std::min<juce::int64> (reader->lengthInSamples, (juce::int64) (rate * 90.0));
+    if (total < (juce::int64) (rate * 2.0)) return juce::Result::fail ("The reference is shorter than two seconds.");
+
+    // Read in chunks: mix to mono, and average groups of samples down to at most 96 kHz
+    // (everything the analysis measures sits far below that), so a long 384 kHz file needs
+    // a few tens of MB instead of hundreds.
+    const int factor = rate > 96000.0 ? (int) std::ceil (rate / 96000.0) : 1;
+    const int channels = (int) std::min (2u, reader->numChannels);
+    constexpr int chunk = 1 << 15;
+    juce::AudioBuffer<float> buffer (channels, chunk);
+    std::vector<float> mono;
+    mono.reserve ((size_t) (total / factor) + 1);
+    StereoStats stats;
+    double sum = 0.0;
+    int summed = 0;
+    for (juce::int64 pos = 0; pos < total; pos += chunk)
+    {
+        if (cancelled()) return juce::Result::fail ("Cancelled.");
+        const int n = (int) std::min<juce::int64> (chunk, total - pos);
+        if (! reader->read (&buffer, 0, n, pos, true, channels > 1)) return juce::Result::fail ("Could not read " + file.getFileName() + ".");
+        const float* l = buffer.getReadPointer (0);
+        const float* r = buffer.getReadPointer (channels > 1 ? 1 : 0);
+        for (int i = 0; i < n; ++i)
+        {
+            stats.add (l[i], r[i]);
+            sum += 0.5 * ((double) l[i] + (double) r[i]);
+            if (++summed == factor) { mono.push_back ((float) (sum / factor)); sum = 0.0; summed = 0; }
+        }
+    }
+    reader.reset();
+    out = analyseMono (mono, rate / factor, stats, cancel);
+    if (cancelled()) return juce::Result::fail ("Cancelled.");
     if (out.activeSeconds < 1.0f) return juce::Result::fail ("The reference is too quiet to analyse.");
     return juce::Result::ok();
 }
@@ -914,7 +1189,7 @@ std::vector<VoiceProfile> loadVoices()
     for (const auto& f : voiceFolder().findChildFiles (juce::File::findFiles, false, "*.json"))
     {
         if (f.getSize() > 256 * 1024 || out.size() >= 64) continue;
-        const auto root = juce::JSON::parse (f.loadFileAsString());
+        const auto root = ve::parseJsonBounded (f.loadFileAsString());
         if (root["format"].toString() != "sattari-vocal-engine-voice") continue;
         out.push_back ({ root["name"].toString().substring (0, 48), AudioFeatures::fromVar (root["features"]) });
     }
@@ -983,30 +1258,82 @@ float valueIn (const juce::ValueTree& snapshot, const juce::String& id)
     return child.isValid() ? (float) (double) child.getProperty ("value") : std::numeric_limits<float>::quiet_NaN();
 }
 
-TasteModel::TasteModel (juce::File f) : file (std::move (f)) { load(); }
-
-void TasteModel::recordChoice (const juce::ValueTree& preferred, const juce::ValueTree& other)
+namespace
 {
-    constexpr float rate = 0.3f;
-    bool any = false;
+// What identifies one comparison: the knob and mode values on both sides, in either order.
+juce::String comparisonFingerprint (const juce::ValueTree& x, const juce::ValueTree& y)
+{
+    auto side = [] (const juce::ValueTree& t)
+    {
+        juce::String s;
+        for (int k = 0; k < NumKnobs; ++k)
+            s << juce::String (valueIn (t, knobIds[k]), 3) << "," << juce::String (valueIn (t, modeIds[k]), 0) << ";";
+        return s;
+    };
+    const auto a = side (x), b = side (y);
+    return a < b ? a + "|" + b : b + "|" + a;
+}
+} // namespace
+
+TasteModel::TasteModel (juce::File f) : file (std::move (f))
+{
+    reset();
+    load();
+}
+
+void TasteModel::reset()
+{
+    lean.fill (0.0f);
+    preferred.fill (std::numeric_limits<float>::quiet_NaN());
+    for (auto& m : modeScore) m.fill (0.0f);
+    count = 0;
+}
+
+juce::Result TasteModel::recordChoice (const juce::ValueTree& chosen, const juce::ValueTree& other)
+{
+    const auto fingerprint = comparisonFingerprint (chosen, other);
+    if (fingerprint == lastComparison)
+        return juce::Result::fail ("Already noted for this comparison. Change A or B, then compare again.");
+
+    bool knobsDiffer = false, modesDiffer = false;
     for (int k = 0; k < NumKnobs; ++k)
     {
-        const float a = valueIn (preferred, knobIds[k]), b = valueIn (other, knobIds[k]);
+        const float a = valueIn (chosen, knobIds[k]), b = valueIn (other, knobIds[k]);
+        knobsDiffer = knobsDiffer || (std::isfinite (a) && std::isfinite (b) && std::abs (a - b) > 0.01f);
+        const float ma = valueIn (chosen, modeIds[k]), mb = valueIn (other, modeIds[k]);
+        modesDiffer = modesDiffer || (std::isfinite (ma) && std::isfinite (mb) && juce::roundToInt (ma) != juce::roundToInt (mb));
+    }
+    if (! knobsDiffer && ! modesDiffer)
+        return juce::Result::fail ("A and B have the same knobs and modes here, so there is nothing to learn. Change one side first.");
+
+    UserFileLock lock (file);
+    if (! lock.isLocked()) return juce::Result::fail ("Another Vocal Engine is saving its taste. Try again.");
+    reset();
+    load();   // what other instances learned since we last read
+
+    constexpr float rate = 0.3f;
+    for (auto& row : modeScore)
+        for (auto& score : row) score *= modeDecay;   // recent choices weigh more
+    for (int k = 0; k < NumKnobs; ++k)
+    {
+        const float a = valueIn (chosen, knobIds[k]), b = valueIn (other, knobIds[k]);
         if (std::isfinite (a) && std::isfinite (b) && std::abs (a - b) > 0.01f)
         {
             lean[(size_t) k] += rate * ((a - b) - lean[(size_t) k]);
-            any = true;
+            auto& p = preferred[(size_t) k];
+            p = std::isfinite (p) ? p + rate * (a - p) : a;
         }
-        const float ma = valueIn (preferred, modeIds[k]), mb = valueIn (other, modeIds[k]);
+        const float ma = valueIn (chosen, modeIds[k]), mb = valueIn (other, modeIds[k]);
         if (std::isfinite (ma) && std::isfinite (mb) && juce::roundToInt (ma) != juce::roundToInt (mb))
         {
             const int wa = juce::jlimit (0, 4, juce::roundToInt (ma)), wb = juce::jlimit (0, 4, juce::roundToInt (mb));
             modeScore[(size_t) k][(size_t) wa] += 1.0f;
             modeScore[(size_t) k][(size_t) wb] -= 0.5f;
-            any = true;
         }
     }
-    if (any) { ++count; save(); }
+    ++count;
+    lastComparison = fingerprint;
+    return save();
 }
 
 Suggestion TasteModel::suggest (const Context& ctx) const
@@ -1019,7 +1346,15 @@ Suggestion TasteModel::suggest (const Context& ctx) const
     }
     for (int k = 0; k < NumKnobs; ++k)
     {
-        if (std::abs (lean[(size_t) k]) > 0.03f) b.knob (k, juce::jlimit (-0.2f, 0.2f, lean[(size_t) k] * 0.7f));
+        const float l = lean[(size_t) k], cur = ctx.knobs[(size_t) k];
+        if (std::abs (l) > 0.03f)
+        {
+            // Toward the setting you preferred, at most 20% at a time and never past it, so
+            // applying the suggestion again does not keep pushing.
+            const float target = std::isfinite (preferred[(size_t) k]) ? preferred[(size_t) k] : juce::jlimit (0.0f, 1.0f, 0.5f + l);
+            const float step = juce::jlimit (-0.2f, 0.2f, target - cur);
+            if ((l > 0 && step > 0.01f) || (l < 0 && step < -0.01f)) b.knob (k, step);
+        }
         const auto& scores = modeScore[(size_t) k];
         const int best = (int) (std::max_element (scores.begin(), scores.begin() + modeChoices (k).size()) - scores.begin());
         if (scores[(size_t) best] >= 2.0f && best != ctx.modes[(size_t) k]) b.setMode (k, best);
@@ -1044,38 +1379,49 @@ juce::StringArray TasteModel::summary() const
     return s;
 }
 
-void TasteModel::clear()
+juce::Result TasteModel::clear()
 {
-    lean.fill (0.0f);
-    for (auto& m : modeScore) m.fill (0.0f);
-    count = 0;
-    save();
+    UserFileLock lock (file);
+    if (! lock.isLocked()) return juce::Result::fail ("Another Vocal Engine is saving its taste. Try again.");
+    reset();
+    lastComparison.clear();
+    return save();
 }
 
 void TasteModel::load()
 {
     if (! file.existsAsFile() || file.getSize() > 64 * 1024) return;
-    const auto root = juce::JSON::parse (file.loadFileAsString());
+    const auto root = ve::parseJsonBounded (file.loadFileAsString());
     if (root["format"].toString() != "sattari-vocal-engine-taste") return;
     count = juce::jlimit (0, 1000000, (int) root["count"]);
     if (auto* l = root["lean"].getArray())
         for (int k = 0; k < std::min ((int) NumKnobs, l->size()); ++k) lean[(size_t) k] = juce::jlimit (-1.0f, 1.0f, (float) (double) (*l)[k]);
+    if (auto* p = root["preferred"].getArray())
+        for (int k = 0; k < std::min ((int) NumKnobs, p->size()); ++k)
+        {
+            const auto& v = (*p)[k];
+            const float x = v.isDouble() || v.isInt() || v.isInt64() ? (float) (double) v : std::numeric_limits<float>::quiet_NaN();
+            preferred[(size_t) k] = std::isfinite (x) ? juce::jlimit (0.0f, 1.0f, x) : std::numeric_limits<float>::quiet_NaN();
+        }
     if (auto* m = root["modes"].getArray())
         for (int k = 0; k < std::min ((int) NumKnobs, m->size()); ++k)
             if (auto* row = (*m)[k].getArray())
                 for (int i = 0; i < std::min (5, row->size()); ++i) modeScore[(size_t) k][(size_t) i] = juce::jlimit (-100.0f, 100.0f, (float) (double) (*row)[i]);
 }
 
-void TasteModel::save() const
+juce::Result TasteModel::save() const
 {
     auto* o = new juce::DynamicObject();
     o->setProperty ("format", "sattari-vocal-engine-taste");
     o->setProperty ("count", count);
-    juce::Array<juce::var> l, m;
+    juce::Array<juce::var> l, p, m;
     for (auto v : lean) l.add (v);
+    for (auto v : preferred) p.add (std::isfinite (v) ? juce::var (v) : juce::var());
     for (const auto& row : modeScore) { juce::Array<juce::var> r; for (auto v : row) r.add (v); m.add (r); }
     o->setProperty ("lean", l);
+    o->setProperty ("preferred", p);
     o->setProperty ("modes", m);
-    if (file.getParentDirectory().createDirectory()) file.replaceWithText (juce::JSON::toString (juce::var (o)));
+    const auto r = writeJson (file, juce::var (o));
+    return r.wasOk() ? r : juce::Result::fail ("Could not save your A/B choices: " + r.getErrorMessage());
 }
 } // namespace ve::assistant

@@ -130,7 +130,15 @@ struct DelayLine
     float readFrac (float delay) const noexcept
     {
         const int i = (int) delay;
-        const float f = delay - (float) i;
+        return readFrac (i, delay - (float) i);
+    }
+
+    // The same read with the whole and fractional parts given separately. Callers that read
+    // behind the newest sample by a run-dependent offset add it to `whole`: added to a float
+    // delay instead, the offset would change the rounding of the fraction, so the result would
+    // depend on how a host block was split.
+    float readFrac (int i, float f) const noexcept
+    {
         const float xm1 = read (i - 1), x0 = read (i), x1 = read (i + 1), x2 = read (i + 2);
         const float c1 = 0.5f * (x1 - xm1);
         const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;

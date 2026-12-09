@@ -1,0 +1,478 @@
+// Regression checks for the ui fixes from REVIEW-v0.3.md. Included inside main().
+std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
+{
+    auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+    std::function<void (juce::Component*, const std::function<void (juce::Component*)>&)> walk;
+    walk = [&walk] (juce::Component* c, const std::function<void (juce::Component*)>& fn)
+    {
+        fn (c);
+        for (auto* child : c->getChildren()) walk (child, fn);
+    };
+    auto find = [&walk] (juce::Component* root, const std::function<bool (juce::Component*)>& match) -> juce::Component*
+    {
+        juce::Component* found = nullptr;
+        walk (root, [&] (juce::Component* c) { if (found == nullptr && match (c)) found = c; });
+        return found;
+    };
+    auto button = [&find] (juce::Component* root, const juce::String& text)
+    {
+        return dynamic_cast<juce::Button*> (find (root, [&text] (juce::Component* c)
+        {
+            auto* b = dynamic_cast<juce::Button*> (c);
+            return b != nullptr && b->getButtonText() == text;
+        }));
+    };
+    auto makeEditor = [] (VocalEngineProcessor& proc)
+    {
+        return std::unique_ptr<VocalEngineEditor> (dynamic_cast<VocalEngineEditor*> (proc.createEditor()));
+    };
+    auto assistantOf = [&find] (juce::Component* root)
+    {
+        return dynamic_cast<ve::ui::AssistantPanel*> (find (root, [] (juce::Component* c) { return dynamic_cast<ve::ui::AssistantPanel*> (c) != nullptr; }));
+    };
+    auto calloutsOnDesktop = []
+    {
+        int n = 0;
+        for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+            n += dynamic_cast<juce::CallOutBox*> (juce::Desktop::getInstance().getComponent (i)) != nullptr ? 1 : 0;
+        return n;
+    };
+    auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ve-ui-" + juce::String (juce::Random::getSystemRandom().nextInt64()));
+    tmp.createDirectory();
+    // A phrased harmonic tone, written as a WAV at any rate.
+    auto writeWav = [] (const juce::File& f, double rate, double seconds, int channels)
+    {
+        f.deleteFile();
+        std::unique_ptr<juce::OutputStream> stream (f.createOutputStream().release());
+        auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (rate)
+                                                                          .withNumChannels (channels).withBitsPerSample (16));
+        if (writer == nullptr) return false;
+        const int block = 8192;
+        juce::AudioBuffer<float> buf (channels, block);
+        double phase = 0.0;
+        const auto total = (juce::int64) (rate * seconds);
+        for (juce::int64 pos = 0; pos < total; pos += block)
+        {
+            const int n = (int) std::min<juce::int64> (block, total - pos);
+            for (int i = 0; i < n; ++i)
+            {
+                const double t = (double) (pos + i) / rate;
+                const double local = std::fmod (t, 0.5);
+                phase += 220.0 / rate;
+                phase -= std::floor (phase);
+                float s = 0.0f;
+                for (int h = 1; h <= 8; ++h) s += (float) std::sin (juce::MathConstants<double>::twoPi * phase * h) / (float) h;
+                s *= local < 0.4 ? 0.25f : 0.0f;
+                for (int c = 0; c < channels; ++c) buf.setSample (c, i, c == 0 ? s : s * 0.8f);
+            }
+            writer->writeFromAudioSampleBuffer (buf, 0, n);
+        }
+        return true;
+    };
+
+   #if JUCE_LINUX
+    // Test harness only. In a plugin process, JUCE leaves Xlib's default X error handler in place,
+    // and that handler exits the program. Under a bare Xvfb with no window manager, the _NET_WM_*
+    // atoms do not exist, so the first real desktop window (the Save dialog or the Edit pop-up)
+    // makes JUCE query the atom 0x0. Install the same do-nothing handler that JUCE installs for
+    // standalone apps. This has no effect on plugin code.
+    static juce::DynamicLibrary x11;
+    if (x11.open ("libX11.so.6"))
+        if (auto* setHandler = (void* (*) (int (*) (void*, void*))) x11.getFunction ("XSetErrorHandler"))
+            setHandler ([] (void*, void*) { return 0; });
+   #endif
+
+    // ---- B2: closing the editor while "Save preset" is open ----
+    {
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        auto* save = button (ed.get(), "Save");
+        if (save != nullptr && save->onClick) save->onClick();
+        const bool open = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent()) != nullptr;
+        ed.reset();
+        pump (200);   // JUCE delivers the dialog's modal callback (result 0) now
+        check (open && juce::Component::getCurrentlyModalComponent() == nullptr,
+               "B2: closing the editor with the Save preset dialog open closes it; the late modal callback is harmless");
+    }
+
+    // ---- U2: the rack's Edit pop-up does not outlive the editor ----
+    {
+        VocalEngineProcessor p;
+        p.selectModule (6, ve::rack::deess);
+        auto ed = makeEditor (p);
+        // A TabbedComponent keeps only the current page in the hierarchy: show Studio > Rack.
+        if (auto* tabs = dynamic_cast<juce::TabbedComponent*> (find (ed.get(), [] (juce::Component* c) { return dynamic_cast<juce::TabbedComponent*> (c) != nullptr; })))
+            for (int i = 0; i < tabs->getNumTabs(); ++i)
+                if (tabs->getTabNames()[i] == "Rack") tabs->setCurrentTabIndex (i);
+        juce::Button* edit = nullptr;
+        walk (ed.get(), [&] (juce::Component* c)
+        {
+            if (auto* strip = dynamic_cast<ve::ui::SlotStrip*> (c))
+            {
+                strip->refresh (0);
+                if (auto* b = button (strip, "Edit"); b != nullptr && b->isEnabled()) edit = b;
+            }
+        });
+        if (edit != nullptr && edit->onClick) edit->onClick();
+        const int opened = calloutsOnDesktop();
+        ed.reset();
+        const int after = calloutsOnDesktop();
+        pump (100);
+        check (edit != nullptr && opened == 1 && after == 0 && calloutsOnDesktop() == 0,
+               juce::String::formatted ("U2: the rack Edit pop-up closes with the editor (Edit %s, %d open, %d left after closing)",
+                                                 edit != nullptr ? "found" : "missing", opened, after));
+    }
+
+    // ---- U1: reference analysis is owned, cancellable and joined ----
+    {
+        const auto longFile = tmp.getChildFile ("long.wav");
+        writeWav (longFile, 48000.0, 90.0, 2);
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        auto* panel = assistantOf (ed.get());
+        if (panel != nullptr) panel->analyseReference (longFile);
+        for (int i = 0; i < 200 && assistant::analysesRunning() == 0; ++i) juce::Thread::sleep (2);
+        const bool started = assistant::analysesRunning() > 0;
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        ed.reset();
+        const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+        const int stillRunning = assistant::analysesRunning();
+        pump (100);
+        check (started && ms < 1000.0 && stillRunning == 0,
+               juce::String::formatted ("U1: closing the editor mid-analysis (90 s WAV) joins the worker in %.0f ms; %d analyses left running", ms, stillRunning));
+
+        std::atomic<bool> flag { false };
+        assistant::AudioFeatures f;
+        juce::Result r = juce::Result::ok();
+        std::thread worker ([&] { r = assistant::analyseFile (longFile, f, &flag); });
+        juce::Thread::sleep (30);
+        const auto c0 = juce::Time::getMillisecondCounterHiRes();
+        flag.store (true);
+        worker.join();
+        const double cancelMs = juce::Time::getMillisecondCounterHiRes() - c0;
+        check (r.failed() && cancelMs < 300.0, juce::String::formatted ("U1: analyseFile stops %.0f ms after it is cancelled", cancelMs));
+
+        // Chunked, decimated reading measures the same thing at 48 kHz and 192 kHz.
+        const auto at48 = tmp.getChildFile ("ref48.wav"), at192 = tmp.getChildFile ("ref192.wav");
+        writeWav (at48, 48000.0, 6.0, 2);
+        writeWav (at192, 192000.0, 6.0, 2);
+        assistant::AudioFeatures a, b;
+        const bool ok = assistant::analyseFile (at48, a).wasOk() && assistant::analyseFile (at192, b).wasOk();
+        check (ok && std::abs (a.lufs - b.lufs) < 1.0f && a.medianHz > 0 && std::abs (b.medianHz / a.medianHz - 1.0f) < 0.03f
+                  && std::abs (a.width - b.width) < 0.02f,
+               juce::String::formatted ("U1: a 192 kHz reference reads like the 48 kHz one (%.1f vs %.1f dB, %.0f vs %.0f Hz, width %.2f vs %.2f)",
+                                        a.lufs, b.lufs, a.medianHz, b.medianHz, a.width, b.width));
+    }
+
+    // ---- Repeated open/close ----
+    {
+        VocalEngineProcessor p;
+        render512 (p, tone (0.2, 220.0, 0.3f));
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        for (int i = 0; i < 50; ++i)
+        {
+            auto ed = makeEditor (p);
+            if (i % 10 == 0) pump (5);
+        }
+        pump (20);
+        check (true, juce::String::formatted ("Editor opened and closed 50 times (%.0f ms)", juce::Time::getMillisecondCounterHiRes() - t0));
+    }
+
+    // ---- U5: accessibility ----
+    {
+        VocalEngineProcessor p;
+        p.selectModule (6, ve::rack::deess);
+        auto ed = makeEditor (p);
+        if (auto* panel = assistantOf (ed.get())) panel->present (assistant::quickAction (0, assistant::contextFrom (p)));
+        int interactive = 0;
+        juce::StringArray untitled, unfocusable;
+        const std::function<void (juce::Component*)> inspect = [&] (juce::Component* c)
+        {
+            const bool isInteractive = dynamic_cast<juce::Button*> (c) != nullptr || dynamic_cast<juce::Slider*> (c) != nullptr
+                                    || dynamic_cast<juce::ComboBox*> (c) != nullptr || dynamic_cast<juce::TextEditor*> (c) != nullptr
+                                    || dynamic_cast<ve::ui::MapPad*> (c) != nullptr || dynamic_cast<ve::ui::Meter*> (c) != nullptr;
+            if (! isInteractive || ! c->isAccessible()) return;
+            ++interactive;
+            if (c->getTitle().trim().isEmpty())
+                untitled.add (juce::String (typeid (*c).name()) + (dynamic_cast<juce::Button*> (c) ? " '" + dynamic_cast<juce::Button*> (c)->getButtonText() + "'" : juce::String()));
+            // JUCE reports a disabled component as not wanting focus (an unpinned Studio value, say);
+            // its Pin toggle is what the keyboard reaches. Every enabled slider must take focus.
+            if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->isEnabled() && ! s->getWantsKeyboardFocus()) unfocusable.add (s->getTitle());
+        };
+        walk (ed.get(), inspect);
+        // A TabbedComponent keeps only the current page in the hierarchy: visit the other Studio pages too.
+        if (auto* tabs = dynamic_cast<juce::TabbedComponent*> (find (ed.get(), [] (juce::Component* c) { return dynamic_cast<juce::TabbedComponent*> (c) != nullptr; })))
+        {
+            for (int i = 1; i < tabs->getNumTabs(); ++i)
+            {
+                tabs->setCurrentTabIndex (i);
+                if (auto* page = tabs->getCurrentContentComponent()) walk (page, inspect);
+            }
+            tabs->setCurrentTabIndex (0);
+        }
+        check (interactive > 150 && untitled.isEmpty(),
+               juce::String::formatted ("U5: %d interactive components, %d without a title", interactive, untitled.size())
+                   + (untitled.isEmpty() ? juce::String() : ": " + untitled.joinIntoString (", ").substring (0, 300)));
+        check (unfocusable.isEmpty(), juce::String::formatted ("U5: every slider takes keyboard focus (%d do not)", unfocusable.size())
+                                           + (unfocusable.isEmpty() ? juce::String() : ": " + unfocusable.joinIntoString (", ").substring (0, 300)));
+
+        // The Performance Map and the meters announce a role and a value.
+        int announced = 0;
+        walk (ed.get(), [&] (juce::Component* c)
+        {
+            if (dynamic_cast<ve::ui::MapPad*> (c) == nullptr && dynamic_cast<ve::ui::Meter*> (c) == nullptr) return;
+            const auto handler = c->createAccessibilityHandler();
+            if (handler != nullptr && handler->getRole() != juce::AccessibilityRole::unspecified && handler->getValueInterface() != nullptr
+                && handler->getValueInterface()->getCurrentValueAsString().isNotEmpty())
+                ++announced;
+        });
+        check (announced >= 3, juce::String::formatted ("U5: Performance Map and level meters have a role and a value for screen readers (%d)", announced));
+
+        // Arrow keys step a knob as one complete host gesture.
+        struct GestureCounter : juce::AudioProcessorParameter::Listener
+        {
+            int begins = 0, ends = 0, values = 0;
+            void parameterValueChanged (int, float) override { ++values; }
+            void parameterGestureChanged (int, bool starting) override { (starting ? begins : ends)++; }
+        } counter;
+        auto* impact = p.apvts.getParameter (knobIds[Impact]);
+        impact->addListener (&counter);
+        auto* knob = dynamic_cast<juce::Slider*> (find (ed.get(), [] (juce::Component* c) { return dynamic_cast<juce::Slider*> (c) != nullptr && c->getTitle() == "Impact"; }));
+        const float before = p.value (knobIds[Impact]);
+        if (knob != nullptr) knob->keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+        impact->removeListener (&counter);
+        check (knob != nullptr && p.value (knobIds[Impact]) > before && counter.begins == 1 && counter.ends == 1 && counter.values >= 1,
+               juce::String::formatted ("U5: an arrow key on the Impact knob is one host gesture (%d begin, %d end, %d values)", counter.begins, counter.ends, counter.values));
+
+        ve::ui::Look look;
+        juce::Slider s;
+        s.setLookAndFeel (&look);
+        s.setSliderStyle (juce::Slider::LinearHorizontal);
+        s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        s.setBounds (0, 0, 200, 24);
+
+        // U7: a disabled slider looks disabled.
+        juce::Image enabledImage (juce::Image::ARGB, 200, 24, true), disabledImage (juce::Image::ARGB, 200, 24, true);
+        { juce::Graphics g (enabledImage); look.drawLinearSlider (g, 0, 0, 200, 24, 100.0f, 0, 0, juce::Slider::LinearHorizontal, s); }
+        s.setEnabled (false);
+        { juce::Graphics g (disabledImage); look.drawLinearSlider (g, 0, 0, 200, 24, 100.0f, 0, 0, juce::Slider::LinearHorizontal, s); }
+        int dimmed = 0;
+        for (int y = 0; y < 24; ++y) for (int x = 0; x < 200; ++x) dimmed += enabledImage.getPixelAt (x, y) != disabledImage.getPixelAt (x, y) ? 1 : 0;
+        s.setLookAndFeel (nullptr);
+        check (dimmed > 100, juce::String::formatted ("U7: a disabled slider is drawn differently from an enabled one (%d pixels differ)", dimmed));
+    }
+
+    // ---- U5 + minor: overlays are opaque and the main screen behind them leaves focus ----
+    {
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        juce::StringArray behind;
+        bool opaque = true;
+        for (const juce::String name : { "Mixer", "Studio" })
+        {
+            auto* b = button (ed.get(), name);
+            if (b == nullptr) { behind.add ("no " + name + " button"); continue; }
+            b->setToggleState (true, juce::dontSendNotification);
+            if (b->onClick) b->onClick();
+            juce::Component* overlay = nullptr;
+            for (auto* c : ed->getChildren())
+                if (dynamic_cast<ve::ui::MixerPanel*> (c) != nullptr || dynamic_cast<ve::ui::StudioPanel*> (c) != nullptr)
+                    if (c->isVisible()) overlay = c;
+            if (overlay == nullptr) { behind.add ("no " + name + " overlay"); continue; }
+            opaque = opaque && overlay->isOpaque();
+            for (auto* c : ed->getChildren())
+            {
+                if (c == overlay || ! c->isVisible() || ! c->getBounds().intersects (overlay->getBounds())) continue;
+                walk (c, [&] (juce::Component* x)
+                {
+                    bool shown = true;
+                    for (auto* a = x; a != nullptr && a != ed.get(); a = a->getParentComponent()) shown = shown && a->isVisible();
+                    if (shown && x->getWantsKeyboardFocus()) behind.add (name + ": " + x->getTitle());
+                });
+            }
+            b->setToggleState (false, juce::dontSendNotification);
+            if (b->onClick) b->onClick();
+        }
+        check (opaque && behind.isEmpty(), "U5: Mixer and Studio overlays are opaque and nothing behind them takes keyboard focus"
+                                               + (behind.isEmpty() ? juce::String() : " (" + behind.joinIntoString (", ").substring (0, 200) + ")"));
+    }
+
+    // ---- U6: resizable at a fixed aspect ratio; everything stays inside ----
+    {
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        juce::StringArray problems;
+        auto inspect = [&] (const juce::String& state)
+        {
+            const auto bounds = ed->getLocalBounds().expanded (1);
+            std::vector<juce::Component*> header;
+            for (auto* c : ed->getChildren())
+            {
+                if (! c->isVisible() || dynamic_cast<juce::TooltipWindow*> (c) != nullptr) continue;
+                if (! bounds.contains (c->getBoundsInParent()))
+                    problems.add (state + ": " + c->getTitle() + c->getName() + " outside the window " + c->getBoundsInParent().toString());
+                if (c->getBounds().getBottom() <= 60) header.push_back (c);
+                for (auto* g : c->getChildren())
+                    if (g->isVisible() && dynamic_cast<juce::Viewport*> (c) == nullptr && ! c->getLocalBounds().expanded (1).contains (g->getBounds()))
+                        problems.add (state + ": " + g->getTitle() + " outside " + c->getTitle());
+            }
+            for (size_t i = 0; i < header.size(); ++i)
+                for (size_t j = i + 1; j < header.size(); ++j)
+                    if (header[i]->getBounds().intersects (header[j]->getBounds()))
+                        problems.add (state + ": header " + header[i]->getTitle() + header[i]->getName() + " overlaps " + header[j]->getTitle() + header[j]->getName());
+        };
+        const bool resizable = ed->isResizable() && ed->getConstrainer() != nullptr
+                            && std::abs (ed->getConstrainer()->getFixedAspectRatio() - (double) VocalEngineEditor::baseWidth / VocalEngineEditor::baseHeight) < 1e-6;
+        const int minH = VocalEngineEditor::minWidth * VocalEngineEditor::baseHeight / VocalEngineEditor::baseWidth;
+        const int maxH = VocalEngineEditor::maxWidth * VocalEngineEditor::baseHeight / VocalEngineEditor::baseWidth;
+        for (auto [w, h] : { std::pair<int, int> { VocalEngineEditor::minWidth, minH }, { VocalEngineEditor::maxWidth, maxH }, { 1280, 720 } })
+        {
+            ed->setSize (w, h);
+            const auto size = juce::String (w) + "x" + juce::String (h);
+            inspect (size);
+            if (auto* b = button (ed.get(), "Assistant")) { b->setToggleState (true, juce::dontSendNotification); b->onClick(); inspect (size + " +Assistant"); }
+            if (auto* b = button (ed.get(), "Studio"))    { b->setToggleState (true, juce::dontSendNotification); b->onClick(); inspect (size + " +Studio"); b->setToggleState (false, juce::dontSendNotification); b->onClick(); }
+            if (auto* b = button (ed.get(), "Assistant")) { b->setToggleState (false, juce::dontSendNotification); b->onClick(); }
+        }
+        // The smallest size fits a 1366x768 laptop with the host's window chrome.
+        check (resizable && VocalEngineEditor::minWidth <= 1000 && minH <= 600 && problems.isEmpty(),
+               juce::String::formatted ("U6: resizable %dx%d to %dx%d at a fixed aspect ratio; ", VocalEngineEditor::minWidth, minH, VocalEngineEditor::maxWidth, maxH)
+                   + (problems.isEmpty() ? juce::String ("every control stays inside and the header never overlaps") : problems.joinIntoString ("; ").substring (0, 400)));
+
+        ed->setSize (1600, 900);
+        ed.reset();
+        ed = makeEditor (p);
+        check (ed->getWidth() == 1600 && ed->getHeight() == 900, "U6: reopening the editor keeps the size the user chose (" + ed->getBounds().toString() + ")");
+    }
+
+    // ---- U3, U4: Assistant status is always visible; Apply as B asks before overwriting ----
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Clean Rap"));
+        render512 (p, tone (0.3, 220.0, 0.3f));
+        auto ed = makeEditor (p);
+        auto* panel = assistantOf (ed.get());
+        bool statusFixed = false;
+        if (panel != nullptr)
+        {
+            panel->setBounds (0, 0, 360, 600);
+            panel->present (assistant::quickAction (5, assistant::contextFrom (p)));
+            auto* label = dynamic_cast<juce::Label*> (find (panel, [panel] (juce::Component* c)
+            {
+                auto* l = dynamic_cast<juce::Label*> (c);
+                return l != nullptr && l->getText() == panel->statusText();
+            }));
+            statusFixed = label != nullptr && label->getParentComponent() == panel && panel->getLocalBounds().contains (label->getBounds())
+                       && label->getY() < 100 && panel->statusText().contains ("proposed");
+        }
+        check (statusFixed, "U4: the Assistant status line sits at the top of the panel, outside the scrolling area: \"" + (panel ? panel->statusText() : juce::String()) + "\"");
+
+        // B holds a different version; Match is off.
+        setParam (p, pid::abMatch, 0.0f);
+        p.selectAB (1);
+        setParam (p, knobIds[Space], 0.9f);
+        p.selectAB (0);
+        setParam (p, knobIds[Space], 0.2f);
+        const float impactA = p.value (knobIds[Impact]);
+        const Plan plan { { Edit::Param, knobIds[Impact], 0.95f, "Impact 95%" } };
+        if (panel != nullptr) panel->applyPlan (plan, true);
+        auto* dialog = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+        const bool askedFirst = dialog != nullptr && std::abs (assistant::valueIn (p.comparisonSnapshot (1), knobIds[Space]) - 0.9f) < 1e-4f
+                             && p.selectedAB() == 0;
+        if (dialog != nullptr) dialog->exitModalState (1);
+        pump (100);
+        const bool applied = p.selectedAB() == 1 && std::abs (p.value (knobIds[Impact]) - 0.95f) < 0.01f
+                          && std::abs (assistant::valueIn (p.comparisonSnapshot (0), knobIds[Impact]) - impactA) < 1e-4f
+                          && std::abs (p.value (knobIds[Space]) - 0.2f) < 1e-3f;
+        check (askedFirst && applied && p.value (pid::abMatch) < 0.5f,
+               "U3: Apply as B asks before replacing a different B, keeps the current sound on A, and leaves Match as it was");
+        check (panel != nullptr && panel->statusText().contains ("Match"), "U3: the status says how to compare: \"" + (panel ? panel->statusText() : juce::String()) + "\"");
+
+        // Cancelling changes nothing.
+        p.selectAB (0);
+        if (panel != nullptr) panel->applyPlan ({ { Edit::Param, knobIds[Texture], 0.05f, "Texture 5%" } }, true);
+        if (auto* d = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent())) d->exitModalState (0);
+        pump (100);
+        check (p.selectedAB() == 0 && std::abs (p.value (knobIds[Texture]) - 0.05f) > 0.01f, "U3: cancelling Apply as B changes nothing");
+    }
+
+    // ---- U8: picking the loaded preset again reloads it ----
+    {
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        ed->choosePreset (presetIndex ("Clean Rap") + 1);
+        const float preset = p.value (knobIds[Impact]);
+        setParam (p, knobIds[Impact], preset > 0.5f ? 0.05f : 0.95f);
+        ed->choosePreset (presetIndex ("Clean Rap") + 1);
+        check (std::abs (p.value (knobIds[Impact]) - preset) < 1e-4f, "U8: choosing the loaded preset again reloads it, dropping the tweak");
+    }
+
+    // ---- U7 + minor: Studio > Processors ----
+    {
+        VocalEngineProcessor p;
+        p.loadPreset (presetIndex ("Melodic Trap"));
+        render512 (p, tone (0.5, 220.0, 0.4f));
+        auto ed = makeEditor (p);
+        int sliders = 0, wheel = 0;
+        juce::StringArray rawReadouts;
+        walk (ed.get(), [&] (juce::Component* c)
+        {
+            if (dynamic_cast<ve::ui::ProcessorsPage*> (c) == nullptr) return;
+            walk (c, [&] (juce::Component* x)
+            {
+                if (auto* s = dynamic_cast<juce::Slider*> (x)) { ++sliders; wheel += s->isScrollWheelEnabled() ? 1 : 0; }
+                if (auto* l = dynamic_cast<juce::Label*> (x); l != nullptr && l->getText().startsWith ("now "))
+                {
+                    const auto number = l->getText().fromFirstOccurrenceOf ("now ", false, false).initialSectionContainingOnly ("+-0123456789.");   // "3.81:1" -> "3.81"
+                    if (number.fromFirstOccurrenceOf (".", false, false).length() > 2) rawReadouts.add (l->getText());
+                }
+            });
+        });
+        check (sliders > 40 && wheel == 0, juce::String::formatted ("U7: the mouse wheel scrolls Studio > Processors and never moves a pinned value (%d of %d sliders take the wheel)", wheel, sliders));
+        check (rawReadouts.isEmpty(), "Studio \"now\" readouts are rounded with units" + (rawReadouts.isEmpty() ? juce::String() : ": " + rawReadouts.joinIntoString (", ")));
+    }
+
+    // ---- Learn My Voice: errors and Cancel ----
+    {
+        VocalEngineProcessor unprepared;
+        auto ed = makeEditor (unprepared);
+        auto* panel = assistantOf (ed.get());
+        if (auto* b = panel != nullptr ? button (panel, "Learn my voice (10 s)") : nullptr) b->onClick();
+        check (panel != nullptr && panel->statusText().contains ("not running"),
+               "Learn my voice says so when the plugin is not processing audio: \"" + (panel ? panel->statusText() : juce::String()) + "\"");
+    }
+    {
+        VocalEngineProcessor p;
+        render512 (p, tone (0.2, 220.0, 0.3f));
+        auto ed = makeEditor (p);
+        auto* panel = assistantOf (ed.get());
+        juce::String listening, cancelled, timedOut;
+        if (auto* b = panel != nullptr ? button (panel, "Learn my voice (10 s)") : nullptr)
+        {
+            b->onClick();
+            listening = panel->statusText();
+            b->onClick();   // now "Cancel"
+            cancelled = panel->statusText();
+            b->onClick();
+            pump (4600);    // no audio arrives
+            timedOut = panel->statusText();
+        }
+        check (listening.contains ("Listening") && cancelled.contains ("Stopped") && timedOut.contains ("No audio"),
+               "Learn my voice can be cancelled and reports when no audio arrives (\"" + timedOut + "\")");
+    }
+
+    // ---- State-load report banner (placeholder for the processor getter) ----
+    {
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        const bool hiddenByDefault = ed->shownStateReport().isEmpty();
+        ed->stateReport = [] { return juce::String ("This session was saved by a newer version; 2 settings were reset."); };
+        ed->refreshStateReport();
+        const auto shown = ed->shownStateReport();
+        if (auto* dismiss = button (ed.get(), "Dismiss")) dismiss->onClick();
+        ed->refreshStateReport();
+        check (hiddenByDefault && shown.contains ("newer version") && ed->shownStateReport().isEmpty(),
+               "State-load report: a non-modal banner shows the report and can be dismissed");
+    }
+    tmp.deleteRecursively();
+}

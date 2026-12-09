@@ -1286,10 +1286,10 @@ if CommandLine.arguments.contains("--contract-check") {
         try runReleaseSafetyContract()
         let productCount = model.manifest.products.count
         let bundleCount = model.manifest.products.reduce(0) { $0 + $1.bundles.count }
-        guard model.manifest.suite.count == 6 else { throw NSError(domain: "SattariHub", code: 10, userInfo: [NSLocalizedDescriptionKey: "Expected exactly 6 suite products, got \(model.manifest.suite.count)"]) }
+        guard model.manifest.suite.count == 7 else { throw NSError(domain: "SattariHub", code: 10, userInfo: [NSLocalizedDescriptionKey: "Expected exactly 7 suite products, got \(model.manifest.suite.count)"]) }
         guard productCount >= 6 else { throw NSError(domain: "SattariHub", code: 10, userInfo: [NSLocalizedDescriptionKey: "Expected at least 6 products, got \(productCount)"]) }
         guard model.manifest.products.contains(where: { $0.id == "vocal" }) else { throw NSError(domain: "SattariHub", code: 11, userInfo: [NSLocalizedDescriptionKey: "Missing Vocal product"]) }
-        guard Set(model.manifest.suite.map(\.id)) == Set(["modular", "royal-chain", "auto-pitch", "mix", "tools", "compass"]),
+        guard Set(model.manifest.suite.map(\.id)) == Set(["modular", "royal-chain", "vocal-engine", "auto-pitch", "mix", "tools", "compass"]),
               model.manifest.products.contains(where: { $0.id == "modular-instrument" }),
               model.manifest.products.filter({ $0.isCurrentInstallCandidate }).allSatisfy({ $0.suiteRole != "legacy" }) else {
             throw NSError(domain: "SattariHub", code: 17, userInfo: [NSLocalizedDescriptionKey: "Consolidated portfolio contract failed"])

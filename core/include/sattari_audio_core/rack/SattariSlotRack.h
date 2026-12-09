@@ -140,6 +140,21 @@ struct SlotState
     // which rounds. Vocal Engine needs this to stay bit-exact with its fixed v0.1 chain;
     // Modular keeps its original arithmetic.
     bool exactWhenSettled = false;
+    // Control grid (Vocal Engine). With gridStep > 0 the caller sets gridStart before every
+    // process() call: true on the first call of each control chunk of gridStep samples, false
+    // on the calls that continue a chunk a host block split. Controls then advance by
+    // gridStep once per chunk and hold for the rest of it, and type changes (with their unit
+    // resets), the wet target and the settled pass-through are decided only at chunk starts,
+    // so the output does not depend on how the host splits its blocks. gridStep == 0 (the
+    // default, Modular) keeps the original per-call behaviour.
+    int gridStep = 0;
+    bool gridStart = true;
+    // When non-null, process() writes the wet level it applied to each sample (0 = dry,
+    // 1 = wet) here; it must hold the buffer's samples. Lets a caller fade side outputs of a
+    // module (Vocal Engine's Layers sends) with the slot's bypass and swap ramps.
+    float* wetTrace = nullptr;
+    Values held {};             // grid mode: the control values of the current chunk
+    int settledMode = 0;        // grid mode: 0 blend, 1 settled dry, 2 settled wet (decided per chunk)
 
     void prepare (double sampleRate, int channels, int maximumLatency)
     {
@@ -172,6 +187,8 @@ struct SlotState
         std::swap (warmup, other.warmup);
         std::swap (snapWetOnStart, other.snapWetOnStart);
         std::swap (exactWhenSettled, other.exactWhenSettled);
+        std::swap (held, other.held);
+        std::swap (settledMode, other.settledMode);
         std::swap (dryDelay.ring, other.dryDelay.ring); std::swap (dryDelay.position, other.dryDelay.position);
         std::swap (wetDelay.ring, other.wetDelay.ring); std::swap (wetDelay.position, other.wetDelay.position);
     }
@@ -207,12 +224,15 @@ struct SlotState
                   TypeChange&& onTypeChange, Stepped&& stepped, Run&& run)
     {
         const bool first = lastType == -1;
-        swapping = ! first && lastType > 0 && lastType != type && wet.getCurrentValue() > 0.0f;
+        const int n = buffer.getNumSamples();
+        // In grid mode only the first call of a chunk decides; the others continue it.
+        const bool decide = gridStep <= 0 || gridStart || first;
+        if (decide) swapping = ! first && lastType > 0 && lastType != type && wet.getCurrentValue() > 0.0f;
         // A module swapped in mid-stream outputs silence for its latency and the wet delay
         // still holds the old tail, so the slot stays dry for one latency budget before
         // fading in. Starts after prepare or a reset do not wait.
         bool startedMidStream = false;
-        if (lastType != type && ! swapping)
+        if (decide && lastType != type && ! swapping)
         {
             startedMidStream = ! first;
             onTypeChange (lastType, type);
@@ -221,37 +241,51 @@ struct SlotState
         }
         const int runType = lastType;
         Values values;
-        for (int c = 0; c < Controls; ++c)
+        if (decide)
         {
-            auto& smoother = smooth[(size_t) c];
-            if (! swapping)
+            for (int c = 0; c < Controls; ++c)
             {
-                const float goal = target[(size_t) c];
-                if (stepped (c)) smoother.setCurrentAndTargetValue (goal);
-                else smoother.setTargetValue (goal);
+                auto& smoother = smooth[(size_t) c];
+                if (! swapping)
+                {
+                    const float goal = target[(size_t) c];
+                    if (stepped (c)) smoother.setCurrentAndTargetValue (goal);
+                    else smoother.setTargetValue (goal);
+                }
+                values[(size_t) c] = smoother.skip (gridStep > 0 ? gridStep : n);
+                effective[(size_t) c].store (values[(size_t) c], std::memory_order_relaxed);
             }
-            values[(size_t) c] = smoother.skip (buffer.getNumSamples());
-            effective[(size_t) c].store (values[(size_t) c], std::memory_order_relaxed);
+            if (gridStep > 0) held = values;
         }
-        juce::AudioBuffer<float> dryView (dryScratch.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) dryView.copyFrom (ch, 0, buffer, ch, 0, buffer.getNumSamples());
+        else values = held;
+        juce::AudioBuffer<float> dryView (dryScratch.getArrayOfWritePointers(), buffer.getNumChannels(), n);
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch) dryView.copyFrom (ch, 0, buffer, ch, 0, n);
         if (silentDry) dryView.clear();
         dryDelay.process (dryView, budget);
         const SlotRun result = run (runType, static_cast<const Values&> (values));
         wetDelay.process (buffer, budget - result.latency);
         if (startedMidStream) warmup = budget;
-        wet.setTargetValue (! swapping && warmup <= 0 && type != 0 && ! bypassed && result.active ? 1.0f : 0.0f);
-        warmup = juce::jmax (0, warmup - buffer.getNumSamples());
+        if (decide) wet.setTargetValue (! swapping && warmup <= 0 && type != 0 && ! bypassed && result.active ? 1.0f : 0.0f);
+        warmup = juce::jmax (0, warmup - n);
         if (first && snapWetOnStart) wet.setCurrentAndTargetValue (wet.getTargetValue());
-        if (exactWhenSettled && ! wet.isSmoothing())
+        if (exactWhenSettled)
         {
-            if (wet.getTargetValue() <= 0.0f)
-                for (int ch = 0; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom (ch, 0, dryView, ch, 0, buffer.getNumSamples());
-            if (wet.getTargetValue() <= 0.0f || wet.getTargetValue() >= 1.0f) return;
+            int mode = 0;
+            if (gridStep > 0 && ! decide) mode = settledMode;
+            else if (! wet.isSmoothing()) mode = wet.getTargetValue() <= 0.0f ? 1 : wet.getTargetValue() >= 1.0f ? 2 : 0;
+            settledMode = mode;
+            if (mode == 1)
+                for (int ch = 0; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom (ch, 0, dryView, ch, 0, n);
+            if (mode != 0)
+            {
+                if (wetTrace != nullptr) std::fill (wetTrace, wetTrace + n, mode == 2 ? 1.0f : 0.0f);
+                return;
+            }
         }
-        for (int s = 0; s < buffer.getNumSamples(); ++s)
+        for (int s = 0; s < n; ++s)
         {
             const float mix = wet.getNextValue();
+            if (wetTrace != nullptr) wetTrace[s] = mix;
             for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
                 buffer.setSample (ch, s, dryView.getSample (ch, s) + mix * (buffer.getSample (ch, s) - dryView.getSample (ch, s)));
         }
@@ -398,6 +432,10 @@ public:
     void duck() noexcept   { duckTarget = 0.0f; }
     void unduck() noexcept { duckTarget = 1.0f; }
     bool ducked() const noexcept { return duckTarget == 0.0f && duckGain <= 0.0f; }
+    // When true the duck fades follow a raised-cosine curve instead of a straight line, so
+    // the output's slope does not kink where a fade starts or ends (Vocal Engine). Default
+    // false keeps the linear fade (Modular).
+    bool smoothDuck = false;
 
     void beginTransition() noexcept
     {
@@ -464,7 +502,8 @@ public:
             for (int s = 0; s < n; ++s)
             {
                 g = duckTarget > g ? juce::jmin (duckTarget, g + step) : juce::jmax (duckTarget, g - step);
-                for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, s, b.getSample (ch, s) * g);
+                const float shaped = smoothDuck ? 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * g) : g;
+                for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, s, b.getSample (ch, s) * shaped);
             }
             duckGain = g;
         }
@@ -474,9 +513,11 @@ public:
         {
             for (int ch = 0; ch < b.getNumChannels() && ch < (int) last.size(); ++ch)
             {
-                const float previous = n > 1 ? b.getSample (ch, n - 2) : last[(size_t) ch];
-                last[(size_t) ch] = b.getSample (ch, n - 1);
-                slope[(size_t) ch] = last[(size_t) ch] - previous;
+                // A non-finite sample is never held: a later dropout or transition would
+                // otherwise replay it.
+                const float previous = finiteOr (n > 1 ? b.getSample (ch, n - 2) : last[(size_t) ch]);
+                last[(size_t) ch] = finiteOr (b.getSample (ch, n - 1));
+                slope[(size_t) ch] = finiteOr (last[(size_t) ch] - previous);
             }
             hasOutput = true;
         }

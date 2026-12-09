@@ -134,8 +134,8 @@ def validate(catalog: dict) -> list[dict]:
 
     suite = catalog.get("suite", [])
     suite_ids = [s["id"] for s in suite]
-    if set(suite_ids) != {"modular", "royal-chain", "auto-pitch", "mix", "tools", "compass"} or len(set(suite_ids)) != len(suite_ids):
-        raise ValueError("suite must define the four flagships, Tools and Compass")
+    if set(suite_ids) != {"modular", "royal-chain", "vocal-engine", "auto-pitch", "mix", "tools", "compass"} or len(set(suite_ids)) != len(suite_ids):
+        raise ValueError("suite must define the five flagships, Tools and Compass")
     for entry in suite:
         missing = {"id", "name", "verb", "accent", "tier", "tagline", "primary"} - entry.keys()
         if missing:

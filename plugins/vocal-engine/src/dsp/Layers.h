@@ -331,8 +331,9 @@ private:
                 }
                 v.drift = v.target + driftCoef * (v.drift - v.target);
                 if (g <= 0.0f) continue;
-                const float d = base * doubleSpacing[(size_t) k] + driftAmp * (1.0f + v.drift) + 2.0f + (float) back;
-                const float smp = v.tone.process (leadHistory.readFrac (d)) * 0.9f * g;
+                const float d = base * doubleSpacing[(size_t) k] + driftAmp * (1.0f + v.drift) + 2.0f;
+                const int whole = (int) d;   // `back` goes on the integer part (block-size independent)
+                const float smp = v.tone.process (leadHistory.readFrac (whole + back, d - (float) whole)) * 0.9f * g;
                 // A single double sits near the centre; it spreads as the second one arrives.
                 const float spread = width * (k < 2 ? 1.0f : 0.6f) * (k == 0 ? juce::jlimit (0.0f, 1.0f, count - 1.0f) : 1.0f);
                 const float near = 0.5f + 0.5f * spread, far = 0.5f - 0.5f * spread;
@@ -428,9 +429,10 @@ private:
                         cp.wander = cp.wanderTarget + driftCoef * (cp.wander - cp.wanderTarget);
                         if (g <= 0.0f) continue;
                         const int back = n - 1 - i;
-                        const float d = baseDelay + driftDepth * (1.0f + cp.drift) + (float) back + 2.0f;
+                        const float d = baseDelay + driftDepth * (1.0f + cp.drift) + 2.0f;
+                        const int whole = (int) d;   // `back` goes on the integer part (block-size independent)
                         const float levelWander = dbToGain (2.5f * cp.wander);
-                        const float smp = cp.tone.process (choirDelay[(size_t) v].readFrac (d)) * g * levelWander * distGain * realAmount * 0.42f;
+                        const float smp = cp.tone.process (choirDelay[(size_t) v].readFrac (whole + back, d - (float) whole)) * g * levelWander * distGain * realAmount * 0.42f;
                         outL[i] += smp * gl;
                         outR[i] += smp * gr;
                     }

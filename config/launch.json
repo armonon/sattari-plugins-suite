@@ -11,6 +11,7 @@
     "sub-conjurer": ["SubConjurerContract", "SubConjurerUIContract", "SubConjurerBooleanStateContract"],
     "side-chain-master": ["SideChainMasterCoreContract", "SideChainMasterBooleanStateContract"],
     "royal-chain": ["RoyalChainProduct", "RoyalChainTuneRenderContract", "SattariRoyalChainBooleanStateContract"],
+    "vocal-engine": ["VocalEngineRenderTest", "SattariVocalEngineBooleanStateContract"],
     "maqam": ["MaqamCoreContract", "SattariMaqamBooleanStateContract"],
     "sattari-arp": ["SattariArpTimingContract", "SattariArpUIContract", "SattariArpBooleanStateContract"],
     "align": ["SattariAlignCoreContract", "SattariAlignBooleanStateContract"],

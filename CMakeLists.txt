@@ -19,6 +19,7 @@ if(SATTARI_INCLUDE_STEMDECK)
 endif()
 add_subdirectory(plugins/side-chain-master)
 add_subdirectory(plugins/royal-chain)
+add_subdirectory(plugins/vocal-engine)
 add_subdirectory(plugins/harmony)
 add_subdirectory(plugins/maqam)
 add_subdirectory(plugins/vocal-master)
@@ -413,6 +414,13 @@ if(BUILD_TESTING)
             PROPERTIES LABELS "render;non-stemdeck")
     endif()
 
+    if(TARGET VocalEngineRenderTest)
+        # Full Vocal Engine suite: DSP safety and determinism, state recall and migration,
+        # editor lifetime and accessibility, Assistant. Renders an editor, so it needs a display.
+        add_test(NAME VocalEngineRenderTest COMMAND $<TARGET_FILE:VocalEngineRenderTest>)
+        set_tests_properties(VocalEngineRenderTest PROPERTIES LABELS "render;contract;non-stemdeck" TIMEOUT 1800)
+    endif()
+
     # Explicit qualification target: every registered test executable, without
     # Product installation side effects. Hosting tests build isolated VST3 fixtures.
     set(SATTARI_RELEASE_TEST_DEPENDENCIES)
@@ -459,7 +467,7 @@ if(BUILD_TESTING)
         endif()
     endforeach()
     foreach(release_target IN ITEMS ${SATTARI_CONTRACT_TARGETS}
-            SongKeyARAContract AutoPitchARAContract AutoPitchNoHarm SongKeyRender AutoPitchRender SattariStack
+            SongKeyARAContract AutoPitchARAContract AutoPitchNoHarm SongKeyRender AutoPitchRender VocalEngineRenderTest SattariStack
             RoyalChainProductContract SattariModularFXContract SattariModularInstrumentContract
             SattariModularFXHostingContract SattariModularInstrumentHostingContract)
         if(TARGET ${release_target})

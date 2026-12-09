@@ -114,5 +114,18 @@ EngineSettings computeSettings (const Preset& preset, const std::array<float, Nu
 
 // ---- Serialisation (message thread) ----
 juce::var toVar (const Preset& p);
-bool fromVar (const juce::var& v, Preset& out);   // false = malformed; out untouched
+// Repairs what it can: a mode index this build does not know becomes the knob's default
+// mode (0) and knob values outside 0..1 are clamped. Returns false only for a structurally
+// malformed architecture (out untouched).
+bool fromVar (const juce::var& v, Preset& out);
+
+// JSON nesting guard. juce::JSON::parse recurses once per nesting level with no limit, so
+// hostile text ("[[[[..." in a session or a preset file) could overflow the stack. The real
+// documents are shallow: a session ARCH is 5 levels deep (object > maps > map > targets >
+// target), a .vepreset 6 (one more for the file object). jsonNestingWithin() scans the text
+// (strings and escapes aware) without recursing; parseJsonBounded() parses only text that
+// passes it and returns a void var otherwise.
+inline constexpr int maximumJsonDepth = 16;
+bool jsonNestingWithin (const juce::String& text, int maximumDepth = maximumJsonDepth);
+juce::var parseJsonBounded (const juce::String& text, int maximumDepth = maximumJsonDepth);
 } // namespace ve
