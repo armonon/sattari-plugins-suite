@@ -616,8 +616,10 @@
 
         // A gesture from another thread is recorded on the message thread, from its start value.
         VocalEngineProcessor t;
-        std::thread ([&t, &gesture] { gesture (t, pid::outGain, { -2.0f, -4.0f }); }).join();
-        const bool deferred = ! t.canUndo();
+        // canUndo() off the message thread reads the history without flushing (on the message
+        // thread it flushes first so the Undo button is current), so check it on that thread.
+        bool deferred = false;
+        std::thread ([&t, &gesture, &deferred] { gesture (t, pid::outGain, { -2.0f, -4.0f }); deferred = ! t.canUndo(); }).join();
         t.flushPendingGestureUndo();
         t.undo();
         check (deferred && juce::exactlyEqual (t.value (pid::outGain), 0.0f) && ! t.canUndo(),

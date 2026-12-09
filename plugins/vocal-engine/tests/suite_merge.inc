@@ -187,4 +187,50 @@
             if (! finished) { std::printf ("\nFAILED: deadlock, abandoning the remaining checks\n"); std::fflush (stdout); std::_Exit (1); }
             host.join();
         }
+
+        {   // Mono hosts: mono -> mono runs the outR == nullptr path; mono -> stereo reads one input twice.
+            const auto input = phrasesAt (4.0, 48000.0);
+            const auto run = [&input] (int numIn, int numOut, bool randomBlocks)
+            {
+                VocalEngineProcessor p;
+                juce::AudioProcessor::BusesLayout layout;
+                layout.inputBuses.add (numIn == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo());
+                layout.outputBuses.add (numOut == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo());
+                const bool accepted = p.setBusesLayout (layout);
+                p.loadPreset (1);
+                p.prepareToPlay (48000.0, 512);
+                juce::Random rng (7);
+                juce::MidiBuffer midi;
+                std::vector<float> outL;
+                bool finite = true;
+                for (size_t pos = 0; pos < input.size();)
+                {
+                    const int n = (int) std::min<size_t> (randomBlocks ? (size_t) rng.nextInt ({ 1, 512 }) : 512, input.size() - pos);
+                    juce::AudioBuffer<float> b (std::max (numIn, numOut), n);
+                    b.clear();
+                    for (int ch = 0; ch < numIn; ++ch) std::copy (input.begin() + (long) pos, input.begin() + (long) pos + n, b.getWritePointer (ch));
+                    p.processBlock (b, midi);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        float v = 0.0f;
+                        for (int ch = 0; ch < numOut; ++ch) { finite = finite && std::isfinite (b.getSample (ch, i)); v += b.getSample (ch, i); }
+                        outL.push_back (v / (float) numOut);
+                    }
+                    pos += (size_t) n;
+                }
+                double sum = 0.0; float peak = 0.0f;
+                for (float v : outL) { sum += (double) v * v; peak = std::max (peak, std::abs (v)); }
+                return std::make_tuple (accepted, finite, 10.0 * std::log10 (sum / (double) outL.size() + 1.0e-20), 20.0f * std::log10 (peak + 1.0e-20f), outL);
+            };
+            const auto [okS, finS, rmsS, peakS, stereo] = run (2, 2, false);
+            const auto [okM, finM, rmsM, peakM, mono] = run (1, 1, false);
+            const auto [okMS, finMS, rmsMS, peakMS, monoStereo] = run (1, 2, false);
+            const auto [okR, finR, rmsR, peakR, monoRandom] = run (1, 1, true);
+            float diff = 0.0f;
+            for (size_t i = 0; i < mono.size(); ++i) diff = std::max (diff, std::abs (mono[i] - monoRandom[i]));
+            check (okS && okM && okMS && finM && finMS && finR && std::abs (rmsM - rmsS) < 3.0 && std::abs (rmsMS - rmsS) < 3.0
+                       && peakM <= -0.99f && peakMS <= -0.99f && diff == 0.0f,
+                   juce::String::formatted ("Mono hosts: mono->mono rms %.1f dB, mono->stereo %.1f dB vs stereo %.1f dB; peaks %.2f / %.2f dBFS; mono at random blocks differs by %g",
+                                            rmsM, rmsMS, rmsS, peakM, peakMS, (double) diff));
+        }
     }

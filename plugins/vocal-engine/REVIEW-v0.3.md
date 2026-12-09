@@ -20,6 +20,55 @@ The weak points are at the edges:
 
 **It is not ready to ship.** Fix the six blockers below first.
 
+## Fix status (2026-12-09)
+
+Evidence: `validation/vocal-engine/2026-12-09-review-fixes-linux.md`.
+- The render suite passes every check (85 → 196).
+- pluginval 1.0.4 at strictness 10 passes on the Linux VST3, editor tests included.
+- The catalog, CI and ctest are wired up.
+
+The scores in the next section are the ones from before the fixes. Each finding below
+names the check that now covers it.
+
+| Finding | Status | Covered by |
+|---|---|---|
+| B1–B6 | Fixed | B1 save-after-migrate round trip; B2 editor closed with Save open; B3 400× prepare vs restore race; B4 300k-deep JSON/XML refused; B5 NaN/Inf/1e30 input; B6 `products.json` 5th flagship suite, `add_test`, CI job `vocal-engine-linux` |
+| A1–A3 | Fixed | Block sizes 1–2048 at 44.1 and 96 kHz and 155 off-grid automation events: difference 0. Mid-chunk Space swap still fires throws |
+| A4–A9 | Fixed | Layers bypass silences the returns; filter, drive and quality switches don't click; drive at unity within 0.01 dB; Space 0 is dry; bypass trim can't exceed the dry peak |
+| S1–S5 | Fixed | Load with repair plus a banner; undo restores scene and A/B; sends only what differs inside gestures; every gesture is one step; host programs |
+| U1–U8 | Fixed | Workers joined in 3 ms; Edit pop-up closes with the editor; Apply as B asks first; status line visible; 368 titled, focusable controls; resizable 960×540–1920×1080 with the size saved; Processors sliders; reloading the current preset |
+| X1, X2 | Fixed | 35/35 Describe direction phrases; two instances keep each other's actions and choices; update at the cap |
+| T1 | Fixed | The probe hooks malloc, calloc, realloc and aligned new (self-test), zero counted |
+| T2 | Mostly fixed | Covered: 44.1/96 kHz, re-prepare at a new rate, restore during processing, parser tests, mono hosts (mono→mono, mono→stereo). Still open: Quick Actions are checked for producing changes, not for their direction |
+| Minor | Fixed except two | Two remain open: Layers sends still skip the alignment latency of slots between Layers and Space (documented in code; fixing it needs a six-channel delay), and `triggerAsyncUpdate()` is still called from the audio thread |
+| README/licence | Fixed except two | Two remain open: the root `LICENSE` is GPLv3 while this plugin is AGPLv3, and `core/` has no SPDX headers. Both are repository-wide decisions for the owner |
+
+Work found during the fixes:
+- pluginval found boolean parameters left at raw in-between values not being restored.
+  That is fixed, with a regression check.
+- An independent review of the fixes found that undo could deadlock or record clicks.
+  - Undo is now recorded at the end of a gesture, on the message thread, and only on a change.
+  - There is a deadlock check with 300 loads during 4685 drags.
+
+### Scores after the fixes
+
+| Category | Before | After | Why it isn't 10 yet |
+|---|---|---|---|
+| Architecture and code design | 8 | 9 | One lock order, a clear undo model (`OneUndoStep`, `InternalEdit`). `PluginProcessor.cpp` is still large. |
+| Real-time safety | 8 | 9 | NaN guard, quality switch through the duck, full malloc probe. p99 spikes on the cloud VM need a real-hardware run, and `triggerAsyncUpdate()` is still called on the audio thread. |
+| DSP correctness | 6 | 8 | Every audible bug in the review is fixed and checked by measurement. **Nobody has listened to it**, so it can't score higher. |
+| Determinism | 5 | 10 | Difference 0 at every block size, sample rate and automation pattern tested. |
+| Session state and presets | 4 | 10 | Load with repair plus a report, bounded parsing, v0.2 survives a save, fuzzed, pluginval state restoration passes. |
+| Undo, A/B, scenes | 4 | 9 | Gestures from a host's non-UI thread that end before the message thread runs share one step. |
+| Editor stability | 5 | 9 | Every confirmed crash path is checked; pluginval editor tests pass. Not yet opened in a real host. |
+| UI and UX | 6 | 8 | Resizable, labelled, status visible, report banner. No user testing or design review. |
+| Accessibility | 2 | 7 | Titles, roles, keyboard focus, focus outline (checked by the suite). Not yet used with VoiceOver or NVDA. |
+| Assistant | 6 | 9 | Parser direction table, multi-instance safety, bounded files. Quick Action directions aren't checked. |
+| Tests | 6 | 9 | 196 checks in ctest and CI. Quick Action direction is the remaining T2 gap. |
+| Build and release readiness | 3 | 7 | Catalog, CI, ctest, pluginval on the Linux VST3. Missing: auval and pluginval on macOS, a DAW pass, signing. |
+| Docs and licensing | 5 | 8 | README numbers are measured or marked unverified; third-party notices added. Root licence and SPDX headers are open. |
+| **Overall** | **5.5** | **8.5** | The rest needs a person and a Mac: listening, DAW host tests, auval and macOS pluginval, real-hardware CPU, a screen-reader pass, and a licence decision. None of it can be done or claimed from this cloud session. |
+
 ## Scorecard (out of 10)
 
 | Category | Score | Main reasons |

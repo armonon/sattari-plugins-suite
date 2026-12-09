@@ -425,6 +425,7 @@ private:
     bool pinEditOpen = false;
     int undoBatchDepth = 0;   // OneUndoStep nesting (under storageLock)
     double pinEditStartedAt = 0.0;
+    bool pinWindowFromPin = false;   // the coalescing window was opened by pinning, not by an edit
     static constexpr double pinDragLimitMs = 30000.0;
 
     mutable juce::CriticalSection reportLock;

@@ -1056,9 +1056,12 @@ void VocalEngineProcessor::setPinned (int ep, float v)
     const bool valueEdit = std::isfinite (v) && std::isfinite (working.overrides[(size_t) ep]);
     const bool inDrag = pinEditOpen && ep == pinCoalesceEp && now - pinEditStartedAt < pinDragLimitMs;
     const bool coalesce = valueEdit && (inDrag || (ep == pinCoalesceEp && now < pinCoalesceUntil));
-    if (! coalesce) { captureUndo(); if (! valueEdit) pinEditOpen = false; }
+    // Pinning starts a step that the edits right after it (or the rest of its drag) join;
+    // unpinning is a step of its own and ends any drag.
+    if (! coalesce) { captureUndo(); if (! std::isfinite (v)) pinEditOpen = false; }
     pinCoalesceEp = ep;
-    pinCoalesceUntil = valueEdit ? now + pinCoalesceMs : 0.0;
+    pinCoalesceUntil = std::isfinite (v) ? now + pinCoalesceMs : 0.0;
+    pinWindowFromPin = ! coalesce && ! valueEdit;
     working.overrides[(size_t) ep] = std::isfinite (v) ? juce::jlimit (epInfo (ep).min, epInfo (ep).max, v) : noOverride();
     publishArch();
     ++uiRevision;
@@ -1069,8 +1072,10 @@ void VocalEngineProcessor::beginPinEdit (int ep)
     if (! juce::isPositiveAndBelow (ep, numEP)) return;
     const juce::ScopedLock lock (storageLock);
     const auto now = juce::Time::getMillisecondCounterHiRes();
-    // Keyboard steps arrive as short drags: one inside the coalescing window continues the step.
-    if (! (ep == pinCoalesceEp && now < pinCoalesceUntil)) captureUndo();
+    // Keyboard steps arrive as short drags: one inside the coalescing window continues the step,
+    // unless the window was opened by pinning: the first gesture after a pin is a step of its own.
+    if (! (ep == pinCoalesceEp && now < pinCoalesceUntil) || pinWindowFromPin) captureUndo();
+    pinWindowFromPin = false;
     pinEditOpen = true;
     pinEditStartedAt = now;
     pinCoalesceEp = ep;
@@ -1515,6 +1520,14 @@ void VocalEngineProcessor::parameterGestureChanged (int index, bool starting)
     // here could deadlock. The step is recorded when the gesture ends, on the message thread.
     if (starting)
     {
+        // A gesture that ended and has not been recorded yet becomes its own step before this one
+        // begins. tryEnter never waits, so this cannot deadlock; if the lock is busy the step is
+        // recorded at the next flush, together with this gesture.
+        if (gesturesPending.load() && juce::MessageManager::existsAndIsCurrentThread() && storageLock.tryEnter())
+        {
+            flushPendingGestureUndo();
+            storageLock.exit();
+        }
         gestureStartValue[(size_t) index].store (getParameters()[index]->getValue());
         gestureStartPending[(size_t) index].store (true);   // "open": a later begin just restarts it
         return;

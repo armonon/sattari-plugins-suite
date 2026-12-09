@@ -99,11 +99,18 @@ defaults and the architecture comes from the stored preset.
   or bypassed.
 - Eight macros, each with two targets and a reversible range; scenes 1–3, A/B and a
   40-step undo/redo replace the v0.1 snapshots A–D.
+- Undo: each control gesture (a drag, a click, an arrow key) is one step, recorded when it
+  ends and only if the value changed. Undo restores the scene and A/B side with the settings,
+  and sends the host only the parameters that differ, inside gestures. A preset load, module
+  swap or Assistant plan is one step. Quick edits to one Studio pin within half a second
+  merge; pinning and unpinning are steps of their own.
 - Edits do not click. A swapped module fades through dry over 10 ms. A move or a latency
   change happens under a short duck (4 ms out, the rack's latency, 4 ms in). Recalls blend
   over 4 ms, and an edit that holds the engine keeps the previous settings for that block.
-- State version 2 (binary, bounded reader). v0.1 sessions load into the default chain.
-  Malformed state is rejected without changing anything.
+- State version 3 (binary, bounded reader, JSON nesting limited to 16 levels). v0.2 sessions
+  migrate and survive a save; v0.1 sessions load into the default chain. A session with
+  unknown, missing or out-of-range settings loads what it can, and a banner says what was
+  repaired. Unreadable data is refused without changing anything, and the banner says so.
 
 ## Build
 
@@ -163,10 +170,20 @@ Options:
 - The Assistant is local and rule-based. "Say It" (voice input) and any cloud model are not included.
 - Studio pins and corner offsets are edited per setting; there is no editor yet for the Performance Map corners or for a preset's knob curves.
 - Harmony and choir voices follow the key and scale controls; in Chromatic they use a major-scale interval set.
-- At 64-sample blocks Lock's analysis lands in some callbacks only, so p99 CPU is about 5x the median (17.5% vs about 3% of one core, 48 kHz). v0.1 behaves the same. Eight instances on one thread exceed real time at p99 at 64 samples.
-- Memory is about 7 MB per instance at 48 kHz, against 1.6 MB for v0.1. About 3 MB of that is latency-compensation headroom, so Face or Glass Choir can be inserted live without allocating on the audio thread.
-- Tested offline only (the render suite, on macOS and Linux). Not yet run through pluginval or
-  auval, not yet tested in any DAW, and not yet listened to. Release stays blocked on those.
+- CPU and memory (`--bench`, 64-sample blocks) have only been measured on a 4-vCPU cloud VM
+  (Linux, Intel Xeon 2.1 GHz). There, one instance at 48 kHz has a median callback cost of
+  about 11% of real time, but p99 reaches about 3x real time; eight instances do not run in
+  real time. The build from before the review fixes measures the same on that VM, so the
+  fixes did not cause it. Whether the p99 spikes come from the VM or are real (Lock's
+  analysis lands in some callbacks only) needs a measurement on real hardware. The earlier
+  macOS figures (p99 17.5%, median 3%) have no recorded run behind them.
+- Memory on that VM (resident set growth): about 13 MB per instance at 48 kHz and 18 MB at
+  96 kHz, of which about 3 MB at construction. Part of it is latency-compensation headroom,
+  so Face or Glass Choir can be inserted live without allocating on the audio thread.
+- Tested offline (the render suite, on macOS and Linux) and with pluginval 1.0.4 at
+  strictness 10 on the Linux VST3 (passes, editor tests included). Not yet run through auval
+  or pluginval on macOS, not yet tested in any DAW, and not yet listened to. Release stays
+  blocked on those.
 
 ## Licence
 
