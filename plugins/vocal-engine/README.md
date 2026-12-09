@@ -147,7 +147,7 @@ Options:
 - `--snapshot docs/editor.png [scale] [Mixer|Studio|Assistant]` renders the editor (optionally with a panel open) to an image.
 - `--dump <dir>` writes reference renders; `--null <dir>` compares against renders written by
   another build (the v0.1 session null).
-- `--bench [n]` measures per-callback CPU (p50/p99/max) and memory for 1 and 8 instances at 48 and 96 kHz / 64; `n` runs one configuration in a fresh process.
+- `--bench [n]` measures per-callback CPU (p50/p99/max) and memory for 1 and 8 instances at 48 and 96 kHz / 64; `n` runs one configuration in a fresh process. `VE_BENCH_EMPTY=0,4` empties those rack slots first, to see what each module costs.
 
 ## Layout
 
@@ -156,7 +156,9 @@ Options:
 | `src/Params.*` | The fixed parameter set the DAW sees (knobs, modes, details, buses, Smart Lock, morph) |
 | `src/Presets.*` | Setting metadata, knob maps with mode masks, red zones, Map corners, details, the 18 factory presets, JSON |
 | `src/Assistant.*` | Quick Actions, Describe, reference and voice analysis, voice profiles, taste model (offline) |
-| `src/PluginProcessor.*` | Input, gate, the rack, output; 32-sample control updates, Map blending, state |
+| `src/PluginProcessor.*` | Input, gate, the rack, output; 32-sample control updates, Map blending, presets |
+| `src/PluginHistory.cpp` | Undo/redo, recording of user gestures from any thread, scenes and A/B |
+| `src/PluginState.cpp` | Saving and loading sessions: binary format, repair, migration, load reports |
 | `src/rack/VeRack.*` | Slot types, rack parameters, stage units and shared-module units |
 | `src/dsp/` | Gate, Lock (Extreme Live engine + VoxSynth Vox mode), Presence, Impact, Texture, Layers (doubles, wide, harmony, VoxSynth choir), bus strip, FDN reverb, Space (delay, throws, atmosphere), limiter, analyser |
 | `src/PluginEditor.*` | Look, main screen with knobs and details, header, morph and Smart Lock strip |
@@ -171,15 +173,19 @@ Options:
 - Studio pins and corner offsets are edited per setting; there is no editor yet for the Performance Map corners or for a preset's knob curves.
 - Harmony and choir voices follow the key and scale controls; in Chromatic they use a major-scale interval set.
 - CPU and memory (`--bench`, 64-sample blocks) have only been measured on a 4-vCPU cloud VM
-  (Linux, Intel Xeon 2.1 GHz). There, one instance at 48 kHz has a median callback cost of
-  about 11% of real time, but p99 reaches about 3x real time; eight instances do not run in
-  real time. The build from before the review fixes measures the same on that VM, so the
-  fixes did not cause it. Whether the p99 spikes come from the VM or are real (Lock's
-  analysis lands in some callbacks only) needs a measurement on real hardware. The earlier
-  macOS figures (p99 17.5%, median 3%) have no recorded run behind them.
-- Memory on that VM (resident set growth): about 13 MB per instance at 48 kHz and 18 MB at
-  96 kHz, of which about 3 MB at construction. Part of it is latency-compensation headroom,
-  so Face or Glass Choir can be inserted live without allocating on the audio thread.
+  (Linux, Intel Xeon 2.1 GHz; its own timing jitter is small, p99 1.4x the median on a
+  fixed workload). One instance at 48 kHz: median 10.5% of real time, p99 51%, worst 166%.
+  The earlier spikes (p99 289%) came from a pitch analysis in Layers and Lock that ran a
+  direct O(N x lag) sum every 256 samples; it now uses an FFT (12x faster, same results to
+  0.002 cents). What remains at p99 is mostly Auto Pitch's Live engine (Lock, and Layers'
+  harmony tracker), which is frozen with Auto Pitch. At 96 kHz one instance reaches p99
+  176%, and eight instances at 48 kHz do not run in real time on that VM. Real-hardware
+  numbers (Apple Silicon, a desktop x86) are still to be measured.
+- Memory on that VM (resident set growth): about 16.5 MB per instance at 48 kHz and 21.6 MB at
+  96 kHz, of which about 3 MB at construction. Most of it is latency-compensation headroom
+  (each slot can take a module of up to 16384 samples, and the Layers sends are delayed
+  through the same budgets), so modules can be inserted live without allocating on the
+  audio thread.
 - Tested offline (the render suite, on macOS and Linux) and with pluginval 1.0.4 at
   strictness 10 on the Linux VST3 (passes, editor tests included). Not yet run through auval
   or pluginval on macOS, not yet tested in any DAW, and not yet listened to. Release stays

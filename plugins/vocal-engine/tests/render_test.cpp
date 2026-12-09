@@ -494,7 +494,15 @@ int main (int argc, char** argv)
             const auto [rate, block, instances] = configs[c];
             const auto before = footprintBytes();
             std::vector<std::unique_ptr<VocalEngineProcessor>> procs;
-            for (int i = 0; i < instances; ++i) { procs.push_back (std::make_unique<VocalEngineProcessor>()); procs.back()->loadPreset (0); }
+            for (int i = 0; i < instances; ++i)
+            {
+                procs.push_back (std::make_unique<VocalEngineProcessor>());
+                procs.back()->loadPreset (0);
+                // VE_BENCH_EMPTY="0,3" empties those rack slots, to find which module costs what.
+                if (const char* empty = std::getenv ("VE_BENCH_EMPTY"))
+                    for (const auto& slot : juce::StringArray::fromTokens (empty, ",", ""))
+                        procs.back()->selectModule (slot.getIntValue(), ve::rack::empty);
+            }
             const auto constructed = footprintBytes();
             for (auto& proc : procs) proc->prepareToPlay (rate, block);
             const auto after = footprintBytes();

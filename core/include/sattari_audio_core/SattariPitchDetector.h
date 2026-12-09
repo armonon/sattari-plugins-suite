@@ -27,6 +27,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "SattariFft.h"
+
 namespace sattari::dsp
 {
 
@@ -148,7 +150,34 @@ public:
         work.assign ((size_t) len, 0.0f);
         scores.assign ((size_t) len, 0.0f);
         pos = 0;
+        if (fastDifference)
+        {
+            // A 2*len real transform (so the circular autocorrelation never wraps into the lags
+            // used), done as a len-point complex FFT with the even/odd packing trick.
+            int order = 1;
+            while ((1 << order) < len) ++order;
+            fft.prepare (order);
+            const int m = fft.size();
+            fre.assign ((size_t) m, 0.0f);
+            fim.assign ((size_t) m, 0.0f);
+            power.assign ((size_t) m + 1, 0.0f);
+            twCos.assign ((size_t) m + 1, 0.0f);
+            twSin.assign ((size_t) m + 1, 0.0f);
+            for (int k = 0; k <= m; ++k)
+            {
+                const double a = 3.14159265358979323846 * (double) k / (double) m;   // 2 pi k / (2m)
+                twCos[(size_t) k] = (float) std::cos (a);
+                twSin[(size_t) k] = (float) std::sin (a);
+            }
+            energyPrefix.assign ((size_t) len + 1, 0.0);
+        }
     }
+
+    // Opt-in, call before prepare(): computes YIN's difference function through an FFT
+    // autocorrelation and prefix sums of energy (the same quantity, O(N log N) instead of
+    // O(N * maxLag)). Float rounding differs from the direct sum, so a result can differ in
+    // the last digits; the default stays the direct sum for existing callers.
+    void setFastDifference (bool on) noexcept { fastDifference = on; }
 
     void reset()
     {
@@ -199,10 +228,58 @@ public:
         // HMM and not CREPE.
         scores[0] = 1.0f;
         double runningSum = 0.0;
+        const bool viaFft = fastDifference && fft.ready() && fft.size() >= len;
+        if (viaFft)
+        {
+            const int m = fft.size();   // real length 2m, zero-padded past len
+            // Forward: z[n] = x[2n] + i x[2n+1]; Z = FFT_m(z); X[k] = E[k] + W^k O[k], W = e^{-i pi / m}.
+            for (int n = 0; n < m; ++n)
+            {
+                const int a = 2 * n, b = 2 * n + 1;
+                fre[(size_t) n] = a < len ? work[(size_t) a] : 0.0f;
+                fim[(size_t) n] = b < len ? work[(size_t) b] : 0.0f;
+            }
+            fft.forward (fre.data(), fim.data());
+            for (int k = 0; k <= m; ++k)
+            {
+                const int k1 = k % m, k2 = (m - k) % m;
+                const float zr = fre[(size_t) k1], zi = fim[(size_t) k1];
+                const float cr = fre[(size_t) k2], ci = -fim[(size_t) k2];    // conj (Z[m-k])
+                const float er = 0.5f * (zr + cr), ei = 0.5f * (zi + ci);
+                const float orr = 0.5f * (zi - ci), oi = -0.5f * (zr - cr);   // (Z - conj Z') / 2i
+                const float wr = twCos[(size_t) k], wi = -twSin[(size_t) k];
+                const float xr = er + wr * orr - wi * oi, xi = ei + wr * oi + wi * orr;
+                power[(size_t) k] = xr * xr + xi * xi;
+            }
+            // Inverse of the real, even power spectrum P: E[k] = (P[k] + P[m-k]) / 2,
+            // O[k] = (P[k] - P[m-k]) / 2 * W^-k; z = IFFT_m(E + i O) gives r[2n] + i r[2n+1].
+            // IFFT_m(Y) = conj (FFT_m (conj Y)) / m.
+            for (int k = 0; k < m; ++k)
+            {
+                const float e = 0.5f * (power[(size_t) k] + power[(size_t) (m - k)]);
+                const float d = 0.5f * (power[(size_t) k] - power[(size_t) (m - k)]);
+                const float orr = d * twCos[(size_t) k], oi = d * twSin[(size_t) k];
+                // Y = E + i O = (e - oi) + i orr; store conj (Y).
+                fre[(size_t) k] = e - oi;
+                fim[(size_t) k] = -orr;
+            }
+            fft.forward (fre.data(), fim.data());
+            const float scale = 1.0f / (float) m;
+            for (int n = 0; n < m; ++n) { fre[(size_t) n] *= scale; fim[(size_t) n] *= -scale; }
+            energyPrefix[0] = 0.0;
+            for (int i = 0; i < len; ++i) energyPrefix[(size_t) i + 1] = energyPrefix[(size_t) i] + (double) work[(size_t) i] * (double) work[(size_t) i];
+        }
         for (int tau = 1; tau <= maxLag; ++tau)
         {
             double d = 0.0;
             const int limit = len - tau;
+            if (viaFft)
+            {
+                // d(tau) = sum x[i]^2 + sum x[i+tau]^2 - 2 sum x[i] x[i+tau], over i < len - tau.
+                const double cross = (double) ((tau & 1) == 0 ? fre[(size_t) (tau >> 1)] : fim[(size_t) (tau >> 1)]);
+                d = std::max (0.0, energyPrefix[(size_t) limit] + (energyPrefix[(size_t) len] - energyPrefix[(size_t) tau]) - 2.0 * cross);
+            }
+            else
             for (int i = 0; i < limit; ++i)
             {
                 const double diff = (double) work[(size_t) i] - (double) work[(size_t) (i + tau)];
@@ -274,6 +351,10 @@ private:
     float loHz = 50.0f, hiHz = 1000.0f;
     int len = 0, pos = 0;
     std::vector<float> ring, work, scores;
+    bool fastDifference = false;
+    Fft fft;
+    std::vector<float> fre, fim, power, twCos, twSin;
+    std::vector<double> energyPrefix;
 };
 
 } // namespace sattari::dsp

@@ -63,6 +63,7 @@ public:
         float confHold = 0.5f;        // below this, freeze last good pitch
         float confTrust = 0.9f;       // above this, accept even an octave jump
         bool  percussionMode = false;
+        bool  fastPitch = false;      // FFT difference function in the pitch detector (opt-in)
     };
 
     void prepare (double sampleRate) { prepare (sampleRate, Config{}); }
@@ -90,6 +91,7 @@ public:
         onsetHist_.assign ((size_t) onsetHistLen_, 0.0f);
         onsetHistPos_ = 0;
 
+        pitch_.setFastDifference (cfg.fastPitch);
         pitch_.prepare (sr_, cfg.minF0, cfg.maxF0, 0.045f);
 
         hopBuf_.assign ((size_t) hop_, 0.0f);

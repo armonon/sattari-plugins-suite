@@ -38,6 +38,7 @@ struct LiveView
 
 class VocalEngineProcessor final : public juce::AudioProcessor,
                                    private juce::AsyncUpdater,
+                                   private juce::Timer,
                                    private juce::AudioProcessorParameter::Listener
 {
 public:
@@ -368,6 +369,11 @@ private:
     // ---- Rack engine (shared with Sattari Modular) ----
     ve::rack::StageContext context;
     std::array<sattari::rack::SlotState<ve::rack::controls>, ve::rack::slots> slotStates;
+    // The sends a Layers slot writes go through the same latency budgets as the signal, slot by
+    // slot, so a module with latency between Layers and Space does not make the returns early.
+    // Six sends plus their weight; a slot with no budget passes them through untouched.
+    std::array<sattari::rack::LatencyDelay, ve::rack::slots> sendDelays;
+    std::array<int, ve::rack::slots> sendDelayBudget {};
     sattari::rack::UnitTable<ve::rack::Unit, ve::rack::slots, ve::rack::typeCount> units;
     std::array<SlotParams, ve::rack::slots> slotParams;
     std::array<std::atomic<float>*, ve::rack::macros> macroValues {};
@@ -417,6 +423,17 @@ private:
     std::unique_ptr<std::atomic<float>[]> gestureStartValue;      // normalised, any thread
     std::unique_ptr<std::atomic<bool>[]> gestureStartPending, gestureEndPending;
     std::atomic<bool> gesturesPending { false };
+    // Ended gestures, in order, from any thread (see pushGestureEnd); the fallback arrays catch
+    // what does not fit. gestureEpoch counts begins: ends with the same epoch form one step.
+    struct GestureEnd { std::atomic<uint32_t> seq { 0 }; int index = 0; float start = 0.0f, end = 0.0f; uint32_t epoch = 0; };
+    std::array<GestureEnd, 256> gestureRing;
+    std::atomic<uint32_t> gestureWrite { 0 }, gestureReadPublished { 0 }, gestureEpoch { 0 }, gestureDiscardBelow { 0 };
+    std::unique_ptr<std::atomic<float>[]> gestureFallbackStart;
+    bool pushGestureEnd (int index, float start, float end, uint32_t epoch) noexcept;
+    // The audio thread never calls triggerAsyncUpdate() (it can take a lock on Linux): it sets
+    // this flag, and a message-thread timer turns it into the async update.
+    std::atomic<bool> audioWantsUpdate { false };
+    void timerCallback() override;
     std::atomic<bool> programChangePending { false };            // a recall changed the program: tell the host (async)
     int numParams = 0;
     // Pin coalescing (under storageLock).

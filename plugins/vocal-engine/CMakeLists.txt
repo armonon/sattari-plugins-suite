@@ -15,6 +15,8 @@ set(VOCAL_ENGINE_SOURCES
     src/Presets.cpp
     src/Assistant.cpp
     src/PluginProcessor.cpp
+    src/PluginHistory.cpp
+    src/PluginState.cpp
     src/PluginEditor.cpp
     src/EditorPanels.cpp
     src/rack/VeRack.cpp)

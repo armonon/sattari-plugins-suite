@@ -101,10 +101,9 @@ struct StageContext
     // sendsWritten is set by Layers whenever it writes the sends (cleared per slot).
     mutable std::array<float, 64> sendWeight {};
     mutable bool sendsFull = true, sendsWritten = false;
-    // Not aligned: slots between Layers and Space delay the signal by their latency budgets,
-    // while the sends reach Space at once. Aligning them would need a six-channel delay of up
-    // to slots * maximumSlotLatency per position (about 3 MB per instance); the default chain
-    // has nothing between Layers and Space, so this is left until a module there needs it.
+    // Aligned: after each slot the processor delays the sends (and sendWeight) by that slot's
+    // latency budget, as the signal was (VocalEngineProcessor::sendDelays), so a module with
+    // latency between Layers and Space does not make the returns early.
     // Live readouts for the editor (written by the stages, read relaxed).
     mutable std::atomic<int> leadNote { -1 }, throwCount { 0 };
     mutable std::array<std::atomic<int>, 4> harmonyNotes {}, choirNotes {};

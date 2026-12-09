@@ -31,6 +31,7 @@ public:
         engine.setFormantPreservation (true);
         sattari::dsp::VoxAnalyzer::Config cfg;
         cfg.hop = 256;
+        cfg.fastPitch = true;   // FFT difference function: about 1.5 ms less per hop at 48 kHz
         analyzer.prepare (sr, cfg);
         frames.resize ((size_t) analyzer.maxFramesForBlock (std::max (64, maxBlock)) + 2);
         synth.prepare (sr);

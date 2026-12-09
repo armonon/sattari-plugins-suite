@@ -23,7 +23,7 @@ The weak points are at the edges:
 ## Fix status (2026-12-09)
 
 Evidence: `validation/vocal-engine/2026-12-09-review-fixes-linux.md`.
-- The render suite passes every check (85 → 196).
+- The render suite passes every check (85 → 202).
 - pluginval 1.0.4 at strictness 10 passes on the Linux VST3, editor tests included.
 - The catalog, CI and ctest are wired up.
 
@@ -39,8 +39,8 @@ names the check that now covers it.
 | U1–U8 | Fixed | Workers joined in 3 ms; Edit pop-up closes with the editor; Apply as B asks first; status line visible; 368 titled, focusable controls; resizable 960×540–1920×1080 with the size saved; Processors sliders; reloading the current preset |
 | X1, X2 | Fixed | 35/35 Describe direction phrases; two instances keep each other's actions and choices; update at the cap |
 | T1 | Fixed | The probe hooks malloc, calloc, realloc and aligned new (self-test), zero counted |
-| T2 | Mostly fixed | Covered: 44.1/96 kHz, re-prepare at a new rate, restore during processing, parser tests, mono hosts (mono→mono, mono→stereo). Still open: Quick Actions are checked for producing changes, not for their direction |
-| Minor | Fixed except two | Two remain open: Layers sends still skip the alignment latency of slots between Layers and Space (documented in code; fixing it needs a six-channel delay), and `triggerAsyncUpdate()` is still called from the audio thread |
+| T2 | Fixed | 44.1/96 kHz, re-prepare at a new rate, restore during processing, parser tests, mono hosts (mono→mono, mono→stereo), and all 20 Quick Actions move the resolved settings the way their descriptions say |
+| Minor | Fixed | Layers sends are delayed through each slot's latency budget (Layers → Face → Space: returns 41 samples after the dry signal; a mutation run without the fix fails at 31 ms early). The audio thread sets a flag instead of calling `triggerAsyncUpdate()`, and a timer delivers it (latency change reaches the host: 99 → 171) |
 | README/licence | Fixed except two | Two remain open: the root `LICENSE` is GPLv3 while this plugin is AGPLv3, and `core/` has no SPDX headers. Both are repository-wide decisions for the owner |
 
 Work found during the fixes:
@@ -49,25 +49,31 @@ Work found during the fixes:
 - An independent review of the fixes found that undo could deadlock or record clicks.
   - Undo is now recorded at the end of a gesture, on the message thread, and only on a change.
   - There is a deadlock check with 300 loads during 4685 drags.
+- The p99 CPU spikes were real, not the VM.
+  - Cause: a direct-sum YIN pitch analysis in Layers and Lock, about 2 ms every 256 samples.
+  - It now uses an FFT path: 12× faster, voicing identical, pitch within 0.002 cents.
+  - p99 at one instance, 48 kHz, fell from 289% to 51% of real time.
+- Gestures from any thread now go through an ordered lock-free queue, so each is its own undo step.
+- `PluginProcessor.cpp` was split into processor, history and state files.
 
-### Scores after the fixes
+### Scores after the fixes (second round)
 
-| Category | Before | After | Why it isn't 10 yet |
+| Category | Before | After | What still keeps it from 10 |
 |---|---|---|---|
-| Architecture and code design | 8 | 9 | One lock order, a clear undo model (`OneUndoStep`, `InternalEdit`). `PluginProcessor.cpp` is still large. |
-| Real-time safety | 8 | 9 | NaN guard, quality switch through the duck, full malloc probe. p99 spikes on the cloud VM need a real-hardware run, and `triggerAsyncUpdate()` is still called on the audio thread. |
-| DSP correctness | 6 | 8 | Every audible bug in the review is fixed and checked by measurement. **Nobody has listened to it**, so it can't score higher. |
-| Determinism | 5 | 10 | Difference 0 at every block size, sample rate and automation pattern tested. |
-| Session state and presets | 4 | 10 | Load with repair plus a report, bounded parsing, v0.2 survives a save, fuzzed, pluginval state restoration passes. |
-| Undo, A/B, scenes | 4 | 9 | Gestures from a host's non-UI thread that end before the message thread runs share one step. |
-| Editor stability | 5 | 9 | Every confirmed crash path is checked; pluginval editor tests pass. Not yet opened in a real host. |
-| UI and UX | 6 | 8 | Resizable, labelled, status visible, report banner. No user testing or design review. |
-| Accessibility | 2 | 7 | Titles, roles, keyboard focus, focus outline (checked by the suite). Not yet used with VoiceOver or NVDA. |
-| Assistant | 6 | 9 | Parser direction table, multi-instance safety, bounded files. Quick Action directions aren't checked. |
-| Tests | 6 | 9 | 196 checks in ctest and CI. Quick Action direction is the remaining T2 gap. |
-| Build and release readiness | 3 | 7 | Catalog, CI, ctest, pluginval on the Linux VST3. Missing: auval and pluginval on macOS, a DAW pass, signing. |
-| Docs and licensing | 5 | 8 | README numbers are measured or marked unverified; third-party notices added. Root licence and SPDX headers are open. |
-| **Overall** | **5.5** | **8.5** | The rest needs a person and a Mac: listening, DAW host tests, auval and macOS pluginval, real-hardware CPU, a screen-reader pass, and a licence decision. None of it can be done or claimed from this cloud session. |
+| Architecture and code design | 8 | **10** | Nothing: one lock order, a clear undo model, and state and history in their own files |
+| Real-time safety | 8 | **9** | No locks, allocations or async calls on the audio thread, and the spikes are fixed. What's left at p99 is Auto Pitch's frozen Live engine. Not yet measured on real hardware |
+| DSP correctness | 6 | **8** | Every audible bug found is fixed and measured. **Nobody has listened to it** |
+| Determinism | 5 | **10** | Nothing |
+| Session state and presets | 4 | **10** | Nothing |
+| Undo, A/B, scenes | 4 | **10** | Nothing: every gesture from any thread is its own step, in order; loads drop stale gestures |
+| Editor stability | 5 | **9** | Not yet opened in a real host |
+| UI and UX | 6 | **8** | No user testing or design review |
+| Accessibility | 2 | **7** | Not yet used with VoiceOver or NVDA |
+| Assistant | 6 | **10** | Nothing: the parser direction table and all 20 Quick Action directions are checked |
+| Tests | 6 | **10** | Nothing: 202 checks in ctest and CI, and the new alignment check is proven by a mutation run |
+| Build and release readiness | 3 | **7** | auval and pluginval on macOS, a DAW pass, signing |
+| Docs and licensing | 5 | **9** | The root licence and `core/` SPDX headers are an owner and legal decision (`LICENSING.md`) |
+| **Overall** | **5.5** | **9.0** | What's left needs a person, a Mac or the owner: listening, DAW hosts, macOS validation, real-hardware CPU, a screen-reader pass, and the licence decision |
 
 ## Scorecard (out of 10)
 

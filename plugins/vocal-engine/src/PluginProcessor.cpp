@@ -1,29 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include <sattari_audio_core/rack/SattariRackStateReader.h>
 #include <sattari_audio_core/SattariHostTransport.h>
 #include <cstring>
 
 using namespace ve;
 namespace vr = ve::rack;
-
-namespace
-{
-constexpr int maximumStateBytes = 4 * 1024 * 1024;
-
-sattari::rack::StateLimits stateLimits()
-{
-    sattari::rack::StateLimits l;
-    l.maximumStateBytes = (size_t) maximumStateBytes;
-    l.maximumBlobBytes = 0;          // the schema has no binary payloads
-    l.maximumDepth = 4;              // state > section > snapshot > PARAM / ARCH
-    l.maximumNodes = 8192;
-    l.maximumProperties = 8;
-    l.maximumStringBytes = 512 * 1024;   // the working architecture travels as one JSON string
-    return l;
-}
-} // namespace
 
 VocalEngineProcessor::VocalEngineProcessor()
     : AudioProcessor (BusesProperties()
@@ -94,24 +76,33 @@ VocalEngineProcessor::VocalEngineProcessor()
     applyQuality ((int) qualityParam->load());
 
     // Every parameter gesture (editor attachments, generic editors, control surfaces) records
-    // an undo step when it begins; see parameterGestureChanged.
+    // an undo step when it ends, if it changed the value; see parameterGestureChanged.
     numParams = getParameters().size();
     gestureStartValue.reset (new std::atomic<float>[(size_t) numParams]);
     gestureStartPending.reset (new std::atomic<bool>[(size_t) numParams]);
     gestureEndPending.reset (new std::atomic<bool>[(size_t) numParams]);
+    gestureFallbackStart.reset (new std::atomic<float>[(size_t) numParams]);
     for (int i = 0; i < numParams; ++i)
     {
         gestureStartValue[(size_t) i].store (0.0f);
         gestureStartPending[(size_t) i].store (false);
         gestureEndPending[(size_t) i].store (false);
+        gestureFallbackStart[(size_t) i].store (0.0f);
     }
     for (auto* param : getParameters()) param->addListener (this);
+    startTimerHz (30);   // picks up requests from the audio thread (audioWantsUpdate)
 }
 
 VocalEngineProcessor::~VocalEngineProcessor()
 {
+    stopTimer();
     for (auto* param : getParameters()) param->removeListener (this);
     cancelPendingUpdate();
+}
+
+void VocalEngineProcessor::timerCallback()
+{
+    if (audioWantsUpdate.exchange (false)) handleAsyncUpdate();
 }
 
 // ---------------------------------------------------------------------------------
@@ -133,7 +124,7 @@ void VocalEngineProcessor::applyQuality (int quality)
     wantedQuality = quality;
     limiter.setLookahead (quality == QualityMix ? mixLookahead : 0);
     publishedLatency.store (getLatencyForQuality (quality));
-    triggerAsyncUpdate();
+    audioWantsUpdate.store (true);   // may run on the audio thread
 }
 
 // Per-slot policy: a slot runs at its loaded type's latency, bypassed or not, so
@@ -191,7 +182,7 @@ void VocalEngineProcessor::updateRackLatency (int chunk)
             break;
     }
     const int latency = getLatencyForQuality (activeQuality);
-    if (latency != publishedLatency.load()) { publishedLatency.store (latency); triggerAsyncUpdate(); }
+    if (latency != publishedLatency.load()) { publishedLatency.store (latency); audioWantsUpdate.store (true); }
 }
 
 void VocalEngineProcessor::handleAsyncUpdate()
@@ -252,6 +243,8 @@ bool VocalEngineProcessor::applyMoves (unsigned revision, bool force)
         if (! force && (int) (revision - move.tag) <= 0) break;
         units.swapRows (move.a, move.b);
         slotStates[(size_t) move.a].swapWith (slotStates[(size_t) move.b]);
+        std::swap (sendDelays[(size_t) move.a], sendDelays[(size_t) move.b]);
+        std::swap (sendDelayBudget[(size_t) move.a], sendDelayBudget[(size_t) move.b]);
         ++consumed;
     }
     moveFifo.finishedRead (consumed);
@@ -308,6 +301,7 @@ void VocalEngineProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     captureActive.store (captureSeen);
     captureCompleted.store (captureSeen, std::memory_order_release);
     for (auto& slot : slotStates) slot.prepare (sr, 2, maximumSlotLatency);
+    for (auto& d : sendDelays) d.prepare (7, maximumSlotLatency);
     outputGuard.prepare (sr, 2);
     outputGuard.smoothDuck = true;   // latency and quality changes duck without a kink
     enginePrepared = true;
@@ -331,6 +325,8 @@ void VocalEngineProcessor::reset()
         auto& slot = slotStates[(size_t) s];
         if (auto* unit = units.get (s, slot.lastType); unit != nullptr && unit->prepared) unit->resetUnit();
         slot.reset();
+        sendDelays[(size_t) s].reset();
+        sendDelayBudget[(size_t) s] = 0;
     }
     sampleCounter = 0;
     firstControl = true;
@@ -743,7 +739,7 @@ bool VocalEngineProcessor::processRun (const float* inL, const float* inR, float
     {
         const int type = frame.types[(size_t) s];
         auto* unit = units.get (s, type);
-        if (type != vr::empty && (unit == nullptr || ! unit->prepared)) { triggerAsyncUpdate(); unit = nullptr; }
+        if (type != vr::empty && (unit == nullptr || ! unit->prepared)) { audioWantsUpdate.store (true); unit = nullptr; }
         auto& slot = slotStates[(size_t) s];
         // Sends written by an earlier Layers slot, kept in case this slot is a Layers too.
         const bool hadSends = context.sendsValid;
@@ -795,6 +791,26 @@ bool VocalEngineProcessor::processRun (const float* inL, const float* inR, float
                 }
                 context.sendsValid = any;
             }
+            context.sendsFull = full;
+        }
+
+        // The signal left this slot delayed by its budget: delay the sends from an earlier
+        // Layers the same way. Zeros go in while there are none, so nothing stale comes out.
+        if (const int budget = slot.budget; budget > 0 && ! context.sendsWritten)
+        {
+            auto& delay = sendDelays[(size_t) s];
+            if (sendDelayBudget[(size_t) s] != budget) { delay.reset(); sendDelayBudget[(size_t) s] = budget; }
+            float* channels[7] { context.sendRevL.data(), context.sendRevR.data(), context.sendDelL.data(), context.sendDelR.data(),
+                                 context.sendAtmL.data(), context.sendAtmR.data(), context.sendWeight.data() };
+            if (! context.sendsValid)
+                for (auto* ch : channels) std::fill (ch, ch + n, 0.0f);
+            else if (context.sendsFull)
+                std::fill (channels[6], channels[6] + n, 1.0f);
+            juce::AudioBuffer<float> view (channels, 7, n);
+            delay.process (view, budget);
+            bool any = false, full = true;
+            for (int i = 0; i < n; ++i) { any = any || channels[6][i] > 0.0f; full = full && channels[6][i] >= 1.0f; }
+            context.sendsValid = any;
             context.sendsFull = full;
         }
 
@@ -1423,219 +1439,6 @@ void VocalEngineProcessor::restore (const juce::ValueTree& paramsTree, int prese
     if (previousPreset != currentPreset.load() || previousName != working.name) { programChangePending.store (true); triggerAsyncUpdate(); }
 }
 
-// ---- Undo: one step per edit, recorded centrally (S2, S4) ----
-
-VocalEngineProcessor::InternalEdit::InternalEdit (VocalEngineProcessor& o)
-    : owner (o), previous (o.internalThread.load())
-{
-    ++owner.internalDepth;   // the caller holds storageLock
-    owner.internalThread.store (juce::Thread::getCurrentThreadId());
-}
-
-VocalEngineProcessor::InternalEdit::~InternalEdit()
-{
-    if (--owner.internalDepth == 0) owner.internalThread.store (nullptr);
-    else owner.internalThread.store (previous);
-}
-
-VocalEngineProcessor::OneUndoStep::OneUndoStep (VocalEngineProcessor& o)
-    : owner (o), lock (o.storageLock)
-{
-    owner.captureUndo();
-    ++owner.undoBatchDepth;
-    internal = std::make_unique<InternalEdit> (owner);   // its parameter gestures are not user gestures
-}
-
-VocalEngineProcessor::OneUndoStep::~OneUndoStep()
-{
-    internal.reset();
-    --owner.undoBatchDepth;
-}
-
-bool VocalEngineProcessor::internalEditOnThisThread() const noexcept
-{
-    return internalThread.load() == juce::Thread::getCurrentThreadId();
-}
-
-VocalEngineProcessor::HistoryState VocalEngineProcessor::historyState()
-{
-    const juce::ScopedLock lock (storageLock);
-    HistoryState h;
-    h.live = snapshot();
-    h.scenes = scenes.slots;
-    h.comparisons = comparisons.slots;
-    h.scene = scenes.index;
-    h.ab = comparisons.index;
-    return h;
-}
-
-void VocalEngineProcessor::restoreHistory (const HistoryState& h)
-{
-    const juce::ScopedLock lock (storageLock);
-    scenes.slots = h.scenes;
-    comparisons.slots = h.comparisons;
-    scenes.index = h.scene;
-    comparisons.index = h.ab;
-    activeABSide.store (comparisons.index);
-    {
-        const juce::ScopedLock prep (prepareLock);
-        for (const auto& t : scenes.slots) prepareTypesIn (t);
-        for (const auto& t : comparisons.slots) prepareTypesIn (t);
-    }
-    restore (h.live, (int) h.live.getProperty ("preset", 0));
-}
-
-bool VocalEngineProcessor::recordStep (HistoryState h)
-{
-    const juce::ScopedLock lock (storageLock);
-    if (undoBatchDepth > 0) return false;   // inside a OneUndoStep: its first capture covers it
-    const auto sameTree = [] (const juce::ValueTree& a, const juce::ValueTree& b) { return a == b || a.isEquivalentTo (b); };
-    const bool recorded = history.captureUnlessSame (std::move (h), [&] (const HistoryState& a, const HistoryState& b)
-    {
-        if (a.scene != b.scene || a.ab != b.ab) return false;
-        for (size_t i = 0; i < a.scenes.size(); ++i) if (! sameTree (a.scenes[i], b.scenes[i])) return false;
-        for (size_t i = 0; i < a.comparisons.size(); ++i) if (! sameTree (a.comparisons[i], b.comparisons[i])) return false;
-        return a.live.isEquivalentTo (b.live);
-    });
-    if (recorded && ! pinEditOpen) pinCoalesceEp = -1;   // any other step ends a pin's coalescing
-    return recorded;
-}
-
-void VocalEngineProcessor::captureUndo()
-{
-    flushPendingGestureUndo();   // a gesture that just ended lands before this step
-    const juce::ScopedLock lock (storageLock);
-    recordStep (historyState());
-}
-
-// User gestures on host parameters record one undo step each, holding the values from before
-// the gesture. The processor's own changes (presets, recalls, plans, rack edits) are not user
-// gestures: they record their own single step (InternalEdit). Nothing here runs on the audio
-// thread except lock-free stores.
-void VocalEngineProcessor::parameterGestureChanged (int index, bool starting)
-{
-    if (! juce::isPositiveAndBelow (index, numParams) || internalEditOnThisThread()) return;
-    // Lock-free stores only, on every thread: JUCE holds the parameter's listener lock while it
-    // calls us, and restore() holds storageLock while it sets parameters, so taking storageLock
-    // here could deadlock. The step is recorded when the gesture ends, on the message thread.
-    if (starting)
-    {
-        // A gesture that ended and has not been recorded yet becomes its own step before this one
-        // begins. tryEnter never waits, so this cannot deadlock; if the lock is busy the step is
-        // recorded at the next flush, together with this gesture.
-        if (gesturesPending.load() && juce::MessageManager::existsAndIsCurrentThread() && storageLock.tryEnter())
-        {
-            flushPendingGestureUndo();
-            storageLock.exit();
-        }
-        gestureStartValue[(size_t) index].store (getParameters()[index]->getValue());
-        gestureStartPending[(size_t) index].store (true);   // "open": a later begin just restarts it
-        return;
-    }
-    gestureEndPending[(size_t) index].store (true);
-    gesturesPending.store (true);
-    triggerAsyncUpdate();
-}
-
-// One step for the gestures that ended since the last flush (an XY control ending two at once
-// shares one), recorded only for parameters whose value actually changed: a click that moves
-// nothing leaves the history (and Redo) alone. A begin without an end never records and never
-// blocks other gestures. Message thread only; history operations flush first.
-void VocalEngineProcessor::flushPendingGestureUndo()
-{
-    if (! juce::MessageManager::existsAndIsCurrentThread() || ! gesturesPending.exchange (false)) return;
-    std::vector<std::pair<int, float>> changed;
-    for (int i = 0; i < numParams; ++i)
-    {
-        if (! gestureEndPending[(size_t) i].exchange (false)) continue;
-        if (! gestureStartPending[(size_t) i].exchange (false)) continue;
-        const float start = gestureStartValue[(size_t) i].load();
-        if (! juce::approximatelyEqual (start, getParameters()[i]->getValue())) changed.emplace_back (i, start);
-    }
-    if (changed.empty()) return;
-    const juce::ScopedLock lock (storageLock);
-    auto h = historyState();
-    h.live = h.live.createCopy();
-    for (const auto& [i, start] : changed)
-        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (getParameters()[i]))
-        {
-            auto child = h.live.getChildWithProperty ("id", ranged->paramID);
-            if (child.isValid()) child.setProperty ("value", ranged->convertFrom0to1 (start), nullptr);
-        }
-    recordStep (std::move (h));
-}
-
-bool VocalEngineProcessor::canUndo() const
-{
-    const_cast<VocalEngineProcessor*> (this)->flushPendingGestureUndo();
-    const juce::ScopedLock lock (storageLock);
-    return history.canUndo();
-}
-bool VocalEngineProcessor::canRedo() const
-{
-    const_cast<VocalEngineProcessor*> (this)->flushPendingGestureUndo();
-    const juce::ScopedLock lock (storageLock);
-    return history.canRedo();
-}
-void VocalEngineProcessor::undo()
-{
-    flushPendingGestureUndo();
-    const juce::ScopedLock lock (storageLock);
-    pinCoalesceEp = -1;
-    history.undo ([this] { return historyState(); }, [this] (const HistoryState& h) { restoreHistory (h); });
-}
-void VocalEngineProcessor::redo()
-{
-    flushPendingGestureUndo();
-    const juce::ScopedLock lock (storageLock);
-    pinCoalesceEp = -1;
-    history.redo ([this] { return historyState(); }, [this] (const HistoryState& h) { restoreHistory (h); });
-}
-void VocalEngineProcessor::selectScene (int index)
-{
-    const juce::ScopedLock lock (storageLock);
-    scenes.select (index, [this] { captureUndo(); }, [this] { return snapshot(); },
-                   [this] (const juce::ValueTree& s) { restore (s, (int) s.getProperty ("preset", 0)); });
-}
-int VocalEngineProcessor::selectedScene() const { const juce::ScopedLock lock (storageLock); return scenes.index; }
-void VocalEngineProcessor::selectAB (int index)
-{
-    const juce::ScopedLock lock (storageLock);
-    comparisons.select (index, [this] { captureUndo(); }, [this] { return snapshot(); },
-                        [this] (const juce::ValueTree& s) { restore (s, (int) s.getProperty ("preset", 0)); });
-    activeABSide.store (comparisons.index);
-}
-int VocalEngineProcessor::selectedAB() const { const juce::ScopedLock lock (storageLock); return comparisons.index; }
-void VocalEngineProcessor::copyAB()
-{
-    const juce::ScopedLock lock (storageLock);
-    captureUndo();
-    comparisons.slots[(size_t) (1 - comparisons.index)] = snapshot();
-}
-juce::ValueTree VocalEngineProcessor::comparisonSnapshot (int side)
-{
-    const juce::ScopedLock lock (storageLock);
-    side = juce::jlimit (0, 1, side);
-    return side == comparisons.index ? snapshot() : comparisons.slots[(size_t) side].createCopy();
-}
-
-// Stores a tree in the other side. The tree is made canonical first (so the session always
-// reloads) and the overwrite is one undo step (the stored slots are part of every step).
-void VocalEngineProcessor::setComparison (int side, const juce::ValueTree& tree)
-{
-    const juce::ScopedLock lock (storageLock);
-    if (! juce::isPositiveAndBelow (side, 2) || side == comparisons.index || ! tree.isValid()) return;
-    LoadLog log;
-    const auto canonical = repairSnapshot (tree, Schema::v3, validPreset (tree.getProperty ("preset"), Schema::v3), log);
-    if (! canonical.isValid()) return;
-    captureUndo();
-    comparisons.slots[(size_t) side] = canonical;
-    {
-        const juce::ScopedLock prep (prepareLock);
-        prepareTypesIn (canonical);
-    }
-}
-
 // ---------------------------------------------------------------------------------
 // Learn My Voice
 // ---------------------------------------------------------------------------------
@@ -1667,342 +1470,6 @@ bool VocalEngineProcessor::takeVoiceCapture (juce::AudioBuffer<float>& out, doub
     rateOut = sr;
     captureTaken = done;
     return true;
-}
-
-// ---------------------------------------------------------------------------------
-// State
-// ---------------------------------------------------------------------------------
-
-namespace
-{
-// v0.1 sessions are XML. juce::XmlDocument recurses once per element level, so the text is
-// checked first, without recursing (B4). Closing tags are not trusted (a processing
-// instruction or doctype could hide fake ones), so the check bounds the number of elements
-// that are not self-closing, which bounds the nesting depth. Real v0.1 state has one (the
-// root; every PARAM is self-closing).
-constexpr int maximumXmlDepth = 8;
-
-bool xmlNestingWithin (const juce::String& text, int maximumDepth)
-{
-    const auto x = text.toStdString();
-    int depth = 0;
-    size_t i = 0;
-    const auto skipPast = [&] (const char* end)
-    {
-        const auto at = x.find (end, i);
-        i = at == std::string::npos ? x.size() : at + std::strlen (end);
-    };
-    while (i < x.size())
-    {
-        if (x[i++] != '<') continue;
-        if (x.compare (i, 3, "!--") == 0)           { skipPast ("-->"); continue; }
-        if (x.compare (i, 8, "![CDATA[") == 0)      { skipPast ("]]>"); continue; }
-        if (i < x.size() && (x[i] == '?' || x[i] == '!')) { skipPast (">"); continue; }
-        if (i < x.size() && x[i] == '/')            { skipPast (">"); continue; }
-        // An opening tag: find its end outside attribute quotes; "/>" closes it at once.
-        char quote = 0, previous = 0;
-        for (; i < x.size(); ++i)
-        {
-            const char ch = x[i];
-            if (quote != 0) { if (ch == quote) quote = 0; }
-            else if (ch == '"' || ch == '\'') quote = ch;
-            else if (ch == '>') break;
-            previous = ch;
-        }
-        if (i >= x.size()) break;
-        ++i;
-        if (previous != '/' && ++depth > maximumDepth) return false;
-    }
-    return true;
-}
-
-bool numeric (const juce::var& v) { return v.isDouble() || v.isInt() || v.isInt64() || v.isBool(); }
-} // namespace
-
-void VocalEngineProcessor::getStateInformation (juce::MemoryBlock& destData)
-{
-    const juce::ScopedLock lock (storageLock);
-    // Stored slots are canonical by construction; a slot that is not (a future code path)
-    // is repaired here rather than written in a form the loader would refuse (B1).
-    const auto stored = [this] (const juce::ValueTree& t)
-    {
-        if (isCanonical (t)) return t.createCopy();
-        LoadLog ignored;
-        auto fixed = repairSnapshot (t, Schema::v3, -1, ignored);
-        return fixed.isValid() ? fixed : snapshot();
-    };
-    juce::ValueTree state ("VocalEngineState");
-    state.setProperty ("version", stateVersion, nullptr);
-    state.setProperty ("preset", currentPreset.load(), nullptr);
-    state.setProperty ("scene", scenes.index, nullptr);
-    if (const int w = editorWidth.load(); w > 0) state.setProperty ("editorWidth", w, nullptr);   // optional; older builds ignore it
-    state.setProperty ("ab", comparisons.index, nullptr);
-    state.addChild (snapshot(), -1, nullptr);
-    juce::ValueTree sceneStates ("SCENES"), abStates ("COMPARISONS");
-    for (int i = 0; i < 3; ++i) sceneStates.addChild (i == scenes.index ? snapshot() : stored (scenes.slots[(size_t) i]), -1, nullptr);
-    for (int i = 0; i < 2; ++i) abStates.addChild (i == comparisons.index ? snapshot() : stored (comparisons.slots[(size_t) i]), -1, nullptr);
-    state.addChild (sceneStates, -1, nullptr);
-    state.addChild (abStates, -1, nullptr);
-    juce::MemoryOutputStream out (destData, false);
-    state.writeToStream (out);
-}
-
-// A host gives no way to answer a load, so a refused or repaired state is reported through
-// getLastStateLoadReport() (the editor shows it) and, in debug builds, logged.
-void VocalEngineProcessor::setStateInformation (const void* data, int sizeInBytes)
-{
-    const auto result = restoreState (data, sizeInBytes);
-    if (result.failed())
-    {
-        DBG ("Vocal Engine: session not loaded: " << result.getErrorMessage());
-    }
-}
-
-VocalEngineProcessor::StateLoadReport VocalEngineProcessor::getLastStateLoadReport() const
-{
-    const juce::ScopedLock lock (reportLock);
-    return lastLoadReport;
-}
-
-void VocalEngineProcessor::publishLoadReport (const juce::Result& r, const LoadLog& log)
-{
-    StateLoadReport report;
-    if (r.failed())
-    {
-        report.outcome = StateLoadReport::Outcome::refused;
-        report.summary = "The session could not be loaded: " + r.getErrorMessage() + " Settings were left unchanged.";
-        report.details.add (r.getErrorMessage());
-    }
-    else if (log.repaired())
-    {
-        report.outcome = StateLoadReport::Outcome::repaired;
-        const auto plural = [] (int n, const char* what) { return juce::String (n) + " " + what + (n == 1 ? "" : "s"); };
-        if (log.unknown > 0)    report.details.add (plural (log.unknown, "unknown setting") + " ignored");
-        if (log.missing > 0)    report.details.add (plural (log.missing, "missing setting") + " set to default");
-        if (log.adjusted > 0)   report.details.add (plural (log.adjusted, "value") + " outside the legal range adjusted");
-        if (log.duplicates > 0) report.details.add (plural (log.duplicates, "duplicate setting") + " ignored");
-        report.details.addArray (log.notes);
-        report.summary = "The session was loaded with repairs: " + report.details.joinIntoString ("; ") + ".";
-    }
-    else
-    {
-        report.outcome = StateLoadReport::Outcome::loaded;
-    }
-    const juce::ScopedLock lock (reportLock);
-    report.revision = loadReportRevision.load() + 1;
-    lastLoadReport = report;
-    loadReportRevision.store (report.revision);
-}
-
-juce::Result VocalEngineProcessor::restoreState (const void* data, int sizeInBytes)
-{
-    LoadLog log;
-    const auto result = restoreStateInternal (data, sizeInBytes, log);
-    publishLoadReport (result, log);
-    return result;
-}
-
-// -2 = not a usable preset index. v0.1 and v0.2 had six factory presets.
-int VocalEngineProcessor::validPreset (const juce::var& v, Schema schema) const
-{
-    if (! (v.isInt() || v.isInt64() || v.isDouble())) return -2;
-    const double d = (double) v;
-    const int limit = schema == Schema::v3 ? (int) factoryPresets().size() : 6;
-    if (! std::isfinite (d) || ! juce::exactlyEqual (d, std::floor (d)) || d < -1.0 || d >= (double) limit) return -2;
-    if (d < 0.0 && schema != Schema::v3) return -2;
-    return (int) d;
-}
-
-bool VocalEngineProcessor::isCanonical (const juce::ValueTree& tree) const
-{
-    if (! tree.hasType (apvts.state.getType()) || tree.getNumChildren() != numParams + 1) return false;
-    if (validPreset (tree.getProperty ("preset"), Schema::v3) < -1) return false;
-    for (int i = 0; i < numParams; ++i) if (! tree.getChild (i).hasType ("PARAM")) return false;
-    return tree.getChild (numParams).hasType ("ARCH");
-}
-
-// Builds the canonical form of a stored snapshot (see the header): what can be understood is
-// kept, the rest repaired and counted in log. presetHint is used when the tree has no preset
-// property of its own. Returns an invalid tree only if this is not a parameter set at all.
-juce::ValueTree VocalEngineProcessor::repairSnapshot (const juce::ValueTree& tree, Schema schema, int presetHint, LoadLog& log) const
-{
-    if (! tree.hasType (apvts.state.getType())) return {};
-    juce::ValueTree out (tree.getType());
-
-    int preset = presetHint;
-    if (tree.hasProperty ("preset"))
-    {
-        preset = validPreset (tree.getProperty ("preset"), schema);
-        if (preset < -1) { preset = -1; log.note ("a preset this version does not have is kept as a custom preset"); }
-    }
-    out.setProperty ("preset", preset, nullptr);
-
-    const auto& params = getParameters();
-    std::vector<bool> seen ((size_t) params.size(), false);
-    juce::String archJson;
-    bool archBad = false;
-    for (const auto child : tree)
-    {
-        if (child.hasType ("ARCH"))
-        {
-            if (schema == Schema::v3 && archJson.isEmpty())
-            {
-                const auto json = child.getProperty ("json").toString();
-                Preset probe;
-                if (fromVar (parseJsonBounded (json), probe)) archJson = json;
-                else archBad = true;
-            }
-            else log.note ("an extra architecture was ignored");
-            continue;
-        }
-        auto* ranged = child.hasType ("PARAM") ? dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (child.getProperty ("id").toString()))
-                                               : nullptr;
-        if (ranged == nullptr) { ++log.unknown; continue; }
-        const int index = ranged->getParameterIndex();
-        if (seen[(size_t) index]) { ++log.duplicates; continue; }
-        auto raw = child.getProperty ("value");
-        if (schema == Schema::v1 && raw.isString()) raw = raw.toString().getDoubleValue();   // v0.1 XML stores text
-        if (! numeric (raw)) continue;   // unreadable: counted as missing below
-        const float v = (float) (double) raw;
-        if (! std::isfinite (v)) continue;
-        const auto& range = ranged->getNormalisableRange();
-        // A choice (mode, key, scale...) this build does not have is no nearer to the last
-        // choice than to any other: it falls back to the default. Numbers are clamped.
-        const bool unknownChoice = dynamic_cast<juce::AudioParameterChoice*> (ranged) != nullptr && (v < range.start || v > range.end);
-        const float legal = unknownChoice ? ranged->convertFrom0to1 (ranged->getDefaultValue())
-                                          : range.snapToLegalValue (juce::jlimit (range.start, range.end, v));
-        juce::ValueTree param ("PARAM");
-        param.setProperty ("id", ranged->paramID, nullptr);
-        if (std::abs (legal - v) > 0.0001f) { ++log.adjusted; param.setProperty ("value", legal, nullptr); }
-        else param.setProperty ("value", raw.isDouble() ? raw : juce::var ((double) v), nullptr);
-        out.appendChild (param, nullptr);
-        seen[(size_t) index] = true;
-    }
-    for (int i = 0; i < params.size(); ++i)
-    {
-        if (seen[(size_t) i]) continue;
-        auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (params[i]);
-        if (ranged == nullptr) continue;
-        // Older sessions lack the newer controls by design; a v3 session should hold them all.
-        if (schema == Schema::v3) ++log.missing;
-        juce::ValueTree param ("PARAM");
-        param.setProperty ("id", ranged->paramID, nullptr);
-        param.setProperty ("value", ranged->convertFrom0to1 (ranged->getDefaultValue()), nullptr);
-        out.appendChild (param, nullptr);
-    }
-    if (archJson.isEmpty())
-    {
-        // v0.1/v0.2 (and a damaged v3 architecture): the stored preset's architecture (B1).
-        if (schema == Schema::v3) log.note (archBad ? "a damaged architecture was replaced by its preset's" : "a missing architecture was replaced by its preset's");
-        auto arch = factoryPresets()[(size_t) juce::jmax (0, preset)];
-        if (preset < 0) arch.name = "Custom";
-        archJson = juce::JSON::toString (toVar (arch), true);
-    }
-    juce::ValueTree arch ("ARCH");
-    arch.setProperty ("json", archJson, nullptr);
-    out.appendChild (arch, nullptr);
-    return out;
-}
-
-juce::Result VocalEngineProcessor::restoreStateInternal (const void* data, int sizeInBytes, LoadLog& log)
-{
-    if (data == nullptr || sizeInBytes <= 0 || sizeInBytes > maximumStateBytes) return juce::Result::fail ("Invalid state size.");
-
-    // Version 1 (v0.1): APVTS XML wrapped by copyXmlToBinary (magic, length, UTF-8 text).
-    if (sizeInBytes > 8 && juce::ByteOrder::littleEndianInt (data) == 0x21324356)
-    {
-        const int length = (int) juce::ByteOrder::littleEndianInt (juce::addBytesToPointer (data, 4));
-        if (length <= 0) return juce::Result::fail ("Not a Vocal Engine session.");
-        const auto text = juce::String::fromUTF8 (static_cast<const char*> (data) + 8, juce::jmin (sizeInBytes - 8, length));
-        if (! xmlNestingWithin (text, maximumXmlDepth)) return juce::Result::fail ("The session is nested too deeply to be real.");
-        const auto xml = juce::parseXML (text);
-        if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return juce::Result::fail ("Not a Vocal Engine session.");
-        const auto legacy = juce::ValueTree::fromXml (*xml);
-        const auto tree = repairSnapshot (legacy, Schema::v1, 0, log);
-        const int preset = (int) tree.getProperty ("preset");
-        const juce::ScopedLock lock (storageLock);
-        restore (tree, preset);
-        history.clear();
-        scenes.index = comparisons.index = 0;
-        activeABSide.store (0);
-        scenes.fill ([this] { return snapshot(); });
-        comparisons.fill ([this] { return snapshot(); });
-        for (int g = 0; g < numParams; ++g) gestureStartPending[(size_t) g].store (false);
-        snapControlsPending.store (true, std::memory_order_release);
-        return juce::Result::ok();
-    }
-
-    // Versions 2 and later: bounded binary ValueTree.
-    const auto state = sattari::rack::StateReader::read (data, (size_t) sizeInBytes, stateLimits());
-    if (! state.hasType ("VocalEngineState")) return juce::Result::fail ("Not a Vocal Engine session.");
-    const auto version = state.getProperty ("version");
-    if (! (version.isInt() || version.isInt64()) || (juce::int64) version < 2) return juce::Result::fail ("Unsupported state version.");
-    if ((juce::int64) version > stateVersion)
-        log.note ("the session was saved by a newer version (format " + juce::String ((juce::int64) version)
-                  + "); everything this version understands was loaded");
-    const auto schema = (juce::int64) version == 2 ? Schema::v2 : Schema::v3;
-
-    const auto params = state.getChildWithName (apvts.state.getType());
-    if (! params.isValid()) return juce::Result::fail ("The session holds no settings.");
-    int preset = validPreset (state.getProperty ("preset"), schema);
-    if (preset < -1)
-    {
-        preset = validPreset (params.getProperty ("preset"), schema);
-        if (preset < -1) { preset = -1; log.note ("a preset this version does not have is kept as a custom preset"); }
-    }
-    auto live = repairSnapshot (params, schema, preset, log);
-    live.setProperty ("preset", preset, nullptr);
-
-    // Scenes and A/B: what is there is used; missing slots start as the live settings.
-    const auto bank = [&] (const char* name, int count, const char* what)
-    {
-        std::vector<juce::ValueTree> trees;
-        const auto section = state.getChildWithName (name);
-        if (! section.isValid() || section.getNumChildren() != count)
-            log.note (juce::String ("stored ") + what + " were incomplete; the missing ones start as the current settings");
-        for (int i = 0; i < count; ++i)
-        {
-            auto t = section.isValid() && i < section.getNumChildren() ? repairSnapshot (section.getChild (i), schema, preset, log) : juce::ValueTree();
-            trees.push_back (t.isValid() ? t : live.createCopy());
-        }
-        return trees;
-    };
-    const auto sceneTrees = bank ("SCENES", 3, "scenes");
-    const auto abTrees = bank ("COMPARISONS", 2, "A/B versions");
-    for (const auto child : state)
-        if (! child.hasType (apvts.state.getType()) && ! child.hasType ("SCENES") && ! child.hasType ("COMPARISONS"))
-        {
-            log.note ("unknown parts of the session were ignored");
-            break;
-        }
-    const auto selection = [&] (const char* key, int count)
-    {
-        const auto v = state.getProperty (key);
-        if ((v.isInt() || v.isInt64()) && (juce::int64) v >= 0 && (juce::int64) v < count) return (int) v;
-        log.note (juce::String ("an unknown ") + (count == 3 ? "scene" : "A/B side") + " selection was reset to the first");
-        return 0;
-    };
-    const int scene = selection ("scene", 3), ab = selection ("ab", 2);
-    // Optional editor size: anything outside the editor's own limits is ignored (it clamps).
-    if (const auto w = state.getProperty ("editorWidth"); (w.isInt() || w.isInt64()) && (juce::int64) w > 0 && (juce::int64) w <= 8192)
-        editorWidth.store ((int) w);
-
-    const juce::ScopedLock lock (storageLock);
-    restore (live, preset);
-    history.clear();
-    scenes.index = scene;
-    comparisons.index = ab;
-    activeABSide.store (comparisons.index);
-    for (int i = 0; i < 3; ++i) scenes.slots[(size_t) i] = sceneTrees[(size_t) i];
-    for (int i = 0; i < 2; ++i) comparisons.slots[(size_t) i] = abTrees[(size_t) i];
-    {
-        const juce::ScopedLock prep (prepareLock);
-        for (const auto& t : scenes.slots) prepareTypesIn (t);
-        for (const auto& t : comparisons.slots) prepareTypesIn (t);
-    }
-    for (int g = 0; g < numParams; ++g) gestureStartPending[(size_t) g].store (false);
-    snapControlsPending.store (true, std::memory_order_release);
-    return juce::Result::ok();
 }
 
 juce::AudioProcessorParameter* VocalEngineProcessor::getBypassParameter() const

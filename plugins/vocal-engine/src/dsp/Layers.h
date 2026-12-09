@@ -60,6 +60,7 @@ public:
         tracker.prepare (sr, 70.0, 1100.0, 128);
         sattari::dsp::VoxAnalyzer::Config cfg;
         cfg.hop = 256;
+        cfg.fastPitch = true;   // FFT difference function: about 2 ms less per hop at 48 kHz
         vox.prepare (sr, cfg);
         voxFrames.resize ((size_t) vox.maxFramesForBlock (maxChunk) + 2);
         for (auto& s : harmonyShift) { s.prepare (sr, maxChunk); s.setWideCycleAlignment (true); s.setFormantPreservation (true); }

@@ -113,3 +113,75 @@ vocal-engine as the fifth flagship suite.
 - CPU on real hardware (see above).
 - Screen-reader use. The suite checks titles, roles and focus, but nobody has used it with
   VoiceOver or NVDA.
+
+## Second round (same day): the remaining code items
+
+Render suite: **202 of 202** checks pass. pluginval 1.0.4 at strictness 10 on the Linux VST3:
+`SUCCESS`, 25 test groups, editor tests included (seed 0x4438528).
+
+### CPU spikes: cause found and fixed
+
+- **The VM is not to blame.** A fixed workload on this VM has p99 1.4× its median; the plugin's was 27×.
+- **Found by elimination.** With slots emptied one at a time (`VE_BENCH_EMPTY`), only emptying
+  Layers removed the spikes: p99 275% → 26%.
+- **Cause.** Temporary timing inside Layers pointed to VoxAnalyzer's YIN pitch detector. It
+  computed the difference function as a direct sum of 4096 × 738 terms on every 256-sample hop:
+  about 2 ms, landing in one callback out of four.
+- **Fix: an opt-in fast path in the shared `SattariPitchDetector`.**
+  - Same quantity: FFT autocorrelation plus prefix sums of energy.
+  - The 2N real transform is done as two half-size complex FFTs.
+  - Layers and Lock opt in through `VoxAnalyzer::Config::fastPitch`. Every other user of the core
+    keeps the direct sum.
+  - The core contracts still pass: VoxAnalyzer, PitchDetector, Live Pitch, PSOLA, VoxSynth.
+- **Agreement.** Over 360 frames at 44.1, 48 and 96 kHz, voicing differs 0 times and the worst
+  pitch difference is 0.002 cents (render-suite check). One analysis takes 138 µs instead of
+  1675 µs.
+- **What remains at p99 is Auto Pitch's Live engine (`LivePitchTracker`).** Lock and Layers'
+  harmony tracker both use it, and it is frozen with Auto Pitch (`validation/ENGINE_FREEZE_VERDICT.md`).
+  Changing it is an owner decision.
+
+| Config (64-sample blocks) | p50 | p99 | max | Memory growth |
+|---|---|---|---|---|
+| 1 instance, 48 kHz | 10.5% (was 10.8%) | **51%** (was 289%) | 166% (was 514%) | 16.5 MB |
+| 1 instance, 96 kHz | 34% | 176% (was ≥400%*) | 791% (was 3674%) | 21.6 MB |
+| 8 instances, 48 kHz | 104% | ≥400%* | 1368% (was 5990%) | 117.7 MB |
+| 8 instances, 96 kHz | 280% | ≥400%* | 5345% | 159.5 MB |
+
+\* 400% is the meter's top bucket.
+
+Memory is up about 3.6 MB per instance because the Layers sends are now delayed through the slot
+latency budgets (below).
+
+### Other fixes
+
+- **The audio thread no longer calls `triggerAsyncUpdate()`.**
+  - Latency changes, quality switches and requests to prepare a unit set an atomic flag.
+  - A 30 Hz message-thread timer turns that flag into the update.
+  - A new check switches quality on an audio thread and confirms the host's latency changes
+    (99 → 171 samples).
+- **Gestures from any thread go through a lock-free ordered queue.**
+  - Each group of gestures that ended together is its own undo step: 3 host-thread gestures in a
+    row are 3 steps in order, and an XY pair is 1.
+  - Ends queued before a host state load are discarded, so they are not replayed onto the loaded
+    session.
+- **Quick Actions.**
+  - Each of the 20 is applied to Clean Rap, and the resolved settings must move the way its
+    description says.
+  - Result: 20 of 20, with no changes needed to any action.
+- **Layers sends follow slot latencies.**
+  - With Layers → Face → Space, the returns start at sample 5121 and the dry signal at 5080.
+  - With the alignment turned off in a mutation run, the same check fails: returns at 3598, about
+    31 ms early.
+- **`PluginProcessor.cpp` is split** into `PluginProcessor.cpp` (1490 lines), `PluginHistory.cpp` (271)
+  and `PluginState.cpp` (364). The functions moved unchanged.
+
+### Still not verified
+
+- Listening, in a DAW or offline by ear.
+- Any DAW host.
+- auval and pluginval on macOS.
+- Real-hardware CPU.
+- Use with a screen reader.
+
+Licensing (root `LICENSE` GPLv3 vs the plugin's AGPLv3, and SPDX headers in `core/`) is an
+owner and legal decision that `LICENSING.md` keeps open on purpose. It has not been changed here.
