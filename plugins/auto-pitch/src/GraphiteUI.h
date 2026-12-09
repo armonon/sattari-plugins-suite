@@ -144,9 +144,15 @@ public:
             // its right end, track underneath.
             auto area = r;
             auto top = area.removeFromTop (18);
-            return { area.reduced (0, 1), top.removeFromRight (74) };
+            return { area.reduced (getSliderThumbRadius (s), 1), top.removeFromRight (74) };
         }
-        return SattariLookAndFeel::getSliderLayout (s);
+        auto layout = SattariLookAndFeel::getSliderLayout (s);
+        // Keep the drawn track (which overhangs these bounds) clear of the number.
+        if (s.isHorizontal() && s.getTextBoxPosition() == juce::Slider::TextBoxRight)
+            layout.sliderBounds.removeFromRight (getSliderThumbRadius (s));
+        if (s.isVertical() && s.getTextBoxPosition() == juce::Slider::TextBoxBelow)
+            layout.sliderBounds.removeFromBottom (getSliderThumbRadius (s));
+        return layout;
     }
 
     int getSliderThumbRadius (juce::Slider&) override { return 6; }
@@ -228,7 +234,11 @@ public:
         const bool on = s.isEnabled();
         const bool hot = s.isMouseOverOrDragging() || s.hasKeyboardFocus (true);
         const float thick = vertical ? 8.0f : 4.0f;
-        const auto area = juce::Rectangle<int> (x, y, w, h).toFloat();
+        // The handle's centre travels the layout's slider bounds, which are inset by
+        // its radius. The track is drawn past them by the same amount, so the whole
+        // handle fits at both ends and the track still lines up with its caption.
+        const float overhang = (float) getSliderThumbRadius (s);
+        const auto area = juce::Rectangle<int> (x, y, w, h).toFloat().expanded (vertical ? 0.0f : overhang, vertical ? overhang : 0.0f);
         const auto track = vertical ? area.withSizeKeepingCentre (thick, area.getHeight())
                                     : area.withSizeKeepingCentre (area.getWidth(), thick);
         g.setColour (hot ? edge.brighter (0.15f) : edge);
@@ -236,7 +246,7 @@ public:
 
         const double lo = s.getMinimum(), hi = s.getMaximum();
         const bool bipolar = lo < 0.0 && std::abs (lo + hi) < 1.0e-6;   // a symmetric range has a centre
-        const float zero = (float) s.getPositionOfValue (bipolar ? 0.0 : lo);
+        const float zero = bipolar ? (float) s.getPositionOfValue (0.0) : vertical ? track.getBottom() : track.getX();
         g.setColour (! on ? muted : vertical ? getAccent() : soft);
         if (vertical)
             g.fillRoundedRectangle (track.withTop (juce::jmin (pos, zero)).withBottom (juce::jmax (pos, zero)), thick * 0.5f);
@@ -383,6 +393,15 @@ public:
     {
         if (dynamic_cast<juce::Slider*> (label.getParentComponent()) == nullptr)
         {
+            if (label.getText().containsChar ('\n') && ! label.isBeingEdited())     // a list of facts, with room between lines
+            {
+                auto r = label.getLocalBounds();
+                g.setColour (label.findColour (juce::Label::textColourId));
+                g.setFont (getLabelFont (label));
+                for (const auto& line : juce::StringArray::fromLines (label.getText()))
+                    g.drawFittedText (line, r.removeFromTop (17), juce::Justification::centredLeft, 1, 0.8f);
+                return;
+            }
             SattariLookAndFeel::drawLabel (g, label);
             return;
         }

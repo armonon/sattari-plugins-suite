@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include <sattari_audio_core/SattariMidiLearn.h>
+#include <utility>
 
 namespace
 {
@@ -342,6 +343,7 @@ void PitchEditTimeline::mouseDown (const juce::MouseEvent& e)
                 selectedHarmony = it->voice;
                 harmonySourceId = it->sourceId;
                 dragStartTarget = it->midi;
+                harmonyDragTarget = it->midi;
                 dragStartY = e.position.y;
                 if (onSelectionChanged) onSelectionChanged (0);
                 if (e.mods.isPopupMenu() || e.mods.isShiftDown())
@@ -349,7 +351,6 @@ void PitchEditTimeline::mouseDown (const juce::MouseEvent& e)
                     if (onHarmonyChanged) onHarmonyChanged (harmonySourceId, selectedHarmony,
                         e.mods.isPopupMenu() || it->muted ? -1 : -2);
                 }
-                else if (onGestureBegin) onGestureBegin();
                 repaint();
                 return;
             }
@@ -365,8 +366,15 @@ void PitchEditTimeline::mouseDown (const juce::MouseEvent& e)
         entries[(size_t) selected].enabled = next;
         if (onEntryChanged) onEntryChanged (entries[(size_t) selected]);
     }
-    else if (onGestureBegin) onGestureBegin();
     repaint();
+}
+
+// Opening a gesture records an undo step and clears Redo, so it waits for the
+// first real change: choosing a note is not an edit.
+void PitchEditTimeline::openGesture()
+{
+    if (std::exchange (gestureOpen, true)) return;
+    if (onGestureBegin) onGestureBegin();
 }
 
 void PitchEditTimeline::mouseDrag (const juce::MouseEvent& e)
@@ -375,8 +383,11 @@ void PitchEditTimeline::mouseDrag (const juce::MouseEvent& e)
     {
         if (e.mods.isPopupMenu() || e.mods.isShiftDown()) return;
         const int delta = juce::roundToInt ((dragStartY - e.position.y) / juce::jmax (1.0f, dragRowHeight));
-        if (onHarmonyChanged) onHarmonyChanged (harmonySourceId, selectedHarmony,
-            juce::jlimit (0, 127, dragStartTarget + delta));
+        const int target = juce::jlimit (0, 127, dragStartTarget + delta);
+        if (target == harmonyDragTarget) return;
+        harmonyDragTarget = target;
+        openGesture();
+        if (onHarmonyChanged) onHarmonyChanged (harmonySourceId, selectedHarmony, target);
         return;
     }
     if (selected < 0 || selected >= (int) entries.size()) return;
@@ -386,15 +397,16 @@ void PitchEditTimeline::mouseDrag (const juce::MouseEvent& e)
     const int target = juce::jlimit (0, 127, dragStartTarget + delta);
     if (entries[(size_t) selected].targetMidi != target)
     {
+        openGesture();
         entries[(size_t) selected].targetMidi = target;
         if (onEntryChanged) onEntryChanged (entries[(size_t) selected]);
         repaint();
     }
 }
 
-void PitchEditTimeline::mouseUp (const juce::MouseEvent& e)
+void PitchEditTimeline::mouseUp (const juce::MouseEvent&)
 {
-    if (! e.mods.isPopupMenu() && (selected >= 0 || selectedHarmony >= 0) && onGestureEnd) onGestureEnd();
+    if (std::exchange (gestureOpen, false) && onGestureEnd) onGestureEnd();
 }
 
 void PitchEditTimeline::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
@@ -1204,8 +1216,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         name (*control.slider, "Note " + juce::String (control.name).toLowerCase());
         control.slider->getProperties().set ("noParameter", true);
         control.slider->setEnabled (false);
-        control.slider->onDragStart = [this] { audioProcessor.beginPitchEditGesture(); };
-        control.slider->onDragEnd = [this] { audioProcessor.endPitchEditGesture(); };
+        // The undo step opens with the first change (updateSelectedPitchEdit), not the click.
+        control.slider->onDragStart = [this] { noteSliderDrag = true; };
+        control.slider->onDragEnd = [this] { noteSliderDrag = false; audioProcessor.endPitchEditGesture(); };
         control.slider->onValueChange = [this] { updateSelectedPitchEdit(); };
     }
 
@@ -1354,6 +1367,7 @@ void SattariAutoPitchAudioProcessorEditor::selectPitchEdit (juce::int64 id)
 void SattariAutoPitchAudioProcessorEditor::updateSelectedPitchEdit()
 {
     if (syncingPitchEditControls || selectedPitchEditId == 0) return;
+    if (noteSliderDrag) audioProcessor.beginPitchEditGesture();
     selectedPitchEdit.amount = (float) objectAmount.getValue();
     selectedPitchEdit.retune = (float) objectRetune.getValue();
     selectedPitchEdit.transition = (float) objectTransition.getValue();
@@ -1643,6 +1657,7 @@ void SattariAutoPitchAudioProcessorEditor::updateLive()
     //  The detector also runs on a chord and reports one dominant pitch. That is not
     //  a sung note, so Polyphonic (even bypassed) and Transpose never light one.
     const bool live = frame.voiced && ! on ("polyphonic") && ! on ("xposeMode") && (hostMoving || clock - lastFrameChange < 0.25);
+    frameIsLive = live;
 
     const auto origin = audioProcessor.currentKeyOrigin();
     const int mask = juce::jlimit (0, 4095, juce::roundToInt (a.getRawParameterValue ("enabledNotes")->load()));
@@ -1680,6 +1695,64 @@ void SattariAutoPitchAudioProcessorEditor::updateLive()
                                    : juce::String());
         pitchLens.push (f, clock);
     }
+}
+
+// One fact per line, each with its name. The processor's one-line summaries say
+// which engine and key method are running; the numbers come from the same frame.
+void SattariAutoPitchAudioProcessorEditor::updateStatus()
+{
+    const auto on = [this] (const char* id) { return audioProcessor.parameters().getRawParameterValue (id)->load() > 0.5f; };
+    const auto fields = [] (const juce::String& summary)
+    {
+        auto parts = juce::StringArray::fromTokens (summary, juce::String::fromUTF8 ("\xc2\xb7"), {});
+        parts.trim();
+        return parts;
+    };
+    const auto percent = [] (double v) { return juce::String (juce::roundToInt (100.0 * juce::jlimit (0.0, 1.0, v))) + "%"; };
+    const auto engine = fields (audioProcessor.getLiveStatusSummary());
+    juce::StringArray lines;
+    if (on ("xposeMode"))                lines.add ("Engine: whole-mix transpose");
+    else if (! on ("enableCorrection"))  lines.add ("Engine: correction is off");
+    else if (on ("polyphonic"))          { lines.add ("Engine: Polyphonic"); lines.add ("Tuning every chord tone"); }
+    else                                 lines.add ("Engine: " + engine[0] + (engine[1] == "YIN" ? " (YIN pitch detector)" : " (" + engine[1] + " pitch detector)"));
+    if (frameIsLive && ! on ("enableCorrection"))      // nothing is aimed at, so there is no distance to report
+        lines.add ("Sung pitch: " + tuning::noteName (juce::roundToInt (lastFrame.detectedMidi)));
+    else if (frameIsLive)
+    {
+        // wantedCents is target minus sung: positive means the singer is below it.
+        const int cents = juce::roundToInt (std::abs (lastFrame.wantedCents));
+        const auto target = tuning::noteName (juce::roundToInt (lastFrame.targetMidi));
+        lines.add ("Sung pitch: " + (cents == 0 ? "on " + target
+                                                : juce::String (cents) + (cents == 1 ? " cent " : " cents ")
+                                                      + (lastFrame.wantedCents > 0.0 ? "below " : "above ") + target));
+        lines.add ("Pitch certainty: " + percent (lastFrame.confidence));
+    }
+    else if (! on ("polyphonic") && ! on ("xposeMode"))
+        lines.add ("Waiting for a voice");
+    traceStatus.setText (lines.joinIntoString ("\n"), juce::dontSendNotification);
+
+    using Source = SattariAutoPitchAudioProcessor::KeyOrigin::Source;
+    const auto origin = audioProcessor.currentKeyOrigin();
+    const auto key = juce::String (tuning::noteNames[(size_t) juce::jlimit (0, 11, origin.root)]) + " "
+                   + scaleNames[juce::jlimit (0, scaleNames.size() - 1, origin.scale)].toLowerCase();
+    lines.clear();
+    if (origin.source == Source::Manual)
+        lines.add ("Key: " + key + ", set by hand");
+    else
+    {
+        const bool found = origin.source != Source::AutoKey || origin.confidence >= SattariAutoPitchAudioProcessor::kMinBusKeyConfidence;
+        if (! found)
+            lines.add (audioProcessor.autoKeyFallsBackToChromatic (origin.confidence) ? juce::String ("Key: none found yet, all notes allowed")
+                                                                                      : "Key: none found yet, using " + key);
+        else
+        {
+            lines.add ("Key: " + key + (origin.source == Source::FollowBus ? ", from the song"
+                                        : origin.source == Source::KeyMap  ? ", from the key map" : ", detected"));
+            lines.add ("Key certainty: " + percent (origin.confidence / 0.3));      // the processor's own display scale
+        }
+        lines.add ("Key method: " + fields (audioProcessor.getKeyDetectionTabSummary()).strings.getLast());
+    }
+    keyDetectionStatus.setText (lines.joinIntoString ("\n"), juce::dontSendNotification);
 }
 
 void SattariAutoPitchAudioProcessorEditor::refreshPitchEdits()
@@ -1989,8 +2062,7 @@ void SattariAutoPitchAudioProcessorEditor::timerCallback()
     }
 
     // Show only the live engine status; the JSON-trace summary is dev-only.
-    traceStatus.setText (audioProcessor.getLiveStatusSummary(), juce::dontSendNotification);
-    keyDetectionStatus.setText (audioProcessor.getKeyDetectionTabSummary(), juce::dontSendNotification);
+    updateStatus();
 
     // Transpose-to-Key readout: detected source key -> shift -> resulting key.
     {
@@ -2422,9 +2494,9 @@ void SattariAutoPitchAudioProcessorEditor::layoutAdvanced (juce::Rectangle<int> 
         auto in = card (c1, c1.getHeight(), "STATUS");
         midiLearnButton.setBounds (in.removeFromBottom (28).removeFromLeft (130));
         in.removeFromBottom (6);
-        traceStatus.setBounds (in.removeFromTop (juce::jmin (48, in.getHeight() / 2)));
-        in = in.removeFromTop (48);
-        keyDetectionStatus.setBounds (in);
+        traceStatus.setBounds (in.removeFromTop (51));      // three lines each
+        in.removeFromTop (juce::jlimit (0, 12, in.getHeight() - 51));
+        keyDetectionStatus.setBounds (in.removeFromTop (51));
     }
 
     {

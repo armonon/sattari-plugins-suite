@@ -208,6 +208,62 @@ void auditLayout (juce::AudioProcessorEditor& editor, const juce::String& where)
         }
 }
 
+// Handles: what is painted, not what the layout intends. The handle is the only
+// near-white thing in a slider apart from its number, so its pixel count at each
+// end of the range must match the count at mid-travel. Half a handle gives half.
+void auditHandles (juce::AudioProcessorEditor& editor, const juce::String& where)
+{
+    std::vector<juce::Component*> all;
+    collect (editor, all);
+    for (auto* c : all)
+    {
+        auto* s = dynamic_cast<juce::Slider*> (c);
+        if (s == nullptr || ! onScreen (*s, editor) || s->getSliderStyle() == juce::Slider::IncDecButtons) continue;   // steppers have no handle
+        const double value = s->getValue();
+        const bool enabled = s->isEnabled();
+        s->setEnabled (true);
+        const auto number = s->getLookAndFeel().getSliderLayout (*s).textBoxBounds;
+        juce::Image image;
+        const auto paintAt = [&] (double proportion)
+        {
+            s->setValue (s->proportionOfLengthToValue (proportion), juce::dontSendNotification);
+            image = s->createComponentSnapshot (s->getLocalBounds(), false, 2.0f);
+            int count = 0;
+            for (int y = 0; y < image.getHeight(); ++y)
+                for (int x = 0; x < image.getWidth(); ++x)
+                    if (! number.contains (x / 2, y / 2))
+                        if (const auto p = image.getPixelAt (x, y); p.getAlpha() > 200 && juce::jmin (p.getRed(), p.getGreen(), p.getBlue()) > 224) ++count;
+            return count;
+        };
+        const int middle = paintAt (0.4), top = paintAt (1.0), bottom = paintAt (0.0);
+        check (middle > 40, where + ": no handle found on " + describe (*s));
+        check (bottom >= middle * 0.9, where + ": handle cut at the minimum (" + juce::String (bottom) + " of " + juce::String (middle) + " px): " + describe (*s));
+        check (top >= middle * 0.9, where + ": handle cut at the maximum (" + juce::String (top) + " of " + juce::String (middle) + " px): " + describe (*s));
+        const auto box = s->getTextBoxPosition();
+        if (const bool beside = box == juce::Slider::TextBoxRight; (beside || box == juce::Slider::TextBoxBelow) && ! s->isRotary()
+                                                                  && s->getProperties()["graphiteRole"].toString() != "fine")
+        {
+            const auto gap = (beside ? number.withX (number.getX() - 4).withWidth (4) : number.withY (number.getY() - 4).withHeight (4)) * 2;
+            int painted = 0;
+            for (int y = gap.getY(); y < gap.getBottom(); ++y)
+                for (int x = gap.getX(); x < gap.getRight(); ++x)
+                    if (image.getBounds().contains (x, y) && image.getPixelAt (x, y).getAlpha() > 60) ++painted;
+            check (painted == 0, where + ": track runs into its number: " + describe (*s));
+        }
+        if (s->getProperties()["graphiteRole"].toString() == "fine")
+        {
+            // The last image is at the minimum: the track must still start and end with the control.
+            int first = image.getWidth(), last = -1;
+            for (int y = 40; y < image.getHeight(); ++y)
+                for (int x = 0; x < image.getWidth(); ++x)
+                    if (image.getPixelAt (x, y).getAlpha() > 120) { first = juce::jmin (first, x); last = juce::jmax (last, x); }
+            check (first <= 2 && last >= image.getWidth() - 3, where + ": track out of line with its caption: " + describe (*s));
+        }
+        s->setValue (value, juce::dontSendNotification);
+        s->setEnabled (enabled);
+    }
+}
+
 void auditAccessibility (juce::AudioProcessorEditor& editor, const juce::String& where)
 {
     std::vector<juce::Component*> all;
@@ -366,6 +422,7 @@ void checkLayoutAndNames()
             choose (*tab);
             const auto where = tab->getButtonText() + " " + size.toString();
             auditLayout (*editor, where);
+            auditHandles (*editor, where);
             if (size.x == 960 && size.y == 760) auditAccessibility (*editor, where);
         }
     }
@@ -550,6 +607,50 @@ void checkLens()
     check (lens->selectedId() == second && timeline != nullptr && timeline->selectedId() == second, "the Edit timeline shows the Lens selection");
     check (redo && p.canRedoPitchEdit() && ! p.canUndoPitchEdit(), "selecting a note keeps the redo history");
 
+    // The same in the Edit tab: a click on a note or on a note slider's handle is
+    // not an edit, and a drag is exactly one.
+    for (auto* tab : tabs (*editor)) if (tab->getButtonText() == "EDIT") choose (*tab);
+    auto on = [&] (juce::Component& c, juce::Point<float> at, juce::Point<float> down, int mods, bool dragged)
+    {
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (mods), 1, 0, 0, 0, 0,
+                                 &c, &c, juce::Time::getCurrentTime(), down, juce::Time::getCurrentTime(), 1, dragged);
+    };
+    if (timeline != nullptr)
+    {
+        // Find a note the way a user does: click until the timeline selects one.
+        juce::Point<float> note;
+        const auto wanted = p.getPitchEdits()[0].id;
+        for (float y = 20.0f; y < timeline->getHeight() - 20.0f && note.isOrigin(); y += 6.0f)
+            for (float x = 46.0f; x < timeline->getWidth() - 46.0f && note.isOrigin(); x += 6.0f)
+            {
+                timeline->mouseDown (on (*timeline, { x, y }, { x, y }, left, false));
+                timeline->mouseDrag (on (*timeline, { x + 1.0f, y }, { x, y }, left, true));
+                timeline->mouseUp (on (*timeline, { x + 1.0f, y }, { x, y }, 0, true));
+                if (timeline->selectedId() == wanted) note = { x, y };
+            }
+        check (! note.isOrigin(), "a note can be picked in the Edit timeline");
+        check (p.canRedoPitchEdit() && ! p.canUndoPitchEdit(), "clicking notes in Edit keeps Redo and adds no undo step");
+
+        pump (150);
+        juce::Slider* amount = nullptr;
+        for (auto* c : all) if (auto* s = dynamic_cast<juce::Slider*> (c)) if (s->getTitle() == "Note amount") amount = s;
+        check (amount != nullptr && amount->isEnabled(), "the note sliders follow the selection");
+        if (amount != nullptr)
+        {
+            const juce::Point<float> handle ((float) amount->getPositionOfValue (amount->getValue()), amount->getHeight() * 0.5f);
+            amount->mouseDown (on (*amount, handle, handle, left, false));
+            amount->mouseUp (on (*amount, handle, handle, 0, false));
+            check (p.canRedoPitchEdit() && ! p.canUndoPitchEdit(), "clicking a note slider's handle keeps Redo");
+        }
+
+        const int was = p.getPitchEdits()[0].targetMidi;
+        timeline->mouseDown (on (*timeline, note, note, left, false));
+        for (int d = 1; d <= 60; ++d) timeline->mouseDrag (on (*timeline, note.translated (0, (float) -d), note, left, true));
+        timeline->mouseUp (on (*timeline, note.translated (0, -60.0f), note, 0, true));
+        check (p.getPitchEdits()[0].targetMidi > was && ! p.canRedoPitchEdit(), "dragging in Edit retunes, and replaces Redo");
+        check (p.undoPitchEdit() && p.getPitchEdits()[0].targetMidi == was && ! p.canUndoPitchEdit(), "the Edit drag is one undo step");
+    }
+
     // A host that stops leaves its last detector frame published. It must not read as singing.
     auto litNote = [&] { for (auto* c : all) if (auto* n = dynamic_cast<NoteButton*> (c)) if (n->isSung()) return true; return false; };
     for (auto* tab : tabs (*editor)) if (tab->getButtonText() == "DIAL") choose (*tab);
@@ -557,6 +658,23 @@ void checkLens()
     bool lit = false;
     for (int i = 0; i < 12 && ! lit; ++i) { sing (p, head, 0.1, phase, editor.get()); lit = litNote(); }
     check (lit, "the sung note lights while singing");
+    {   // Status: every number is named and rounded.
+        juce::String status;
+        for (auto* c : all) if (auto* l = dynamic_cast<juce::Label*> (c)) if (l->getText().startsWith ("Engine:") || l->getText().startsWith ("Key:")) status << l->getText() << "\n";
+        check (status.contains ("Sung pitch: ") && status.contains ("Pitch certainty: ") && status.contains ("Key: "), "status lines are named: " + status);
+        editor->setSize (960, 760);
+        for (auto* tab : tabs (*editor)) if (tab->getButtonText() == "ADVANCED") choose (*tab);
+        int blocks = 0;
+        for (auto* c : all) if (auto* l = dynamic_cast<juce::Label*> (c)) if (l->getText().startsWith ("Engine:") || l->getText().startsWith ("Key:"))
+        {
+            ++blocks;
+            check (l->getHeight() >= 17 * 3, "three status lines fit in the smallest window");
+        }
+        check (blocks == 2, "both status blocks found");
+        for (auto* tab : tabs (*editor)) if (tab->getButtonText() == "DIAL") choose (*tab);
+        check (! status.containsAnyOf (juce::String::fromUTF8 (".\xc2\xb7")), "status has no raw decimals or stray dots: " + status);
+        std::printf ("%s", status.toRawUTF8());
+    }
     set (p, "polyphonic", 1); sing (p, head, 0.5, phase, editor.get());
     check (! litNote(), "poly mode never claims a single sung note");
     set (p, "enableCorrection", 0); sing (p, head, 0.5, phase, editor.get());

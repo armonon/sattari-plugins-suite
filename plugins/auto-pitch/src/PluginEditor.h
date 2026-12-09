@@ -117,6 +117,9 @@ private:
     int selectedHarmony = -1;
     juce::int64 harmonySourceId = 0;
     float dragRowHeight = 1.0f;
+    int harmonyDragTarget = -1;      // last target sent, so a plain click edits nothing
+    bool gestureOpen = false;
+    void openGesture();
 };
 
 // -----------------------------------------------------------------------------
@@ -312,6 +315,8 @@ private:
 
     // Is the detector snapshot fresh? A stopped host leaves the last one behind.
     SattariAutoPitchAudioProcessor::DebugFrame lastFrame;
+    bool frameIsLive = false, noteSliderDrag = false;
+    void updateStatus();
     double lastPlayhead = 0.0, lastFrameChange = -100.0, lastPlayheadMove = -100.0;
     unsigned tick = 0;
     // Five real DSP styles are exposed directly. The previous two-position
