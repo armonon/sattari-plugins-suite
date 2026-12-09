@@ -40,19 +40,34 @@ def main() -> int:
     codes: dict[str, list[str]] = {}
     missing_code: list[str] = []
     invalid_code: dict[str, str] = {}
-    code_pattern = re.compile(r"^\s*PLUGIN_CODE\s+(\S+)", re.MULTILINE)
+    # PLUGIN_CODE may sit mid-line (e.g. `SLUG x PLUGIN_CODE ${code}`) and may be
+    # a CMake variable set per-variant in a loop (plugins/modular builds FX and
+    # Instrument with distinct codes). Collect every code a plugin can register.
+    code_pattern = re.compile(r"\bPLUGIN_CODE\s+(\S+)")
+    var_pattern = re.compile(r"^\$\{(\w+)\}$")
     for plugin in plugin_dirs:
         cmake_file = plugin / "CMakeLists.txt"
         if not cmake_file.is_file():
             continue
-        match = code_pattern.search(cmake_file.read_text())
-        if match is None:
+        text = cmake_file.read_text()
+        raw_codes = code_pattern.findall(text)
+        if not raw_codes:
             missing_code.append(plugin.name)
             continue
-        code = match.group(1)
-        if re.fullmatch(r"[A-Za-z0-9]{4}", code) is None:
-            invalid_code[plugin.name] = code
-        codes.setdefault(code, []).append(plugin.name)
+        plugin_codes: list[str] = []
+        for raw in raw_codes:
+            var = var_pattern.match(raw)
+            if var is None:
+                plugin_codes.append(raw)
+                continue
+            values = re.findall(
+                rf"\bset\(\s*{re.escape(var.group(1))}\s+([^\s)]+)\s*\)", text
+            )
+            plugin_codes.extend(values if values else [raw])
+        for code in dict.fromkeys(plugin_codes):
+            if re.fullmatch(r"[A-Za-z0-9]{4}", code) is None:
+                invalid_code[plugin.name] = code
+            codes.setdefault(code, []).append(plugin.name)
 
     duplicate_codes = {
         code: slugs for code, slugs in sorted(codes.items()) if len(slugs) > 1
