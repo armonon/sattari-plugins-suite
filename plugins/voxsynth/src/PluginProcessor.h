@@ -7,6 +7,7 @@
 #include <sattari_audio_core/SattariVocoderBank.h>
 #include <sattari_audio_core/SattariCrossPluginBus.h>
 #include <sattari_audio_core/SattariPresetManager.h>
+#include <sattari_audio_core/SattariRealtime.h>
 #include <atomic>
 
 // =============================================================================
@@ -98,7 +99,10 @@ private:
     double sr_ = 48000.0;
     std::array<bool, 12> busScale_ { };
     int   busTonic_ = 0;
-    std::atomic<LiveReading> live_ { LiveReading{} };
+    // Audio thread -> editor. A 16-byte std::atomic is not lock-free on x86-64
+    // GCC or MSVC (it falls back to a libatomic/spin lock and fails to link
+    // without -latomic on Linux), so publish through the suite's seqlock.
+    sattari::rt::AtomicSnapshot<LiveReading> live_;
     juce::int64 lastBusPollMs_ = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SattariVoxSynthAudioProcessor)
