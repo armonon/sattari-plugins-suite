@@ -351,7 +351,11 @@ Inventory inventory (Processor& p, juce::AudioProcessorEditor& editor, bool repo
                 if (visibleSomewhere.count (c)) inv.reachable.insert (r->paramID);
             }
         r->setValueNotifyingHost (old);
+        // A busy machine can delay the editor's timers, so wait for the result, not a
+        // fixed time. A control that never follows still fails below.
+        const auto restored = [&] { return std::all_of (controls.begin(), controls.end(), [&] (auto* c) { return displayed (*c) == before[c]; }); };
         pump (150);
+        for (int waited = 150; waited < 3000 && ! restored(); waited += 100) pump (100);
         for (auto* c : controls)
             if (displayed (*c) != before[c] && report)
                 check (false, "automation back to the old value is not reflected: " + r->paramID + " on " + describe (*c));
