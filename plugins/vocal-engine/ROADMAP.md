@@ -10,13 +10,13 @@ that can be measured, in the same spirit as the render suite.
   - block-size determinism;
   - latency alignment, proven sample-exact with the Scope;
   - session robustness;
-  - 246 checks plus pluginval at strictness 10 on Linux.
+  - 249 checks plus pluginval at strictness 10 on Linux.
 - **Missing before anyone pays for it:**
   - listening and DAW testing;
   - green macOS and Windows CI;
   - signing and installers;
-  - CPU on real hardware (on the cloud VM, p99 is 51% at 48 kHz / 64);
-  - a simpler first screen.
+  - CPU on real hardware (on the cloud VM, p99 is 23% at 48 kHz / 64 with Layers on Double,
+    higher with Harmony or Choir; eight instances are not yet real time).
 
 ## Stage 1: v0.4, ready to ship
 
@@ -26,9 +26,9 @@ that can be measured, in the same spirit as the render suite.
 | Listening panel: 5 voices (rap, pop, R&B, whisper, choir) through every factory preset, blind A/B against the bypass and two reference chains | A written report with scores per preset; presets under par reworked |
 | DAW matrix: Logic, Ableton Live, Reaper, FL Studio, Pro Tools (when AAX exists), Cubase | Load, automate, save, reopen, render offline = realtime, MIDI to Lock, latency compensation null test, in each |
 | CPU on Apple Silicon and a desktop x86 | p99 below 25% of real time for one instance at 48 kHz / 64; eight instances in real time |
-| First screen: **Simple** (six knobs, modes, Map, Lock tuning) and **Detailed** (adds the 24 shaping sliders); remembered per user | Usability test with 5 people: the main task done without help |
+| First screen: Simple and Detailed views are built (saved per session); next, a usability test | Usability test with 5 people: the main task done without help |
 | Signing, notarization, installers (pkg / exe), licence handling | Clean install and uninstall on fresh machines |
-| User guide with a 2-minute quick start | Published with the installer |
+| User guide with a 2-minute quick start: written (`docs/USER-GUIDE.md`) | Shipped with the installer |
 
 ## Stage 2: v0.5, Lock as a flagship
 

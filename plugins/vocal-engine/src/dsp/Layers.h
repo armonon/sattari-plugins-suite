@@ -136,6 +136,7 @@ public:
         voxVoiced = false;
         dblGain = wideGain = harGain = choGain = 0.0f;
         dblOn = wideOn = harOn = choOn = false;
+        trackOn = voxOn = false;
         harmonyNotes.fill (-1);
         choirNotes.fill (-1);
     }
@@ -199,20 +200,6 @@ private:
     void updateControl() noexcept
     {
         const auto& s = settings;
-        const auto r = tracker.getResult();
-        voiced = r.voiced && r.frequencyHz > 0.0;
-        if (voiced)
-        {
-            periodSamples = r.periodSamples > 0.0 ? r.periodSamples : sr / r.frequencyHz;
-            leadHz = (float) r.frequencyHz;
-            const double midi = 69.0 + 12.0 * std::log2 (r.frequencyHz / 440.0);
-            if (leadNote < 0 || std::abs (midi - (double) leadNote) > 0.62) leadNote = (int) std::lround (midi);
-        }
-        else
-        {
-            leadNote = -1;
-        }
-
         // Path levels (smoothed per sample in renderRun) and activity.
         auto activate = [] (bool& on, float target, float gain, auto&& resetFn)
         {
@@ -225,6 +212,29 @@ private:
         activate (harOn, s.harmonyMix, harGain, [this] { for (auto& x : harmonyShift) x.reset(); for (auto& d : harmonyDelay) d.reset(); });
         activate (choOn, s.choirMix, choGain, [this] { for (auto& x : choirShift) x.reset(); for (auto& d : choirDelay) d.reset();
                                                        for (auto& v : voxVoices) v.reset(); vocoderL.reset(); vocoderR.reset(); });
+
+        // Analysis runs only for the paths that use it: the pitch tracker for Wide, Harmony
+        // and Choir (their shifters follow the sung period), VoxSynth's analyser for Choir.
+        // Doubles need neither. Decided on the grid, so the result stays block-size invariant.
+        const bool needPitch = wideOn || harOn || choOn;
+        if (needPitch && ! trackOn) tracker.reset();
+        trackOn = needPitch;
+        if (choOn && ! voxOn) { vox.reset(); voxVoiced = false; voxAmp = voxCentroid = 0.0f; }
+        voxOn = choOn;
+
+        const auto r = tracker.getResult();
+        voiced = trackOn && r.voiced && r.frequencyHz > 0.0;
+        if (voiced)
+        {
+            periodSamples = r.periodSamples > 0.0 ? r.periodSamples : sr / r.frequencyHz;
+            leadHz = (float) r.frequencyHz;
+            const double midi = 69.0 + 12.0 * std::log2 (r.frequencyHz / 440.0);
+            if (leadNote < 0 || std::abs (midi - (double) leadNote) > 0.62) leadNote = (int) std::lround (midi);
+        }
+        else
+        {
+            leadNote = -1;
+        }
 
         // Humanize drift for harmony voices: slow random cents offsets.
         const float sec = (float) grid / (float) sr;
@@ -270,8 +280,8 @@ private:
     {
         const auto& s = settings;
         // Analysis (sample-accurate, partition independent).
-        tracker.process (in, n);
-        const int frames = vox.process (in, n, voxFrames.data(), (int) voxFrames.size());
+        if (trackOn) tracker.process (in, n);
+        const int frames = voxOn ? vox.process (in, n, voxFrames.data(), (int) voxFrames.size()) : 0;
         for (int f = 0; f < frames; ++f)
         {
             const auto& fr = voxFrames[(size_t) f];
@@ -484,6 +494,7 @@ private:
     Settings settings;
     int lastKey = -1, lastScale = -1;
     sattari::dsp::LivePitchTracker tracker;
+    bool trackOn = false, voxOn = false;   // analysis runs only for the paths that need it
     sattari::dsp::VoxAnalyzer vox;
     std::vector<sattari::dsp::VoxAnalyzer::Frame> voxFrames;
     std::array<sattari::dsp::ExtremePitchShifter, 4> harmonyShift, choirShift;

@@ -86,7 +86,21 @@ defaults and the architecture comes from the stored preset.
 
 ![Studio](docs/studio.png)
 
+**New here?** Read the [user guide](docs/USER-GUIDE.md) (quick start in 2 minutes).
+
 ## Since v0.3: Lock control and the Scope
+
+**Simple view.** The main screen opens with the six knobs, their modes, Lock tuning and the
+Map. **Sound shaping ▾** shows the 24 detail sliders. Its button says how many of them are
+away from the preset's value, and the choice is saved with the session. Text meets WCAG 2.1
+AA contrast (lowest 4.98:1, checked by the suite).
+
+**Lighter Layers.** Layers' pitch tracker and VoxSynth analyser now run only for the paths
+that use them: the tracker for Wide, Harmony and Choir, the analyser for Choir. With Doubles
+or Off they are idle, and the Performance view takes the sung note from Lock. On the
+reference VM (Melodic Trap at 48 kHz / 64) the callback p99 fell from 41–47% to 23% of real
+time, and at 96 kHz from 119% to 49%. Presets on Harmony or Choir still pay for the analysis.
+
 
 **Lock tuning** (the row under the knobs):
 - **MIDI.** Off: Lock follows the key and scale. Note: the voice locks to the newest MIDI note
@@ -223,12 +237,13 @@ Options:
 - Harmony and choir voices follow the key and scale controls; in Chromatic they use a major-scale interval set.
 - CPU and memory (`--bench`, 64-sample blocks) have only been measured on a 4-vCPU cloud VM
   (Linux, Intel Xeon 2.1 GHz; its own timing jitter is small, p99 1.4x the median on a
-  fixed workload). One instance at 48 kHz: median 10.5% of real time, p99 51%, worst 166%.
+  fixed workload). One instance at 48 kHz (Melodic Trap, Layers on Double): median 7.8% of
+  real time, p99 23%, worst 127%; before Layers' analysis was gated, median 10.5%, p99 51%.
   The earlier spikes (p99 289%) came from a pitch analysis in Layers and Lock that ran a
   direct O(N x lag) sum every 256 samples; it now uses an FFT (12x faster, same results to
   0.002 cents). What remains at p99 is mostly Auto Pitch's Live engine (Lock, and Layers'
-  harmony tracker), which is frozen with Auto Pitch. At 96 kHz one instance reaches p99
-  176%, and eight instances at 48 kHz do not run in real time on that VM. Real-hardware
+  harmony tracker), which is frozen with Auto Pitch. At 96 kHz one instance now reaches p99
+  49%; eight instances at 48 kHz (p99 252%) still do not run in real time on that VM. Real-hardware
   numbers (Apple Silicon, a desktop x86) are still to be measured.
 - Memory on that VM (resident set growth): about 16.5 MB per instance at 48 kHz and 21.6 MB at
   96 kHz, of which about 3 MB at construction. Most of it is latency-compensation headroom

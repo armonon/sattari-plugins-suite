@@ -161,4 +161,19 @@ std::printf ("== Lock: MIDI, transpose and concert pitch\n");
                    && mode->getText (mode->getDefaultValue(), 32) == "Off" && std::abs (ref->convertFrom0to1 (ref->getDefaultValue()) - 440.0f) < 0.01f,
                "L6: the plugin takes MIDI; Lock MIDI (Off by default), Transpose (+7 st) and Reference (A4 = 432.0 Hz, 440 by default) read clearly in a host");
     }
+
+    // ---- L7: the Performance view's lead note, whether or not Layers is tracking ----
+    {
+        auto leadFor = [] (int layersMode)
+        {
+            VocalEngineProcessor p;
+            p.loadPreset (0);
+            setParam (p, modeIds[Layers], (float) layersMode);
+            render512 (p, tone (1.5, 220.0, 0.4f));
+            return p.liveView.load().leadNote;
+        };
+        const int dbl = leadFor (LayersDouble), har = leadFor (LayersHarmony), off = leadFor (LayersOff);
+        check (dbl == 57 && har == 57 && off == 57,
+               juce::String::formatted ("L7: a sung A3 shows as lead note 57 with Layers on Double (%d, from Lock: Layers skips its tracker), Harmony (%d, Layers' tracker) and Off (%d)", dbl, har, off));
+    }
 }

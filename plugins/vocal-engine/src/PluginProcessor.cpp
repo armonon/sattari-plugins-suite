@@ -659,6 +659,11 @@ void VocalEngineProcessor::updateControl()
     view.loudB = lb;
     view.matchTrimDb = abTrimDb;
     view.leadNote = context.leadNote.load (std::memory_order_relaxed);
+    // Layers tracks the lead only while a pitched path runs; otherwise show Lock's sung note.
+    if (view.leadNote < 0)
+        for (int slot = 0; slot < vr::slots; ++slot)
+            if (auto* unit = units.get (slot, frame.types[(size_t) slot]); unit != nullptr && unit->prepared)
+                if (auto* lock = unit->pitchSource()) { view.leadNote = lock->getSungNote(); break; }
     view.throws = context.throwCount.load (std::memory_order_relaxed);
     for (int v = 0; v < 4; ++v)
     {

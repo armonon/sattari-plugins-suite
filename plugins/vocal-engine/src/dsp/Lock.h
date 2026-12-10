@@ -172,6 +172,8 @@ public:
     }
 
     bool isVoiced() const     { return voiced; }
+    // The note being sung (before correction, A4 = 440), or -1.
+    int getSungNote() const   { return voiced && lastMidi > 0.0 ? (int) std::lround (lastMidi) : -1; }
     float getHoldSec() const  { return holdSec; }  // how long the current note has been held
     float getJitter() const   { return jitter; }   // smoothed semitone movement per ~5 ms hop
 

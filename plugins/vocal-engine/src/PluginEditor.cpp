@@ -676,7 +676,13 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
         addAndMakeVisible (*details.back());
     }
     ve::ui::styleCaption (detailsCaption, "Sound shaping: the middle of each slider is the preset's own value", 11.0f);
-    detailsCaption.setJustificationType (juce::Justification::centred);
+    detailsButton.setClickingTogglesState (true);
+    detailsButton.setToggleState (engine.editorDetails.load() != 0, juce::dontSendNotification);
+    describe (detailsButton, "Sound shaping", "Shows or hides the four detail sliders under each knob");
+    detailsButton.onClick = [this] { engine.editorDetails = detailsButton.getToggleState() ? 1 : 0; refreshDetailsButton(); resized(); };
+    addAndMakeVisible (detailsButton);
+    refreshDetailsButton();
+    detailsCaption.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (detailsCaption);
 
     // ---- Lock tuning ----
@@ -807,7 +813,7 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     for (auto* c : std::initializer_list<juce::Component*> { &detailsCaption, &expressionSlider, &inGainSlider, &outGainSlider, &expressionLabel,
                                                              &mapLabel, &inLabel, &outLabel, &mapPad, &inMeter, &outMeter,
                                                              &lockTuningLabel, &lockMidiLabel, &lockTransposeLabel, &lockReferenceLabel,
-                                                             &lockMidiBox, &lockTransposeSlider, &lockReferenceSlider })
+                                                             &lockMidiBox, &lockTransposeSlider, &lockReferenceSlider, &detailsButton })
         mainScreen.push_back (c);
 
     mixer = std::make_unique<ve::ui::MixerPanel> (engine);
@@ -974,8 +980,22 @@ void VocalEngineEditor::syncMorphTarget()
     if (morphTarget.getSelectedId() != id) { morphTarget.setSelectedId (id, juce::dontSendNotification); refreshMorphHint(); }
 }
 
+// The button says how many detail sliders are away from the preset's value, so a hidden
+// change is never a surprise.
+void VocalEngineEditor::refreshDetailsButton()
+{
+    int changed = 0;
+    for (int k = 0; k < NumKnobs; ++k)
+        for (int d = 0; d < detailsPerKnob; ++d)
+            changed += std::abs (engine.apvts.getRawParameterValue (detailId (k, d))->load() - 0.5f) > 0.004f ? 1 : 0;
+    const juce::String text = detailsButton.getToggleState() ? juce::String ("Hide sound shaping")
+                            : juce::String ("Sound shaping") + (changed > 0 ? " (" + juce::String (changed) + " changed)" : juce::String()) + juce::String::fromUTF8 (" \xe2\x96\xbe");
+    if (detailsButton.getButtonText() != text) detailsButton.setButtonText (text);
+}
+
 void VocalEngineEditor::timerCallback()
 {
+    refreshDetailsButton();
     syncMorphTarget();   // follows automation and state loads
     const bool mainVisible = overlay == 0;
     for (int k = 0; k < NumKnobs && mainVisible; ++k)
@@ -1163,7 +1183,8 @@ void VocalEngineEditor::layout()
     const int kw = knobArea.getWidth() / NumKnobs;
     const int dial = std::min (kw - 8, 150);
     constexpr int detailRow = 34;
-    const int knobBlock = 24 + dial + 10 + 6 + 26 + 8 + 16 + 4 + detailsPerKnob * detailRow;
+    const bool showDetails = detailsButton.getToggleState();
+    const int knobBlock = 24 + dial + 10 + 6 + 26 + 8 + 22 + 4 + (showDetails ? detailsPerKnob * detailRow : 0);
     const int blockHeight = showMap ? std::max (knobBlock, mapBlock) : knobBlock + 40;
     const int y0 = area.getY() + std::max (0, (int) ((area.getHeight() - blockHeight) * 0.4f));
 
@@ -1200,8 +1221,11 @@ void VocalEngineEditor::layout()
     }
 
     knobArea = knobArea.withY (y0).withHeight (knobBlock);
-    auto captionRow = knobArea.withTrimmedTop (24 + dial + 10 + 6 + 26 + 8).withHeight (16);
+    auto captionRow = knobArea.withTrimmedTop (24 + dial + 10 + 6 + 26 + 8).withHeight (22).reduced (4, 0);
+    detailsButton.setBounds (captionRow.removeFromRight (showDetails ? 150 : 230));
     detailsCaption.setBounds (captionRow);
+    detailsCaption.setVisible (showDetails && mainVisible);
+    for (auto& d : details) d->setVisible (showDetails && mainVisible);
     for (int k = 0; k < NumKnobs; ++k)
     {
         auto col = knobArea.removeFromLeft (kw).reduced (4, 0);
@@ -1209,7 +1233,7 @@ void VocalEngineEditor::layout()
         knobs[(size_t) k].setBounds (col.removeFromTop (dial + 10).withSizeKeepingCentre (dial + 10, dial + 10));
         col.removeFromTop (6);
         modeBoxes[(size_t) k].setBounds (col.removeFromTop (26));
-        col.removeFromTop (8 + 16 + 4);
+        col.removeFromTop (8 + 22 + 4);
         details[(size_t) k]->setBounds (col.removeFromTop (detailsPerKnob * detailRow));
     }
 }

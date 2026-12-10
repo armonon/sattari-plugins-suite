@@ -474,5 +474,61 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         check (hiddenByDefault && shown.contains ("newer version") && ed->shownStateReport().isEmpty(),
                "State-load report: a non-modal banner shows the report and can be dismissed");
     }
+    {
+        // Simple / Detailed: Sound Shaping is hidden until asked for, says how many of its
+        // sliders are changed, and the choice is saved with the session.
+        VocalEngineProcessor p;
+        p.loadPreset (1);
+        setParam (p, detailId (Texture, 1).toRawUTF8(), 0.8f);
+        setParam (p, detailId (Space, 0).toRawUTF8(), 0.2f);
+        auto ed = makeEditor (p);
+        pump (20);
+        int visibleStrips = 0, strips = 0;
+        auto countStrips = [&]
+        {
+            visibleStrips = strips = 0;
+            walk (ed.get(), [&] (juce::Component* c) { if (dynamic_cast<ve::ui::DetailStrip*> (c) != nullptr) { ++strips; visibleStrips += c->isVisible() ? 1 : 0; } });
+        };
+        countStrips();
+        auto* toggle = dynamic_cast<juce::Button*> (find (ed.get(), [] (juce::Component* c)
+        { auto* b = dynamic_cast<juce::Button*> (c); return b != nullptr && b->getButtonText().startsWith ("Sound shaping"); }));
+        const bool simple = strips == NumKnobs && visibleStrips == 0 && toggle != nullptr && toggle->getButtonText().contains ("(2 changed)");
+        if (toggle != nullptr) toggle->triggerClick();
+        pump (20);
+        countStrips();
+        const bool detailed = visibleStrips == NumKnobs && toggle != nullptr && toggle->getButtonText() == "Hide sound shaping";
+        juce::MemoryBlock saved;
+        p.getStateInformation (saved);
+        ed.reset();
+        VocalEngineProcessor q;
+        q.setStateInformation (saved.getData(), (int) saved.getSize());
+        auto ed2 = makeEditor (q);
+        pump (20);
+        int shownAgain = 0;
+        walk (ed2.get(), [&] (juce::Component* c) { if (dynamic_cast<ve::ui::DetailStrip*> (c) != nullptr && c->isVisible()) ++shownAgain; });
+        check (simple && detailed && q.editorDetails.load() == 1 && shownAgain == NumKnobs,
+               "Simple view by default: Sound Shaping hidden with \"(2 changed)\" on its button; one click shows all six strips; the choice is saved with the session");
+        ed2.reset();
+    }
+    {
+        // Text contrast (WCAG 2.1 AA, 4.5:1 for normal text) for every text colour on every
+        // surface it is drawn on, main screen and Scope panel.
+        auto lum = [] (juce::Colour c)
+        {
+            auto ch = [] (juce::uint8 v) { const double x = v / 255.0; return x <= 0.03928 ? x / 12.92 : std::pow ((x + 0.055) / 1.055, 2.4); };
+            return 0.2126 * ch (c.getRed()) + 0.7152 * ch (c.getGreen()) + 0.0722 * ch (c.getBlue());
+        };
+        auto ratio = [&] (juce::Colour a, juce::Colour b) { const double la = lum (a), lb = lum (b); return (std::max (la, lb) + 0.05) / (std::min (la, lb) + 0.05); };
+        double worst = 100.0;
+        juce::String worstPair;
+        for (auto [fg, fgName] : { std::pair { ve::ui::text, "text" }, std::pair { ve::ui::quietText, "quiet text" }, std::pair { ve::ui::toggleText, "toggle text" }, std::pair { ve::ui::accent, "accent" } })
+            for (auto [bg, bgName] : { std::pair { ve::ui::background, "background" }, std::pair { ve::ui::panel, "panel" }, std::pair { ve::ui::track, "track" } })
+                if (const double r = ratio (fg, bg); r < worst) { worst = r; worstPair = juce::String (fgName) + " on " + bgName; }
+        // Scope panel: dark ink on the lab grey (both ends of its gradient), phosphor on the tube.
+        for (auto bg : { juce::Colour (0xffa3aaa6), juce::Colour (0xff8b938f) })
+            if (const double r = ratio (juce::Colour (0xff1e2326), bg); r < worst) { worst = r; worstPair = "Scope ink on grey"; }
+        if (const double r = ratio (juce::Colour (0xff7dffb4), juce::Colour (0xff0d2a1a)); r < worst) { worst = r; worstPair = "Scope phosphor text"; }
+        check (worst >= 4.5, juce::String::formatted ("Text contrast meets WCAG AA everywhere: lowest %.2f:1 (", worst) + worstPair + ")");
+    }
     tmp.deleteRecursively();
 }

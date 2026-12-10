@@ -12,7 +12,7 @@ inline const juce::Colour track      { 0xff2a2e36 };
 inline const juce::Colour accent     { 0xff4fa3ff };
 inline const juce::Colour redZone    { 0xffff5a5f };
 inline const juce::Colour text       { 0xffe6e8ec };
-inline const juce::Colour quietText  { 0xff8a919c };
+inline const juce::Colour quietText  { 0xff969da8 };   // >= 4.5:1 (WCAG AA) on background, panel and track
 inline const juce::Colour toggleText { 0xffc4c8cf };   // tick-box labels: readable on the panels
 inline const juce::Colour focusRing  { 0xffffd166 };   // keyboard focus outline
 
@@ -187,6 +187,8 @@ private:
     std::array<juce::ComboBox, ve::NumKnobs> modeBoxes;
     std::vector<std::unique_ptr<ve::ui::DetailStrip>> details;
     juce::Label detailsCaption;
+    juce::TextButton detailsButton;   // Simple / Detailed: shows or hides Sound Shaping
+    void refreshDetailsButton();
     // Lock tuning (v0.4): MIDI control, transpose and concert pitch.
     juce::Label lockTuningLabel, lockMidiLabel, lockTransposeLabel, lockReferenceLabel;
     juce::ComboBox lockMidiBox;

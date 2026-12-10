@@ -195,6 +195,7 @@ public:
     std::array<std::atomic<float>, ve::NumKnobs> effectiveKnobs;
     std::atomic<int> currentPreset { 0 };   // factory index; -1 = a user preset or a session's own (custom)
     std::atomic<unsigned> uiRevision { 0 };
+    std::atomic<int> editorDetails { 0 };   // 1: the main screen shows Sound Shaping (saved with the session)
     std::atomic<int> editorWidth { 0 };   // last editor width the user chose (saved with the session; 0 = default)
     sattari::rack::CallbackCpuMeter cpuMeter;
     sattari::rt::AtomicSnapshot<ve::LiveView> liveView;
