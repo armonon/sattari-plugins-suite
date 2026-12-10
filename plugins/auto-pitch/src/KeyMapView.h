@@ -22,7 +22,7 @@ public:
             g.setColour (strings::quiet);
             g.setFont (strings::font (14.5f));
             g.drawFittedText ("Scan a track to map its key changes. Use Key Map then follows them.",
-                              getLocalBounds().reduced (16, 6), juce::Justification::centred, 4);
+                              getLocalBounds().reduced (16, 6), juce::Justification::centred, 4, 1.0f);     // wrap, never squash
             return;
         }
 
