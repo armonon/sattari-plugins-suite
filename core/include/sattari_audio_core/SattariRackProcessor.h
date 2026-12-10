@@ -262,7 +262,10 @@ public:
     void setStateInformation (const void* data, int size) override
     {
         if (auto xml = getXmlFromBinary (data, size))
+        {
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            sattari::presets::snapBooleanParameters (*this);
+        }
     }
 
     // --- Rack introspection for the editor --------------------------------

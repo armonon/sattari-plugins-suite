@@ -90,6 +90,25 @@ inline int runPresetManagerContract (juce::AudioProcessorValueTreeState& state)
     const auto blocked = directory.getChildFile ("blocked" + juce::String (manager.fileExtension));
     check (blocked.createDirectory().wasOk(), "create blocked save fixture");
     check (! manager.saveUserPreset ("blocked"), "save failure reported without false success");
+
+    // Bool restore must be exact: a stale raw 0.3 that already reads as false
+    // must still come back as normalised 0 (pluginval strictness 10).
+    juce::AudioParameterBool* flag = nullptr;
+    for (auto* p : state.processor.getParameters())
+        if ((flag = dynamic_cast<juce::AudioParameterBool*> (p)) != nullptr) break;
+    check (flag != nullptr, "rack exposes a bool parameter for the restore check");
+    if (flag != nullptr)
+    {
+        flag->setValueNotifyingHost (0.0f);
+        juce::MemoryBlock saved;
+        state.processor.getStateInformation (saved);
+        flag->setValueNotifyingHost (0.3f);
+        state.processor.setStateInformation (saved.getData(), (int) saved.getSize());
+        check (juce::exactlyEqual (static_cast<juce::AudioProcessorParameter*> (flag)->getValue(), 0.0f), "bool restored exactly after same-side stale value");
+        flag->setValueNotifyingHost (0.7f);
+        sattari::presets::snapBooleanParameters (state.processor);
+        check (juce::exactlyEqual (static_cast<juce::AudioProcessorParameter*> (flag)->getValue(), 1.0f), "snapBooleanParameters snaps raw 0.7 to 1");
+    }
     std::printf ("Preset manager contract: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

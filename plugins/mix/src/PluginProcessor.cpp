@@ -298,7 +298,8 @@ void SattariMixAudioProcessor::setStateInformation (const void* data, int size)
         label = state.getProperty ("autoMixName", "Track " + session.id.substring (0, 4)).toString().substring (0, 80);
         customLabel = (bool) state.getProperty ("autoMixCustomName", false);
     }
-    apvts.replaceState (state); monitorTrim.store (0); joinPending.store (true);
+    apvts.replaceState (state); sattari::presets::snapBooleanParameters (*this);
+    monitorTrim.store (0); joinPending.store (true);
 }
 
 // Factory presets. Two kinds, and the second is the point of the whole rack:

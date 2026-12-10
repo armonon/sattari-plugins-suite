@@ -306,6 +306,7 @@ public:
         {
             if (! xml->hasTagName (apvts.state.getType().toString())) return;
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            sattari::presets::snapBooleanParameters (*this);
             {
                 const juce::ScopedLock lock (sourcePathsLock_);
                 bool needsSourceReload = sourceRestoreInProgress_.load (std::memory_order_acquire);

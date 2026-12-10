@@ -292,4 +292,22 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SattariPresetManager)
 };
 
+// After APVTS::replaceState(), snap every AudioParameterBool to exactly 0 or 1.
+// AudioParameterBool stores whatever raw float it was given (e.g. 0.39 from a
+// host or validator), and replaceState() skips a parameter whose snapped value
+// already matches the saved one. Behaviour is correct (0.39 reads as false) but
+// the host-visible normalised value stays stale, so a restore is not exact and
+// pluginval's strictness-10 state test fails at random.
+// Message thread only (state restore), never from the audio callback.
+inline void snapBooleanParameters (juce::AudioProcessor& processor)
+{
+    for (auto* parameter : processor.getParameters())
+        if (auto* flag = dynamic_cast<juce::AudioParameterBool*> (parameter))
+        {
+            const float snapped = flag->get() ? 1.0f : 0.0f;
+            if (! juce::exactlyEqual (parameter->getValue(), snapped))
+                flag->setValueNotifyingHost (snapped);
+        }
+}
+
 } // namespace sattari::presets
