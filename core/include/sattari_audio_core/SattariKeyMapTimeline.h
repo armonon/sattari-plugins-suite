@@ -74,8 +74,8 @@ public:
         {
             g.setColour (juce::Colour (sattari::brand::kTextMuted));
             g.setFont (juce::Font (sattari::brand::fontOptions (12.0f)));
-            g.drawText (juce::String::fromUTF8 ("Scan a track to map its key changes \xe2\x80\x94 then Use Key Map follows them."),
-                        getLocalBounds(), juce::Justification::centred);
+            g.drawFittedText (juce::String::fromUTF8 ("Scan a track to map its key changes \xe2\x80\x94 then Use Key Map follows them."),
+                              getLocalBounds().reduced (12, 4), juce::Justification::centred, 3);
             return;
         }
 
@@ -165,7 +165,7 @@ public:
         return scale == 2 ? r + " chromatic" : (scale == 1 ? r + " minor" : r + " major");
     }
 
-private:
+protected:      // an editor with its own look draws the same data itself
     int xForTime (double sec) const
     {
         if (durationSec <= 0.0) return 0;
@@ -182,6 +182,7 @@ private:
     double durationSec = 0.0;
     double playheadSec = 0.0;
 
+private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KeyMapTimeline)
 };
 

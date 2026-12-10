@@ -75,7 +75,8 @@ if(NOT TARGET SattariAutoPitchModelData)
 endif()
 
 target_include_directories(SattariPoly PRIVATE "${POLY_AUTOPITCH_DIR}/src")
-target_link_libraries(SattariPoly PRIVATE SattariAutoPitchModelData)
+include("${POLY_AUTOPITCH_DIR}/Fonts.cmake")
+target_link_libraries(SattariPoly PRIVATE SattariAutoPitchModelData SattariAutoPitchFonts)
 target_compile_definitions(SattariPoly PRIVATE
     SATTARI_AUTOPITCH_POLY_VARIANT=1
     SATTARI_AUTOPITCH_PRINT_SIGNALSMITH=${_poly_print_signalsmith})
@@ -100,6 +101,7 @@ target_compile_definitions(PolyCoreContract PRIVATE
 target_link_libraries(PolyCoreContract
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp
@@ -114,8 +116,41 @@ sattari_enable_onnx(PolyCoreContract SATTARI_HAS_ONNX)
 sattari_enable_elastique(PolyCoreContract SATTARI_AUTOPITCH_HAS_ELASTIQUE)
 sattari_enable_signalsmith(PolyCoreContract SATTARI_AUTOPITCH_HAS_SIGNALSMITH)
 
+add_executable(PolyEditorContract EXCLUDE_FROM_ALL
+    "${POLY_AUTOPITCH_DIR}/tests/editor_ui_contract.cpp"
+    "${POLY_AUTOPITCH_DIR}/src/PluginProcessor.cpp"
+    "${POLY_AUTOPITCH_DIR}/src/PluginEditor.cpp")
+add_dependencies(PolyEditorContract SattariPoly)
+target_include_directories(PolyEditorContract PRIVATE
+    "${POLY_AUTOPITCH_DIR}/src"
+    "${POLY_AUTOPITCH_DIR}/tests"
+    "${CMAKE_CURRENT_BINARY_DIR}/SattariPoly_artefacts/JuceLibraryCode"
+    $<TARGET_PROPERTY:SattariPoly,INCLUDE_DIRECTORIES>)
+target_compile_definitions(PolyEditorContract PRIVATE
+    $<TARGET_PROPERTY:SattariPoly,COMPILE_DEFINITIONS>
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(PolyEditorContract
+    PRIVATE
+        SattariAutoPitchModelData
+        SattariAutoPitchFonts
+        SattariAudioCore
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+target_compile_definitions(PolyEditorContract PRIVATE
+    SATTARI_AUTOPITCH_PRINT_SIGNALSMITH=${_poly_print_signalsmith})
+sattari_enable_rubberband(PolyEditorContract SATTARI_AUTOPITCH_HAS_RUBBERBAND)
+sattari_enable_onnx(PolyEditorContract SATTARI_HAS_ONNX)
+sattari_enable_elastique(PolyEditorContract SATTARI_AUTOPITCH_HAS_ELASTIQUE)
+sattari_enable_signalsmith(PolyEditorContract SATTARI_AUTOPITCH_HAS_SIGNALSMITH)
+
 include(CTest)
 if(BUILD_TESTING)
     add_test(NAME PolyCore COMMAND PolyCoreContract)
+    add_test(NAME PolyEditor COMMAND PolyEditorContract)
+    set_tests_properties(PolyEditor PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
 endif()
 
