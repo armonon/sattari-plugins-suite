@@ -99,9 +99,32 @@ public:
         const int root = ((key % 12) + 12) % 12;
         for (int pc = 0; pc < 12; ++pc)
             s.enabledNotes[(size_t) ((root + pc) % 12)] = scale[(size_t) pc];
-        if (s.enabledNotes != voxScale)
+        setMidiAndTuning (-1, nullptr, 0.0f, 440.0f);   // the defaults; LockUnit sets the live values next
+    }
+
+    // Lock (v0.4), after setParams: a MIDI note to lock to (-1: none), held MIDI notes as the
+    // scale (absolute pitch classes C..B, or nullptr), a transpose in cents and the concert
+    // pitch the note grid is anchored to (A4, Hz).
+    void setMidiAndTuning (int midiNote, const std::array<bool, 12>* chord, float transposeCents, float referenceHz)
+    {
+        auto& s = settings;
+        s.referenceHz = juce::jlimit (400.0, 480.0, (double) referenceHz);
+        s.pitchOffsetCents = juce::jlimit (-1200.0, 1200.0, (double) transposeCents);
+        std::array<bool, 12> notes = s.enabledNotes;
+        if (midiNote >= 0)
         {
-            voxScale = s.enabledNotes;
+            s.forcedTargetMidi = juce::jlimit (0, 127, midiNote);
+            notes.fill (false);
+            notes[(size_t) (s.forcedTargetMidi % 12)] = true;
+        }
+        else if (chord != nullptr)
+        {
+            s.enabledNotes = *chord;
+            notes = *chord;
+        }
+        if (notes != voxScale)
+        {
+            voxScale = notes;
             bool mask[12];
             for (int pc = 0; pc < 12; ++pc) mask[pc] = voxScale[(size_t) pc];
             synth.setScale (mask);

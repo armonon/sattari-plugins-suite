@@ -1320,6 +1320,7 @@ int main (int argc, char** argv)
     #include "suite_ui.inc"
     #include "suite_merge.inc"
     #include "suite_scope.inc"
+    #include "suite_lock.inc"
 #endif // ! VE_REFERENCE_DUMP_ONLY
 
     std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL PASSED" : "FAILED", failures);

@@ -30,6 +30,9 @@ sattari_add_plugin(
     SLUG vocal-engine
     PRODUCT_NAME "Sattari Vocal Engine"
     PLUGIN_CODE Ve01
+    # Lock follows MIDI notes (v0.4). On AU that makes it a music effect, so hosts route MIDI to it.
+    NEEDS_MIDI_INPUT
+    AU_MAIN_TYPE kAudioUnitType_MusicEffect
     SOURCES ${VOCAL_ENGINE_SOURCES})
 sattari_enable_rubberband(SattariVocalEngine SATTARI_HAS_RUBBERBAND)
 

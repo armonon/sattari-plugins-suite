@@ -84,8 +84,34 @@ void ScopeScreen::setView (int timebaseIndex, int scaleIndex, scope::TriggerSour
     repaint();
 }
 
+void ScopeScreen::setPitchView (bool on, const scope::PitchTrail* t, const std::array<bool, 12>& enabledNotes, const juce::String& keyText)
+{
+    pitchMode = on; trail = t; notes = enabledNotes; keyLabel = keyText;
+    repaint();
+}
+
+// The note the pitch view centres on: the median of the voiced input over the last 4 s,
+// rounded to a note so the grid stays still.
+float ScopeScreen::pitchCentre() const
+{
+    std::vector<float> v;
+    if (trail != nullptr)
+        for (int i = 0; i < trail->size(); ++i)
+        {
+            const auto& p = trail->at (i);
+            if (p.in >= 0.0f) v.push_back (p.in);
+            else if (p.out >= 0.0f) v.push_back (p.out);
+        }
+    if (v.empty()) return 57.0f;
+    std::nth_element (v.begin(), v.begin() + (long) v.size() / 2, v.end());
+    return (float) std::lround (v[v.size() / 2]);
+}
+
 juce::String ScopeScreen::headerText() const
 {
+    if (pitchMode)
+        return juce::String ("PITCH   0.4 s/div   1 semitone/row   ") + keyLabel + "   A4 = "
+               + juce::String (trail != nullptr ? trail->reference() : 440.0, 1) + " Hz" + (isFrozen ? "   FROZEN" : "");
     juce::String trig = trigger == scope::TriggerSource::Free ? "FREE RUN"
                       : juce::String ("TRIG ") + juce::String::fromUTF8 ("\xe2\x86\x91 ") + (trigger == scope::TriggerSource::Dry ? "DRY" : "OUT");
     const juce::String state = isFrozen ? "FROZEN" : ! valid ? "NO DATA" : trigger == scope::TriggerSource::Free ? "" : shown.triggered ? "TRIG'D" : "AUTO";
@@ -94,6 +120,29 @@ juce::String ScopeScreen::headerText() const
 
 juce::String ScopeScreen::readoutText() const
 {
+    if (pitchMode)
+    {
+        if (trail == nullptr || trail->size() == 0) return "No audio yet";
+        const double ref = trail->reference();
+        auto now = [&] (bool in)
+        {
+            for (int i = trail->size() - 1; i >= std::max (0, trail->size() - 10); --i)
+            {
+                const float m = in ? trail->at (i).in : trail->at (i).out;
+                if (m < 0.0f) continue;
+                const int note = (int) std::lround (m);
+                const int c = (int) std::lround ((m - (float) note) * 100.0f);
+                return juce::String (ref * std::exp2 ((m - 69.0f) / 12.0f), 1) + " Hz " + scope::noteName (note) + " " + (c >= 0 ? "+" : "") + juce::String (c) + juce::String::fromUTF8 ("\xc2\xa2");
+            }
+            return juce::String ("--");
+        };
+        const auto d = trail->deviation (notes, 2.0);
+        auto dev = [] (float c) { return c < 0.0f ? juce::String ("--") : juce::String ((int) std::lround (c)) + juce::String::fromUTF8 ("\xc2\xa2"); };
+        juce::String s;
+        s << "NOW   IN " << now (true) << "   OUT " << now (false) << "\n"
+          << "OFF KEY, LAST 2 s (mean)   IN " << dev (d.in) << "   OUT " << dev (d.out);
+        return s;
+    }
     if (! valid) return "No audio yet";
     auto pitchText = [] (const scope::Pitch& p)
     {
@@ -125,6 +174,19 @@ void ScopeScreen::paint (juce::Graphics& g)
 
     // The graticule area: the readouts sit above and below it inside the tube.
     const auto grid = tube.reduced (22.0f, 40.0f);
+    if (pitchMode)
+    {
+        paintPitch (g, grid);
+        g.setFont (mono (13.0f));
+        g.setColour (phosphorText);
+        g.drawText (headerText(), tube.withHeight (34.0f).reduced (26.0f, 0.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft);
+        g.setFont (mono (12.5f));
+        g.drawFittedText (readoutText(), tube.withTrimmedTop (tube.getHeight() - 38.0f).reduced (26.0f, 2.0f).translated (0.0f, -4.0f).toNearestInt(), juce::Justification::centredLeft, 2);
+        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.06f), tube.getX(), tube.getY(), juce::Colours::transparentWhite, tube.getCentreX(), tube.getBottom(), false);
+        g.setGradientFill (sheen);
+        g.fillRoundedRectangle (tube, 36.0f);
+        return;
+    }
     const float dx = grid.getWidth() / scope::divisionsX, dy = grid.getHeight() / scope::divisionsY;
     for (int i = 0; i <= scope::divisionsX; ++i)
     {
@@ -219,6 +281,62 @@ void ScopeScreen::paint (juce::Graphics& g)
     g.fillRoundedRectangle (tube, 36.0f);
 }
 
+void ScopeScreen::paintPitch (juce::Graphics& g, juce::Rectangle<float> grid)
+{
+    constexpr int rows = 16;   // semitones shown, centred on pitchCentre()
+    const float centre = pitchCentre();
+    const float low = centre - rows / 2.0f;
+    auto yOf = [&] (float midi) { return grid.getBottom() - (midi - low) / (float) rows * grid.getHeight(); };
+
+    // Note grid: a line per semitone, brighter on the key's notes, each labelled.
+    g.setFont (mono (10.5f));
+    for (int n = (int) std::ceil (low); n <= (int) std::floor (low + rows); ++n)
+    {
+        const bool inKey = notes[(size_t) (((n % 12) + 12) % 12)];
+        const float y = yOf ((float) n);
+        g.setColour (phosphor.withAlpha (inKey ? 0.26f : 0.08f));
+        g.drawHorizontalLine ((int) std::round (y), grid.getX() + 30.0f, grid.getRight());
+        if (inKey)
+        {
+            g.setColour (phosphorText.withAlpha (0.8f));
+            g.drawText (scope::noteName (n), juce::Rectangle<float> (grid.getX(), y - 7.0f, 28.0f, 14.0f), juce::Justification::centredLeft);
+        }
+    }
+    const float dx = (grid.getWidth() - 30.0f) / scope::divisionsX;
+    for (int i = 0; i <= scope::divisionsX; ++i)
+    {
+        g.setColour (phosphor.withAlpha (0.10f));
+        g.drawVerticalLine ((int) std::round (grid.getX() + 30.0f + i * dx), grid.getY(), grid.getBottom());
+    }
+
+    if (trail == nullptr || trail->size() == 0) return;
+    const auto plot = grid.withTrimmedLeft (30.0f);
+    const auto newest = trail->at (trail->size() - 1).at;
+    const double spanSamples = (double) trail->hopSamples() * scope::PitchTrail::points;
+    juce::Graphics::ScopedSaveState clip (g);
+    g.reduceClipRegion (plot.toNearestInt());
+    auto curve = [&] (bool in, juce::Colour colour, float glowAlpha, float lineAlpha)
+    {
+        juce::Path p;
+        bool open = false;
+        for (int i = 0; i < trail->size(); ++i)
+        {
+            const auto& pt = trail->at (i);
+            const float m = in ? pt.in : pt.out;
+            if (m < 0.0f) { open = false; continue; }
+            const float x = plot.getRight() - (float) ((double) (newest - pt.at) / spanSamples) * plot.getWidth();
+            const float y = yOf (m);
+            if (! open) { p.startNewSubPath (x, y); open = true; } else p.lineTo (x, y);
+        }
+        g.setColour (colour.withAlpha (glowAlpha));
+        g.strokePath (p, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (colour.withAlpha (lineAlpha));
+        g.strokePath (p, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    };
+    if (drawDry) curve (true, phosphor, 0.10f, 0.55f);
+    if (drawOut) curve (false, phosphorHot, 0.16f, 0.95f);
+}
+
 std::unique_ptr<juce::AccessibilityHandler> ScopeScreen::createAccessibilityHandler()
 {
     struct Value : juce::AccessibilityTextValueInterface
@@ -254,6 +372,7 @@ ScopePanel::ScopePanel (VocalEngineProcessor& p) : engine (p)
         l.setColour (juce::Label::textColourId, labInk);
         addAndMakeVisible (l);
     };
+    caption (viewLabel, "VIEW");
     caption (timebaseLabel, "TIME / DIV");
     caption (scaleLabel, "LEVEL / DIV");
     caption (triggerLabel, "TRIGGER");
@@ -261,6 +380,10 @@ ScopePanel::ScopePanel (VocalEngineProcessor& p) : engine (p)
 
     for (int i = 0; i < (int) std::size (scope::timebasesMs); ++i) timebaseBox.addItem (msText (scope::timebasesMs[i]) + " ms", i + 1);
     for (int i = 0; i < (int) std::size (scope::scalesFs); ++i) scaleBox.addItem (juce::String (scope::scalesFs[i], 2) + " FS", i + 1);
+    viewBox.addItem ("Waveform", 1);
+    viewBox.addItem ("Pitch", 2);
+    viewBox.setSelectedItemIndex (0, juce::dontSendNotification);
+    describe (viewBox, "View", "Waveform: the two signals sample by sample. Pitch: their measured pitch over the last 4 seconds on the key's notes");
     triggerBox.addItem ("Rising, dry", 1);
     triggerBox.addItem ("Rising, output", 2);
     triggerBox.addItem ("Free run", 3);
@@ -275,7 +398,7 @@ ScopePanel::ScopePanel (VocalEngineProcessor& p) : engine (p)
     describe (freeze, "Freeze", "Holds the current frame so you can study it");
     showDry.setToggleState (true, juce::dontSendNotification);
     showOut.setToggleState (true, juce::dontSendNotification);
-    for (auto* c : { &timebaseBox, &scaleBox, &triggerBox }) { c->onChange = [this] { pushView(); }; addAndMakeVisible (*c); }
+    for (auto* c : { &viewBox, &timebaseBox, &scaleBox, &triggerBox }) { c->onChange = [this] { pushView(); }; addAndMakeVisible (*c); }
     for (auto* t : { &showDry, &showOut, &freeze }) { t->onClick = [this] { pushView(); }; addAndMakeVisible (*t); }
 
     for (int k = 0; k < NumKnobs; ++k)
@@ -315,12 +438,32 @@ void ScopePanel::pushView()
     screen.setView (juce::jmax (0, timebaseBox.getSelectedItemIndex()), juce::jmax (0, scaleBox.getSelectedItemIndex()),
                     (scope::TriggerSource) juce::jmax (0, triggerBox.getSelectedItemIndex()),
                     showDry.getToggleState(), showOut.getToggleState(), freeze.getToggleState());
+    const bool pitchView = viewBox.getSelectedItemIndex() == 1;
+    for (auto* c : { &timebaseBox, &scaleBox, &triggerBox }) c->setEnabled (! pitchView);
+    // The key's notes as absolute pitch classes, and the concert pitch Lock uses.
+    const int key = juce::jlimit (0, 11, (int) engine.apvts.getRawParameterValue (pid::key)->load());
+    const int scaleIndex = (int) engine.apvts.getRawParameterValue (pid::scale)->load();
+    const auto mask = scaleMask (scaleIndex);
+    std::array<bool, 12> enabled {};
+    for (int pc = 0; pc < 12; ++pc) enabled[(size_t) ((key + pc) % 12)] = mask[(size_t) pc];
+    screen.setPitchView (pitchView, &trail, enabled, "KEY " + keyNames()[key].toUpperCase() + " " + scaleNames()[scaleIndex].toUpperCase());
 }
 
 void ScopePanel::refresh()
 {
     if (freeze.getToggleState()) return;
     const double rate = engine.getSampleRateForAnalysis();
+    const double reference = engine.apvts.getRawParameterValue (pid::lockReference)->load();
+    pitch.setReference (reference);
+    trail.setReference (reference);
+    if (viewBox.getSelectedItemIndex() == 1)
+    {
+        pushView();   // the key and scale may have changed
+        trail.update (engine.scopeTap, rate);
+        screen.repaint();
+        return;
+    }
+    trail.clear();
     const int tb = juce::jmax (0, timebaseBox.getSelectedItemIndex());
     if (scope::capture (engine.scopeTap, rate, scope::timebasesMs[tb], (scope::TriggerSource) juce::jmax (0, triggerBox.getSelectedItemIndex()), pitch, frame))
         screen.setFrame (frame, rate);
@@ -375,6 +518,7 @@ void ScopePanel::resized()
         c.setBounds (r.reduced (0, 2));
         right.removeFromTop (8);
     };
+    row (viewLabel, viewBox);
     row (timebaseLabel, timebaseBox);
     row (scaleLabel, scaleBox);
     row (triggerLabel, triggerBox);

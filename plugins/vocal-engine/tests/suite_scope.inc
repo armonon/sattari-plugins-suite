@@ -22,18 +22,18 @@ std::printf ("== Scope accuracy\n");
         VocalEngineProcessor p;
         p.loadPreset (1);
         setParam (p, pid::quality, (float) q);
-        const auto input = phrases (3.0);
-        const auto r = render512 (p, input);
+        const auto phr = phrases (3.0);
+        const auto r = render512 (p, phr);
         const int latency = p.getLatencySamples();
         const int n = 48000;
         std::vector<float> dry ((size_t) n), out ((size_t) n);
         const bool copied = p.scopeTap.copyLatest (dry.data(), out.data(), n);
         float dryErr = 0.0f, outErr = 0.0f;
-        const size_t base = input.size() - (size_t) n;
+        const size_t base = phr.size() - (size_t) n;
         for (int i = 0; i < n; ++i)
         {
             const size_t at = base + (size_t) i;
-            const float expectDry = at >= (size_t) latency ? input[at - (size_t) latency] : 0.0f;
+            const float expectDry = at >= (size_t) latency ? phr[at - (size_t) latency] : 0.0f;
             dryErr = std::max (dryErr, std::abs (dry[(size_t) i] - expectDry));
             outErr = std::max (outErr, std::abs (out[(size_t) i] - 0.5f * (r.left[at] + r.right[at])));
         }
@@ -253,7 +253,7 @@ std::printf ("== Scope accuracy\n");
         columns (x.data(), (int) x.size(), 0.0, 4800.0 / 662.0, 662, cols);
         float top = 0.0f;
         for (auto& c : cols) top = std::max (top, c.hi);
-        check (top == 0.9f, "S8: a one-sample peak survives when 7.25 samples share a pixel column");
+        check (! (top < 0.9f) && ! (top > 0.9f), "S8: a one-sample peak survives when 7.25 samples share a pixel column");
         std::vector<float> ramp { 0.0f, 1.0f };
         columns (ramp.data(), 2, 0.0, 0.25, 4, cols);
         check (std::abs (cols[1].lo - 0.25f) < 1.0e-6f && std::abs (cols[3].hi - 0.75f) < 1.0e-6f,
@@ -278,7 +278,7 @@ std::printf ("== Scope accuracy\n");
         std::vector<float> d (5000), o (5000);
         const bool ok = tap->copyLatest (d.data(), o.data(), 5000);
         bool order = ok;
-        for (int i = 0; i < 5000; ++i) order = order && d[(size_t) i] == ramp[ramp.size() - 5000 + (size_t) i];
+        for (int i = 0; i < 5000; ++i) order = order && std::memcmp (&d[(size_t) i], &ramp[ramp.size() - 5000 + (size_t) i], sizeof (float)) == 0;
         check (order, "S9: after the ring wraps, the newest samples come back oldest first and unchanged");
     }
 
@@ -316,6 +316,134 @@ std::printf ("== Scope accuracy\n");
         if (scopeButton != nullptr) scopeButton->triggerClick();
         juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
         check (panel != nullptr && ! panel->isVisible(), "S10: pressing Scope again closes the panel");
+        ed.reset();
+    }
+
+    // ---- S11: the pitch view ----
+    {
+        // A voice gliding from A3 up to C4 over 2 s against an output held at A#3.
+        auto tap = std::make_unique<Tap>();
+        const int n = (int) (2.5 * sr);
+        std::vector<float> dry ((size_t) n), out ((size_t) n);
+        double ph = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double t = i / sr;
+            const double midi = 57.0 + 3.0 * std::min (1.0, t / 2.0);
+            ph += 440.0 * std::exp2 ((midi - 69.0) / 12.0) / sr;
+            dry[(size_t) i] = 0.4f * (float) std::sin (twoPi * ph);
+            out[(size_t) i] = 0.4f * (float) std::sin (twoPi * 233.0819 * i / sr);
+        }
+        feed (*tap, dry, out);
+        PitchTrail trail;
+        trail.update (*tap, sr);
+        // Each point is measured on the window ending at its time (4096 samples at 48 kHz): the
+        // glide's mean pitch over that window is its pitch half a window earlier.
+        PitchReader probe;
+        probe.prepare (sr);
+        const double lagSec = probe.windowLength() / sr / 2.0;
+        float worstIn = 0.0f, worstOut = 0.0f;
+        int checked = 0;
+        for (int i = 0; i < trail.size(); ++i)
+        {
+            const auto& pt = trail.at (i);
+            const double t = (double) pt.at / sr - lagSec;
+            if (t < 0.1 || t > 1.9) continue;
+            const double expect = 57.0 + 3.0 * t / 2.0;
+            worstIn = std::max (worstIn, (float) std::abs ((pt.in - expect) * 100.0));
+            worstOut = std::max (worstOut, std::abs ((pt.out - 58.0f) * 100.0f));
+            ++checked;
+        }
+        check (checked > 150 && worstIn < 3.0f && worstOut < 1.0f && trail.hopSamples() == 480,
+               juce::String::formatted ("S11: pitch view, a glide A3 -> C4 is traced within %.2f cents at %d points (10 ms apart) and the steady A#3 output within %.2f cents",
+                                        (double) worstIn, checked, (double) worstOut));
+
+        // Points sit at exact multiples of the hop, so they never drift between refreshes.
+        bool grid = true;
+        for (int i = 1; i < trail.size(); ++i) grid = grid && trail.at (i).at - trail.at (i - 1).at == 480 && trail.at (i).at % 480 == 0;
+        const int before = trail.size();
+        feed (*tap, std::vector<float> (9600, 0.0f), std::vector<float> (9600, 0.0f));
+        trail.update (*tap, sr);
+        check (grid && trail.size() == std::min (PitchTrail::points, before + 20) && trail.at (trail.size() - 1).in < 0.0f && trail.at (trail.size() - 1).out < 0.0f,
+               juce::String::formatted ("S11: points land every 480 samples on absolute multiples of the hop (%s); 9600 more samples (200 ms) add exactly 20 points (%d -> %d), and a window of silence is unvoiced (%.2f, %.2f)",
+                                        grid ? "yes" : "no", before, trail.size(), (double) trail.at (trail.size() - 1).in, (double) trail.at (trail.size() - 1).out));
+    }
+    {
+        // How far each trace sits from the key's notes: 230 Hz in, 233.08 Hz (A#3) out.
+        auto tap = std::make_unique<Tap>();
+        feed (*tap, sine (2.5, 230.0, 0.4f, sr), sine (2.5, 233.0819, 0.4f, sr));
+        PitchTrail trail;
+        trail.update (*tap, sr);
+        std::array<bool, 12> chromatic; chromatic.fill (true);
+        const auto d = trail.deviation (chromatic, 2.0);
+        const double exactIn = 1200.0 * std::log2 (233.0819 / 230.0);
+        std::array<bool, 12> cMajor {};
+        for (int pc : { 0, 2, 4, 5, 7, 9, 11 }) cMajor[(size_t) pc] = true;
+        const auto dc = trail.deviation (cMajor, 2.0);
+        check (std::abs (d.in - exactIn) < 0.5 && d.out < 0.5f && d.inPoints >= 190 && std::abs (dc.out - 100.0f) < 0.5f,
+               juce::String::formatted ("S11: off-key, chromatic: 230 Hz reads %.2f cents (exact %.2f), A#3 reads %.2f; in C major A#3 is %.2f cents from A or B (100)",
+                                        (double) d.in, exactIn, (double) d.out, (double) dc.out));
+        trail.setReference (432.0);
+        trail.clear();
+        auto tap2 = std::make_unique<Tap>();
+        feedSame (*tap2, sine (1.0, 432.0, 0.4f, sr));
+        trail.update (*tap2, sr);
+        const auto d2 = trail.deviation (chromatic, 0.5);
+        check (d2.in < 0.5f && std::abs (trail.at (trail.size() - 1).in - 69.0f) < 0.01f,
+               juce::String::formatted ("S11: at A4 = 432 Hz a 432 Hz voice reads A4 exactly (%.3f, %.2f cents off key)", (double) trail.at (trail.size() - 1).in, (double) d2.in));
+    }
+    {
+        // The plugin end to end: Lock pulls a 230 Hz voice onto A#3, and the pitch view shows it.
+        VocalEngineProcessor p;
+        p.loadPreset (2);
+        setParam (p, knobIds[Lock], 1.0f);
+        setParam (p, modeIds[Lock], (float) LockRobotic);
+        setParam (p, pid::key, 0.0f);
+        setParam (p, pid::scale, 0.0f);
+        setParam (p, modeIds[Layers], (float) LayersOff);
+        setParam (p, knobIds[Space], 0.0f);
+        setParam (p, knobIds[Texture], 0.0f);
+        setParam (p, pid::expression, 0.0f);
+        render512 (p, tone (3.0, 230.0, 0.4f));
+        std::unique_ptr<VocalEngineEditor> ed (dynamic_cast<VocalEngineEditor*> (p.createEditor()));
+        std::function<juce::Component* (juce::Component*)> findPanel = [&findPanel] (juce::Component* c) -> juce::Component*
+        {
+            if (dynamic_cast<ve::ui::ScopePanel*> (c) != nullptr) return c;
+            for (auto* ch : c->getChildren()) if (auto* r = findPanel (ch)) return r;
+            return nullptr;
+        };
+        auto* panel = dynamic_cast<ve::ui::ScopePanel*> (findPanel (ed.get()));
+        juce::String header, readout;
+        float devIn = -1.0f, devOut = -1.0f;
+        if (panel != nullptr)
+        {
+            panel->setPitchViewForTests (true);
+            panel->refresh();
+            header = panel->screenForTests().headerText();
+            readout = panel->screenForTests().readoutText();
+            std::array<bool, 12> chromatic; chromatic.fill (true);
+            const auto d = panel->trailForTests().deviation (chromatic, 2.0);
+            devIn = d.in; devOut = d.out;
+            if (auto dir = juce::SystemStats::getEnvironmentVariable ("VE_SNAPSHOT_DIR", {}); dir.isNotEmpty())
+            {
+                ed->setSize (1280, 720);
+                juce::Component* button = nullptr;
+                std::function<void (juce::Component*)> walkFind = [&] (juce::Component* c)
+                { if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getButtonText() == "Scope") button = c; for (auto* ch : c->getChildren()) walkFind (ch); };
+                walkFind (ed.get());
+                if (auto* b = dynamic_cast<juce::Button*> (button)) b->triggerClick();
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (30);
+                panel->refresh();
+                juce::File f (dir + "/scope-pitch.png");
+                f.deleteFile();
+                juce::FileOutputStream os (f);
+                juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), os);
+            }
+        }
+        check (header.startsWith ("PITCH") && header.contains ("KEY C CHROMATIC") && readout.contains ("OUT 233.") && readout.contains ("A#3")
+                   && devIn > 20.0f && devIn < 27.0f && devOut >= 0.0f && devOut < 4.0f,
+               juce::String::formatted ("S11: in the editor, Lock moves a 230 Hz voice onto A#3: the pitch view reads %.1f cents off key in, %.1f out  [", (double) devIn, (double) devOut)
+                   + readout.replaceCharacter ('\n', ' ') + "]");
         ed.reset();
     }
 }

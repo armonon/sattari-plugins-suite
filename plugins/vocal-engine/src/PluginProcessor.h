@@ -6,6 +6,7 @@
 #include <sattari_audio_core/SattariRealtime.h>
 #include "Params.h"
 #include "Scope.h"
+#include "LockMidi.h"
 #include "Presets.h"
 #include "dsp/Analyzer.h"
 #include "dsp/Dynamics.h"
@@ -67,7 +68,7 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return "Vocal Engine"; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }   // Lock MIDI (Note and Chord modes)
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     // At least 10 s; longer when the current Space settings ring longer (Echo feedback).
@@ -293,6 +294,10 @@ private:
     std::atomic<float>* morphAmountParam = nullptr;
     std::atomic<float>* morphTargetParam = nullptr;
     std::atomic<float>* abMatchParam = nullptr;
+    std::atomic<float>* lockMidiParam = nullptr;
+    std::atomic<float>* lockTransposeParam = nullptr;
+    std::atomic<float>* lockReferenceParam = nullptr;
+    ve::LockMidi lockMidi;   // audio thread only
     std::atomic<bool> snapControlsPending { false };   // a host state load: controls jump, no glide
 
     double sr = 48000.0;

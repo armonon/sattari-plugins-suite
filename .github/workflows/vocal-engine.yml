@@ -1,0 +1,105 @@
+name: Vocal Engine
+
+# Builds Vocal Engine on Linux, macOS and Windows, runs its render test suite and validates the
+# plugin with pluginval at strictness 10 on every push that touches it, on any branch.
+on:
+  push:
+    paths:
+      - 'plugins/vocal-engine/**'
+      - 'core/**'
+      - 'cmake/**'
+      - '.github/workflows/vocal-engine.yml'
+  pull_request:
+    paths:
+      - 'plugins/vocal-engine/**'
+      - 'core/**'
+      - 'cmake/**'
+  workflow_dispatch:
+
+concurrency:
+  group: vocal-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLUGINVAL_VERSION: v1.0.4
+
+jobs:
+  linux:
+    name: Linux x86-64 (VST3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch JUCE only
+        run: git submodule update --init --depth 1 third_party/JUCE
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ninja-build unzip \
+            libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libcurl4-openssl-dev libgl1-mesa-dev xvfb
+      - name: Configure
+        run: cmake -S plugins/vocal-engine -B build/ve -G Ninja -DCMAKE_BUILD_TYPE=Release -DSATTARI_COPY_PLUGINS_AFTER_BUILD=OFF
+      - name: Build
+        run: cmake --build build/ve --target SattariVocalEngine_All VocalEngineRenderTest -j"$(nproc)"
+      - name: Render test suite
+        run: xvfb-run -a build/ve/VocalEngineRenderTest_artefacts/Release/VocalEngineRenderTest
+      - name: pluginval (strictness 10)
+        run: |
+          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Linux.zip"
+          unzip -q pluginval.zip
+          xvfb-run -a ./pluginval --strictness-level 10 --validate-in-process --timeout-ms 900000 \
+            "build/ve/SattariVocalEngine_artefacts/Release/VST3/Sattari Vocal Engine.vst3"
+
+  macos:
+    name: macOS arm64 (AU, VST3)
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch JUCE only
+        run: git submodule update --init --depth 1 third_party/JUCE
+      - name: Install build tools
+        run: brew install ninja
+      - name: Configure
+        run: cmake -S plugins/vocal-engine -B build/ve -G Ninja -DCMAKE_BUILD_TYPE=Release -DSATTARI_COPY_PLUGINS_AFTER_BUILD=OFF
+      - name: Build
+        run: cmake --build build/ve --target SattariVocalEngine_All VocalEngineRenderTest -j"$(sysctl -n hw.ncpu)"
+      - name: Render test suite
+        run: build/ve/VocalEngineRenderTest_artefacts/Release/VocalEngineRenderTest
+      - name: pluginval (strictness 10), VST3 and AU
+        run: |
+          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
+          unzip -q pluginval.zip
+          PV=pluginval.app/Contents/MacOS/pluginval
+          ART="build/ve/SattariVocalEngine_artefacts/Release"
+          "$PV" --strictness-level 10 --validate-in-process --timeout-ms 900000 "$ART/VST3/Sattari Vocal Engine.vst3"
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "$ART/AU/Sattari Vocal Engine.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a | grep -i sattari || true
+          "$PV" --strictness-level 10 --validate-in-process --timeout-ms 900000 ~/Library/Audio/Plug-Ins/Components/"Sattari Vocal Engine.component"
+
+  windows:
+    name: Windows x64 (VST3)
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch JUCE only
+        run: git submodule update --init --depth 1 third_party/JUCE
+      - name: Configure
+        run: cmake -S plugins/vocal-engine -B build/ve -G "Visual Studio 17 2022" -A x64 -DSATTARI_COPY_PLUGINS_AFTER_BUILD=OFF
+      - name: Build
+        run: cmake --build build/ve --config Release --target SattariVocalEngine_All VocalEngineRenderTest --parallel
+      - name: Render test suite
+        shell: bash
+        run: build/ve/VocalEngineRenderTest_artefacts/Release/VocalEngineRenderTest.exe
+      - name: pluginval (strictness 10)
+        shell: bash
+        run: |
+          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip"
+          unzip -q pluginval.zip
+          ./pluginval.exe --strictness-level 10 --validate-in-process --timeout-ms 900000 \
+            "build/ve/SattariVocalEngine_artefacts/Release/VST3/Sattari Vocal Engine.vst3"

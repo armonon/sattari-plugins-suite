@@ -21,6 +21,8 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <array>
+#include <algorithm>
 #include <vector>
 
 namespace ve::scope
@@ -65,6 +67,23 @@ public:
         const auto end = written.load (std::memory_order_acquire);
         if (end < (std::uint64_t) count) return false;
         const auto start = end - (std::uint64_t) count;
+        for (int i = 0; i < count; ++i)
+        {
+            const auto slot = (std::size_t) ((start + (std::uint64_t) i) & mask);
+            dryOut[i] = dry[slot].load (std::memory_order_relaxed);
+            outOut[i] = out[slot].load (std::memory_order_relaxed);
+        }
+        std::atomic_thread_fence (std::memory_order_acquire);
+        return intact (start, written.load (std::memory_order_relaxed));
+    }
+
+    // Copies `count` samples of both traces starting at absolute index `start`. Returns false
+    // when they are not all written yet or the writer lapped the copy.
+    bool copyRange (std::uint64_t start, float* dryOut, float* outOut, int count) const
+    {
+        if (count <= 0 || count > capacity - 4096) return false;
+        const auto end = written.load (std::memory_order_acquire);
+        if (start + (std::uint64_t) count > end || ! intact (start, end)) return false;
         for (int i = 0; i < count; ++i)
         {
             const auto slot = (std::size_t) ((start + (std::uint64_t) i) & mask);
@@ -180,7 +199,8 @@ struct Pitch
 {
     float hz = 0.0f;
     int note = -1;          // nearest MIDI note
-    float cents = 0.0f;     // from that note, A4 = 440 Hz
+    float cents = 0.0f;     // from that note, on the reader's concert pitch (A4 = 440 Hz unless set)
+    float midi = 0.0f;      // fractional MIDI note on that concert pitch
     bool valid() const { return note >= 0; }
 };
 
@@ -190,7 +210,8 @@ inline juce::String noteName (int midi)
     return midi < 0 ? juce::String ("-") : juce::String (names[midi % 12]) + juce::String (midi / 12 - 1);
 }
 
-// YIN on the newest window of `x` (the detector's own window length, about 45 ms).
+// YIN on the newest window of `x`: the detector's own window, 45 ms rounded up to a power of
+// two (4096 samples, 85 ms, at 48 kHz).
 class PitchReader
 {
 public:
@@ -201,6 +222,8 @@ public:
         detector.prepare (sampleRate, 60.0f, 1200.0f);
     }
     int windowLength() const { return detector.windowLength(); }
+    void setReference (double a4Hz) { reference = juce::jlimit (400.0, 480.0, a4Hz); }
+    double getReference() const { return reference; }
     Pitch read (const float* x, int n)
     {
         Pitch p;
@@ -211,7 +234,8 @@ public:
         const auto r = detector.analyse();
         if (! r.voiced || r.frequencyHz <= 0.0f) return p;
         p.hz = r.frequencyHz;
-        const float midi = 69.0f + 12.0f * std::log2 (p.hz / 440.0f);
+        const float midi = 69.0f + 12.0f * std::log2 (p.hz / (float) reference);
+        p.midi = midi;
         p.note = juce::jlimit (0, 127, (int) std::lround (midi));
         p.cents = (midi - (float) p.note) * 100.0f;
         return p;
@@ -219,7 +243,120 @@ public:
 
 private:
     sattari::dsp::PitchDetector detector;
+    double rate = 0.0, reference = 440.0;
+};
+
+// Cents from the nearest note whose pitch class (C..B) is enabled, for a fractional MIDI
+// note. 0 when no class is enabled.
+inline float centsOffScale (float midi, const std::array<bool, 12>& enabled)
+{
+    float best = 0.0f;
+    bool any = false;
+    const int centre = (int) std::lround (midi);
+    for (int n = centre - 12; n <= centre + 12; ++n)
+        if (enabled[(size_t) (((n % 12) + 12) % 12)])
+        {
+            const float d = std::abs (midi - (float) n) * 100.0f;
+            if (! any || d < best) { best = d; any = true; }
+        }
+    return any ? best : 0.0f;
+}
+
+// ---- Pitch view: measured pitch of both traces over the last few seconds ----
+// One point every 10 ms, at absolute sample positions (multiples of the hop), each measured by
+// YIN on the window that ends there, on the same aligned traces the waveform view draws.
+// A point is unvoiced (-1) when its window is below -50 dBFS RMS or YIN finds no pitch.
+class PitchTrail
+{
+public:
+    static constexpr int points = 400;   // 4 s at 10 ms
+    struct Point { float in = -1.0f, out = -1.0f; std::uint64_t at = 0; };
+
+    void update (const Tap& tap, double sampleRate)
+    {
+        if (sampleRate <= 0.0) return;
+        if (std::abs (sampleRate - rate) >= 0.5)
+        {
+            rate = sampleRate;
+            reader.prepare (rate);
+            hop = (std::uint64_t) std::lround (rate * 0.01);
+            window = reader.windowLength();
+            dry.assign ((size_t) window, 0.0f);
+            out.assign ((size_t) window, 0.0f);
+            clear();
+        }
+        const auto end = tap.samplesWritten();
+        const auto span = hop * (std::uint64_t) points;
+        // First call, or far behind (the panel was hidden): start a fresh window of points.
+        if (next == 0 || end > next + span)
+        {
+            clear();
+            std::uint64_t first = end > span ? end - span : 0;
+            first = (first / hop + 1) * hop;
+            next = std::max<std::uint64_t> (first, ((std::uint64_t) window / hop + 1) * hop);
+        }
+        while (next <= end)
+        {
+            Point p;
+            p.at = next;
+            if (tap.copyRange (next - (std::uint64_t) window, dry.data(), out.data(), window))
+            {
+                p.in = measure (dry.data());
+                p.out = measure (out.data());
+            }
+            push (p);
+            next += hop;
+        }
+    }
+
+    void setReference (double a4Hz) { reader.setReference (a4Hz); }
+    double reference() const { return reader.getReference(); }
+    int size() const { return count; }
+    // Oldest first: i = 0 .. size() - 1.
+    const Point& at (int i) const { return ring[(size_t) ((head + points - count + i) % points)]; }
+    std::uint64_t hopSamples() const { return hop; }
+
+    // Mean cents from the nearest enabled note over the voiced points of the last `seconds`.
+    struct Deviation { float in = -1.0f, out = -1.0f; int inPoints = 0, outPoints = 0; };
+    Deviation deviation (const std::array<bool, 12>& enabled, double seconds) const
+    {
+        Deviation d;
+        double si = 0.0, so = 0.0;
+        const int want = std::min (count, (int) std::lround (seconds * 100.0));
+        for (int i = count - want; i < count; ++i)
+        {
+            const auto& p = at (i);
+            if (p.in >= 0.0f) { si += centsOffScale (p.in, enabled); ++d.inPoints; }
+            if (p.out >= 0.0f) { so += centsOffScale (p.out, enabled); ++d.outPoints; }
+        }
+        if (d.inPoints > 0) d.in = (float) (si / d.inPoints);
+        if (d.outPoints > 0) d.out = (float) (so / d.outPoints);
+        return d;
+    }
+
+    void clear() { count = 0; head = 0; next = 0; }
+
+private:
+    float measure (const float* x)
+    {
+        const auto l = scope::measure (x, window);
+        if (l.rmsDb() < -50.0f) return -1.0f;
+        const auto p = reader.read (x, window);
+        return p.valid() ? p.midi : -1.0f;
+    }
+    void push (const Point& p)
+    {
+        ring[(size_t) head] = p;
+        head = (head + 1) % points;
+        count = std::min (count + 1, points);
+    }
+
+    PitchReader reader;
+    std::array<Point, points> ring {};
+    std::vector<float> dry, out;
     double rate = 0.0;
+    std::uint64_t hop = 480, next = 0;
+    int window = 0, head = 0, count = 0;
 };
 
 // ---- One frame: what the panel draws ----

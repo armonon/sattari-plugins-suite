@@ -86,6 +86,46 @@ defaults and the architecture comes from the stored preset.
 
 ![Studio](docs/studio.png)
 
+## Since v0.3: Lock control and the Scope
+
+**Lock tuning** (the row under the knobs):
+- **MIDI.** Off: Lock follows the key and scale. Note: the voice locks to the newest MIDI note
+  you hold (play a melody and the voice sings it). Chord: the notes you hold, in any octave,
+  become the scale, so Lock follows the song's chords. Releasing every note falls back to the
+  key and scale. Notes take effect on the 32-sample control grid, so the result is the same
+  whatever block sizes the host uses. The plugin now accepts MIDI (on AU it is a music
+  effect, `aumf`, so hosts can route MIDI to it).
+- **Transpose**, −12 to +12 semitones after correction.
+- **A4 tuning**, 415 to 466 Hz: Lock's note grid follows it, so a 432 Hz session is not pulled
+  31.8 cents sharp.
+
+Measured by the render suite (Robotic, Lock 100%): C4 held over a sung A3 comes out at
+261.44 Hz (−1.2 cents); C–E–G held turns a 320 Hz note into E4 at −0.1 cents where chromatic
+gives D#4; transpose +12/−5/+7 lands within 2 cents; a 432 Hz voice stays at 432 Hz with
+A4 = 432 and is pulled to 440 with A4 = 440.
+
+**The Scope** (header button): a dual-trace oscilloscope of the dry input and the output.
+- The dry trace is the input delayed by the reported latency, so the two traces line up
+  sample for sample. Both are (L+R)/2 in full-scale units.
+- The timebase is exact (0.5 to 50 ms per division, at any sample rate). The trigger is a
+  rising zero crossing located to a fraction of a sample. Each pixel column draws the min and
+  max of its samples, so a one-sample peak is never lost.
+- Readouts, measured from the drawn samples: pitch (YIN) with note and cents, crest factor,
+  RMS in dBFS and clipping.
+- **Pitch view**: the measured pitch of both traces over the last 4 s, every 10 ms, on a grid
+  of the key's notes. It also shows the mean distance from the nearest key note over the last
+  2 s, for the input and the output: how much Lock is tightening. Its A4 follows Lock's.
+
+The suite checks each element against exact values: traces equal the delayed input and the
+host output with zero error at both qualities; 1 kHz at 1 ms/div shows exactly 10 cycles; the
+trigger lands within 0.0001 samples of the true crossing; a glide is traced within 0.1 cents;
+a 230 Hz voice reads 23.0 cents off key (exact 23.04). With the full preset the output sits
+0.68 samples behind the dry trace; that is the group delay of Space's Distance low-pass (the
+same filter alone shifts the same clicks 0.69 samples), and every other slot is aligned to
+within 0.01 samples.
+
+![Scope](docs/scope.png)
+
 ## The rack (v0.2)
 
 - Eight slots. The default chain is the v0.1 signal path: Lock, Presence, Impact, Texture,
@@ -143,8 +183,15 @@ state rejection, zero C++ allocations on the audio thread and click-free edits. 
 - taste learning, and reference analysis (pitch tightness, key, reverb, width)
 - zero allocations with every new engine automated
 
+Run it under a virtual display on Linux (`xvfb-run -a ...`): the editor tests open windows.
+`VE_SNAPSHOT_DIR=<dir>` also writes the Scope's pitch view to `<dir>/scope-pitch.png`.
+
+CI: `.github/workflows/vocal-engine.yml` builds on Linux (VST3), macOS (AU, VST3) and Windows
+(VST3), runs this suite and pluginval at strictness 10 (AU too) on every push that touches the
+plugin, on any branch.
+
 Options:
-- `--snapshot docs/editor.png [scale] [Mixer|Studio|Assistant]` renders the editor (optionally with a panel open) to an image.
+- `--snapshot docs/editor.png [scale] [Mixer|Studio|Scope|Assistant]` renders the editor (optionally with a panel open) to an image.
 - `--dump <dir>` writes reference renders; `--null <dir>` compares against renders written by
   another build (the v0.1 session null).
 - `--bench [n]` measures per-callback CPU (p50/p99/max) and memory for 1 and 8 instances at 48 and 96 kHz / 64; `n` runs one configuration in a fresh process. `VE_BENCH_EMPTY=0,4` empties those rack slots first, to see what each module costs.
@@ -163,7 +210,9 @@ Options:
 | `src/dsp/` | Gate, Lock (Extreme Live engine + VoxSynth Vox mode), Presence, Impact, Texture, Layers (doubles, wide, harmony, VoxSynth choir), bus strip, FDN reverb, Space (delay, throws, atmosphere), limiter, analyser |
 | `src/PluginEditor.*` | Look, main screen with knobs and details, header, morph and Smart Lock strip |
 | `src/EditorPanels.*` | Mixer, Studio (Processors, Performance, Rack) and the Assistant panel |
-| `tests/render_test.cpp` | Offline render test |
+| `src/Scope.h`, `src/ScopePanel.*` | Scope capture (lock-free, sample-aligned), timebase, trigger, readouts, pitch trail; the panel |
+| `src/LockMidi.h` | Held MIDI notes for Lock's Note and Chord modes (grid-timed, allocation-free) |
+| `tests/render_test.cpp`, `tests/suite_*.inc` | Offline render test and its suites (state, DSP, Assistant, UI, merge, Scope, Lock) |
 
 ## Known limits
 
@@ -186,10 +235,14 @@ Options:
   (each slot can take a module of up to 16384 samples, and the Layers sends are delayed
   through the same budgets), so modules can be inserted live without allocating on the
   audio thread.
-- Tested offline (the render suite, on macOS and Linux) and with pluginval 1.0.4 at
-  strictness 10 on the Linux VST3 (passes, editor tests included). Not yet run through auval
-  or pluginval on macOS, not yet tested in any DAW, and not yet listened to. Release stays
-  blocked on those.
+- Tested offline (the render suite) and with pluginval 1.0.4 at strictness 10 on the Linux
+  VST3 (passes, editor tests included). The new CI workflow runs the same on macOS (AU and
+  VST3) and Windows; until it has passed there, those platforms are unverified. Not yet tested
+  in any DAW and not yet listened to. Release stays blocked on those.
+- The Scope's pitch view starts with the audio the capture still holds (2.7 s at 48 kHz) and
+  fills to 4 s from then on. In Chord mode it marks the key's notes, not the held chord.
+- Lock MIDI follows the newest note (Note) or every held note (Chord); velocity, pitch bend
+  and MIDI channel are ignored.
 
 ## Licence
 

@@ -23,6 +23,10 @@ class ScopeScreen : public juce::Component
 public:
     void setFrame (const scope::Frame& f, double sampleRate);
     void setView (int timebaseIndex, int scaleIndex, scope::TriggerSource, bool showDry, bool showOut, bool frozen);
+    // Pitch view: the measured pitch of both traces over the last 4 s on a note grid, with the
+    // key's notes marked and how far each trace sits from them.
+    void setPitchView (bool on, const scope::PitchTrail* trail, const std::array<bool, 12>& enabledNotes, const juce::String& keyText);
+    bool showingPitch() const { return pitchMode; }
     void paint (juce::Graphics&) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
@@ -39,6 +43,12 @@ private:
     scope::TriggerSource trigger = scope::TriggerSource::Dry;
     bool drawDry = true, drawOut = true, isFrozen = false;
     std::vector<scope::Column> cols;
+    bool pitchMode = false;
+    const scope::PitchTrail* trail = nullptr;
+    std::array<bool, 12> notes {};
+    juce::String keyLabel;
+    void paintPitch (juce::Graphics&, juce::Rectangle<float> grid);
+    float pitchCentre() const;
 };
 
 class ScopePanel : public juce::Component, private juce::Timer
@@ -53,6 +63,8 @@ public:
     void refresh();   // captures a new frame now (the timer calls it 30 times a second)
     ScopeScreen& screenForTests() { return screen; }
     void setTimebaseIndex (int i) { timebaseBox.setSelectedItemIndex (i, juce::sendNotificationSync); }
+    void setPitchViewForTests (bool on) { viewBox.setSelectedItemIndex (on ? 1 : 0, juce::sendNotificationSync); }
+    const scope::PitchTrail& trailForTests() const { return trail; }
 
 private:
     void timerCallback() override { refresh(); }
@@ -63,9 +75,10 @@ private:
     ScopeScreen screen;
     scope::PitchReader pitch;
     scope::Frame frame;
+    scope::PitchTrail trail;
 
-    juce::Label title, subtitle, timebaseLabel, scaleLabel, triggerLabel, tracesLabel;
-    juce::ComboBox timebaseBox, scaleBox, triggerBox;
+    juce::Label title, subtitle, viewLabel, timebaseLabel, scaleLabel, triggerLabel, tracesLabel;
+    juce::ComboBox viewBox, timebaseBox, scaleBox, triggerBox;
     juce::ToggleButton showDry { "Dry" }, showOut { "Output" }, freeze { "Freeze" };
     std::array<ParamSlider, ve::NumKnobs> knobs;
     std::array<juce::Label, ve::NumKnobs> knobLabels;

@@ -84,6 +84,12 @@ struct StageContext
     int key = 9;
     int scaleIndex = 0;
     std::array<bool, 12> scale {};
+    // Lock (v0.4): a MIDI note to lock to (-1: none), held notes as the scale (absolute pitch
+    // classes C..B, used when lockChordActive), a transpose and the concert pitch.
+    int lockMidiNote = -1;
+    bool lockChordActive = false;
+    std::array<bool, 12> lockChord {};
+    float lockTransposeCents = 0.0f, lockReferenceHz = 440.0f;
     float activity = 0.0f;
     double bpm = 120.0;
     unsigned revision = 0;      // bumped whenever the values above change

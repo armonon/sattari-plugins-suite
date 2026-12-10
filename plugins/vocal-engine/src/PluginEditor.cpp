@@ -679,6 +679,33 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     detailsCaption.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (detailsCaption);
 
+    // ---- Lock tuning ----
+    ve::ui::styleCaption (lockTuningLabel, "Lock tuning", 12.0f);
+    lockTuningLabel.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    for (auto [label, text] : { std::pair { &lockMidiLabel, "MIDI" }, std::pair { &lockTransposeLabel, "Transpose" }, std::pair { &lockReferenceLabel, "A4 tuning" } })
+    {
+        ve::ui::styleCaption (*label, text, 12.0f);
+        label->setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (*label);
+    }
+    addAndMakeVisible (lockTuningLabel);
+    addChoice (lockMidiBox, pid::lockMidi, { "Off", "Note", "Chord" }, "Lock MIDI",
+               "Off: Lock follows the key and scale. Note: the voice locks to the newest MIDI note you hold. Chord: the notes you hold become the scale");
+    for (auto [slider, id] : { std::pair { &lockTransposeSlider, pid::lockTranspose }, std::pair { &lockReferenceSlider, pid::lockReference } })
+    {
+        slider->setSliderStyle (juce::Slider::LinearHorizontal);
+        slider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 20);
+        addAndMakeVisible (*slider);
+        sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, id, *slider));
+        slider->onDragStart = [this] { engine.captureUndo(); };
+    }
+    describe (lockTransposeSlider, "Lock transpose", "Moves the corrected voice up or down in semitones, after Lock");
+    describe (lockReferenceSlider, "Lock concert pitch", "The tuning of A4 that Lock's notes are anchored to, 415 to 466 Hz");
+    lockTransposeSlider.textFromValueFunction = [p = apvts.getParameter (pid::lockTranspose)] (double v) { return p->getText (p->convertTo0to1 ((float) v), 16); };
+    lockReferenceSlider.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " Hz"; };
+    lockTransposeSlider.updateText();
+    lockReferenceSlider.updateText();
+
     expressionSlider.setSliderStyle (juce::Slider::LinearHorizontal);
     expressionSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 48, 20);
     describe (expressionSlider, "Expression", "How much your delivery moves the sound: onsets add punch, held notes open the delay, whispers bring detail forward");
@@ -778,7 +805,9 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     for (auto& m : modeBoxes) mainScreen.push_back (&m);
     for (auto& d : details) mainScreen.push_back (d.get());
     for (auto* c : std::initializer_list<juce::Component*> { &detailsCaption, &expressionSlider, &inGainSlider, &outGainSlider, &expressionLabel,
-                                                             &mapLabel, &inLabel, &outLabel, &mapPad, &inMeter, &outMeter })
+                                                             &mapLabel, &inLabel, &outLabel, &mapPad, &inMeter, &outMeter,
+                                                             &lockTuningLabel, &lockMidiLabel, &lockTransposeLabel, &lockReferenceLabel,
+                                                             &lockMidiBox, &lockTransposeSlider, &lockReferenceSlider })
         mainScreen.push_back (c);
 
     mixer = std::make_unique<ve::ui::MixerPanel> (engine);
@@ -1153,6 +1182,21 @@ void VocalEngineEditor::layout()
         auto exprRow = knobArea.withY (y0 + knobBlock + 12).withHeight (26).reduced (60, 0);
         expressionLabel.setBounds (exprRow.removeFromLeft (76));
         expressionSlider.setBounds (exprRow);
+    }
+    {
+        // Lock tuning sits under the knob columns (below Expression when the map is hidden).
+        auto row = knobArea.withY (y0 + knobBlock + (showMap ? 14 : 12 + 26 + 10)).withHeight (26).reduced (4, 0);
+        lockTuningLabel.setBounds (row.removeFromLeft (82));
+        const int w = row.getWidth();
+        lockMidiLabel.setBounds (row.removeFromLeft (36));
+        row.removeFromLeft (6);
+        lockMidiBox.setBounds (row.removeFromLeft (w * 13 / 100));
+        lockTransposeLabel.setBounds (row.removeFromLeft (w * 13 / 100));
+        row.removeFromLeft (6);
+        lockTransposeSlider.setBounds (row.removeFromLeft (w * 27 / 100));
+        lockReferenceLabel.setBounds (row.removeFromLeft (w * 15 / 100));
+        row.removeFromLeft (6);
+        lockReferenceSlider.setBounds (row);
     }
 
     knobArea = knobArea.withY (y0).withHeight (knobBlock);

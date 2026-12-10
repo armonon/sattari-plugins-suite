@@ -54,6 +54,10 @@ inline constexpr const char* bypass      = "bypass";
 inline constexpr const char* morphAmount = "morph_amount";
 inline constexpr const char* morphTarget = "morph_target";
 inline constexpr const char* abMatch     = "ab_match";
+// v0.4: Lock follows MIDI, transposes, and tunes to any concert pitch.
+inline constexpr const char* lockMidi      = "lock_midi";
+inline constexpr const char* lockTranspose = "lock_transpose";
+inline constexpr const char* lockReference = "lock_reference";
 } // namespace pid
 
 // Mode indices, in the order of modeChoices().
@@ -64,6 +68,9 @@ enum PresenceMode { PresenceNatural, PresenceForward, PresenceRadio, PresenceDar
 enum LayersMode   { LayersOff, LayersDouble, LayersWide, LayersHarmony, LayersChoir };
 enum SpaceMode    { SpaceRoom, SpaceHall, SpaceEcho, SpaceAtmosphere };
 enum Quality      { QualityTracking, QualityMix };
+// Lock MIDI: Note locks the voice to the newest held note; Chord makes the held notes the
+// scale. With no note held, Lock falls back to the key and scale.
+enum LockMidiMode { LockMidiOff, LockMidiNote, LockMidiChord };
 
 inline constexpr unsigned modeBit (int mode) { return 1u << (unsigned) mode; }
 

@@ -29,6 +29,9 @@ VocalEngineProcessor::VocalEngineProcessor()
     scaleParam = apvts.getRawParameterValue (pid::scale);
     qualityParam = apvts.getRawParameterValue (pid::quality);
     bypassParam = apvts.getRawParameterValue (pid::bypass);
+    lockMidiParam = apvts.getRawParameterValue (pid::lockMidi);
+    lockTransposeParam = apvts.getRawParameterValue (pid::lockTranspose);
+    lockReferenceParam = apvts.getRawParameterValue (pid::lockReference);
     morphAmountParam = apvts.getRawParameterValue (pid::morphAmount);
     morphTargetParam = apvts.getRawParameterValue (pid::morphTarget);
     abMatchParam = apvts.getRawParameterValue (pid::abMatch);
@@ -329,6 +332,7 @@ void VocalEngineProcessor::reset()
         sendDelayBudget[(size_t) s] = 0;
     }
     sampleCounter = 0;
+    lockMidi.reset();
     firstControl = true;
     poisonedSlots = 0;
     outputGuard.reset();
@@ -387,6 +391,16 @@ void VocalEngineProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 {
     juce::ScopedNoDenormals noDenormals;
     const auto startTicks = juce::Time::getHighResolutionTicks();
+    // Lock MIDI: queue the notes with their time from playback start. They take effect at the
+    // first control grid boundary at or after that time, whatever the host's block sizes.
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        const auto at = sampleCounter + meta.samplePosition;
+        if (m.isNoteOn()) lockMidi.add (at, m.getNoteNumber(), true);
+        else if (m.isNoteOff()) lockMidi.add (at, m.getNoteNumber(), false);
+        else if (m.isAllNotesOff() || m.isAllSoundOff()) lockMidi.addAllOff (at);
+    }
     midi.clear();
     const int numIn = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
@@ -424,6 +438,7 @@ void VocalEngineProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             if (transitionPending.exchange (false)) outputGuard.beginTransition();
             wantedQuality = juce::jlimit (0, 1, (int) qualityParam->load());
             if (poisonedSlots != 0) recoverPoisonedSlots();
+            lockMidi.consume (sampleCounter);
             updateControl();
             updateRackLatency (controlChunk);
         }
@@ -588,6 +603,14 @@ void VocalEngineProcessor::updateControl()
     context.key = ls.key;
     context.scaleIndex = ls.scaleIndex;
     context.scale = scaleMask (ls.scaleIndex);
+    {
+        const int midiMode = juce::jlimit (0, 2, (int) lockMidiParam->load());
+        context.lockMidiNote = midiMode == LockMidiNote ? lockMidi.newestNote() : -1;
+        context.lockChordActive = midiMode == LockMidiChord && lockMidi.anyHeld();
+        context.lockChord = context.lockChordActive ? lockMidi.heldClasses() : std::array<bool, 12> {};
+        context.lockTransposeCents = 100.0f * (float) juce::roundToInt (juce::jlimit (-12.0f, 12.0f, lockTransposeParam->load()));
+        context.lockReferenceHz = juce::jlimit (415.0f, 466.0f, lockReferenceParam->load());
+    }
     context.activity = analyzer.getActivity();
     context.bpm = bpm;
     ++context.revision;

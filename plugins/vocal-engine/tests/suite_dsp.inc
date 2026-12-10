@@ -436,13 +436,21 @@
             feed (b);
             if (b == 300) block.setSample (0, 17, std::numeric_limits<float>::quiet_NaN());
             const int n = 1 + rng.nextInt (256);
+            // Lock MIDI in Note and Chord modes, with transpose and concert pitch automated.
+            if (b % 70 == 20) setParam (p, pid::lockMidi, (float) ((b / 70) % 3));
+            if (b % 50 == 25) setParam (p, pid::lockTranspose, (float) (rng.nextInt (25) - 12));
+            if (b % 90 == 30) setParam (p, pid::lockReference, 415.0f + 51.0f * rng.nextFloat());
+            midi.clear();
+            if (b % 3 == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 48 + rng.nextInt (24), (juce::uint8) 90), rng.nextInt (n));
+            if (b % 4 == 1) midi.addEvent (juce::MidiMessage::noteOff (1, 48 + rng.nextInt (24)), rng.nextInt (n));
+            if (b == 400) midi.addEvent (juce::MidiMessage::allNotesOff (1), 0);
             juce::AudioBuffer<float> view (block.getArrayOfWritePointers(), 2, n);
             allocationProbe::armed = true;
             p.processBlock (view, midi);
             allocationProbe::armed = false;
         }
         check (allocationProbe::count.load() == 0,
-               juce::String::formatted ("T1: zero allocations (new, aligned new, malloc, calloc, realloc) in 600 callbacks of 1-256 samples with quality, bypass, Layers bypass, module swaps, bus cuts and drive automated and a NaN input (%d counted)",
+               juce::String::formatted ("T1: zero allocations (new, aligned new, malloc, calloc, realloc) in 600 callbacks of 1-256 samples with quality, bypass, Layers bypass, module swaps, bus cuts, drive and Lock MIDI/transpose/reference automated, MIDI notes and a NaN input (%d counted)",
                                         allocationProbe::count.load()));
     }
 }

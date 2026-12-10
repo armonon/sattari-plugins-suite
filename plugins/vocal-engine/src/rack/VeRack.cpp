@@ -63,6 +63,8 @@ private:
         const auto& s = context.settings;
         stage.setParams (at (s, EP::Correction), at (s, EP::RetuneMs), at (s, EP::Humanize), context.key, context.scale, context.modes[Lock],
                          at (s, EP::VoxBlend), at (s, EP::LockGlide));
+        stage.setMidiAndTuning (context.lockMidiNote, context.lockChordActive ? &context.lockChord : nullptr,
+                                context.lockTransposeCents, context.lockReferenceHz);
     }
     void processStage (juce::AudioBuffer<float>& b) override
     { processMid (b, mid.data(), side.data(), [this] (float* x, int n) { stage.process (x, n); }); }

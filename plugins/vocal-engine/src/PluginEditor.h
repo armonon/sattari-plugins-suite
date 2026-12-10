@@ -187,6 +187,10 @@ private:
     std::array<juce::ComboBox, ve::NumKnobs> modeBoxes;
     std::vector<std::unique_ptr<ve::ui::DetailStrip>> details;
     juce::Label detailsCaption;
+    // Lock tuning (v0.4): MIDI control, transpose and concert pitch.
+    juce::Label lockTuningLabel, lockMidiLabel, lockTransposeLabel, lockReferenceLabel;
+    juce::ComboBox lockMidiBox;
+    ve::ui::ParamSlider lockTransposeSlider, lockReferenceSlider;
 
     ve::ui::ParamSlider expressionSlider, inGainSlider, outGainSlider;
     juce::Label expressionLabel, mapLabel, inLabel, outLabel;
