@@ -256,6 +256,112 @@ inline int run()
         check (stereoError < 0.001 && blockError < 0.0001, "poly must preserve proportional stereo and callback/recall invariance");
     }
 
+    // Plucked chords. With Amount at zero the engine must return its input. A chord
+    // played 35 cents sharp must come out like the same chord played in tune
+    // through each attack, and closer to it than the free-running phase reference.
+    for (double sr : {44100.0, 48000.0, 96000.0})
+    {
+        auto plucks = [&] (double detuneCents)
+        {
+            juce::AudioBuffer<float> b (2, (int) (sr * 3.0));
+            b.clear();
+            for (double onset = 0.5; onset < 2.8; onset += 0.5)
+                for (double midi : {60.0, 64.0, 67.0})
+                    for (int h = 1; h <= 8; ++h)
+                    {
+                        const double f = hz (midi + detuneCents * 0.01) * h;
+                        for (int i = (int) (onset * sr); i < b.getNumSamples(); ++i)
+                        {
+                            const double t = i / sr - onset;
+                            if (t > 0.5) break;
+                            const auto v = (float) (0.05 / h * std::exp (-9.0 * t)
+                                           * std::sin (juce::MathConstants<double>::twoPi * f * t));
+                            b.addSample (0, i, v); b.addSample (1, i, 0.5f * v);
+                        }
+                    }
+            return b;
+        };
+        auto renderPlucks = [&] (const juce::AudioBuffer<float>& input, bool anchored, float amount, int& latency)
+        {
+            SattariAutoPitchAudioProcessor p; setup (p, amount);
+            p.setPolyAttackAnchoringForTesting (anchored);
+            auto out = render (p, input, sr, 256);
+            latency = p.getLatencySamples();
+            return out;
+        };
+        // Error against `wanted` in the first 25 ms of each note, in dB.
+        auto attackError = [&] (const juce::AudioBuffer<float>& wanted, const juce::AudioBuffer<float>& b, int delay)
+        {
+            double error = 0, energy = 0;
+            for (double onset = 1.0; onset < 2.3; onset += 0.5)
+                for (int i = (int) (onset * sr); i < (int) ((onset + 0.025) * sr); ++i)
+                {
+                    const double x = wanted.getSample (0, i), d = b.getSample (0, i + delay) - x;
+                    error += d * d; energy += x * x;
+                }
+            return 10.0 * std::log10 (error / energy + 1.0e-20);
+        };
+        int delay = 0;
+        const auto tuned = plucks (0.0), sharp = plucks (35.0);
+        const double passNew = attackError (sharp, renderPlucks (sharp, true, 0.0f, delay), delay);
+        const auto fixed = renderPlucks (sharp, true, 1.0f, delay);
+        const double errorNew = attackError (tuned, fixed, delay);
+        const double errorOld = attackError (tuned, renderPlucks (sharp, false, 1.0f, delay), delay);
+        double stereoError = 0;
+        for (int i = 0; i < fixed.getNumSamples(); ++i)
+            stereoError = std::max (stereoError, std::abs ((double) fixed.getSample (1, i) - 0.5 * fixed.getSample (0, i)));
+        std::printf ("poly attack %.0f Hz pass-through=%.1f dB | corrected-attack error new=%.1f old=%.1f dB | stereo error=%.3g\n",
+                     sr, passNew, errorNew, errorOld, stereoError);
+        check (passNew < -60.0, "poly at zero Amount must return its input");
+        check (errorNew < errorOld - 3.0, "attack alignment must reduce the corrected attack's error by at least 3 dB");
+        check (stereoError < 0.001, "attack alignment must preserve proportional stereo");
+    }
+
+    // A note held through someone else's attacks must stay corrected and level:
+    // realigning it at every hit cancels its correction or makes it dip.
+    for (double sr : {48000.0, 96000.0})
+        for (double spacing : {0.5, 0.167, 0.05, 0.03})
+        {
+            const double target = hz (69.0);
+            auto held = tone (sr, hz (69.35), 4.0);
+            juce::Random random (7);
+            const int length = (int) (0.012 * sr);
+            for (double at = 0.5; at < 3.9; at += spacing)
+            {
+                float last = 0.0f;
+                for (int i = 0; i < length; ++i)
+                {
+                    const float noise = (random.nextFloat() * 2.0f - 1.0f) * (float) std::exp (-i / (0.002 * sr));
+                    held.addSample (0, (int) (at * sr) + i, 0.2f * (noise - last));
+                    last = noise;
+                }
+            }
+            SattariAutoPitchAudioProcessor p; setup (p);
+            const auto out = render (p, held, sr, 256);
+            // Follow the target pitch in 40 ms steps after the first second.
+            double lowest = 1.0e9, highest = 0.0;
+            const int step = (int) (0.04 * sr);
+            for (int start = (int) sr; start + step < (int) (3.8 * sr); start += step)
+            {
+                double re = 0, im = 0, weight = 0;
+                for (int i = 0; i < step; ++i)
+                {
+                    const double w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / step);
+                    const double angle = juce::MathConstants<double>::twoPi * target * (start + i) / sr;
+                    re += w * out.getSample (0, start + i) * std::cos (angle);
+                    im += w * out.getSample (0, start + i) * std::sin (angle); weight += w;
+                }
+                const double level = 2.0 * std::sqrt (re * re + im * im) / weight;
+                lowest = std::min (lowest, level); highest = std::max (highest, level);
+            }
+            const double ripple = 20.0 * std::log10 (highest / (lowest + 1.0e-12));
+            const double tuned = mag (out, sr, target), untuned = mag (out, sr, hz (69.35));
+            std::printf ("poly held note %.0f Hz, hits every %.0f ms: ripple=%.2f dB tuned/untuned=%.1f dB\n",
+                         sr, spacing * 1000.0, ripple, 20.0 * std::log10 (tuned / (untuned + 1.0e-12)));
+            check (ripple < 1.5, "a held note must not dip when other notes or drums attack");
+            check (tuned > 10.0 * untuned, "a held note must stay corrected when other notes or drums attack");
+        }
+
     {
         SattariAutoPitchAudioProcessor p; setup (p); p.prepareToPlay (48000, 512);
         param (p, "liveMode", 1);

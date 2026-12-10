@@ -273,6 +273,9 @@ public:
         preparedStartOptimizationEnabled = enabled;
         pristinePreparedState.store (false, std::memory_order_release);
     }
+    // Set only before prepare. False keeps the previous free-running phase
+    // synthesis as a reference; this is not a product parameter.
+    void setPolyAttackAnchoringForTesting (bool enabled) noexcept { pvAttackAnchoringForTesting = enabled; }
     struct PolyYinPrefixStats
     {
         std::uint64_t prepared = 0, consumed = 0, fallback = 0;
@@ -1082,6 +1085,16 @@ private:
     std::vector<sattari::poly::PeakTracker> pvPeakTrackers;   // per-channel temporal harmonic evidence
     // Poly Harmony (opt-in): a dedicated per-channel phase accumulator + per-peak harmony
     // ratio, so the harmony voice is phase-coherent and fully isolated from the corrected voice.
+    // Attack-anchored synthesis: [ch][half+1] phase offset of the region that owned
+    // each bin last frame, and the newest attack's position in the window (-1: none).
+    std::vector<std::vector<float>> pvAnchorPhase;
+    // Magnitudes of the last frame, and of the frame before the current attack.
+    std::vector<std::vector<float>> pvPreviousMag, pvPreAttackMag;
+    int  pvAttackPosition = -1;
+    bool pvAttackIsNew = false;
+    bool pvAttackAnchoring = true;
+    bool pvAttackAnchoringForTesting = true;
+    void updatePolyAttackAnchor();
     std::vector<std::vector<float>> pvSumPhaseHarm;           // [ch][half+1]
     std::vector<float> pvPeakHarmRatio;                       // per-peak harmony (diatonic-3rd) ratio
     // Tonal Focus (opt-in): a causal HPSS mask per channel classifies each analysis bin as

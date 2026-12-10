@@ -241,9 +241,54 @@ can still evict pages under later memory pressure. Deadline benefit is **not
 established** until the full timing matrix passes once on a freshly staged,
 signed candidate on an idle host without swap pressure.
 
+### POLY attack clarity (2026-12-09, unqualified)
+
+POLY was rendered on seven real guitar, electric-piano and synth recordings, each
+as recorded and at +/-35 cents (21 renders). Tuning was already accurate, but note
+attacks were softened. The vocoder accumulated each partial's phase independently
+and never realigned it at a new note; even unshifted bins drifted.
+
+`updatePolyAttackAnchor` now finds one attack position per frame for all channels.
+Each spectral region is moved by whole bins and rotated by one phase measured from
+that attack, so partials line up there as they did in the input.
+
+| Measure | Previous | New |
+|---|---|---|
+| Mean attack-rise loss, 21 real renders | 7.2 dB | 4.1 dB |
+| Mean tuning offset, same renders | 0.3 cents | 0.6 cents |
+| Worst tuning offset | 1.2 cents | 3.1 cents |
+| Corrected-attack error, 48 kHz synthetic plucks | +3.1 dB | -11.6 dB |
+
+Attack rise improved in 17 of 21 renders; the other four lost 0.3-0.4 dB more.
+With Amount at zero the new engine returns its input to below -139 dB.
+Earlier grouping of harmonics and single-frame pitch estimates at attacks were also
+tried; neither helped on the real recordings and both were removed.
+Latency is unchanged. Human listening has not happened yet. This deliberately
+changes POLY's audio, so the exact-RC2-audio gate needs a new reference for POLY.
+`SATTARI_POLY_ATTACK_ANCHOR=0` selects the previous synthesis for comparison.
+
+**Held-note defect found and fixed (2026-12-10).** An independent review found
+that the first version realigned every partial at every attack, including notes
+already sounding. In the real engine a held 449 Hz tone (A4 +35 cents) under short
+noise hits lost its correction or dipped by up to 30 dB; the previous engine did
+not. The table above is from that first version.
+
+Only partials that at least doubled in magnitude since the frame before the attack
+are now realigned. Held tones under hits every 30 to 500 ms stay level within
+0.03 dB and tuned (56 dB above the uncorrected pitch) at 48 and 96 kHz. On the same
+21 real renders the mean attack-rise loss is 4.5 dB (previous engine 7.2), better
+in 16, with a worst regression of 1.5 dB. The polyphonic contract covers both cases.
+
+### Lost qualification workspace (2026-12-08)
+
+`/tmp/sattari-tuning-20261204` was erased by a restart on 2026-12-08. The final10
+bundles, raw timing data and measurement-host revision 2 are gone; only the results
+recorded in this document remain. Keep future qualification tools and evidence
+outside `/tmp`. The host must be rebuilt before timing can be qualified.
+
 ## Build and exact-artifact sequence
 
-Use `/tmp/sattari-tuning-20261204/build-native` for native correctness and a
+Use a durable folder outside `/tmp`, previously `/tmp/sattari-tuning-20261204/build-native`, for native correctness and a
 separate `build-universal` for final arm64/x86_64 AU/VST3. Use Release, macOS13.3,
 the pinned required ONNX1.22.0 SDK, Rubber Band, and copying after build OFF.
 The focused root is `packaging/tuning-candidate`; the root suite supplies the
