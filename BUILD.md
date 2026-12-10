@@ -8,6 +8,37 @@ cmake -S . -B build/all -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/all --config Release -j 4
 ```
 
+## Full test run (any platform)
+
+`scripts/verify_all.sh --smoke` is the quick DSP net (73 contracts + render
+smoke). CTest registers every test, about 120 outside StemDeck, including the
+Mix/Vocal/Create product and UI contracts. Run all of them with:
+
+```bash
+git submodule update --init --recursive
+cmake -S . -B build/all -G Ninja -DCMAKE_BUILD_TYPE=Release
+./scripts/verify_all.sh --smoke
+cmake --build build/all --target SattariReleaseContracts
+ctest --test-dir build/all -L non-stemdeck --output-on-failure
+```
+
+Note: `-LE stemdeck` is a regex and also excludes `non-stemdeck`; use
+`-L non-stemdeck`.
+
+### Linux (Ubuntu 24.04)
+
+Linux isn't a shipping target, but CI runs the full test profile there because
+it is cheap and catches portability bugs macOS hides. Install JUCE's
+dependencies first, and wrap `ctest` in `xvfb-run -a` for the UI renders:
+
+```bash
+sudo apt-get install ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev \
+  libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev \
+  libgl1-mesa-dev libcurl4-openssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev xvfb
+```
+
+A cold build of everything takes roughly 75 minutes on 4 cores.
+
 ## Rubber Band time/pitch engine
 
 Rubber Band is now built **from vendored source** (no Homebrew, no pkg-config) via

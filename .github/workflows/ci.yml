@@ -328,7 +328,7 @@ jobs:
   suite-contracts-linux:
     name: Complete contracts and Studio UI renders (Linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v5
         with:
@@ -349,5 +349,11 @@ jobs:
       - name: Complete contract and render-smoke profile
         run: ./scripts/verify_all.sh --smoke
 
-      - name: Render Studio editor contracts
-        run: xvfb-run -a ctest --test-dir build/all -L ui --output-on-failure
+      # verify_all.sh covers 73 contracts; CTest registers ~120 non-StemDeck
+      # tests (Mix/Vocal/Create product + UI contracts, preset manager, Key
+      # analysis, ARA, live pitch...). Build and run all of them, UI included.
+      - name: Build every registered non-StemDeck test
+        run: cmake --build build/all --target SattariReleaseContracts -j"$(nproc)"
+
+      - name: Run every registered non-StemDeck test (UI renders included)
+        run: xvfb-run -a ctest --test-dir build/all -L non-stemdeck --output-on-failure --timeout 900
