@@ -357,3 +357,32 @@ jobs:
 
       - name: Run every registered non-StemDeck test (UI renders included)
         run: xvfb-run -a ctest --test-dir build/all -L non-stemdeck --output-on-failure --timeout 900
+
+      # Host-style lifecycle validation for the CORE products. pluginval's
+      # "Open plugin (cold)" is what caught Auto Pitch dividing by zero when a
+      # host scans (instantiate + terminate, no prepareToPlay) on x86.
+      - name: Build CORE VST3 bundles
+        run: |
+          cmake --build build/all -j"$(nproc)" --target \
+            SattariAutoPitch_VST3 SattariSongKey_VST3 SattariStack_VST3 \
+            SattariArp_VST3 SattariRhythmGenie_VST3 SubConjurer_VST3 \
+            SattariVocal_VST3 SattariMix_VST3 SattariCreate_VST3
+
+      - name: pluginval strictness 10 (CORE products)
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/pluginval.zip" \
+            https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
+          echo "c01c49d8063965c4c2dea8324468336768f5c9139e0b1caebde14c2400b55352  $RUNNER_TEMP/pluginval.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          status=0
+          for target in SattariAutoPitch SattariSongKey SattariStack SattariArp \
+                        SattariRhythmGenie SubConjurer SattariVocal SattariMix SattariCreate; do
+            bundle="$(find build/all/plugins -maxdepth 5 -type d -path "*/${target}_artefacts/Release/VST3/*.vst3" | head -n1)"
+            echo "::group::pluginval $target"
+            if ! xvfb-run -a "$RUNNER_TEMP/pluginval/pluginval" --validate-in-process \
+                 --strictness-level 10 --timeout-ms 300000 "$bundle"; then
+              echo "::error::pluginval failed: $target"; status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
