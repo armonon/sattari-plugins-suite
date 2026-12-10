@@ -32,6 +32,7 @@ SOURCE_PATHS = ("CMakeLists.txt", "cmake", "core", "plugins", "assets", "config"
                 "third_party/JUCE", "third_party/rubberband", "third_party/ARA_SDK",
                 "third_party/onnxruntime-osx-universal2-1.22.0",
                 "docs/tuning-candidate-2026-11-26.md", "docs/tuning-candidate-2026-12-04.md",
+                "docs/alpha",
                 "LICENSE", "LICENSING.md")
 PRODUCTS = (("auto-pitch", "SattariAutoPitch", "Sattari Auto Pitch"),
             ("poly", "SattariPoly", "POLY"))

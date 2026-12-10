@@ -155,19 +155,19 @@
           "kind": "AU",
           "installSubpath": "Library/Audio/Plug-Ins/Components/Sattari Auto Pitch.component",
           "relativeSourcePath": "build/all/plugins/auto-pitch/SattariAutoPitch_artefacts/Release/AU/Sattari Auto Pitch.component",
-          "expectedVersion": "0.5.3"
+          "expectedVersion": "0.5.4"
         },
         {
           "kind": "VST3",
           "installSubpath": "Library/Audio/Plug-Ins/VST3/Sattari Auto Pitch.vst3",
           "relativeSourcePath": "build/all/plugins/auto-pitch/SattariAutoPitch_artefacts/Release/VST3/Sattari Auto Pitch.vst3",
-          "expectedVersion": "0.5.3"
+          "expectedVersion": "0.5.4"
         },
         {
           "kind": "Standalone",
           "installSubpath": "Applications/Sattari Auto Pitch.app",
           "relativeSourcePath": "build/all/plugins/auto-pitch/SattariAutoPitch_artefacts/Release/Standalone/Sattari Auto Pitch.app",
-          "expectedVersion": "0.5.3"
+          "expectedVersion": "0.5.4"
         }
       ]
     },
@@ -194,13 +194,13 @@
           "kind": "AU",
           "installSubpath": "Library/Audio/Plug-Ins/Components/POLY.component",
           "relativeSourcePath": "build/all/plugins/poly/SattariPoly_artefacts/Release/AU/POLY.component",
-          "expectedVersion": "0.1.3"
+          "expectedVersion": "0.1.4"
         },
         {
           "kind": "VST3",
           "installSubpath": "Library/Audio/Plug-Ins/VST3/POLY.vst3",
           "relativeSourcePath": "build/all/plugins/poly/SattariPoly_artefacts/Release/VST3/POLY.vst3",
-          "expectedVersion": "0.1.3"
+          "expectedVersion": "0.1.4"
         }
       ]
     },

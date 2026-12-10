@@ -241,6 +241,20 @@ can still evict pages under later memory pressure. Deadline benefit is **not
 established** until the full timing matrix passes once on a freshly staged,
 signed candidate on an idle host without swap pressure.
 
+## External alpha 20261210.1 (Auto Pitch 0.5.4, POLY 0.1.4)
+
+This candidate reuses the 20261204.1 audio engine with the startup residency pass
+and the new editor. POLY's attack-alignment change is not included: it stays on
+`feature/poly-attack-clarity` until it has been listened to.
+`scripts/package_tuning_alpha.py` turns the frozen candidate into one installer,
+a tester guide, an uninstaller and the matching source archive.
+
+`/tmp/sattari-tuning-20261204` was erased by a restart on 2026-12-08. The final10
+bundles, raw timing data and measurement-host revision 2 are gone; only the results
+recorded above remain. The strict 120-second deadline matrix has therefore not been
+run on this candidate, and the tester guide lists possible startup clicks as a
+known issue. Keep future evidence outside `/tmp`.
+
 ## Build and exact-artifact sequence
 
 Use `/tmp/sattari-tuning-20261204/build-native` for native correctness and a

@@ -12,6 +12,17 @@ namespace prepared_start_contract
 {
 using Processor = SattariAutoPitchAudioProcessor;
 
+// MSVC has no setenv/unsetenv; an empty _putenv_s value removes the variable.
+inline void setImagePrefaultDisabled (bool disabled)
+{
+   #if JUCE_WINDOWS
+    _putenv_s ("SATTARI_AUTOPITCH_IMAGE_PREFAULT", disabled ? "0" : "");
+   #else
+    if (disabled) setenv ("SATTARI_AUTOPITCH_IMAGE_PREFAULT", "0", 1);
+    else          unsetenv ("SATTARI_AUTOPITCH_IMAGE_PREFAULT");
+   #endif
+}
+
 struct PlayHead : juce::AudioPlayHead
 {
     double rate = 48000.0;
@@ -355,9 +366,9 @@ inline bool imagePrefault()
             p->setPreparedStartOptimizationEnabledForTesting (true);
             p->setPlayHead (&head);
             p->setNonRealtime (false);
-            if (p == &withoutPrefault) setenv ("SATTARI_AUTOPITCH_IMAGE_PREFAULT", "0", 1);
+            setImagePrefaultDisabled (p == &withoutPrefault);
             p->prepareToPlay (rate, 1024);
-            unsetenv ("SATTARI_AUTOPITCH_IMAGE_PREFAULT");
+            setImagePrefaultDisabled (false);
         }
         const auto on = withPrefault.getImagePrefaultForTesting();
         const auto off = withoutPrefault.getImagePrefaultForTesting();

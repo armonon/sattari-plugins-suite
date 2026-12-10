@@ -5,11 +5,12 @@ its own AU/VST3 identity while compiling the production Auto Pitch processor,
 Auto Key detector, editor, model data, and qualified Rubber Band print engine
 directly from `plugins/auto-pitch`.
 
-## Current candidate — December 4, 2026
+## Current candidate — December 10, 2026
 
-POLY **0.1.3**, paired with Auto Pitch **0.5.3**, carries candidate ID
-**20261204.1**. Fresh qualification is pending. See the
-[new candidate and host-validation workflow](../../docs/tuning-candidate-2026-12-04.md).
+POLY **0.1.4**, paired with Auto Pitch **0.5.4**, carries candidate ID
+**20261210.1**, the first build meant for outside alpha testers. See the
+[tester guide](../../docs/alpha/TESTER-GUIDE.html) and the
+[engineering record](../../docs/tuning-candidate-2026-12-04.md).
 
 Both November candidates remain frozen. Candidate 20261126.2 preserved the tested
 audio and passed CPU thresholds in an explicit AudioWorkInterval context, but a
