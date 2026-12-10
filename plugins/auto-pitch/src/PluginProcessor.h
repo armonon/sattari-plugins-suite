@@ -966,6 +966,10 @@ private:
     // signalsmith-stretch — MIT, secondary low-latency engine (active when
     // elastique SDK is absent). Single instance manages all channels.
     signalsmith::stretch::SignalsmithStretch<float> ssStretch;
+    // reset() on a never-configured stretcher divides by zero (SIGFPE on x86;
+    // silently 0 on arm64). Hosts instantiate and terminate without
+    // prepareToPlay during scans, so releaseResources() must check this.
+    bool ssConfigured = false;
     juce::AudioBuffer<float> ssOutput;
     std::vector<const float*> ssInputPtrs;
     std::vector<float*>       ssOutputPtrs;

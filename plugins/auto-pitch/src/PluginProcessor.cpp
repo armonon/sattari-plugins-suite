@@ -942,6 +942,7 @@ void SattariAutoPitchAudioProcessor::prepareToPlay (double sampleRate, int sampl
             ssStretch.configure (numCh, 1024, 256);
         else
             ssStretch.configure (numCh, 4096, 1024);
+        ssConfigured = true;
 
         ssStretch.reset();
         ssOutput.setSize (numCh, preparedBlockSize);
@@ -1360,7 +1361,8 @@ void SattariAutoPitchAudioProcessor::releaseResources()
 #endif
 
 #if SATTARI_AUTOPITCH_HAS_SIGNALSMITH
-    ssStretch.reset();
+    if (ssConfigured)
+        ssStretch.reset();
     ssOutput.setSize (0, 0);
     ssInputPtrs.clear();
     ssOutputPtrs.clear();
