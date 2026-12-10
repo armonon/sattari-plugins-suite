@@ -200,6 +200,11 @@ public:
     bool saveUserPreset (const juce::String& name)
     {
         const auto file = fileForName (name);
+        // Never replace something that is not a regular preset file. JUCE's
+        // replaceWithText() deletes the target before moving the temp file in,
+        // which on Linux silently removes an empty directory and reports success.
+        if (file.exists() && ! file.existsAsFile())
+            return false;
         return file.replaceWithText (juce::JSON::toString (captureState()));
     }
 
