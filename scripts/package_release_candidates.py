@@ -109,6 +109,7 @@ def package(args):
         for file in ("LICENSE", "LICENSING.md"):
             shutil.copy2(ROOT / file, stage / file)
         for source, destination in [("assets/icons/LICENSE.lucide", "LICENSE.lucide"),
+                                    ("plugins/auto-pitch/assets/jost/OFL.txt", "JOST-OFL.txt"),
                                     ("third_party/rubberband/COPYING", "RUBBERBAND-COPYING.txt"),
                                     ("third_party/JUCE/LICENSE.md", "JUCE-LICENSE.md"),
                                     ("packaging/candidates/README.md", "README.md")]:

@@ -41,6 +41,7 @@ DEPENDENCY_NOTICES = (
     ("assets/icons/LICENSE.lucide", "Lucide-LICENSE.txt"),
     ("plugins/auto-pitch/models/CREPE-LICENSE.txt", "CREPE-LICENSE.txt"),
     ("plugins/auto-pitch/models/model-release.json", "CREPE-model-release.json"),
+    ("plugins/auto-pitch/assets/jost/OFL.txt", "Jost-OFL.txt"),
     ("third_party/ARA_SDK/ARA_API/LICENSE.txt", "ARA_API-LICENSE.txt"),
     ("third_party/ARA_SDK/ARA_Library/LICENSE.txt", "ARA_Library-LICENSE.txt"),
     ("third_party/ARA_SDK/NOTICE.txt", "ARA_SDK-NOTICE.txt"))

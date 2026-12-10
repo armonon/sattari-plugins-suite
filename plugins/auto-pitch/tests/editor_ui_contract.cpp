@@ -2,13 +2,15 @@
 //
 //   <exe>                     run every check
 //   <exe> --shots <dir>       render every workspace at min / default / max size
+//   <exe> --paint-cost        time whole-window and per-refresh painting
 //   <exe> --inventory         list parameters the editor shows and edits
 //
 // The checks are behavioural, not structural: a parameter is moved the way a
 // host moves it and the visible control must follow; the control is moved the
 // way a user moves it and the parameter must follow.
 #include "PluginEditor.h"
-#include <sattari_audio_core/SattariEditorRender.h>
+#include <sattari_audio_core/SattariLogo.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -208,9 +210,15 @@ void auditLayout (juce::AudioProcessorEditor& editor, const juce::String& where)
         }
 }
 
-// Handles: what is painted, not what the layout intends. The handle is the only
-// near-white thing in a slider apart from its number, so its pixel count at each
-// end of the range must match the count at mid-travel. Half a handle gives half.
+// Handles: what is painted, not what the layout intends. The bead is the only
+// bead-coloured thing in a slider apart from its number, so its pixel count at
+// each end of the range must match the count at mid-travel.
+bool isBead (juce::Colour p)
+{
+    const auto near = [] (int a, int b) { return std::abs (a - b) < 14; };
+    return p.getAlpha() > 200 && near (p.getRed(), strings::bead.getRed()) && near (p.getGreen(), strings::bead.getGreen()) && near (p.getBlue(), strings::bead.getBlue());
+}
+
 void auditHandles (juce::AudioProcessorEditor& editor, const juce::String& where)
 {
     std::vector<juce::Component*> all;
@@ -223,41 +231,60 @@ void auditHandles (juce::AudioProcessorEditor& editor, const juce::String& where
         const bool enabled = s->isEnabled();
         s->setEnabled (true);
         const auto number = s->getLookAndFeel().getSliderLayout (*s).textBoxBounds;
+        const bool fine = s->getProperties()["stringsRole"].toString() == "fine";
         juce::Image image;
+        juce::Rectangle<int> bead, beadMiddle;      // in 2x pixels
         const auto paintAt = [&] (double proportion)
         {
             s->setValue (s->proportionOfLengthToValue (proportion), juce::dontSendNotification);
             image = s->createComponentSnapshot (s->getLocalBounds(), false, 2.0f);
             int count = 0;
+            bead = {};
             for (int y = 0; y < image.getHeight(); ++y)
                 for (int x = 0; x < image.getWidth(); ++x)
-                    if (! number.contains (x / 2, y / 2))
-                        if (const auto p = image.getPixelAt (x, y); p.getAlpha() > 200 && juce::jmin (p.getRed(), p.getGreen(), p.getBlue()) > 224) ++count;
+                    if (isBead (image.getPixelAt (x, y)) && (s->isRotary() || ! number.contains (x / 2, y / 2)))
+                    {
+                        ++count;
+                        bead = bead.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : bead.getUnion ({ x, y, 1, 1 });
+                    }
             return count;
         };
-        const int middle = paintAt (0.4), top = paintAt (1.0), bottom = paintAt (0.0);
+        const int middle = paintAt (0.5);
+        beadMiddle = bead;
+        const int top = paintAt (1.0), bottom = paintAt (0.0);
         check (middle > 40, where + ": no handle found on " + describe (*s));
         check (bottom >= middle * 0.9, where + ": handle cut at the minimum (" + juce::String (bottom) + " of " + juce::String (middle) + " px): " + describe (*s));
         check (top >= middle * 0.9, where + ": handle cut at the maximum (" + juce::String (top) + " of " + juce::String (middle) + " px): " + describe (*s));
+        if (! s->isRotary())
+        {
+            // At 0 the bead sits on the first dot, so its centre is on the line between the
+            // dots; pulled furthest, half-way, it must still be touching that line.
+            const bool vertical = s->isVertical();
+            const int drift = vertical ? std::abs (beadMiddle.getCentreX() - bead.getCentreX()) : std::abs (beadMiddle.getCentreY() - bead.getCentreY());
+            const int radius = (vertical ? bead.getWidth() : bead.getHeight()) / 2;
+            check (drift > 2 && drift <= radius, where + ": the bead leaves its string by " + juce::String (drift) + " of " + juce::String (radius) + " half-px: " + describe (*s));
+        }
         const auto box = s->getTextBoxPosition();
-        if (const bool beside = box == juce::Slider::TextBoxRight; (beside || box == juce::Slider::TextBoxBelow) && ! s->isRotary()
-                                                                  && s->getProperties()["graphiteRole"].toString() != "fine")
+        if (const bool beside = box == juce::Slider::TextBoxRight; (beside || box == juce::Slider::TextBoxBelow) && ! s->isRotary() && ! fine)
         {
             const auto gap = (beside ? number.withX (number.getX() - 4).withWidth (4) : number.withY (number.getY() - 4).withHeight (4)) * 2;
             int painted = 0;
             for (int y = gap.getY(); y < gap.getBottom(); ++y)
                 for (int x = gap.getX(); x < gap.getRight(); ++x)
                     if (image.getBounds().contains (x, y) && image.getPixelAt (x, y).getAlpha() > 60) ++painted;
-            check (painted == 0, where + ": track runs into its number: " + describe (*s));
+            check (painted == 0, where + ": string runs into its number: " + describe (*s));
         }
-        if (s->getProperties()["graphiteRole"].toString() == "fine")
+        if (fine)
         {
-            // The last image is at the minimum: the track must still start and end with the control.
+            // The last image is at the minimum: the string must still start and end with the
+            // control, with its peg clear of the bead and the bead clear of the name above it.
             int first = image.getWidth(), last = -1;
             for (int y = 40; y < image.getHeight(); ++y)
                 for (int x = 0; x < image.getWidth(); ++x)
                     if (image.getPixelAt (x, y).getAlpha() > 120) { first = juce::jmin (first, x); last = juce::jmax (last, x); }
-            check (first <= 2 && last >= image.getWidth() - 3, where + ": track out of line with its caption: " + describe (*s));
+            check (first <= 6 && last >= image.getWidth() - 14, where + ": string out of line with its caption: " + describe (*s));
+            check (std::abs (bead.getX() - first) <= 1, where + ": something sticks out past the bead at the minimum: " + describe (*s));
+            check (bead.getY() >= 2 * (strings::captionStrip + 4), where + ": the bead at the minimum is " + juce::String (bead.getY() / 2 - strings::captionStrip) + " px under its name: " + describe (*s));
         }
         s->setValue (value, juce::dontSendNotification);
         s->setEnabled (enabled);
@@ -360,12 +387,142 @@ Inventory inventory (Processor& p, juce::AudioProcessorEditor& editor, bool repo
     return inv;
 }
 
-void render (juce::AudioProcessorEditor& editor, const juce::File& file)
+juce::Image snapshot (juce::Component& c, juce::Colour under, float scale = 2.0f)
 {
-    const bool ok = sattari::test::renderComponentToPng (editor, file);
+    const auto layer = c.createComponentSnapshot (c.getLocalBounds(), false, scale);
+    juce::Image flat (juce::Image::ARGB, layer.getWidth(), layer.getHeight(), true);
+    juce::Graphics g (flat);
+    g.fillAll (under);
+    g.drawImageAt (layer, 0, 0);
+    return flat;
+}
+
+void render (juce::AudioProcessorEditor& editor, const juce::File& file, float scale = 1.0f)
+{
+    editor.resized();
+    const auto image = snapshot (editor, strings::body, scale);
+    file.deleteFile();
+    juce::FileOutputStream stream (file);
+    const bool ok = stream.openedOk() && juce::PNGImageFormat().writeImageToStream (image, stream);
     check (ok, "render " + file.getFileName());
     std::printf ("%s\n", file.getFullPathName().toRawUTF8());
 }
+
+// A short song with a real key change, so the KEY tab and the key maps have
+// something true to show: C major, then A minor's relative move up to E major.
+juce::File writeSong()
+{
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("strings-shots", ".wav");
+    const int rate = 44100, bars = 24;
+    juce::AudioBuffer<float> audio (1, rate * 2 * bars);
+    audio.clear();
+    const int home[4][3] { { 60, 64, 67 }, { 65, 69, 72 }, { 67, 71, 74 }, { 60, 64, 67 } };
+    for (int bar = 0; bar < bars; ++bar)
+        for (const int note : home[bar % 4])
+            for (int h = 1; h <= 4; ++h)
+            {
+                const double f = 440.0 * std::pow (2.0, ((note + (bar >= bars / 2 ? 4 : 0)) - 69) / 12.0) * h;
+                for (int i = 0; i < rate * 2; ++i)
+                    audio.addSample (0, bar * rate * 2 + i, (float) (0.10 / h * std::exp (-1.2 * std::fmod (i / (double) rate, 0.5)) * std::sin (juce::MathConstants<double>::twoPi * f * i / rate)));
+            }
+    auto stream = std::make_unique<juce::FileOutputStream> (file);
+    std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (stream.get(), rate, 1, 16, {}, 0));
+    if (writer != nullptr) { stream.release(); writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()); }
+    return file;
+}
+
+// Every control state on one page, drawn by the real look-and-feel.
+struct StateSheet final : juce::Component
+{
+    StateSheet()
+    {
+        setLookAndFeel (&look);
+        setSize (900, 760);
+        const char* names[] { "Normal", "Hover", "Pressed", "On", "On, hover", "Unavailable", "On, unavailable" };
+        for (int i = 0; i < 7; ++i)
+        {
+            const auto dress = [i] (juce::Button& b)
+            {
+                b.setToggleState (i == 3 || i == 4 || i == 6, juce::dontSendNotification);
+                if (i == 1 || i == 4) b.setState (juce::Button::buttonOver);
+                if (i == 2) b.setState (juce::Button::buttonDown);
+                if (i >= 5) b.setEnabled (false);
+            };
+            auto* button = add (new juce::TextButton (names[i]), { 20 + i * 124, 40, 112, 28 }); dress (*button);
+            auto* toggle = add (new juce::ToggleButton (names[i]), { 20 + i * 124, 84, 124, 24 }); dress (*toggle);
+            auto* note = add (new NoteButton (i == 1 || i == 2 ? 2 : i == 0 ? 0 : i == 3 ? 9 : i == 4 ? 4 : i == 5 ? 1 : 7), { 44 + i * 124, 126, 48, 48 });
+            note->update (9, 1, i != 6, i == 4);
+            if (i == 1) note->setState (juce::Button::buttonOver);
+            if (i == 2) note->setState (juce::Button::buttonDown);
+            auto* s = add (new strings::Slider(), { 20 + i * 124, 206, 112, 40 });
+            s->getProperties().set (strings::roleId, "fine");
+            s->setSliderStyle (juce::Slider::LinearHorizontal);
+            s->setTextBoxStyle (juce::Slider::TextBoxRight, false, strings::valueWidth, strings::captionStrip);
+            s->setRange (0.0, 100.0, 1.0);
+            s->setValue (i == 0 ? 0.0 : i == 1 ? 8.0 : i == 2 ? 50.0 : i == 3 ? 92.0 : i == 4 ? 100.0 : 35.0);
+            if (i == 5) s->setEnabled (false);
+            if (i == 6) s->getProperties().set (strings::previewFocusId, true);
+            s->sendLookAndFeelChange();
+            auto* box = add (new juce::ComboBox(), { 20 + i * 124, 262, 112, 28 });
+            box->addItem (i == 5 ? "Unavailable" : "Menu", 1); box->setSelectedId (1); box->setEnabled (i != 5);
+            auto* tile = i < 4 ? add (new CharacterTile (names[i == 3 ? 3 : i], "One line about what it does"), { 20 + i * 215, 306, 200, 100 }) : nullptr;
+            if (tile != nullptr) dress (*tile);
+        }
+        entry = add (new juce::TextEditor(), { 620, 470, 120, 24 });
+        entry->setFont (strings::font (14.0f));
+        entry->setText ("78%");
+        typing = add (new strings::Slider(), { 620, 520, 200, 40 });
+        typing->getProperties().set (strings::roleId, "fine");
+        typing->setSliderStyle (juce::Slider::LinearHorizontal);
+        typing->setTextBoxStyle (juce::Slider::TextBoxRight, false, strings::valueWidth, strings::captionStrip);
+        typing->setRange (0.0, 10.0, 0.1);
+        typing->setValue (4.0);
+        typing->sendLookAndFeelChange();
+        typing->showTextBox();
+    }
+    ~StateSheet() override { setLookAndFeel (nullptr); }
+    template <typename C> C* add (C* c, juce::Rectangle<int> r) { owned.add (c); addAndMakeVisible (c); c->setBounds (r); return c; }
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (strings::body);
+        g.setColour (strings::quiet);
+        g.setFont (strings::caps (12.0f));
+        g.drawText ("BUTTONS, SWITCHES, RING NOTES, SLIDERS (LAST ONE FOCUSED), MENUS, CHARACTER", 20, 10, 800, 18, juce::Justification::centredLeft);
+        g.drawText ("RING: ALLOWED, HOVER, PRESSED, ROOT, SUNG, OUTSIDE THE KEY, SKIPPED BY HAND", 20, 180, 800, 18, juce::Justification::centredLeft);
+        g.drawText ("OPEN MENU", 20, 430, 300, 18, juce::Justification::centredLeft);
+        g.drawText ("TOOLTIP", 320, 430, 200, 18, juce::Justification::centredLeft);
+        g.drawText ("TEXT ENTRY", 620, 430, 200, 18, juce::Justification::centredLeft);
+        {
+            juce::Graphics::ScopedSaveState s (g);
+            g.setOrigin (20, 456);
+            g.reduceClipRegion (0, 0, 270, 214);
+            look.drawPopupMenuBackground (g, 270, 214);
+            const auto item = [&] (int y, int h, const char* t, bool sep, bool active, bool high, bool tick, bool sub)
+            { look.drawPopupMenuItem (g, { 1, y, 268, h }, sep, active, high, tick, sub, t, {}, nullptr, nullptr); };
+            item (4, 27, "Link AutoKey", false, true, false, true, false);
+            item (31, 27, "Follow Song Key", false, true, true, false, false);
+            item (58, 27, "Highlighted and chosen", false, true, true, true, false);
+            item (85, 12, "", true, true, false, false, false);
+            item (97, 27, "Set key manually", false, true, false, false, true);
+            item (124, 27, "Not available", false, false, false, false, false);
+            item (151, 27, "Major", false, true, false, false, false);
+            item (178, 27, "Minor", false, true, false, false, false);
+        }
+        {
+            const juce::String tip ("Correction follows the analysed song's scale regions as the transport moves, so a verse and a chorus in different modes are both legal in their own places.");
+            const auto r = look.getTooltipBounds (tip, {}, { 0, 0, 900, 760 });
+            juce::Graphics::ScopedSaveState s (g);
+            g.setOrigin (320, 456);
+            g.addTransform (juce::AffineTransform::scale (juce::jmin (1.0f, 280.0f / (float) r.getWidth())));
+            g.reduceClipRegion (0, 0, r.getWidth(), r.getHeight());
+            look.drawTooltip (g, tip, r.getWidth(), r.getHeight());
+        }
+    }
+    strings::LookAndFeel look;
+    juce::OwnedArray<juce::Component> owned;
+    juce::TextEditor* entry = nullptr;
+    strings::Slider* typing = nullptr;
+};
 
 int shots (const juce::File& dir)
 {
@@ -388,9 +545,65 @@ int shots (const juce::File& dir)
         {
             choose (*tab);
             sing (p, head, 0.12, phase, editor.get());
-            render (*editor, dir.getChildFile (juce::String (p.isPolyVariant() ? "poly-" : "autopitch-")
-                                               + tab->getButtonText().toLowerCase() + "-" + size.name + ".png"));
+            for (const float scale : { 1.0f, 2.0f })
+                render (*editor, dir.getChildFile (juce::String (p.isPolyVariant() ? "poly-" : "autopitch-")
+                                                   + tab->getButtonText().toLowerCase() + "-" + size.name + (scale > 1.0f ? "@2x" : "") + ".png"), scale);
         }
+    }
+    // Pages that need a situation: a song on the KEY tab and in the key map, a note
+    // skipped by hand, a selected note, the drop invite, a message box, all states.
+    const auto name = [&] (const char* what, float scale) { return dir.getChildFile (juce::String (p.isPolyVariant() ? "poly-" : "autopitch-") + what + (scale > 1.0f ? "@2x" : "") + ".png"); };
+    const auto both = [&] (const char* what) { for (const float scale : { 1.0f, 2.0f }) render (*editor, name (what, scale), scale); };
+    editor->setSize (1120, 820);
+    const auto song = writeSong();
+    const auto tab = [&] (const char* text) { for (auto* t : tabs (*editor)) if (t->getButtonText() == text) choose (*t); pump (200); };
+    p.startKeyMapScan (song);
+    for (int i = 0; i < 200 && ! p.getKeyMapStatus().hasMap; ++i) pump (100);
+    p.analyseSongFileAsync (song);
+    for (int i = 0; i < 300 && ! p.songAnalysisCopy().valid; ++i) pump (100);
+    pump (300);
+    tab ("KEY"); both ("key-song-default");
+    editor->setSize (960, 760); pump (100); both ("key-song-min");
+    editor->setSize (1120, 820);
+    tab ("ADVANCED"); both ("advanced-keymap-default");
+    tab ("DIAL");
+    set (p, "enabledNotes", 4095 ^ (1 << 2)); pump (200); both ("dial-note-skipped");
+    set (p, "enableCorrection", 0); pump (200); both ("dial-correction-off");
+    set (p, "enableCorrection", 1); set (p, "enabledNotes", 4095); pump (200);
+    if (! p.isPolyVariant())
+    {
+        std::vector<juce::Component*> all; collect (*editor, all);
+        for (auto* c : all) if (auto* lens = dynamic_cast<PitchLens*> (c))
+        {
+            for (const auto* t : { "LENS", "EDIT" }) { tab (t); if (lens->numEntries() > 1) { auto edits = p.getPitchEdits(); lens->keyPressed (juce::KeyPress (juce::KeyPress::leftKey)); lens->keyPressed (juce::KeyPress (juce::KeyPress::upKey)); } pump (200);
+                                                       both (t[0] == 'L' ? "lens-selected" : "edit-selected"); }
+        }
+        for (const char* id : { "h1Enable", "h2Enable" }) set (p, id, 1);
+        sing (p, head, 1.5, phase, editor.get());
+        tab ("EDIT"); both ("edit-harmony");
+        tab ("HARMONY"); both ("harmony-on");
+    }
+    if (auto* target = dynamic_cast<juce::FileDragAndDropTarget*> (editor.get()))
+    {
+        tab ("DIAL");
+        target->fileDragEnter ({}, 0, 0); both ("drop-song"); target->fileDragExit ({});
+    }
+    song.deleteFile();
+    {
+        StateSheet sheet;
+        for (const float scale : { 1.0f, 2.0f })
+        {
+            const auto image = snapshot (sheet, strings::body, scale);
+            auto file = name ("states", scale); file.deleteFile();
+            juce::FileOutputStream stream (file);
+            juce::PNGImageFormat().writeImageToStream (image, stream);
+        }
+        std::unique_ptr<juce::AlertWindow> alert (sheet.look.createAlertWindow ("Could not save preset", "Check that your preset folder is writable and that the disk has free space. Your current settings remain active.",
+                                                                                "OK", {}, {}, juce::MessageBoxIconType::WarningIcon, 1, nullptr));
+        const auto image = snapshot (*alert, strings::raised, 2.0f);
+        auto file = name ("message", 2.0f); file.deleteFile();
+        juce::FileOutputStream stream (file);
+        juce::PNGImageFormat().writeImageToStream (image, stream);
     }
     p.setPlayHead (nullptr);
     return failures == 0 ? 0 : 1;
@@ -437,14 +650,13 @@ void checkLayoutAndNames()
     }
     check ((int) tabs (*editor).size() == (p.isPolyVariant() ? 5 : 6), "POLY has no Lens tab; Auto Pitch does");
 
-    const auto accent = editor->getLookAndFeel().findColour (juce::Slider::rotarySliderFillColourId);
-    for (const auto& surface : { graphite::background, graphite::panel, graphite::raised })
+    for (const auto& surface : { strings::body, strings::plot, strings::raised })
     {
-        for (const auto& ink : { graphite::text, graphite::soft, graphite::muted, accent })
+        for (const auto& ink : { strings::text, strings::quiet, strings::accent, strings::bead })
             check (contrast (ink, surface) >= 4.5, "text contrast below 4.5:1: " + ink.toString() + " on " + surface.toString());
+        check (contrast (strings::line, surface) >= 3.0, "a string at rest is below 3:1 on " + surface.toString());
     }
-    check (contrast (graphite::edge, graphite::panel) >= 2.8 && contrast (graphite::edge, graphite::background) >= 3.0, "control outline contrast");
-    check (contrast (graphite::background, accent) >= 4.5, "text on a filled note");
+    check (contrast (strings::body, strings::accent) >= 4.5, "text on a filled note");
     p.setPlayHead (nullptr);
 }
 
@@ -466,7 +678,7 @@ void checkBindings()
     {   // A caption is a name, not part of the slider's track.
         std::vector<juce::Component*> every; collect (*editor, every);
         for (auto* c : every)
-            if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->getProperties()["graphiteRole"].toString() == "fine" && s->getWidth() > 0)
+            if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->getProperties()["stringsRole"].toString() == "fine" && s->getWidth() > 0)
                 check (! s->hitTest (20, 8) && s->hitTest (s->getWidth() / 2, s->getHeight() - 11), "caption click area: " + describe (*s));
     }
     {   // Automation that arrives while a button is disabled shows once it is enabled again.
@@ -701,6 +913,401 @@ void checkLifecycle()
     for (auto* r : ranged (p)) check (std::abs (r->getValue() - before[r->paramID]) < 1.0e-6f, "opening and closing the editor changed " + r->paramID);
     p.setPlayHead (nullptr);
 }
+
+// --- paint cost ------------------------------------------------------------------
+// Records what the editor asks to have repainted, so a refresh can be priced for
+// the pixels it really dirties instead of for the whole window.
+struct DirtyRecorder final : juce::CachedComponentImage
+{
+    explicit DirtyRecorder (juce::Component& c) : owner (c) {}
+    void paint (juce::Graphics& g) override { owner.paintEntireComponent (g, true); }
+    bool invalidateAll() override { dirty = owner.getLocalBounds(); return true; }
+    bool invalidate (const juce::Rectangle<int>& r) override { dirty.add (r.getIntersection (owner.getLocalBounds())); return true; }
+    void releaseResources() override {}
+    juce::Component& owner;
+    juce::RectangleList<int> dirty;
+};
+
+double median (std::vector<double> v)
+{
+    if (v.empty()) return 0.0;
+    std::sort (v.begin(), v.end());
+    return v[v.size() / 2];
+}
+
+// Milliseconds of this thread's own work where the system can say, so other programs
+// on the machine do not count.
+double paintClockMs()
+{
+   #if JUCE_MAC
+    return (double) clock_gettime_nsec_np (CLOCK_THREAD_CPUTIME_ID) * 1.0e-6;
+   #else
+    return juce::Time::getMillisecondCounterHiRes();
+   #endif
+}
+
+double timedPaint (juce::Component& c, juce::Image& canvas, float scale, const juce::RectangleList<int>* clip)
+{
+    const auto start = paintClockMs();
+    {
+        juce::Graphics g (canvas);
+        g.addTransform (juce::AffineTransform::scale (scale));
+        if (clip != nullptr) g.reduceClipRegion (*clip);
+        c.paintEntireComponent (g, true);
+    }
+    return paintClockMs() - start;
+}
+
+int paintCost()
+{
+    Processor p; PlayHead head; p.setPlayHead (&head); prepare (p);
+    set (p, "keyRoot", 9); set (p, "scale", 1); set (p, "scaleMode", 1);
+    if (! p.isPolyVariant()) { set (p, "amount", 0.78f); set (p, "capturePitchEdits", 1); set (p, "usePitchEdits", 1); }
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+    editor->setVisible (true);
+    auto* recorder = new DirtyRecorder (*editor);
+    editor->setCachedComponentImage (recorder);      // takes ownership
+    double phase = 0.0;
+    sing (p, head, 5.0, phase, editor.get());
+    const auto* product = p.isPolyVariant() ? "POLY" : "Auto Pitch";
+    for (const auto& size : { juce::Point<int> { 1120, 820 }, { 1600, 1100 } })
+    {
+        editor->setSize (size.x, size.y);
+        for (const float scale : { 1.0f, 2.0f })
+        {
+            juce::Image canvas (juce::Image::ARGB, juce::roundToInt (size.x * scale), juce::roundToInt (size.y * scale), true);
+            for (auto* tab : tabs (*editor))
+            {
+                choose (*tab);
+                sing (p, head, 0.1, phase, editor.get());
+                for (int i = 0; i < 4; ++i) timedPaint (*editor, canvas, scale, nullptr);
+                std::vector<double> full, live, area;
+                for (int i = 0; i < 31; ++i) full.push_back (timedPaint (*editor, canvas, scale, nullptr));
+                recorder->dirty.clear();
+                for (int i = 0; i < 60; ++i)
+                {
+                    sing (p, head, 0.0321, phase, nullptr);
+                    pump (34);
+                    const auto dirty = std::exchange (recorder->dirty, {});
+                    double pixels = 0.0;
+                    for (const auto& r : dirty) pixels += r.getWidth() * r.getHeight();
+                    area.push_back (100.0 * pixels / (size.x * size.y));
+                    live.push_back (dirty.isEmpty() ? 0.0 : timedPaint (*editor, canvas, scale, &dirty));
+                }
+                double meanLive = 0.0, meanArea = 0.0;
+                for (size_t i = 0; i < live.size(); ++i) { meanLive += live[i] / live.size(); meanArea += area[i] / area.size(); }
+                std::sort (live.begin(), live.end());
+                std::printf ("%s,%dx%d,%.0fx,%s,full_median_ms=%.3f,live_mean_ms=%.3f,live_p95_ms=%.3f,live_area_pct=%.1f",
+                             product, size.x, size.y, scale, tab->getButtonText().toRawUTF8(), median (full), meanLive, live[live.size() * 95 / 100], meanArea);
+                if (tab->getButtonText() == "DIAL")
+                {
+                    pump (100); recorder->dirty.clear();
+                    std::vector<double> drag;
+                    std::vector<juce::Component*> all; collect (*editor, all);
+                    for (auto* c : all)
+                        if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->getTitle() == "Amount" && onScreen (*s, *editor))
+                            for (int i = 0; i <= 100; ++i)
+                            {
+                                s->setValue (i * 0.01, juce::dontSendNotification);
+                                const auto dirty = std::exchange (recorder->dirty, {});
+                                if (! dirty.isEmpty()) drag.push_back (timedPaint (*editor, canvas, scale, &dirty));
+                            }
+                    std::printf (",amount_drag_median_ms=%.3f", median (drag));
+                }
+                std::printf ("\n");
+            }
+        }
+    }
+    p.setPlayHead (nullptr);
+    return 0;
+}
+
+// --- the Strings look -------------------------------------------------------------
+void checkLook()
+{
+    Processor p; PlayHead head; p.setPlayHead (&head); prepare (p);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+    editor->setVisible (true);
+    pump (150);
+    auto& look = dynamic_cast<strings::LookAndFeel&> (editor->getLookAndFeel());
+    std::vector<juce::Component*> all; collect (*editor, all);
+
+    // The typeface is ours, embedded, in all three weights, and every control uses it.
+    for (const auto weight : { strings::Weight::light, strings::Weight::book, strings::Weight::medium })
+        check (strings::font (14.0f, weight).getTypefacePtr()->getName().startsWith ("Jost"), "the embedded typeface loads");
+    check (juce::String::fromUTF8 (SattariAutoPitchFonts::OFL_txt, SattariAutoPitchFonts::OFL_txtSize).containsIgnoreCase ("SIL Open Font License"), "its licence is embedded with it");
+    for (auto* tab : tabs (*editor))
+    {
+        choose (*tab);
+        for (auto* c : all)
+            if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && onScreen (*l, *editor) && l->getText().isNotEmpty())
+                check (look.getLabelFont (*l).getTypefacePtr()->getName().startsWith ("Jost"), "another typeface on \"" + l->getText() + "\"");
+    }
+    choose (*tabs (*editor).front());
+
+    // The header carries the real logo.
+    for (auto* c : all)
+        if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && l->getTitle() == (p.isPolyVariant() ? "POLY" : "Auto Pitch"))
+        {
+            const auto with = snapshot (*l, strings::body);
+            juce::Image logo (juce::Image::ARGB, with.getWidth(), with.getHeight(), true);
+            {
+                juce::Graphics g (logo);
+                g.addTransform (juce::AffineTransform::scale (2.0f));
+                g.fillAll (strings::body);
+                const float h = (float) juce::jmin (26, l->getHeight() - 4);
+                sattari::branding::drawLogo (g, { 1.0f, 1.0f, (float) juce::roundToInt (h * 3.693f), (float) l->getHeight() - 2.0f });
+            }
+            int ink = 0, same = 0;
+            for (int y = 0; y < logo.getHeight(); ++y)
+                for (int x = 0; x < 2 * 96; ++x)
+                    if (logo.getPixelAt (x, y).getBrightness() > 0.7f) { ++ink; if (with.getPixelAt (x, y).getBrightness() > 0.5f) ++same; }
+            check (ink > 200 && same > ink * 9 / 10, "the header draws the Sattari logo (" + juce::String (same) + " of " + juce::String (ink) + " px)");
+        }
+
+    // Ring notes: a skipped note is readable, and not mistakable for an allowed one.
+    const auto parameter = [&] (const char* id, float v) { set (p, id, v); pump (120); };
+    parameter ("polyphonic", 0); parameter ("keyRoot", 0); parameter ("scale", 0); parameter ("scaleMode", 0);
+    std::map<int, NoteButton*> ring;
+    for (auto* c : all) if (auto* n = dynamic_cast<NoteButton*> (c)) ring[(int) ring.size()] = n;
+    check (ring.size() == 12, "twelve ring notes");
+    struct Look { double letter = 0.0; int accent = 0; };
+    const auto read = [&] (NoteButton& n, float scale)
+    {
+        const auto image = snapshot (n, strings::body, scale);
+        const auto mid = image.getBounds().withSizeKeepingCentre (image.getWidth() / 2, image.getHeight() / 3);
+        Look result;
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+            {
+                const auto pixel = image.getPixelAt (x, y);
+                if (mid.contains (x, y)) result.letter = juce::jmax (result.letter, contrast (pixel, strings::body));
+                const auto off = [] (int a, int b) { return std::abs (a - b); };
+                if (juce::jmax (off (pixel.getRed(), strings::accent.getRed()), off (pixel.getGreen(), strings::accent.getGreen()), off (pixel.getBlue(), strings::accent.getBlue())) < 12) ++result.accent;
+            }
+        return result;
+    };
+    for (const auto& size : { juce::Point<int> { 960, 760 }, { 1600, 1100 } })
+        for (const float scale : { 1.0f, 2.0f })
+        {
+            editor->setSize (size.x, size.y);
+            const auto where = size.toString() + " at " + juce::String (scale) + "x";
+            const auto allowed = read (*ring[4], scale), outside = read (*ring[1], scale);
+            p.parameters().getParameter ("enabledNotes")->setValueNotifyingHost (p.parameters().getParameter ("enabledNotes")->convertTo0to1 (4095 ^ 16)); pump (120);
+            const auto skipped = read (*ring[4], scale);
+            set (p, "enabledNotes", 4095); pump (120);
+            check (outside.letter >= 4.5 && skipped.letter >= 4.5, where + ": skipped note letters " + juce::String (outside.letter, 1) + ":1 and " + juce::String (skipped.letter, 1) + ":1");
+            check (allowed.letter >= 7.0, where + ": allowed note letter");
+            check (allowed.accent > 40 * scale && outside.accent == 0 && skipped.accent == 0, where + ": only allowed notes are lit ("
+                   + juce::String (allowed.accent) + ", " + juce::String (outside.accent) + ", " + juce::String (skipped.accent) + " px)");
+        }
+
+    // The broken ring round a note that is not a target: visible, yet far weaker than an allowed one.
+    for (const float scale : { 1.0f, 2.0f })
+    {
+        const auto ringOf = [&] (NoteButton& n)
+        {
+            const auto image = snapshot (n, strings::body, scale);
+            const auto c = image.getBounds().toFloat().getCentre();
+            const float radius = 0.5f * (float) image.getWidth() - 2.3f * scale;
+            std::vector<double> seen;
+            for (int degrees = 0; degrees < 360; degrees += 2)
+            {
+                double best = 1.0;
+                for (float r = radius - 1.5f * scale; r <= radius + 1.5f * scale; r += 0.5f)
+                {
+                    const float a = juce::degreesToRadians ((float) degrees);
+                    best = juce::jmax (best, contrast (image.getPixelAt ((int) (c.x + r * std::sin (a)), (int) (c.y - r * std::cos (a))), strings::body));
+                }
+                seen.push_back (best);
+            }
+            std::sort (seen.begin(), seen.end());
+            return seen;
+        };
+        const auto weak = ringOf (*ring[1]), strong = ringOf (*ring[4]);
+        double dashes = 0.0, all1 = 0.0, all2 = 0.0;
+        const size_t part = weak.size() * 4 / 10;
+        for (size_t i = 0; i < weak.size(); ++i) { all1 += weak[i] / weak.size(); all2 += strong[i] / weak.size(); if (i >= weak.size() - part) dashes += weak[i] / part; }
+        check (dashes >= 3.0, "skipped ring " + juce::String (dashes, 2) + ":1 at " + juce::String (scale) + "x");
+        check (all1 < 0.6 * all2, "a skipped ring is as strong as an allowed one at " + juce::String (scale) + "x: " + juce::String (all1, 2) + " and " + juce::String (all2, 2));
+    }
+
+    // A button that can be pressed is a filled plate; one that cannot (FAST in POLY) is hollow.
+    int hollow = 0;
+    for (auto* tab : tabs (*editor))
+    {
+        choose (*tab);
+        pump (120);
+        for (auto* c : all)
+            if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && onScreen (*b, *editor) && b->getProperties()["stringsRole"].toString() != "tab")
+            {
+                const auto image = b->createComponentSnapshot (b->getLocalBounds(), false, 1.0f);
+                const bool filled = image.getPixelAt (4, b->getHeight() / 2).getAlpha() > 100;
+                check (filled == b->isEnabled(), b->getButtonText() + (filled ? " looks pressable but is not" : " can be pressed but looks unavailable"));
+                if (! b->isEnabled()) ++hollow;
+                if (p.isPolyVariant() && b->getButtonText() == "FAST") check (! b->isEnabled() && ! filled, "FAST cannot be changed in POLY");
+            }
+    }
+    check (hollow > 0, "an unavailable button was looked at");
+    choose (*tabs (*editor).front());
+
+    // Notes on a lane are as tall at their ends as in the middle.
+    {
+        const juce::Rectangle<float> r (10.0f, 10.0f, 80.0f, 30.0f);
+        const auto shape = strings::span (r);
+        for (const float x : { 12.5f, 50.0f, 87.5f })
+            check (shape.contains (x, 12.0f) && shape.contains (x, 38.0f), "a note shape tapers at " + juce::String (x));
+        PitchLens lens;
+        if (! p.isPolyVariant())        // POLY has no Lens
+            check (contrast (lens.targetBand, strings::body) >= 3.0 && PitchLens::kTargetBand > 4.0f, "the Target band is visible and no hairline");
+        check (contrast (strings::text, lens.targetBand) >= 3.0 && contrast (strings::accent, lens.targetBand) >= 3.0, "both pitch lines show over the Target band");
+    }
+
+    // A skipped note still answers when it is sung, and a skipped root is still the root.
+    {
+        NoteButton a (9), b (9), c (9), plain (4);
+        const auto accentPixels = [&] (NoteButton& n) { n.setSize (48, 48); return read (n, 2.0f).accent; };
+        a.update (9, 1, false, false); b.update (9, 1, false, true);
+        check (accentPixels (a) == 0 && accentPixels (b) > 40, "a skipped note that is sung is lit");
+        c.update (9, 1, false, false); plain.update (9, 1, false, false); c.setSize (48, 48); plain.setSize (48, 48);
+        const auto at = [] (NoteButton& n) { return contrast (snapshot (n, strings::body).getPixelAt (48, 13), strings::body); };   // the second ring, at the top
+        check (at (c) > 2.5 && at (plain) < 1.5, "a skipped root keeps its second ring");
+    }
+
+    // The note timeline: a moving playhead repaints two thin strips, an edit all of it,
+    // and the same notes again nothing.
+    {
+        PitchEditTimeline line;
+        line.setSize (900, 400);
+        line.setVisible (true);
+        auto* seen = new DirtyRecorder (line);
+        line.setCachedComponentImage (seen);
+        std::vector<PitchEditTimeline::Entry> notes (2);
+        notes[0].id = 1; notes[0].sourceMidi = notes[0].targetMidi = 60; notes[0].startSec = 0.5; notes[0].endSec = 1.5; notes[0].enabled = true;
+        notes[1] = notes[0]; notes[1].id = 2; notes[1].startSec = 2.0; notes[1].endSec = 3.0;
+        const auto area = [&] { int sum = 0; for (const auto& r : std::exchange (seen->dirty, {})) sum += r.getWidth() * r.getHeight(); return 100.0 * sum / (900 * 400); };
+        line.setData (notes, 1.0);
+        check (area() > 99.0, "new notes redraw the timeline");
+        line.setData (notes, 1.0);
+        check (area() == 0.0, "the same notes redraw nothing");
+        line.setData (notes, 1.2);
+        const double moved = area();
+        check (moved > 0.5 && moved < 5.0, "a moving playhead redraws " + juce::String (moved, 1) + "% of the timeline");
+        notes[1].timeOffsetSec = 0.1;
+        line.setData (notes, 1.2);
+        check (area() > 99.0, "a retimed note redraws the timeline");
+    }
+
+    // Correction off: said in the middle of the dial, with nothing lit.
+    for (auto* c : all)
+        if (auto* dial = dynamic_cast<OneDial*> (c))
+        {
+            const auto lit = [&]
+            {
+                const auto image = snapshot (*dial, strings::body, 1.0f);
+                const auto middle = image.getBounds().withSizeKeepingCentre (image.getHeight() * 6 / 10, image.getHeight() * 6 / 10);
+                int count = 0;
+                for (int y = middle.getY(); y < middle.getBottom(); ++y)
+                    for (int x = middle.getX(); x < middle.getRight(); ++x)
+                    {
+                        const auto c1 = image.getPixelAt (x, y), c2 = strings::accent;
+                        if (std::abs (c1.getRed() - c2.getRed()) < 12 && std::abs (c1.getGreen() - c2.getGreen()) < 12 && std::abs (c1.getBlue() - c2.getBlue()) < 12) ++count;
+                    }
+                return count;
+            };
+            set (p, "enableCorrection", 1); pump (200);
+            const int on = lit();
+            check (! dial->isOff() && on > 200, "the dial is lit while correcting (" + juce::String (on) + " px)");
+            set (p, "enableCorrection", 0); pump (200);
+            const int off = lit();
+            check (dial->isOff() && off * 5 < on, "the dial goes dark when Correction is off (" + juce::String (off) + " of " + juce::String (on) + " px)");
+            bool said = false;
+            for (auto* other : all) if (auto* b = dynamic_cast<juce::ToggleButton*> (other)) said = said || b->getButtonText() == "Correction Off";
+            check (said, "the switch says Off");
+            set (p, "enableCorrection", 1); pump (200);
+            check (! dial->isOff(), "the dial comes back");
+        }
+
+    // The weave is drawn once per visible change and reused for everything else.
+    editor->setSize (1120, 820);
+    juce::Slider* amount = nullptr;
+    for (auto* c : all) if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->getProperties()["stringsRole"].toString() == "dial") amount = s;
+    check (amount != nullptr, "the Amount dial");
+    if (amount != nullptr)
+    {
+        juce::Image canvas (juce::Image::ARGB, 1120, 820, true);
+        amount->setValue (0.5, juce::dontSendNotification);
+        timedPaint (*editor, canvas, 1.0f, nullptr);
+        const int before = look.dialWeave().timesDrawn();
+        for (int i = 0; i < 20; ++i) timedPaint (*editor, canvas, 1.0f, nullptr);
+        check (look.dialWeave().timesDrawn() == before, "repainting does not redraw the weave");
+        amount->setValue (0.501, juce::dontSendNotification);
+        timedPaint (*editor, canvas, 1.0f, nullptr);
+        check (look.dialWeave().timesDrawn() == before, "nor does a change too small to light another line");
+        amount->setValue (0.6, juce::dontSendNotification);
+        timedPaint (*editor, canvas, 1.0f, nullptr);
+        check (look.dialWeave().timesDrawn() == before + 1, "a visible change redraws it once");
+    }
+
+    // Redrawing only the changed patch must leave what a full redraw leaves. The two
+    // round a few thread edges differently; a missing or stale thread is hundreds of pixels.
+    for (const float scale : { 1.0f, 1.5f, 2.0f })
+    {
+        const auto draw = [&] (strings::Weave& w, float proportion)
+        {
+            juce::Image image (juce::Image::ARGB, juce::roundToInt (401 * scale), juce::roundToInt (401 * scale), true);
+            juce::Graphics g (image);
+            g.addTransform (juce::AffineTransform::scale (scale));
+            w.paint (g, { 0, 0, 401, 401 }, proportion, -2.5f, 2.5f, strings::accent);
+            return image;
+        };
+        strings::Weave dragged;
+        for (const float proportion : { 0.5f, 0.52f, 0.6f, 0.55f, 1.0f, 0.97f, 0.3f, 0.02f, 0.0f, 0.05f, 0.12f, 0.8f, 0.78f })
+        {
+            strings::Weave fresh;
+            const auto a = draw (dragged, proportion), b = draw (fresh, proportion);
+            int wrong = 0;
+            for (int y = 0; y < a.getHeight(); ++y)
+                for (int x = 0; x < a.getWidth(); ++x)
+                {
+                    const auto p1 = a.getPixelAt (x, y), p2 = b.getPixelAt (x, y);
+                    if (juce::jmax (std::abs (p1.getAlpha() - p2.getAlpha()), std::abs (p1.getGreen() * p1.getAlpha() - p2.getGreen() * p2.getAlpha()) / 255) > 16) ++wrong;
+                }
+            check (wrong <= 3, "a dragged dial differs from a fresh one in " + juce::String (wrong) + " pixels at " + juce::String (proportion) + ", " + juce::String (scale) + "x");
+        }
+    }
+
+    // Parked: nothing moves, so nothing asks to be painted.
+    auto* recorder = new DirtyRecorder (*editor);
+    editor->setCachedComponentImage (recorder);
+    pump (500);
+    for (auto* tab : tabs (*editor))
+    {
+        choose (*tab);
+        pump (400);
+        recorder->dirty.clear();
+        pump (500);
+        check (recorder->dirty.isEmpty(), tab->getButtonText() + " repaints while nothing changes: " + recorder->dirty.getBounds().toString());
+    }
+
+    // Singing: the dial page repaints its reading and the sung note, not the dial.
+    choose (*tabs (*editor).front());
+    double phase = 0.0;
+    sing (p, head, 0.5, phase, editor.get());
+    recorder->dirty.clear();
+    double worst = 0.0;
+    for (int i = 0; i < 12; ++i)
+    {
+        sing (p, head, 0.05, phase, editor.get());
+        double pixels = 0.0;
+        for (const auto& r : recorder->dirty) pixels += r.getWidth() * r.getHeight();
+        worst = juce::jmax (worst, 100.0 * pixels / (editor->getWidth() * editor->getHeight()));
+        recorder->dirty.clear();
+    }
+    check (worst > 0.0, "the dial page follows the singer");
+    check (worst < 8.0, "singing repaints " + juce::String (worst, 1) + "% of the dial page at once");
+    p.setPlayHead (nullptr);
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -715,6 +1322,8 @@ int main (int argc, char** argv)
 
     if (argc == 3 && juce::String (argv[1]) == "--shots") return shots (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
 
+    if (argc == 2 && juce::String (argv[1]) == "--paint-cost") return paintCost();
+
     if (argc == 2 && juce::String (argv[1]) == "--inventory")
     {
         Processor p; prepare (p);
@@ -727,6 +1336,7 @@ int main (int argc, char** argv)
         return 0;
     }
     if (argc > 1) return 2;
+    checkLook();
     checkLayoutAndNames();
     checkBindings();
     checkLens();

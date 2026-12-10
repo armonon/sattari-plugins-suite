@@ -8,7 +8,7 @@
 //  note mask and detector snapshot in, and the callbacks go back to parameters.
 // =============================================================================
 
-#include "GraphiteUI.h"
+#include "StringsUI.h"
 
 #include <array>
 
@@ -96,26 +96,57 @@ public:
 
     void clicked (const juce::ModifierKeys& mods) override { if (onPick) onPick (pc, mods.isShiftDown()); }
 
+    // Allowed: a solid ring in the accent. Root: two rings. Sung: filled. Anything
+    // that is not a target is a dotted ring with a quiet letter, like its lane in
+    // the Lens; a key note skipped by hand also has its string cut at two corners.
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
-        const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
-        const bool allowed = isAllowed;
-        auto r = getLocalBounds().toFloat().reduced (2.0f);
-        const bool filled = sung && allowed;
-        g.setColour (filled ? accent : down ? graphite::raised.brighter (0.1f) : over ? graphite::raised : graphite::background);
+        const auto r = getLocalBounds().toFloat().reduced (1.5f);
+        const auto c = r.getCentre();
+        const float radius = r.getWidth() * 0.5f;
+        const bool target = inKey && isAllowed, filled = sung && isAllowed;
+        g.setColour (filled ? strings::accent : down ? strings::raised.brighter (0.12f) : over ? strings::raised : strings::body);
         g.fillEllipse (r);
-        const bool target = inKey && allowed;
-        g.setColour (target || sung ? accent : over ? graphite::edge.brighter (0.25f) : graphite::edge);
-        g.drawEllipse (r.reduced (isRoot ? 1.0f : 0.5f), isRoot ? 2.5f : 1.25f);
-        g.setColour (filled ? graphite::background : target ? graphite::text : graphite::muted);
-        g.setFont (graphite::font (juce::jlimit (12.0f, 19.0f, r.getHeight() * 0.40f), true));
-        g.drawText (tuning::noteNames[(size_t) pc], r, juce::Justification::centred, false);
-        if (! allowed)
+        if (target || filled)
         {
-            const float d = r.getWidth() * 0.30f;
-            g.setColour (graphite::danger);
-            g.drawLine (r.getCentreX() - d, r.getCentreY() + d, r.getCentreX() + d, r.getCentreY() - d, 1.6f);
+            g.setColour (strings::accent);
+            g.drawEllipse (r.reduced (0.8f), over ? 2.2f : 1.6f);
+            if (isRoot)
+            {
+                g.setColour (filled ? strings::body : strings::accent);
+                g.drawEllipse (r.reduced (5.0f), 1.4f);
+            }
         }
+        else
+        {
+            // Strong enough to see at 1x (3:1), still broken and colourless beside an allowed note.
+            // Sung all the same, it takes the accent; the key's root keeps its second ring.
+            const auto weak = strings::line.interpolatedWith (strings::quiet, 0.45f);
+            g.setColour (sung ? strings::accent : over ? strings::text : weak);
+            const int dots = juce::roundToInt (juce::MathConstants<float>::twoPi * radius / 6.0f);
+            const float gap = juce::MathConstants<float>::twoPi / (float) dots;
+            juce::Path ring;
+            for (int i = 0; i < dots; ++i)
+                ring.addCentredArc (c.x, c.y, radius - 0.8f, radius - 0.8f, 0.0f, gap * (float) i, gap * ((float) i + 0.56f), true);
+            g.strokePath (ring, juce::PathStrokeType (1.8f));
+            if (isRoot)
+            {
+                g.setColour (weak);
+                g.drawEllipse (r.reduced (5.0f), 1.2f);
+            }
+            if (! isAllowed)
+            {
+                g.setColour (strings::quiet);
+                for (const float side : { -1.0f, 1.0f })
+                {
+                    const juce::Point<float> way (0.7071f * side, -0.7071f * side);
+                    g.drawLine ({ c + way * (radius * 0.70f), c + way * radius }, 2.0f);
+                }
+            }
+        }
+        g.setColour (filled ? strings::body : target ? strings::text : strings::quiet);
+        g.setFont (strings::font (juce::jlimit (15.0f, 23.0f, r.getHeight() * 0.40f), target || filled ? strings::Weight::medium : strings::Weight::book));
+        g.drawText (tuning::noteNames[(size_t) pc], r, juce::Justification::centred, false);
     }
 
 private:
@@ -129,18 +160,18 @@ private:
 class OneDial final : public juce::Component
 {
 public:
-    explicit OneDial (graphite::Slider& amountSlider) : amount (amountSlider)
+    explicit OneDial (strings::Slider& amountSlider) : amount (amountSlider)
     {
         setFocusContainerType (FocusContainerType::none);
-        amount.getProperties().set (graphite::roleId, "dial");
-        amount.getProperties().set (graphite::overlapOkId, true);
+        amount.getProperties().set (strings::roleId, "dial");
+        amount.getProperties().set (strings::overlapOkId, true);
         amount.setTitle ("Amount");
         addAndMakeVisible (amount);
         for (int pc = 0; pc < 12; ++pc)
         {
             notes[(size_t) pc] = std::make_unique<NoteButton> (pc);
             auto& n = *notes[(size_t) pc];
-            n.getProperties().set (graphite::overlapOkId, true);
+            n.getProperties().set (strings::overlapOkId, true);
             n.onPick = [this] (int note, bool root) { if (root) { if (onSetRoot) onSetRoot (note); } else if (onToggleNote) onToggleNote (note); };
             n.setTooltip ("Click to allow or skip this note. Shift-click makes it the key root.");
             addAndMakeVisible (n);
@@ -164,7 +195,7 @@ public:
     {
         if (newLine == line && isLive == live) return;
         line = newLine; live = isLive;
-        overlay.repaint();
+        overlay.repaint (overlay.lineArea());
     }
 
     // Normally "AMOUNT"; says so when another control overrides the dial.
@@ -172,13 +203,25 @@ public:
     {
         if (text == heading) return;
         heading = text;
+        overlay.repaint (overlay.headingArea());
+    }
+
+    // Correction switched off: the dial says so in place of the number it is not using.
+    void setOff (bool isOff)
+    {
+        if (isOff == off) return;
+        off = isOff;
+        if (off) amount.getProperties().set (strings::valueHiddenId, true);
+        else     amount.getProperties().remove (strings::valueHiddenId);
+        amount.repaint();
         overlay.repaint();
     }
+    bool isOff() const noexcept { return off; }
 
     void setNotesActive (bool on)
     {
         for (auto& n : notes)
-            if (n->isEnabled() != on) { n->setEnabled (on); n->setAlpha (on ? 1.0f : 0.45f); }
+            if (n->isEnabled() != on) { n->setEnabled (on); n->setAlpha (on ? 1.0f : 0.5f); }
     }
 
     void resized() override
@@ -194,7 +237,7 @@ public:
             notes[(size_t) pc]->setBounds (juce::Rectangle<float> (noteSize, noteSize)
                 .withCentre ({ centre.x + ring * std::sin (a), centre.y - ring * std::cos (a) }).toNearestInt());
         }
-        const int dial = (int) (2.0f * (ring - noteSize * 0.5f - 8.0f));
+        const int dial = (int) (2.0f * (ring - noteSize * 0.5f - 1.0f));
         amount.setBounds (juce::Rectangle<int> (dial, dial).withCentre (area.getCentre()));
         overlay.setBounds (amount.getBounds());
     }
@@ -202,33 +245,50 @@ public:
 private:
     struct Overlay final : juce::Component
     {
+        juce::Rectangle<int> row (float y, float h) const
+        {
+            const float s = (float) getWidth();
+            return juce::Rectangle<float> (s * 0.60f, h).withCentre ({ s * 0.5f, s * y }).toNearestInt();
+        }
+        juce::Rectangle<int> headingArea() const { return row (0.335f, 24.0f); }
+        juce::Rectangle<int> lineArea() const    { return row (0.665f, 34.0f); }
+
         void paint (juce::Graphics& g) override
         {
-            const auto r = getLocalBounds().toFloat();
-            const float s = r.getWidth();
-            const float alpha = owner->amount.isEnabled() ? 1.0f : 0.5f;
-            auto row = [&] (float y, float h) { return juce::Rectangle<float> (s * 0.64f, h).withCentre ({ s * 0.5f, s * y }); };
-            g.setColour (graphite::muted.withMultipliedAlpha (alpha));
-            g.setFont (graphite::font (juce::jlimit (11.0f, 15.0f, s * 0.034f), true).withExtraKerningFactor (0.12f));
-            g.drawFittedText (owner->heading, row (0.335f, 20.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
-            g.setColour (owner->live ? findColour (juce::Slider::rotarySliderFillColourId) : graphite::muted);
-            g.setFont (owner->live ? graphite::mono (juce::jlimit (14.0f, 22.0f, s * 0.048f))
-                                   : graphite::font (juce::jlimit (12.5f, 16.0f, s * 0.038f)));
-            g.drawFittedText (owner->line, row (0.665f, 26.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
-            g.setColour (graphite::muted.withMultipliedAlpha (alpha));
-            g.setFont (graphite::font (juce::jlimit (11.5f, 14.0f, s * 0.034f)));
-            g.drawText ("Off",  juce::Rectangle<float> (60.0f, 18.0f).withCentre ({ s * 0.29f, s * 0.925f }), juce::Justification::centred, false);
-            g.drawText ("Full", juce::Rectangle<float> (60.0f, 18.0f).withCentre ({ s * 0.71f, s * 0.925f }), juce::Justification::centred, false);
+            const float s = (float) getWidth();
+            const float alpha = owner->amount.isEnabled() ? 1.0f : 0.6f;
+            if (owner->off)
+            {
+                g.setColour (strings::text);
+                g.setFont (strings::font (juce::jlimit (40.0f, 170.0f, s * 0.245f), strings::Weight::light).withExtraKerningFactor (-0.03f));
+                g.drawText ("Off", getLocalBounds().withSizeKeepingCentre (getWidth() * 62 / 100, getHeight() * 36 / 100), juce::Justification::centred, false);
+            }
+            g.setColour (strings::quiet.withMultipliedAlpha (owner->off ? 1.0f : alpha));
+            g.setFont (strings::font (juce::jlimit (12.0f, 18.0f, s * 0.031f), strings::Weight::medium).withExtraKerningFactor (0.22f));
+            g.drawFittedText (owner->heading, headingArea(), juce::Justification::centred, 1, 0.7f);
+            g.setColour (owner->live ? strings::accent : owner->off ? strings::text : strings::quiet);
+            const float size = juce::jlimit (14.5f, 26.0f, s * 0.040f);
+            g.setFont (owner->live ? strings::digits (size, strings::Weight::book) : strings::font (size));
+            g.drawFittedText (owner->line, lineArea(), juce::Justification::centred, 1, 0.7f);
+            // Beside the two ends of the rings.
+            const strings::DialShape d (s);
+            const float endAngle = 0.8f * juce::MathConstants<float>::pi;
+            const float x = 0.5f * (d.outer + d.inner) * std::sin (endAngle), y = -0.5f * (d.outer + d.inner) * std::cos (endAngle);
+            g.setColour (strings::quiet.withMultipliedAlpha (alpha));
+            g.setFont (strings::font (juce::jlimit (13.0f, 16.0f, s * 0.030f)));
+            for (const float side : { -1.0f, 1.0f })
+                g.drawText (side < 0.0f ? "Off" : "Full", juce::Rectangle<float> (44.0f, 18.0f).withCentre ({ s * 0.5f + side * (x - 26.0f), s * 0.5f + y + 12.0f }),
+                            juce::Justification::centred, false);
         }
         OneDial* owner = nullptr;
     };
 
-    graphite::Slider& amount;
+    strings::Slider& amount;
     std::array<std::unique_ptr<NoteButton>, 12> notes;
     Overlay overlay;
     juce::String line;
     juce::String heading { "AMOUNT" };
-    bool live = false;
+    bool live = false, off = false;
 };
 
 // -----------------------------------------------------------------------------
@@ -251,22 +311,33 @@ public:
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const bool on = getToggleState();
-        const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
-        auto r = getLocalBounds().toFloat().reduced (0.5f);
-        g.setColour (down ? graphite::background : on || over ? graphite::raised : graphite::panel);
-        g.fillRoundedRectangle (r, 8.0f);
-        g.setColour (on ? accent : over ? graphite::edge : graphite::hairline);
-        g.drawRoundedRectangle (r, 8.0f, on ? 1.5f : 1.0f);
-        auto inner = r.reduced (13.0f, 9.0f);
-        const bool wraps = juce::GlyphArrangement::getStringWidth (graphite::font (12.0f), hint) * 0.85f > inner.getWidth();
-        const float total = 20.0f + (wraps ? 32.0f : 16.0f);
-        inner = inner.withSizeKeepingCentre (inner.getWidth(), juce::jmin (inner.getHeight(), total));
-        g.setColour (graphite::text);
-        g.setFont (graphite::font (15.0f, true));
-        g.drawText (name, inner.removeFromTop (20.0f), juce::Justification::centredLeft, true);
-        g.setColour (graphite::muted);
-        g.setFont (graphite::font (12.0f));
-        g.drawFittedText (hint, inner.toNearestInt(), juce::Justification::topLeft, 2, 0.85f);
+        const auto all = getLocalBounds().toFloat();
+        const float foot = all.getBottom() - 13.0f;
+        strings::plate (g, all.reduced (1.0f), { on, isEnabled(), over, down }, on ? strings::raised : strings::plot);
+        if (on) strings::ring (g, 12.0f, all.getRight() - 12.0f, foot, isEnabled(), 6.0f, 4);
+
+        auto inner = all.reduced (12.0f, 0.0f).withBottom (on ? foot - 7.0f : all.getBottom() - 7.0f);
+        const auto small = strings::font (13.5f);
+        const bool wraps = juce::GlyphArrangement::getStringWidth (small, hint) > inner.getWidth();
+        const float total = 28.0f + (wraps ? 34.0f : 18.0f);
+        inner = inner.withTrimmedTop (juce::jmax (0.0f, (inner.getHeight() - total) * 0.5f));
+        g.setColour (on ? strings::accent : strings::text);
+        g.setFont (strings::font (wraps ? 21.0f : 24.0f));
+        g.drawText (name, inner.removeFromTop (28.0f), juce::Justification::centredLeft, true);
+        g.setColour (on ? strings::text : strings::quiet);
+        g.setFont (small);
+        if (! wraps) { g.drawText (hint, inner.removeFromTop (18.0f), juce::Justification::centredLeft, true); return; }
+        // Two lines, broken where they balance.
+        const auto words = juce::StringArray::fromTokens (hint, false);
+        juce::String first, rest = hint;
+        for (const auto& w : words)
+        {
+            if (first.length() >= hint.length() / 2) break;
+            first << (first.isEmpty() ? "" : " ") << w;
+            rest = hint.substring (first.length()).trimStart();
+        }
+        g.drawText (first, inner.removeFromTop (17.0f), juce::Justification::centredLeft, true);
+        g.drawText (rest,  inner.removeFromTop (17.0f), juce::Justification::centredLeft, true);
     }
 
 private:

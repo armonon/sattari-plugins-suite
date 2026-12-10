@@ -108,6 +108,7 @@ mkdir -p "$resources_dir/Legal"
 cp "$repo_root/LICENSE" "$resources_dir/Legal/GPL-3.0.txt"
 cp "$repo_root/LICENSING.md" "$resources_dir/Legal/LICENSING.md"
 cp "$repo_root/third_party/JUCE/LICENSE.md" "$resources_dir/Legal/JUCE-LICENSE.md"
+cp "$repo_root/plugins/auto-pitch/assets/jost/OFL.txt" "$resources_dir/Legal/JOST-OFL.txt"
 source_commit="$(git -C "$repo_root" rev-parse HEAD)"
 source_remote="$(git -C "$repo_root" remote get-url origin)"
 cat > "$resources_dir/Legal/SOURCE-OFFER.txt" <<EOF

@@ -8,9 +8,10 @@
 #include <sattari_audio_core/SattariPresetManager.h>
 #include <sattari_audio_core/SattariKeyMapTimeline.h>
 #include "PluginProcessor.h"
-#include "GraphiteUI.h"
+#include "StringsUI.h"
 #include "OneDial.h"
 #include "PitchLens.h"
+#include "KeyMapView.h"
 
 class SattariAutoPitchAudioProcessorEditor;
 
@@ -101,6 +102,7 @@ private:
     juce::Rectangle<float> entryRect (int index) const;
     int hitEntry (juce::Point<float>) const;
     juce::Rectangle<float> harmonyRect (const HarmonyOverlay&) const;
+    float playheadX (double seconds) const;
     int minMidi() const;
     int maxMidi() const;
 
@@ -112,6 +114,7 @@ private:
     bool fitToContent = true;
     int selected = -1;
     juce::int64 selectedEntryId = 0;
+    strings::Layer lanes;
     int dragStartTarget = 60;
     float dragStartY = 0.0f;
     int selectedHarmony = -1;
@@ -169,8 +172,7 @@ private:
     void setKeyParam (const juce::String& id, float value);
 
     SattariAutoPitchAudioProcessor& audioProcessor;
-    graphite::LookAndFeel lookAndFeel { sattari::brand::productAccent (
-        SattariAutoPitchAudioProcessor::isPolyVariant() ? "poly" : "auto-pitch") };
+    strings::LookAndFeel lookAndFeel;
     juce::TooltipWindow tooltips { this, 650 };
 
     sattari::presets::SattariPresetManager presetManager;
@@ -194,7 +196,8 @@ private:
                      wsHarmonyButton { "HARMONY" }, wsEditButton { "EDIT" }, wsAdvancedButton { "ADVANCED" };
     std::vector<std::pair<juce::TextButton*, Workspace>> workspaceTabs;
 
-    // A panel that paints titled cards behind its children.
+    // A panel that draws a titled string above each group of its children, or a
+    // string below a group that has no title.
     struct CardPanel final : juce::Component
     {
         struct Card { juce::Rectangle<int> bounds; juce::String title; };
@@ -203,10 +206,12 @@ private:
         {
             for (const auto& c : cards)
             {
-                graphite::LookAndFeel::paintCard (g, c.bounds.toFloat());
-                g.setColour (graphite::muted);
-                g.setFont (graphite::font (11.0f, true).withExtraKerningFactor (0.08f));
-                g.drawText (c.title, c.bounds.reduced (14, 0).removeFromTop (30), juce::Justification::centredLeft, true);
+                const float x0 = (float) c.bounds.getX() + 1.0f, x1 = (float) c.bounds.getRight() - 1.0f;
+                if (c.title.isEmpty()) { strings::rule (g, x0, x1, (float) c.bounds.getBottom() - 4.0f, strings::faint); continue; }
+                g.setColour (strings::quiet);
+                g.setFont (strings::caps (12.0f));
+                g.drawText (c.title, c.bounds.withTrimmedLeft (1).withHeight (18), juce::Justification::centredLeft, true);
+                strings::rule (g, x0, x1, (float) c.bounds.getY() + 22.0f, strings::faint);
             }
         }
     };
@@ -217,7 +222,7 @@ private:
     juce::Component keyPanel;
     juce::Label keyBigLabel, keyMetaLabel, keyAltLabel, keySectionsLabel,
                 keyInspectorLabel, keyHintLabel;
-    sattari::ui::KeyMapTimeline songMapView;
+    KeyMapView songMapView;
     juce::Label keyChordsLabel, keyModsLabel;
     juce::TextButton followSongMapButton { "Follow song map" };
     std::unique_ptr<ButtonAttachment> followSongMapAttachment;
@@ -232,7 +237,7 @@ private:
     juce::ComboBox harmonyModeBox;
     std::unique_ptr<ComboAttachment> harmonyModeAttachment;
     juce::Label harmonyHeaderLabel, harmonyStatusLabel;
-    graphite::Slider harmonyMix, harmonyLead, harmonyGlide, harmonyHumanPitch,
+    strings::Slider harmonyMix, harmonyLead, harmonyGlide, harmonyHumanPitch,
                  harmonyHumanTime, harmonyVibratoRate, harmonyEnsemble, harmonyEnsembleDepth,
                  harmonyEnsembleRate, harmonyEnsembleSpread,
                  harmonyLowCut, harmonyHighCut;
@@ -244,7 +249,7 @@ private:
     {
         juce::TextButton enable, solo;
         juce::ComboBox   role;
-        graphite::Slider     degrees, octave, level, pan, delay, detune, vibrato, formant;
+        strings::Slider     degrees, octave, level, pan, delay, detune, vibrato, formant;
         juce::Label      caption, readout, levelLabel, panLabel, delayLabel,
                          detuneLabel, vibratoLabel, formantLabel;
         std::unique_ptr<ButtonAttachment> enableAttach, soloAttach;
@@ -293,7 +298,7 @@ private:
     // processor so old sessions still deserialize safely.
 
     juce::Label retuneSpeedCaption, flexTuneCaption, humanizeCaption, styleCaptionLabel;
-    graphite::Slider retuneSpeed, flexTune, humanize;
+    strings::Slider retuneSpeed, flexTune, humanize;
     OneDial oneDial { flexTune };       // Amount + note ring + live line
     // Auto Pitch: the five `style` choices. POLY: its four factory workflows,
     // because `style` only shapes the monophonic correction law.
@@ -306,7 +311,7 @@ private:
     PitchLens pitchLens;
     juce::ToggleButton lensCapture { "Capture notes" }, lensUse { "Use edited notes" };
     juce::TextButton lensUndo { "Undo" }, lensRedo { "Redo" };
-    graphite::Slider lensAmount, lensSpeed, lensTransition, lensFlex, lensHumanize, lensVibrato;
+    strings::Slider lensAmount, lensSpeed, lensTransition, lensFlex, lensHumanize, lensVibrato;
     juce::Label lensAmountCaption, lensSpeedCaption, lensTransitionCaption, lensFlexCaption, lensHumanizeCaption, lensVibratoCaption;
     std::unique_ptr<ButtonAttachment> lensCaptureAttach, lensUseAttach;
     std::unique_ptr<SliderAttachment> lensAmountAttach, lensSpeedAttach, lensTransitionAttach,
@@ -331,28 +336,28 @@ private:
     // Per-peak polyphonic macro; keeps the selected manual/suite key authority.
     // This is not the whole-beat transpose workflow.
     juce::ToggleButton scaleLock { "Poly Scale Lock" };
-    graphite::Slider inputGain, outputGain, formantShift;
+    strings::Slider inputGain, outputGain, formantShift;
     juce::Label inputCaption, outputCaption, formantCaption;
 
     // --- Antares-class behaviour controls (Pro tab) --------------------------
     juce::ToggleButton classicMode { "Hard Tune" };   // instant/robotic retune — distinct from the Style=Classic character
-    graphite::Slider flexAmt, transition, throat, vibratoKnob;
-    graphite::Slider addVibrato, vibratoRate, vibratoOnset, referenceDetune;
+    strings::Slider flexAmt, transition, throat, vibratoKnob;
+    strings::Slider addVibrato, vibratoRate, vibratoOnset, referenceDetune;
     juce::Label addVibratoCaption, vibratoRateCaption, vibratoOnsetCaption, referenceDetuneCaption;
     juce::ToggleButton followReference { "Follow song reference" };
     juce::ToggleButton midiTarget { "Target notes from MIDI" };
     // Poly Harmony amount — adds an in-key diatonic-3rd voice in Polyphonic mode.
-    graphite::Slider polyHarmonyKnob;
+    strings::Slider polyHarmonyKnob;
     juce::Label  polyHarmonyCaption;
     // Poly high-end (instrumentals): follow tonal overtones up into the top end so the
     // highs land in key, and protect percussive/noise content while doing it.
-    graphite::Slider highTrackKnob, tonalFocusKnob;
+    strings::Slider highTrackKnob, tonalFocusKnob;
     juce::Label  highTrackCaption, tonalFocusCaption;
     juce::Label flexAmtCaption, transitionCaption, throatCaption, vibratoCaption;
 
     // --- Transpose to Key (Pro tab): whole-mix musical transpose for beats/instruments
     juce::ToggleButton transposeMode { "Transpose to Key (whole mix)" };
-    graphite::Slider transposeSemis;
+    strings::Slider transposeSemis;
     juce::Label transposeCaption, transposeReadout;
     juce::TextButton matchKeyButton { "Match Key" };
 
@@ -370,7 +375,7 @@ private:
     juce::Label keyMapStatusLabel;
     // Visual key map: the song's waveform with its detected key sections. Refetched
     // only when the map changes (tracked by these three), playhead moved every tick.
-    sattari::ui::KeyMapTimeline keyMapTimeline;
+    KeyMapView keyMapTimeline;
     bool         keyMapShown     = false;
     int          keyMapShownSegs = -1;
     juce::String keyMapShownFile;
@@ -385,7 +390,7 @@ private:
     juce::TextButton clearPitchEdits { "Clear" }, undoPitchEdit { "Undo" }, redoPitchEdit { "Redo" },
                      splitPitchEdit { "Split" }, joinPitchEdit { "Join" }, deletePitchEdit { "Delete" },
                      zoomInPitchEdit { "+" }, zoomOutPitchEdit { "-" }, fitPitchEdit { "Fit" };
-    graphite::Slider objectAmount, objectRetune, objectTransition, objectHumanize, objectVibrato,
+    strings::Slider objectAmount, objectRetune, objectTransition, objectHumanize, objectVibrato,
                  objectFormant, objectTime, objectGain;
     juce::Label objectAmountLabel, objectRetuneLabel, objectTransitionLabel, objectHumanizeLabel, objectVibratoLabel,
                 objectFormantLabel, objectTimeLabel, objectGainLabel;

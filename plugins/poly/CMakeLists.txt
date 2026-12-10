@@ -75,7 +75,8 @@ if(NOT TARGET SattariAutoPitchModelData)
 endif()
 
 target_include_directories(SattariPoly PRIVATE "${POLY_AUTOPITCH_DIR}/src")
-target_link_libraries(SattariPoly PRIVATE SattariAutoPitchModelData)
+include("${POLY_AUTOPITCH_DIR}/Fonts.cmake")
+target_link_libraries(SattariPoly PRIVATE SattariAutoPitchModelData SattariAutoPitchFonts)
 target_compile_definitions(SattariPoly PRIVATE
     SATTARI_AUTOPITCH_POLY_VARIANT=1
     SATTARI_AUTOPITCH_PRINT_SIGNALSMITH=${_poly_print_signalsmith})
@@ -100,6 +101,7 @@ target_compile_definitions(PolyCoreContract PRIVATE
 target_link_libraries(PolyCoreContract
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp
@@ -130,6 +132,7 @@ target_compile_definitions(PolyEditorContract PRIVATE
 target_link_libraries(PolyEditorContract
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp

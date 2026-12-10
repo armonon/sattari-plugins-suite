@@ -160,6 +160,7 @@ cp "$repo_root/third_party/onnxruntime-osx-universal2-1.22.0/LICENSE" "$legal/ON
 cp "$repo_root/third_party/onnxruntime-osx-universal2-1.22.0/ThirdPartyNotices.txt" "$legal/ONNXRUNTIME-THIRD-PARTY-NOTICES.txt"
 cp "$repo_root/plugins/auto-pitch/models/CREPE-LICENSE.txt" "$legal/CREPE-MIT-LICENSE.txt"
 cp "$repo_root/plugins/auto-pitch/models/model-release.json" "$legal/CREPE-MODEL-PROVENANCE.json"
+cp "$repo_root/plugins/auto-pitch/assets/jost/OFL.txt" "$legal/JOST-OFL.txt"
 source_commit="$(git -C "$repo_root" rev-parse HEAD)"
 source_remote="$(git -C "$repo_root" remote get-url origin)"
 cat > "$legal/SOURCE-OFFER.txt" <<EOF

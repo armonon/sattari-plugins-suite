@@ -71,7 +71,7 @@ public:
         const bool same = entries.size() == newEntries.size()
             && std::equal (entries.begin(), entries.end(), newEntries.begin(), [] (const Entry& a, const Entry& b)
                { return a.id == b.id && a.sourceMidi == b.sourceMidi && a.targetMidi == b.targetMidi && a.enabled == b.enabled
-                     && a.startSec == b.startSec && a.endSec == b.endSec; });
+                     && a.startSec == b.startSec && a.endSec == b.endSec && a.timeOffsetSec == b.timeOffsetSec; });
         entries = std::move (newEntries);
         if (! same) repaint();
         if (selected != 0 && indexOf (selected) < 0) select (0);
@@ -83,7 +83,8 @@ public:
         // on the captured notes. With a stopped host and a live input there is no
         // host time, so the line simply scrolls and the notes step aside.
         const bool wantHost = f.hostMoving || (! f.live && (hostClock || nowSeconds - lastLive > 2.0));
-        if (wantHost != hostClock)
+        const bool clockChanged = wantHost != hostClock;
+        if (clockChanged)
         {
             hostClock = wantHost;
             trace.clear();
@@ -109,77 +110,49 @@ public:
         now = t;
         const float oldLo = lo, oldHi = hi;
         updateRange();
-        if (! still || lo != oldLo || hi != oldHi) repaint();      // nothing to redraw while the session is parked
+        if (! still || clockChanged || lo != oldLo || hi != oldHi) repaint();      // nothing to redraw while the session is parked
     }
 
     // --- painting ---------------------------------------------------------------
     void paint (juce::Graphics& g) override
     {
-        const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
-        const auto all = getLocalBounds().toFloat();
-        graphite::LookAndFeel::paintCard (g, all);
         const auto p = plot();
-        juce::Graphics::ScopedSaveState saved (g);
-        g.reduceClipRegion (getLocalBounds().reduced (1));
-
-        const float h = laneHeight();
-        for (int midi = (int) std::floor (lo); midi <= (int) std::ceil (hi); ++midi)
-        {
-            const int pc = tuning::pitchClass (midi);
-            const bool allowed = ((mask >> pc) & 1) != 0;
-            const bool lit = allowed && tuning::inScale (pc, root, scale);
-            const bool tonic = lit && pc == root;
-            const float y = yFor ((float) midi) - h * 0.5f;
-            const auto lane = juce::Rectangle<float> (p.getX(), y, p.getWidth(), h);
-            if (lane.getBottom() < p.getY() || lane.getY() > p.getBottom()) continue;
-            const auto clipped = lane.getIntersection (p);
-            g.setColour (lit ? graphite::raised.withAlpha (0.75f) : graphite::background);
-            g.fillRect (clipped.reduced (0.0f, 0.5f));
-            auto axis = juce::Rectangle<float> (1.0f, y, kAxis - 1.0f, h).getIntersection (juce::Rectangle<float> (1.0f, p.getY(), kAxis, p.getHeight()));
-            if (lit)
-            {
-                g.setColour (accent.withAlpha (tonic ? 1.0f : 0.55f));
-                g.fillRect (axis.removeFromRight (tonic ? 4.0f : 2.0f).reduced (0.0f, 1.0f));
-            }
-            if (h >= 12.0f || pc == root || (h >= 7.0f && lit))
-            {
-                g.setColour (tonic ? accent : lit ? graphite::text : graphite::muted.withAlpha (0.8f));
-                g.setFont (graphite::mono (11.5f));
-                const auto labelArea = juce::Rectangle<float> (1.0f, y + h * 0.5f - 8.0f, kAxis - 11.0f, 16.0f);
-                if (labelArea.getY() >= p.getY() - 1.0f && labelArea.getBottom() <= p.getBottom() + 1.0f)
-                    g.drawText (tuning::noteName (midi), labelArea, juce::Justification::centredRight, false);
-            }
-        }
-
+        const auto key = juce::String (lo, 3) + "/" + juce::String (hi, 3) + "/" + juce::String (root) + "/" + juce::String (scale) + "/" + juce::String (mask);
+        lanes.paint (g, getLocalBounds(), key, [this] (juce::Graphics& ig) { paintLanes (ig); });
         {
             juce::Graphics::ScopedSaveState inner (g);
             g.reduceClipRegion (p.toNearestInt());
-            if (hostClock) for (int i = 0; i < (int) entries.size(); ++i) paintEntry (g, i, accent);
-            paintTrace (g, accent);
+            if (hostClock) for (int i = 0; i < (int) entries.size(); ++i) paintEntry (g, i);
+            paintTrace (g);
             if (hostClock) for (int i = 0; i < (int) entries.size(); ++i) paintEntryName (g, i);
-            const float head = xFor (now);
+            const float head = strings::crisp (xFor (now));
             if (p.contains (head, p.getCentreY()))
             {
-                g.setColour (graphite::text.withAlpha (0.35f));
-                g.drawVerticalLine ((int) head, p.getY(), p.getBottom());
+                g.setColour (strings::bead);
+                g.fillRect (juce::Rectangle<float> (head - 0.7f, p.getY(), 1.4f, p.getHeight()));
             }
         }
-        paintLegend (g, accent);
-        if (current.live) paintBubble (g, accent);
+        g.setColour (strings::quiet);
+        g.setFont (strings::font (13.5f));
+        g.drawFittedText (hostClock ? juce::String ((int) entries.size()) + (entries.size() == 1 ? " captured note" : " captured notes")
+                                    : juce::String ("Live input - captured notes show while the host plays"),
+                          countArea(), juce::Justification::centredRight, 1, 0.8f);
+        if (current.live) paintBubble (g);
 
         const auto hint = message.isNotEmpty() ? message
             : trace.empty() && (entries.empty() || ! hostClock) ? juce::String ("Play or sing to see the pitch line")
             : juce::String();
         if (hint.isNotEmpty())
         {
-            const auto font = graphite::font (14.0f);
-            const float w = juce::jmin (p.getWidth() - 20.0f, juce::GlyphArrangement::getStringWidth (font, hint) + 36.0f);
-            const auto box = juce::Rectangle<float> (w, 34.0f).withCentre (p.getCentre());
-            g.setColour (graphite::background.withAlpha (0.92f));
-            g.fillRoundedRectangle (box, 6.0f);
-            g.setColour (graphite::soft);
+            const auto font = strings::font (16.0f);
+            const float w = juce::jmin (p.getWidth() - 20.0f, juce::GlyphArrangement::getStringWidth (font, hint) + 44.0f);
+            const auto box = juce::Rectangle<float> (w, 42.0f).withCentre (p.getCentre());
+            g.setColour (strings::body);
+            g.fillRect (box);
+            strings::rule (g, box.getX() + 8.0f, box.getRight() - 8.0f, box.getBottom() - 6.0f, strings::line);
+            g.setColour (strings::text);
             g.setFont (font);
-            g.drawFittedText (hint, box.reduced (10.0f, 2.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            g.drawFittedText (hint, box.reduced (10.0f, 0.0f).withTrimmedBottom (8.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
         }
     }
 
@@ -273,15 +246,20 @@ public:
     }
     int numEntries() const noexcept { return (int) entries.size(); }
 
+    // The pitch being aimed at is a wide soft band, so it is never taken for a lane's
+    // hairline or for either of the two sharp lines that run over it.
+    static constexpr float kTargetBand = 8.0f;
+    const juce::Colour targetBand = strings::body.interpolatedWith (strings::accent, 0.42f);
+
 private:
     struct Point { double time; float sung, tuned, target; bool correcting, starts; };
-    static constexpr float kAxis = 56.0f;
+    static constexpr float kAxis = 56.0f, kTop = 30.0f;
     static constexpr double kHistory = 60.0;
     static constexpr double kHead = 0.80;   // where "now" sits across the view
 
     juce::Rectangle<float> plot() const
     {
-        return getLocalBounds().toFloat().withTrimmedLeft (kAxis).reduced (1.0f).withTrimmedTop (30.0f);
+        return getLocalBounds().toFloat().withTrimmedLeft (kAxis).reduced (1.0f).withTrimmedTop (kTop);
     }
     float laneHeight() const { return plot().getHeight() / juce::jmax (1.0f, hi - lo + 1.0f); }
     float yFor (float midi) const { return plot().getBottom() - (midi - lo + 0.5f) * laneHeight(); }
@@ -366,23 +344,63 @@ private:
         if (std::abs (hi - b) < 0.02f) hi = b;
     }
 
-    void paintEntry (juce::Graphics& g, int i, juce::Colour accent) const
+    // Each note is a string: solid where a note may land, dotted where it may not,
+    // and lit for the key root. Everything here stands still while a note plays.
+    void paintLanes (juce::Graphics& g) const
+    {
+        const auto p = plot();
+        const float h = laneHeight(), x0 = p.getX() + 14.0f, x1 = p.getRight() - 6.0f;
+        g.setColour (strings::plot);
+        g.fillRect (getLocalBounds().toFloat().withTrimmedTop (kTop));
+        for (int midi = (int) std::floor (lo); midi <= (int) std::ceil (hi); ++midi)
+        {
+            const int pc = tuning::pitchClass (midi);
+            const bool lit = ((mask >> pc) & 1) != 0 && tuning::inScale (pc, root, scale);
+            const bool tonic = lit && pc == root;
+            const float y = yFor ((float) midi);
+            if (y < p.getY() + 2.0f || y > p.getBottom() - 2.0f) continue;
+            if (lit) strings::rule (g, x0, x1, y, tonic ? strings::accent : strings::line, tonic ? 1.5f : 1.2f);
+            else     strings::dotted (g, x0, x1, y, strings::line);
+            strings::peg (g, x0, strings::crisp (y), lit ? strings::accent : strings::line, tonic ? 3.2f : 2.4f);
+            if (h >= 13.0f || tonic || (h >= 8.0f && lit))
+            {
+                g.setColour (tonic ? strings::accent : lit ? strings::text : strings::quiet);
+                g.setFont (strings::font (juce::jmin (14.0f, h + 1.0f), lit ? strings::Weight::medium : strings::Weight::book));
+                g.drawText (tuning::noteName (midi), juce::Rectangle<float> (0.0f, y - 9.0f, kAxis - 4.0f, 18.0f), juce::Justification::centredRight, false);
+            }
+        }
+        auto r = getLocalBounds().toFloat().removeFromTop (kTop).withTrimmedLeft (kAxis + 4.0f);
+        const auto font = strings::font (14.0f);
+        const auto item = [&] (const juce::String& name, juce::Colour c, float thick)
+        {
+            const auto mark = r.removeFromLeft (18.0f);
+            strings::rule (g, mark.getX(), mark.getRight(), mark.getCentreY(), c, thick);
+            r.removeFromLeft (6.0f);
+            g.setColour (strings::text);
+            g.setFont (font);
+            g.drawText (name, r.removeFromLeft (juce::GlyphArrangement::getStringWidth (font, name) + 20.0f), juce::Justification::centredLeft, false);
+        };
+        item ("Sung", strings::text, 1.3f);
+        item ("Tuned", strings::accent, 3.0f);
+        item ("Target", targetBand, kTargetBand);
+    }
+
+    juce::Rectangle<int> countArea() const
+    {
+        return getLocalBounds().removeFromTop ((int) kTop).withTrimmedLeft ((int) kAxis + 240).withTrimmedRight (6);
+    }
+
+    void paintEntry (juce::Graphics& g, int i) const
     {
         const auto& e = entries[(size_t) i];
         const auto r = entryRect (i);
         if (r.getRight() < plot().getX() || r.getX() > plot().getRight()) return;
-        const bool sel = e.id == selected;
-        const auto colour = e.enabled ? accent : graphite::muted;
-        if (e.sourceMidi != e.targetMidi)
+        if (e.sourceMidi != e.targetMidi)       // where it was sung
         {
-            const auto ghost = r.withY (yFor ((float) e.sourceMidi) - laneHeight() * 0.5f + 1.0f);
-            g.setColour (graphite::edge);
-            g.drawRoundedRectangle (ghost.reduced (0.5f), 4.0f, 1.0f);
+            g.setColour (strings::line);
+            g.strokePath (strings::span (r.withY (yFor ((float) e.sourceMidi) - laneHeight() * 0.5f + 1.0f).reduced (0.0f, 2.0f)), juce::PathStrokeType (1.2f));
         }
-        g.setColour (colour.withAlpha (sel ? 0.34f : 0.16f));
-        g.fillRoundedRectangle (r, 4.0f);
-        g.setColour (colour.withAlpha (sel ? 1.0f : 0.7f));
-        g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, sel ? 2.0f : 1.0f);
+        strings::drawSpan (g, r, e.enabled ? strings::accent : strings::quiet, strings::body, e.id == selected);
     }
 
     // Over the trace, on its own backing, so the line never strikes a name out.
@@ -391,19 +409,20 @@ private:
         const auto& e = entries[(size_t) i];
         const auto r = entryRect (i);
         const auto seen = r.getIntersection (plot());
-        if (seen.getWidth() < 34.0f || r.getHeight() < 13.0f) return;
-        const auto font = graphite::font (11.0f, true);
+        const auto font = strings::font (13.5f, strings::Weight::medium);
         const auto label = tuning::noteName (e.targetMidi) + (e.enabled ? "" : " off");
-        const auto tag = juce::Rectangle<float> (seen.getX() + 3.0f, seen.getY() + 3.0f,
-                                                 juce::GlyphArrangement::getStringWidth (font, label) + 7.0f, juce::jmin (14.0f, seen.getHeight() - 4.0f));
-        g.setColour (graphite::background.withAlpha (0.78f));
-        g.fillRoundedRectangle (tag, 3.0f);
-        g.setColour (graphite::text);
+        const float w = juce::GlyphArrangement::getStringWidth (font, label) + 8.0f;
+        if (seen.getWidth() < juce::jmax (28.0f, w) || r.getHeight() < 13.0f) return;
+        const float above = r.getY() - 13.0f;
+        const auto tag = juce::Rectangle<float> (seen.getCentreX() - 0.5f * w, above >= plot().getY() ? above : r.getBottom() - 2.0f, w, 15.0f);
+        g.setColour (strings::plot.withAlpha (0.85f));
+        g.fillRect (tag);
+        g.setColour (e.enabled ? strings::text : strings::quiet);
         g.setFont (font);
-        g.drawText (label, tag, juce::Justification::centred, false);
+        g.drawText (label, tag.expanded (0.0f, 3.0f), juce::Justification::centred, false);
     }
 
-    void paintTrace (juce::Graphics& g, juce::Colour accent) const
+    void paintTrace (juce::Graphics& g) const
     {
         juce::Path sung, tuned, target;
         bool open = false, openTuned = false;
@@ -428,60 +447,37 @@ private:
             else openTuned = false;
             previous = &pt;
         }
-        g.setColour (graphite::muted.withAlpha (0.45f));
-        g.strokePath (target, juce::PathStrokeType (1.5f));
-        g.setColour (graphite::soft.withAlpha (0.85f));
-        g.strokePath (sung, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
-        g.setColour (accent);
+        g.setColour (targetBand);
+        g.strokePath (target, juce::PathStrokeType (kTargetBand));
+        g.setColour (strings::text);
+        g.strokePath (sung, juce::PathStrokeType (1.3f, juce::PathStrokeType::curved));
+        g.setColour (strings::accent);
         g.strokePath (tuned, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
-    void paintLegend (juce::Graphics& g, juce::Colour accent) const
-    {
-        auto r = getLocalBounds().toFloat().removeFromTop (30.0f).withTrimmedLeft (kAxis + 4.0f).withTrimmedRight (10.0f);
-        g.setFont (graphite::font (12.0f));
-        auto item = [&] (const juce::String& name, juce::Colour c, float thick)
-        {
-            auto mark = r.removeFromLeft (18.0f);
-            g.setColour (c);
-            g.fillRoundedRectangle (mark.withSizeKeepingCentre (16.0f, thick), thick * 0.5f);
-            r.removeFromLeft (6.0f);
-            const float w = juce::GlyphArrangement::getStringWidth (graphite::font (12.0f), name) + 16.0f;
-            g.setColour (graphite::soft);
-            g.drawText (name, r.removeFromLeft (w), juce::Justification::centredLeft, false);
-        };
-        item ("Sung", graphite::soft, 1.5f);
-        item ("Tuned", accent, 3.0f);
-        item ("Target", graphite::muted.withAlpha (0.6f), 1.5f);
-        g.setColour (graphite::muted);
-        g.drawFittedText (hostClock ? juce::String ((int) entries.size()) + (entries.size() == 1 ? " captured note" : " captured notes")
-                                    : juce::String ("Live input - captured notes show while the host plays"),
-                          r.toNearestInt(), juce::Justification::centredRight, 1, 0.8f);
-    }
-
-    void paintBubble (juce::Graphics& g, juce::Colour accent) const
+    void paintBubble (juce::Graphics& g) const
     {
         const auto p = plot();
         const float shown = current.midi + (current.correcting ? current.appliedCents * 0.01f : 0.0f);
-        const juce::Point<float> head (xFor (now), yFor (shown));
+        const juce::Point<float> head (strings::crisp (xFor (now)), yFor (shown));
         if (! p.expanded (2.0f).contains (head)) return;
-        g.setColour (accent);
-        g.fillEllipse (juce::Rectangle<float> (11.0f, 11.0f).withCentre (head));
-        auto box = juce::Rectangle<float> (118.0f, 54.0f).withCentre ({ head.x + 79.0f, head.y });
+        strings::peg (g, head.x, head.y, strings::bead, 6.0f);
+        auto box = juce::Rectangle<float> (122.0f, 64.0f).withCentre ({ head.x + 83.0f, head.y });
         box = box.constrainedWithin (p.reduced (4.0f));
-        g.setColour (graphite::raised);
-        g.fillRoundedRectangle (box, 8.0f);
-        g.setColour (accent);
-        g.drawRoundedRectangle (box.reduced (0.5f), 8.0f, 1.0f);
-        auto inner = box.reduced (11.0f, 6.0f);
-        g.setColour (graphite::text);
-        g.setFont (graphite::font (25.0f, true));
-        g.drawText (tuning::noteName (juce::roundToInt (current.midi)), inner.removeFromTop (26.0f), juce::Justification::centredLeft, false);
-        g.setColour (accent);
-        g.setFont (graphite::mono (12.0f));
-        g.drawText ("tuned " + tuning::signedCents (current.correcting ? current.appliedCents : 0.0f), inner, juce::Justification::centredLeft, false);
+        g.setColour (strings::body);
+        g.fillRect (box);
+        strings::ring (g, box.getX() + 8.0f, box.getRight() - 8.0f, box.getBottom() - 8.0f, current.correcting);
+        auto inner = box.reduced (10.0f, 0.0f).withTrimmedTop (3.0f);
+        g.setColour (strings::text);
+        g.setFont (strings::font (27.0f));
+        g.drawText (tuning::noteName (juce::roundToInt (current.midi)), inner.removeFromTop (28.0f), juce::Justification::centredLeft, false);
+        g.setColour (strings::accent);
+        g.setFont (strings::digits (14.0f, strings::Weight::book));
+        g.setColour (current.correcting ? strings::accent : strings::quiet);
+        g.drawText (current.correcting ? "tuned " + tuning::signedCents (current.appliedCents) : juce::String ("not corrected"), inner.removeFromTop (19.0f), juce::Justification::centredLeft, false);
     }
 
+    strings::Layer lanes;
     std::deque<Point> trace;
     std::vector<Entry> entries;
     Frame current;

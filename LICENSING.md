@@ -41,6 +41,7 @@ relicensing has been performed here.
 | ONNX Runtime | Pinned SDK `LICENSE` and `ThirdPartyNotices.txt` | Include both notices when shipping its runtime |
 | CREPE-tiny model | `plugins/auto-pitch/models/CREPE-LICENSE.txt` and `model-release.json` | Include provenance and license; verify embedded model hashes |
 | Lucide assets | `assets/icons/LICENSE.lucide` | Preserve the notice |
+| Jost typeface (Auto Pitch and POLY editors) | `plugins/auto-pitch/assets/jost/OFL.txt`: SIL Open Font License 1.1; source and version in the README beside it | Include the license wherever the plugins are distributed; do not sell the fonts on their own |
 | JUCE-bundled dependencies | Listed in `third_party/JUCE/LICENSE.md` | Preserve applicable upstream notices |
 | ARA SDK, when enabled | Notices in `third_party/ARA_SDK` | Include applicable terms for the exact enabled SDK |
 

@@ -128,7 +128,8 @@ juce_add_binary_data(SattariAutoPitchModelData
     SOURCES
         models/crepe.onnx
         models/CREPE-LICENSE.txt)
-target_link_libraries(SattariAutoPitch PRIVATE SattariAutoPitchModelData)
+include(Fonts.cmake)
+target_link_libraries(SattariAutoPitch PRIVATE SattariAutoPitchModelData SattariAutoPitchFonts)
 
 sattari_enable_rubberband(SattariAutoPitch SATTARI_AUTOPITCH_HAS_RUBBERBAND)
 sattari_enable_onnx(SattariAutoPitch SATTARI_HAS_ONNX)
@@ -160,6 +161,7 @@ target_compile_definitions(AutoPitchCoreContract
 target_link_libraries(AutoPitchCoreContract
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp
@@ -200,6 +202,7 @@ target_compile_definitions(AutoPitchEditorContract
 target_link_libraries(AutoPitchEditorContract
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp
@@ -379,6 +382,7 @@ target_compile_definitions(AutoPitchRender
 target_link_libraries(AutoPitchRender
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp
@@ -433,6 +437,7 @@ target_compile_definitions(AutoPitchBench
 target_link_libraries(AutoPitchBench
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp
@@ -458,6 +463,7 @@ target_compile_definitions(AutoPitchObjectiveBench
 target_link_libraries(AutoPitchObjectiveBench
     PRIVATE
         SattariAutoPitchModelData
+        SattariAutoPitchFonts
         SattariAudioCore
         juce::juce_audio_utils
         juce::juce_dsp

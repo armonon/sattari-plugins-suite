@@ -12,8 +12,8 @@ void name (juce::Component& c, const juce::String& title) { c.setTitle (title); 
 void fineLabel (juce::Label& l, const juce::String& text)
 {
     l.setText (text, juce::dontSendNotification);
-    l.setFont (graphite::font (12.5f));
-    l.setColour (juce::Label::textColourId, graphite::soft);
+    l.setFont (strings::font (14.5f));
+    l.setColour (juce::Label::textColourId, strings::text);
     l.setJustificationType (juce::Justification::centredLeft);
     l.setBorderSize ({ 0, 0, 0, 0 });
     l.setInterceptsMouseClicks (false, false);
@@ -23,7 +23,7 @@ void fineLabel (juce::Label& l, const juce::String& text)
 void placeFine (juce::Slider& s, juce::Label& caption, juce::Rectangle<int> r)
 {
     s.setBounds (r);
-    caption.setBounds (r.withHeight (18).withTrimmedRight (76));
+    caption.setBounds (r.withHeight (strings::captionStrip).withTrimmedRight (strings::valueWidth + 2));
 }
 
 void placeMini (juce::Slider& s, juce::Label& caption, juce::Rectangle<int> r)
@@ -65,38 +65,26 @@ void KeyButton::describe()
 
 void KeyButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
-    const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
-    auto r = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (down ? graphite::background : over ? graphite::raised : graphite::panel);
-    g.fillRoundedRectangle (r, 8.0f);
-    g.setColour (over ? graphite::edge : graphite::hairline);
-    g.drawRoundedRectangle (r, 8.0f, 1.0f);
+    const auto all = getLocalBounds().toFloat();
+    strings::menuBox (g, all.reduced (1.0f), { false, isEnabled(), over, down });
+    strings::chevron (g, all.getRight() - 16.0f, 16.0f, over ? strings::text : strings::quiet);
 
-    auto inner = r.reduced (14.0f, 10.0f);
-    g.setColour (graphite::muted);
-    g.setFont (graphite::font (11.0f, true).withExtraKerningFactor (0.08f));
-    g.drawText ("KEY", inner.removeFromTop (14.0f), juce::Justification::centredLeft, false);
-    auto status = inner.removeFromBottom (17.0f);
+    auto inner = all.reduced (12.0f, 0.0f).withTrimmedTop (6.0f).withTrimmedBottom (6.0f);
+    g.setColour (strings::quiet);
+    g.setFont (strings::caps (12.5f));
+    g.drawText ("KEY", inner.removeFromTop (18.0f), juce::Justification::centredLeft, false);
+    auto status = inner.removeFromBottom (20.0f);
     if (mode != Mode::Manual)
     {
-        g.setColour (trusted && ! listening ? accent : graphite::muted);
-        g.fillEllipse (status.removeFromLeft (7.0f).withSizeKeepingCentre (7.0f, 7.0f));
-        status.removeFromLeft (7.0f);
+        strings::peg (g, status.getX() + 4.0f, status.getCentreY(), trusted && ! listening ? strings::accent : strings::quiet, 3.4f);
+        status.removeFromLeft (15.0f);
     }
-    g.setColour (graphite::soft);
-    g.setFont (graphite::font (12.5f));
+    g.setColour (strings::quiet);
+    g.setFont (strings::font (14.0f));
     g.drawFittedText (statusText(), status.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    g.setColour (graphite::text);
-    g.setFont (graphite::font (juce::jmin (28.0f, inner.getHeight() * 0.86f), true));
-    g.drawFittedText (listening ? juce::String ("Any key") : keyText(), inner.toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
-
-    juce::Path chevron;
-    const float cx = r.getRight() - 18.0f, cy = r.getY() + 18.0f;
-    chevron.startNewSubPath (cx - 4.0f, cy - 2.0f);
-    chevron.lineTo (cx, cy + 2.0f);
-    chevron.lineTo (cx + 4.0f, cy - 2.0f);
-    g.setColour (graphite::muted);
-    g.strokePath (chevron, juce::PathStrokeType (1.5f));
+    g.setColour (strings::text);
+    g.setFont (strings::font (38.0f, strings::Weight::light));
+    g.drawFittedText (listening ? juce::String ("Any key") : keyText(), inner.expanded (0.0f, 4.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
 }
 
 void KeyButton::clicked()
@@ -133,6 +121,14 @@ void KeyButton::clicked()
 // ============================================================================
 void PitchEditTimeline::setData (std::vector<Entry> newEntries, double newPlayhead)
 {
+    const auto looksAlike = [] (const Entry& a, const Entry& b)
+    {
+        return a.id == b.id && a.sourceMidi == b.sourceMidi && a.targetMidi == b.targetMidi && a.enabled == b.enabled
+            && a.startSec == b.startSec && a.endSec == b.endSec && a.timeOffsetSec == b.timeOffsetSec;
+    };
+    bool changed = ! std::equal (entries.begin(), entries.end(), newEntries.begin(), newEntries.end(), looksAlike);
+    const double oldPlayhead = playheadSec, oldStart = viewStartSec, oldLength = viewDurationSec;
+    const int oldSelected = selected;
     entries = std::move (newEntries);
     playheadSec = juce::jmax (0.0, newPlayhead);
     timelineDurationSec = 10.0;
@@ -149,15 +145,31 @@ void PitchEditTimeline::setData (std::vector<Entry> newEntries, double newPlayhe
     }
     viewDurationSec = juce::jlimit (0.25, timelineDurationSec, viewDurationSec);
     viewStartSec = juce::jlimit (0.0, juce::jmax (0.0, timelineDurationSec - viewDurationSec), viewStartSec);
-    repaint();
+    changed = changed || selected != oldSelected || viewStartSec != oldStart || viewDurationSec != oldLength;
+    if (changed) repaint();
+    else if (playheadSec != oldPlayhead)        // only the line moved: redraw where it was and where it is
+        for (const double at : { oldPlayhead, playheadSec })
+            repaint (juce::Rectangle<float> (playheadX (at) - 4.0f, 0.0f, 8.0f, (float) getHeight()).getSmallestIntegerContainer());
+}
+
+float PitchEditTimeline::playheadX (double seconds) const
+{
+    const auto plot = getLocalBounds().toFloat().reduced (44.0f, 20.0f);
+    return juce::jmap ((float) seconds, (float) viewStartSec, (float) (viewStartSec + viewDurationSec), plot.getX(), plot.getRight());
 }
 
 void PitchEditTimeline::setHarmonyOverlays (std::vector<HarmonyOverlay> newOverlays)
 {
+    const auto looksAlike = [] (const HarmonyOverlay& a, const HarmonyOverlay& b)
+    {
+        return a.sourceId == b.sourceId && a.voice == b.voice && a.midi == b.midi && a.startSec == b.startSec
+            && a.endSec == b.endSec && a.muted == b.muted && a.overridden == b.overridden;
+    };
+    const bool changed = ! std::equal (harmonyOverlays.begin(), harmonyOverlays.end(), newOverlays.begin(), newOverlays.end(), looksAlike);
     harmonyOverlays = std::move (newOverlays);
     for (const auto& voice : harmonyOverlays)
         timelineDurationSec = juce::jmax (timelineDurationSec, voice.endSec + 1.0);
-    repaint();
+    if (changed) repaint();
 }
 
 void PitchEditTimeline::zoomIn()
@@ -246,84 +258,82 @@ int PitchEditTimeline::hitEntry (juce::Point<float> point) const
 
 void PitchEditTimeline::paint (juce::Graphics& g)
 {
-    const auto bounds = getLocalBounds().toFloat();
-    const auto plot = bounds.reduced (44.0f, 20.0f);
-    const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
-    g.setColour (graphite::panel);
-    g.fillRoundedRectangle (bounds, 8.0f);
-    g.setColour (graphite::hairline);
-    g.drawRoundedRectangle (bounds.reduced (0.5f), 8.0f, 1.0f);
-
+    const auto plot = getLocalBounds().toFloat().reduced (44.0f, 20.0f);
     const int lo = minMidi(), hi = maxMidi();
-    const float row = plot.getHeight() / (float) juce::jmax (1, hi - lo + 1);
-    g.setFont (sattari::brand::fontOptions (11.0f));
-    for (int midi = lo; midi <= hi; ++midi)
+    lanes.paint (g, getLocalBounds(), juce::String (lo) + "/" + juce::String (hi), [&] (juce::Graphics& ig)
     {
-        const float y = plot.getBottom() - ((float) (midi - lo) + 0.5f) * row;
-        const bool cLine = midi % 12 == 0;
-        g.setColour (cLine ? graphite::edge : graphite::hairline);
-        g.drawHorizontalLine ((int) y, plot.getX(), plot.getRight());
-        if (cLine)
+        const float row = plot.getHeight() / (float) juce::jmax (1, hi - lo + 1);
+        ig.setColour (strings::plot);
+        ig.fillAll();
+        for (int midi = lo; midi <= hi; ++midi)
         {
-            g.setColour (graphite::muted);
-            g.drawText ("C" + juce::String (midi / 12 - 1), 4, (int) y - 7, 36, 14,
-                        juce::Justification::centredRight, false);
+            const float y = plot.getBottom() - ((float) (midi - lo) + 0.5f) * row;
+            const bool cLine = midi % 12 == 0;
+            strings::rule (ig, plot.getX(), plot.getRight(), y, cLine ? strings::line : strings::faint, cLine ? 1.4f : 1.0f);
+            strings::peg (ig, plot.getX(), strings::crisp (y), cLine ? strings::quiet : strings::faint, cLine ? 3.0f : 2.0f);
+            if (cLine || row >= 15.0f)
+            {
+                ig.setColour (cLine ? strings::text : strings::quiet);
+                ig.setFont (strings::font (13.0f, cLine ? strings::Weight::medium : strings::Weight::book));
+                ig.drawText (tuning::noteName (midi), juce::Rectangle<float> (0.0f, y - 9.0f, 34.0f, 18.0f), juce::Justification::centredRight, false);
+            }
         }
-    }
+    });
 
-    static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     // H1-H4 targets are editable; their timing still belongs to the source note.
     const std::array<juce::Colour, 4> voiceColours {
-        juce::Colour (0xff60a5fa), juce::Colour (0xffc084fc),
-        juce::Colour (0xff34d399), juce::Colour (0xfff59e0b)
+        juce::Colour (0xff7db8ff), juce::Colour (0xffd9a3ff),
+        juce::Colour (0xff7be38a), juce::Colour (0xffffb454)
     };
     for (const auto& voice : harmonyOverlays)
     {
         const auto r = harmonyRect (voice);
         const auto colour = voiceColours[(size_t) juce::jlimit (0, 3, voice.voice)];
-        g.setColour (colour.withAlpha (voice.muted ? 0.06f : voice.overridden ? 0.45f : 0.24f));
-        g.fillRoundedRectangle (r, 3.0f);
-        g.setColour (colour.withAlpha (0.78f));
-        g.drawRoundedRectangle (r, 3.0f, 1.0f);
+        const auto shape = strings::span (r);
+        g.setColour (strings::plot);
+        g.fillPath (shape);
+        g.setColour (colour.withAlpha (voice.muted ? 0.05f : voice.overridden ? 0.42f : 0.18f));
+        g.fillPath (shape);
+        g.setColour (colour.withAlpha (voice.muted ? 0.6f : 1.0f));
+        g.strokePath (shape, juce::PathStrokeType (1.3f));
+        strings::spanBars (g, r, colour, 2.4f);
         if (r.getWidth() > 44.0f)
         {
-            g.setFont (sattari::brand::fontOptions (10.0f, juce::Font::bold));
-            g.drawText ("H" + juce::String (voice.voice + 1) + (voice.muted ? " M" : voice.overridden ? " *" : ""), r.toNearestInt().reduced (3, 0),
-                        juce::Justification::centredLeft, false);
+            g.setFont (strings::font (12.0f, strings::Weight::medium));
+            g.setColour (strings::text);
+            g.drawText ("H" + juce::String (voice.voice + 1) + (voice.muted ? " M" : voice.overridden ? " *" : ""), r.expanded (0.0f, 6.0f),
+                        juce::Justification::centred, false);
         }
     }
     for (int i = 0; i < (int) entries.size(); ++i)
     {
         const auto& e = entries[(size_t) i];
-        auto r = entryRect (i);
-        const auto colour = e.enabled ? accent : graphite::muted;
-        g.setColour (colour.withAlpha (i == selected ? 0.95f : 0.62f));
-        g.fillRoundedRectangle (r, 4.0f);
-        g.setColour (colour.brighter (0.2f));
-        g.drawRoundedRectangle (r, 4.0f, i == selected ? 2.0f : 1.0f);
+        const auto r = entryRect (i);
+        const auto colour = e.enabled ? strings::accent : strings::quiet;
+        strings::drawSpan (g, r, colour, strings::body.interpolatedWith (colour, e.enabled ? 0.18f : 0.05f), i == selected);
         if (r.getWidth() > 30.0f)
         {
-            const int pc = ((e.targetMidi % 12) + 12) % 12;
-            g.setColour (graphite::background);
-            g.setFont (sattari::brand::fontOptions (11.0f, juce::Font::bold));
-            g.drawText (names[pc], r.toNearestInt(), juce::Justification::centred, false);
+            g.setColour (strings::text);
+            g.setFont (strings::font (13.0f, strings::Weight::medium));
+            g.drawText (tuning::noteNames[(size_t) tuning::pitchClass (e.targetMidi)], r.expanded (0.0f, 6.0f), juce::Justification::centred, false);
         }
     }
 
     if (playheadSec >= viewStartSec && playheadSec <= viewStartSec + viewDurationSec)
     {
-        const float x = juce::jmap ((float) playheadSec, (float) viewStartSec,
-                                    (float) (viewStartSec + viewDurationSec), plot.getX(), plot.getRight());
-        g.setColour (accent.withAlpha (0.9f));
-        g.drawVerticalLine ((int) x, plot.getY(), plot.getBottom());
+        g.setColour (strings::bead);
+        g.fillRect (juce::Rectangle<float> (strings::crisp (playheadX (playheadSec)) - 0.7f, plot.getY(), 1.4f, plot.getHeight()));
     }
 
     if (entries.empty())
     {
-        g.setColour (graphite::muted);
-        g.setFont (sattari::brand::fontOptions (14.0f));
-        g.drawText ("Arm Capture notes and play the vocal", plot.toNearestInt(),
-                    juce::Justification::centred, false);
+        const auto box = juce::Rectangle<float> (330.0f, 44.0f).withCentre (plot.getCentre());
+        g.setColour (strings::body);
+        g.fillRect (box);
+        strings::rule (g, box.getX() + 8.0f, box.getRight() - 8.0f, box.getBottom() - 6.0f, strings::line);
+        g.setColour (strings::text);
+        g.setFont (strings::font (16.0f));
+        g.drawText ("Arm Capture notes and play the vocal", box.withTrimmedBottom (8.0f), juce::Justification::centred, false);
     }
 }
 
@@ -452,6 +462,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     // The shared title treatment already paints the full Sattari mark. Keep the
     // adjacent wordmark product-only so the brand is not repeated or clipped.
     sattari::ui::SattariLookAndFeel::styleTitle (title, p.isPolyVariant() ? "POLY" : "Auto Pitch");
+    title.setFont (strings::font (24.0f));
+    title.setColour (juce::Label::textColourId, strings::text);
     title.setTooltip (p.getName() + " candidate " + juce::String (SATTARI_CANDIDATE_ID));
     addAndMakeVisible (title);
 
@@ -483,7 +495,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         {
             userPresets.setSelectedId (0, juce::dontSendNotification);
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
-                "Could not load preset", "The preset is missing, unreadable, invalid, or belongs to another product. Your current settings have not changed.");
+                "Could not load preset", "The preset is missing, unreadable, invalid, or belongs to another product. Your current settings have not changed.", {}, this);
         }
     };
     addAndMakeVisible (savePresetButton);
@@ -529,7 +541,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     {
         button->setClickingTogglesState (true);
         button->setRadioGroupId (77);
-        button->getProperties().set (graphite::roleId, "tab");
+        button->getProperties().set (strings::roleId, "tab");
         button->onClick = [this, w = target] { setWorkspace (w); };
         addAndMakeVisible (*button);
     }
@@ -549,25 +561,25 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         }
         else
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
-                                                   "Scan DAW clip", error);
+                                                   "Scan DAW clip", error, {}, this);
     };
     addAndMakeVisible (scanClipButton);
 
     //  KEY workspace. Pure view over the shared song model.
     addAndMakeVisible (keyPanel);
     keyPanel.setVisible (false);
-    auto initKeyLabel = [this] (juce::Label& l, float size, bool bold)
+    auto initKeyLabel = [this] (juce::Label& l, float size, strings::Weight weight = strings::Weight::book)
     {
         l.setJustificationType (juce::Justification::centredLeft);
-        l.setFont (juce::Font (juce::FontOptions (size, bold ? juce::Font::bold : juce::Font::plain)));
+        l.setFont (strings::font (size, weight));
         keyPanel.addAndMakeVisible (l);
     };
-    initKeyLabel (keyBigLabel, 44.0f, true);
-    initKeyLabel (keyMetaLabel, 18.0f, false);
-    initKeyLabel (keyAltLabel, 14.0f, false);
-    initKeyLabel (keySectionsLabel, 14.0f, false);
-    initKeyLabel (keyInspectorLabel, 14.0f, false);
-    initKeyLabel (keyHintLabel, 16.0f, false);
+    initKeyLabel (keyBigLabel, 46.0f, strings::Weight::light);
+    initKeyLabel (keyMetaLabel, 17.0f);
+    initKeyLabel (keyAltLabel, 14.5f);
+    initKeyLabel (keySectionsLabel, 14.5f);
+    initKeyLabel (keyInspectorLabel, 14.5f);
+    initKeyLabel (keyHintLabel, 18.0f);
     keyHintLabel.setJustificationType (juce::Justification::centred);
     keyHintLabel.setText ("Select an ARA-linked audio clip and click Scan DAW clip, or drop a song here",
                           juce::dontSendNotification);
@@ -599,8 +611,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     };
 
     //  KEY: chord + modulation readouts, Follow Song Map, and region editing.
-    initKeyLabel (keyChordsLabel, 13.0f, false);
-    initKeyLabel (keyModsLabel, 13.0f, false);
+    initKeyLabel (keyChordsLabel, 14.0f);
+    initKeyLabel (keyModsLabel, 14.0f);
     keyChordsLabel.setText ("CHORDS   -", juce::dontSendNotification);
     keyModsLabel.setText ("CHANGES  -", juce::dontSendNotification);
     followSongMapButton.setClickingTogglesState (true);
@@ -656,8 +668,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     addAndMakeVisible (harmonyPanel);
     harmonyPanel.setVisible (false);
     harmonyHeaderLabel.setJustificationType (juce::Justification::centredLeft);
-    harmonyHeaderLabel.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
-    harmonyHeaderLabel.setText ("HARMONY", juce::dontSendNotification);
+    harmonyHeaderLabel.setFont (strings::font (24.0f));
+    harmonyHeaderLabel.setBorderSize ({ 0, 1, 0, 0 });
+    harmonyHeaderLabel.setText ("Harmony", juce::dontSendNotification);
     harmonyPanel.addAndMakeVisible (harmonyHeaderLabel);
     harmonyStatusLabel.setJustificationType (juce::Justification::centredLeft);
     harmonyStatusLabel.setText ("Play a vocal to hear and inspect the generated voices",
@@ -699,8 +712,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         auto& label = harmonyMacroLabels[(size_t) i];
         label.setText (macroNames[(size_t) i], juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centredLeft);
-        label.setFont (graphite::font (11.0f));
-        label.setColour (juce::Label::textColourId, graphite::muted);
+        label.setFont (strings::caps (11.5f));
+        label.setColour (juce::Label::textColourId, strings::quiet);
         label.setBorderSize ({ 0, 0, 0, 0 });
         name (slider, "Harmony " + juce::String (macroTitles[(size_t) i]));
         harmonyPanel.addAndMakeVisible (label);
@@ -718,7 +731,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         auto& strip = harmonyVoices[(size_t) v];
         const auto id = juce::String ("h") + juce::String (v + 1);
         strip.caption.setText ("H" + juce::String (v + 1), juce::dontSendNotification);
-        strip.caption.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
+        strip.caption.setFont (strings::font (22.0f));
+        strip.caption.setBorderSize ({ 0, 1, 0, 0 });
         harmonyPanel.addAndMakeVisible (strip.caption);
 
         strip.enable.setButtonText ("ON");
@@ -754,6 +768,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         harmonyPanel.addAndMakeVisible (strip.octave);
 
         strip.readout.setJustificationType (juce::Justification::centredLeft);
+        strip.readout.setFont (strings::font (17.0f, strings::Weight::medium));
+        strip.readout.setColour (juce::Label::textColourId, strings::accent);
         strip.readout.setText ("-", juce::dontSendNotification);
         harmonyPanel.addAndMakeVisible (strip.readout);
 
@@ -779,8 +795,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
             harmonyPanel.addAndMakeVisible (slider);
             auto& label = *voiceLabels[(size_t) i];
             label.setText (names[(size_t) i], juce::dontSendNotification);
-            label.setFont (graphite::font (11.0f));
-            label.setColour (juce::Label::textColourId, graphite::muted);
+            label.setFont (strings::caps (11.5f));
+            label.setColour (juce::Label::textColourId, strings::quiet);
             label.setBorderSize ({ 0, 0, 0, 0 });
             name (slider, "Voice " + juce::String (v + 1) + " " + juce::String (titles[(size_t) i]));
             harmonyPanel.addAndMakeVisible (label);
@@ -885,8 +901,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         setKeyParam ("enabledNotes", (float) (current ^ (1 << pc)));
     };
     oneDial.onSetRoot = [this] (int pc) { setKeyParam ("keyRoot", (float) pc); };
-    fineLabel (keyHelp, "Click a note on the ring to allow or skip it. Shift-click sets the root.");
-    keyHelp.setColour (juce::Label::textColourId, graphite::muted);
+    fineLabel (keyHelp, "Click a note on the ring to allow or skip it.\nShift-click sets the root.");
+    keyHelp.setFont (strings::font (13.5f));
+    keyHelp.setColour (juce::Label::textColourId, strings::quiet);
     keyHelp.setJustificationType (juce::Justification::topLeft);
     keyHelp.setMinimumHorizontalScale (1.0f);
     basicPanel.addAndMakeVisible (keyHelp);
@@ -928,6 +945,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     outputGain.setTextValueSuffix (" dB");
     basicPanel.addAndMakeVisible (outputGain);
     basicPanel.addAndMakeVisible (outputCaption);
+    enableCorrection.setTitle ("Correction");      // the text beside it changes with the state
     basicPanel.addAndMakeVisible (enableCorrection);
 
     fineLabel (styleCaptionLabel, "Style");
@@ -937,6 +955,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     proPanel.addAndMakeVisible (styleSelect);
 
     styleCaption (characterCaption, polyProduct ? "WORKFLOW PRESETS" : "CHARACTER");
+    characterCaption.setFont (strings::caps (12.5f));
     characterCaption.setJustificationType (juce::Justification::centredLeft);
     characterCaption.setBorderSize ({ 0, 2, 0, 0 });
     basicPanel.addAndMakeVisible (characterCaption);
@@ -986,7 +1005,7 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         name (lensAmount, "Amount");
         lensPanel.addAndMakeVisible (lensAmount);
         lensPanel.addAndMakeVisible (lensAmountCaption);
-        const auto fine = [this] (graphite::Slider& s, juce::Label& l, const char* text)
+        const auto fine = [this] (strings::Slider& s, juce::Label& l, const char* text)
         {
             styleFine (s, l, text);
             lensPanel.addAndMakeVisible (s);
@@ -1074,11 +1093,11 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
         juce::String error;
         if (! audioProcessor.matchScannedSourceToTargetKey (error))
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
-                                                   "Match beat / instrument key", error);
+                                                   "Match beat / instrument key", error, {}, this);
     };
     proPanel.addAndMakeVisible (matchKeyButton);
     transposeReadout.setJustificationType (juce::Justification::centredLeft);
-    transposeReadout.setColour (juce::Label::textColourId, graphite::muted);
+    transposeReadout.setColour (juce::Label::textColourId, strings::quiet);
     proPanel.addAndMakeVisible (transposeReadout);
     styleMini (flexAmt, flexAmtCaption, "Flex-tune");
     styleMini (transition, transitionCaption, "Transition");
@@ -1122,8 +1141,8 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     loadTraceButton.onClick = [this] { loadTraceFromClipboard(); };
     traceStatus.setJustificationType (juce::Justification::topLeft);
     keyDetectionStatus.setJustificationType (juce::Justification::topLeft);
-    traceStatus.setColour (juce::Label::textColourId, graphite::muted);
-    keyDetectionStatus.setColour (juce::Label::textColourId, graphite::muted);
+    traceStatus.setColour (juce::Label::textColourId, strings::quiet);
+    keyDetectionStatus.setColour (juce::Label::textColourId, strings::quiet);
     proPanel.addAndMakeVisible (traceStatus);
     proPanel.addAndMakeVisible (keyDetectionStatus);
 
@@ -1132,9 +1151,10 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     proPanel.addAndMakeVisible (clearMapButton);
     proPanel.addAndMakeVisible (useKeyMap);
     keyMapStatusLabel.setJustificationType (juce::Justification::topLeft);
-    keyMapStatusLabel.setColour (juce::Label::textColourId, graphite::muted);
+    keyMapStatusLabel.setColour (juce::Label::textColourId, strings::quiet);
     keyMapStatusLabel.setText (juce::String::fromUTF8 ("No key map \xe2\x80\x94 scan a track to follow key changes across a song."),
                                juce::dontSendNotification);
+    keyMapStatusLabel.setMinimumHorizontalScale (1.0f);
     proPanel.addAndMakeVisible (keyMapStatusLabel);
     // Visual key map. Clicking a section reports its start time; we surface it in the
     // status line so the producer can find the modulation in their DAW (a plugin can't
@@ -1170,9 +1190,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     pitchEditHelp.setText (
         "Select a note, then tune its pitch, feel, formant, level or timing. Drag vertically to retarget; wheel to zoom.",
         juce::dontSendNotification);
-    pitchEditHelp.setColour (juce::Label::textColourId, graphite::muted);
+    pitchEditHelp.setColour (juce::Label::textColourId, strings::quiet);
     pitchEditHelp.setJustificationType (juce::Justification::centredLeft);
-    pitchEditStatus.setColour (juce::Label::textColourId, graphite::muted);
+    pitchEditStatus.setColour (juce::Label::textColourId, strings::quiet);
     clearPitchEdits.onClick = [this] { audioProcessor.clearPitchEdits(); };
     undoPitchEdit.onClick = [this] { audioProcessor.undoPitchEdit(); };
     redoPitchEdit.onClick = [this] { audioProcessor.redoPitchEdit(); };
@@ -1282,14 +1302,15 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
     for (auto* l : { &headerSummary, &songStatusLabel, &pitchEditStatus, &pitchEditHelp, &harmonyStatusLabel, &keyMapStatusLabel,
                      &traceStatus, &keyDetectionStatus, &transposeReadout, &keyInspectorLabel })
     {
-        l->setFont (graphite::font (13.0f));
-        l->setColour (juce::Label::textColourId, graphite::soft);
+        l->setFont (strings::font (14.0f));
+        l->setColour (juce::Label::textColourId, strings::text);
         l->setBorderSize ({ 0, 0, 0, 0 });
     }
-    latencyReadout.setFont (graphite::font (13.0f));
-    latencyReadout.setColour (juce::Label::textColourId, graphite::text);
-    keyHintLabel.setColour (juce::Label::backgroundColourId, graphite::panel);
-    keyHintLabel.setColour (juce::Label::outlineColourId, graphite::hairline);
+    latencyReadout.setFont (strings::digits (14.0f, strings::Weight::book));
+    latencyReadout.setColour (juce::Label::textColourId, strings::text);
+    keyHintLabel.setColour (juce::Label::backgroundColourId, strings::plot);
+    for (auto* l : { &pitchEditHelp, &transposeReadout, &keyMapStatusLabel })
+        l->setColour (juce::Label::textColourId, strings::quiet);
 
     //  Names and roles for the controls whose caption is a separate label, or
     //  whose button text is not a full name.
@@ -1319,6 +1340,9 @@ SattariAutoPitchAudioProcessorEditor::SattariAutoPitchAudioProcessorEditor (Satt
 
     lastPlayhead = audioProcessor.getKeyMapPlayheadSec();
     lastFrame = audioProcessor.getDebugFrame();
+    // Sliders and menus built their text boxes before they had this parent, so with
+    // the stock look. Rebuild them once, now that every role is set.
+    sendLookAndFeelChange();
     setSize (1120, 820);
     setWorkspace (Workspace::dial);
     timerCallback();
@@ -1381,30 +1405,30 @@ void SattariAutoPitchAudioProcessorEditor::updateSelectedPitchEdit()
 
 void SattariAutoPitchAudioProcessorEditor::styleFine (juce::Slider& s, juce::Label& caption, const juce::String& text)
 {
-    s.getProperties().set (graphite::roleId, "fine");
+    s.getProperties().set (strings::roleId, "fine");
     s.setSliderStyle (juce::Slider::LinearHorizontal);
-    s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 74, 18);
+    s.setTextBoxStyle (juce::Slider::TextBoxRight, false, strings::valueWidth, strings::captionStrip);
     s.setTitle (text);
     fineLabel (caption, text);
-    caption.getProperties().set (graphite::overlapOkId, true);
+    caption.getProperties().set (strings::overlapOkId, true);
 }
 
 void SattariAutoPitchAudioProcessorEditor::styleMini (juce::Slider& s, juce::Label& caption, const juce::String& text)
 {
-    s.getProperties().set (graphite::roleId, "mini");
+    s.getProperties().set (strings::roleId, "mini");
     s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
     s.setTitle (text);
     fineLabel (caption, text);
-    caption.setFont (graphite::font (12.0f));
+    caption.setFont (strings::font (13.5f));
     caption.setJustificationType (juce::Justification::centred);
 }
 
 void SattariAutoPitchAudioProcessorEditor::styleCaption (juce::Label& l, const juce::String& text)
 {
     l.setText (text, juce::dontSendNotification);
-    l.setFont (graphite::font (11.5f, true));
-    l.setColour (juce::Label::textColourId, graphite::muted);
+    l.setFont (strings::font (14.0f));
+    l.setColour (juce::Label::textColourId, strings::quiet);
     l.setJustificationType (juce::Justification::centred);
     l.setBorderSize ({ 0, 0, 0, 0 });
 }
@@ -1601,7 +1625,7 @@ void SattariAutoPitchAudioProcessorEditor::saveCurrentAsUserPreset()
     }
     else
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
-            "Could not save preset", "Check that your preset folder is writable and that the disk has free space. Your current settings remain active.");
+            "Could not save preset", "Check that your preset folder is writable and that the disk has free space. Your current settings remain active.", {}, this);
 }
 
 void SattariAutoPitchAudioProcessorEditor::loadTraceFromClipboard()
@@ -1666,14 +1690,17 @@ void SattariAutoPitchAudioProcessorEditor::updateLive()
     oneDial.setNotesActive (correcting);
     //  Poly tunes every peak of the chord but publishes no note list, so the ring
     //  shows the allowed notes and the line says so instead of inventing pitches.
+    const bool switchedOff = ! on ("enableCorrection");
+    oneDial.setOff (switchedOff);
+    enableCorrection.setButtonText (switchedOff ? "Correction Off" : "Correction On");
     const bool mono = correcting && ! poly;
     const bool liveEngine = mono && on ("liveMode"), hardTune = mono && ! liveEngine && on ("classicMode");
-    oneDial.setHeading (hardTune ? "HARD TUNE - ALWAYS FULL" : "AMOUNT");
+    oneDial.setHeading (switchedOff ? "CORRECTION" : hardTune ? "HARD TUNE - ALWAYS FULL" : "AMOUNT");
     if (! audioProcessor.isPolyVariant())
         characterCaption.setText (hardTune ? "CHARACTER  (Hard Tune overrides)"
                                   : liveEngine ? "CHARACTER  (Studio only)" : "CHARACTER", juce::dontSendNotification);
     oneDial.setReadout (on ("xposeMode")          ? juce::String ("Transposing the whole mix")
-                        : ! correcting            ? juce::String ("Correction is off")
+                        : ! correcting            ? "Amount stays at " + flexTune.getTextFromValue (flexTune.getValue())
                         : poly                    ? juce::String ("Tuning every chord tone")
                         : live                    ? tuning::noteName (sung) + "  tuned " + tuning::signedCents ((float) frame.appliedCents)
                                                   : juce::String ("Waiting for a voice"), live && correcting);
@@ -2194,7 +2221,7 @@ void SattariAutoPitchAudioProcessorEditor::setControlActive (juce::Component& c,
             if (auto* b = dynamic_cast<juce::Button*> (&c))
                 b->setToggleState (audioProcessor.parameters().getRawParameterValue (id)->load() > 0.5f, juce::dontSendNotification);
     }
-    const float a = on ? 1.0f : 0.5f;
+    const float a = on ? 1.0f : 0.6f;
     if (std::abs (c.getAlpha() - a) > 1.0e-6f) c.setAlpha (a);
 }
 
@@ -2211,10 +2238,9 @@ void SattariAutoPitchAudioProcessorEditor::setWorkspace (Workspace w)
 
 void SattariAutoPitchAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (graphite::background);
-    g.setColour (graphite::hairline);
-    g.drawHorizontalLine (84, 0.0f, (float) getWidth());
-    g.drawHorizontalLine (getHeight() - 33, 0.0f, (float) getWidth());
+    g.fillAll (strings::body);
+    strings::rule (g, 0.0f, (float) getWidth(), 84.5f, strings::line);      // the tabs ring on this one
+    strings::rule (g, 0.0f, (float) getWidth(), (float) getHeight() - 32.5f, strings::line);
 }
 
 void SattariAutoPitchAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
@@ -2225,18 +2251,15 @@ void SattariAutoPitchAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
     if (dragActive)
     {
         //  A song is being dragged over the editor: invite the drop.
-        const auto accent = lookAndFeel.findColour (juce::Slider::thumbColourId);
-        g.setColour (accent.withAlpha (0.10f));
-        g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (10.0f), 12.0f);
-        g.setColour (accent.withAlpha (0.85f));
-        juce::Path outline;
-        outline.addRoundedRectangle (getLocalBounds().toFloat().reduced (10.0f), 12.0f);
-        const float dashes[] = { 8.0f, 6.0f };
-        juce::PathStrokeType (2.0f).createDashedStroke (outline, outline, dashes, 2);
-        g.fillPath (outline);
-        g.setFont (juce::Font (juce::FontOptions (22.0f, juce::Font::bold)));
-        g.drawText ("DROP TO ANALYSE SONG  -  KEY + TEMPO",
-                    getLocalBounds(), juce::Justification::centred);
+        const auto r = getLocalBounds().toFloat();
+        g.setColour (strings::body.withAlpha (0.95f));
+        g.fillRect (r);
+        const float y = r.getCentreY() + 34.0f, half = juce::jmin (300.0f, r.getWidth() * 0.35f);
+        strings::ring (g, r.getCentreX() - half, r.getCentreX() + half, y, true, 12.0f);
+        g.setColour (strings::text);
+        g.setFont (strings::font (34.0f, strings::Weight::light));
+        g.drawText ("Drop the song to find its key and tempo", r.withSizeKeepingCentre (r.getWidth(), 60.0f).translated (0.0f, -14.0f),
+                    juce::Justification::centred);
     }
 }
 
@@ -2279,7 +2302,7 @@ void SattariAutoPitchAudioProcessorEditor::resized()
     const auto body = all.reduced (16, 12);
 
     auto top = header.removeFromTop (46).withTrimmedTop (9).withTrimmedBottom (7);
-    title.setBounds (top.removeFromLeft (212));
+    title.setBounds (top.removeFromLeft (228));
     top.removeFromLeft (10);
     vocalRange.setBounds (top.removeFromRight (138));
     top.removeFromRight (6);
@@ -2294,14 +2317,15 @@ void SattariAutoPitchAudioProcessorEditor::resized()
     top.removeFromLeft (6);
     userPresets.setBounds (top.removeFromLeft (presetWidth));
 
-    auto bar = header.withTrimmedTop (2);
+    //  Tabs reach over the header line, because the chosen one rings on it.
+    auto bar = header.withTrimmedTop (2).withTrimmedBottom (-7);
     for (auto& [button, target] : workspaceTabs)
     {
-        const int width = juce::roundToInt (juce::GlyphArrangement::getStringWidth (graphite::font (12.0f, true), button->getButtonText())) + 26;
+        const int width = juce::roundToInt (juce::GlyphArrangement::getStringWidth (lookAndFeel.getTextButtonFont (*button, 0), button->getButtonText())) + 22;
         button->setBounds (bar.removeFromLeft (width));
         bar.removeFromLeft (4);
     }
-    auto engine = bar.withTrimmedTop (4).withTrimmedBottom (6);
+    auto engine = bar.withTrimmedTop (4).withTrimmedBottom (11);
     latencyReadout.setBounds (engine.removeFromRight (132));
     engine.removeFromRight (8);
     liveProfile.setBounds (engine.removeFromRight (132));
@@ -2340,7 +2364,7 @@ void SattariAutoPitchAudioProcessorEditor::resized()
 void SattariAutoPitchAudioProcessorEditor::layoutDial (juce::Rectangle<int> area)
 {
     auto left = area.removeFromLeft (juce::jlimit (204, 280, area.getWidth() * 21 / 100));
-    auto right = area.removeFromRight (juce::jlimit (244, 330, area.getWidth() * 30 / 100));
+    auto right = area.removeFromRight (juce::jlimit (244, 330, area.getWidth() * 33 / 100));
 
     characterCaption.setBounds (left.removeFromTop (20));
     left.removeFromTop (4);
@@ -2352,7 +2376,7 @@ void SattariAutoPitchAudioProcessorEditor::layoutDial (juce::Rectangle<int> area
         left.removeFromTop (8);
     }
 
-    oneDial.setBounds (area.reduced (14, 0));
+    oneDial.setBounds (area.reduced (10, 0));
 
     keyButton.setBounds (right.removeFromTop (96));
     right.removeFromTop (8);
@@ -2364,8 +2388,8 @@ void SattariAutoPitchAudioProcessorEditor::layoutDial (juce::Rectangle<int> area
     row.removeFromLeft (6);
     setKeyBtn.setBounds (row);
     right.removeFromTop (8);
-    keyHelp.setBounds (right.removeFromTop (34));
-    right.removeFromTop (14);
+    keyHelp.setBounds (right.removeFromTop (42));
+    right.removeFromTop (8);
 
     enableCorrection.setBounds (right.removeFromBottom (24));
     right.removeFromBottom (10);
@@ -2459,7 +2483,7 @@ void SattariAutoPitchAudioProcessorEditor::layoutAdvanced (juce::Rectangle<int> 
     //  stretch evenly with it, so a large window is spacious rather than empty.
     proPanel.cards.clear();
     const bool poly = audioProcessor.isPolyVariant();
-    const int gap = 12, columnWidth = (area.getWidth() - 2 * gap) / 3;
+    const int gap = 30, columnWidth = (area.getWidth() - 2 * gap) / 3;
     const float k = juce::jlimit (1.0f, 1.55f, (float) area.getHeight() / 606.0f);
     const auto px = [k] (int v) { return juce::roundToInt ((float) v * k); };
     const auto card = [this] (juce::Rectangle<int>& column, int height, const char* cardTitle)
@@ -2467,7 +2491,7 @@ void SattariAutoPitchAudioProcessorEditor::layoutAdvanced (juce::Rectangle<int> 
         const auto r = column.removeFromTop (height);
         column.removeFromTop (12);
         proPanel.cards.push_back ({ r, cardTitle });
-        return r.reduced (14, 0).withTrimmedTop (30).withTrimmedBottom (10);
+        return r.withTrimmedTop (32).withTrimmedBottom (8);
     };
 
     auto c1 = area.removeFromLeft (columnWidth);
@@ -2500,7 +2524,7 @@ void SattariAutoPitchAudioProcessorEditor::layoutAdvanced (juce::Rectangle<int> 
     }
 
     {
-        const int knob = px (74);
+        const int knob = px (84);
         auto in = card (c2, 40 + knob * 2 + 6, "FEEL AND VIBRATO");
         const auto knobRow = [] (juce::Rectangle<int> row, int columns, std::initializer_list<std::pair<juce::Slider*, juce::Label*>> knobs)
         {
@@ -2623,7 +2647,7 @@ void SattariAutoPitchAudioProcessorEditor::layoutHarmony (juce::Rectangle<int> a
     };
     for (int rowIndex = 0; rowIndex < 2; ++rowIndex)
     {
-        auto macroRow = h.removeFromTop (juce::roundToInt (50.0f * k));
+        auto macroRow = h.removeFromTop (juce::roundToInt (54.0f * k));
         const int first = rowIndex == 0 ? 0 : 6;
         const int count = 6;
         const int cells = 6;
