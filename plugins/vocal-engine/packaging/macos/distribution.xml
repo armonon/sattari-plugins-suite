@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Vocal Engine by Prem</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check>
+        <allowed-os-versions><os-version min="11.0"/></allowed-os-versions>
+    </volume-check>
+    <choices-outline>
+        <line choice="au"/>
+        <line choice="vst3"/>
+        <line choice="app"/>
+    </choices-outline>
+    <choice id="au" title="Audio Unit (AU)" description="For Logic Pro and GarageBand. Installs to /Library/Audio/Plug-Ins/Components.">
+        <pkg-ref id="com.sattari.vocalengine.au"/>
+    </choice>
+    <choice id="vst3" title="VST3" description="For Ableton Live, Cubase, Studio One, REAPER, Bitwig and FL Studio. Installs to /Library/Audio/Plug-Ins/VST3.">
+        <pkg-ref id="com.sattari.vocalengine.vst3"/>
+    </choice>
+    <choice id="app" title="Standalone app" description="Try Vocal Engine without a DAW. Installs to /Applications.">
+        <pkg-ref id="com.sattari.vocalengine.app"/>
+    </choice>
+    <pkg-ref id="com.sattari.vocalengine.au" version="@VERSION@">au.pkg</pkg-ref>
+    <pkg-ref id="com.sattari.vocalengine.vst3" version="@VERSION@">vst3.pkg</pkg-ref>
+    <pkg-ref id="com.sattari.vocalengine.app" version="@VERSION@">app.pkg</pkg-ref>
+</installer-gui-script>

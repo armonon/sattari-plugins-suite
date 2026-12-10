@@ -1,9 +1,14 @@
 name: Vocal Engine
 
 # Builds Vocal Engine on Linux, macOS and Windows, runs its render test suite and validates the
-# plugin with pluginval at strictness 10 on every push that touches it, on any branch.
+# plugin with pluginval at strictness 10 on every push that touches it, on any branch. Each platform
+# uploads a zipped test build as a workflow artifact; a vocal-engine-v* tag publishes them as a prerelease.
 on:
   push:
+    branches:
+      - '**'
+    tags:
+      - 'vocal-engine-v*'
     paths:
       - 'plugins/vocal-engine/**'
       - 'core/**'
@@ -22,6 +27,7 @@ concurrency:
 
 env:
   PLUGINVAL_VERSION: v1.0.4
+  ART: build/ve/SattariVocalEngine_artefacts/Release
 
 jobs:
   linux:
@@ -51,9 +57,21 @@ jobs:
           unzip -q pluginval.zip
           xvfb-run -a ./pluginval --strictness-level 10 --validate-in-process --timeout-ms 900000 \
             "build/ve/SattariVocalEngine_artefacts/Release/VST3/Sattari Vocal Engine.vst3"
+      - name: Package test build
+        run: |
+          mkdir -p dist/pkg
+          cp -R "$ART/VST3/Sattari Vocal Engine.vst3" "$ART/Standalone/Sattari Vocal Engine" dist/pkg/
+          cp plugins/vocal-engine/packaging/TESTERS.md dist/pkg/README-TESTERS.md
+          (cd dist/pkg && zip -qry "../SattariVocalEngine-linux-x64.zip" .)
+          (cd dist && sha256sum SattariVocalEngine-linux-x64.zip > SattariVocalEngine-linux-x64.zip.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vocal-engine-linux-x64
+          path: dist/SattariVocalEngine-linux-x64.zip*
+          retention-days: 30
 
   macos:
-    name: macOS arm64 (AU, VST3)
+    name: macOS universal (AU, VST3)
     runs-on: macos-14
     timeout-minutes: 90
     steps:
@@ -62,8 +80,11 @@ jobs:
         run: git submodule update --init --depth 1 third_party/JUCE
       - name: Install build tools
         run: brew install ninja
-      - name: Configure
-        run: cmake -S plugins/vocal-engine -B build/ve -G Ninja -DCMAKE_BUILD_TYPE=Release -DSATTARI_COPY_PLUGINS_AFTER_BUILD=OFF
+      - name: Configure (universal arm64 + x86_64, macOS 11+)
+        run: >
+          cmake -S plugins/vocal-engine -B build/ve -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DSATTARI_COPY_PLUGINS_AFTER_BUILD=OFF
+          "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
       - name: Build
         run: cmake --build build/ve --target SattariVocalEngine_All VocalEngineRenderTest -j"$(sysctl -n hw.ncpu)"
       - name: Render test suite
@@ -80,6 +101,36 @@ jobs:
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           auval -a | grep -i sattari || true
           "$PV" --strictness-level 10 --validate-in-process --timeout-ms 900000 ~/Library/Audio/Plug-Ins/Components/"Sattari Vocal Engine.component"
+      - name: Package test build (ad-hoc signed, not notarized)
+        run: |
+          mkdir -p dist/pkg
+          cp -R "$ART/VST3/Sattari Vocal Engine.vst3" "$ART/AU/Sattari Vocal Engine.component" \
+                "$ART/Standalone/Sattari Vocal Engine.app" dist/pkg/
+          for b in dist/pkg/*.vst3 dist/pkg/*.component dist/pkg/*.app; do codesign --force --deep -s - "$b"; done
+          lipo -archs "dist/pkg/Sattari Vocal Engine.vst3/Contents/MacOS/Sattari Vocal Engine"
+          cp plugins/vocal-engine/packaging/TESTERS.md dist/pkg/README-TESTERS.md
+          (cd dist/pkg && ditto -c -k --keepParent . ../SattariVocalEngine-macOS-universal.zip)
+          (cd dist && shasum -a 256 SattariVocalEngine-macOS-universal.zip > SattariVocalEngine-macOS-universal.zip.sha256)
+      - name: Build installer (.pkg)
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/vocal-engine-v* ]]; then V="${GITHUB_REF_NAME#vocal-engine-v}"; else V="0.3.0-dev.${GITHUB_SHA::7}"; fi
+          plugins/vocal-engine/packaging/macos/build-installer.sh "$ART" "$V" dist
+      - name: Installer smoke test (install, check the bundles, auval)
+        run: |
+          sudo installer -pkg dist/VocalEngine-by-Prem-*.pkg -target /
+          test -d "/Library/Audio/Plug-Ins/Components/Sattari Vocal Engine.component"
+          test -d "/Library/Audio/Plug-Ins/VST3/Sattari Vocal Engine.vst3"
+          test -d "/Applications/Sattari Vocal Engine.app"
+          rm -rf ~/Library/Audio/Plug-Ins/Components/"Sattari Vocal Engine.component"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a | grep -i sattari
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vocal-engine-macos-universal
+          path: |
+            dist/SattariVocalEngine-macOS-universal.zip*
+            dist/VocalEngine-by-Prem-*.pkg*
+          retention-days: 30
 
   windows:
     name: Windows x64 (VST3)
@@ -103,3 +154,39 @@ jobs:
           unzip -q pluginval.zip
           ./pluginval.exe --strictness-level 10 --validate-in-process --timeout-ms 900000 \
             "build/ve/SattariVocalEngine_artefacts/Release/VST3/Sattari Vocal Engine.vst3"
+      - name: Package test build
+        shell: bash
+        run: |
+          mkdir -p dist/pkg
+          cp -R "$ART/VST3/Sattari Vocal Engine.vst3" "$ART/Standalone/Sattari Vocal Engine.exe" dist/pkg/
+          cp plugins/vocal-engine/packaging/TESTERS.md dist/pkg/README-TESTERS.md
+          (cd dist/pkg && 7z a -tzip -bso0 ../SattariVocalEngine-windows-x64.zip .)
+          (cd dist && sha256sum SattariVocalEngine-windows-x64.zip > SattariVocalEngine-windows-x64.zip.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vocal-engine-windows-x64
+          path: dist/SattariVocalEngine-windows-x64.zip*
+          retention-days: 30
+
+  # A tag such as vocal-engine-v0.3.0-test.1 publishes the Mac installer and the three zips as a public GitHub prerelease.
+  release:
+    name: Publish test build (prerelease)
+    if: startsWith(github.ref, 'refs/tags/vocal-engine-v')
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat dist/*.sha256 > dist/SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" dist/*.pkg dist/*.zip dist/SHA256SUMS.txt --prerelease \
+            --title "Vocal Engine by Prem ${GITHUB_REF_NAME#vocal-engine-v} (public test build)" \
+            --notes-file plugins/vocal-engine/packaging/TESTERS.md
