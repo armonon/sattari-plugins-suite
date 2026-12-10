@@ -256,14 +256,18 @@ public:
 
     void getStateInformation (juce::MemoryBlock& dest) override
     {
-        if (auto xml = apvts.copyState().createXml()) copyXmlToBinary (*xml, dest);
+        auto state = apvts.copyState();
+        writeProgramState (state);
+        if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
     }
 
     void setStateInformation (const void* data, int size) override
     {
         if (auto xml = getXmlFromBinary (data, size))
         {
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            auto state = juce::ValueTree::fromXml (*xml);
+            readProgramState (state);
+            apvts.replaceState (state);
             sattari::presets::snapBooleanParameters (*this);
         }
     }
@@ -290,6 +294,24 @@ public:
     static juce::String slotBypassParamId (int slot) { return "slot" + juce::String (slot + 1) + "bypass"; }
 
 protected:
+    // The selected factory program is host-visible (VST3 program parameter) but
+    // is not an APVTS parameter, so it must travel with the session. Restoring
+    // only records the index: the slots/parameters already came from the state,
+    // and reloading the preset here would overwrite the user's saved rack.
+    static constexpr const char* programStateKey = "sattariProgram";
+    void writeProgramState (juce::ValueTree& state) const
+    {
+        state.setProperty (programStateKey, currentProgram_, nullptr);
+    }
+    // Reads and strips the key so it never lands in the live APVTS tree.
+    void readProgramState (juce::ValueTree& state)
+    {
+        const int program = (int) state.getProperty (programStateKey, currentProgram_);
+        if (juce::isPositiveAndBelow (program, getNumPrograms()))
+            currentProgram_ = program;
+        state.removeProperty (programStateKey, nullptr);
+    }
+
     // Register a factory preset from a chain of module ids plus any parameter
     // overrides. Slot indices are resolved from the LIVE roster by moduleId(), not
     // hard-coded — so a preset keeps meaning the same chain even as the roster

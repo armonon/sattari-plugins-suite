@@ -270,6 +270,7 @@ void SattariMixAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
         state.setProperty ("autoMixName", label, nullptr);
         state.setProperty ("autoMixCustomName", customLabel, nullptr);
     }
+    writeProgramState (state);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -298,7 +299,7 @@ void SattariMixAudioProcessor::setStateInformation (const void* data, int size)
         label = state.getProperty ("autoMixName", "Track " + session.id.substring (0, 4)).toString().substring (0, 80);
         customLabel = (bool) state.getProperty ("autoMixCustomName", false);
     }
-    apvts.replaceState (state); sattari::presets::snapBooleanParameters (*this);
+    readProgramState (state); apvts.replaceState (state); sattari::presets::snapBooleanParameters (*this);
     monitorTrim.store (0); joinPending.store (true);
 }
 

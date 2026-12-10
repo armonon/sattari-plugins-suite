@@ -109,6 +109,20 @@ inline int runPresetManagerContract (juce::AudioProcessorValueTreeState& state)
         sattari::presets::snapBooleanParameters (state.processor);
         check (juce::exactlyEqual (static_cast<juce::AudioProcessorParameter*> (flag)->getValue(), 1.0f), "snapBooleanParameters snaps raw 0.7 to 1");
     }
+    // The selected factory program is host-visible and must survive a session
+    // round trip without the restore reloading a preset over the saved rack.
+    auto& host = state.processor;
+    if (host.getNumPrograms() > 1)
+    {
+        host.setCurrentProgram (1);
+        juce::MemoryBlock saved;
+        host.getStateInformation (saved);
+        const auto savedTree = state.copyState().createXml()->toString();
+        host.setCurrentProgram (0);
+        host.setStateInformation (saved.getData(), (int) saved.getSize());
+        check (host.getCurrentProgram() == 1, "selected factory program restored from session");
+        check (state.copyState().createXml()->toString() == savedTree, "program restore keeps the saved rack");
+    }
     std::printf ("Preset manager contract: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

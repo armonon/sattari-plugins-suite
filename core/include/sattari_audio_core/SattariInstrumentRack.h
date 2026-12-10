@@ -290,6 +290,9 @@ public:
     {
         if (auto xml = apvts.copyState().createXml())
         {
+            // Selected factory program travels with the session (see
+            // SattariRackProcessor::writeProgramState for why).
+            xml->setAttribute ("sattariProgram", currentProgram_);
             const juce::ScopedLock lock (sourcePathsLock_);
             for (int layer = 0; layer < kNumLayers; ++layer)
                 for (int sourceSlot = 0; sourceSlot < 2; ++sourceSlot)
@@ -305,7 +308,12 @@ public:
         if (auto xml = getXmlFromBinary (data, size))
         {
             if (! xml->hasTagName (apvts.state.getType().toString())) return;
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            if (const int program = xml->getIntAttribute ("sattariProgram", currentProgram_);
+                juce::isPositiveAndBelow (program, getNumPrograms()))
+                currentProgram_ = program;
+            auto restored = juce::ValueTree::fromXml (*xml);
+            restored.removeProperty ("sattariProgram", nullptr);
+            apvts.replaceState (restored);
             sattari::presets::snapBooleanParameters (*this);
             {
                 const juce::ScopedLock lock (sourcePathsLock_);
