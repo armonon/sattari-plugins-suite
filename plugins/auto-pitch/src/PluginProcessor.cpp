@@ -2883,6 +2883,13 @@ void SattariAutoPitchAudioProcessor::preparePolyVocoder (int numChannels)
     pvHarmMask.assign ((size_t) nc, sattari::dsp::HarmonicMask {});
     for (auto& m : pvHarmMask) m.prepare (tonalBins, 15, polyTonalFrequencyRadius);
     pvTonal.assign ((size_t) (half + 1), 1.0f);
+    pvAnchorPhase.assign ((size_t) nc, std::vector<float> ((size_t) (half + 1), 0.0f));
+    pvPreviousMag.assign ((size_t) nc, std::vector<float> ((size_t) (half + 1), 0.0f));
+    pvPreAttackMag.assign ((size_t) nc, std::vector<float> ((size_t) (half + 1), 0.0f));
+    pvAttackPosition = -1;
+    // Off until it has passed a listening test.
+    pvAttackAnchoring = pvAttackAnchoringForTesting
+        || juce::SystemStats::getEnvironmentVariable ("SATTARI_POLY_ATTACK_ANCHOR", "0").trim() == "1";
 
     pvRover = pvInFifoLatency;
 }
@@ -2897,7 +2904,61 @@ void SattariAutoPitchAudioProcessor::resetPolyVocoder()
     for (auto& v : pvSumPhaseHarm) std::fill (v.begin(), v.end(), 0.0f);
     for (auto& m : pvHarmMask) m.reset();
     for (auto& tracker : pvPeakTrackers) tracker.reset();
+    for (auto& v : pvAnchorPhase) std::fill (v.begin(), v.end(), 0.0f);
+    for (auto& v : pvPreviousMag) std::fill (v.begin(), v.end(), 0.0f);
+    for (auto& v : pvPreAttackMag) std::fill (v.begin(), v.end(), 0.0f);
+    pvAttackPosition = -1;
+    pvAttackIsNew = false;
     pvRover = pvInFifoLatency;
+}
+
+// Locate a note attack in the newest hop, once per frame for all channels, so a
+// stereo image shares one anchor. A block counts as an attack when its
+// first-difference energy exceeds every block in the preceding ~24 ms: comparing
+// with the maximum, not the mean, keeps the pitch pulses of low notes from
+// triggering it. Reads the input FIFOs only; no allocation.
+void SattariAutoPitchAudioProcessor::updatePolyAttackAnchor()
+{
+    pvAttackIsNew = false;
+    //  The previous attack moved one hop towards the start of the window.
+    if (pvAttackPosition >= 0)
+        pvAttackPosition = pvAttackPosition >= pvHop ? pvAttackPosition - pvHop : -1;
+
+    constexpr int historyBlocks = 17;
+    const int block = juce::jlimit (32, (pvFrameSize - pvHop - 1) / historyBlocks,
+                                    (int) std::lround (currentSampleRate * 0.0014));
+    auto energyAt = [&] (int start)
+    {
+        double e = 0.0;
+        for (const auto& channel : pvInFifo)
+            for (int i = start; i < start + block; ++i)
+            {
+                const double d = (double) channel[(size_t) i] - (double) channel[(size_t) (i - 1)];
+                e += d * d;
+            }
+        return e;
+    };
+    std::array<double, historyBlocks> history {};
+    const int newest = pvFrameSize - pvHop;
+    for (int b = 0; b < historyBlocks; ++b)
+        history[(size_t) b] = energyAt (newest - (historyBlocks - b) * block);
+    int slot = 0;
+    const double silence = 1.0e-9 * (double) block * (double) pvInFifo.size();
+    for (int next = newest; next < pvFrameSize; next += block)
+    {
+        //  The last block may overlap its predecessor so the whole hop is scanned.
+        const int start = std::min (next, pvFrameSize - block);
+        const double e = energyAt (start);
+        const double previous = *std::max_element (history.begin(), history.end());
+        if (e > silence && e > 2.5 * previous)
+        {
+            pvAttackPosition = start + block / 2;
+            pvAttackIsNew = true;
+            return; // The first attack in the hop is the one the ear locks to.
+        }
+        history[(size_t) slot] = e;
+        slot = (slot + 1) % historyBlocks;
+    }
 }
 
 // Analyse + synthesise ONE overlap-add frame for a single channel. Reads the
@@ -3089,6 +3150,70 @@ void SattariAutoPitchAudioProcessor::polyVocoderFrame (int channel)
     }
 
     // --- Synthesis ---------------------------------------------------------
+    if (pvAttackAnchoring)
+    {
+        // Every region is the analysed spectrum moved by a whole number of bins
+        // and rotated by ONE phase: the accumulated frequency offset of its peak,
+        // measured at the window centre. An unshifted bin therefore keeps its
+        // analysis phase exactly and reconstructs the input. While an attack is
+        // inside the window every peak measures its offset from that attack, so
+        // all partials line up there as they did in the recording.
+        //
+        // Only partials that grew since just before the attack are realigned. A
+        // note held through someone else's attack keeps accumulating: resetting
+        // it would break its phase and undo its correction on repeated attacks.
+        auto& anchor = pvAnchorPhase[(size_t) channel];
+        auto& previousMag = pvPreviousMag[(size_t) channel];
+        auto& preAttackMag = pvPreAttackMag[(size_t) channel];
+        if (pvAttackIsNew)
+            std::copy (previousMag.begin(), previousMag.end(), preAttackMag.begin());
+        const auto startedAtAttack = [&] (int kp)
+        {
+            if (pvAttackPosition < 0) return false;
+            float before = 0.0f;
+            for (int k = std::max (0, kp - 2); k <= std::min (half, kp + 2); ++k)
+                before = std::max (before, preAttackMag[(size_t) k]);
+            return pvMag[(size_t) kp] > 2.0f * before;
+        };
+        std::fill (pvFftIn.begin(), pvFftIn.begin() + half + 1, std::complex<float> {});
+        for (int k = 0; k <= half; ++k)
+            if (pvBinPeak[(size_t) k] == -1)
+            {
+                pvFftIn[(size_t) k] += pvFftOut[(size_t) k];
+                anchor[(size_t) k] = 0.0f;
+            }
+        for (int pi = 0; pi < (int) pvPeakBins.size(); ++pi)
+        {
+            const int kp = pvPeakBins[(size_t) pi];
+            const double offsetHz = (double) pvFreq[(size_t) kp] * ((double) pvPeakRatio[(size_t) pi] - 1.0);
+            const int shift = (int) std::lround (offsetHz / freqPerBin);
+            const double perSample = juce::MathConstants<double>::twoPi * offsetHz / sr;
+            double theta = startedAtAttack (kp)
+                ? perSample * (double) (half - pvAttackPosition)
+                : (double) anchor[(size_t) kp] + perSample * (double) pvHop;
+            theta = std::remainder (theta, juce::MathConstants<double>::twoPi);
+            const double rotation = theta - juce::MathConstants<double>::pi * (double) shift;
+            const std::complex<float> turn ((float) std::cos (rotation), (float) std::sin (rotation));
+
+            int lo = (pi == 0) ? firstBin : (pvPeakBins[(size_t) (pi - 1)] + kp) / 2 + 1;
+            int hi = (pi == (int) pvPeakBins.size() - 1) ? lastBin : (pvPeakBins[(size_t) (pi + 1)] + kp) / 2;
+            lo = juce::jlimit (0, half, lo);
+            hi = juce::jlimit (0, half, hi);
+            for (int k = lo; k <= hi; ++k)
+            {
+                if (pvBinPeak[(size_t) k] != pi) continue;
+                anchor[(size_t) k] = (float) theta;
+                const int nb = k + shift;
+                if (nb >= 0 && nb <= half) pvFftIn[(size_t) nb] += pvFftOut[(size_t) k] * turn;
+            }
+        }
+        std::copy_n (pvMag.begin(), half + 1, previousMag.begin());
+        //  DC and Nyquist of a real signal are real.
+        pvFftIn[0] = { pvFftIn[0].real(), 0.0f };
+        pvFftIn[(size_t) half] = { pvFftIn[(size_t) half].real(), 0.0f };
+    }
+    else
+    {
     for (int b = 0; b <= half; ++b) pvSynMag[(size_t) b] = 0.0f;
 
     // (a) Identity bins (no owning peak): standard phase-vocoder accumulation at
@@ -3147,6 +3272,7 @@ void SattariAutoPitchAudioProcessor::polyVocoderFrame (int channel)
         const float ph = pvSynPhase[(size_t) b];
         pvFftIn[(size_t) b] = std::complex<float> (m * std::cos (ph), m * std::sin (ph));
     }
+    } // legacy phase accumulation
 
     // (c) Poly Harmony — add an in-key harmony a diatonic third above each note directly
     //     into the complex spectrum, with a DEDICATED phase accumulator, so it is
@@ -3223,6 +3349,7 @@ void SattariAutoPitchAudioProcessor::processPolyphonicRetune (juce::AudioBuffer<
         if (++pvRover >= pvFrameSize)
         {
             pvRover = pvInFifoLatency;
+            if (pvAttackAnchoring) updatePolyAttackAnchor();
             for (int ch = 0; ch < usableCh; ++ch)
                 polyVocoderFrame (ch);
         }
