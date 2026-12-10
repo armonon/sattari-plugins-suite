@@ -31,6 +31,25 @@ exact combined distribution before external beta or sale.
 This includes any necessary permission to change the project's license; no
 relicensing has been performed here.
 
+### Engineering review: Sattari Tuning Alpha 0.1.0-alpha.1 (2026-12-10)
+
+Scope: the Auto Pitch and POLY Mac plugins of candidate 20261210.1 only, offered
+free of charge under the owner's recorded open-source direction. The owner asked
+for this download to be published on thecreatingco.com on 2026-12-10.
+
+| Item | Finding |
+|---|---|
+| Combined terms | This project's GPLv3 code is combined with JUCE under its AGPLv3 option, which section 13 of both licenses permits. JUCE parts stay AGPLv3. |
+| Rubber Band | Used under "version 2 or later", taken as version 3. |
+| ONNX Runtime, CREPE model, VST3 SDK | MIT; notices included. |
+| ARA SDK | Apache 2.0, compatible with version 3; notices included. |
+| Jost, Lucide | OFL 1.1 and ISC; notices included; the font is not sold on its own. |
+| Corresponding source | The exact frozen source, dependencies and build scripts are offered beside the download and matched by SHA-256. |
+| Extra restrictions | None: no EULA, activation or paid terms. |
+
+This records an engineering check, not legal advice. It does not cover other
+products, a paid release or a later build with different dependencies.
+
 ## Dependency Inventory
 
 | Dependency | Upstream terms / notice | Distribution action |
