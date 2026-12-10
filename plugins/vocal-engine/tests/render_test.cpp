@@ -13,6 +13,7 @@
 
 #include "../src/PluginProcessor.h"
 #include "../src/Assistant.h"
+#include "../src/ScopePanel.h"
 #include "../src/EditorPanels.h"   // UI suite (suite_ui.inc): editor lifetime, accessibility, layout
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
@@ -1318,6 +1319,7 @@ int main (int argc, char** argv)
     #include "suite_assistant.inc"
     #include "suite_ui.inc"
     #include "suite_merge.inc"
+    #include "suite_scope.inc"
 #endif // ! VE_REFERENCE_DUMP_ONLY
 
     std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL PASSED" : "FAILED", failures);

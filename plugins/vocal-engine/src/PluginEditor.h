@@ -125,7 +125,7 @@ private:
 };
 } // namespace ve::ui
 
-namespace ve::ui { class DetailStrip; class MixerPanel; class StudioPanel; class AssistantPanel; }
+namespace ve::ui { class DetailStrip; class MixerPanel; class StudioPanel; class AssistantPanel; class ScopePanel; }
 
 class VocalEngineEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
@@ -158,7 +158,7 @@ private:
     juce::PopupMenu buildPresetMenu();
     void showPresetMenu();
     void savePreset();
-    void showOverlay (int which);   // 0 none, 1 mixer, 2 studio
+    void showOverlay (int which);   // 0 none, 1 mixer, 2 studio, 3 scope
     void layout();                  // in base (unscaled) coordinates
     void refreshMorphHint();
 
@@ -180,7 +180,7 @@ private:
     std::array<juce::TextButton, 2> abButtons;
     juce::TextButton copyAB { "Copy" }, matchButton { "Match" };
     juce::ToggleButton bypassButton { "Bypass" };
-    juce::TextButton mixerButton { "Mixer" }, studioButton { "Studio" }, assistantButton { "Assistant" };
+    juce::TextButton mixerButton { "Mixer" }, studioButton { "Studio" }, scopeButton { "Scope" }, assistantButton { "Assistant" };
 
     std::array<ve::ui::ParamSlider, ve::NumKnobs> knobs;
     std::array<juce::Label, ve::NumKnobs> knobLabels;
@@ -204,6 +204,7 @@ private:
 
     std::unique_ptr<ve::ui::MixerPanel> mixer;
     std::unique_ptr<ve::ui::StudioPanel> studio;
+    std::unique_ptr<ve::ui::ScopePanel> scope;
     std::unique_ptr<ve::ui::AssistantPanel> assistantPanel;
     int overlay = 0;
     std::vector<juce::Component*> mainScreen;   // hidden while an overlay covers them

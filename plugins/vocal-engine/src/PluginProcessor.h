@@ -5,6 +5,7 @@
 #include <sattari_audio_core/rack/SattariRackHistory.h>
 #include <sattari_audio_core/SattariRealtime.h>
 #include "Params.h"
+#include "Scope.h"
 #include "Presets.h"
 #include "dsp/Analyzer.h"
 #include "dsp/Dynamics.h"
@@ -196,6 +197,7 @@ public:
     std::atomic<int> editorWidth { 0 };   // last editor width the user chose (saved with the session; 0 = default)
     sattari::rack::CallbackCpuMeter cpuMeter;
     sattari::rt::AtomicSnapshot<ve::LiveView> liveView;
+    ve::scope::Tap scopeTap;   // dry (latency-aligned) and output, for the Scope panel
 
 private:
     struct Frame

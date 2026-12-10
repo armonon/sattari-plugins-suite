@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PluginEditor.h"
 #include "EditorPanels.h"
+#include "ScopePanel.h"
 #include <map>
 
 using namespace ve;
@@ -639,7 +640,7 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     addAndMakeVisible (bypassButton);
     buttonAttachments.push_back (std::make_unique<ButtonAttachment> (apvts, pid::bypass, bypassButton));
 
-    for (auto* b : { &mixerButton, &studioButton, &assistantButton })
+    for (auto* b : { &mixerButton, &studioButton, &scopeButton, &assistantButton })
     {
         b->setClickingTogglesState (true);
         addAndMakeVisible (*b);
@@ -649,6 +650,8 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     describe (assistantButton, "Assistant", "Quick Actions, Describe Your Sound, Match a Reference, Learn My Voice");
     mixerButton.onClick = [this] { showOverlay (mixerButton.getToggleState() ? 1 : 0); };
     studioButton.onClick = [this] { showOverlay (studioButton.getToggleState() ? 2 : 0); };
+    describe (scopeButton, "Scope", "Oscilloscope: the dry input against the output, with pitch, crest factor and level readouts");
+    scopeButton.onClick = [this] { showOverlay (scopeButton.getToggleState() ? 3 : 0); };
     assistantButton.onClick = [this] { assistantPanel->setVisible (assistantButton.getToggleState()); resized(); };
 
     for (int k = 0; k < NumKnobs; ++k)
@@ -780,9 +783,11 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
 
     mixer = std::make_unique<ve::ui::MixerPanel> (engine);
     studio = std::make_unique<ve::ui::StudioPanel> (engine);
+    scope = std::make_unique<ve::ui::ScopePanel> (engine);
     assistantPanel = std::make_unique<ve::ui::AssistantPanel> (engine);
     addChildComponent (*mixer);
     addChildComponent (*studio);
+    addChildComponent (*scope);
     addChildComponent (*assistantPanel);
 
     // Resizable at a fixed aspect ratio; the whole layout scales. Smallest size fits a
@@ -805,6 +810,7 @@ VocalEngineEditor::~VocalEngineEditor()
     if (saveWindow != nullptr) saveWindow->exitModalState (0);
     saveWindow.reset();
     assistantPanel.reset();
+    scope.reset();
     studio.reset();
     mixer.reset();
     setLookAndFeel (nullptr);
@@ -894,8 +900,10 @@ void VocalEngineEditor::showOverlay (int which)
     overlay = which;
     mixer->setVisible (which == 1);
     studio->setVisible (which == 2);
+    scope->setVisible (which == 3);
     mixerButton.setToggleState (which == 1, juce::dontSendNotification);
     studioButton.setToggleState (which == 2, juce::dontSendNotification);
+    scopeButton.setToggleState (which == 3, juce::dontSendNotification);
     resized();
 }
 
@@ -1015,29 +1023,31 @@ void VocalEngineEditor::layout()
     };
 
     {
-        auto t = column (118);
+        auto t = column (120);
         title.setBounds (t.removeFromTop (26));
         version.setBounds (t.removeFromTop (16));
     }
     top.removeFromLeft (6);
-    captioned (presetCaption, presetButton, 160);
+    captioned (presetCaption, presetButton, 140);
     top.removeFromLeft (4);
     savePresetButton.setBounds (boxRow (column (48)));
-    top.removeFromLeft (10);
-    captioned (qualityCaption, qualityBox, 80);
+    top.removeFromLeft (6);
+    captioned (qualityCaption, qualityBox, 72);
     top.removeFromLeft (6);
     captioned (keyCaption, keyBox, 56);
     top.removeFromLeft (6);
     captioned (scaleCaption, scaleBox, 100);
 
-    bypassButton.setBounds (boxRow (column (74, true)));
+    bypassButton.setBounds (boxRow (column (70, true)));
     top.removeFromRight (6);
-    assistantButton.setBounds (boxRow (column (76, true)));
+    assistantButton.setBounds (boxRow (column (72, true)));
+    top.removeFromRight (4);
+    scopeButton.setBounds (boxRow (column (54, true)));
     top.removeFromRight (4);
     studioButton.setBounds (boxRow (column (56, true)));
     top.removeFromRight (4);
     mixerButton.setBounds (boxRow (column (52, true)));
-    top.removeFromRight (10);
+    top.removeFromRight (8);
     {
         auto c = column (2 * 26 + 2 + 4 + 44 + 4 + 52, true);
         abCaption.setBounds (c.removeFromTop (14));
@@ -1050,14 +1060,14 @@ void VocalEngineEditor::layout()
         row.removeFromRight (2);
         abButtons[0].setBounds (row.removeFromRight (26));
     }
-    top.removeFromRight (8);
+    top.removeFromRight (6);
     {
         auto c = column (3 * 26 + 4, true);
         sceneCaption.setBounds (c.removeFromTop (14));
         auto row = boxRow (c);
         for (int i = 2; i >= 0; --i) { sceneButtons[(size_t) i].setBounds (row.removeFromRight (26)); row.removeFromRight (2); }
     }
-    top.removeFromRight (8);
+    top.removeFromRight (6);
     redoButton.setBounds (boxRow (column (46, true)));
     top.removeFromRight (4);
     undoButton.setBounds (boxRow (column (46, true)));
@@ -1096,6 +1106,7 @@ void VocalEngineEditor::layout()
     if (assistantPanel->isVisible()) assistantPanel->setBounds (area.removeFromRight (360));
     mixer->setBounds (area);
     studio->setBounds (area);
+    scope->setBounds (area.reduced (8));
 
     // ---- Main screen (hidden under the Mixer and Studio overlays) ----
     const bool mainVisible = overlay == 0;

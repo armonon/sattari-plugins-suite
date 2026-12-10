@@ -19,6 +19,7 @@ set(VOCAL_ENGINE_SOURCES
     src/PluginState.cpp
     src/PluginEditor.cpp
     src/EditorPanels.cpp
+    src/ScopePanel.cpp
     src/rack/VeRack.cpp)
 
 # Lock runs Auto Pitch's Extreme Live engine (sattari_audio_core/SattariLivePitchEngine.h,

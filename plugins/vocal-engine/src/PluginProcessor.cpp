@@ -859,6 +859,9 @@ bool VocalEngineProcessor::processRun (const float* inL, const float* inR, float
         float r = wr + bypassMix * (dr * bypassTrim - wr);
         if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0f; finite = false; }   // last line of defence
         outMax = std::max (outMax, std::max (std::abs (l), std::abs (r)));
+        // The Scope: the dry input, delayed by the reported latency, beside what leaves the
+        // plugin, so the two traces line up sample for sample.
+        scopeTap.push (0.5f * (dl + dr), 0.5f * (l + r));
         if (outR != nullptr) { outL[i] = l; outR[i] = r; }
         else                 { outL[i] = 0.5f * (l + r); }
     }
