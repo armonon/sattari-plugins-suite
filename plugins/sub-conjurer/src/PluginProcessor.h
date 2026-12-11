@@ -35,7 +35,11 @@ public:
     {
         if (i >= 0 && i < presetBank.numFactoryPresets()) { currentProgram = i; presetBank.loadFactoryPreset (i); }
     }
-    const juce::String getProgramName (int i) override { return presetBank.factoryPresetNames()[i]; }
+    const juce::String getProgramName (int i) override
+    {
+        const auto names = presetBank.factoryPresetNames();
+        return juce::isPositiveAndBelow (i, names.size()) ? names[i] : juce::String {};
+    }
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -75,6 +79,7 @@ private:
     sattari::dsp::EnvelopeFollower envelopeFollower;
     float smoothedHz = 55.0f;   // current glided oscillator frequency
     float targetHz = 55.0f;     // block target the oscillator glides toward
+    float midiTargetHz = 55.0f; // last note-on target; persists across host blocks
     float limiterState = 1.0f;
     std::vector<float> monoScratch;
 

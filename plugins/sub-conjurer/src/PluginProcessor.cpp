@@ -102,6 +102,8 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     oscillatorPhase = 0.0f;
     envelopeFollower.prepare (currentSampleRate);
     smoothedHz = 55.0f;
+    targetHz = 55.0f;
+    midiTargetHz = 55.0f;
     limiterState = 1.0f;
     monoScratch.resize ((size_t) juce::jmax (kRealtimeScratchReserve, juce::jmax (samplesPerBlock, 32)));
     sessionReader.start();   // poll the cross-plugin session bus off the audio thread
@@ -184,7 +186,7 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
     for (const auto metadata : midi)
         if (metadata.getMessage().isNoteOn())
-            wantedHz = midiNoteToHz (metadata.getMessage().getNoteNumber());
+            midiTargetHz = midiNoteToHz (metadata.getMessage().getNoteNumber());
 
     if (tuning == 1)
     {
@@ -196,8 +198,8 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
                 lockNote = s.root;
         wantedHz = midiNoteToHz (noteNameToMidi (lockNote));
     }
-    else if (tuning == 2 && wantedHz <= 0.0f)
-        wantedHz = smoothedHz;
+    else if (tuning == 2)
+        wantedHz = midiTargetHz;
 
     if (mode == 2) wantedHz *= 0.5f;       // Deep
     if (wantedHz < 25.0f) wantedHz *= 2.0f; // infrasonic guardrail
@@ -211,8 +213,8 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
     const float modeDrive = mode == 0 ? 0.9f : mode == 1 ? 1.25f : mode == 3 ? 1.45f : 1.1f;
     const float harmonic2 = richness * (mode == 0 ? 0.10f : 0.22f);
     const float harmonic3 = richness * (mode == 3 ? 0.16f : 0.08f);
-    // Extra saturation stage (normalised so it adds harmonics without a level jump);
-    // 808 mode leans harder for the classic distorted-sub growl.
+    // Parallel saturation keeps low settings mostly clean instead of replacing
+    // the whole sub with a heavily driven waveform. 808 mode still leans harder.
     const float satK = 1.0f + saturation * (mode == 3 ? 5.0f : 3.0f);
     const float satNorm = std::tanh (satK);
     float inputPeak = 0.0f;
@@ -242,21 +244,30 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         sub += harmonic3 * std::sin (3.0f * oscillatorPhase);
         sub = softClip (sub * modeDrive) * envelope * amount * 2.2f;
         if (saturation > 0.0f)
-            sub = std::tanh (sub * satK) / satNorm;   // dynamic transient-following drive
+        {
+            const float driven = std::tanh (sub * satK) / satNorm;
+            sub += saturation * (driven - sub);
+        }
 
-        const float peak = std::abs (sub);
-        if (peak > ceiling)
-            limiterState = juce::jmin (limiterState, ceiling / (peak + 1.0e-9f));
+        // Limit the actual dry+sub mix, not just the synth layer. The previous
+        // path added dry after limiting and then hard-clipped at +/-0.98, which
+        // produced flat-topped, static-like output on hot material.
+        float mixedPeak = 0.0f;
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const float dry = subOnly ? 0.0f : buffer.getReadPointer (ch)[i] * dryMix;
+            mixedPeak = juce::jmax (mixedPeak, std::abs (dry + sub));
+        }
+        if (mixedPeak > ceiling)
+            limiterState = juce::jmin (limiterState, ceiling / (mixedPeak + 1.0e-9f));
         else
             limiterState += limiterRecoveryCoeff * (1.0f - limiterState);
-
-        sub *= limiterState;
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* out = buffer.getWritePointer (ch);
             const float dry = subOnly ? 0.0f : out[i] * dryMix;
-            out[i] = juce::jlimit (-0.98f, 0.98f, dry + sub);
+            out[i] = (dry + sub) * limiterState;
             outputPeak = juce::jmax (outputPeak, std::abs (out[i]));
         }
     }

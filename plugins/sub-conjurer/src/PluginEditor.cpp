@@ -123,12 +123,15 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
     limiter.slider().valueFromTextFunction = [] (const juce::String& value) { return juce::Decibels::decibelsToGain (value.getDoubleValue()); };
     limiter.slider().updateText();
 
-    auto syncNoteEnabled = [this]
+    auto syncTrackingControls = [this]
     {
-        note.setEnabled (! followKey.getToggleState());
+        const bool lockNoteMode = tuning.getSelectedItemIndex() == 1;
+        followKey.setEnabled (lockNoteMode);
+        note.setEnabled (lockNoteMode && ! followKey.getToggleState());
     };
-    followKey.onStateChange = syncNoteEnabled;
-    syncNoteEnabled();
+    tuning.onChange = syncTrackingControls;
+    followKey.onStateChange = syncTrackingControls;
+    syncTrackingControls();
 
     startTimerHz (24);
     timerCallback();

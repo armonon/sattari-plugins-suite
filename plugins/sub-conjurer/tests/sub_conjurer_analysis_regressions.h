@@ -220,6 +220,107 @@ inline int runSubConjurerAnalysisRegressions()
         processor.releaseResources();
     }
 
+    // MIDI Note mode must retain the last note-on target across callbacks. The
+    // former block-local implementation moved for one callback, then replaced
+    // the target with the partially-glided frequency and stalled near 55 Hz.
+    {
+        SubConjurerAudioProcessor processor;
+        auto& params = processor.parameters();
+        const auto set = [&params] (const char* id, float value)
+        {
+            if (auto* parameter = params.getParameter (id))
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+        };
+        set ("mode", 0.0f); set ("tuning", 2.0f); set ("glide", 0.5f);
+        set ("amount", 1.0f); set ("subonly", 1.0f); set ("followKey", 0.0f);
+        constexpr double rate = 48000.0;
+        constexpr int block = 128;
+        processor.prepareToPlay (rate, block);
+        double phase = 0.0;
+        for (int callback = 0; callback < 450; ++callback)
+        {
+            juce::AudioBuffer<float> audio (2, block);
+            for (int i = 0; i < block; ++i)
+            {
+                const float input = 0.4f * (float) std::sin (phase);
+                phase += juce::MathConstants<double>::twoPi * 60.0 / rate;
+                audio.setSample (0, i, input); audio.setSample (1, i, input);
+            }
+            juce::MidiBuffer midi;
+            if (callback == 0)
+                midi.addEvent (juce::MidiMessage::noteOn (1, 48, (juce::uint8) 100), 0);
+            processor.processBlock (audio, midi);
+        }
+        const float expected = 130.8128f;
+        const float actual = processor.currentUiState().frequencyHz;
+        if (std::abs (actual - expected) > 0.5f)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL MIDI target did not persist across blocks: %.3f Hz\n", actual);
+        }
+        processor.releaseResources();
+    }
+
+    // Hosts may probe program names outside the published range. Return an
+    // empty string instead of indexing the preset list out of bounds.
+    {
+        SubConjurerAudioProcessor processor;
+        if (processor.getProgramName (-1).isNotEmpty()
+            || processor.getProgramName (processor.getNumPrograms()).isNotEmpty())
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL invalid host program query was not rejected\n");
+        }
+    }
+
+    // The limiter ceiling applies to the delivered dry+sub mix. Historically it
+    // limited the sub alone, added dry afterward, then hard-clipped the result at
+    // +/-0.98. Hot input therefore produced long flat tops and audible static.
+    {
+        SubConjurerAudioProcessor processor;
+        auto& params = processor.parameters();
+        const auto set = [&params] (const char* id, float value)
+        {
+            if (auto* parameter = params.getParameter (id))
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+        };
+        set ("mode", 3.0f); set ("tuning", 1.0f); set ("amount", 1.5f);
+        set ("dry", 1.0f); set ("saturation", 1.0f); set ("limiter", 0.70f);
+        set ("subonly", 0.0f); set ("followKey", 0.0f);
+        constexpr double rate = 48000.0;
+        constexpr int block = 512;
+        processor.prepareToPlay (rate, block);
+        double phase = 0.0;
+        float peak = 0.0f;
+        int nearLegacyClip = 0;
+        for (int callback = 0; callback < 120; ++callback)
+        {
+            juce::AudioBuffer<float> audio (2, block);
+            for (int i = 0; i < block; ++i)
+            {
+                const float input = 0.92f * (float) std::sin (phase);
+                phase += juce::MathConstants<double>::twoPi * 55.0 / rate;
+                audio.setSample (0, i, input); audio.setSample (1, i, input);
+            }
+            juce::MidiBuffer midi;
+            processor.processBlock (audio, midi);
+            for (int i = 0; i < block; ++i)
+            {
+                const float sample = audio.getSample (0, i);
+                peak = std::max (peak, std::abs (sample));
+                if (std::abs (std::abs (sample) - 0.98f) < 1.0e-5f)
+                    ++nearLegacyClip;
+            }
+        }
+        if (peak > 0.701f || nearLegacyClip != 0)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL hot mix limiter peak %.6f legacy clips %d\n",
+                          peak, nearLegacyClip);
+        }
+        processor.releaseResources();
+    }
+
     std::printf ("Sub Conjurer analysis regressions: %d failures\n", failures);
     return failures;
 }
