@@ -1,17 +1,22 @@
 # Sattari Vocal Engine: user guide
 
-A vocal chain in one plugin: tuning, tone, punch, doubles and harmonies, and space. You can get
-a finished vocal sound with six knobs, and open more detail only when you want it.
+A vocal effects chain in one plugin: punch, tone, saturation, modulation, doubles and
+harmonies, and space. You can get a finished vocal sound with six knobs, and open more detail
+only when you want it.
+
+Vocal Engine does **no pitch correction** (no auto-tune). If the vocal needs tuning, tune it
+before Vocal Engine.
 
 ## Quick start (2 minutes)
 
 1. **Put it on your vocal track** as the first insert. It works on mono or stereo tracks.
-2. **Set the key.** Choose your song's **Key** and **Scale** at the top. If you don't know them,
-   open **Assistant → Learn My Voice** or **Match a Reference** and it will find them.
+2. **Set the key** if you will use harmonies. Choose your song's **Key** and **Scale** at the
+   top: Layers' Harmony and Choir voices follow them. If you don't know them, open
+   **Assistant → Learn My Voice** or **Match a Reference** and it will find them.
 3. **Pick a preset** from the **Preset** menu (18 of them: Melodic Trap, Clean Rap, Clean Pop, Drill, Atmospheric and more).
 4. **Sing, and turn the six knobs:**
    - **Impact**: punch and control (compression and transients).
-   - **Lock**: pitch correction. Low is natural, high is the hard-tuned sound.
+   - **Motion**: movement: chorus, flanger, phaser, tremolo or an auto-wah filter.
    - **Texture**: warmth and grit.
    - **Presence**: body, clarity, brightness and air.
    - **Layers**: doubles, wide copies, harmonies or a choir.
@@ -25,37 +30,32 @@ mixing.
 
 ## The main screen
 
-The main screen is laid out like a mixing desk: one channel strip for each of the six
-controls (Impact, Lock, Texture, Presence, Layers and Space), and a master section on the
-right.
+The main screen is laid out like a lab instrument: a green screen (the CRT) on the left, and
+six knob boxes on the right, one for each control (Impact, Motion, Texture, Presence, Layers
+and Space).
 
-- **Fader**: how much of that control you get. The lights beside it show the live amount,
-  where Expression and the Performance Map are driving it right now. The top of the fader
-  travel is marked red: past it, the effect is deliberately extreme.
-- **Mode buttons** (under the name plate) change what the control does. For example, Lock can
-  be Natural, Tight, Melodic, Robotic or Vox; Layers can be Off, Double, Wide, Harmony or
-  Choir.
-- **Sound shaping ▾** (top of the master section) adds four small knobs to each strip. Each
-  knob points straight up at the preset's own setting, and the number under it is how far
-  you have moved it. When some are moved, the button tells you how many.
-- **Master section**: input and output gain with their meters, the Performance Map,
-  Expression, Morph and Lock tuning.
+- **Knobs**: how much of that control you get. The small green lamp on each scale shows the
+  live amount, where Expression and the Performance Map are driving it right now. The top of
+  the travel is marked red: past it, the effect is deliberately extreme.
+- **Selecting a knob**: click a knob box (or Tab to the knob). The selected box is lit.
+- **MODE** (under the knobs): the selected knob's modes as push-buttons; the lit one is
+  active. For example, Motion can be Chorus, Flanger, Phaser, Tremolo or Filter; Layers can
+  be Off, Double, Wide, Harmony or Choir.
+- **Sound shaping ▾** adds the selected knob's four small shaping knobs. Each points straight
+  up at the preset's own setting, and the number under it is how far you have moved it. When
+  some are moved (on any knob), the button tells you how many.
+- **The CRT** has three views, switched by the keys under it:
+  - **Wave**: your voice going in (dim) and coming out (bright), lined up sample for sample.
+  - **Pitch**: the pitch of both over the last 4 seconds. They should match: Vocal Engine
+    does not change the pitch of your lead.
+  - **Map**: the Performance Map. The dot moves with your delivery (projected or whispered,
+    rap or sung). The knobs follow it as much as **Expression** allows. Set Expression to 0%
+    to turn it off.
+- **Bottom row**: **IN** and **OUT** gain with their meters, **Expression**, and **Morph**
+  with the preset to blend toward.
 - **Header**: preset, quality, key and scale, Undo and Redo, and the Mixer, Studio, Scope and
   Assistant panels. **Bottom bar**: Smart Lock, Scenes and A/B Compare, which stay in reach
   whichever panel is open.
-- **Lock tuning** (in the master section):
-  - **MIDI: Note**: play a MIDI note and your voice locks to it. Play a melody and the vocal
-    follows it. Let go of every note and Lock goes back to the key.
-  - **MIDI: Chord**: hold a chord and its notes become the scale, so the tuning follows the
-    song's chords.
-  - **Transpose**: moves the tuned voice up or down by semitones.
-  - **A4 tuning**: for songs not tuned to 440 Hz (432 Hz, for example).
-
-  To send MIDI to Vocal Engine, route a MIDI track to it. In Logic, load it as a MIDI-controlled
-  effect. In Ableton and Reaper, set the MIDI track's output to the Vocal Engine track.
-- **Performance Map** (right): the dot moves with your delivery. Projected or whispered, rap or
-  sung. The knobs follow it as much as **Expression** allows. Set Expression to 0% to turn it
-  off.
 - **Scenes 1–3** hold three versions of your settings; **Undo/Redo** step back and forth.
 
 ## The panels
@@ -65,38 +65,41 @@ right.
 - **Studio**: every setting the knobs drive, with its live value. **Pin** a setting to hold
   it whatever the knobs do. It also holds the rack: eight slots you can reorder, bypass or swap
   for other Sattari modules.
-- **Scope**: see what the plugin does to your voice.
+- **Scope**: the full oscilloscope, with the time and level scales, trigger, and which traces
+  to show.
   - **Waveform** shows the input (dim) and the output (bright), lined up sample for sample.
   - **Pitch** shows the pitch of both over the last 4 seconds on your key's notes, and how far
-    each one is from the nearest note in the key: "IN 23¢, OUT 2¢" means Lock is pulling the
-    voice from 23 cents off to 2.
+    each is from the nearest note in the key ("IN 23¢, OUT 23¢": the plugin leaves the pitch
+    where you sang it).
   - **Freeze** holds the picture.
 - **Assistant** (everything runs on your computer; nothing is uploaded):
-  - **Quick Actions**: twenty one-click changes such as "Warmer", "Brighter", "Tighter Tune" and "Delay Throws", or save your own.
-  - **Describe Your Sound**: type "a bit brighter, no reverb, in C minor".
-  - **Match a Reference**: load a song you like, and it sets the knobs toward its sound.
+  - **Quick Actions**: twenty one-click changes such as "Warmer", "Brighter", "Chorus",
+    "Auto-Wah" and "Delay Throws", or save your own.
+  - **Describe Your Sound**: type "a bit brighter, more chorus, no reverb, in C minor".
+  - **Match a Reference**: load a song you like, and it sets the knobs and key toward its sound.
   - **Learn My Voice**: sing for 10 seconds; it sets the high-pass, de-esser, mud cut,
-    compression, Lock and key for your voice.
+    compression and key for your voice.
 
   Every suggestion lists the exact changes with a tick box each. Apply them in one undo step,
   or put them on **B** to compare first.
 
 ## Tips
 
-- Push the **Lock** fader up until the tuning sounds right, then use **Sound shaping → Speed**
-  under Lock to change how quickly it reacts (fast for the hard-tuned sound, slow for natural)
-  and **Humanize** to keep more of your natural movement.
-- **Smart Lock** (bottom bar) keeps the parts you like, for example your Lock and Key settings,
-  when you try another preset.
-- **Morph** (bottom left) blends toward a second preset; automate it for a section change.
+- Start **Motion** low (10–30%). Chorus thickens, Flanger and Phaser sweep, Tremolo pulses,
+  and Filter opens with your voice like a wah. Under **Sound shaping**, **Rate** sets the
+  speed, **Depth** the sweep, **Feedback** the intensity and **Mix** the blend.
+- **Smart Lock** (bottom bar) keeps the parts you like, for example your Impact and Key
+  settings, when you try another preset.
+- **Morph** (bottom row) blends toward a second preset; automate it for a section change.
 - The **Bypass** button is loudness-matched too, so "on" never wins just because it is louder.
+- Sessions saved with an earlier version that had Lock (pitch correction) open with Motion off.
 
 ## Troubleshooting
 
 | What you notice | What to do |
 |---|---|
-| Tuning goes to the wrong notes | Check Key and Scale; or use MIDI Chord mode |
+| The vocal is out of tune | Vocal Engine does not tune: tune the vocal before it |
+| Harmonies land on the wrong notes | Check Key and Scale |
 | Voice sounds delayed while recording | Set Quality to Tracking (lowest delay) |
-| MIDI does nothing | Set Lock tuning → MIDI to Note or Chord, and route MIDI to the plugin's track |
-| Too much reverb on fast lines | Smart Reverb ducks while you sing; turn the Space fader down or try Room |
+| Too much reverb on fast lines | Smart Reverb ducks while you sing; turn the Space knob down or try Room |
 | CPU is high | Layers' Harmony and Choir modes cost the most; Double and Off cost the least |

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Presets.h"
+#include <algorithm>
 #include <cmath>
 
 namespace ve
@@ -15,9 +16,9 @@ const EPInfo& epInfo (EP p)
         { "CompRatio",       "Comp Ratio",        ":1",    1.0f,    20.0f,  Impact },
         { "ParallelMix",     "Parallel Comp",     "",      0.0f,    1.0f,   Impact },
         { "TransientAmt",    "Syllable Punch",    "",      0.0f,    1.0f,   Impact },
-        { "RetuneMs",        "Retune Speed",      "ms",    0.0f,    400.0f, Lock },
-        { "Correction",      "Correction",        "",      0.0f,    1.0f,   Lock },
-        { "Humanize",        "Humanize",          "",      0.0f,    1.0f,   Lock },
+        { "RetuneMs",        "Retune Speed",      "ms",    0.0f,    400.0f, -1 },
+        { "Correction",      "Correction",        "",      0.0f,    1.0f,   -1 },
+        { "Humanize",        "Humanize",          "",      0.0f,    1.0f,   -1 },
         { "Drive",           "Drive",             "dB",    0.0f,    40.0f,  Texture },
         { "SatMix",          "Saturation Mix",    "",      0.0f,    1.0f,   Texture },
         { "LoFi",            "Lo-Fi",             "",      0.0f,    1.0f,   Texture },
@@ -40,8 +41,8 @@ const EPInfo& epInfo (EP p)
         { "ReverbDuck",      "Smart Reverb",      "",      0.0f,    1.0f,   Space },
         { "DelayDuck",       "Delay Ducking",     "",      0.0f,    1.0f,   Space },
         { "ImpactSpeed",     "Comp Speed",        "x",     0.25f,   4.0f,   Impact },
-        { "VoxBlend",        "Vox Tuned Voice",   "",      0.0f,    1.0f,   Lock },
-        { "LockGlide",       "Note Glide",        "",      -1.0f,   1.0f,   Lock },
+        { "VoxBlend",        "Vox Tuned Voice",   "",      0.0f,    1.0f,   -1 },
+        { "LockGlide",       "Note Glide",        "",      -1.0f,   1.0f,   -1 },
         { "Warmth",          "Warmth",            "dB",    -8.0f,   8.0f,   Texture },
         { "DoubleCount",     "Doubles",           "",      1.0f,    4.0f,   Layers },
         { "WideMix",         "Wide Level",        "",      0.0f,    1.5f,   Layers },
@@ -61,6 +62,10 @@ const EPInfo& epInfo (EP p)
         { "Distance",        "Distance",          "",      0.0f,    1.0f,   Space },
         { "ThrowAmount",     "Delay Throws",      "",      0.0f,    1.0f,   Space },
         { "AtmosSend",       "Atmosphere",        "",      0.0f,    1.0f,   Space },
+        { "MotionRate",      "Motion Rate",       "Hz",    0.05f,   12.0f,  Motion },
+        { "MotionDepth",     "Motion Depth",      "",      0.0f,    1.0f,   Motion },
+        { "MotionFeedback",  "Motion Feedback",   "",      0.0f,    0.9f,   Motion },
+        { "MotionMix",       "Motion Mix",        "",      0.0f,    1.0f,   Motion },
     };
     static_assert (sizeof (table) / sizeof (table[0]) == (size_t) numEP, "every EP needs metadata");
     return table[(size_t) juce::jlimit (0, numEP - 1, (int) p)];
@@ -126,7 +131,33 @@ EngineSettings defaultBase()
     at (s, EP::ChoirHumanize) = 0.5f;   at (s, EP::ChoirDistance) = 0.35f; at (s, EP::ChoirVox) = 0.35f;
     at (s, EP::ReverbWidth) = 0.85f;    at (s, EP::Distance) = 0.0f;
     at (s, EP::ThrowAmount) = 0.0f;     at (s, EP::AtmosSend) = 0.0f;
+    at (s, EP::MotionRate) = 0.8f;      at (s, EP::MotionDepth) = 0.5f;
+    at (s, EP::MotionFeedback) = 0.1f;  at (s, EP::MotionMix) = 0.0f;
     return s;
+}
+
+// Motion at 0 is dry (Mix 0). The knob raises the blend and the depth; each mode has its own
+// speed range and feedback.
+KnobMap defaultMotionMap()
+{
+    KnobMap mo;
+    const unsigned chorus = modeBit (MotionChorus), flanger = modeBit (MotionFlanger), phaser = modeBit (MotionPhaser),
+                   tremolo = modeBit (MotionTremolo), filter = modeBit (MotionFilter);
+    setTarget (mo, EP::MotionMix, 0.0f, 1.0f, 0.8f);
+    setTarget (mo, EP::MotionDepth, 0.25f, 0.8f);
+    setTarget (mo, EP::MotionRate, 0.35f, 1.2f, 1.0f, chorus);
+    setTarget (mo, EP::MotionFeedback, 0.0f, 0.15f, 1.0f, chorus);
+    setTarget (mo, EP::MotionRate, 0.12f, 0.45f, 1.0f, flanger);
+    setTarget (mo, EP::MotionFeedback, 0.3f, 0.7f, 1.0f, flanger);
+    setTarget (mo, EP::MotionRate, 0.2f, 0.9f, 1.0f, phaser);
+    setTarget (mo, EP::MotionFeedback, 0.2f, 0.6f, 1.0f, phaser);
+    setTarget (mo, EP::MotionRate, 2.5f, 7.0f, 1.0f, tremolo);
+    setTarget (mo, EP::MotionRate, 0.3f, 1.5f, 1.0f, filter);
+    setTarget (mo, EP::MotionFeedback, 0.35f, 0.7f, 1.0f, filter);
+    setRed (mo, EP::MotionDepth, 1.0f);
+    setRed (mo, EP::MotionFeedback, 0.85f, flanger | phaser | filter);
+    setRed (mo, EP::MotionRate, 10.0f, tremolo);
+    return mo;
 }
 
 std::array<KnobMap, NumKnobs> defaultMaps()
@@ -142,15 +173,7 @@ std::array<KnobMap, NumKnobs> defaultMaps()
     setRed (im, EP::ParallelMix, 0.9f);
     setRed (im, EP::TransientAmt, 0.8f);
 
-    auto& lo = m[Lock];
-    setTarget (lo, EP::Correction, 0.0f, 1.0f, 0.7f);
-    setTarget (lo, EP::RetuneMs, 200.0f, 5.0f, 0.5f);
-    setTarget (lo, EP::Humanize, 0.8f, 0.1f);
-    setTarget (lo, EP::VoxBlend, 0.15f, 0.75f, 1.0f, modeBit (LockVox));
-    setRed (lo, EP::RetuneMs, 0.0f);
-    setRed (lo, EP::Humanize, 0.0f);
-    setRed (lo, EP::Correction, 1.0f);
-    setRed (lo, EP::VoxBlend, 1.0f, modeBit (LockVox));
+    m[Motion] = defaultMotionMap();
 
     auto& te = m[Texture];
     setTarget (te, EP::Drive, 0.0f, 24.0f, 1.3f);
@@ -233,7 +256,7 @@ Preset make (const char* name, const char* category, std::array<float, NumKnobs>
     return p;
 }
 
-// Knob offsets in knob order: Impact, Lock, Texture, Presence, Layers, Space.
+// Knob offsets in knob order: Impact, Motion, Texture, Presence, Layers, Space.
 Corner corner (std::array<float, NumKnobs> knob, float reverbDuck = 0.0f, float delayDuck = 0.0f, float delaySend = 0.0f)
 {
     Corner c;
@@ -258,8 +281,8 @@ std::vector<Preset> buildPresets()
 
     // ---- v0.2 presets: same order and indices, so existing sessions keep their preset ----
     {
-        auto p = make ("Aggressive Underground", "Rap", { 0.7f, 0.35f, 0.55f, 0.65f, 0.2f, 0.25f },
-                       { ImpactAggressive, LockTight, TextureGrit, PresenceForward, LayersDouble, SpaceRoom }, 0.5f);
+        auto p = make ("Aggressive Underground", "Rap", { 0.7f, 0.0f, 0.55f, 0.65f, 0.2f, 0.25f },
+                       { ImpactAggressive, MotionChorus, TextureGrit, PresenceForward, LayersDouble, SpaceRoom }, 0.5f);
         setTarget (p.maps[Impact], EP::CompThreshDb, -10.0f, -34.0f);
         setTarget (p.maps[Texture], EP::Drive, 3.0f, 28.0f, 1.2f);
         p.corners[WhisperRap]    = corner ({ -0.10f, 0.0f, -0.15f, 0.10f, 0.0f, -0.10f });
@@ -269,9 +292,8 @@ std::vector<Preset> buildPresets()
         v.push_back (p);
     }
     {
-        auto p = make ("Melodic Trap", "Melodic", { 0.5f, 0.75f, 0.3f, 0.6f, 0.55f, 0.5f },
-                       { ImpactPunch, LockMelodic, TextureAnalog, PresenceForward, LayersDouble, SpaceHall }, 0.5f);
-        setTarget (p.maps[Lock], EP::RetuneMs, 120.0f, 2.0f, 0.5f);
+        auto p = make ("Melodic Trap", "Melodic", { 0.5f, 0.15f, 0.3f, 0.6f, 0.55f, 0.5f },
+                       { ImpactPunch, MotionChorus, TextureAnalog, PresenceForward, LayersDouble, SpaceHall }, 0.5f);
         p.corners[WhisperRap]    = corner ({ -0.10f, 0.0f, 0.0f, 0.0f, 0.0f, -0.10f });
         p.corners[WhisperSung]   = corner ({ 0.0f, 0.0f, 0.0f, 0.0f, 0.25f, 0.30f });
         p.corners[ProjectedRap]  = corner ({ 0.15f, -0.15f, 0.0f, 0.0f, 0.0f, -0.15f }, 0.0f, 0.0f, 0.15f);
@@ -279,8 +301,8 @@ std::vector<Preset> buildPresets()
         v.push_back (p);
     }
     {
-        auto p = make ("Clean Rap", "Rap", { 0.55f, 0.25f, 0.15f, 0.6f, 0.15f, 0.15f },
-                       { ImpactPunch, LockNatural, TextureClean, PresenceNatural, LayersDouble, SpaceRoom }, 0.4f);
+        auto p = make ("Clean Rap", "Rap", { 0.55f, 0.0f, 0.15f, 0.6f, 0.15f, 0.15f },
+                       { ImpactPunch, MotionChorus, TextureClean, PresenceNatural, LayersDouble, SpaceRoom }, 0.4f);
         p.corners[WhisperRap]    = corner ({ -0.05f, 0.0f, 0.0f, 0.10f, 0.0f, -0.05f });
         p.corners[WhisperSung]   = corner ({ 0.0f, 0.10f, 0.0f, 0.0f, 0.05f, 0.10f });
         p.corners[ProjectedRap]  = corner ({ 0.10f, 0.0f, 0.05f, 0.0f, 0.0f, -0.05f }, 0.0f, 0.0f, 0.05f);
@@ -288,8 +310,8 @@ std::vector<Preset> buildPresets()
         v.push_back (p);
     }
     {
-        auto p = make ("Atmospheric", "Atmosphere", { 0.4f, 0.5f, 0.3f, 0.45f, 0.5f, 0.75f },
-                       { ImpactSmooth, LockTight, TextureAnalog, PresenceDark, LayersDouble, SpaceAtmosphere }, 0.6f);
+        auto p = make ("Atmospheric", "Atmosphere", { 0.4f, 0.3f, 0.3f, 0.45f, 0.5f, 0.75f },
+                       { ImpactSmooth, MotionChorus, TextureAnalog, PresenceDark, LayersDouble, SpaceAtmosphere }, 0.6f);
         setTarget (p.maps[Space], EP::ReverbSize, 0.5f, 0.92f);
         p.corners[WhisperRap]    = corner ({ 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.10f });
         p.corners[WhisperSung]   = corner ({ 0.0f, 0.0f, 0.0f, -0.10f, 0.20f, 0.20f });
@@ -299,7 +321,7 @@ std::vector<Preset> buildPresets()
     }
     {
         auto p = make ("Vintage Double", "Vintage", { 0.5f, 0.2f, 0.4f, 0.5f, 0.7f, 0.35f },
-                       { ImpactPunch, LockNatural, TextureAnalog, PresenceNatural, LayersDouble, SpaceEcho }, 0.4f);
+                       { ImpactPunch, MotionFlanger, TextureAnalog, PresenceNatural, LayersDouble, SpaceEcho }, 0.4f);
         const unsigned dbl = modeBit (LayersDouble);
         setTarget (p.maps[Layers], EP::DoubleDelayMs, 20.0f, 45.0f, 1.0f, dbl);
         setTarget (p.maps[Layers], EP::DoubleWidth, 0.2f, 0.6f, 1.0f, dbl);
@@ -312,8 +334,8 @@ std::vector<Preset> buildPresets()
         v.push_back (p);
     }
     {
-        auto p = make ("Intimate", "Clean", { 0.3f, 0.3f, 0.15f, 0.5f, 0.1f, 0.2f },
-                       { ImpactSmooth, LockNatural, TextureClean, PresenceNatural, LayersOff, SpaceRoom }, 0.35f);
+        auto p = make ("Intimate", "Clean", { 0.3f, 0.0f, 0.15f, 0.5f, 0.1f, 0.2f },
+                       { ImpactSmooth, MotionChorus, TextureClean, PresenceNatural, LayersOff, SpaceRoom }, 0.35f);
         p.corners[WhisperRap]    = corner ({ -0.05f, 0.0f, 0.0f, 0.10f, 0.0f, -0.10f });
         p.corners[WhisperSung]   = corner ({ 0.0f, 0.0f, 0.0f, 0.05f, 0.0f, 0.05f });
         p.corners[ProjectedRap]  = corner ({ 0.10f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f });
@@ -323,31 +345,31 @@ std::vector<Preset> buildPresets()
 
     // ---- v0.3 presets ----
     {
-        auto p = make ("Drill", "Rap", { 0.72f, 0.55f, 0.35f, 0.7f, 0.3f, 0.3f },
-                       { ImpactAggressive, LockTight, TextureAnalog, PresenceForward, LayersWide, SpaceEcho }, 0.45f);
+        auto p = make ("Drill", "Rap", { 0.72f, 0.0f, 0.35f, 0.7f, 0.3f, 0.3f },
+                       { ImpactAggressive, MotionChorus, TextureAnalog, PresenceForward, LayersWide, SpaceEcho }, 0.45f);
         setTarget (p.maps[Impact], EP::TransientAmt, 0.1f, 0.6f);
         at (p.base, EP::ReverbDuck) = 0.8f;
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Radio Hip-Hop", "Rap", { 0.62f, 0.45f, 0.2f, 0.72f, 0.35f, 0.25f },
-                       { ImpactPunch, LockTight, TextureAnalog, PresenceForward, LayersDouble, SpaceRoom }, 0.4f);
+        auto p = make ("Radio Hip-Hop", "Rap", { 0.62f, 0.0f, 0.2f, 0.72f, 0.35f, 0.25f },
+                       { ImpactPunch, MotionChorus, TextureAnalog, PresenceForward, LayersDouble, SpaceRoom }, 0.4f);
         setTarget (p.maps[Presence], EP::AirDb, 0.0f, 7.0f);
         at (p.base, EP::Deess) = 0.45f;
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Raw Street", "Rap", { 0.6f, 0.15f, 0.45f, 0.55f, 0.0f, 0.1f },
-                       { ImpactAggressive, LockNatural, TextureGrit, PresenceNatural, LayersOff, SpaceRoom }, 0.3f);
+        auto p = make ("Raw Street", "Rap", { 0.6f, 0.0f, 0.45f, 0.55f, 0.0f, 0.1f },
+                       { ImpactAggressive, MotionChorus, TextureGrit, PresenceNatural, LayersOff, SpaceRoom }, 0.3f);
         at (p.base, EP::HpfHz) = 90.0f;
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Drowned Ad-Libs", "Atmosphere", { 0.35f, 0.6f, 0.4f, 0.3f, 0.55f, 0.85f },
-                       { ImpactSmooth, LockTight, TextureAnalog, PresenceDark, LayersWide, SpaceAtmosphere }, 0.6f);
+        auto p = make ("Drowned Ad-Libs", "Atmosphere", { 0.35f, 0.35f, 0.4f, 0.3f, 0.55f, 0.85f },
+                       { ImpactSmooth, MotionPhaser, TextureAnalog, PresenceDark, LayersWide, SpaceAtmosphere }, 0.6f);
         at (p.base, EP::Distance) = 0.45f;
         setTarget (p.maps[Space], EP::Distance, 0.3f, 0.8f);
         setTarget (p.maps[Space], EP::AtmosSend, 0.0f, 0.9f, 1.0f, modeBit (SpaceAtmosphere));
@@ -355,63 +377,67 @@ std::vector<Preset> buildPresets()
         v.push_back (p);
     }
     {
-        auto p = make ("Stereo Melodic", "Melodic", { 0.5f, 0.7f, 0.25f, 0.62f, 0.6f, 0.45f },
-                       { ImpactPunch, LockMelodic, TextureAnalog, PresenceForward, LayersWide, SpaceHall }, 0.5f);
+        auto p = make ("Stereo Melodic", "Melodic", { 0.5f, 0.2f, 0.25f, 0.62f, 0.6f, 0.45f },
+                       { ImpactPunch, MotionChorus, TextureAnalog, PresenceForward, LayersWide, SpaceHall }, 0.5f);
         at (p.base, EP::DoubleMix) = 0.25f;     // a quiet double under the wide pair
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Choir Backing", "Backing", { 0.4f, 0.7f, 0.2f, 0.5f, 0.65f, 0.55f },
-                       { ImpactSmooth, LockMelodic, TextureClean, PresenceNatural, LayersChoir, SpaceHall }, 0.45f);
+        auto p = make ("Choir Backing", "Backing", { 0.4f, 0.15f, 0.2f, 0.5f, 0.65f, 0.55f },
+                       { ImpactSmooth, MotionChorus, TextureClean, PresenceNatural, LayersChoir, SpaceHall }, 0.45f);
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Harmonic Backing", "Backing", { 0.45f, 0.75f, 0.2f, 0.55f, 0.6f, 0.4f },
-                       { ImpactPunch, LockMelodic, TextureClean, PresenceNatural, LayersHarmony, SpaceHall }, 0.45f);
+        auto p = make ("Harmonic Backing", "Backing", { 0.45f, 0.1f, 0.2f, 0.55f, 0.6f, 0.4f },
+                       { ImpactPunch, MotionChorus, TextureClean, PresenceNatural, LayersHarmony, SpaceHall }, 0.45f);
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Dark Vocals", "Dark", { 0.5f, 0.5f, 0.4f, 0.35f, 0.4f, 0.6f },
-                       { ImpactPunch, LockTight, TextureAnalog, PresenceDark, LayersDouble, SpaceHall }, 0.5f);
+        auto p = make ("Dark Vocals", "Dark", { 0.5f, 0.1f, 0.4f, 0.35f, 0.4f, 0.6f },
+                       { ImpactPunch, MotionChorus, TextureAnalog, PresenceDark, LayersDouble, SpaceHall }, 0.5f);
         at (p.base, EP::Warmth) = 3.0f;
         setTarget (p.maps[Space], EP::ReverbDamp, 0.85f, 0.65f);
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Distorted", "Experimental", { 0.55f, 0.4f, 0.75f, 0.6f, 0.25f, 0.3f },
-                       { ImpactPunch, LockTight, TextureGrit, PresenceRadio, LayersDouble, SpaceRoom }, 0.5f);
+        auto p = make ("Distorted", "Experimental", { 0.55f, 0.25f, 0.75f, 0.6f, 0.25f, 0.3f },
+                       { ImpactPunch, MotionFilter, TextureGrit, PresenceRadio, LayersDouble, SpaceRoom }, 0.5f);
         // Heavy distortion without heavy compression: Texture is independent of Impact.
         setTarget (p.maps[Impact], EP::CompRatio, 1.2f, 3.0f);
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Experimental Vox", "Experimental", { 0.5f, 0.8f, 0.5f, 0.55f, 0.5f, 0.5f },
-                       { ImpactPunch, LockVox, TextureDigital, PresenceForward, LayersChoir, SpaceEcho }, 0.7f);
+        auto p = make ("Experimental Vox", "Experimental", { 0.5f, 0.55f, 0.5f, 0.55f, 0.5f, 0.5f },
+                       { ImpactPunch, MotionFlanger, TextureDigital, PresenceForward, LayersChoir, SpaceEcho }, 0.7f);
         at (p.base, EP::ChoirVox) = 0.75f;
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Clean Pop", "Clean", { 0.5f, 0.6f, 0.15f, 0.65f, 0.45f, 0.4f },
-                       { ImpactPunch, LockTight, TextureClean, PresenceForward, LayersDouble, SpaceHall }, 0.4f);
+        auto p = make ("Clean Pop", "Clean", { 0.5f, 0.1f, 0.15f, 0.65f, 0.45f, 0.4f },
+                       { ImpactPunch, MotionChorus, TextureClean, PresenceForward, LayersDouble, SpaceHall }, 0.4f);
         setTarget (p.maps[Presence], EP::AirDb, 0.0f, 8.0f);
         defaultCorners (p);
         v.push_back (p);
     }
     {
-        auto p = make ("Psychedelic", "Alternative", { 0.45f, 0.3f, 0.45f, 0.45f, 0.65f, 0.7f },
-                       { ImpactSmooth, LockNatural, TextureAnalog, PresenceDark, LayersDouble, SpaceEcho }, 0.6f);
+        auto p = make ("Psychedelic", "Alternative", { 0.45f, 0.5f, 0.45f, 0.45f, 0.65f, 0.7f },
+                       { ImpactSmooth, MotionPhaser, TextureAnalog, PresenceDark, LayersDouble, SpaceEcho }, 0.6f);
         setTarget (p.maps[Space], EP::AtmosSend, 0.0f, 0.45f);   // Space at 0 is dry
         at (p.base, EP::WideMix) = 0.3f;
         defaultCorners (p);
         v.push_back (p);
     }
 
+    // The Performance Map does not move Motion in the factory presets: a modulation effect
+    // that comes and goes with the delivery would sound like a fault, not a performance.
+    for (auto& p : v)
+        for (auto& c : p.corners) c.knob[Motion] = 0.0f;
     return v;
 }
 
@@ -427,10 +453,10 @@ const std::vector<DetailTarget>& detailTargets()
         { Impact, 2, EP::CompThreshDb, -12.0f, false },
         { Impact, 2, EP::CompRatio, 2.0f, false },
         { Impact, 3, EP::ImpactSpeed, 1.5f, true },
-        { Lock, 0, EP::RetuneMs, -2.0f, true },
-        { Lock, 1, EP::Humanize, 0.4f, false },
-        { Lock, 2, EP::LockGlide, -0.6f, false },
-        { Lock, 3, EP::VoxBlend, 0.5f, false },
+        { Motion, 0, EP::MotionRate, 1.5f, true },
+        { Motion, 1, EP::MotionDepth, 0.4f, false },
+        { Motion, 2, EP::MotionFeedback, 0.35f, false },
+        { Motion, 3, EP::MotionMix, 0.5f, false },
         { Texture, 0, EP::Warmth, 6.0f, false },
         { Texture, 1, EP::Drive, 10.0f, false },
         { Texture, 2, EP::LoFi, 0.5f, false },
@@ -521,12 +547,14 @@ EngineSettings computeSettings (const CompiledArch& arch, const std::array<float
         }
     }
 
-    // Space at 0 is dry: its details fade out over the bottom 5% of the knob.
+    // Space and Motion at 0 are dry: their details fade out over the bottom 5% of the knob.
     const float spaceGate = juce::jlimit (0.0f, 1.0f, knobs[Space] / 0.05f);
+    const float motionGate = juce::jlimit (0.0f, 1.0f, knobs[Motion] / 0.05f);
     for (const auto& d : detailTargets())
     {
         float offset = (juce::jlimit (0.0f, 1.0f, details[(size_t) (d.knob * detailsPerKnob + d.detail)]) - 0.5f) * 2.0f;
         if (d.knob == Space && ! d.multiply) offset *= spaceGate;
+        if (d.knob == Motion && ! d.multiply) offset *= motionGate;
         if (offset == 0.0f) continue;
         if (d.multiply) at (s, d.param) *= std::exp2 (offset * d.amount);
         else            at (s, d.param) += offset * d.amount;
@@ -605,7 +633,7 @@ juce::var toVar (const Preset& p)
 {
     auto* obj = new juce::DynamicObject();
     obj->setProperty ("format", "sattari-vocal-engine-preset");
-    obj->setProperty ("version", 1);
+    obj->setProperty ("version", presetFormatVersion);
     obj->setProperty ("name", p.name);
     obj->setProperty ("category", p.category);
     obj->setProperty ("knobs", floats (p.knobs.data(), NumKnobs));
@@ -645,9 +673,27 @@ juce::var toVar (const Preset& p)
     return juce::var (obj);
 }
 
-bool fromVar (const juce::var& v, Preset& out)
+void motionOff (Preset& p)
 {
+    // v0.1-v0.3: the second knob was Lock (pitch correction). Motion takes its place, off.
+    p.maps[Motion] = defaultMotionMap();
+    p.knobs[Motion] = 0.0f;
+    p.modes[Motion] = MotionChorus;
+    for (auto& c : p.corners) c.knob[Motion] = 0.0f;
+    const auto base = defaultBase();
+    for (auto ep : { EP::MotionRate, EP::MotionDepth, EP::MotionFeedback, EP::MotionMix })
+    {
+        at (p.base, ep) = at (base, ep);
+        at (p.overrides, ep) = noOverride();
+    }
+}
+
+bool fromVar (const juce::var& v, Preset& out, bool* migrated)
+{
+    if (migrated != nullptr) *migrated = false;
     if (! v.isObject() || v["format"].toString() != "sattari-vocal-engine-preset") return false;
+    const auto versionVar = v["version"];
+    const bool lockEra = ! (versionVar.isInt() || versionVar.isInt64() || versionVar.isDouble()) || (double) versionVar < 2.0;
     Preset p;
     p.name = v["name"].toString().substring (0, 64);
     p.category = v["category"].toString().substring (0, 32);
@@ -713,6 +759,18 @@ bool fromVar (const juce::var& v, Preset& out)
         corner.reverbDuck = juce::jlimit (-1.0f, 1.0f, std::isfinite (corner.reverbDuck) ? corner.reverbDuck : 0.0f);
         corner.delayDuck = juce::jlimit (-1.0f, 1.0f, std::isfinite (corner.delayDuck) ? corner.delayDuck : 0.0f);
         corner.delaySend = juce::jlimit (-1.0f, 1.0f, std::isfinite (corner.delaySend) ? corner.delaySend : 0.0f);
+    }
+    // Targets on retired settings (Lock's) have no effect: drop them, so they do not take
+    // the room of real ones.
+    for (auto& m : p.maps)
+    {
+        m.targets.erase (std::remove_if (m.targets.begin(), m.targets.end(), [] (const Target& t) { return isRetired (epInfo (t.param)); }), m.targets.end());
+        m.redZone.erase (std::remove_if (m.redZone.begin(), m.redZone.end(), [] (const RedTarget& r) { return isRetired (epInfo (r.param)); }), m.redZone.end());
+    }
+    if (lockEra)
+    {
+        motionOff (p);
+        if (migrated != nullptr) *migrated = true;
     }
     out = std::move (p);
     return true;

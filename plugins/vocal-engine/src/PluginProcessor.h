@@ -6,7 +6,6 @@
 #include <sattari_audio_core/SattariRealtime.h>
 #include "Params.h"
 #include "Scope.h"
-#include "LockMidi.h"
 #include "Presets.h"
 #include "dsp/Analyzer.h"
 #include "dsp/Dynamics.h"
@@ -48,8 +47,9 @@ public:
     // so output is identical whatever block size the host uses.
     static constexpr int controlChunk = 32;
     // State schema: 1 = v0.1 XML of the fixed chain, 2 = binary rack state with scenes and A/B,
-    // 3 = v0.3: adds the working architecture (Studio / Assistant edits) to every snapshot.
-    static constexpr int stateVersion = 3;
+    // 3 = v0.3: adds the working architecture (Studio / Assistant edits) to every snapshot,
+    // 4 = v0.4: the second knob is Motion; every older session is from the Lock era.
+    static constexpr int stateVersion = 4;
     // Largest latency one slot may report (Face and Glass Choir are the long ones).
     static constexpr int maximumSlotLatency = 16384;
     static constexpr double voiceCaptureSeconds = 10.0;
@@ -68,7 +68,7 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return "Vocal Engine"; }
-    bool acceptsMidi() const override { return true; }   // Lock MIDI (Note and Chord modes)
+    bool acceptsMidi() const override { return true; }   // kept so hosts see the same plugin as v0.3; MIDI is ignored
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     // At least 10 s; longer when the current Space settings ring longer (Echo feedback).
@@ -251,7 +251,7 @@ private:
     // (unknown dropped, missing at default, values clamped to their grid), a "preset"
     // property in -1 (custom) .. getNumPrograms()-1, and exactly one well-formed ARCH child,
     // last. Every snapshot the processor stores or writes is canonical, so it always reloads.
-    enum class Schema { v1, v2, v3 };
+    enum class Schema { v1, v2, v3, v4 };   // v4: current (Motion); v1-v3: Lock era
     struct LoadLog
     {
         int unknown = 0, missing = 0, adjusted = 0, duplicates = 0;
@@ -295,10 +295,6 @@ private:
     std::atomic<float>* morphAmountParam = nullptr;
     std::atomic<float>* morphTargetParam = nullptr;
     std::atomic<float>* abMatchParam = nullptr;
-    std::atomic<float>* lockMidiParam = nullptr;
-    std::atomic<float>* lockTransposeParam = nullptr;
-    std::atomic<float>* lockReferenceParam = nullptr;
-    ve::LockMidi lockMidi;   // audio thread only
     std::atomic<bool> snapControlsPending { false };   // a host state load: controls jump, no glide
 
     double sr = 48000.0;

@@ -164,7 +164,7 @@
             p.selectScene (1);
             setParam (p, knobIds[Space], 0.05f);
             p.selectScene (2);
-            setParam (p, knobIds[Lock], 0.81f);
+            setParam (p, knobIds[Texture], 0.81f);
             p.selectScene (1);
             p.selectAB (1);
             setParam (p, pid::outGain, -6.0f);
@@ -189,7 +189,7 @@
         }
         const bool slots = sameStoredSlots (m, n);
         n.selectScene (2);
-        const bool scene3 = std::abs (n.value (knobIds[Lock]) - 0.81f) < 1.0e-4f;
+        const bool scene3 = std::abs (n.value (knobIds[Texture]) - 0.81f) < 1.0e-4f;
         check (r1.wasOk() && r2.wasOk() && report1.outcome == Report::Outcome::loaded && report2.outcome == Report::Outcome::loaded
                    && sameSave && ui && slots && scene3 && juce::exactlyEqual (diff, 0.0f),
                juce::String::formatted ("v0.2 session -> load -> save -> load: second load %s, same params/scenes/A-B/pins/name %s, stored scenes %s, render difference %g",
@@ -424,8 +424,87 @@
                        && rep.summary.contains ("unknown setting") && q.apvts.getParameter ("future_param") == nullptr,
                    "v3 state with an extra unknown parameter loads with it ignored; report: \"" + rep.summary + "\"");
         }
+        {   // Lock era (v0.3, architecture version 1): the second knob was Lock, pitch correction.
+            // Its values load as Motion off, and the retired Lock-only settings (MIDI,
+            // Transpose, Reference) are dropped without being reported as unknown.
+            const auto blob = edited ([&] (juce::ValueTree& t)
+            {
+                auto live = liveParams (t);
+                auto arch = live.getChildWithName ("ARCH");
+                auto json = juce::JSON::parse (arch.getProperty ("json").toString());
+                json.getDynamicObject()->setProperty ("version", 1);
+                if (auto* knobs = json["knobs"].getArray()) knobs->getReference (Motion) = 0.7;
+                if (auto* modes = json["modes"].getArray()) modes->getReference (Motion) = 3;
+                arch.setProperty ("json", juce::JSON::toString (json, true), nullptr);
+                for (auto param : live)
+                {
+                    const auto id = param.getProperty ("id").toString();
+                    if (id == knobIds[Motion]) param.setProperty ("value", 0.8, nullptr);
+                    if (id == modeIds[Motion]) param.setProperty ("value", 3.0, nullptr);
+                    if (id == detailId (Motion, 1)) param.setProperty ("value", 0.95, nullptr);
+                }
+                for (const char* retired : { "lock_midi", "lock_transpose", "lock_reference" })
+                {
+                    juce::ValueTree old ("PARAM");
+                    old.setProperty ("id", retired, nullptr);
+                    old.setProperty ("value", 1.0, nullptr);
+                    live.appendChild (old, nullptr);
+                }
+            });
+            VocalEngineProcessor q;
+            const auto r = load (q, blob);
+            const auto rep = q.getLastStateLoadReport();
+            const auto arch = q.workingArch();
+            bool detailsMiddle = true;
+            for (int d = 0; d < detailsPerKnob; ++d) detailsMiddle = detailsMiddle && std::abs (q.value (detailId (Motion, d)) - 0.5f) < 1.0e-4f;
+            check (r.wasOk() && q.value (knobIds[Motion]) == 0.0f && juce::roundToInt (q.value (modeIds[Motion])) == MotionChorus && detailsMiddle
+                       && arch.knobs[Motion] == 0.0f && arch.modes[Motion] == MotionChorus && ! rep.summary.contains ("unknown")
+                       && q.apvts.getParameter ("lock_midi") == nullptr,
+                   "Lock-era session (architecture v1, Lock at 0.8): loads with Motion off (knob 0, Chorus, shaping centred) and no unknown settings; report: \"" + rep.summary + "\"");
+        }
+        {   // A v0.3 session (format 3): Lock era whatever its architecture says. Its live
+            // snapshot has a damaged architecture and scene 1 an intact one; both load with
+            // Motion off.
+            const auto blob = edited ([&] (juce::ValueTree& t)
+            {
+                t.setProperty ("version", 3, nullptr);
+                auto setLock = [] (juce::ValueTree snap)
+                {
+                    for (auto param : snap)
+                    {
+                        const auto id = param.getProperty ("id").toString();
+                        if (id == knobIds[Motion]) param.setProperty ("value", 0.75, nullptr);
+                        if (id == modeIds[Motion]) param.setProperty ("value", 2.0, nullptr);
+                    }
+                };
+                auto live = liveParams (t);
+                setLock (live);
+                live.getChildWithName ("ARCH").setProperty ("json", "{ damaged", nullptr);
+                auto scene = t.getChildWithName ("SCENES").getChild (0);
+                if (scene.isValid()) setLock (scene);
+            });
+            VocalEngineProcessor q;
+            const auto r = load (q, blob);
+            const bool liveOff = q.value (knobIds[Motion]) == 0.0f && juce::roundToInt (q.value (modeIds[Motion])) == MotionChorus && q.workingArch().knobs[Motion] == 0.0f;
+            q.selectScene (0);
+            const bool sceneOff = q.value (knobIds[Motion]) == 0.0f && juce::roundToInt (q.value (modeIds[Motion])) == MotionChorus;
+            check (r.wasOk() && liveOff && sceneOff,
+                   juce::String::formatted ("v0.3 session (format 3, Lock 0.75 Melodic, live architecture damaged): Motion off live (%s) and in scene 1 (%s)", liveOff ? "yes" : "no", sceneOff ? "yes" : "no"));
+        }
+        {   // A current session keeps its Motion settings.
+            VocalEngineProcessor a;
+            a.loadPreset (2);
+            setParam (a, knobIds[Motion], 0.8f);
+            setParam (a, modeIds[Motion], (float) MotionPhaser);
+            setParam (a, detailId (Motion, 1).toRawUTF8(), 0.9f);
+            VocalEngineProcessor q;
+            load (q, save (a));
+            check (std::abs (q.value (knobIds[Motion]) - 0.8f) < 1.0e-4f && juce::roundToInt (q.value (modeIds[Motion])) == MotionPhaser
+                       && std::abs (q.value (detailId (Motion, 1)) - 0.9f) < 1.0e-4f,
+                   "A session saved with Motion (Phaser at 0.8) reloads with it unchanged");
+        }
         {   // Version 4: loads what it understands and says so.
-            const auto blob = edited ([] (juce::ValueTree& t) { t.setProperty ("version", 4, nullptr); });
+            const auto blob = edited ([] (juce::ValueTree& t) { t.setProperty ("version", VocalEngineProcessor::stateVersion + 1, nullptr); });
             VocalEngineProcessor q;
             const auto r = load (q, blob);
             const auto rep = q.getLastStateLoadReport();
@@ -485,7 +564,7 @@
             VocalEngineProcessor q;
             const auto r = load (q, blob);
             const auto arch = q.workingArch();
-            check (r.wasOk() && arch.modes[Impact] == 1 && arch.modes[Lock] == 0 && arch.modes[Layers] == 0 && juce::exactlyEqual (arch.knobs[Lock], 1.0f)
+            check (r.wasOk() && arch.modes[Impact] == 1 && arch.modes[Motion] == 0 && arch.modes[Layers] == 0 && juce::exactlyEqual (arch.knobs[Motion], 1.0f)
                        && juce::exactlyEqual (arch.knobs[Space], 0.0f) && paramsOf (q) == values,
                    "Architecture with unknown modes and out-of-range knobs loads repaired (modes -> default, knobs clamped)");
         }
@@ -678,6 +757,31 @@
         const bool reloaded = q.getCurrentProgram() == -1 && q.presetDisplayName() == "My Lead";
         check (told && custom && reloaded, juce::String::formatted ("User preset: program %d \"%s\", host told the program changed, kept after reload",
                                                                    p.getCurrentProgram(), p.getProgramName (p.getCurrentProgram()).toRawUTF8()));
+        {
+            // A user preset saved with Lock (v0.3): its Lock values are not read as Motion.
+            const auto old = tmp.getChildFile ("Tuned Lead.vepreset");
+            auto arch = factoryPresets()[(size_t) stPreset ("Atmospheric")];
+            arch.name = "Tuned Lead";
+            auto archVar = toVar (arch);
+            archVar.getDynamicObject()->setProperty ("version", 1);
+            if (auto* knobs = archVar["knobs"].getArray()) knobs->getReference (Motion) = 0.9;
+            auto* params = new juce::DynamicObject();
+            params->setProperty (knobIds[Motion], 0.9);
+            params->setProperty (modeIds[Motion], 4);
+            params->setProperty (detailId (Motion, 0), 1.0);
+            params->setProperty ("lock_midi", 1);
+            auto* root = new juce::DynamicObject();
+            root->setProperty ("format", "sattari-vocal-engine-user-preset");
+            root->setProperty ("version", 1);
+            root->setProperty ("arch", archVar);
+            root->setProperty ("params", juce::var (params));
+            old.replaceWithText (juce::JSON::toString (juce::var (root)));
+            VocalEngineProcessor u;
+            const auto r2 = u.loadUserPreset (old);
+            check (r2.wasOk() && u.value (knobIds[Motion]) == 0.0f && juce::roundToInt (u.value (modeIds[Motion])) == MotionChorus
+                       && std::abs (u.value (detailId (Motion, 0)) - 1.0f) > 0.1f,
+                   juce::String::formatted ("Lock-era user preset: loads with Motion off (knob %.2f, mode %d)", u.value (knobIds[Motion]), juce::roundToInt (u.value (modeIds[Motion]))));
+        }
 
         // A host program change is one undo step; asking for the current program is a no-op.
         VocalEngineProcessor h;

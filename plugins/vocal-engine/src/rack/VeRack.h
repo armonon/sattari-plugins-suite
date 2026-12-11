@@ -10,7 +10,7 @@
 #include "../dsp/BusStrip.h"
 #include "../dsp/Dynamics.h"
 #include "../dsp/Layers.h"
-#include "../dsp/Lock.h"
+#include "../dsp/Motion.h"
 #include "../dsp/Presence.h"
 #include "../dsp/Space.h"
 #include "../dsp/Texture.h"
@@ -19,14 +19,14 @@
 //  Vocal Engine's rack: eight slots on the shared Sattari slot-rack engine.
 //
 //  Two kinds of module can sit in a slot:
-//    * Vocal Engine stages (Lock, Presence, Impact, Texture, Layers, Space): the
+//    * Vocal Engine stages (Motion, Presence, Impact, Texture, Layers, Space): the
 //      plugin's own DSP, ported unchanged. They are voiced by the six knobs and the
 //      Performance Map through a shared StageContext, not by rack controls.
 //    * Shared Sattari modules from Modular's "Vocal" collection (Clean, Gate,
 //      De-Ess, EQ, Comp, Heat, Double, Face, Glass Choir, Space FX), each with its
 //      own private parameter state, driven by the slot's rack controls and macros.
 //
-//  Mono stages (Lock, Presence, Impact, Texture) process the mid signal and pass
+//  Mono stages (Motion, Presence, Impact, Texture) process the mid signal and pass
 //  the side through: before Layers the signal is mono, so this is exact; after
 //  Layers or Space the stereo side is left unprocessed by those stages.
 // =============================================================================
@@ -42,20 +42,23 @@ inline constexpr int mappings = 2;
 enum Type
 {
     empty,
-    // Vocal Engine stages
-    lock, presence, impact, texture, layers, space,
+    // Vocal Engine stages. Type 1 was Lock (pitch correction) up to v0.3 and is Motion now:
+    // the stored value is unchanged, so a session's rack keeps its slot.
+    motion, presence, impact, texture, layers, space,
     // Shared modules (Modular's Vocal collection)
     clean, gate, deess, eq, comp, heat, doubleFx, face, glassChoir, spaceFx,
     typeCount
 };
 
-inline bool isStage (int type) noexcept  { return type >= lock && type <= space; }
+inline bool isStage (int type) noexcept  { return type >= motion && type <= space; }
 inline bool isShared (int type) noexcept { return type >= clean && type < typeCount; }
 
 juce::String typeName (int type);
 juce::Array<int> collection (int index);   // 0 all, 1 Vocal Engine stages, 2 Vocal (shared modules)
 juce::StringArray collectionNames();
-inline constexpr std::array<int, 6> defaultChain { lock, presence, impact, texture, layers, space };
+// Motion sits after the tone and dynamics stages and before Layers, as a modulation pedal
+// does after the compressor (v0.4; Lock was first). Sessions keep the order they saved.
+inline constexpr std::array<int, 6> defaultChain { presence, impact, texture, motion, layers, space };
 
 juce::String slotId (int slot, const juce::String& suffix);
 juce::String controlId (int slot, int control);
@@ -84,12 +87,6 @@ struct StageContext
     int key = 9;
     int scaleIndex = 0;
     std::array<bool, 12> scale {};
-    // Lock (v0.4): a MIDI note to lock to (-1: none), held notes as the scale (absolute pitch
-    // classes C..B, used when lockChordActive), a transpose and the concert pitch.
-    int lockMidiNote = -1;
-    bool lockChordActive = false;
-    std::array<bool, 12> lockChord {};
-    float lockTransposeCents = 0.0f, lockReferenceHz = 440.0f;
     float activity = 0.0f;
     double bpm = 120.0;
     unsigned revision = 0;      // bumped whenever the values above change
@@ -126,7 +123,6 @@ public:
     virtual void apply (const std::array<float, controls>&) {}
     virtual void process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, const sattari::host::TransportSnapshot&) = 0;
     virtual const ControlInfo& info (int control) const;
-    virtual const LockStage* pitchSource() const { return nullptr; }
     std::atomic<bool> prepared { false };   // set on the message thread, read by the audio thread
 };
 

@@ -578,30 +578,36 @@ int main (int argc, char** argv)
                                  + juce::String::formatted (": blocks of 512 vs random 1-700 samples, max difference %g", diff));
     }
 
-    std::printf ("== Lock: pitch correction on a note 40 cents flat of A3\n");
+    std::printf ("== No pitch correction: a note 40 cents flat of A3 stays where it was sung\n");
     {
+        // Up to v0.3 the second knob (Lock) pulled this note onto A3. Now nothing may move it:
+        // not the presets, not every processing knob at full, not the key and scale.
         const auto flat = tone (4.0, 220.0 * std::exp2 (-40.0 / 1200.0), 0.4f);
-        auto setup = [] (VocalEngineProcessor& p, float lock)
+        auto setup = [] (VocalEngineProcessor& p, bool full)
         {
             p.loadPreset (2);
-            setParam (p, knobIds[Lock], lock);
-            setParam (p, modeIds[Lock], (float) LockTight);
             setParam (p, pid::key, 9.0f);
             setParam (p, pid::scale, 0.0f);
             setParam (p, modeIds[Layers], (float) LayersOff);
             setParam (p, knobIds[Space], 0.0f);
-            setParam (p, knobIds[Texture], 0.0f);
             setParam (p, pid::expression, 0.0f);
+            if (! full) return;
+            setParam (p, knobIds[Impact], 1.0f);
+            setParam (p, knobIds[Presence], 1.0f);
+            setParam (p, knobIds[Texture], 0.6f);
+            setParam (p, modeIds[Motion], (float) MotionTremolo);   // the Motion mode that changes level only
+            setParam (p, knobIds[Motion], 1.0f);
+            for (int d = 0; d < detailsPerKnob; ++d) setParam (p, detailId (Motion, d).toRawUTF8(), 1.0f);
         };
-        VocalEngineProcessor on, off;
-        setup (on, 1.0f);
-        setup (off, 0.0f);
-        const auto ron = render512 (on, flat), roff = render512 (off, flat);
+        VocalEngineProcessor plain, full;
+        setup (plain, false);
+        setup (full, true);
+        const auto rp = render512 (plain, flat), rf = render512 (full, flat);
         const size_t from = (size_t) (2.0 * sr), to = flat.size();
-        const double hzOn = measurePitch (ron.left, ron.right, from, to);
-        const double hzOff = measurePitch (roff.left, roff.right, from, to);
-        check (std::abs (cents (hzOn, 220.0)) < 8.0, juce::String::formatted ("Lock 100%%: output %.2f Hz, %+.1f cents from A3", hzOn, cents (hzOn, 220.0)));
-        check (std::abs (cents (hzOff, 220.0) + 40.0) < 8.0, juce::String::formatted ("Lock 0%%: output %.2f Hz, %+.1f cents from A3 (input is -40)", hzOff, cents (hzOff, 220.0)));
+        const double hzPlain = measurePitch (rp.left, rp.right, from, to);
+        const double hzFull = measurePitch (rf.left, rf.right, from, to);
+        check (std::abs (cents (hzPlain, 220.0) + 40.0) < 5.0, juce::String::formatted ("Clean Rap preset: output %.2f Hz, %+.1f cents from A3 (input is -40)", hzPlain, cents (hzPlain, 220.0)));
+        check (std::abs (cents (hzFull, 220.0) + 40.0) < 5.0, juce::String::formatted ("Impact, Presence, Motion at 100%%, Texture 60%%: output %.2f Hz, %+.1f cents from A3 (input is -40)", hzFull, cents (hzFull, 220.0)));
     }
 
     std::printf ("== Performance Map\n");
@@ -672,20 +678,20 @@ int main (int argc, char** argv)
         bool chain = true;
         for (int s = 0; s < 6; ++s) chain = chain && p.slotType (s) == ve::rack::defaultChain[(size_t) s];
         chain = chain && p.slotType (6) == ve::rack::empty && p.slotType (7) == ve::rack::empty;
-        check (chain, "Default rack: Lock, Presence, Impact, Texture, Layers, Space, then two empty slots");
+        check (chain, "Default rack: Presence, Impact, Texture, Motion, Layers, Space, then two empty slots");
 
         juce::AudioBuffer<float> block (2, 512); juce::MidiBuffer midi;
         auto run = [&] (int blocks) { for (int i = 0; i < blocks; ++i) { block.clear(); p.processBlock (block, midi); } };
         run (2);
         const int base = p.getLatencyForQuality (QualityTracking);
-        p.moveModule (0, 1); p.moveModule (1, 1); p.moveModule (2, 1); p.moveModule (3, 1); p.moveModule (4, 1);   // Lock to slot 6
+        p.moveModule (0, 1); p.moveModule (1, 1); p.moveModule (2, 1); p.moveModule (3, 1); p.moveModule (4, 1);   // Presence to slot 6
         run (2);
         const int moved = p.getLatencyForQuality (QualityTracking);
         for (int s = 0; s < 6; ++s) p.setSlotBypass (s, true);
         run (2);
         const int bypassed = p.getLatencyForQuality (QualityTracking);
         check (base == moved && moved == bypassed && base > 0,
-               juce::String::formatted ("Latency %d samples with the default chain, %d with Lock moved to slot 6, %d with every slot bypassed", base, moved, bypassed));
+               juce::String::formatted ("Latency %d samples with the default chain, %d with Presence moved to slot 6, %d with every slot bypassed", base, moved, bypassed));
     }
     {
         // Alignment: an impulse through every rack configuration must come out exactly at the
@@ -1234,9 +1240,13 @@ int main (int argc, char** argv)
                juce::String::formatted ("Reference analysis sees reverb (%.2f vs dry %.2f) and width (%.2f vs %.2f)", wet.reverb, tight.reverb, wet.width, tight.width));
         VocalEngineProcessor p;
         const auto s = assistant::matchReference (tight, assistant::contextFrom (p));
-        bool robotic = false;
-        for (const auto& e : s.plan) robotic = robotic || (e.id == modeIds[Lock] && juce::roundToInt (e.value) == LockRobotic);
-        check (robotic, "Match a Reference: a hard-tuned reference sets Lock to Robotic");
+        bool motionTouched = false, keySet = false;
+        for (const auto& e : s.plan)
+        {
+            motionTouched = motionTouched || e.id == modeIds[Motion] || e.id == knobIds[Motion];
+            keySet = keySet || (e.id == pid::key && juce::roundToInt (e.value) == 9);
+        }
+        check (! motionTouched && keySet, "Match a Reference: a hard-tuned reference sets the key (for the harmonies) and adds no effect to imitate tuning");
     }
 
     std::printf ("== Audio thread (v0.3 engines)\n");
@@ -1273,7 +1283,7 @@ int main (int argc, char** argv)
         const std::vector<Edit> edits {
             { "module swap (Presence -> EQ)", [] (VocalEngineProcessor& p) { p.selectModule (1, ve::rack::eq); } },
             { "module swap (Texture -> Heat)", [] (VocalEngineProcessor& p) { p.selectModule (3, ve::rack::heat); } },
-            { "module move (Lock <-> Presence)", [] (VocalEngineProcessor& p) { p.moveModule (0, 1); } },
+            { "module move (Presence <-> Impact)", [] (VocalEngineProcessor& p) { p.moveModule (0, 1); } },
             { "preset load", [] (VocalEngineProcessor& p) { p.loadPreset (0); } },
             { "scene change", [] (VocalEngineProcessor& p) { p.selectScene (1); } },
             { "A/B change", [] (VocalEngineProcessor& p) { p.selectAB (1); } },
@@ -1322,7 +1332,6 @@ int main (int argc, char** argv)
     #include "suite_ui.inc"
     #include "suite_merge.inc"
     #include "suite_scope.inc"
-    #include "suite_lock.inc"
 #endif // ! VE_REFERENCE_DUMP_ONLY
 
     std::printf ("\n%s: %d failure(s)\n", failures == 0 ? "ALL PASSED" : "FAILED", failures);

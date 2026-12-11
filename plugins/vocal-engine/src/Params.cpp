@@ -12,7 +12,7 @@ juce::String detailId (int knob, int detail)
 
 juce::String smartLockId (int category)
 {
-    return "smartlock_" + juce::String (smartLockNames[juce::jlimit (0, NumSmartLocks - 1, category)]).toLowerCase();
+    return "smartlock_" + juce::String (smartLockKeys[juce::jlimit (0, NumSmartLocks - 1, category)]);
 }
 
 juce::String busId (int bus, int prop)
@@ -25,7 +25,7 @@ juce::StringArray modeChoices (int knob)
     switch (knob)
     {
         case Impact:   return { "Smooth", "Punch", "Aggressive" };
-        case Lock:     return { "Natural", "Tight", "Melodic", "Robotic", "Vox" };
+        case Motion:   return { "Chorus", "Flanger", "Phaser", "Tremolo", "Filter" };
         case Texture:  return { "Clean", "Analog", "Grit", "Digital" };
         case Presence: return { "Natural", "Forward", "Radio", "Dark" };
         case Layers:   return { "Off", "Double", "Wide", "Harmony", "Choir" };
@@ -153,16 +153,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         layout.add (std::make_unique<AudioParameterBool> (ParameterID { smartLockId (c), 1 }, String ("Smart Lock ") + smartLockNames[c], false,
                                                           AudioParameterBoolAttributes().withAutomatable (false)));
 
-    // v0.4: Lock's MIDI control, transpose and concert pitch.
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { pid::lockMidi, 1 }, "Lock MIDI", StringArray { "Off", "Note", "Chord" }, LockMidiOff));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { pid::lockTranspose, 1 }, "Lock Transpose",
-                                                       NormalisableRange<float> (-12.0f, 12.0f, 1.0f), 0.0f,
-                                                       AudioParameterFloatAttributes().withLabel ("st")
-                                                           .withStringFromValueFunction ([] (float v, int) { const int st = roundToInt (v); return st == 0 ? String ("0 st") : (st > 0 ? "+" : "") + String (st) + " st"; })));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { pid::lockReference, 1 }, "Lock Reference",
-                                                       NormalisableRange<float> (415.0f, 466.0f, 0.1f), 440.0f,
-                                                       AudioParameterFloatAttributes().withLabel ("Hz")
-                                                           .withStringFromValueFunction ([] (float v, int) { return "A4 = " + String (v, 1) + " Hz"; })));
     return layout;
 }
 } // namespace ve

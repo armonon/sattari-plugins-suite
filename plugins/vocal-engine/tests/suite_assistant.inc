@@ -11,7 +11,7 @@ std::printf ("== Assistant fixes (REVIEW-v0.3 X1, X2)\n");
     ctx.details.fill (0.5f);
     ctx.key = 2;
     ctx.scale = 1;
-    ctx.modes = { ImpactPunch, LockTight, TextureAnalog, PresenceNatural, LayersDouble, SpaceRoom };
+    ctx.modes = { ImpactPunch, MotionChorus, TextureAnalog, PresenceNatural, LayersDouble, SpaceRoom };
 
     // Planned value minus the current one (0 when the plan leaves it alone).
     auto delta = [&ctx] (const assistant::Suggestion& s, const juce::String& id) -> float
@@ -43,6 +43,7 @@ std::printf ("== Assistant fixes (REVIEW-v0.3 X1, X2)\n");
         };
     };
     auto noKey = [planned] (const assistant::Suggestion& s) { float v; return ! planned (s, pid::key, v) && ! planned (s, pid::scale, v); };
+    auto untouched = [planned] (const juce::String& id) { return [=] (const assistant::Suggestion& s) { float v; return ! planned (s, id, v); }; };
     auto modeIs = [planned] (int knob, int mode) { return [=] (const assistant::Suggestion& s) { float v; return planned (s, modeIds[knob], v) && juce::roundToInt (v) == mode; }; };
     auto modeNot = [planned] (int knob, int mode) { return [=] (const assistant::Suggestion& s) { float v; return ! (planned (s, modeIds[knob], v) && juce::roundToInt (v) == mode); }; };
     auto up = [delta] (const juce::String& id) { return [=] (const assistant::Suggestion& s) { return delta (s, id) > 0.004f; }; };
@@ -70,10 +71,14 @@ std::printf ("== Assistant fixes (REVIEW-v0.3 X1, X2)\n");
         { "without reverb and delay",           all ({ down (knobIds[Space]), down (echoDetail), modeNot (Space, SpaceEcho) }) },
         { "no delay and more reverb",           all ({ down (echoDetail), up (knobIds[Space]) }) },
         { "less harsh and brighter",            all ({ up (brightness), pinnedAbove ("Deess", deessNow) }) },
-        { "less autotune",                      down (knobIds[Lock]) },
-        { "more autotune",                      up (knobIds[Lock]) },
-        { "not robotic",                        modeNot (Lock, LockRobotic) },
-        { "robotic",                            modeIs (Lock, LockRobotic) },
+        { "more autotune",                      untouched (knobIds[Motion]) },                         // no pitch correction: nothing to turn up
+        { "less chorus",                        down (knobIds[Motion]) },
+        { "more chorus",                        up (knobIds[Motion]) },                                // already in Chorus mode
+        { "add a phaser",                       all ({ up (knobIds[Motion]), modeIs (Motion, MotionPhaser) }) },
+        { "flanger",                            modeIs (Motion, MotionFlanger) },
+        { "not robotic",                        modeNot (Motion, MotionFlanger) },
+        { "auto wah",                           modeIs (Motion, MotionFilter) },
+        { "tremolo",                            modeIs (Motion, MotionTremolo) },
         { "in C minor",                         keyIs (0, 2) },
         { "key of F# major",                    keyIs (6, 1) },
         { "in A minor",                         keyIs (9, 2) },

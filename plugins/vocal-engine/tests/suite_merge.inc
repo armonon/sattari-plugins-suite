@@ -250,7 +250,7 @@
                                             before, p.getLatencySamples(), tracking, mix));
         }
 
-        {   // The FFT difference function agrees with YIN's direct sum (Layers and Lock use it).
+        {   // The FFT difference function agrees with YIN's direct sum (Layers and the Performance Map's pitch sense use it).
             juce::Random rng (11);
             int frames = 0, voicedMismatch = 0;
             double worstCents = 0.0;
@@ -342,9 +342,9 @@
                 { { down (EP::ReverbSend) }, {} },                                                         // Drier
                 { {}, { up (EP::ThrowAmount), up (EP::DelaySend) } },                                      // Delay Throws
                 { {}, { up (EP::AtmosSend), up (EP::ReverbSize) } },                                       // Atmosphere
-                { { down (EP::RetuneMs) }, {} },                                                           // Tighter Tune
-                { {}, { up (EP::RetuneMs), down (EP::Correction), up (EP::Humanize) } },                   // Natural Tune
-                { { down (EP::RetuneMs) }, {} },                                                           // Robotic
+                { { up (EP::MotionMix) }, {} },                                                            // Chorus
+                { { up (EP::MotionMix) }, {} },                                                            // Phaser
+                { { up (EP::MotionMix) }, {} },                                                            // Auto-Wah
                 { { up (EP::Deess) }, { down (EP::PresenceDb), down (EP::AirDb) } },                       // Less Harsh
                 { { up (EP::PresenceDb) }, { up (EP::CompRatio), down (EP::CompThreshDb), up (EP::ParallelMix) } },   // Radio Ready
                 { { up (EP::LoFi) }, {} },                                                                 // Lo-Fi

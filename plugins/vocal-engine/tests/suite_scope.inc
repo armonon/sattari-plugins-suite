@@ -393,11 +393,12 @@ std::printf ("== Scope accuracy\n");
                juce::String::formatted ("S11: at A4 = 432 Hz a 432 Hz voice reads A4 exactly (%.3f, %.2f cents off key)", (double) trail.at (trail.size() - 1).in, (double) d2.in));
     }
     {
-        // The plugin end to end: Lock pulls a 230 Hz voice onto A#3, and the pitch view shows it.
+        // The plugin end to end: a 230 Hz voice comes out at 230 Hz (nothing is tuned, even with
+        // every Motion mode's knob up), and the pitch view shows both 23 cents above A#3.
         VocalEngineProcessor p;
         p.loadPreset (2);
-        setParam (p, knobIds[Lock], 1.0f);
-        setParam (p, modeIds[Lock], (float) LockRobotic);
+        setParam (p, knobIds[Motion], 1.0f);
+        setParam (p, modeIds[Motion], (float) MotionTremolo);
         setParam (p, pid::key, 0.0f);
         setParam (p, pid::scale, 0.0f);
         setParam (p, modeIds[Layers], (float) LayersOff);
@@ -440,9 +441,9 @@ std::printf ("== Scope accuracy\n");
                 juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), os);
             }
         }
-        check (header.startsWith ("PITCH") && header.contains ("KEY C CHROMATIC") && readout.contains ("OUT 233.") && readout.contains ("A#3")
-                   && devIn > 20.0f && devIn < 27.0f && devOut >= 0.0f && devOut < 4.0f,
-               juce::String::formatted ("S11: in the editor, Lock moves a 230 Hz voice onto A#3: the pitch view reads %.1f cents off key in, %.1f out  [", (double) devIn, (double) devOut)
+        check (header.startsWith ("PITCH") && header.contains ("KEY C CHROMATIC") && readout.contains ("OUT 230.") && readout.contains ("A#3")
+                   && devIn > 20.0f && devIn < 27.0f && std::abs (devOut - devIn) < 2.0f,
+               juce::String::formatted ("S11: in the editor, a 230 Hz voice stays at 230 Hz (no pitch correction): the pitch view reads %.1f cents off key in, %.1f out  [", (double) devIn, (double) devOut)
                    + readout.replaceCharacter ('\n', ' ') + "]");
         ed.reset();
     }

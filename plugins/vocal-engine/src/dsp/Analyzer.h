@@ -2,10 +2,82 @@
 #pragma once
 
 #include "Common.h"
-#include "Lock.h"
+#include <sattari_audio_core/SattariLivePitchEngine.h>
+#include <array>
+#include <cmath>
 
 namespace ve
 {
+// Listens to the voice's pitch without changing it: whether it is voiced, how long the
+// current note has been held and how much the pitch wanders. The Performance Map uses these
+// to tell rap from singing, and the editor shows the sung note. Nothing here moves the pitch.
+class VoiceSense
+{
+public:
+    void prepare (double sampleRate, int chunkSamples)
+    {
+        sr = sampleRate > 0.0 ? sampleRate : 48000.0;
+        chunk = std::max (1, chunkSamples);
+        tracker.prepare (sr, 70.0, 1100.0, 256);   // the hop Lock's tracker used: the same cost as before
+        reset();
+    }
+
+    void reset()
+    {
+        tracker.reset();
+        voiced = false;
+        holdSec = jitter = 0.0f;
+        lastMidi = -1.0;
+        lastNote = -1;
+        hopCount = 0;
+    }
+
+    void process (const float* x, int n) noexcept
+    {
+        tracker.process (x, n);
+    }
+
+    // Once per control chunk.
+    void update() noexcept
+    {
+        const auto r = tracker.getResult();
+        voiced = r.voiced && r.frequencyHz > 0.0;
+        const float sec = (float) chunk / (float) sr;
+        const double midi = voiced ? 69.0 + 12.0 * std::log2 (r.frequencyHz / 440.0) : -1.0;
+        const int note = voiced ? (int) std::lround (midi) : -1;
+        if (! voiced || note != lastNote) holdSec = 0.0f;
+        else holdSec += sec;
+        lastNote = note;
+
+        // Jitter is measured on a fixed ~5 ms hop (a whole number of chunks).
+        const int hopChunks = std::max (1, (int) std::lround (sr * 0.00533 / chunk));
+        if (++hopCount < hopChunks) return;
+        hopCount = 0;
+        if (voiced)
+        {
+            const float move = lastMidi > 0.0 ? (float) std::min (2.0, std::abs (midi - lastMidi)) : 0.0f;
+            jitter += 0.1f * (move - jitter);
+            lastMidi = midi;
+        }
+        else
+        {
+            lastMidi = -1.0;
+        }
+    }
+
+    bool isVoiced() const     { return voiced; }
+    int getSungNote() const   { return voiced ? lastNote : -1; }   // nearest note, A4 = 440 Hz
+    float getHoldSec() const  { return holdSec; }
+    float getJitter() const   { return jitter; }
+
+private:
+    sattari::dsp::LivePitchTracker tracker;
+    double sr = 48000.0, lastMidi = -1.0;
+    int chunk = 32, lastNote = -1, hopCount = 0;
+    bool voiced = false;
+    float holdSec = 0.0f, jitter = 0.0f;
+};
+
 // Performance Map analysis. Measures energy (whisper -> projected) and delivery (rap -> sung),
 // then moves the dot with smoothing and hysteresis, inside the Expression radius.
 // Samples are accumulated one at a time and evaluated at fixed chunk boundaries, so results
@@ -13,16 +85,21 @@ namespace ve
 class PerformanceAnalyzer
 {
 public:
-    void prepare (double sampleRate)
+    static constexpr int maxChunk = 64;
+
+    void prepare (double sampleRate, int chunkSamples = 32)
     {
         sr = sampleRate;
         bright.highpass (sr, 3000.0);
+        sense.prepare (sr, chunkSamples);
         reset();
     }
 
     void reset()
     {
         bright.reset();
+        sense.reset();
+        pending = 0;
         sumSq = sumBright = 0.0;
         count = 0;
         activity = 0.0f;
@@ -44,13 +121,16 @@ public:
         sumSq += (double) x * x;
         sumBright += (double) b * b;
         ++count;
+        held[(size_t) pending++] = x;
+        if (pending == maxChunk) flushSense();
     }
 
-    // `pitch` is the first Lock in the rack, or nullptr when no slot holds Lock (the
-    // delivery axis then reads as unvoiced).
-    void finishChunk (const LockStage* pitch, float expression) noexcept
+    void finishChunk (float expression) noexcept
     {
         if (count == 0) return;
+        flushSense();
+        sense.update();
+        const VoiceSense* pitch = &sense;
         const float sec = (float) count / (float) sr;
         const float levelDb = gainToDb ((float) std::sqrt (sumSq / count));
         const float brightRatio = sumSq > 1.0e-12 ? (float) (sumBright / sumSq) : 0.0f;
@@ -80,16 +160,16 @@ public:
         {
             smooth (slowDb, levelDb, levelDb > slowDb ? 60.0f : 400.0f);
             smooth (brightness, brightRatio, 150.0f);
-            smooth (voicedAvg, pitch != nullptr && pitch->isVoiced() ? 1.0f : 0.0f, 400.0f);
+            smooth (voicedAvg, pitch->isVoiced() ? 1.0f : 0.0f, 400.0f);
 
             const float energy = std::clamp ((slowDb + 42.0f) / 30.0f, 0.0f, 1.0f) * 0.8f
                                + std::clamp (brightness * 4.0f, 0.0f, 1.0f) * 0.2f
                                - (1.0f - voicedAvg) * 0.1f;
-            const float hold = std::clamp ((pitch != nullptr ? pitch->getHoldSec() : 0.0f) / 0.45f, 0.0f, 1.0f);
-            const float steady = 1.0f - std::clamp ((pitch != nullptr ? pitch->getJitter() : 0.0f) / 0.6f, 0.0f, 1.0f);
+            const float hold = std::clamp (pitch->getHoldSec() / 0.45f, 0.0f, 1.0f);
+            const float steady = 1.0f - std::clamp (pitch->getJitter() / 0.6f, 0.0f, 1.0f);
             const float sung = voicedAvg * (0.55f * hold + 0.45f * steady);
 
-            smooth (sustain, std::clamp ((pitch != nullptr ? pitch->getHoldSec() : 0.0f) - 0.35f, 0.0f, 0.5f) * 2.0f, 60.0f);
+            smooth (sustain, std::clamp (pitch->getHoldSec() - 0.35f, 0.0f, 0.5f) * 2.0f, 60.0f);
             smooth (whisper, std::clamp (brightness * 6.0f, 0.0f, 1.0f) * (1.0f - voicedAvg), 200.0f);
 
             rawX = std::clamp (sung, 0.0f, 1.0f);
@@ -129,13 +209,23 @@ public:
     float getEnergy() const   { return rawY; }
     float getDelivery() const { return rawX; }
     int getOnsetCount() const { return onsets; }
+    const VoiceSense& voice() const { return sense; }
     float getDotX() const     { return dotX; }
     float getDotY() const     { return dotY; }
 
     static constexpr float homeX = 0.5f, homeY = 0.5f;
 
 private:
+    void flushSense() noexcept
+    {
+        if (pending > 0) sense.process (held.data(), pending);
+        pending = 0;
+    }
+
     double sr = 48000.0;
+    VoiceSense sense;
+    std::array<float, maxChunk> held {};
+    int pending = 0;
     Biquad bright;
     double sumSq = 0.0, sumBright = 0.0;
     int count = 0;

@@ -476,7 +476,8 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
     }
     {
         // Simple / Detailed: Sound Shaping is hidden until asked for, says how many of its
-        // sliders are changed, and the choice is saved with the session.
+        // sliders are changed, and the choice is saved with the session. The panel shows the
+        // shaping of the selected knob; selecting each knob in turn reaches all six strips.
         VocalEngineProcessor p;
         p.loadPreset (1);
         setParam (p, detailId (Texture, 1).toRawUTF8(), 0.8f);
@@ -484,19 +485,40 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         auto ed = makeEditor (p);
         pump (20);
         int visibleStrips = 0, strips = 0;
-        auto countStrips = [&]
+        ve::ui::DetailStrip* visible = nullptr;
+        auto countStrips = [&] (juce::Component* root)
         {
-            visibleStrips = strips = 0;
-            walk (ed.get(), [&] (juce::Component* c) { if (dynamic_cast<ve::ui::DetailStrip*> (c) != nullptr) { ++strips; visibleStrips += c->isVisible() ? 1 : 0; } });
+            visibleStrips = strips = 0; visible = nullptr;
+            walk (root, [&] (juce::Component* c)
+            {
+                if (auto* d = dynamic_cast<ve::ui::DetailStrip*> (c)) { ++strips; if (c->isVisible()) { ++visibleStrips; visible = d; } }
+            });
         };
-        countStrips();
+        auto stripFor = [&] (juce::Component* root, int k)
+        {
+            std::vector<ve::ui::DetailStrip*> all;
+            walk (root, [&] (juce::Component* c) { if (auto* d = dynamic_cast<ve::ui::DetailStrip*> (c)) all.push_back (d); });
+            return juce::isPositiveAndBelow (k, (int) all.size()) ? all[(size_t) k] : nullptr;
+        };
+        auto selectKnobIn = [&] (juce::Component* root, int k)
+        {
+            if (auto* knob = dynamic_cast<ve::ui::ParamSlider*> (find (root, [k] (juce::Component* c) { return dynamic_cast<ve::ui::ParamSlider*> (c) != nullptr && c->getTitle() == knobNames[k]; })))
+                if (knob->onFocusGained != nullptr) knob->onFocusGained();
+            pump (5);
+        };
+        countStrips (ed.get());
         auto* toggle = dynamic_cast<juce::Button*> (find (ed.get(), [] (juce::Component* c)
         { auto* b = dynamic_cast<juce::Button*> (c); return b != nullptr && b->getButtonText().startsWith ("Sound shaping"); }));
         const bool simple = strips == NumKnobs && visibleStrips == 0 && toggle != nullptr && toggle->getButtonText().contains ("(2 changed)");
         if (toggle != nullptr) toggle->triggerClick();
         pump (20);
-        countStrips();
-        const bool detailed = visibleStrips == NumKnobs && toggle != nullptr && toggle->getButtonText() == "Hide sound shaping";
+        bool detailed = toggle != nullptr && toggle->getButtonText() == "Hide sound shaping";
+        for (int k = 0; k < NumKnobs; ++k)
+        {
+            selectKnobIn (ed.get(), k);
+            countStrips (ed.get());
+            detailed = detailed && visibleStrips == 1 && visible == stripFor (ed.get(), k) && ! visible->getBounds().isEmpty();
+        }
         juce::MemoryBlock saved;
         p.getStateInformation (saved);
         ed.reset();
@@ -504,10 +526,9 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         q.setStateInformation (saved.getData(), (int) saved.getSize());
         auto ed2 = makeEditor (q);
         pump (20);
-        int shownAgain = 0;
-        walk (ed2.get(), [&] (juce::Component* c) { if (dynamic_cast<ve::ui::DetailStrip*> (c) != nullptr && c->isVisible()) ++shownAgain; });
-        check (simple && detailed && q.editorDetails.load() == 1 && shownAgain == NumKnobs,
-               "Simple view by default: Sound Shaping hidden with \"(2 changed)\" on its button; one click shows all six strips; the choice is saved with the session");
+        countStrips (ed2.get());
+        check (simple && detailed && q.editorDetails.load() == 1 && visibleStrips == 1,
+               "Simple view by default: Sound Shaping hidden with \"(2 changed)\" on its button; one click shows the selected knob's shaping, every knob's strip is reached by selecting it; the choice is saved with the session");
         ed2.reset();
     }
     {
@@ -610,9 +631,17 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         if (details != nullptr) { details->triggerClick(); pump (5); }
         walk (ed.get(), [&] (juce::Component* c) { if (dynamic_cast<ve::ui::DetailStrip*> (c) != nullptr && c->isVisible()) ++stripsShown; });
         if (auto problems = layoutProblems ("Detailed"); problems.isNotEmpty()) layout.add (problems);
+        // Each knob's shaping row, selected in turn, fits the same space.
+        for (int k = 0; k < NumKnobs; ++k)
+            if (auto* knob = dynamic_cast<ve::ui::ParamSlider*> (find (ed.get(), [k] (juce::Component* c) { return dynamic_cast<ve::ui::ParamSlider*> (c) != nullptr && c->getTitle() == knobNames[k]; })))
+            {
+                if (knob->onFocusGained != nullptr) knob->onFocusGained();
+                pump (2);
+                if (auto problems = layoutProblems (knobNames[k]); problems.isNotEmpty()) layout.add (problems);
+            }
         if (assistantButton != nullptr) { assistantButton->triggerClick(); pump (5); }
         if (auto problems = layoutProblems ("Detailed with the Assistant"); problems.isNotEmpty()) layout.add (problems);
-        check (details != nullptr && assistantButton != nullptr && stripsShown == NumKnobs && layout.isEmpty(),
+        check (details != nullptr && assistantButton != nullptr && stripsShown == 1 && layout.isEmpty(),   // Detailed shows the selected knob's strip
                "U9: no control on the main screen overlaps another or leaves the window (Simple, Detailed, Assistant open)"
                    + (layout.isEmpty() ? juce::String() : ": " + layout.joinIntoString (" | ").substring (0, 600)));
         ed.reset();

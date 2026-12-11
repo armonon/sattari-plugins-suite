@@ -260,7 +260,7 @@ void VocalEngineProcessor::setComparison (int side, const juce::ValueTree& tree)
     const juce::ScopedLock lock (storageLock);
     if (! juce::isPositiveAndBelow (side, 2) || side == comparisons.index || ! tree.isValid()) return;
     LoadLog log;
-    const auto canonical = repairSnapshot (tree, Schema::v3, validPreset (tree.getProperty ("preset"), Schema::v3), log);
+    const auto canonical = repairSnapshot (tree, Schema::v4, validPreset (tree.getProperty ("preset"), Schema::v4), log);
     if (! canonical.isValid()) return;
     captureUndo();
     comparisons.slots[(size_t) side] = canonical;

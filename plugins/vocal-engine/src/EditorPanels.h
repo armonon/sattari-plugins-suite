@@ -23,7 +23,8 @@ class DetailStrip : public juce::Component
 {
 public:
     DetailStrip (VocalEngineProcessor&, int knob);
-    void resized() override;
+    void resized() override;   // a row of four when wide, otherwise two by two
+    void setLabStyle();        // dark ink, for the instrument's grey panel
 
 private:
     std::array<juce::Label, detailsPerKnob> labels, values;

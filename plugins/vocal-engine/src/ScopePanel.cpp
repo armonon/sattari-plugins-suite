@@ -3,12 +3,8 @@
 
 namespace ve::ui
 {
-namespace
+namespace lab
 {
-const juce::Colour labGrey   { 0xffa3aaa6 }, labGreyDark { 0xff8b938f }, labInk { 0xff1e2326 }, labLine { 0xff767e7a };
-const juce::Colour phosphor  { 0xff2dff8a }, phosphorHot { 0xffc2ffdc }, phosphorText { 0xff7dffb4 };
-const juce::Colour bezel     { 0xff1a1d1c };
-
 juce::Font mono (float size) { return juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), size, juce::Font::plain); }
 
 void drawScrew (juce::Graphics& g, juce::Point<float> c, float r)
@@ -23,6 +19,35 @@ void drawScrew (juce::Graphics& g, juce::Point<float> c, float r)
     g.drawLine (c.x - d * std::cos (a), c.y - d * std::sin (a), c.x + d * std::cos (a), c.y + d * std::sin (a), 1.6f);
 }
 
+juce::Rectangle<float> paintTube (juce::Graphics& g, juce::Rectangle<float> b)
+{
+    g.setColour (bezel);
+    g.fillRoundedRectangle (b, 22.0f);
+    g.setColour (juce::Colours::black);
+    g.drawRoundedRectangle (b.reduced (1.0f), 22.0f, 2.0f);
+    const auto tube = b.reduced (24.0f, 22.0f);
+    juce::ColourGradient glass (juce::Colour (0xff0d2a1a), tube.getCentreX(), tube.getCentreY(), juce::Colour (0xff020604), tube.getX(), tube.getY(), true);
+    g.setGradientFill (glass);
+    g.fillRoundedRectangle (tube, 36.0f);
+    return tube;
+}
+
+void paintGlassSheen (juce::Graphics& g, juce::Rectangle<float> tube)
+{
+    juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.06f), tube.getX(), tube.getY(), juce::Colours::transparentWhite, tube.getCentreX(), tube.getBottom(), false);
+    g.setGradientFill (sheen);
+    g.fillRoundedRectangle (tube, 36.0f);
+}
+} // namespace lab
+
+namespace
+{
+const juce::Colour labGrey = lab::grey, labGreyDark = lab::greyDark, labInk = lab::ink, labLine = lab::line;
+const juce::Colour phosphor = lab::phosphor, phosphorHot = lab::phosphorHot, phosphorText = lab::phosphorText;
+const juce::Colour bezel = lab::bezel;
+using lab::mono;
+using lab::drawScrew;
+
 juce::String dbText (float db) { return db <= -120.0f ? juce::String ("-inf") : juce::String (db, 1); }
 juce::String msText (double ms) { return ms < 1.0 ? juce::String (ms, 1) : juce::String ((int) ms); }
 } // namespace
@@ -34,6 +59,10 @@ ScopeLook::ScopeLook()
     setColour (juce::ToggleButton::textColourId, labInk);
     setColour (juce::ToggleButton::tickColourId, labInk);
     setColour (juce::ToggleButton::tickDisabledColourId, labInk.withAlpha (0.6f));
+    setColour (juce::Slider::textBoxTextColourId, labInk);
+    setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
+    setColour (juce::Slider::textBoxHighlightColourId, juce::Colour (0xff9fd8b8));
 }
 
 void ScopeLook::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& s)
@@ -41,6 +70,30 @@ void ScopeLook::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h,
     const auto area = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h);
     const auto c = area.getCentre();
     const float outer = std::min (area.getWidth(), area.getHeight()) * 0.5f;
+    if (s.getProperties().contains ("alu"))
+    {
+        // A small aluminium knob: ticks at the ends and the middle, a dark pointer.
+        const float body = outer * 0.74f;
+        g.setColour (labInk);
+        for (float t : { 0.0f, 0.5f, 1.0f })
+        {
+            const float a = start + (end - start) * t;
+            g.drawLine (c.x + std::sin (a) * outer * 0.84f, c.y - std::cos (a) * outer * 0.84f, c.x + std::sin (a) * outer, c.y - std::cos (a) * outer, 1.2f);
+        }
+        g.setColour (juce::Colours::black.withAlpha (0.25f));
+        g.fillEllipse (c.x - body, c.y - body + 2.0f, body * 2, body * 2);
+        juce::ColourGradient alu (juce::Colours::white, c.x - body * 0.4f, c.y - body * 0.5f, juce::Colour (0xff6e7279), c.x + body, c.y + body, true);
+        alu.addColour (0.55, juce::Colour (0xffb9bcc2));
+        g.setGradientFill (alu);
+        g.fillEllipse (c.x - body, c.y - body, body * 2, body * 2);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.drawEllipse (c.x - body, c.y - body, body * 2, body * 2, 1.0f);
+        const float a = start + pos * (end - start);
+        g.setColour (labInk);
+        g.drawLine (c.x + std::sin (a) * body * 0.2f, c.y - std::cos (a) * body * 0.2f, c.x + std::sin (a) * body * 0.9f, c.y - std::cos (a) * body * 0.9f, 2.2f);
+        if (s.hasKeyboardFocus (false)) Look::drawFocusRing (g, area.reduced (1.0f), outer);
+        return;
+    }
     const float tickIn = outer * 0.80f, tickOut = outer * 0.92f, body = outer * 0.58f;
 
     // Scale: 11 ticks, numbers at 0, 2, 4, 6, 8, 10.
@@ -51,6 +104,17 @@ void ScopeLook::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h,
         const float sx = std::sin (a), sy = -std::cos (a);
         g.setColour (labInk);
         g.drawLine (c.x + sx * tickIn, c.y + sy * tickIn, c.x + sx * (i % 5 == 0 ? outer : tickOut), c.y + sy * (i % 5 == 0 ? outer : tickOut), 1.2f);
+    }
+
+    // The live amount (Expression and the Performance Map move it): a green lamp on the scale.
+    if (const auto eff = s.getProperties().getWithDefault ("effective", -1.0); (double) eff >= 0.0)
+    {
+        const float a = start + (end - start) * juce::jlimit (0.0f, 1.0f, (float) (double) eff);
+        const auto lamp = juce::Point<float> (c.x + std::sin (a) * outer * 0.70f, c.y - std::cos (a) * outer * 0.70f);
+        g.setColour (phosphor.withAlpha (0.35f));
+        g.fillEllipse (lamp.x - 5.0f, lamp.y - 5.0f, 10.0f, 10.0f);
+        g.setColour (juce::Colour (0xff12a050));
+        g.fillEllipse (lamp.x - 2.8f, lamp.y - 2.8f, 5.6f, 5.6f);
     }
 
     // Bakelite body with a shadow and a cream pointer line.
@@ -159,18 +223,23 @@ juce::String ScopeScreen::readoutText() const
     return s;
 }
 
+namespace
+{
+// Each readout line on its own row, squeezed (never wrapped) when the screen is narrow.
+void drawLines (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area)
+{
+    juce::StringArray lines;
+    lines.addLines (text);
+    if (lines.isEmpty()) return;
+    const float rowHeight = area.getHeight() / (float) lines.size();
+    for (const auto& line : lines)
+        g.drawFittedText (line, area.removeFromTop (rowHeight).toNearestInt(), juce::Justification::centredLeft, 1, 0.5f);
+}
+} // namespace
+
 void ScopeScreen::paint (juce::Graphics& g)
 {
-    auto b = getLocalBounds().toFloat();
-    g.setColour (bezel);
-    g.fillRoundedRectangle (b, 22.0f);
-    g.setColour (juce::Colours::black);
-    g.drawRoundedRectangle (b.reduced (1.0f), 22.0f, 2.0f);
-
-    const auto tube = b.reduced (24.0f, 22.0f);
-    juce::ColourGradient glass (juce::Colour (0xff0d2a1a), tube.getCentreX(), tube.getCentreY(), juce::Colour (0xff020604), tube.getX(), tube.getY(), true);
-    g.setGradientFill (glass);
-    g.fillRoundedRectangle (tube, 36.0f);
+    const auto tube = lab::paintTube (g, getLocalBounds().toFloat());
 
     // The graticule area: the readouts sit above and below it inside the tube.
     const auto grid = tube.reduced (22.0f, 40.0f);
@@ -179,12 +248,10 @@ void ScopeScreen::paint (juce::Graphics& g)
         paintPitch (g, grid);
         g.setFont (mono (13.0f));
         g.setColour (phosphorText);
-        g.drawText (headerText(), tube.withHeight (34.0f).reduced (26.0f, 0.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft);
+        drawLines (g, headerText(), tube.withHeight (34.0f).reduced (26.0f, 0.0f).translated (0.0f, 6.0f));
         g.setFont (mono (12.5f));
-        g.drawFittedText (readoutText(), tube.withTrimmedTop (tube.getHeight() - 38.0f).reduced (26.0f, 2.0f).translated (0.0f, -4.0f).toNearestInt(), juce::Justification::centredLeft, 2);
-        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.06f), tube.getX(), tube.getY(), juce::Colours::transparentWhite, tube.getCentreX(), tube.getBottom(), false);
-        g.setGradientFill (sheen);
-        g.fillRoundedRectangle (tube, 36.0f);
+        drawLines (g, readoutText(), tube.withTrimmedTop (tube.getHeight() - 38.0f).reduced (26.0f, 2.0f).translated (0.0f, -4.0f));
+        lab::paintGlassSheen (g, tube);
         return;
     }
     const float dx = grid.getWidth() / scope::divisionsX, dy = grid.getHeight() / scope::divisionsY;
@@ -212,9 +279,9 @@ void ScopeScreen::paint (juce::Graphics& g)
 
     g.setFont (mono (13.0f));
     g.setColour (phosphorText);
-    g.drawText (headerText(), tube.withHeight (34.0f).reduced (26.0f, 0.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft);
+    drawLines (g, headerText(), tube.withHeight (34.0f).reduced (26.0f, 0.0f).translated (0.0f, 6.0f));
     g.setFont (mono (12.5f));
-    g.drawFittedText (readoutText(), tube.withTrimmedTop (tube.getHeight() - 38.0f).reduced (26.0f, 2.0f).translated (0.0f, -4.0f).toNearestInt(), juce::Justification::centredLeft, 2);
+    drawLines (g, readoutText(), tube.withTrimmedTop (tube.getHeight() - 38.0f).reduced (26.0f, 2.0f).translated (0.0f, -4.0f));
 
     if (valid && rate > 0.0)
     {
@@ -353,6 +420,61 @@ std::unique_ptr<juce::AccessibilityHandler> ScopeScreen::createAccessibilityHand
 }
 
 // ---------------------------------------------------------------------------------
+LiveScope::LiveScope (VocalEngineProcessor& p) : engine (p)
+{
+    setTitle ("Scope");
+    addAndMakeVisible (screen);
+    describe (screen, "Scope", "Dry input (dim) and the plugin's output (bright), lined up sample for sample");
+    pushView();
+}
+
+LiveScope::~LiveScope() { stopTimer(); }
+
+void LiveScope::resized() { screen.setBounds (getLocalBounds()); }
+
+void LiveScope::visibilityChanged()
+{
+    if (isVisible()) { refresh(); startTimerHz (30); }
+    else stopTimer();
+}
+
+void LiveScope::setPitchView (bool on)
+{
+    if (on == pitchOn) return;
+    pitchOn = on;
+    pushView();
+    refresh();
+}
+
+void LiveScope::pushView()
+{
+    screen.setView (2, 2, scope::TriggerSource::Dry, true, true, false);
+    const int key = juce::jlimit (0, 11, (int) engine.apvts.getRawParameterValue (pid::key)->load());
+    const int scaleIndex = (int) engine.apvts.getRawParameterValue (pid::scale)->load();
+    const auto mask = scaleMask (scaleIndex);
+    std::array<bool, 12> enabled {};
+    for (int pc = 0; pc < 12; ++pc) enabled[(size_t) ((key + pc) % 12)] = mask[(size_t) pc];
+    screen.setPitchView (pitchOn, &trail, enabled, "KEY " + keyNames()[key].toUpperCase() + " " + scaleNames()[scaleIndex].toUpperCase());
+}
+
+void LiveScope::refresh()
+{
+    const double rate = engine.getSampleRateForAnalysis();
+    pitch.setReference (440.0);
+    trail.setReference (440.0);
+    if (pitchOn)
+    {
+        pushView();   // the key and scale may have changed
+        trail.update (engine.scopeTap, rate);
+        screen.repaint();
+        return;
+    }
+    trail.clear();
+    if (scope::capture (engine.scopeTap, rate, scope::timebasesMs[2], scope::TriggerSource::Dry, pitch, frame))
+        screen.setFrame (frame, rate);
+}
+
+// ---------------------------------------------------------------------------------
 ScopePanel::ScopePanel (VocalEngineProcessor& p) : engine (p)
 {
     setLookAndFeel (&look);
@@ -440,7 +562,7 @@ void ScopePanel::pushView()
                     showDry.getToggleState(), showOut.getToggleState(), freeze.getToggleState());
     const bool pitchView = viewBox.getSelectedItemIndex() == 1;
     for (auto* c : { &timebaseBox, &scaleBox, &triggerBox }) c->setEnabled (! pitchView);
-    // The key's notes as absolute pitch classes, and the concert pitch Lock uses.
+    // The key's notes as absolute pitch classes; notes are read at A4 = 440 Hz.
     const int key = juce::jlimit (0, 11, (int) engine.apvts.getRawParameterValue (pid::key)->load());
     const int scaleIndex = (int) engine.apvts.getRawParameterValue (pid::scale)->load();
     const auto mask = scaleMask (scaleIndex);
@@ -453,7 +575,7 @@ void ScopePanel::refresh()
 {
     if (freeze.getToggleState()) return;
     const double rate = engine.getSampleRateForAnalysis();
-    const double reference = engine.apvts.getRawParameterValue (pid::lockReference)->load();
+    const double reference = 440.0;
     pitch.setReference (reference);
     trail.setReference (reference);
     if (viewBox.getSelectedItemIndex() == 1)

@@ -84,7 +84,7 @@ void VocalEngineProcessor::getStateInformation (juce::MemoryBlock& destData)
     {
         if (isCanonical (t)) return t.createCopy();
         LoadLog ignored;
-        auto fixed = repairSnapshot (t, Schema::v3, -1, ignored);
+        auto fixed = repairSnapshot (t, Schema::v4, -1, ignored);
         return fixed.isValid() ? fixed : snapshot();
     };
     juce::ValueTree state ("VocalEngineState");
@@ -164,16 +164,16 @@ int VocalEngineProcessor::validPreset (const juce::var& v, Schema schema) const
 {
     if (! (v.isInt() || v.isInt64() || v.isDouble())) return -2;
     const double d = (double) v;
-    const int limit = schema == Schema::v3 ? (int) factoryPresets().size() : 6;
+    const int limit = schema >= Schema::v3 ? (int) factoryPresets().size() : 6;
     if (! std::isfinite (d) || ! juce::exactlyEqual (d, std::floor (d)) || d < -1.0 || d >= (double) limit) return -2;
-    if (d < 0.0 && schema != Schema::v3) return -2;
+    if (d < 0.0 && schema < Schema::v3) return -2;
     return (int) d;
 }
 
 bool VocalEngineProcessor::isCanonical (const juce::ValueTree& tree) const
 {
     if (! tree.hasType (apvts.state.getType()) || tree.getNumChildren() != numParams + 1) return false;
-    if (validPreset (tree.getProperty ("preset"), Schema::v3) < -1) return false;
+    if (validPreset (tree.getProperty ("preset"), Schema::v4) < -1) return false;
     for (int i = 0; i < numParams; ++i) if (! tree.getChild (i).hasType ("PARAM")) return false;
     return tree.getChild (numParams).hasType ("ARCH");
 }
@@ -198,15 +198,26 @@ juce::ValueTree VocalEngineProcessor::repairSnapshot (const juce::ValueTree& tre
     std::vector<bool> seen ((size_t) params.size(), false);
     juce::String archJson;
     bool archBad = false;
+    // Lock era (v0.1-v0.3, session formats 1-3): the second knob was Lock (pitch correction).
+    // Every snapshot from then loads with Motion, its replacement, off, whatever state its
+    // architecture is in (Presets.cpp, fromVar). A newer snapshot whose architecture is from
+    // then (version 1) is treated the same way.
+    bool lockEra = schema < Schema::v4;
     for (const auto child : tree)
     {
         if (child.hasType ("ARCH"))
         {
-            if (schema == Schema::v3 && archJson.isEmpty())
+            if (schema >= Schema::v3 && archJson.isEmpty())
             {
                 const auto json = child.getProperty ("json").toString();
                 Preset probe;
-                if (fromVar (parseJsonBounded (json), probe)) archJson = json;
+                bool migrated = false;
+                if (fromVar (parseJsonBounded (json), probe, &migrated))
+                {
+                    lockEra = lockEra || migrated;
+                    if (lockEra && ! migrated) motionOff (probe);   // an older session with a current-looking architecture
+                    archJson = lockEra ? juce::JSON::toString (toVar (probe), true) : json;
+                }
                 else archBad = true;
             }
             else log.note ("an extra architecture was ignored");
@@ -214,7 +225,11 @@ juce::ValueTree VocalEngineProcessor::repairSnapshot (const juce::ValueTree& tre
         }
         auto* ranged = child.hasType ("PARAM") ? dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (child.getProperty ("id").toString()))
                                                : nullptr;
-        if (ranged == nullptr) { ++log.unknown; continue; }
+        if (ranged == nullptr)
+        {
+            if (! (child.hasType ("PARAM") && isRetiredParamId (child.getProperty ("id").toString()))) ++log.unknown;
+            continue;
+        }
         const int index = ranged->getParameterIndex();
         if (seen[(size_t) index]) { ++log.duplicates; continue; }
         auto raw = child.getProperty ("value");
@@ -241,7 +256,7 @@ juce::ValueTree VocalEngineProcessor::repairSnapshot (const juce::ValueTree& tre
         auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (params[i]);
         if (ranged == nullptr) continue;
         // Older sessions lack the newer controls by design; a v3 session should hold them all.
-        if (schema == Schema::v3) ++log.missing;
+        if (schema >= Schema::v3) ++log.missing;
         juce::ValueTree param ("PARAM");
         param.setProperty ("id", ranged->paramID, nullptr);
         param.setProperty ("value", ranged->convertFrom0to1 (ranged->getDefaultValue()), nullptr);
@@ -250,11 +265,21 @@ juce::ValueTree VocalEngineProcessor::repairSnapshot (const juce::ValueTree& tre
     if (archJson.isEmpty())
     {
         // v0.1/v0.2 (and a damaged v3 architecture): the stored preset's architecture (B1).
-        if (schema == Schema::v3) log.note (archBad ? "a damaged architecture was replaced by its preset's" : "a missing architecture was replaced by its preset's");
+        if (schema >= Schema::v3) log.note (archBad ? "a damaged architecture was replaced by its preset's" : "a missing architecture was replaced by its preset's");
         auto arch = factoryPresets()[(size_t) juce::jmax (0, preset)];
         if (preset < 0) arch.name = "Custom";
+        if (lockEra) motionOff (arch);   // the session's Motion values were Lock's: off, as above
         archJson = juce::JSON::toString (toVar (arch), true);
     }
+    if (lockEra)
+        for (auto param : out)
+            if (const auto id = param.getProperty ("id").toString(); isMotionParamId (id))
+            {
+                auto* ranged = apvts.getParameter (id);
+                const bool knob = id == knobIds[Motion];
+                // Off: the knob at 0, the first mode (Chorus), shaping in the middle.
+                param.setProperty ("value", knob ? 0.0 : (id == modeIds[Motion] ? 0.0 : (double) ranged->convertFrom0to1 (0.5f)), nullptr);
+            }
     juce::ValueTree arch ("ARCH");
     arch.setProperty ("json", archJson, nullptr);
     out.appendChild (arch, nullptr);
@@ -298,7 +323,7 @@ juce::Result VocalEngineProcessor::restoreStateInternal (const void* data, int s
     if ((juce::int64) version > stateVersion)
         log.note ("the session was saved by a newer version (format " + juce::String ((juce::int64) version)
                   + "); everything this version understands was loaded");
-    const auto schema = (juce::int64) version == 2 ? Schema::v2 : Schema::v3;
+    const auto schema = (juce::int64) version == 2 ? Schema::v2 : (juce::int64) version == 3 ? Schema::v3 : Schema::v4;
 
     const auto params = state.getChildWithName (apvts.state.getType());
     if (! params.isValid()) return juce::Result::fail ("The session holds no settings.");

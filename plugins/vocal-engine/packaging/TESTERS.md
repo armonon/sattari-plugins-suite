@@ -43,8 +43,9 @@ Each download also includes a standalone app, so you can try the plug-in without
 ## What to try
 
 - Load a preset, sing or play a vocal, then try Simple and Detailed views.
-- Lock: set the key and scale. Then try MIDI Note and Chord modes from a MIDI track, Transpose, and A4 tuning.
-- Scope: open it from the header. Check that the Waveform and Pitch views follow your voice.
+- Click each knob and try its modes in the MODE row, especially Motion (Chorus, Flanger, Phaser, Tremolo, Filter).
+- Switch the screen between Wave, Pitch and Map while you sing. In Pitch, the input and output should match: Vocal Engine does no pitch correction.
+- Open a project saved with an earlier test build (with Lock): it should open with Motion off.
 - Change the buffer size and sample rate while it plays, and save and reopen a project.
 
 ## Report what you find

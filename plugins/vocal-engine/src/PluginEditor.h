@@ -6,22 +6,23 @@
 
 namespace ve::ui
 {
-// Console palette: warm charcoal, amber and cream, like a lit mixing desk.
-inline const juce::Colour background { 0xff191714 };
-inline const juce::Colour panel      { 0xff141210 };   // header, bottom bar and overlays' raised parts
-inline const juce::Colour track      { 0xff2b2722 };   // control backgrounds and lanes
-inline const juce::Colour line       { 0xff38332c };   // borders
-inline const juce::Colour stripTop   { 0xff211e1a };   // channel strip gradient
-inline const juce::Colour stripBottom{ 0xff1b1916 };
-inline const juce::Colour plate      { 0xff0f0e0c };   // name plates and meter wells
-inline const juce::Colour accent     { 0xfff5a24b };
-inline const juce::Colour accentDim  { 0xff3a2a14 };   // selected mode button
-inline const juce::Colour onAccent   { 0xff2a1700 };   // text on a solid accent button
+// Lab palette for the dark frame (header, bottom bar, overlays) around the instrument panel:
+// the green-grey of the instrument's case, with phosphor green for what is lit.
+inline const juce::Colour background { 0xff2a2e2c };
+inline const juce::Colour panel      { 0xff202422 };   // header, bottom bar and overlays' raised parts
+inline const juce::Colour track      { 0xff353b38 };   // control backgrounds and lanes
+inline const juce::Colour line       { 0xff4a524e };   // borders
+inline const juce::Colour stripTop   { 0xff2f3431 };   // panel gradients in the overlays
+inline const juce::Colour stripBottom{ 0xff272b29 };
+inline const juce::Colour plate      { 0xff151816 };   // name plates and meter wells
+inline const juce::Colour accent     { 0xff5ef0a2 };   // phosphor green
+inline const juce::Colour accentDim  { 0xff1c3a2a };   // selected, unlit
+inline const juce::Colour onAccent   { 0xff06140c };   // text on a solid accent button
 inline const juce::Colour redZone    { 0xffff6b6b };
-inline const juce::Colour text       { 0xfff3ede4 };
-inline const juce::Colour quietText  { 0xffa39a8c };   // >= 4.5:1 (WCAG AA) on background, panel and track
-inline const juce::Colour toggleText { 0xffd6cfc3 };   // tick-box labels: readable on the panels
-inline const juce::Colour focusRing  { 0xff6fd3ff };   // keyboard focus outline: cool, so it never blends into the amber
+inline const juce::Colour text       { 0xffeef2ef };
+inline const juce::Colour quietText  { 0xffb3bdb8 };   // >= 4.5:1 (WCAG AA) on background, panel and track
+inline const juce::Colour toggleText { 0xffd8dfdb };   // tick-box labels: readable on the panels
+inline const juce::Colour focusRing  { 0xff6fd3ff };   // keyboard focus outline: cool blue, distinct from the green
 
 class Look : public juce::LookAndFeel_V4
 {
@@ -48,7 +49,8 @@ class ParamSlider : public juce::Slider
 public:
     ParamSlider();
     bool keyPressed (const juce::KeyPress&) override;
-    void focusGained (FocusChangeType) override { repaint(); }
+    void focusGained (FocusChangeType) override { repaint(); if (onFocusGained != nullptr) onFocusGained(); }
+    std::function<void()> onFocusGained;
     void focusLost (FocusChangeType) override   { repaint(); }
 };
 
@@ -88,8 +90,8 @@ public:
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 };
 
-// A knob's modes as a column of lit buttons (one per mode), bound to the choice parameter.
-// Each click is one complete host gesture.
+// A knob's modes as a row of lab push-buttons with a lamp (one per mode), bound to the choice
+// parameter. Each click is one complete host gesture.
 class ModeSelector : public juce::Component
 {
 public:
@@ -156,7 +158,7 @@ private:
 };
 } // namespace ve::ui
 
-namespace ve::ui { class DetailStrip; class MixerPanel; class StudioPanel; class AssistantPanel; class ScopePanel; }
+namespace ve::ui { class DetailStrip; class MixerPanel; class StudioPanel; class AssistantPanel; class ScopePanel; class ScopeLook; class LiveScope; }
 
 class VocalEngineEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
@@ -199,6 +201,7 @@ private:
 
     VocalEngineProcessor& engine;
     ve::ui::Look look;
+    std::unique_ptr<ve::ui::ScopeLook> labLook;   // the instrument panel's controls; outlives them
     juce::TooltipWindow tooltips { this, 600 };
 
     juce::Label title, version;
@@ -213,24 +216,28 @@ private:
     juce::ToggleButton bypassButton { "Bypass" };
     juce::TextButton mixerButton { "Mixer" }, studioButton { "Studio" }, scopeButton { "Scope" }, assistantButton { "Assistant" };
 
-    std::array<ve::ui::ParamSlider, ve::NumKnobs> knobs;
+    // ---- The instrument panel (main screen) ----
+    std::array<ve::ui::ParamSlider, ve::NumKnobs> knobs;              // Bakelite knobs, one per box
     std::array<juce::Label, ve::NumKnobs> knobLabels;
-    std::array<juce::Label, ve::NumKnobs> knobValues;                 // the fader's value under each strip
-    std::vector<std::unique_ptr<ve::ui::ModeSelector>> modes;          // the mode buttons in each strip
-    std::array<juce::Rectangle<int>, ve::NumKnobs> stripBounds;        // painted channel strips (base coordinates)
-    juce::Rectangle<int> masterBounds;
-    juce::Label masterLabel;
+    std::array<juce::Label, ve::NumKnobs> knobValues;                 // the knob's value under it
+    std::vector<std::unique_ptr<ve::ui::ModeSelector>> modes;          // one row each; the selected knob's shows
+    std::array<juce::Rectangle<int>, ve::NumKnobs> knobBoxes;          // painted knob boxes (base coordinates)
+    juce::Rectangle<int> panelBounds, crtBounds;
+    int selectedKnob = 0;                                              // whose modes and shaping the panel shows
+    void selectKnob (int k);
+    void mouseDown (const juce::MouseEvent&) override;
+    juce::Label modeCaption, shapingCaption;
     std::vector<std::unique_ptr<ve::ui::DetailStrip>> details;
-    juce::Label detailsCaption;
     juce::TextButton detailsButton;   // Simple / Detailed: shows or hides Sound Shaping
     void refreshDetailsButton();
-    // Lock tuning (v0.4): MIDI control, transpose and concert pitch.
-    juce::Label lockTuningLabel, lockMidiLabel, lockTransposeLabel, lockReferenceLabel;
-    juce::ComboBox lockMidiBox;
-    ve::ui::ParamSlider lockTransposeSlider, lockReferenceSlider;
+
+    // The CRT: live waveform, pitch, or the Performance Map.
+    std::array<juce::TextButton, 3> displayButtons;
+    int display = 0;                  // 0 waveform, 1 pitch, 2 map
+    void setDisplay (int d);
 
     ve::ui::ParamSlider expressionSlider, inGainSlider, outGainSlider;
-    juce::Label expressionLabel, mapLabel, inLabel, outLabel;
+    juce::Label expressionLabel, inLabel, outLabel;
     ve::ui::MapPad mapPad;
     ve::ui::Meter inMeter, outMeter;
 
@@ -246,6 +253,7 @@ private:
     std::unique_ptr<ve::ui::MixerPanel> mixer;
     std::unique_ptr<ve::ui::StudioPanel> studio;
     std::unique_ptr<ve::ui::ScopePanel> scope;
+    std::unique_ptr<ve::ui::LiveScope> liveScope;
     std::unique_ptr<ve::ui::AssistantPanel> assistantPanel;
     int overlay = 0;
     std::vector<juce::Component*> mainScreen;   // hidden while an overlay covers them

@@ -1,16 +1,64 @@
-# Sattari Vocal Engine — v0.3
+# Sattari Vocal Engine — v0.4
 
-Vocal plugin (VST3, AU, Standalone) in the Sattari suite: six macro knobs (Impact, Lock,
-Texture, Presence, Layers, Space) with modes, three levels of control, internal buses with a
+Vocal effects plugin (VST3, AU, Standalone) in the Sattari suite: six macro knobs (Impact,
+Motion, Texture, Presence, Layers, Space) with modes, three levels of control, internal buses with a
 mixer, smart reverb and delay, a performance-reactive engine, a preset system with morphing
 and Smart Lock, and an offline Assistant — on an eight-slot rack built on the suite's shared
 slot-rack engine (`core/include/sattari_audio_core/rack/`, the engine Sattari Modular runs on).
 
-## What v0.3 adds
+## What v0.4 changes
+
+**No pitch correction.** Vocal Engine is an effects processor: dynamics, tone, saturation,
+modulation, layering and space. Lock (auto-tune) is gone, with its MIDI note/chord control,
+Transpose and A4 tuning. Tune the vocal before Vocal Engine if it needs it. The suite checks
+that a note sung 40 cents flat leaves within 5 cents of where it went in, with the full
+preset and with Impact, Presence and Motion at 100%. Harmony and Choir still make pitched
+backing voices from the lead (that is layering, not correction), so Key and Scale stay.
+
+**Motion** takes the second knob: a modulation effect with five modes, all zero latency.
+- Chorus: two swept taps around 12 ms.
+- Flanger: a 0.3–5 ms sweep with feedback.
+- Phaser: six all-pass stages swept from 200 Hz to up to 3 kHz.
+- Tremolo: a level LFO.
+- Filter: an auto-wah, a resonant band-pass opened by the voice's level and the LFO.
+
+Its Sound Shaping sliders are Rate, Depth, Feedback and Mix. At 0 the stage is bit-identical
+to its input. A mode change fades the effect out over 10 ms, switches and fades back in, and
+the delay line keeps the voice's history so the new mode does not click (checked by the
+suite). The Performance Map no longer reads Lock: a listen-only voice sensor (the suite's
+live pitch tracker, never applied to the audio) gives it the sung/held/jitter readings.
+
+**Old sessions and presets.** The parameter IDs are unchanged (`lock`, `lock_mode`,
+`lock_d1`…`lock_d4` now drive Motion). A session or `.vepreset` saved with Lock loads with
+Motion off (knob 0, Chorus, shaping centred) rather than reading tuning values as
+modulation; the retired MIDI, Transpose and A4 settings are dropped without being reported
+as unknown. Sessions are now format 4 and architectures format version 2; every session of
+format 3 or older is treated as Lock era, even if its architecture is damaged. Host automation
+recorded on the old Lock knob is not migrated: in an old project it now moves Motion, so
+delete those lanes. The plugin still accepts MIDI and
+stays an AU music effect (`aumf`), so existing sessions and routings keep working; the MIDI
+is ignored.
+
+**Instrument panel.** The main screen is laid out like a lab instrument: a green-phosphor
+CRT on the left and six Bakelite knob boxes on the right.
+- The CRT shows the live waveform (dry and processed, 2 ms/div, triggered on the dry
+  signal), the pitch view or the Performance Map. The Wave / Pitch / Map keys under it switch.
+- Click or focus a knob to select it. The MODE row under the knobs shows the selected knob's
+  modes as lit push-buttons, and **Sound shaping ▾** shows its four shaping knobs.
+- The bottom row holds input and output gain with meters, Expression and Morph.
+
+**Bypass is exact.** Host bypass used to leave about 3e-5 of the processed signal in the
+output, because the crossfade's one-pole smoother stalled just short of 1.0 in float. The
+glides now land on their targets, and the suite checks that a settled bypass equals the input
+delayed by the reported latency, with a maximum difference of exactly 0.
+
+![Editor](docs/editor.png)
+
+## What v0.3 added
 
 **Three levels of control.** Level 1 is the six knobs and their modes. Level 2 (Sound
 Shaping) gives each knob four plain-language sliders (Impact: Punch, Weight, Control, Speed;
-Lock: Speed, Humanize, Glide, Vox; Texture: Warmth, Grit, Crush, Blend; Presence: Body,
+Motion (v0.4): Rate, Depth, Feedback, Mix; Texture: Warmth, Grit, Crush, Blend; Presence: Body,
 Clarity, Brightness, Air; Layers: Voices, Spread, Humanize, Blend; Space: Distance, Width,
 Echo, Tail), centred on the preset's own voicing. Level 3 (Studio) lists every one of the 50
 settings the knobs drive with its live value. Pin any of them to hold it whatever the knobs,
@@ -26,8 +74,7 @@ locks) and the rack.
   distance control, and a blend with a VoxSynth tuned choir run through a vocoder modulated by
   the lead.
 
-Lock gains a Vox mode: VoxSynth follows the corrected voice in key and is blended in through
-the vocoder. Mode changes and morphs crossfade between paths.
+Mode changes and morphs crossfade between paths.
 
 **Internal buses and mixer.** Lead, Doubles, Wide, Harmony, Choir, Reverb, Delay and
 Atmosphere each have:
@@ -51,7 +98,7 @@ Map-locked knobs are never moved.
 **Presets.** 18 factory presets in categories (the six from v0.2 keep their places), plus:
 - Morph: blend toward a second preset. Levels crossfade, and modes switch at the midpoint
   under a short blend.
-- Smart Lock: keep any of Impact, Lock, Texture, Presence, Layers, Space, Mixer or Key when
+- Smart Lock: keep any of Impact, Motion, Texture, Presence, Layers, Space, Mixer or Key when
   another preset loads.
 - User presets (`.vepreset`, JSON) that keep everything, including Studio pins.
 
@@ -68,11 +115,10 @@ so you can compare it loudness-matched.
   ("in C minor", "key of F# major"; "a minor tweak" is not a key) and genre words, and it lists
   the words it did not understand.
 - Match a Reference: analyses a WAV, AIFF, FLAC, MP3 or Ogg file (first 90 s) for
-  compression, tonal balance, width, reverb, pitch tightness and key, then sets the knobs to
-  match.
+  compression, tonal balance, width, reverb and key, then sets the knobs and key to match.
 - Learn My Voice: records 10 s through the plugin and measures range, sibilance, low-mid
   build-up, dynamics, pitch stability and key. It sets the high-pass, de-esser, mud cut,
-  compression, Lock and key, and saves the voice profile.
+  compression and key, and saves the voice profile.
 - Learning Through Listening: "I prefer A/B" builds a running taste (which way each knob
   leans, which modes win), and "My taste" suggests a nudge in that direction.
 
@@ -80,53 +126,24 @@ State version 3 adds the working architecture (Studio pins and Assistant changes
 snapshot. v0.2 and v0.1 sessions load: their values are kept, new controls start at their
 defaults and the architecture comes from the stored preset.
 
-![Editor](docs/editor.png)
-
 ![Assistant](docs/assistant.png)
 
 ![Studio](docs/studio.png)
 
 **New here?** Read the [user guide](docs/USER-GUIDE.md) (quick start in 2 minutes).
 
-## Since v0.3: Lock control and the Scope
+## Since v0.3: the Scope
 
-**Console UI.** The editor is laid out like a mixing desk, in charcoal, amber and cream.
-Each of the six controls is a channel strip: an amber name plate, a column of lit mode
-buttons, and a fader with an LED column beside it showing the live amount (where
-Expression and the Map are driving it). The fader's red zone starts at 85 %. A master
-section holds input and output gain with meters, the Performance Map, Expression, Morph and
-Lock tuning. The header carries the Mixer, Studio, Scope and Assistant panels; the bottom bar
-carries Smart Lock, Scenes and A/B, so they stay in reach over every panel.
+**Simple view.** The main screen opens without Sound shaping. **Sound shaping ▾** adds the
+selected knob's four bipolar shaping knobs, centred on the preset's value. Its button says
+how many of the 24 are away from the preset's value, and the choice is saved with the
+session. Text meets WCAG 2.1 AA contrast (lowest 5.04:1, checked by the suite), and the suite
+checks that no main-screen control overlaps another in Simple, Detailed (with each knob
+selected) and Assistant layouts.
 
-**Simple view.** The strips open without Sound shaping. **Sound shaping ▾** adds the 24
-detail controls as four small bipolar knobs per strip, centred on the preset's value. Its
-button says how many are away from the preset's value, and the choice is saved with the
-session. Text meets WCAG 2.1 AA contrast (lowest 5.04:1, checked by the suite, Console
-surfaces included), and the suite checks that no main-screen control overlaps another in
-Simple, Detailed and Assistant layouts.
-
-**Lighter Layers.** Layers' pitch tracker and VoxSynth analyser now run only for the paths
+**Lighter Layers.** Layers' pitch tracker and VoxSynth analyser run only for the paths
 that use them: the tracker for Wide, Harmony and Choir, the analyser for Choir. With Doubles
-or Off they are idle, and the Performance view takes the sung note from Lock. On the
-reference VM (Melodic Trap at 48 kHz / 64) the callback p99 fell from 41–47% to 23% of real
-time, and at 96 kHz from 119% to 49%. Presets on Harmony or Choir still pay for the analysis.
-
-
-**Lock tuning** (the row under the knobs):
-- **MIDI.** Off: Lock follows the key and scale. Note: the voice locks to the newest MIDI note
-  you hold (play a melody and the voice sings it). Chord: the notes you hold, in any octave,
-  become the scale, so Lock follows the song's chords. Releasing every note falls back to the
-  key and scale. Notes take effect on the 32-sample control grid, so the result is the same
-  whatever block sizes the host uses. The plugin now accepts MIDI (on AU it is a music
-  effect, `aumf`, so hosts can route MIDI to it).
-- **Transpose**, −12 to +12 semitones after correction.
-- **A4 tuning**, 415 to 466 Hz: Lock's note grid follows it, so a 432 Hz session is not pulled
-  31.8 cents sharp.
-
-Measured by the render suite (Robotic, Lock 100%): C4 held over a sung A3 comes out at
-261.44 Hz (−1.2 cents); C–E–G held turns a 320 Hz note into E4 at −0.1 cents where chromatic
-gives D#4; transpose +12/−5/+7 lands within 2 cents; a 432 Hz voice stays at 432 Hz with
-A4 = 432 and is pulled to 440 with A4 = 440.
+or Off they are idle. Presets on Harmony or Choir still pay for the analysis.
 
 **The Scope** (header button): a dual-trace oscilloscope of the dry input and the output.
 - The dry trace is the input delayed by the reported latency, so the two traces line up
@@ -138,7 +155,8 @@ A4 = 432 and is pulled to 440 with A4 = 440.
   RMS in dBFS and clipping.
 - **Pitch view**: the measured pitch of both traces over the last 4 s, every 10 ms, on a grid
   of the key's notes. It also shows the mean distance from the nearest key note over the last
-  2 s, for the input and the output: how much Lock is tightening. Its A4 follows Lock's.
+  2 s, for the input and the output (A4 = 440 Hz). Vocal Engine does not tune, so the two
+  should match; the suite checks that they do.
 
 The suite checks each element against exact values: traces equal the delayed input and the
 host output with zero error at both qualities; 1 kHz at 1 ms/div shows exactly 10 cycles; the
@@ -152,15 +170,13 @@ within 0.01 samples.
 
 ## The rack (v0.2)
 
-- Eight slots. The default chain is the v0.1 signal path: Lock, Presence, Impact, Texture,
-  Layers, Space, then two empty slots. Each slot can be reordered, bypassed or swapped.
+- Eight slots. The default chain (v0.4) is Presence, Impact, Texture, Motion, Layers, Space,
+  then two empty slots. Each slot can be reordered, bypassed or swapped.
 - Two kinds of module: the six Vocal Engine stages (ported unchanged, voiced by the knobs and
   the Map) and the shared Sattari modules of Modular's **Vocal** collection (Clean, Gate,
   De-Ess, EQ, Comp, Heat, Double, Face, Glass Choir, Space FX), each with its own controls.
-- Lock is Auto Pitch's Extreme Live engine: key and scale aware, formant preservation on,
-  a constant 2.06 ms (99 samples at 48 kHz) reported to the host wherever Lock sits. The
-  reported latency follows the modules in the rack and stays correct when a slot is moved
-  or bypassed.
+- The reported latency follows the modules in the rack and stays correct when a slot is
+  moved or bypassed.
 - Eight macros, each with two targets and a reversible range; scenes 1–3, A/B and a
   40-step undo/redo replace the v0.1 snapshots A–D.
 - Undo: each control gesture (a drag, a click, an arrow key) is one step, recorded when it
@@ -195,8 +211,8 @@ It also builds from the repository root as part of the suite.
 ```
 
 Renders synthetic vocal-like signals through the real processor and checks: no clipping above
-−1 dBFS in every preset and mode, bit-exact output across host block sizes, pitch correction
-accuracy, Performance Map behaviour, map locks, reported latency and state recall; and for the
+−1 dBFS in every preset and mode, bit-exact output across host block sizes, no pitch
+correction, Performance Map behaviour, map locks, reported latency and state recall; and for the
 rack: latency under reorder and bypass (impulse alignment), undo/scene/A-B recall, malformed
 state rejection, zero C++ allocations on the audio thread and click-free edits. v0.3 adds:
 - the harmony interval in key, choir stereo width and mono compatibility of Wide
@@ -206,6 +222,8 @@ state rejection, zero C++ allocations on the audio thread and click-free edits. 
 - Describe/Quick Action/custom-action plans and one-step undo
 - taste learning, and reference analysis (pitch tightness, key, reverb, width)
 - zero allocations with every new engine automated
+- v0.4: Motion (dry at 0, every mode finite at 44.1–192 kHz, click-free mode switches),
+  Lock-era session and preset migration, exact host bypass
 
 Run it under a virtual display on Linux (`xvfb-run -a ...`): the editor tests open windows.
 `VE_SNAPSHOT_DIR=<dir>` also writes the Scope's pitch view to `<dir>/scope-pitch.png`.
@@ -231,21 +249,21 @@ Options:
 | `src/PluginHistory.cpp` | Undo/redo, recording of user gestures from any thread, scenes and A/B |
 | `src/PluginState.cpp` | Saving and loading sessions: binary format, repair, migration, load reports |
 | `src/rack/VeRack.*` | Slot types, rack parameters, stage units and shared-module units |
-| `src/dsp/` | Gate, Lock (Extreme Live engine + VoxSynth Vox mode), Presence, Impact, Texture, Layers (doubles, wide, harmony, VoxSynth choir), bus strip, FDN reverb, Space (delay, throws, atmosphere), limiter, analyser |
-| `src/PluginEditor.*` | Console look (palette, faders, mode buttons), channel strips, master section, header and bottom bar |
+| `src/dsp/` | Gate, Motion (chorus, flanger, phaser, tremolo, auto-wah), Presence, Impact, Texture, Layers (doubles, wide, harmony, VoxSynth choir), bus strip, FDN reverb, Space (delay, throws, atmosphere), limiter, analyser and listen-only voice sensor |
+| `src/PluginEditor.*` | Instrument panel (CRT, knob boxes, mode row, shaping and I/O rows), header and bottom bar |
 | `src/EditorPanels.*` | Mixer, Studio (Processors, Performance, Rack) and the Assistant panel |
 | `src/Scope.h`, `src/ScopePanel.*` | Scope capture (lock-free, sample-aligned), timebase, trigger, readouts, pitch trail; the panel |
-| `src/LockMidi.h` | Held MIDI notes for Lock's Note and Chord modes (grid-timed, allocation-free) |
-| `tests/render_test.cpp`, `tests/suite_*.inc` | Offline render test and its suites (state, DSP, Assistant, UI, merge, Scope, Lock) |
+| `tests/render_test.cpp`, `tests/suite_*.inc` | Offline render test and its suites (state, DSP, Assistant, UI, merge, Scope) |
 
 ## Known limits
 
-- Lock uses Auto Pitch's Extreme Live engine in both modes (about 2 ms, reported to the host). Mix mode does not use the Studio (Rubber Band) engine yet.
+- No pitch correction, by design: tune the vocal before Vocal Engine.
 - Mono stages process the mid signal; placed after Layers or Space they leave the stereo side untouched.
 - The Assistant is local and rule-based. "Say It" (voice input) and any cloud model are not included.
 - Studio pins and corner offsets are edited per setting; there is no editor yet for the Performance Map corners or for a preset's knob curves.
 - Harmony and choir voices follow the key and scale controls; in Chromatic they use a major-scale interval set.
-- CPU and memory (`--bench`, 64-sample blocks) have only been measured on a 4-vCPU cloud VM
+- CPU and memory figures below are from v0.3, with Lock in the chain; v0.4 has not been
+  re-measured. CPU and memory (`--bench`, 64-sample blocks) have only been measured on a 4-vCPU cloud VM
   (Linux, Intel Xeon 2.1 GHz; its own timing jitter is small, p99 1.4x the median on a
   fixed workload). One instance at 48 kHz (Melodic Trap, Layers on Double): median 7.8% of
   real time, p99 23%, worst 127%; before Layers' analysis was gated, median 10.5%, p99 51%.
@@ -265,9 +283,8 @@ Options:
   VST3) and Windows; until it has passed there, those platforms are unverified. Not yet tested
   in any DAW and not yet listened to. Release stays blocked on those.
 - The Scope's pitch view starts with the audio the capture still holds (2.7 s at 48 kHz) and
-  fills to 4 s from then on. In Chord mode it marks the key's notes, not the held chord.
-- Lock MIDI follows the newest note (Note) or every held note (Chord); velocity, pitch bend
-  and MIDI channel are ignored.
+  fills to 4 s from then on.
+- MIDI input is accepted (for session and AU compatibility) and ignored.
 
 ## Licence
 

@@ -29,9 +29,6 @@ VocalEngineProcessor::VocalEngineProcessor()
     scaleParam = apvts.getRawParameterValue (pid::scale);
     qualityParam = apvts.getRawParameterValue (pid::quality);
     bypassParam = apvts.getRawParameterValue (pid::bypass);
-    lockMidiParam = apvts.getRawParameterValue (pid::lockMidi);
-    lockTransposeParam = apvts.getRawParameterValue (pid::lockTranspose);
-    lockReferenceParam = apvts.getRawParameterValue (pid::lockReference);
     morphAmountParam = apvts.getRawParameterValue (pid::morphAmount);
     morphTargetParam = apvts.getRawParameterValue (pid::morphTarget);
     abMatchParam = apvts.getRawParameterValue (pid::abMatch);
@@ -271,10 +268,10 @@ void VocalEngineProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     applyMoves (0, true);
     sr = sampleRate > 0 ? sampleRate : 48000.0;
     // Units run 32 samples at a time but are prepared for the host block, as the v0.1
-    // stages were (Lock's engine takes the block size into its own buffering).
+    // stages were.
     unitBlock = std::max (samplesPerBlock, controlChunk);
     gate.prepare (sr);
-    analyzer.prepare (sr);
+    analyzer.prepare (sr, controlChunk);
 
     mixLookahead = (int) std::round (sr * 0.0015);
     limiter.prepare (sr, mixLookahead);
@@ -332,7 +329,6 @@ void VocalEngineProcessor::reset()
         sendDelayBudget[(size_t) s] = 0;
     }
     sampleCounter = 0;
-    lockMidi.reset();
     firstControl = true;
     poisonedSlots = 0;
     outputGuard.reset();
@@ -391,16 +387,8 @@ void VocalEngineProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 {
     juce::ScopedNoDenormals noDenormals;
     const auto startTicks = juce::Time::getHighResolutionTicks();
-    // Lock MIDI: queue the notes with their time from playback start. They take effect at the
-    // first control grid boundary at or after that time, whatever the host's block sizes.
-    for (const auto meta : midi)
-    {
-        const auto m = meta.getMessage();
-        const auto at = sampleCounter + meta.samplePosition;
-        if (m.isNoteOn()) lockMidi.add (at, m.getNoteNumber(), true);
-        else if (m.isNoteOff()) lockMidi.add (at, m.getNoteNumber(), false);
-        else if (m.isAllNotesOff() || m.isAllSoundOff()) lockMidi.addAllOff (at);
-    }
+    // MIDI input is accepted (the plugin's bus layout and AU type are unchanged since v0.3)
+    // but nothing uses it: Vocal Engine does no pitch correction.
     midi.clear();
     const int numIn = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
@@ -438,7 +426,6 @@ void VocalEngineProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             if (transitionPending.exchange (false)) outputGuard.beginTransition();
             wantedQuality = juce::jlimit (0, 1, (int) qualityParam->load());
             if (poisonedSlots != 0) recoverPoisonedSlots();
-            lockMidi.consume (sampleCounter);
             updateControl();
             updateRackLatency (controlChunk);
         }
@@ -458,11 +445,7 @@ void VocalEngineProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
         if (sampleCounter % controlChunk == 0)
         {
-            const LockStage* pitch = nullptr;
-            for (int s = 0; s < vr::slots && pitch == nullptr; ++s)
-                if (auto* unit = units.get (s, frame.types[(size_t) s]); unit != nullptr && unit->prepared)
-                    pitch = unit->pitchSource();
-            analyzer.finishChunk (pitch, expression);
+            analyzer.finishChunk (expression);
         }
     }
 
@@ -603,14 +586,6 @@ void VocalEngineProcessor::updateControl()
     context.key = ls.key;
     context.scaleIndex = ls.scaleIndex;
     context.scale = scaleMask (ls.scaleIndex);
-    {
-        const int midiMode = juce::jlimit (0, 2, (int) lockMidiParam->load());
-        context.lockMidiNote = midiMode == LockMidiNote ? lockMidi.newestNote() : -1;
-        context.lockChordActive = midiMode == LockMidiChord && lockMidi.anyHeld();
-        context.lockChord = context.lockChordActive ? lockMidi.heldClasses() : std::array<bool, 12> {};
-        context.lockTransposeCents = 100.0f * (float) juce::roundToInt (juce::jlimit (-12.0f, 12.0f, lockTransposeParam->load()));
-        context.lockReferenceHz = juce::jlimit (415.0f, 466.0f, lockReferenceParam->load());
-    }
     context.activity = analyzer.getActivity();
     context.bpm = bpm;
     ++context.revision;
@@ -659,11 +634,9 @@ void VocalEngineProcessor::updateControl()
     view.loudB = lb;
     view.matchTrimDb = abTrimDb;
     view.leadNote = context.leadNote.load (std::memory_order_relaxed);
-    // Layers tracks the lead only while a pitched path runs; otherwise show Lock's sung note.
-    if (view.leadNote < 0)
-        for (int slot = 0; slot < vr::slots; ++slot)
-            if (auto* unit = units.get (slot, frame.types[(size_t) slot]); unit != nullptr && unit->prepared)
-                if (auto* lock = unit->pitchSource()) { view.leadNote = lock->getSungNote(); break; }
+    // Layers tracks the lead only while a pitched path runs; otherwise show the sung note the
+    // Performance Map hears (measured, never corrected).
+    if (view.leadNote < 0) view.leadNote = analyzer.voice().getSungNote();
     view.throws = context.throwCount.load (std::memory_order_relaxed);
     for (int v = 0; v < 4; ++v)
     {
@@ -699,7 +672,7 @@ void VocalEngineProcessor::readMixer (MixerSettings& m) const
 
 void VocalEngineProcessor::recoverPoisonedSlots()
 {
-    // On the control grid, so a unit's own grid (Space's throws, Lock's Vox switch) stays
+    // On the control grid, so a unit's own grid (Space's throws) stays
     // aligned with the processor's. Resetting a slot clears its delay lines; this runs only
     // after a slot has produced NaN/Inf, never in normal operation.
     for (int s = 0; s < vr::slots; ++s)
@@ -879,12 +852,23 @@ bool VocalEngineProcessor::processRun (const float* inL, const float* inR, float
         bypassR.push (dryR[i]);
         const float dl = bypassL.read (latency), dr = bypassR.read (latency);
         if (bypassTarget < 0.5f) { wetMeter.push (wetL[i], wetR[i], dt); dryMeter.push (dl, dr, dt); abMeter.push (wetL[i], wetR[i], dt); }
-        matchTrim = matchTarget + gainCoef * (matchTrim - matchTarget);
-        bypassTrim = bypassTrimTarget + gainCoef * (bypassTrim - bypassTrimTarget);
-        bypassMix = bypassTarget + gainCoef * (bypassMix - bypassTarget);
+        // One-pole glides that land exactly on their targets. In float the plain recurrence
+        // stalls once a step is under half an ulp (about 3e-5 short of 1.0 at 48 kHz, more at
+        // higher rates), which left a trace of the processed signal in host bypass: when a
+        // step no longer moves the value, it is at the target for every practical purpose.
+        const auto glide = [c = gainCoef] (float& v, float target) noexcept
+        {
+            const float next = target + c * (v - target);
+            v = next == v ? target : next;
+        };
+        glide (matchTrim, matchTarget);
+        glide (bypassTrim, bypassTrimTarget);
+        glide (bypassMix, bypassTarget);
         const float wl = wetL[i] * matchTrim, wr = wetR[i] * matchTrim;
-        float l = wl + bypassMix * (dl * bypassTrim - wl);
-        float r = wr + bypassMix * (dr * bypassTrim - wr);
+        // Two-gain form, so a settled bypass is exactly the delayed dry signal.
+        const float keep = 1.0f - bypassMix;
+        float l = keep * wl + bypassMix * (dl * bypassTrim);
+        float r = keep * wr + bypassMix * (dr * bypassTrim);
         if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0f; finite = false; }   // last line of defence
         outMax = std::max (outMax, std::max (std::abs (l), std::abs (r)));
         // The Scope: the dry input, delayed by the reported latency, beside what leaves the
@@ -1374,11 +1358,14 @@ juce::Result VocalEngineProcessor::loadUserPreset (const juce::File& file)
     const auto root = parseJsonBounded (file.loadFileAsString());   // B4: nesting checked before parsing
     if (root["format"].toString() != "sattari-vocal-engine-user-preset") return juce::Result::fail ("Not a Vocal Engine preset.");
     Preset p;
-    if (! fromVar (root["arch"], p)) return juce::Result::fail ("The preset's architecture is damaged.");
+    bool lockEra = false;
+    if (! fromVar (root["arch"], p, &lockEra)) return juce::Result::fail ("The preset's architecture is damaged.");
     juce::NamedValueSet extra;
     if (auto* obj = root["params"].getDynamicObject())
         for (const auto& prop : obj->getProperties())
         {
+            // A preset saved with Lock (v0.3): its second knob's values were tuning, not Motion.
+            if (lockEra && isMotionParamId (prop.name.toString())) continue;
             auto* param = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (prop.name.toString()));
             if (param == nullptr || ! (prop.value.isDouble() || prop.value.isInt() || prop.value.isInt64() || prop.value.isBool())) continue;
             const float v = (float) (double) prop.value;

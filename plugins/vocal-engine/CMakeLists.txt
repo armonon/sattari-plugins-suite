@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariDeploymentTarget.cmake)
-project(SATTARI_VOCAL_ENGINE_PLUGIN VERSION 0.3.1)
+project(SATTARI_VOCAL_ENGINE_PLUGIN VERSION 0.4.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,15 +22,15 @@ set(VOCAL_ENGINE_SOURCES
     src/ScopePanel.cpp
     src/rack/VeRack.cpp)
 
-# Lock runs Auto Pitch's Extreme Live engine (sattari_audio_core/SattariLivePitchEngine.h,
-# header-only). The rack's shared Face and Glass Choir modules use the vendored Rubber
-# Band formant engine (GPLv2-or-later, combined here under AGPLv3; see LICENSE.md).
+# Layers' pitch tracker and shifters come from sattari_audio_core (header-only). The rack's
+# shared Face and Glass Choir modules use the vendored Rubber Band formant engine (GPLv2-or-later, combined here under AGPLv3; see LICENSE.md).
 sattari_add_plugin(
     TARGET SattariVocalEngine
     SLUG vocal-engine
     PRODUCT_NAME "Sattari Vocal Engine"
     PLUGIN_CODE Ve01
-    # Lock follows MIDI notes (v0.4). On AU that makes it a music effect, so hosts route MIDI to it.
+    # Kept from the v0.3 test builds (when Lock followed MIDI) so the AU stays the same
+    # component type and existing sessions still find it. MIDI is now ignored.
     NEEDS_MIDI_INPUT
     AU_MAIN_TYPE kAudioUnitType_MusicEffect
     SOURCES ${VOCAL_ENGINE_SOURCES})
@@ -45,12 +45,12 @@ set(VOCAL_ENGINE_DEFINITIONS JUCE_DSP_ENABLE_SNAP_TO_ZERO=0 JUCE_USE_MP3AUDIOFOR
 target_compile_definitions(SattariVocalEngine PRIVATE ${VOCAL_ENGINE_DEFINITIONS})
 
 # Offline render test: safety in every preset and mode, block-size determinism,
-# Lock accuracy, Performance Map, latency and state recall. --snapshot <png> renders the editor.
+# no pitch correction, Motion, Performance Map, latency and state recall. --snapshot <png> renders the editor.
 juce_add_console_app(VocalEngineRenderTest PRODUCT_NAME "VocalEngineRenderTest")
 set_target_properties(VocalEngineRenderTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
 target_sources(VocalEngineRenderTest PRIVATE tests/render_test.cpp ${VOCAL_ENGINE_SOURCES})
 target_compile_definitions(VocalEngineRenderTest PRIVATE
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 VE_HEADLESS_TEST=1 ${VOCAL_ENGINE_DEFINITIONS}
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 VE_HEADLESS_TEST=1 JucePlugin_VersionString="${PROJECT_VERSION}" ${VOCAL_ENGINE_DEFINITIONS}
     # Editor lifetime tests pump the message loop (MessageManager::runDispatchLoopUntil).
     JUCE_MODAL_LOOPS_PERMITTED=1)
 target_link_libraries(VocalEngineRenderTest

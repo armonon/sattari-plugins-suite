@@ -49,26 +49,22 @@ private:
     bool applied = false;
 };
 
-class LockUnit final : public StageUnit
+class MotionUnit final : public StageUnit
 {
 public:
     using StageUnit::StageUnit;
-    void prepareUnit (double sr, int block, int) override { stage.prepare (sr, juce::jmax (block, 32)); }
-    int unitLatency() const override { return stage.getLatency(); }
-    const LockStage* pitchSource() const override { return &stage; }
+    void prepareUnit (double sr, int, int) override { stage.prepare (sr); }
+    int unitLatency() const override { return 0; }
 private:
     void resetStage() override { stage.reset(); }
     void applySettings() override
     {
         const auto& s = context.settings;
-        stage.setParams (at (s, EP::Correction), at (s, EP::RetuneMs), at (s, EP::Humanize), context.key, context.scale, context.modes[Lock],
-                         at (s, EP::VoxBlend), at (s, EP::LockGlide));
-        stage.setMidiAndTuning (context.lockMidiNote, context.lockChordActive ? &context.lockChord : nullptr,
-                                context.lockTransposeCents, context.lockReferenceHz);
+        stage.setParams (context.modes[Motion], at (s, EP::MotionRate), at (s, EP::MotionDepth), at (s, EP::MotionFeedback), at (s, EP::MotionMix));
     }
     void processStage (juce::AudioBuffer<float>& b) override
     { processMid (b, mid.data(), side.data(), [this] (float* x, int n) { stage.process (x, n); }); }
-    LockStage stage;
+    MotionProcessor stage;
 };
 
 class PresenceUnit final : public StageUnit
@@ -416,7 +412,7 @@ std::unique_ptr<Unit> makeUnit (int type, const StageContext& context)
 {
     switch (type)
     {
-        case lock:     return std::make_unique<LockUnit> (context);
+        case motion:   return std::make_unique<MotionUnit> (context);
         case presence: return std::make_unique<PresenceUnit> (context);
         case impact:   return std::make_unique<ImpactUnit> (context);
         case texture:  return std::make_unique<TextureUnit> (context);
@@ -428,7 +424,7 @@ std::unique_ptr<Unit> makeUnit (int type, const StageContext& context)
 
 juce::String typeName (int type)
 {
-    static const char* names[] = { "Empty", "Lock", "Presence", "Impact", "Texture", "Layers", "Space",
+    static const char* names[] = { "Empty", "Motion", "Presence", "Impact", "Texture", "Layers", "Space",
                                    "Clean", "Gate", "De-Ess", "EQ", "Comp", "Heat", "Double", "Face", "Glass Choir", "Space FX" };
     static_assert (sizeof (names) / sizeof (names[0]) == typeCount);
     return names[juce::jlimit (0, typeCount - 1, type)];
@@ -438,7 +434,7 @@ juce::StringArray collectionNames() { return { "All", "Vocal Engine", "Vocal" };
 
 juce::Array<int> collection (int index)
 {
-    if (index == 1) return { lock, presence, impact, texture, layers, space };
+    if (index == 1) return { presence, impact, texture, motion, layers, space };
     // Modular's Vocal collection, in Modular's order.
     if (index == 2) return { clean, gate, deess, eq, comp, heat, doubleFx, face, glassChoir, spaceFx };
     juce::Array<int> all;

@@ -7,10 +7,14 @@
 namespace ve
 {
 // The six macro knobs. Every preset maps these onto the same fixed set of processors.
-enum Knob { Impact, Lock, Texture, Presence, Layers, Space, NumKnobs };
+// v0.4: Vocal Engine does no pitch correction. The second knob, which was Lock (pitch
+// correction) up to v0.3, is Motion (modulation effects). Its stored IDs stay "lock",
+// "lock_mode", "lock_dN", "maplock_lock" and "smartlock_lock" so hosts keep the parameter;
+// sessions and presets from before are migrated with Motion off (see Presets.cpp, fromVar).
+enum Knob { Impact, Motion, Texture, Presence, Layers, Space, NumKnobs };
 
 inline constexpr const char* knobIds[NumKnobs]    = { "impact", "lock", "texture", "presence", "layers", "space" };
-inline constexpr const char* knobNames[NumKnobs]  = { "Impact", "Lock", "Texture", "Presence", "Layers", "Space" };
+inline constexpr const char* knobNames[NumKnobs]  = { "Impact", "Motion", "Texture", "Presence", "Layers", "Space" };
 inline constexpr const char* modeIds[NumKnobs]    = { "impact_mode", "lock_mode", "texture_mode", "presence_mode", "layers_mode", "space_mode" };
 inline constexpr const char* mapLockIds[NumKnobs] = { "maplock_impact", "maplock_lock", "maplock_texture", "maplock_presence", "maplock_layers", "maplock_space" };
 
@@ -18,7 +22,7 @@ inline constexpr const char* mapLockIds[NumKnobs] = { "maplock_impact", "maplock
 inline constexpr int detailsPerKnob = 4;
 inline constexpr const char* detailNames[NumKnobs][detailsPerKnob] = {
     { "Punch", "Weight", "Control", "Speed" },        // Impact
-    { "Speed", "Humanize", "Glide", "Vox" },          // Lock
+    { "Rate", "Depth", "Feedback", "Mix" },           // Motion
     { "Warmth", "Grit", "Crush", "Blend" },           // Texture
     { "Body", "Clarity", "Brightness", "Air" },       // Presence
     { "Voices", "Spread", "Humanize", "Blend" },      // Layers
@@ -27,8 +31,10 @@ inline constexpr const char* detailNames[NumKnobs][detailsPerKnob] = {
 juce::String detailId (int knob, int detail);
 
 // Smart Lock: categories kept when another preset loads.
-enum SmartLockCategory { SmartImpact, SmartLock, SmartTexture, SmartPresence, SmartLayers, SmartSpace, SmartMixer, SmartKey, NumSmartLocks };
-inline constexpr const char* smartLockNames[NumSmartLocks] = { "Impact", "Lock", "Texture", "Presence", "Layers", "Space", "Mixer", "Key" };
+enum SmartLockCategory { SmartImpact, SmartMotion, SmartTexture, SmartPresence, SmartLayers, SmartSpace, SmartMixer, SmartKey, NumSmartLocks };
+inline constexpr const char* smartLockNames[NumSmartLocks] = { "Impact", "Motion", "Texture", "Presence", "Layers", "Space", "Mixer", "Key" };
+// Stored IDs (smartlock_<key>), fixed: Motion keeps Lock's.
+inline constexpr const char* smartLockKeys[NumSmartLocks]  = { "impact", "lock", "texture", "presence", "layers", "space", "mixer", "key" };
 juce::String smartLockId (int category);
 
 // Internal buses (the effects mixer). Sources feed the Reverb, Delay and Atmosphere returns.
@@ -54,25 +60,26 @@ inline constexpr const char* bypass      = "bypass";
 inline constexpr const char* morphAmount = "morph_amount";
 inline constexpr const char* morphTarget = "morph_target";
 inline constexpr const char* abMatch     = "ab_match";
-// v0.4: Lock follows MIDI, transposes, and tunes to any concert pitch.
-inline constexpr const char* lockMidi      = "lock_midi";
-inline constexpr const char* lockTranspose = "lock_transpose";
-inline constexpr const char* lockReference = "lock_reference";
 } // namespace pid
 
 // Mode indices, in the order of modeChoices().
 enum ImpactMode   { ImpactSmooth, ImpactPunch, ImpactAggressive };
-enum LockMode     { LockNatural, LockTight, LockMelodic, LockRobotic, LockVox };
+enum MotionMode   { MotionChorus, MotionFlanger, MotionPhaser, MotionTremolo, MotionFilter };
 enum TextureMode  { TextureClean, TextureAnalog, TextureGrit, TextureDigital };
 enum PresenceMode { PresenceNatural, PresenceForward, PresenceRadio, PresenceDark };
 enum LayersMode   { LayersOff, LayersDouble, LayersWide, LayersHarmony, LayersChoir };
 enum SpaceMode    { SpaceRoom, SpaceHall, SpaceEcho, SpaceAtmosphere };
 enum Quality      { QualityTracking, QualityMix };
-// Lock MIDI: Note locks the voice to the newest held note; Chord makes the held notes the
-// scale. With no note held, Lock falls back to the key and scale.
-enum LockMidiMode { LockMidiOff, LockMidiNote, LockMidiChord };
 
 inline constexpr unsigned modeBit (int mode) { return 1u << (unsigned) mode; }
+
+// Parameters removed with Lock (v0.4): read from old sessions and ignored without a report.
+inline bool isRetiredParamId (const juce::String& id) { return id == "lock_midi" || id == "lock_transpose" || id == "lock_reference"; }
+// Motion's knob, mode and shaping: reset to off when a session or preset from the Lock era loads.
+inline bool isMotionParamId (const juce::String& id)
+{
+    return id == knobIds[Motion] || id == modeIds[Motion] || (id.startsWith (juce::String (knobIds[Motion]) + "_d") && id.length() == 7);
+}
 
 juce::StringArray modeChoices (int knob);
 juce::StringArray keyNames();

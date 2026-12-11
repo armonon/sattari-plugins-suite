@@ -10,7 +10,7 @@ namespace
 {
 // Level 2 detail indices, per knob (see detailNames).
 enum { ImpPunch, ImpWeight, ImpControl, ImpSpeed };
-enum { LockSpeed, LockHumanize, LockGlide, LockVoxD };
+enum { MotRate, MotDepth, MotFeedback, MotMix };
 enum { TexWarmth, TexGrit, TexCrush, TexBlend };
 enum { PreBody, PreClarity, PreBrightness, PreAir };
 enum { LayVoices, LaySpread, LayHumanize, LayBlend };
@@ -62,6 +62,7 @@ public:
     void expression (float d)               { expressionDelta += d; }
     void key (int k, int s)                 { keyValue = k; scaleValue = s; }
     int currentMode (int k) const           { return mode[(size_t) k] >= 0 ? mode[(size_t) k] : ctx.modes[(size_t) k]; }
+    float currentKnob (int k) const         { return std::isfinite (knobAbs[(size_t) k]) ? knobAbs[(size_t) k] : ctx.knobs[(size_t) k]; }
 
     Suggestion finish()
     {
@@ -141,24 +142,34 @@ void punchy (Builder& b, float a)   { b.knob (Impact, 0.15f * a); b.detail (Impa
 void loud (Builder& b, float a)     { b.knob (Impact, 0.2f * a); b.detail (Impact, ImpControl, 0.2f * a); b.knob (Presence, 0.08f * a); }
 void dynamic (Builder& b, float a)  { b.knob (Impact, -0.15f * a); b.detail (Impact, ImpControl, -0.2f * a); }
 void heavy (Builder& b, float a)    { b.detail (Impact, ImpWeight, 0.3f * a); b.detail (Presence, PreBody, 0.15f * a); }
-void tuned (Builder& b, float a)    { b.knob (Lock, 0.3f * a); if (a > 0) b.atLeast (Lock, 0.55f); if (a < -0.5f) b.atMost (Lock, 0.25f); }
-void robotic (Builder& b, float a)
+// Vocal Engine does no pitch correction: tuning words change nothing and say so.
+void noTuning (Builder& b, float)
 {
-    if (a <= 0) { b.atMost (Lock, 0.5f); if (b.currentMode (Lock) == LockRobotic) b.setMode (Lock, LockTight); return; }
-    b.setMode (Lock, LockRobotic); b.atLeast (Lock, 0.85f); b.detail (Lock, LockSpeed, 0.3f * a);
+    b.out.notes.addIfNotAlreadyThere ("Vocal Engine does no pitch correction or auto-tune: tune the vocal before it if you need to");
 }
-void tight (Builder& b, float a)    { b.knob (Lock, 0.2f * a); if (a > 0) { b.setMode (Lock, LockTight); b.atLeast (Lock, 0.6f); } }
-void naturalTune (Builder& b, float a)
+// Motion: modulation effects. Each one selects its mode and brings the knob in.
+void motionMode (Builder& b, float a, int mode, float atLeast)
 {
-    if (a <= 0) { tuned (b, -a); return; }
-    b.setMode (Lock, LockNatural); b.setKnob (Lock, 0.35f); b.detail (Lock, LockHumanize, 0.2f * a);
+    if (a <= 0)
+    {
+        if (b.currentMode (Motion) == mode || a < -0.5f) b.knob (Motion, 0.3f * a);
+        if (a < -1.0f) b.atMost (Motion, 0.0f);
+        return;
+    }
+    b.setMode (Motion, mode); b.knob (Motion, 0.1f * a); b.atLeast (Motion, atLeast);
 }
-void melodic (Builder& b, float a)  { if (a > 0) b.setMode (Lock, LockMelodic); b.knob (Lock, 0.1f * a); b.detail (Lock, LockGlide, 0.15f * a); }
-void vox (Builder& b, float a)
+void chorus (Builder& b, float a)   { motionMode (b, a, MotionChorus, 0.35f); }
+void flanger (Builder& b, float a)  { motionMode (b, a, MotionFlanger, 0.4f); if (a > 0) b.detail (Motion, MotFeedback, 0.15f * a); }
+void phaser (Builder& b, float a)   { motionMode (b, a, MotionPhaser, 0.4f); }
+void tremolo (Builder& b, float a)  { motionMode (b, a, MotionTremolo, 0.4f); }
+void wah (Builder& b, float a)      { motionMode (b, a, MotionFilter, 0.45f); }
+void robotic (Builder& b, float a)  { flanger (b, a); if (a > 0) { b.detail (Motion, MotFeedback, 0.3f * a); b.detail (Motion, MotRate, 0.25f * a); } }
+void motion (Builder& b, float a)
 {
-    if (a <= 0) { if (b.currentMode (Lock) == LockVox) b.setMode (Lock, LockTight); b.detail (Lock, LockVoxD, 0.3f * a); return; }
-    b.setMode (Lock, LockVox); b.atLeast (Lock, 0.7f); b.detail (Lock, LockVoxD, 0.3f * a);
+    if (a > 0 && b.currentKnob (Motion) < 0.05f && b.currentMode (Motion) == MotionChorus) { chorus (b, a); return; }
+    b.knob (Motion, 0.2f * a); b.detail (Motion, MotDepth, 0.15f * a);
 }
+void still (Builder& b, float a)    { motion (b, -a); if (a > 1.0f) b.atMost (Motion, 0.0f); }
 void warm (Builder& b, float a)
 {
     b.detail (Texture, TexWarmth, 0.25f * a); b.knob (Texture, 0.08f * a); b.detail (Presence, PreBrightness, -0.08f * a);
@@ -239,12 +250,16 @@ struct Entry { const char* words; Concept apply; };
 const std::vector<Entry>& vocabulary()
 {
     static const std::vector<Entry> v {
-        { "auto tune", tuned }, { "autotune", tuned }, { "autotuned", tuned }, { "pitch corrected", tuned }, { "in tune", tuned },
-        { "t pain", robotic }, { "hard tune", robotic }, { "hard tuned", robotic }, { "robotic", robotic }, { "robot", robotic },
-        { "natural tune", naturalTune }, { "subtle tune", naturalTune }, { "light tune", naturalTune }, { "transparent", naturalTune },
-        { "tuned", tuned }, { "tune", tuned }, { "pitchy", tuned },
-        { "tight", tight }, { "tighter", tight }, { "melodic", melodic }, { "singing", melodic }, { "sung", melodic },
-        { "vocoder", vox }, { "vox", vox }, { "synth", vox }, { "synthetic", vox }, { "talkbox", vox },
+        { "auto tune", noTuning }, { "autotune", noTuning }, { "autotuned", noTuning }, { "pitch corrected", noTuning }, { "pitch correction", noTuning },
+        { "in tune", noTuning }, { "hard tune", noTuning }, { "hard tuned", noTuning }, { "t pain", noTuning }, { "natural tune", noTuning },
+        { "tuned", noTuning }, { "tune", noTuning }, { "pitchy", noTuning }, { "vocoder", noTuning }, { "talkbox", noTuning },
+        { "auto wah", wah }, { "autowah", wah }, { "wah", wah }, { "envelope filter", wah }, { "filtered", wah }, { "filter", wah }, { "sweep", wah },
+        { "chorus", chorus }, { "chorused", chorus }, { "shimmer", chorus }, { "shimmery", chorus }, { "lush", chorus },
+        { "flanger", flanger }, { "flanged", flanger }, { "flange", flanger }, { "jet", flanger }, { "metallic", robotic }, { "robotic", robotic }, { "robot", robotic },
+        { "phaser", phaser }, { "phased", phaser }, { "phasing", phaser }, { "swirl", phaser }, { "swirly", phaser },
+        { "tremolo", tremolo }, { "pulsing", tremolo }, { "pulse", tremolo }, { "choppy", tremolo }, { "stutter", tremolo },
+        { "wobble", motion }, { "wobbly", motion }, { "modulated", motion }, { "modulation", motion }, { "movement", motion }, { "moving", motion },
+        { "static", still }, { "steady", still }, { "unmodulated", still },
         { "in your face", loud }, { "up front", clear }, { "upfront", clear }, { "far away", distant }, { "in the back", distant },
         { "lo fi", lofi }, { "lofi", lofi }, { "bitcrushed", lofi }, { "crushed", lofi }, { "digital", lofi }, { "glitchy", lofi }, { "glitch", lofi },
         { "aggressive", aggressive }, { "angry", aggressive }, { "hype", aggressive }, { "hard", aggressive }, { "energetic", aggressive }, { "intense", aggressive },
@@ -559,9 +574,9 @@ const std::vector<QuickAction>& builtInActions()
         { "Drier",           "Pull the reverb and delay back" },
         { "Delay Throws",    "Echoes in the gaps between phrases" },
         { "Atmosphere",      "A long, dark wash behind the vocal" },
-        { "Tighter Tune",    "Faster, harder pitch correction" },
-        { "Natural Tune",    "Light, transparent correction" },
-        { "Robotic",         "Hard-tuned effect" },
+        { "Chorus",          "A lush chorus shimmer under the voice" },
+        { "Phaser",          "A slow, swirling phaser sweep" },
+        { "Auto-Wah",        "A filter that opens as you sing louder" },
         { "Less Harsh",      "Tame sibilance and brightness" },
         { "Radio Ready",     "Polished, loud, forward" },
         { "Lo-Fi",           "Crushed, digital texture" },
@@ -588,9 +603,9 @@ Suggestion quickAction (int index, const Context& ctx)
         case 10: dry (b, 1.0f); b.detail (Space, SpaEcho, -0.15f); break;
         case 11: throws (b, 1.0f); break;
         case 12: atmospheric (b, 1.0f); break;
-        case 13: tight (b, 1.0f); b.detail (Lock, LockSpeed, 0.2f); break;
-        case 14: naturalTune (b, 1.0f); break;
-        case 15: robotic (b, 1.0f); break;
+        case 13: chorus (b, 1.0f); break;
+        case 14: phaser (b, 1.0f); break;
+        case 15: wah (b, 1.0f); break;
         case 16: harsh (b, -1.0f); sibilant (b, -0.6f); break;
         case 17: polished (b, 1.0f); loud (b, 0.6f); break;
         case 18: lofi (b, 1.0f); break;
@@ -695,7 +710,7 @@ juce::Result writeJson (const juce::File& file, const juce::var& root)
 bool CustomActions::isAllowedParam (const juce::String& id)
 {
     // User-facing controls only: never Quality, bypass, input/output gain, morphing, Smart
-    // Lock or the rack (slot types, bypass, controls, macros).
+    // Motion or the rack (slot types, bypass, controls, macros).
     static const juce::StringArray allowed = []
     {
         juce::StringArray ids;
@@ -1149,15 +1164,9 @@ Suggestion matchReference (const AudioFeatures& ref, const Context& ctx)
     toward (Space, ref.reverb * 0.85f);
     if (ref.reverb > 0.6f && ctx.modes[Space] == SpaceRoom) b.setMode (Space, SpaceHall);
 
-    // Tuning from the pitch spread.
-    if (ref.pitchSpreadCents >= 0)
-    {
-        if (ref.pitchSpreadCents < 5.0f)      { b.setMode (Lock, LockRobotic); toward (Lock, 0.92f); }
-        else if (ref.pitchSpreadCents < 9.0f) { if (ctx.modes[Lock] == LockNatural) b.setMode (Lock, LockTight); toward (Lock, 0.72f); }
-        else if (ref.pitchSpreadCents < 16.0f) toward (Lock, 0.5f);
-        else { b.setMode (Lock, LockNatural); toward (Lock, 0.25f); }
-        if (ref.key >= 0 && ref.keyConfidence > 0.65f) b.key (ref.key, ref.scale);
-    }
+    // The key the harmonies and choir follow. (Vocal Engine does no pitch correction, so a
+    // tightly tuned reference does not change anything else.)
+    if (ref.pitchSpreadCents >= 0 && ref.key >= 0 && ref.keyConfidence > 0.65f) b.key (ref.key, ref.scale);
 
     b.out.notes.add ("Matched from the reference's measurements:");
     b.out.notes.addArray (describeFeatures (ref));
@@ -1212,7 +1221,7 @@ Suggestion fromVoice (const VoiceProfile& v, const Context& ctx)
 {
     Builder b (ctx);
     const auto& f = v.features;
-    b.out.notes.add ("Tuned to " + v.name + "'s voice (" + voiceType (f.medianHz) + (f.medianHz > 0 ? ", around " + juce::String (juce::roundToInt (f.medianHz)) + " Hz" : juce::String()) + "):");
+    b.out.notes.add ("Set up for " + v.name + "'s voice (" + voiceType (f.medianHz) + (f.medianHz > 0 ? ", around " + juce::String (juce::roundToInt (f.medianHz)) + " Hz" : juce::String()) + "):");
 
     if (f.lowHz > 0)
     {
@@ -1233,11 +1242,6 @@ Suggestion fromVoice (const VoiceProfile& v, const Context& ctx)
         b.setKnob (Impact, juce::jlimit (0.2f, 0.85f, 0.25f + (f.dynamicRangeDb - 12.0f) / 25.0f));
         b.detail (Impact, ImpSpeed, f.dynamicRangeDb > 22.0f ? 0.15f : 0.0f);
         b.out.notes.add ("Dynamic range " + juce::String (f.dynamicRangeDb, 0) + " dB: compression set to hold it steady");
-    }
-    if (f.pitchSpreadCents >= 0)
-    {
-        if (f.pitchSpreadCents < 12.0f) { b.out.notes.add ("You sing close to pitch: natural correction is enough"); b.setMode (Lock, LockNatural); b.setKnob (Lock, std::min (ctx.knobs[Lock], 0.45f)); }
-        else b.out.notes.add ("Pitch drifts " + juce::String (f.pitchSpreadCents, 0) + " cents: Lock can stay where it is");
     }
     if (f.key >= 0 && f.keyConfidence > 0.65f)
     {

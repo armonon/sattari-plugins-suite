@@ -82,14 +82,23 @@ DetailStrip::DetailStrip (VocalEngineProcessor& p, int knob)
     }
 }
 
+void DetailStrip::setLabStyle()
+{
+    for (auto& l : labels) { l.setColour (juce::Label::textColourId, juce::Colour (0xff1e2326)); l.setFont (juce::FontOptions (11.0f, juce::Font::bold)); }
+    for (auto& v : values) v.setColour (juce::Label::textColourId, juce::Colour (0xff2c3336));
+}
+
 void DetailStrip::resized()
 {
-    // Two by two: a small knob, its name, and its offset from the preset's own value.
+    // A small knob, its name, and its offset from the preset's own value: in a row of four
+    // when the strip is wide, two by two otherwise.
     auto r = getLocalBounds();
-    const int cellW = r.getWidth() / 2, cellH = r.getHeight() / 2;
+    const bool row = r.getWidth() > r.getHeight() * 3;
+    const int cols = row ? 4 : 2;
+    const int cellW = r.getWidth() / cols, cellH = row ? r.getHeight() : r.getHeight() / 2;
     for (int d = 0; d < detailsPerKnob; ++d)
     {
-        auto cell = juce::Rectangle<int> (r.getX() + (d % 2) * cellW, r.getY() + (d / 2) * cellH, cellW, cellH);
+        auto cell = juce::Rectangle<int> (r.getX() + (d % cols) * cellW, r.getY() + (d / cols) * cellH, cellW, cellH);
         values[(size_t) d].setBounds (cell.removeFromBottom (12));
         labels[(size_t) d].setBounds (cell.removeFromBottom (13));
         const int knob = std::min (cell.getWidth(), cell.getHeight());
@@ -331,7 +340,7 @@ void ProcessorsPage::resized()
 
     const int w = r.getWidth() - viewport.getScrollBarThickness() - 4;
     const int columnW = w / 2;
-    // Two columns: Impact, Lock, Texture, Presence on the left; Layers and Space on the right.
+    // Two columns: Impact, Motion, Texture, Presence on the left; Layers and Space on the right.
     int y[2] = { 0, 0 };
     size_t rowIndex = 0;
     for (int k = 0; k < NumKnobs; ++k)

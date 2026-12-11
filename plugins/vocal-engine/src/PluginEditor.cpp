@@ -6,6 +6,10 @@
 
 using namespace ve;
 
+#ifndef JucePlugin_VersionString
+ #define JucePlugin_VersionString "dev"
+#endif
+
 namespace ve::ui
 {
 Look::Look()
@@ -337,47 +341,64 @@ std::unique_ptr<juce::AccessibilityHandler> MapPad::createAccessibilityHandler()
 
 void MapPad::paint (juce::Graphics& g)
 {
-    auto r = getLocalBounds().toFloat().reduced (1.0f);
-    g.setColour (panel);
-    g.fillRoundedRectangle (r, 8.0f);
-    g.setColour (track);
-    g.drawRoundedRectangle (r, 8.0f, 1.0f);
+    // Drawn on the CRT, in phosphor, like the scope it shares the screen with.
+    const auto tube = lab::paintTube (g, getLocalBounds().toFloat());
+    auto r = tube.reduced (30.0f, 34.0f);
+    r = r.withSizeKeepingCentre (std::min (r.getWidth(), r.getHeight() * 1.6f), r.getHeight());
+    g.setColour (lab::phosphor.withAlpha (0.12f));
+    for (int i = 1; i < 8; ++i)
+    {
+        const float x = r.getX() + r.getWidth() * (float) i / 8.0f, y = r.getY() + r.getHeight() * (float) i / 8.0f;
+        g.drawVerticalLine ((int) x, r.getY(), r.getBottom());
+        g.drawHorizontalLine ((int) y, r.getX(), r.getRight());
+    }
+    g.setColour (lab::phosphor.withAlpha (0.35f));
+    g.drawRect (r, 1.0f);
     g.drawLine (r.getCentreX(), r.getY(), r.getCentreX(), r.getBottom(), 1.0f);
     g.drawLine (r.getX(), r.getCentreY(), r.getRight(), r.getCentreY(), 1.0f);
 
-    g.setFont (juce::FontOptions (12.0f));
-    g.setColour (quietText);
-    // Corner names, each kept inside its own quarter (two lines when the map is small).
+    g.setFont (lab::mono (12.5f));
+    g.setColour (lab::phosphorText);
+    g.drawText ("PERFORMANCE MAP   UP PROJECTED   DOWN WHISPER   LEFT RAP   RIGHT SUNG", tube.withHeight (30.0f).reduced (26.0f, 0.0f).translated (0.0f, 4.0f),
+                juce::Justification::centredLeft);
     const auto inner = r.reduced (8.0f).toNearestInt();
     const int qw = inner.getWidth() / 2 - 4, qh = 32;
-    g.drawFittedText ("Projected + Rap", inner.withSize (qw, qh), juce::Justification::topLeft, 2, 1.0f);
-    g.drawFittedText ("Projected + Sung", inner.withSize (qw, qh).withX (inner.getRight() - qw), juce::Justification::topRight, 2, 1.0f);
-    g.drawFittedText ("Whisper + Rap", inner.withSize (qw, qh).withY (inner.getBottom() - qh), juce::Justification::bottomLeft, 2, 1.0f);
-    g.drawFittedText ("Whisper + Sung", inner.withSize (qw, qh).withPosition (inner.getRight() - qw, inner.getBottom() - qh), juce::Justification::bottomRight, 2, 1.0f);
+    g.setFont (lab::mono (11.5f));
+    g.drawFittedText ("PROJECTED + RAP", inner.withSize (qw, qh), juce::Justification::topLeft, 2, 1.0f);
+    g.drawFittedText ("PROJECTED + SUNG", inner.withSize (qw, qh).withX (inner.getRight() - qw), juce::Justification::topRight, 2, 1.0f);
+    g.drawFittedText ("WHISPER + RAP", inner.withSize (qw, qh).withY (inner.getBottom() - qh), juce::Justification::bottomLeft, 2, 1.0f);
+    g.drawFittedText ("WHISPER + SUNG", inner.withSize (qw, qh).withPosition (inner.getRight() - qw, inner.getBottom() - qh), juce::Justification::bottomRight, 2, 1.0f);
 
     auto toScreen = [&] (float x, float y) { return juce::Point<float> (r.getX() + x * r.getWidth(), r.getBottom() - y * r.getHeight()); };
 
     const float expression = engine.apvts.getRawParameterValue (pid::expression)->load();
     const auto home = toScreen (PerformanceAnalyzer::homeX, PerformanceAnalyzer::homeY);
-    const float radius = expression * 0.7072f * r.getWidth();
-    g.setColour (accent.withAlpha (0.08f));
-    g.fillEllipse (home.x - radius, home.y - radius, radius * 2.0f, radius * 2.0f);
-    g.setColour (accent.withAlpha (0.6f));
+    const float rx = expression * 0.7072f * r.getWidth(), ry = expression * 0.7072f * r.getHeight();
+    g.setColour (lab::phosphor.withAlpha (0.07f));
+    g.fillEllipse (home.x - rx, home.y - ry, rx * 2.0f, ry * 2.0f);
+    g.setColour (lab::phosphor.withAlpha (0.55f));
     juce::Path ring;
-    ring.addEllipse (home.x - radius, home.y - radius, radius * 2.0f, radius * 2.0f);
+    ring.addEllipse (home.x - rx, home.y - ry, rx * 2.0f, ry * 2.0f);
     const float dashes[] = { 4.0f, 4.0f };
     juce::PathStrokeType (1.0f).createDashedStroke (ring, ring, dashes, 2);
     g.fillPath (ring);
 
-    g.setColour (quietText);
+    g.setColour (lab::phosphorText);
     g.fillEllipse (home.x - 3.0f, home.y - 3.0f, 6.0f, 6.0f);
 
     const auto dot = toScreen (engine.dotX.load(), engine.dotY.load());
     const float act = engine.activity.load();
-    g.setColour (accent.withAlpha (0.7f));
+    g.setColour (lab::phosphor.withAlpha (0.7f));
     g.drawLine (home.x, home.y, dot.x, dot.y, 1.5f);
-    g.setColour (accent.withAlpha (0.35f + 0.65f * act));
-    g.fillEllipse (dot.x - 8.0f, dot.y - 8.0f, 16.0f, 16.0f);
+    g.setColour (lab::phosphor.withAlpha (0.2f + 0.3f * act));
+    g.fillEllipse (dot.x - 14.0f, dot.y - 14.0f, 28.0f, 28.0f);
+    g.setColour (lab::phosphorHot.withAlpha (0.45f + 0.55f * act));
+    g.fillEllipse (dot.x - 7.0f, dot.y - 7.0f, 14.0f, 14.0f);
+
+    g.setFont (lab::mono (12.5f));
+    g.setColour (lab::phosphorText);
+    g.drawText (positionText().toUpperCase(), tube.withTrimmedTop (tube.getHeight() - 30.0f).reduced (26.0f, 0.0f).translated (0.0f, -4.0f), juce::Justification::centredLeft);
+    lab::paintGlassSheen (g, tube);
 }
 
 void MenuButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
@@ -428,27 +449,39 @@ ModeSelector::ModeSelector (juce::RangedAudioParameter& param, const juce::Strin
 
 void ModeSelector::resized()
 {
+    // A row of push-buttons, like the instrument's MODE keys.
     auto r = getLocalBounds();
     const int n = std::max (1, buttons.size());
-    const int gap = 3;
-    const int h = std::min (24, (r.getHeight() - gap * (n - 1)) / n);
-    for (auto* b : buttons) { b->setBounds (r.removeFromTop (h)); r.removeFromTop (gap); }
+    const int gap = 6;
+    const int w = (r.getWidth() - gap * (n - 1)) / n;
+    for (auto* b : buttons) { b->setBounds (r.removeFromLeft (w)); r.removeFromLeft (gap); }
 }
 
 void ModeSelector::ModeButton::paintButton (juce::Graphics& g, bool highlighted, bool)
 {
-    const auto r = getLocalBounds().toFloat();
+    // A lab push-button: cream and lit when selected, grey when not; the lamp glows green.
+    const auto r = getLocalBounds().toFloat().reduced (0.5f, 1.0f);
     const bool on = getToggleState();
-    g.setColour (on ? accentDim : (highlighted ? track.brighter (0.08f) : track));
-    g.fillRoundedRectangle (r.reduced (0.5f), 3.0f);
-    g.setColour (line);
-    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
-    const auto dot = juce::Rectangle<float> (6.0f, 6.0f).withCentre ({ r.getX() + 11.0f, r.getCentreY() });
-    g.setColour (on ? accent : juce::Colour (0xff4a443b));
-    g.fillEllipse (dot);
-    g.setColour (on ? accent : quietText);
-    g.setFont (juce::FontOptions (12.0f, on ? juce::Font::bold : juce::Font::plain));
-    g.drawFittedText (getButtonText(), r.withTrimmedLeft (20.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    g.setColour (juce::Colours::black.withAlpha (on ? 0.18f : 0.32f));
+    g.fillRoundedRectangle (r.translated (0.0f, on ? 1.0f : 2.5f), 4.0f);
+    auto face = on ? r.translated (0.0f, 1.0f) : r;
+    g.setColour (on ? lab::cream : (highlighted ? lab::keyGrey.brighter (0.06f) : lab::keyGrey));
+    g.fillRoundedRectangle (face, 4.0f);
+    g.setColour (lab::keyEdge);
+    g.drawRoundedRectangle (face, 4.0f, 1.0f);
+    const auto lamp = juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ face.getRight() - 11.0f, face.getCentreY() });
+    if (on)
+    {
+        g.setColour (lab::phosphor.withAlpha (0.28f));
+        g.fillEllipse (lamp.expanded (5.0f));
+    }
+    g.setColour (on ? lab::phosphor : juce::Colour (0xff3d4a43));
+    g.fillEllipse (lamp);
+    g.setColour (juce::Colours::black.withAlpha (0.5f));
+    g.drawEllipse (lamp, 1.0f);
+    g.setColour (lab::ink);
+    g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+    g.drawFittedText (getButtonText().toUpperCase(), face.withTrimmedRight (18.0f).withTrimmedLeft (4.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
     if (hasKeyboardFocus (false)) Look::drawFocusRing (g, r, 4.0f);
 }
 
@@ -700,7 +733,7 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     title.setText ("VOCAL ENGINE", juce::dontSendNotification);
     title.setFont (juce::FontOptions (15.0f, juce::Font::bold));
     title.setMinimumHorizontalScale (1.0f);
-    ve::ui::styleCaption (version, "v0.3", 11.0f);
+    ve::ui::styleCaption (version, "v" JucePlugin_VersionString, 11.0f);
     addAndMakeVisible (title);
     addAndMakeVisible (version);
 
@@ -732,8 +765,8 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
         comboAttachments.push_back (std::make_unique<ComboAttachment> (apvts, id, box));
     };
     addChoice (qualityBox, pid::quality, { "Tracking", "Mix" }, "Quality", "Tracking: lowest latency while recording. Mix: higher quality, more latency.");
-    addChoice (keyBox, pid::key, keyNames(), "Key", "The key Lock, harmonies and choir follow");
-    addChoice (scaleBox, pid::scale, scaleNames(), "Scale", "The scale Lock, harmonies and choir follow");
+    addChoice (keyBox, pid::key, keyNames(), "Key", "The key the harmonies and choir follow (nothing is pitch-corrected)");
+    addChoice (scaleBox, pid::scale, scaleNames(), "Scale", "The scale the harmonies and choir follow (nothing is pitch-corrected)");
 
     describe (undoButton, "Undo", "Undo the last change");
     describe (redoButton, "Redo", "Redo the change you undid");
@@ -781,100 +814,100 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     describe (assistantButton, "Assistant", "Quick Actions, Describe Your Sound, Match a Reference, Learn My Voice");
     mixerButton.onClick = [this] { showOverlay (mixerButton.getToggleState() ? 1 : 0); };
     studioButton.onClick = [this] { showOverlay (studioButton.getToggleState() ? 2 : 0); };
-    describe (scopeButton, "Scope", "Oscilloscope: the dry input against the output, with pitch, crest factor and level readouts");
+    describe (scopeButton, "Scope", "The full oscilloscope: time base, level, trigger and freeze, with pitch, crest factor and level readouts");
     scopeButton.onClick = [this] { showOverlay (scopeButton.getToggleState() ? 3 : 0); };
     assistantButton.onClick = [this] { assistantPanel->setVisible (assistantButton.getToggleState()); resized(); };
+
+    // ---- The instrument panel ----
+    labLook = std::make_unique<ve::ui::ScopeLook>();
+    auto onPanel = [this] (juce::Component& c) { c.setLookAndFeel (labLook.get()); addAndMakeVisible (c); };
+    auto inkLabel = [&] (juce::Label& l, const juce::String& t, float size, bool bold = true)
+    {
+        l.setText (t, juce::dontSendNotification);
+        l.setFont (juce::FontOptions (size, bold ? juce::Font::bold : juce::Font::plain));
+        l.setColour (juce::Label::textColourId, ve::ui::lab::ink);
+        l.setJustificationType (juce::Justification::centred);
+        onPanel (l);
+    };
 
     for (int k = 0; k < NumKnobs; ++k)
     {
         auto& knob = knobs[(size_t) k];
-        knob.setSliderStyle (juce::Slider::LinearVertical);
+        knob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         knob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        knob.getProperties().set ("fader", true);
-        describe (knob, knobNames[k], juce::String (knobNames[k]) + ": the lights beside the fader show the live amount, where Expression and the Performance Map are driving it");
-        addAndMakeVisible (knob);
+        knob.setRotaryParameters (juce::degreesToRadians (225.0f), juce::degreesToRadians (495.0f), true);
+        describe (knob, knobNames[k], juce::String (knobNames[k]) + ": the green lamp on the scale shows the live amount, where Expression and the Performance Map are driving it");
+        onPanel (knob);
         sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, knobIds[k], knob));
-        knob.onDragStart = [this] { engine.captureUndo(); };
+        knob.onDragStart = [this, k] { engine.captureUndo(); selectKnob (k); };
+        knob.addMouseListener (this, false);
+        knob.onFocusGained = [this, k] { if (selectedKnob != k) selectKnob (k); };   // Tab reaches every knob's modes
 
-        // Name plate: amber on black, like the strip labels on a desk.
-        auto& label = knobLabels[(size_t) k];
-        label.setText (juce::String (knobNames[k]).toUpperCase(), juce::dontSendNotification);
-        label.setJustificationType (juce::Justification::centred);
-        label.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::bold));
-        label.setColour (juce::Label::textColourId, ve::ui::accent);
-        label.setColour (juce::Label::backgroundColourId, ve::ui::plate);
-        label.setColour (juce::Label::outlineColourId, juce::Colour (0xff2b2722));
-        addAndMakeVisible (label);
-
+        inkLabel (knobLabels[(size_t) k], juce::String (knobNames[k]).toUpperCase(), 12.0f);
+        knobLabels[(size_t) k].addMouseListener (this, false);
         auto& value = knobValues[(size_t) k];
-        value.setJustificationType (juce::Justification::centred);
-        value.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 15.0f, juce::Font::plain));
-        value.setColour (juce::Label::textColourId, ve::ui::text);
-        addAndMakeVisible (value);
+        inkLabel (value, {}, 12.0f, false);
+        value.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::plain));
+        value.addMouseListener (this, false);
         knob.onValueChange = [this, k]
         {
             const int percent = juce::roundToInt (knobs[(size_t) k].getValue() * 100.0);
             knobValues[(size_t) k].setText (juce::String (percent) + "%", juce::dontSendNotification);
-            knobValues[(size_t) k].setColour (juce::Label::textColourId, percent > juce::roundToInt (redZoneStart * 100.0f) ? ve::ui::redZone : ve::ui::text);
+            knobValues[(size_t) k].setColour (juce::Label::textColourId, percent > juce::roundToInt (redZoneStart * 100.0f) ? juce::Colour (0xff8a1414) : ve::ui::lab::ink);
         };
         knob.onValueChange();
 
         modes.push_back (std::make_unique<ve::ui::ModeSelector> (*apvts.getParameter (modeIds[k]), modeChoices (k), knobNames[k],
                                                                  [this] { engine.captureUndo(); }));
-        addAndMakeVisible (*modes.back());
+        onPanel (*modes.back());
         details.push_back (std::make_unique<ve::ui::DetailStrip> (engine, k));
-        addAndMakeVisible (*details.back());
+        details.back()->setLabStyle();
+        onPanel (*details.back());
     }
-    ve::ui::styleCaption (detailsCaption, "Sound shaping: the middle of each slider is the preset's own value", 11.0f);
+    inkLabel (modeCaption, {}, 11.0f);
+    modeCaption.setJustificationType (juce::Justification::centredLeft);
+    inkLabel (shapingCaption, {}, 11.0f);
+    shapingCaption.setJustificationType (juce::Justification::centredLeft);
     detailsButton.setClickingTogglesState (true);
     detailsButton.setToggleState (engine.editorDetails.load() != 0, juce::dontSendNotification);
-    describe (detailsButton, "Sound shaping", "Shows or hides the four detail sliders under each knob");
+    describe (detailsButton, "Sound shaping", "Shows or hides the four shaping knobs of the selected knob");
     detailsButton.onClick = [this] { engine.editorDetails = detailsButton.getToggleState() ? 1 : 0; refreshDetailsButton(); resized(); };
     addAndMakeVisible (detailsButton);
     refreshDetailsButton();
-    detailsCaption.setJustificationType (juce::Justification::centredLeft);
-    addAndMakeVisible (detailsCaption);
 
-    // ---- Lock tuning ----
-    ve::ui::styleCaption (lockTuningLabel, "LOCK TUNING", 12.0f);
-    lockTuningLabel.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold));
-    for (auto [label, text] : { std::pair { &lockMidiLabel, "MIDI" }, std::pair { &lockTransposeLabel, "Transpose" }, std::pair { &lockReferenceLabel, "A4 tuning" } })
+    // The CRT's display keys.
+    const char* displayNames[] = { "Wave", "Pitch", "Map" };
+    const char* displayTips[] = { "The dry input (dim) against the output (bright), 2 ms per division",
+                                  "The measured pitch of the input and the output over the last 4 seconds (measured only: nothing is tuned)",
+                                  "The Performance Map: where your delivery sits, and how far Expression lets it move the knobs" };
+    for (int i = 0; i < 3; ++i)
     {
-        ve::ui::styleCaption (*label, text, 12.0f);
-        label->setJustificationType (juce::Justification::centredRight);
-        addAndMakeVisible (*label);
+        auto& b = displayButtons[(size_t) i];
+        b.setButtonText (displayNames[i]);
+        b.setClickingTogglesState (true);
+        b.setRadioGroupId (77);
+        describe (b, juce::String ("Display: ") + displayNames[i], displayTips[i]);
+        b.onClick = [this, i] { if (displayButtons[(size_t) i].getToggleState()) setDisplay (i); };
+        addAndMakeVisible (b);
     }
-    addAndMakeVisible (lockTuningLabel);
-    addChoice (lockMidiBox, pid::lockMidi, { "Off", "Note", "Chord" }, "Lock MIDI",
-               "Off: Lock follows the key and scale. Note: the voice locks to the newest MIDI note you hold. Chord: the notes you hold become the scale");
-    for (auto [slider, id] : { std::pair { &lockTransposeSlider, pid::lockTranspose }, std::pair { &lockReferenceSlider, pid::lockReference } })
-    {
-        slider->setSliderStyle (juce::Slider::LinearHorizontal);
-        slider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 20);
-        addAndMakeVisible (*slider);
-        sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, id, *slider));
-        slider->onDragStart = [this] { engine.captureUndo(); };
-    }
-    describe (lockTransposeSlider, "Lock transpose", "Moves the corrected voice up or down in semitones, after Lock");
-    describe (lockReferenceSlider, "Lock concert pitch", "The tuning of A4 that Lock's notes are anchored to, 415 to 466 Hz");
-    lockTransposeSlider.textFromValueFunction = [p = apvts.getParameter (pid::lockTranspose)] (double v) { return p->getText (p->convertTo0to1 ((float) v), 16); };
-    lockReferenceSlider.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " Hz"; };
-    lockTransposeSlider.updateText();
-    lockReferenceSlider.updateText();
+    displayButtons[0].setToggleState (true, juce::dontSendNotification);
+    liveScope = std::make_unique<ve::ui::LiveScope> (engine);
+    addAndMakeVisible (*liveScope);
 
-    expressionSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-    expressionSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 48, 20);
+    auto aluKnob = [&] (juce::Slider& sl)
+    {
+        sl.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        sl.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 16);
+        sl.setRotaryParameters (juce::degreesToRadians (225.0f), juce::degreesToRadians (495.0f), true);
+        sl.getProperties().set ("alu", true);
+        onPanel (sl);
+    };
+    aluKnob (expressionSlider);
     describe (expressionSlider, "Expression", "How much your delivery moves the sound: onsets add punch, held notes open the delay, whispers bring detail forward");
-    addAndMakeVisible (expressionSlider);
     sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, pid::expression, expressionSlider));
     expressionSlider.onDragStart = [this] { engine.captureUndo(); };
 
-    for (auto* s : { &inGainSlider, &outGainSlider })
-    {
-        s->setSliderStyle (juce::Slider::LinearVertical);
-        s->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 54, 18);
-        addAndMakeVisible (*s);
-    }
+    for (auto* sl : { &inGainSlider, &outGainSlider }) aluKnob (*sl);
     describe (inGainSlider, "Input gain", "Level into the engine, in dB");
     describe (outGainSlider, "Output gain", "Level out of the engine, in dB");
     sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, pid::inGain, inGainSlider));
@@ -887,25 +920,18 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
         ve::ui::styleCaption (l, t);
         addAndMakeVisible (l);
     };
-    setupLabel (expressionLabel, "Expression");
-    setupLabel (mapLabel, "Performance Map");
-    setupLabel (inLabel, "In");
-    setupLabel (outLabel, "Out");
-    setupLabel (morphLabel, "Morph to");
+    inkLabel (expressionLabel, "EXPRESSION", 10.5f);
+    inkLabel (inLabel, "IN", 10.5f);
+    inkLabel (outLabel, "OUT", 10.5f);
+    inkLabel (morphLabel, "MORPH", 10.5f);
     setupLabel (smartLockLabel, "Smart Lock");
-    for (auto [l, t] : { std::pair { &masterLabel, "MASTER" } })
-    {
-        l->setText (t, juce::dontSendNotification);
-        l->setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold));
-        l->setColour (juce::Label::textColourId, ve::ui::quietText);
-        addAndMakeVisible (*l);
-    }
-    inLabel.setJustificationType (juce::Justification::centred);
-    outLabel.setJustificationType (juce::Justification::centred);
-    ve::ui::styleCaption (morphHint, "Same as the loaded preset: pick another to morph toward", 10.0f);
+    morphHint.setText ("Same as the loaded preset: pick another", juce::dontSendNotification);
+    morphHint.setFont (juce::FontOptions (10.0f));
+    morphHint.setColour (juce::Label::textColourId, ve::ui::lab::quietInk);
+    morphHint.setLookAndFeel (labLook.get());
     addChildComponent (morphHint);
 
-    addAndMakeVisible (mapPad);
+    addChildComponent (mapPad);
     describe (inMeter, "Input level");
     describe (outMeter, "Output level");
     addAndMakeVisible (inMeter);
@@ -924,10 +950,8 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
         refreshMorphHint();
     };
     syncMorphTarget();
-    morphAmount.setSliderStyle (juce::Slider::LinearHorizontal);
-    morphAmount.setTextBoxStyle (juce::Slider::TextBoxRight, false, 44, 18);
+    aluKnob (morphAmount);
     describe (morphAmount, "Morph amount", "Blend from the current sound to the morph target");
-    addAndMakeVisible (morphAmount);
     sliderAttachments.push_back (std::make_unique<SliderAttachment> (apvts, pid::morphAmount, morphAmount));
     for (int c = 0; c < NumSmartLocks; ++c)
     {
@@ -967,13 +991,12 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     for (auto& l : knobLabels) mainScreen.push_back (&l);
     for (auto& m : modes) mainScreen.push_back (m.get());
     for (auto& v : knobValues) mainScreen.push_back (&v);
-    for (auto& d : details) mainScreen.push_back (d.get());
-    for (auto* c : std::initializer_list<juce::Component*> { &detailsCaption, &expressionSlider, &inGainSlider, &outGainSlider, &expressionLabel,
-                                                             &mapLabel, &inLabel, &outLabel, &mapPad, &inMeter, &outMeter,
-                                                             &lockTuningLabel, &lockMidiLabel, &lockTransposeLabel, &lockReferenceLabel,
-                                                             &lockMidiBox, &lockTransposeSlider, &lockReferenceSlider, &detailsButton,
-                                                             &masterLabel, &morphLabel, &morphTarget, &morphAmount })
+    for (auto& b : displayButtons) mainScreen.push_back (&b);
+    for (auto* c : std::initializer_list<juce::Component*> { &expressionSlider, &inGainSlider, &outGainSlider, &expressionLabel,
+                                                             &inLabel, &outLabel, &inMeter, &outMeter, &detailsButton,
+                                                             &modeCaption, &shapingCaption, &morphLabel, &morphTarget, &morphAmount })
         mainScreen.push_back (c);
+    // (The selected knob's modes and shaping, the CRT and the Map: shown by layout().)
 
     mixer = std::make_unique<ve::ui::MixerPanel> (engine);
     studio = std::make_unique<ve::ui::StudioPanel> (engine);
@@ -1004,6 +1027,7 @@ VocalEngineEditor::~VocalEngineEditor()
     if (saveWindow != nullptr) saveWindow->exitModalState (0);
     saveWindow.reset();
     assistantPanel.reset();
+    liveScope.reset();
     scope.reset();
     studio.reset();
     mixer.reset();
@@ -1200,26 +1224,79 @@ void VocalEngineEditor::paint (juce::Graphics& g)
     g.setColour (ui::line);
     g.fillRect (0, 59, baseWidth, 1);
     g.fillRect (0, baseHeight - 44, baseWidth, 1);
-    if (overlay != 0) return;
+    if (overlay != 0 || panelBounds.isEmpty()) return;
 
-    // Channel strips and the master section.
-    for (const auto& r : stripBounds)
+    // The instrument: a lab-grey front panel with screws, the CRT on the left, the knob boxes,
+    // MODE keys and the I/O row on the right.
+    namespace lab = ve::ui::lab;
+    const auto b = panelBounds.toFloat();
+    g.setGradientFill (juce::ColourGradient (lab::grey, 0.0f, b.getY(), lab::greyDark, 0.0f, b.getBottom(), false));
+    g.fillRoundedRectangle (b, 10.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.3f));
+    g.drawRoundedRectangle (b.reduced (0.5f), 10.0f, 1.0f);
+    for (auto c : { b.getTopLeft() + juce::Point<float> (18, 18), b.getTopRight() + juce::Point<float> (-18, 18),
+                    b.getBottomLeft() + juce::Point<float> (18, -18), b.getBottomRight() + juce::Point<float> (-18, -18) })
+        lab::drawScrew (g, c, 7.0f);
+
+    g.setColour (lab::line);
+    const int divider = crtBounds.getRight() + 18;
+    g.drawVerticalLine (divider, b.getY() + 24.0f, b.getBottom() - 24.0f);
+    for (int k = 0; k < NumKnobs; ++k)
     {
-        if (r.isEmpty()) continue;
-        const auto f = r.toFloat();
-        g.setGradientFill (juce::ColourGradient (ui::stripTop, f.getX(), f.getY(), ui::stripBottom, f.getX(), f.getBottom(), false));
-        g.fillRoundedRectangle (f, 6.0f);
-        g.setColour (ui::line);
-        g.drawRoundedRectangle (f.reduced (0.5f), 6.0f, 1.0f);
+        const auto box = knobBoxes[(size_t) k].toFloat();
+        if (box.isEmpty()) continue;
+        if (k == selectedKnob)
+        {
+            g.setColour (lab::cream.withAlpha (0.35f));
+            g.fillRoundedRectangle (box, 6.0f);
+            g.setColour (lab::ink);
+            g.drawRoundedRectangle (box.reduced (1.0f), 6.0f, 2.0f);
+        }
+        else
+        {
+            g.setColour (lab::line);
+            g.drawRoundedRectangle (box.reduced (0.5f), 6.0f, 1.0f);
+        }
     }
-    if (! masterBounds.isEmpty())
-    {
-        const auto f = masterBounds.toFloat();
-        g.setColour (juce::Colour (0xff151310));
-        g.fillRoundedRectangle (f, 6.0f);
-        g.setColour (ui::line);
-        g.drawRoundedRectangle (f.reduced (0.5f), 6.0f, 1.0f);
-    }
+
+    // Maker's plate under the CRT.
+    // It runs up to the display keys, whatever width the CRT has.
+    auto plate = juce::Rectangle<int> (crtBounds.getX() + 4, crtBounds.getBottom() + 12, std::max (0, displayButtons[0].getX() - 12 - (crtBounds.getX() + 4)), 48);
+    g.setColour (lab::ink);
+    g.setFont (juce::FontOptions (22.0f, juce::Font::bold));
+    g.drawFittedText ("VOCAL ENGINE", plate.removeFromTop (28), juce::Justification::centredLeft, 1, 0.6f);
+    g.setColour (lab::quietInk);
+    g.setFont (juce::FontOptions (11.0f));
+    g.drawFittedText (juce::String::fromUTF8 ("DUAL-TRACE VOICE PROCESSOR  \xc2\xb7  TYPE VE-4"), plate, juce::Justification::centredLeft, 2, 0.7f);
+}
+
+void VocalEngineEditor::selectKnob (int k)
+{
+    selectedKnob = juce::jlimit (0, NumKnobs - 1, k);
+    layout();
+    repaint();
+}
+
+void VocalEngineEditor::mouseDown (const juce::MouseEvent& e)
+{
+    for (int k = 0; k < NumKnobs; ++k)
+        if (e.eventComponent == &knobs[(size_t) k] || e.eventComponent == &knobLabels[(size_t) k] || e.eventComponent == &knobValues[(size_t) k])
+        {
+            if (k != selectedKnob) selectKnob (k);
+            return;
+        }
+    if (e.eventComponent != this) return;
+    const auto at = e.position / ((float) getWidth() / (float) baseWidth);
+    for (int k = 0; k < NumKnobs; ++k)
+        if (knobBoxes[(size_t) k].toFloat().contains (at)) { selectKnob (k); return; }
+}
+
+void VocalEngineEditor::setDisplay (int d)
+{
+    display = juce::jlimit (0, 2, d);
+    for (int i = 0; i < 3; ++i) displayButtons[(size_t) i].setToggleState (i == display, juce::dontSendNotification);
+    liveScope->setPitchView (display == 1);
+    layout();
 }
 
 void VocalEngineEditor::resized()
@@ -1328,105 +1405,111 @@ void VocalEngineEditor::layout()
     studio->setBounds (area);
     scope->setBounds (area.reduced (8));
 
-    // ---- Main screen (hidden under the Mixer and Studio overlays) ----
+    // ---- Main screen: the instrument panel (hidden under the Mixer, Studio and Scope) ----
     const bool mainVisible = overlay == 0;
     for (auto* c : mainScreen) c->setVisible (mainVisible);
     refreshMorphHint();
-
-    area.reduce (12, 12);
-    const bool showMap = ! assistantPanel->isVisible();
-    const bool showDetails = detailsButton.getToggleState();
-
-    // ---- Master section on the right ----
-    const int masterWidth = showMap ? 420 : 262;
-    masterBounds = area.removeFromRight (masterWidth);
-    area.removeFromRight (10);
+    if (! mainVisible)
     {
-        auto m = masterBounds.reduced (14, 12);
-        auto row = [&m] (int h, int gapAfter = 8) { auto r = m.removeFromTop (h); m.removeFromTop (gapAfter); return r; };
+        panelBounds = crtBounds = {};
+        for (auto& r : knobBoxes) r = {};
+        for (auto& m : modes) m->setVisible (false);
+        for (auto& d : details) d->setVisible (false);
+        liveScope->setVisible (false);
+        mapPad.setVisible (false);
+        return;
+    }
 
+    panelBounds = area.reduced (8, 8);
+    auto p = panelBounds.reduced (28, 24);
+    auto right = p.removeFromRight (432);
+    p.removeFromRight (36);
+
+    // CRT on the left; the maker's plate (painted) and the display keys under it.
+    auto footer = p.removeFromBottom (64);
+    crtBounds = p;
+    liveScope->setBounds (crtBounds);
+    mapPad.setBounds (crtBounds);
+    liveScope->setVisible (display != 2);
+    mapPad.setVisible (display == 2);
+    {
+        auto keys = footer.withTrimmedTop (16).withHeight (30);
+        for (int i = 2; i >= 0; --i)
         {
-            auto r = row (24, 6);
-            masterLabel.setBounds (r.removeFromLeft (120));
-            const int w = std::min (r.getWidth(), showDetails ? 150 : 214);
-            detailsButton.setBounds (r.removeFromRight (w).withSizeKeepingCentre (w, 24));
-        }
-        {
-            // Meters with their gain faders: In gain | In | Out | Out gain, then the Map.
-            auto r = row (214, 10);
-            mapPad.setVisible (showMap && mainVisible);
-            mapLabel.setVisible (showMap && mainVisible);
-            if (showMap)
-            {
-                auto mapCol = r.removeFromRight (206);
-                mapLabel.setBounds (mapCol.removeFromTop (18));
-                mapPad.setBounds (mapCol.withSizeKeepingCentre (196, 196));
-                r.removeFromRight (10);
-            }
-            const int cw = r.getWidth() / 4;
-            auto labels = r.removeFromTop (18);
-            inLabel.setBounds (labels.removeFromLeft (cw * 2));
-            outLabel.setBounds (labels);
-            inGainSlider.setBounds (r.removeFromLeft (cw));
-            inMeter.setBounds (r.removeFromLeft (cw).reduced (std::max (0, cw / 2 - 8), 4));
-            outGainSlider.setBounds (r.removeFromRight (cw));
-            outMeter.setBounds (r.reduced (std::max (0, r.getWidth() / 2 - 8), 4));
-        }
-        {
-            auto r = row (24);
-            expressionLabel.setBounds (r.removeFromLeft (84));
-            expressionSlider.setBounds (r);
-        }
-        {
-            auto r = row (24, 4);
-            morphLabel.setBounds (r.removeFromLeft (84));
-            morphTarget.setBounds (r);
-            auto r2 = row (24, 0);
-            r2.removeFromLeft (84);
-            morphAmount.setBounds (r2);
-            morphHint.setBounds (row (showMap ? 14 : 24, 8).withTrimmedLeft (84));
-        }
-        {
-            lockTuningLabel.setBounds (row (16, 4));
-            auto r = row (24, 4);
-            lockMidiLabel.setBounds (r.removeFromLeft (80));
-            r.removeFromLeft (4);
-            lockMidiBox.setBounds (r.removeFromLeft (std::min (r.getWidth(), 110)));
-            r = row (24, 4);
-            lockTransposeLabel.setBounds (r.removeFromLeft (80));
-            r.removeFromLeft (4);
-            lockTransposeSlider.setBounds (r);
-            r = row (24, 10);
-            lockReferenceLabel.setBounds (r.removeFromLeft (80));
-            r.removeFromLeft (4);
-            lockReferenceSlider.setBounds (r);
+            displayButtons[(size_t) i].setBounds (keys.removeFromRight (78));
+            keys.removeFromRight (6);
         }
     }
 
-    // ---- Six channel strips ----
-    detailsCaption.setVisible (false);   // the strips show each detail's name under its knob
-    for (auto& d : details) d->setVisible (showDetails && mainVisible);
-    const int gap = 10;
-    const int stripWidth = (area.getWidth() - gap * (NumKnobs - 1)) / NumKnobs;
+    // Knob boxes: 3 x 2.
+    const int boxW = 136, boxH = 140, gapX = (right.getWidth() - 3 * boxW) / 2, gapY = 10;
     for (int k = 0; k < NumKnobs; ++k)
     {
-        auto strip = area.removeFromLeft (stripWidth);
-        area.removeFromLeft (gap);
-        stripBounds[(size_t) k] = strip;
-        auto col = strip.reduced (10, 12);
-        knobLabels[(size_t) k].setBounds (col.removeFromTop (26));
-        col.removeFromTop (10);
-        auto& m = *modes[(size_t) k];
-        m.setBounds (col.removeFromTop (5 * 22 + 4 * 3));   // room for the longest list, so the strips line up
-        col.removeFromTop (10);
-        if (showDetails)
-        {
-            details[(size_t) k]->setBounds (col.removeFromTop (124));
-            col.removeFromTop (8);
-        }
-        knobValues[(size_t) k].setBounds (col.removeFromBottom (20));
-        col.removeFromBottom (4);
-        knobs[(size_t) k].setBounds (col.withSizeKeepingCentre (std::min (col.getWidth(), 76), col.getHeight()));
+        auto box = juce::Rectangle<int> (right.getX() + (k % 3) * (boxW + gapX), right.getY() + (k / 3) * (boxH + gapY), boxW, boxH);
+        knobBoxes[(size_t) k] = box;
+        auto inner = box.reduced (6, 6);
+        knobs[(size_t) k].setBounds (inner.removeFromTop (84).withSizeKeepingCentre (84, 84));
+        knobLabels[(size_t) k].setBounds (inner.removeFromTop (20));
+        knobValues[(size_t) k].setBounds (inner.removeFromTop (18));
     }
-    if (! mainVisible) { for (auto& r : stripBounds) r = {}; masterBounds = {}; }
+    right.removeFromTop (2 * boxH + gapY + 12);
+
+    // MODE keys and shaping for the selected knob.
+    const juce::String name = juce::String (knobNames[selectedKnob]).toUpperCase();
+    modeCaption.setText (juce::String::fromUTF8 ("MODE  \xc2\xb7  ") + name, juce::dontSendNotification);
+    modeCaption.setBounds (right.removeFromTop (16));
+    right.removeFromTop (4);
+    {
+        auto row = right.removeFromTop (34);
+        for (int k = 0; k < NumKnobs; ++k)
+        {
+            modes[(size_t) k]->setVisible (k == selectedKnob);
+            if (k == selectedKnob) modes[(size_t) k]->setBounds (row);
+        }
+    }
+    right.removeFromTop (10);
+    const bool showDetails = detailsButton.getToggleState();
+    {
+        auto row = right.removeFromTop (24);
+        detailsButton.setBounds (row.removeFromRight (190));
+        shapingCaption.setText (juce::String::fromUTF8 ("SHAPING  \xc2\xb7  ") + name, juce::dontSendNotification);
+        shapingCaption.setBounds (row);
+        shapingCaption.setVisible (showDetails);
+    }
+    right.removeFromTop (4);
+    {
+        auto row = right.removeFromTop (68);
+        for (int k = 0; k < NumKnobs; ++k)
+        {
+            details[(size_t) k]->setVisible (showDetails && k == selectedKnob);
+            if (k == selectedKnob) details[(size_t) k]->setBounds (row);
+        }
+    }
+
+    // The I/O row along the bottom: In and Out with their meters, Expression, Morph.
+    auto io = right.withTrimmedTop (std::max (0, right.getHeight() - 84));
+    auto captions = io.removeFromTop (14);
+    auto ioColumn = [&] (int w) { auto c = io.removeFromLeft (w); return c; };
+    auto capColumn = [&] (juce::Label& l, int w) { l.setBounds (captions.removeFromLeft (w)); };
+    {
+        capColumn (inLabel, 80);
+        auto c = ioColumn (80);
+        inMeter.setBounds (c.removeFromRight (10).reduced (0, 6));
+        inGainSlider.setBounds (c.withTrimmedRight (6));
+        capColumn (outLabel, 80);
+        c = ioColumn (80);
+        outMeter.setBounds (c.removeFromRight (10).reduced (0, 6));
+        outGainSlider.setBounds (c.withTrimmedRight (6));
+        captions.removeFromLeft (8);
+        io.removeFromLeft (8);
+        capColumn (expressionLabel, 86);
+        expressionSlider.setBounds (ioColumn (86));
+        captions.removeFromLeft (8);
+        io.removeFromLeft (8);
+        morphLabel.setBounds (captions);
+        morphAmount.setBounds (ioColumn (70));
+        io.removeFromLeft (4);
+        morphTarget.setBounds (io.withTrimmedTop (10).withHeight (26));
+        morphHint.setBounds (io.withTrimmedTop (40).withHeight (28));
+    }
 }

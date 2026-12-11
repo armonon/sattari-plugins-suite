@@ -293,6 +293,13 @@
         check (outPeak <= inPeak * 1.0001f,
                juce::String::formatted ("A9: host bypass with A/B Match on a louder processed side: bypassed peak %.2f dB vs dry input peak %.2f dB",
                                         gainToDb (outPeak), gainToDb (inPeak)));
+        // Settled host bypass is the input itself, delayed by the reported latency: no trace of
+        // the processed signal (a smoother that stopped short of 1 once leaked ~3e-5 of it).
+        const size_t lat = (size_t) p.getLatencySamples();
+        float residual = 0.0f;
+        for (size_t i = (size_t) (3.5 * sr); i < r.left.size(); ++i)
+            residual = std::max ({ residual, std::abs (r.left[i] - in[i - lat]), std::abs (r.right[i] - in[i - lat]) });
+        check (residual == 0.0f, juce::String::formatted ("A9: settled host bypass equals the input delayed by %d samples (max difference %g)", (int) lat, residual));
     }
 
     // ---- Minor: tail length, Learn My Voice -------------------------------------------------------
@@ -436,10 +443,10 @@
             feed (b);
             if (b == 300) block.setSample (0, 17, std::numeric_limits<float>::quiet_NaN());
             const int n = 1 + rng.nextInt (256);
-            // Lock MIDI in Note and Chord modes, with transpose and concert pitch automated.
-            if (b % 70 == 20) setParam (p, pid::lockMidi, (float) ((b / 70) % 3));
-            if (b % 50 == 25) setParam (p, pid::lockTranspose, (float) (rng.nextInt (25) - 12));
-            if (b % 90 == 30) setParam (p, pid::lockReference, 415.0f + 51.0f * rng.nextFloat());
+            // Motion: every mode (each switch fades out, resets and fades in), knob and shaping automated.
+            if (b % 70 == 20) setParam (p, modeIds[Motion], (float) ((b / 70) % 5));
+            if (b % 50 == 25) setParam (p, knobIds[Motion], rng.nextFloat());
+            if (b % 90 == 30) setParam (p, detailId (Motion, (b / 90) % detailsPerKnob).toRawUTF8(), rng.nextFloat());
             midi.clear();
             if (b % 3 == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 48 + rng.nextInt (24), (juce::uint8) 90), rng.nextInt (n));
             if (b % 4 == 1) midi.addEvent (juce::MidiMessage::noteOff (1, 48 + rng.nextInt (24)), rng.nextInt (n));
@@ -450,7 +457,78 @@
             allocationProbe::armed = false;
         }
         check (allocationProbe::count.load() == 0,
-               juce::String::formatted ("T1: zero allocations (new, aligned new, malloc, calloc, realloc) in 600 callbacks of 1-256 samples with quality, bypass, Layers bypass, module swaps, bus cuts, drive and Lock MIDI/transpose/reference automated, MIDI notes and a NaN input (%d counted)",
+               juce::String::formatted ("T1: zero allocations (new, aligned new, malloc, calloc, realloc) in 600 callbacks of 1-256 samples with quality, bypass, Layers bypass, module swaps, bus cuts, drive and Motion mode/knob/shaping automated, MIDI notes (ignored) and a NaN input (%d counted)",
                                         allocationProbe::count.load()));
+    }
+
+    // ---- Motion: dry at mix 0, every mode finite and bounded, mode switches without a click ----
+    {
+        const auto sung = [] (double rate, double seconds)
+        {
+            std::vector<float> v ((size_t) (rate * seconds));
+            for (size_t i = 0; i < v.size(); ++i)
+            {
+                const double t = (double) i / rate;
+                v[i] = (float) (0.3 * std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * t)
+                                + 0.1 * std::sin (2.0 * juce::MathConstants<double>::pi * 588.0 * t + 0.3));
+            }
+            return v;
+        };
+        const auto voice = sung (sr, 2.0);
+        juce::StringArray problems;
+        for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            const auto source = sung (rate, 1.0);
+            const auto n = source.size();
+            for (int mode = 0; mode < 5; ++mode)
+            {
+                MotionProcessor m;
+                m.prepare (rate);
+                m.setParams (mode, 3.0f, 1.0f, 0.9f, 0.0f);
+                m.reset();
+                std::vector<float> x (source), dry = x;
+                for (size_t at = 0; at < n; at += 37) m.process (x.data() + at, (int) std::min<size_t> (37, n - at));
+                if (x != dry) problems.add (juce::String::formatted ("%s at %.0f Hz with mix 0 is not the dry signal", modeChoices (Motion)[mode].toRawUTF8(), rate));
+
+                m.setParams (mode, 12.0f, 1.0f, 0.9f, 1.0f);
+                x = dry;
+                float peak = 0.0f; bool finite = true;
+                for (size_t at = 0; at < n; at += 64) m.process (x.data() + at, (int) std::min<size_t> (64, n - at));
+                for (float v : x) { finite = finite && std::isfinite (v); peak = std::max (peak, std::abs (v)); }
+                if (! finite || peak > 2.0f) problems.add (juce::String::formatted ("%s at %.0f Hz, everything at maximum: peak %.2f%s", modeChoices (Motion)[mode].toRawUTF8(), rate, peak, finite ? "" : " (non-finite)"));
+            }
+        }
+        // Switching mode mid-note: the largest step between samples stays near the steepest
+        // steady playing of any mode (the wet path fades out, switches, and fades back in).
+        {
+            MotionProcessor m;
+            m.prepare (sr);
+            m.setParams (MotionChorus, 0.8f, 0.6f, 0.3f, 1.0f);
+            m.reset();
+            std::vector<float> x (voice);
+            float steadyStep = 0.0f, worstStep = 0.0f;
+            const size_t block = 64;
+            for (size_t at = 0; at < x.size(); at += block)
+            {
+                if (at > 0 && (at / block) % 300 == 0) m.setParams ((m.getMode() + 1) % 5, 0.8f, 0.6f, 0.3f, 1.0f);
+                m.process (x.data() + at, (int) std::min (block, x.size() - at));
+            }
+            // The steepest any mode is when left running (and the dry signal itself).
+            for (size_t i = 1; i < voice.size(); ++i) steadyStep = std::max (steadyStep, std::abs (voice[i] - voice[i - 1]));
+            for (int md = 0; md < 5; ++md)
+            {
+                MotionProcessor q;
+                q.prepare (sr);
+                q.setParams (md, 0.8f, 0.6f, 0.3f, 1.0f);
+                q.reset();
+                auto y = voice;
+                for (size_t a = 0; a < y.size(); a += block) q.process (y.data() + a, (int) std::min (block, y.size() - a));
+                for (size_t i = 1; i < y.size(); ++i) steadyStep = std::max (steadyStep, std::abs (y[i] - y[i - 1]));
+            }
+            for (size_t i = 1; i < x.size(); ++i) worstStep = std::max (worstStep, std::abs (x[i] - x[i - 1]));
+            if (worstStep > 1.25f * steadyStep) problems.add (juce::String::formatted ("mode switches: largest sample step %.4f vs %.4f in steady playing", worstStep, steadyStep));
+        }
+        check (problems.isEmpty(), "Motion: bit-identical to dry at mix 0, finite and bounded in every mode at 44.1-192 kHz with everything at maximum, no click on mode switches"
+                                       + (problems.isEmpty() ? juce::String() : ": " + problems.joinIntoString ("; ")));
     }
 }

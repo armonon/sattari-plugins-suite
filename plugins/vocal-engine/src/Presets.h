@@ -14,7 +14,7 @@ namespace ve
 enum class EP : int
 {
     CompThreshDb, CompRatio, ParallelMix, TransientAmt,       // Impact
-    RetuneMs, Correction, Humanize,                           // Lock
+    RetuneMs, Correction, Humanize,                           // retired (Lock, v0.1-v0.3): kept for the order, unused
     Drive, SatMix, LoFi,                                      // Texture
     HpfHz, BodyDb, MudDb, PresenceDb, AirDb, Deess,           // Presence
     DoubleMix, DoubleWidth, DoubleDetune, DoubleDelayMs,      // Layers
@@ -22,13 +22,15 @@ enum class EP : int
     DelaySend, DelayFeedback, ReverbDuck, DelayDuck,
     // ---- v0.3 ----
     ImpactSpeed,                                              // Impact: attack/release multiplier
-    VoxBlend, LockGlide,                                      // Lock: VoxSynth tuned voice, note-transition offset
+    VoxBlend, LockGlide,                                      // retired (Lock, v0.3): kept for the order, unused
     Warmth,                                                   // Texture: post-saturation tilt (dB)
     DoubleCount,                                              // Layers > Double
     WideMix, WideDetune, WideDelayMs,                         // Layers > Wide
     HarmonyMix, HarmonyVoices, HarmonySpread, HarmonyHumanize,// Layers > Harmony
     ChoirMix, ChoirSize, ChoirSpread, ChoirHumanize, ChoirDistance, ChoirVox, // Layers > Choir
     ReverbWidth, Distance, ThrowAmount, AtmosSend,            // Space
+    // ---- v0.4 ----
+    MotionRate, MotionDepth, MotionFeedback, MotionMix,       // Motion
     Count
 };
 
@@ -39,7 +41,9 @@ inline float& at (EngineSettings& s, EP p)             { return s[(size_t) p]; }
 inline float  at (const EngineSettings& s, EP p)       { return s[(size_t) p]; }
 
 // Name, unit, legal range and owning knob of every setting (Studio, clamping, Smart Lock).
+// knob is -1 for a retired setting: still read from old files, never shown or used.
 struct EPInfo { const char* id; const char* name; const char* unit; float min, max; int knob; };
+inline bool isRetired (const EPInfo& info) { return info.knob < 0; }
 int epFromId (const juce::String& id);   // -1 if unknown
 const EPInfo& epInfo (EP p);
 inline const EPInfo& epInfo (int p) { return epInfo ((EP) p); }
@@ -117,7 +121,14 @@ juce::var toVar (const Preset& p);
 // Repairs what it can: a mode index this build does not know becomes the knob's default
 // mode (0) and knob values outside 0..1 are clamped. Returns false only for a structurally
 // malformed architecture (out untouched).
-bool fromVar (const juce::var& v, Preset& out);
+// Migration (format version 1, v0.1-v0.3): the second knob was Lock (pitch correction). Its
+// map, knob, mode and Performance Map offsets are replaced by Motion's defaults with the knob
+// at 0, so an old preset sounds as it did minus the tuning; targets on retired settings are
+// dropped. migrated (optional) reports whether this happened.
+// Turns the Motion knob off and resets its settings, as for a Lock-era (v0.1-v0.3) preset.
+void motionOff (Preset& p);
+bool fromVar (const juce::var& v, Preset& out, bool* migrated = nullptr);
+inline constexpr int presetFormatVersion = 2;
 
 // JSON nesting guard. juce::JSON::parse recurses once per nesting level with no limit, so
 // hostile text ("[[[[..." in a session or a preset file) could overflow the stack. The real
