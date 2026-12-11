@@ -386,3 +386,16 @@ Notarization is deferred at the user's request; missing local credential
 profiles must not be treated as notarization approval or a reason to request
 secrets. The candidate remains an internal qualification build until its
 recorded acceptance scope supports a wider release.
+
+### Published: 0.1.0-alpha.1 (2026-12-11)
+
+Built from `2b7c107`, frozen as candidate 20261210.1. All 20 native tests and all
+24 exact-file checks passed (arm64, and x86_64 under Rosetta). Apple accepted the
+disk image; its tickets are stapled. The public download was fetched back and
+matched byte for byte.
+
+- Page: https://thecreatingco.com/auto-pitch-poly/
+- Release: https://github.com/armonon/studio-downloads/releases/tag/sattari-tuning-v0.1.0-alpha.1
+
+Not verified: listening, named DAWs, auval, VoiceOver, a clean-Mac install, a
+physical Intel Mac and the strict startup timing matrix.
