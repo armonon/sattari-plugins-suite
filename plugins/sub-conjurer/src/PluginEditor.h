@@ -61,7 +61,7 @@ private:
     sattari::releaseui::MacroControl limiter { "Ceiling" };
 
     juce::ToggleButton subOnly { "Sub only" };
-    juce::ToggleButton followKey { "Follow Compass" };
+    juce::ToggleButton followKey { "Auto note" };
     sattari::releaseui::Metric pitchMetric { "Generated pitch" };
     sattari::releaseui::Metric inputMetric { "Input" };
     sattari::releaseui::Metric outputMetric { "Output" };

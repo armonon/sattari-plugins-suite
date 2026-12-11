@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstddef>
+#include <cstdlib>
+#include <ctime>
 #include <vector>
 
 // Friend-only inspection proves that the callback does not grow/reallocate the
@@ -180,6 +182,8 @@ inline int runSubConjurerAnalysisRegressions()
         juce::AudioBuffer<float> audio (channels, samples), original (channels, samples);
         sattari::dsp::EnvelopeFollower reference;
         reference.prepare (rate);
+        sattari::subconjurer::LowBand referenceLow;   // the trigger listens to the low end only
+        referenceLow.prepare (rate);
         reference.setTimes (params.getRawParameterValue ("attack")->load() * 1000.0f,
                             params.getRawParameterValue ("release")->load() * 1000.0f);
         float expectedPeak = 0.0f;
@@ -196,7 +200,7 @@ inline int runSubConjurerAnalysisRegressions()
                 mono += value / (float) channels;
             }
             expectedPeak = std::max (expectedPeak, std::abs (mono));
-            reference.processRectified (mono);
+            reference.processRectified (referenceLow.process (mono));
         }
         juce::MidiBuffer midi;
         processor.processBlock (audio, midi);
@@ -395,6 +399,128 @@ inline int runSubConjurerAnalysisRegressions()
         processor.releaseResources();
     }
 
+    // Drums. The sub must answer the kick and leave hats and snares alone, hold one
+    // pitch through a kick's sweep, and answer equal kicks equally. Two testers heard
+    // every preset "jitter" on drums; no earlier test used anything but steady tones.
+    for (const int tuning : { 0, 1 })   // Follow Pitch, then Lock Note with the automatic note
+    {
+        constexpr double rate = 48000.0;
+        constexpr int block = 128, beat = 24000, beats = 12;   // 120 BPM: kick, snare, kick, snare...
+        SubConjurerAudioProcessor processor;
+        auto& params = processor.parameters();
+        const auto set = [&params] (const char* id, float value)
+        {
+            if (auto* parameter = params.getParameter (id))
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+        };
+        set ("mode", 3.0f); set ("tuning", (float) tuning); set ("glide", 0.0f); set ("release", 0.16f);
+        set ("attack", 0.006f); set ("subonly", 1.0f); set ("followKey", 1.0f); set ("note", 3.0f);
+        processor.prepareToPlay (rate, block);
+        std::vector<float> input ((size_t) (beat * beats)), output;
+        juce::Random random (7);
+        for (int b = 0; b < beats; ++b)
+        {
+            double phase = 0.0;
+            for (int i = 0; i < beat; ++i)
+            {
+                const double t = i / rate, noise = random.nextDouble() * 2.0 - 1.0;
+                double value = 0.0;
+                if (b % 2 == 0)   // kick sweeping down to 49 Hz (G1)
+                {
+                    phase += juce::MathConstants<double>::twoPi * (49.0 + 130.0 * std::exp (-t / 0.025)) / rate;
+                    value = 0.7 * std::sin (phase) * std::exp (-t / 0.13);
+                }
+                else
+                    value = 0.3 * std::sin (juce::MathConstants<double>::twoPi * 190.0 * t) * std::exp (-t / 0.06) + 0.3 * noise * std::exp (-t / 0.08);
+                value += 0.1 * noise * std::exp (-std::fmod (t, 0.25) / 0.02);   // hats on eighths
+                input[(size_t) (b * beat + i)] = (float) value;
+            }
+        }
+        juce::MidiBuffer midi;
+        float lowHz = 1.0e9f, highHz = 0.0f;
+        for (int start = 0; start < (int) input.size(); start += block)
+        {
+            const int length = std::min (block, (int) input.size() - start);
+            juce::AudioBuffer<float> audio (2, length);
+            for (int i = 0; i < length; ++i) for (int c = 0; c < 2; ++c) audio.setSample (c, i, input[(size_t) (start + i)]);
+            processor.processBlock (audio, midi);
+            for (int i = 0; i < length; ++i) output.push_back (audio.getSample (0, i));
+            if (start >= 4 * beat)
+            {
+                lowHz = std::min (lowHz, processor.currentUiState().frequencyHz);
+                highHz = std::max (highHz, processor.currentUiState().frequencyHz);
+            }
+        }
+        const auto level = [&] (int b) { double e = 0; for (int i = 0; i < 6000; ++i) { const float v = output[(size_t) (b * beat + i)]; e += v * v; } return std::sqrt (e / 6000.0); };
+        double same = 0, total = 0;
+        for (int i = 0; i < 9600; ++i)
+        {
+            const double a = output[(size_t) (8 * beat + i)], c = output[(size_t) (6 * beat + i)];
+            same += (a - c) * (a - c); total += 0.5 * (a * a + c * c);
+        }
+        const double snare = 20.0 * std::log10 (level (7) / level (6)), change = std::sqrt (same / total);
+        const bool ok = level (6) > 0.05 && snare < -10.0 && change < 0.15 && lowHz > 46.5f && highHz < 51.5f && highHz - lowHz < 2.0f;
+        if (! ok)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL drums, tuning %d: kick %.3f, snare %.1f dB, kick-to-kick change %.0f%%, pitch %.1f..%.1f Hz\n",
+                          tuning, level (6), snare, change * 100.0, lowHz, highHz);
+        }
+        processor.releaseResources();
+    }
+
+    // The automatic note: a published song key wins over the note heard on the track.
+    // Uses its own session id, so a running project's key is neither read nor changed.
+    {
+        const auto session = "sub-contract-" + juce::Uuid().toString();
+        setenv ("SATTARI_SESSION_ID", session.toRawUTF8(), 1);
+        sattari::xplugin::publishSession ("song-key", 4, 0, 120.0, 0);   // E
+        SubConjurerAudioProcessor processor;
+        processor.prepareToPlay (48000.0, 512);
+        double phase = 0.0;
+        juce::MidiBuffer midi;
+        for (int b = 0; b < 300; ++b)
+        {
+            juce::AudioBuffer<float> audio (2, 512);
+            for (int i = 0; i < 512; ++i)
+            {
+                const float value = 0.4f * (float) std::sin (phase);
+                phase += juce::MathConstants<double>::twoPi * 49.0 / 48000.0;
+                audio.setSample (0, i, value); audio.setSample (1, i, value);
+            }
+            processor.processBlock (audio, midi);
+            if (b % 10 == 0) juce::Thread::sleep (30);   // the key is read off the audio thread
+        }
+        const auto ui = processor.currentUiState();
+        if (ui.noteSource != 1 || std::abs (ui.frequencyHz - 41.2f) > 0.5f)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL song key: source %d, %.2f Hz (want 41.2)\n", ui.noteSource, ui.frequencyHz);
+        }
+        processor.releaseResources();
+        sattari::xplugin::keyBusFile().deleteFile();
+        unsetenv ("SATTARI_SESSION_ID");
+    }
+
+    // A factory preset must not change the song's note or how it is chosen.
+    {
+        SubConjurerAudioProcessor processor;
+        auto& params = processor.parameters();
+        params.getParameter ("note")->setValueNotifyingHost (params.getParameter ("note")->convertTo0to1 (3.0f));
+        params.getParameter ("tuning")->setValueNotifyingHost (1.0f);
+        std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+        int tried = 0;
+        for (auto* child : editor->getChildren())
+            if (auto* box = dynamic_cast<juce::ComboBox*> (child); box != nullptr && box->getTitle() == "Factory presets")
+                for (int i = 0; i < box->getNumItems(); ++i, ++tried)
+                    box->setSelectedItemIndex (i, juce::sendNotificationSync);
+        if (tried != 10 || (int) params.getRawParameterValue ("note")->load() != 3 || (int) params.getRawParameterValue ("tuning")->load() != 2)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL presets changed the note or tracking (%d presets tried)\n", tried);
+        }
+    }
+
    #if defined (NDEBUG)
     // Real-time budget. 0.1.1 shipped needing several times real time, which no
     // plug-in validator checks. The limit is generous so slower machines pass.
@@ -417,9 +543,9 @@ inline int runSubConjurerAnalysisRegressions()
                 phase += juce::MathConstants<double>::twoPi * 55.0 / rate;
                 audio.setSample (0, i, input); audio.setSample (1, i, input);
             }
-            const double start = juce::Time::getMillisecondCounterHiRes();
+            const auto start = std::clock();   // processor time, so a busy machine does not fail the test
             processor.processBlock (audio, midi);
-            spent += juce::Time::getMillisecondCounterHiRes() - start;
+            spent += 1000.0 * (double) (std::clock() - start) / CLOCKS_PER_SEC;
         }
         const double load = spent / (1000.0 * blocks * block / rate);
         std::printf ("CPU at %.0f Hz: %.1f%% of real time\n", rate, load * 100.0);

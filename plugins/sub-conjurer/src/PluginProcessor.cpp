@@ -71,9 +71,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubConjurerAudioProcessor::c
         juce::StringArray { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }, 9));
     // Cross-plugin session bus: when on, the locked sub note follows the song key
     // published by Sattari Key (or any Sattari publisher), so the sub always sits
-    // in the current key without manual retuning. Default OFF so the manual Lock
-    // Note is authoritative out of the box; the editor greys it while Follow is on.
-    params.push_back (std::make_unique<sattari::parameters::Bool> ("followKey", "Follow Song Key", false));
+    // in the current key without manual retuning. With no published key it uses the
+    // note heard on this track. Default ON, so nobody has to know the key; the editor
+    // greys the manual Lock Note meanwhile. Saved sessions keep their own setting.
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("followKey", "Follow Song Key", true));
     params.push_back (std::make_unique<juce::AudioParameterInt> ("octave", "Octave", 0, 3, 1));
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("amount", "Sub Amount",
         juce::NormalisableRange<float> (0.0f, 1.5f, 0.001f), 0.9f));
@@ -106,6 +107,18 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     midiTargetHz = 55.0f;
     followTargetHz = 55.0f;
     limiterState = 1.0f;
+    limiterHold = 0;
+    limiterHoldSamples = (int) (sampleRate * 0.025);
+    lowBand.prepare (sampleRate);
+    hits.prepare (sampleRate);
+    strongLow.prepare (sampleRate);
+    steadyPitch.reset();
+    trackNote.reset();
+    hitPolarity = 0.0f;
+    sinceHit = -1;
+    hitWindow = (int) (sampleRate * 0.05);
+    hitFade = 1.0f;
+    hitFadeStep = 1.0f / (float) (sampleRate * 0.008);
     monoScratch.resize ((size_t) juce::jmax (kRealtimeScratchReserve, juce::jmax (samplesPerBlock, 32)));
     sessionReader.start();   // poll the cross-plugin session bus off the audio thread
 
@@ -113,7 +126,7 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     // ~90 ms so the 25 Hz floor still gets a couple of periods inside the window.
     pitchDetector.prepare (sampleRate, 25.0f, 160.0f, 0.090f);
     analysisAccumulator = 0;
-    analysisHop = juce::jmax ((int) (sampleRate * 0.0105), samplesPerBlock);   // same pace at every sample rate
+    analysisHop = juce::jmax (16, (int) (sampleRate * 0.0105));   // same pace at every sample rate and buffer size
 
     for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp })
         ramp->reset (sampleRate, 0.02);
@@ -121,8 +134,9 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp })
         ramp->setCurrentAndTargetValue (ramp->getTargetValue());
 
-    // Sample-rate-correct limiter recovery (~20 ms) instead of a fixed per-sample step.
-    limiterRecoveryCoeff = 1.0f - std::exp (-1.0f / (float) (sampleRate * 0.02));
+    // Recovery after the hold. The hold spans half a cycle of the lowest note, so the
+    // gain stays put inside each wave instead of bending it.
+    limiterRecoveryCoeff = 1.0f - std::exp (-1.0f / (float) (sampleRate * 0.08));
 }
 
 void SubConjurerAudioProcessor::updateRampTargets()
@@ -158,6 +172,34 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
     juce::ScopedNoDenormals noDenormals;
     midiLearn.processMidi (midi);
 
+    // Work in short chunks, so pitch tracking behaves the same at every buffer size.
+    const int total = buffer.getNumSamples(), channels = buffer.getNumChannels();
+    float inputPeak = 0.0f, outputPeak = 0.0f;
+    auto event = midi.begin();
+    for (int start = 0; start < total;)
+    {
+        const int length = juce::jmin (total - start, analysisHop - analysisAccumulator);
+        for (; event != midi.end() && (*event).samplePosition < start + length; ++event)
+            if ((*event).getMessage().isNoteOn())
+                midiTargetHz = midiNoteToHz ((*event).getMessage().getNoteNumber());
+        juce::AudioBuffer<float> chunk (buffer.getArrayOfWritePointers(), channels, start, length);
+        processChunk (chunk);
+        const auto state = uiState.load();
+        inputPeak = juce::jmax (inputPeak, state.inputPeak);
+        outputPeak = juce::jmax (outputPeak, state.outputPeak);
+        start += length;
+    }
+    if (total > 0)
+    {
+        auto state = uiState.load();
+        state.inputPeak = inputPeak;
+        state.outputPeak = outputPeak;
+        uiState.store (state);
+    }
+}
+
+void SubConjurerAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
+{
     const int numSamples = buffer.getNumSamples();
     const int numChannels = buffer.getNumChannels();
 
@@ -174,42 +216,45 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
     sattari::subconjurer::feedPitchInput (buffer.getArrayOfReadPointers(), numChannels, numSamples,
                                         monoScratch.data(), (int) monoScratch.size(), pitchDetector);
 
-    // Re-estimate the fundamental on a decimated schedule (analysis is O(window*lags)).
-    // Saturate at the hop to avoid overflow for an oversized callback.
-    if (numSamples >= analysisHop - analysisAccumulator)
-        analysisAccumulator = analysisHop;
-    else
-        analysisAccumulator += numSamples;
-    // Hold the last detected pitch between analyses. Falling back to the gliding
-    // pitch made Follow Pitch crawl towards a new note at small buffer sizes.
-    float wantedHz = followTargetHz;
-    if (tuning == 0 && analysisAccumulator >= analysisHop)
+    const bool autoNote = tuning == 1 && apvts.getRawParameterValue ("followKey")->load() > 0.5f;
+    int songRoot = -1;
+    if (autoNote)
+        if (const auto s = sessionReader.current(); s.valid)
+            songRoot = s.root;
+
+    // Re-estimate the fundamental on a decimated schedule (analysis is O(window*lags)),
+    // only where something uses it, and only while there is low end to measure.
+    // Between readings the last accepted pitch holds.
+    analysisAccumulator += numSamples;
+    if (analysisAccumulator >= analysisHop)
     {
         analysisAccumulator = 0;
-        const auto detected = pitchDetector.analyse (0.22f);
-        if (detected.voiced)
+        if ((tuning == 0 || (autoNote && songRoot < 0)) && strongLow.active())
         {
-            wantedHz = detected.frequencyHz;
-            // Octave-continuity guard: fold a fresh estimate
-            // that leaps more than ~a fifth back toward the running pitch, so the
-            // sub stays locked instead of jumping an octave on a mis-detection.
-            wantedHz = sattari::dsp::foldToOctaveNear (wantedHz, followTargetHz);
-            followTargetHz = wantedHz;
+            const auto detected = pitchDetector.analyse (0.22f);
+            if (! detected.voiced)
+                steadyPitch.reset();
+            else if (steadyPitch.accept (detected.frequencyHz, detected.confidence))
+            {
+                // Octave-continuity guard: fold an estimate that leaps more than about
+                // a fifth back toward the running pitch, so a mis-detection does not
+                // jump an octave.
+                const float folded = sattari::dsp::foldToOctaveNear (detected.frequencyHz, followTargetHz);
+                // Ease into small corrections, so equal kicks do not wobble; jump to new notes.
+                const bool sameNote = std::abs (std::log2 (folded / followTargetHz)) < 50.0f / 1200.0f;
+                followTargetHz += (sameNote ? 0.2f : 1.0f) * (folded - followTargetHz);
+                trackNote.hear (detected.frequencyHz);
+            }
         }
     }
 
-    for (const auto metadata : midi)
-        if (metadata.getMessage().isNoteOn())
-            midiTargetHz = midiNoteToHz (metadata.getMessage().getNoteNumber());
-
+    float wantedHz = followTargetHz;
+    int noteSource = 0;
     if (tuning == 1)
     {
         int lockNote = (int) *apvts.getRawParameterValue ("note");
-        // Follow Song Key: override the locked note with the published session
-        // root when enabled and a fresh key is on the bus.
-        if (apvts.getRawParameterValue ("followKey")->load() > 0.5f)
-            if (auto s = sessionReader.current(); s.valid)
-                lockNote = s.root;
+        if (songRoot >= 0)                  { lockNote = songRoot;  noteSource = 1; }
+        else if (autoNote && trackNote.current() >= 0) { lockNote = trackNote.current(); noteSource = 2; }
         wantedHz = midiNoteToHz (noteNameToMidi (lockNote));
     }
     else if (tuning == 2)
@@ -255,7 +300,9 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         float monoInput = 0.0f;
         for (int ch = 0; ch < numChannels; ++ch)
             monoInput += buffer.getReadPointer (ch)[i] / (float) numChannels;
-        const float envelope = envelopeFollower.processRectified (monoInput);
+        const float low = lowBand.process (monoInput);
+        strongLow.process (low);
+        const float envelope = envelopeFollower.processRectified (low);
         lastEnvelope = envelope;
         inputPeak = juce::jmax (inputPeak, std::abs (monoInput));
 
@@ -265,9 +312,42 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         if (oscillatorPhase >= twoPi)
             oscillatorPhase -= twoPi;
 
-        float sub = std::sin (oscillatorPhase);
-        sub += richness * harmonic2Scale * std::sin (2.0f * oscillatorPhase);
-        sub += richness * harmonic3Scale * std::sin (3.0f * oscillatorPhase);
+        const auto tone = [=] (float phase)
+        {
+            return std::sin (phase) + richness * harmonic2Scale * std::sin (2.0f * phase)
+                                    + richness * harmonic3Scale * std::sin (3.0f * phase);
+        };
+        if (hits.process (monoInput))
+        {
+            sinceHit = 0;
+            lowAtHit = strongLow.level();
+            const float side = hits.positive() ? 1.0f : -1.0f;
+            hitPolarity += (hitPolarity == 0.0f ? 1.0f : 0.2f) * (side - hitPolarity);
+        }
+        // Restart the cycle only for hits that bring real low end: a snare over a
+        // ringing sub must leave it alone. That shows a little after the hit starts,
+        // so continue from where a cycle begun at the hit would be by now. The side
+        // is the one hits usually start on: one odd reading must not flip the sub.
+        if (sinceHit >= 0)
+        {
+            if (strongLow.active() && strongLow.level() > 1.5f * lowAtHit + 0.02f)
+            {
+                fadingPhase = oscillatorPhase;
+                oscillatorPhase = std::fmod (phaseInc * (float) sinceHit + (hitPolarity >= 0.0f ? 0.0f : juce::MathConstants<float>::pi), twoPi);
+                hitFade = 0.0f;
+                sinceHit = -1;
+            }
+            else if (++sinceHit > hitWindow)
+                sinceHit = -1;
+        }
+        float sub = tone (oscillatorPhase);
+        if (hitFade < 1.0f)   // short crossfade from the old cycle, so a new hit does not click
+        {
+            fadingPhase += phaseInc;
+            if (fadingPhase >= twoPi) fadingPhase -= twoPi;
+            sub = hitFade * sub + (1.0f - hitFade) * tone (fadingPhase);
+            hitFade = juce::jmin (1.0f, hitFade + hitFadeStep);
+        }
         sub = softClip (sub * modeDrive) * envelope * amount * 2.2f;
         if (saturation > 0.0f)
         {
@@ -284,8 +364,14 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
             const float dry = buffer.getReadPointer (ch)[i] * dryMix;
             mixedPeak = juce::jmax (mixedPeak, std::abs (dry + sub));
         }
-        if (mixedPeak > ceiling)
-            limiterState = juce::jmin (limiterState, ceiling / (mixedPeak + 1.0e-9f));
+        const float needed = mixedPeak > ceiling ? ceiling / (mixedPeak + 1.0e-9f) : 1.0f;
+        if (needed < 1.0f && needed <= limiterState * 1.1f)
+        {
+            limiterState = juce::jmin (limiterState, needed);
+            limiterHold = limiterHoldSamples;
+        }
+        else if (limiterHold > 0)
+            --limiterHold;
         else
             limiterState += limiterRecoveryCoeff * (1.0f - limiterState);
 
@@ -304,7 +390,7 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         limiterState,
         inputPeak,
         outputPeak,
-        apvts.getRawParameterValue ("followKey")->load() > 0.5f
+        noteSource
     });
 }
 

@@ -55,7 +55,7 @@ public:
         float limiterGain = 1.0f;
         float inputPeak = 0.0f;
         float outputPeak = 0.0f;
-        bool followingKey = false;
+        int noteSource = 0;   // Lock Note: 0 = chosen note, 1 = song key, 2 = this track
     };
     UiState currentUiState() const noexcept { return uiState.load(); }
 
@@ -66,6 +66,7 @@ private:
 
     float midiNoteToHz (int note) const;
     int noteNameToMidi (int index) const;
+    void processChunk (juce::AudioBuffer<float>&);
 
     juce::AudioProcessorValueTreeState apvts;
     sattari::presets::SattariPresetManager presetBank { apvts, "sub-conjurer" };   // after apvts
@@ -83,6 +84,14 @@ private:
     float midiTargetHz = 55.0f; // last note-on target; persists across host blocks
     float followTargetHz = 55.0f; // last detected pitch; persists across host blocks
     float limiterState = 1.0f;
+    int limiterHold = 0, limiterHoldSamples = 1;
+    sattari::subconjurer::LowBand lowBand;       // what triggers the sub
+    sattari::subconjurer::HitDetector hits;
+    sattari::subconjurer::StrongLow strongLow;
+    sattari::subconjurer::SteadyPitch steadyPitch;
+    sattari::subconjurer::TrackNote trackNote;
+    int sinceHit = -1, hitWindow = 2400;         // samples since an unconfirmed hit, -1 = none
+    float lowAtHit = 0.0f, hitPolarity = 0.0f, fadingPhase = 0.0f, hitFade = 1.0f, hitFadeStep = 0.005f;
     // Ramped so moving a control or changing preset does not click.
     juce::SmoothedValue<float> amountRamp, dryRamp, richnessRamp, saturationRamp, ceilingRamp;
     void updateRampTargets();

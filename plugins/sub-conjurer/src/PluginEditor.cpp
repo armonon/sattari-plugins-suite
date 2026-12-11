@@ -58,8 +58,9 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
     tuning.addItemList (juce::StringArray {
         "Follow Pitch", "Lock Note", "MIDI Note"
     }, 1);
-    setupCaption (noteLabel, "Root");
-    setupCombo (note, "Root note");
+    setupCaption (noteLabel, "Sub note");
+    setupCombo (note, "Sub note");
+    note.setTooltip ("The note the sub plays when Auto note is off.");
     note.addItemList (juce::StringArray {
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
     }, 1);
@@ -71,6 +72,7 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
 
     addAndMakeVisible (subOnly);
     addAndMakeVisible (followKey);
+    followKey.setTooltip ("Picks the sub note for you: the song key if a Sattari plug-in shares it, otherwise the note heard on this track. Turn it off to choose the note yourself.");
     addAndMakeVisible (pitchMetric);
     addAndMakeVisible (inputMetric);
     addAndMakeVisible (outputMetric);
@@ -165,7 +167,7 @@ void SubConjurerAudioProcessorEditor::timerCallback()
     header.setStatus (live ? "GENERATING SUB" : "READY", live);
     pitchMetric.setValue (
         uiState.frequencyHz > 0.0f ? juce::String (uiState.frequencyHz, 1) : "--",
-        uiState.followingKey ? "Hz / Compass" : "Hz");
+        uiState.noteSource == 1 ? "Hz / song key" : uiState.noteSource == 2 ? "Hz / this track" : "Hz");
     inputMetric.setValue (
         juce::String (juce::Decibels::gainToDecibels (
             juce::jmax (uiState.inputPeak, 1.0e-6f)), 1),
@@ -212,21 +214,22 @@ void SubConjurerAudioProcessorEditor::applyPreset (int presetIndex)
 {
     struct Preset
     {
-        int mode, tuning, note, octave;
+        int mode, octave;
         float amount, dry, richness, glide, saturation, attack, release, limiter;
     };
 
+    // Presets shape the sound only. The note and how it is chosen belong to the song.
     static constexpr Preset presets[] = {
-        { 3, 1, 9, 1, 0.78f, 0.28f, 0.20f, 0.00f, 0.20f, 0.006f, 0.160f, 0.82f },
-        { 3, 1, 9, 1, 1.25f, 0.22f, 0.58f, 0.06f, 0.65f, 0.004f, 0.260f, 0.78f },
-        { 1, 0, 7, 1, 0.72f, 0.52f, 0.34f, 0.15f, 0.25f, 0.012f, 0.220f, 0.84f },
-        { 4, 0, 9, 1, 1.05f, 0.40f, 0.26f, 0.00f, 0.30f, 0.002f, 0.120f, 0.80f },
-        { 1, 1, 7, 1, 1.18f, 0.32f, 0.45f, 0.04f, 0.45f, 0.007f, 0.280f, 0.78f },
-        { 0, 1, 9, 1, 0.62f, 0.55f, 0.24f, 0.10f, 0.15f, 0.018f, 0.340f, 0.86f },
-        { 0, 0, 9, 1, 0.35f, 0.70f, 0.10f, 0.05f, 0.05f, 0.020f, 0.200f, 0.88f },
-        { 2, 1, 7, 1, 1.05f, 0.20f, 0.36f, 0.25f, 0.35f, 0.015f, 0.460f, 0.76f },
-        { 1, 1, 9, 1, 0.82f, 0.36f, 0.18f, 0.00f, 0.20f, 0.003f, 0.080f, 0.84f },
-        { 2, 1, 0, 1, 1.32f, 0.18f, 0.50f, 0.30f, 0.40f, 0.030f, 0.620f, 0.74f }
+        { 3, 1, 0.78f, 0.28f, 0.20f, 0.00f, 0.20f, 0.006f, 0.160f, 0.82f },
+        { 3, 1, 1.25f, 0.22f, 0.58f, 0.06f, 0.65f, 0.004f, 0.260f, 0.78f },
+        { 1, 1, 0.72f, 0.52f, 0.34f, 0.15f, 0.25f, 0.012f, 0.220f, 0.84f },
+        { 4, 1, 1.05f, 0.40f, 0.26f, 0.00f, 0.30f, 0.002f, 0.120f, 0.80f },
+        { 1, 1, 1.18f, 0.32f, 0.45f, 0.04f, 0.45f, 0.007f, 0.280f, 0.78f },
+        { 0, 1, 0.62f, 0.55f, 0.24f, 0.10f, 0.15f, 0.018f, 0.340f, 0.86f },
+        { 0, 1, 0.35f, 0.70f, 0.10f, 0.05f, 0.05f, 0.020f, 0.200f, 0.88f },
+        { 2, 1, 1.05f, 0.20f, 0.36f, 0.25f, 0.35f, 0.015f, 0.460f, 0.76f },
+        { 1, 1, 0.82f, 0.36f, 0.18f, 0.00f, 0.20f, 0.003f, 0.080f, 0.84f },
+        { 2, 1, 1.32f, 0.18f, 0.50f, 0.30f, 0.40f, 0.030f, 0.620f, 0.74f }
     };
 
     if (! juce::isPositiveAndBelow (presetIndex, (int) std::size (presets)))
@@ -234,8 +237,6 @@ void SubConjurerAudioProcessorEditor::applyPreset (int presetIndex)
 
     const auto& value = presets[presetIndex];
     setParameterValue ("mode", (float) value.mode);
-    setParameterValue ("tuning", (float) value.tuning);
-    setParameterValue ("note", (float) value.note);
     setParameterValue ("octave", (float) value.octave);
     setParameterValue ("amount", value.amount);
     setParameterValue ("dry", value.dry);
