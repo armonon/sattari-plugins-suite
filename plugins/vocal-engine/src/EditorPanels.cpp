@@ -60,13 +60,17 @@ DetailStrip::DetailStrip (VocalEngineProcessor& p, int knob)
         auto& l = labels[(size_t) d];
         styleCaption (l, detailNames[knob][d], 11.0f);
         addAndMakeVisible (l);
+        l.setJustificationType (juce::Justification::centred);
+        l.setMinimumHorizontalScale (0.7f);
         auto& v = values[(size_t) d];
-        styleCaption (v, {}, 11.0f);
-        v.setJustificationType (juce::Justification::centredRight);
+        styleCaption (v, {}, 10.0f);
+        v.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (v);
         auto& s = sliders[(size_t) d];
-        s.setSliderStyle (juce::Slider::LinearHorizontal);
-        s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        compactRotary (s);
+        s.setPopupDisplayEnabled (false, false, nullptr);   // the offset is shown under the knob
+        s.getProperties().set ("bipolar", true);
+        s.setRotaryParameters (juce::degreesToRadians (225.0f), juce::degreesToRadians (495.0f), true);
         s.setDoubleClickReturnValue (true, 0.5);
         describe (s, juce::String (knobNames[knob]) + " " + detailNames[knob][d],
                   juce::String (knobNames[knob]) + " > " + detailNames[knob][d] + ": middle is the preset's own value (double-click to return there)");
@@ -80,15 +84,16 @@ DetailStrip::DetailStrip (VocalEngineProcessor& p, int knob)
 
 void DetailStrip::resized()
 {
+    // Two by two: a small knob, its name, and its offset from the preset's own value.
     auto r = getLocalBounds();
-    const int h = r.getHeight() / detailsPerKnob;
+    const int cellW = r.getWidth() / 2, cellH = r.getHeight() / 2;
     for (int d = 0; d < detailsPerKnob; ++d)
     {
-        auto row = r.removeFromTop (h);
-        auto captionRow = row.removeFromTop (std::min (14, row.getHeight() / 2));
-        values[(size_t) d].setBounds (captionRow.removeFromRight (36));
-        labels[(size_t) d].setBounds (captionRow);
-        sliders[(size_t) d].setBounds (row.withTrimmedBottom (2));
+        auto cell = juce::Rectangle<int> (r.getX() + (d % 2) * cellW, r.getY() + (d / 2) * cellH, cellW, cellH);
+        values[(size_t) d].setBounds (cell.removeFromBottom (12));
+        labels[(size_t) d].setBounds (cell.removeFromBottom (13));
+        const int knob = std::min (cell.getWidth(), cell.getHeight());
+        sliders[(size_t) d].setBounds (cell.withSizeKeepingCentre (knob, knob));
     }
 }
 
@@ -142,7 +147,7 @@ ChannelStrip::ChannelStrip (VocalEngineProcessor& p, int b) : bus (b)
         addAndMakeVisible (*button);
     }
     mute.setColour (juce::TextButton::buttonOnColourId, redZone.withAlpha (0.7f));
-    solo.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffffc04d).withAlpha (0.7f));
+    solo.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffffd166));
     buttons.push_back (std::make_unique<ButtonAttachment> (apvts, busId (b, BusMute), mute));
     buttons.push_back (std::make_unique<ButtonAttachment> (apvts, busId (b, BusSolo), solo));
 }

@@ -25,11 +25,25 @@ mixing.
 
 ## The main screen
 
-- **Modes** (the menu under each knob) change what the knob does. For example, Lock can be
-  Natural, Tight, Melodic, Robotic or Vox; Layers can be Off, Double, Wide, Harmony or Choir.
-- **Sound shaping ▾** opens four sliders under each knob. The middle of each slider is the
-  preset's own setting. When some are moved, the button tells you how many.
-- **Lock tuning** (the row under the knobs):
+The main screen is laid out like a mixing desk: one channel strip for each of the six
+controls (Impact, Lock, Texture, Presence, Layers and Space), and a master section on the
+right.
+
+- **Fader**: how much of that control you get. The lights beside it show the live amount,
+  where Expression and the Performance Map are driving it right now. The top of the fader
+  travel is marked red: past it, the effect is deliberately extreme.
+- **Mode buttons** (under the name plate) change what the control does. For example, Lock can
+  be Natural, Tight, Melodic, Robotic or Vox; Layers can be Off, Double, Wide, Harmony or
+  Choir.
+- **Sound shaping ▾** (top of the master section) adds four small knobs to each strip. Each
+  knob points straight up at the preset's own setting, and the number under it is how far
+  you have moved it. When some are moved, the button tells you how many.
+- **Master section**: input and output gain with their meters, the Performance Map,
+  Expression, Morph and Lock tuning.
+- **Header**: preset, quality, key and scale, Undo and Redo, and the Mixer, Studio, Scope and
+  Assistant panels. **Bottom bar**: Smart Lock, Scenes and A/B Compare, which stay in reach
+  whichever panel is open.
+- **Lock tuning** (in the master section):
   - **MIDI: Note**: play a MIDI note and your voice locks to it. Play a melody and the vocal
     follows it. Let go of every note and Lock goes back to the key.
   - **MIDI: Chord**: hold a chord and its notes become the scale, so the tuning follows the
@@ -69,7 +83,7 @@ mixing.
 
 ## Tips
 
-- Turn the **Lock** knob up until the tuning sounds right, then use **Sound shaping → Speed**
+- Push the **Lock** fader up until the tuning sounds right, then use **Sound shaping → Speed**
   under Lock to change how quickly it reacts (fast for the hard-tuned sound, slow for natural)
   and **Humanize** to keep more of your natural movement.
 - **Smart Lock** (bottom bar) keeps the parts you like, for example your Lock and Key settings,
@@ -84,5 +98,5 @@ mixing.
 | Tuning goes to the wrong notes | Check Key and Scale; or use MIDI Chord mode |
 | Voice sounds delayed while recording | Set Quality to Tracking (lowest delay) |
 | MIDI does nothing | Set Lock tuning → MIDI to Note or Chord, and route MIDI to the plugin's track |
-| Too much reverb on fast lines | Smart Reverb ducks while you sing; turn the Space knob down or try Room |
+| Too much reverb on fast lines | Smart Reverb ducks while you sing; turn the Space fader down or try Room |
 | CPU is high | Layers' Harmony and Choir modes cost the most; Double and Off cost the least |

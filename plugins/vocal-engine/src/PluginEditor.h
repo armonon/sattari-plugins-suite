@@ -6,15 +6,22 @@
 
 namespace ve::ui
 {
-inline const juce::Colour background { 0xff121418 };
-inline const juce::Colour panel      { 0xff1b1e24 };
-inline const juce::Colour track      { 0xff2a2e36 };
-inline const juce::Colour accent     { 0xff4fa3ff };
-inline const juce::Colour redZone    { 0xffff5a5f };
-inline const juce::Colour text       { 0xffe6e8ec };
-inline const juce::Colour quietText  { 0xff969da8 };   // >= 4.5:1 (WCAG AA) on background, panel and track
-inline const juce::Colour toggleText { 0xffc4c8cf };   // tick-box labels: readable on the panels
-inline const juce::Colour focusRing  { 0xffffd166 };   // keyboard focus outline
+// Console palette: warm charcoal, amber and cream, like a lit mixing desk.
+inline const juce::Colour background { 0xff191714 };
+inline const juce::Colour panel      { 0xff141210 };   // header, bottom bar and overlays' raised parts
+inline const juce::Colour track      { 0xff2b2722 };   // control backgrounds and lanes
+inline const juce::Colour line       { 0xff38332c };   // borders
+inline const juce::Colour stripTop   { 0xff211e1a };   // channel strip gradient
+inline const juce::Colour stripBottom{ 0xff1b1916 };
+inline const juce::Colour plate      { 0xff0f0e0c };   // name plates and meter wells
+inline const juce::Colour accent     { 0xfff5a24b };
+inline const juce::Colour accentDim  { 0xff3a2a14 };   // selected mode button
+inline const juce::Colour onAccent   { 0xff2a1700 };   // text on a solid accent button
+inline const juce::Colour redZone    { 0xffff6b6b };
+inline const juce::Colour text       { 0xfff3ede4 };
+inline const juce::Colour quietText  { 0xffa39a8c };   // >= 4.5:1 (WCAG AA) on background, panel and track
+inline const juce::Colour toggleText { 0xffd6cfc3 };   // tick-box labels: readable on the panels
+inline const juce::Colour focusRing  { 0xff6fd3ff };   // keyboard focus outline: cool, so it never blends into the amber
 
 class Look : public juce::LookAndFeel_V4
 {
@@ -27,6 +34,7 @@ public:
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool highlighted, bool down) override;
     void drawComboBox (juce::Graphics&, int width, int height, bool down, int bx, int by, int bw, int bh, juce::ComboBox&) override;
     static void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float corner = 4.0f);
+    void drawFader (juce::Graphics&, juce::Rectangle<float> travel, float pos, juce::Slider&);
 };
 
 // Gives a component a screen-reader title and, where the component shows tooltips, the
@@ -78,6 +86,29 @@ class MenuButton : public juce::TextButton
 public:
     using juce::TextButton::TextButton;
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+};
+
+// A knob's modes as a column of lit buttons (one per mode), bound to the choice parameter.
+// Each click is one complete host gesture.
+class ModeSelector : public juce::Component
+{
+public:
+    ModeSelector (juce::RangedAudioParameter&, const juce::StringArray& names, const juce::String& knobName, std::function<void()> beforeChange);
+    void resized() override;
+    int selected() const { return current; }
+    int count() const { return buttons.size(); }
+
+private:
+    class ModeButton : public juce::TextButton
+    {
+    public:
+        using juce::TextButton::TextButton;
+        void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    };
+    juce::OwnedArray<ModeButton> buttons;
+    std::function<void()> before;
+    int current = -1;
+    juce::ParameterAttachment attachment;
 };
 
 // One rack slot: module picker, on/off, move left/right and a button that opens the
@@ -184,7 +215,11 @@ private:
 
     std::array<ve::ui::ParamSlider, ve::NumKnobs> knobs;
     std::array<juce::Label, ve::NumKnobs> knobLabels;
-    std::array<juce::ComboBox, ve::NumKnobs> modeBoxes;
+    std::array<juce::Label, ve::NumKnobs> knobValues;                 // the fader's value under each strip
+    std::vector<std::unique_ptr<ve::ui::ModeSelector>> modes;          // the mode buttons in each strip
+    std::array<juce::Rectangle<int>, ve::NumKnobs> stripBounds;        // painted channel strips (base coordinates)
+    juce::Rectangle<int> masterBounds;
+    juce::Label masterLabel;
     std::vector<std::unique_ptr<ve::ui::DetailStrip>> details;
     juce::Label detailsCaption;
     juce::TextButton detailsButton;   // Simple / Detailed: shows or hides Sound Shaping

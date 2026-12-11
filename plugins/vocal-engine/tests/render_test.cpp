@@ -432,7 +432,8 @@ int main (int argc, char** argv)
 
     // --snapshot <file.png> [scale] [panel]: render the editor offscreen (scale 1 or 2, default 2)
     // with a shared module in slot 7 and two macros assigned, save it, then exit. panel is
-    // one of the header buttons to press first: Mixer, Studio or Assistant.
+    // one of the header buttons to press first: Mixer, Studio, Scope or Assistant, or Details to
+    // open Sound shaping.
     if ((argc >= 3 && argc <= 5) && (juce::String (argv[1]) == "--snapshot" || juce::String (argv[1]) == "--render-ui"))   // --render-ui: the suite CI name
     {
         const float scale = argc >= 4 ? juce::jlimit (1.0f, 3.0f, (float) std::atof (argv[3])) : 2.0f;
@@ -443,6 +444,7 @@ int main (int argc, char** argv)
         p.setMappingTarget (1, 0, 6 * ve::rack::macroControls + 2);
         setParam (p, ve::rack::macroId (0).toRawUTF8(), 0.4f);
         render512 (p, tone (2.0, 220.0, 0.6f));
+        if (argc == 5 && juce::String (argv[4]) == "Details") p.editorDetails = 1;
         std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
         if (argc == 5)
             for (auto* child : editor->getChildren())

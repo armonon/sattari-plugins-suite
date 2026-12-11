@@ -113,7 +113,7 @@ jobs:
           (cd dist && shasum -a 256 SattariVocalEngine-macOS-universal.zip > SattariVocalEngine-macOS-universal.zip.sha256)
       - name: Build installer (.pkg)
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/vocal-engine-v* ]]; then V="${GITHUB_REF_NAME#vocal-engine-v}"; else V="0.3.0-dev.${GITHUB_SHA::7}"; fi
+          if [[ "$GITHUB_REF" == refs/tags/vocal-engine-v* ]]; then V="${GITHUB_REF_NAME#vocal-engine-v}"; else V="0.3.1-dev.${GITHUB_SHA::7}"; fi
           plugins/vocal-engine/packaging/macos/build-installer.sh "$ART" "$V" dist
       - name: Installer smoke test (install, check the bundles, auval)
         run: |

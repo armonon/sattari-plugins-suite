@@ -528,7 +528,94 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         for (auto bg : { juce::Colour (0xffa3aaa6), juce::Colour (0xff8b938f) })
             if (const double r = ratio (juce::Colour (0xff1e2326), bg); r < worst) { worst = r; worstPair = "Scope ink on grey"; }
         if (const double r = ratio (juce::Colour (0xff7dffb4), juce::Colour (0xff0d2a1a)); r < worst) { worst = r; worstPair = "Scope phosphor text"; }
+        // Console surfaces: name plates, lit mode buttons, solid accent buttons, the strips.
+        for (auto [fg, bg, name] : { std::tuple { ve::ui::accent, ve::ui::plate, "name plate" },
+                                     std::tuple { ve::ui::accent, ve::ui::accentDim, "selected mode" },
+                                     std::tuple { ve::ui::onAccent, ve::ui::accent, "text on an accent button" },
+                                     std::tuple { ve::ui::text, ve::ui::stripTop, "text on a strip" },
+                                     std::tuple { ve::ui::quietText, ve::ui::stripTop, "quiet text on a strip" },
+                                     std::tuple { ve::ui::quietText, ve::ui::stripBottom, "quiet text on a strip" } })
+            if (const double r = ratio (fg, bg); r < worst) { worst = r; worstPair = name; }
         check (worst >= 4.5, juce::String::formatted ("Text contrast meets WCAG AA everywhere: lowest %.2f:1 (", worst) + worstPair + ")");
+    }
+    {
+        // ---- U9: the Console layout ----
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        pump (5);
+
+        // Each strip's mode buttons: one per mode, and a click is one complete host gesture.
+        struct GestureCounter : juce::AudioProcessorParameter::Listener
+        {
+            int begins = 0, ends = 0;
+            void parameterValueChanged (int, float) override {}
+            void parameterGestureChanged (int, bool starting) override { (starting ? begins : ends)++; }
+        };
+        juce::StringArray modeProblems;
+        for (int k = 0; k < NumKnobs; ++k)
+        {
+            const auto title = juce::String (knobNames[k]) + " mode";
+            auto* selector = dynamic_cast<ve::ui::ModeSelector*> (find (ed.get(), [&] (juce::Component* c) { return dynamic_cast<ve::ui::ModeSelector*> (c) != nullptr && c->getTitle() == title; }));
+            if (selector == nullptr) { modeProblems.add (title + " missing"); continue; }
+            const int n = modeChoices (k).size();
+            if (selector->count() != n) modeProblems.add (title + juce::String::formatted (" has %d buttons for %d modes", selector->count(), n));
+            const int target = (juce::roundToInt (p.value (modeIds[k])) + 1) % n;
+            auto* button = dynamic_cast<juce::Button*> (selector->getChildComponent (target));
+            GestureCounter counter;
+            auto* param = p.apvts.getParameter (modeIds[k]);
+            param->addListener (&counter);
+            if (button != nullptr) { button->triggerClick(); pump (5); }
+            param->removeListener (&counter);
+            if (juce::roundToInt (p.value (modeIds[k])) != target || selector->selected() != target || counter.begins != 1 || counter.ends != 1)
+                modeProblems.add (title + juce::String::formatted (": clicked %d, now %d (%d begin, %d end)", target, juce::roundToInt (p.value (modeIds[k])), counter.begins, counter.ends));
+        }
+        check (modeProblems.isEmpty(), "U9: every strip has one lit button per mode, and a click selects it as one host gesture"
+                                           + (modeProblems.isEmpty() ? juce::String() : ": " + modeProblems.joinIntoString ("; ")));
+
+        // Nothing on the main screen overlaps or leaves the window: Simple, Detailed, and with
+        // the Assistant open (the strips narrow and the master section loses the Map).
+        auto layoutProblems = [&] (const char* state)
+        {
+            juce::StringArray problems;
+            std::vector<juce::Component*> shown;
+            for (auto* c : ed->getChildren())
+            {
+                if (! c->isVisible() || c->getBounds().isEmpty()) continue;
+                if (dynamic_cast<juce::TooltipWindow*> (c) != nullptr || dynamic_cast<juce::ResizableCornerComponent*> (c) != nullptr
+                    || dynamic_cast<juce::ResizableBorderComponent*> (c) != nullptr || dynamic_cast<ve::ui::AssistantPanel*> (c) != nullptr)
+                    continue;
+                shown.push_back (c);
+            }
+            auto name = [] (juce::Component* c)
+            {
+                if (auto* l = dynamic_cast<juce::Label*> (c)) return "label '" + l->getText() + "'";
+                if (auto* b = dynamic_cast<juce::Button*> (c)) return "button '" + b->getButtonText() + "'";
+                return c->getTitle().isNotEmpty() ? c->getTitle() : juce::String (typeid (*c).name());
+            };
+            const juce::Rectangle<int> window (0, 0, VocalEngineEditor::baseWidth, VocalEngineEditor::baseHeight);
+            for (size_t i = 0; i < shown.size(); ++i)
+            {
+                if (! window.contains (shown[i]->getBounds())) problems.add (name (shown[i]) + " leaves the window");
+                for (size_t j = i + 1; j < shown.size(); ++j)
+                    if (shown[i]->getBounds().intersects (shown[j]->getBounds()))
+                        problems.add (name (shown[i]) + " overlaps " + name (shown[j]));
+            }
+            return problems.isEmpty() ? juce::String() : juce::String (state) + ": " + problems.joinIntoString (", ");
+        };
+        juce::StringArray layout;
+        auto* details = dynamic_cast<juce::Button*> (find (ed.get(), [] (juce::Component* c) { return c->getTitle() == "Sound shaping"; }));
+        auto* assistantButton = dynamic_cast<juce::Button*> (find (ed.get(), [] (juce::Component* c) { return c->getTitle() == "Assistant"; }));
+        int stripsShown = 0;
+        if (auto problems = layoutProblems ("Simple"); problems.isNotEmpty()) layout.add (problems);
+        if (details != nullptr) { details->triggerClick(); pump (5); }
+        walk (ed.get(), [&] (juce::Component* c) { if (dynamic_cast<ve::ui::DetailStrip*> (c) != nullptr && c->isVisible()) ++stripsShown; });
+        if (auto problems = layoutProblems ("Detailed"); problems.isNotEmpty()) layout.add (problems);
+        if (assistantButton != nullptr) { assistantButton->triggerClick(); pump (5); }
+        if (auto problems = layoutProblems ("Detailed with the Assistant"); problems.isNotEmpty()) layout.add (problems);
+        check (details != nullptr && assistantButton != nullptr && stripsShown == NumKnobs && layout.isEmpty(),
+               "U9: no control on the main screen overlaps another or leaves the window (Simple, Detailed, Assistant open)"
+                   + (layout.isEmpty() ? juce::String() : ": " + layout.joinIntoString (" | ").substring (0, 600)));
+        ed.reset();
     }
     tmp.deleteRecursively();
 }

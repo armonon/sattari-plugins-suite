@@ -90,10 +90,20 @@ defaults and the architecture comes from the stored preset.
 
 ## Since v0.3: Lock control and the Scope
 
-**Simple view.** The main screen opens with the six knobs, their modes, Lock tuning and the
-Map. **Sound shaping ▾** shows the 24 detail sliders. Its button says how many of them are
-away from the preset's value, and the choice is saved with the session. Text meets WCAG 2.1
-AA contrast (lowest 4.98:1, checked by the suite).
+**Console UI.** The editor is laid out like a mixing desk, in charcoal, amber and cream.
+Each of the six controls is a channel strip: an amber name plate, a column of lit mode
+buttons, and a fader with an LED column beside it showing the live amount (where
+Expression and the Map are driving it). The fader's red zone starts at 85 %. A master
+section holds input and output gain with meters, the Performance Map, Expression, Morph and
+Lock tuning. The header carries the Mixer, Studio, Scope and Assistant panels; the bottom bar
+carries Smart Lock, Scenes and A/B, so they stay in reach over every panel.
+
+**Simple view.** The strips open without Sound shaping. **Sound shaping ▾** adds the 24
+detail controls as four small bipolar knobs per strip, centred on the preset's value. Its
+button says how many are away from the preset's value, and the choice is saved with the
+session. Text meets WCAG 2.1 AA contrast (lowest 5.04:1, checked by the suite, Console
+surfaces included), and the suite checks that no main-screen control overlaps another in
+Simple, Detailed and Assistant layouts.
 
 **Lighter Layers.** Layers' pitch tracker and VoxSynth analyser now run only for the paths
 that use them: the tracker for Wide, Harmony and Choir, the analyser for Choir. With Doubles
@@ -222,7 +232,7 @@ Options:
 | `src/PluginState.cpp` | Saving and loading sessions: binary format, repair, migration, load reports |
 | `src/rack/VeRack.*` | Slot types, rack parameters, stage units and shared-module units |
 | `src/dsp/` | Gate, Lock (Extreme Live engine + VoxSynth Vox mode), Presence, Impact, Texture, Layers (doubles, wide, harmony, VoxSynth choir), bus strip, FDN reverb, Space (delay, throws, atmosphere), limiter, analyser |
-| `src/PluginEditor.*` | Look, main screen with knobs and details, header, morph and Smart Lock strip |
+| `src/PluginEditor.*` | Console look (palette, faders, mode buttons), channel strips, master section, header and bottom bar |
 | `src/EditorPanels.*` | Mixer, Studio (Processors, Performance, Rack) and the Assistant panel |
 | `src/Scope.h`, `src/ScopePanel.*` | Scope capture (lock-free, sample-aligned), timebase, trigger, readouts, pitch trail; the panel |
 | `src/LockMidi.h` | Held MIDI notes for Lock's Note and Chord modes (grid-timed, allocation-free) |
