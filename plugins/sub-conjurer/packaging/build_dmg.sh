@@ -36,6 +36,11 @@ AU="$ART/AU/Sub Conjurer.component"
 VST3="$ART/VST3/Sub Conjurer.vst3"
 [ -d "$AU" ] && [ -d "$VST3" ] || { echo "build the SubConjurer_AU and SubConjurer_VST3 targets first"; exit 2; }
 
+# 0.1.1 was packaged from a tree with no build type, so the compiler did not
+# optimise it and it could not keep up with real time. Refuse to do that again.
+CACHE="$(cd "$ART" && while [ "$PWD" != / ] && [ ! -f CMakeCache.txt ]; do cd ..; done; echo "$PWD/CMakeCache.txt")"
+grep -qE '^CMAKE_BUILD_TYPE:[A-Z]+=(Release|RelWithDebInfo)$' "$CACHE" || { echo "not a Release build: $CACHE"; exit 2; }
+
 step "Sign universal plug-ins"
 mkdir -p "$WORK/plugins" "$WORK/dmg" "$OUT"
 ditto "$AU" "$WORK/plugins/Sub Conjurer.component"

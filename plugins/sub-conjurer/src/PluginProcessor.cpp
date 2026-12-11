@@ -104,6 +104,7 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     smoothedHz = 55.0f;
     targetHz = 55.0f;
     midiTargetHz = 55.0f;
+    followTargetHz = 55.0f;
     limiterState = 1.0f;
     monoScratch.resize ((size_t) juce::jmax (kRealtimeScratchReserve, juce::jmax (samplesPerBlock, 32)));
     sessionReader.start();   // poll the cross-plugin session bus off the audio thread
@@ -112,10 +113,26 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     // ~90 ms so the 25 Hz floor still gets a couple of periods inside the window.
     pitchDetector.prepare (sampleRate, 25.0f, 160.0f, 0.090f);
     analysisAccumulator = 0;
-    analysisHop = juce::jmax (512, samplesPerBlock);
+    analysisHop = juce::jmax ((int) (sampleRate * 0.0105), samplesPerBlock);   // same pace at every sample rate
+
+    for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp })
+        ramp->reset (sampleRate, 0.02);
+    updateRampTargets();
+    for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp })
+        ramp->setCurrentAndTargetValue (ramp->getTargetValue());
 
     // Sample-rate-correct limiter recovery (~20 ms) instead of a fixed per-sample step.
     limiterRecoveryCoeff = 1.0f - std::exp (-1.0f / (float) (sampleRate * 0.02));
+}
+
+void SubConjurerAudioProcessor::updateRampTargets()
+{
+    const auto value = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+    amountRamp.setTargetValue (value ("amount"));
+    dryRamp.setTargetValue (value ("subonly") > 0.5f ? 0.0f : value ("dry"));
+    richnessRamp.setTargetValue (value ("richness"));
+    saturationRamp.setTargetValue (value ("saturation"));
+    ceilingRamp.setTargetValue (value ("limiter"));
 }
 
 bool SubConjurerAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -146,15 +163,10 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
     const int mode = (int) *apvts.getRawParameterValue ("mode");
     const int tuning = (int) *apvts.getRawParameterValue ("tuning");
-    const float amount = *apvts.getRawParameterValue ("amount");
-    const float dryMix = *apvts.getRawParameterValue ("dry");
-    const float richness = *apvts.getRawParameterValue ("richness");
     const float attack = *apvts.getRawParameterValue ("attack");
     const float release = *apvts.getRawParameterValue ("release");
-    const float ceiling = *apvts.getRawParameterValue ("limiter");
     const float glide = *apvts.getRawParameterValue ("glide");
-    const float saturation = *apvts.getRawParameterValue ("saturation");
-    const bool subOnly = *apvts.getRawParameterValue ("subonly") > 0.5f;
+    updateRampTargets();
 
     // Feed this block's mono sum into the shared low-frequency pitch detector.
     // Host callbacks may exceed the prepareToPlay estimate. Consume all input in
@@ -168,19 +180,21 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         analysisAccumulator = analysisHop;
     else
         analysisAccumulator += numSamples;
-    float wantedHz = smoothedHz;
-    if (analysisAccumulator >= analysisHop)
+    // Hold the last detected pitch between analyses. Falling back to the gliding
+    // pitch made Follow Pitch crawl towards a new note at small buffer sizes.
+    float wantedHz = followTargetHz;
+    if (tuning == 0 && analysisAccumulator >= analysisHop)
     {
         analysisAccumulator = 0;
         const auto detected = pitchDetector.analyse (0.22f);
         if (detected.voiced)
         {
             wantedHz = detected.frequencyHz;
-            // Octave-continuity guard (Follow Pitch only): fold a fresh estimate
+            // Octave-continuity guard: fold a fresh estimate
             // that leaps more than ~a fifth back toward the running pitch, so the
             // sub stays locked instead of jumping an octave on a mis-detection.
-            if (tuning == 0 && smoothedHz > 0.0f)
-                wantedHz = sattari::dsp::foldToOctaveNear (wantedHz, smoothedHz);
+            wantedHz = sattari::dsp::foldToOctaveNear (wantedHz, followTargetHz);
+            followTargetHz = wantedHz;
         }
     }
 
@@ -211,18 +225,30 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
     const float glideTime = 0.001f + glide * 0.30f;
     const float glideCoeff = 1.0f - std::exp (-1.0f / (float) (currentSampleRate * glideTime));
     const float modeDrive = mode == 0 ? 0.9f : mode == 1 ? 1.25f : mode == 3 ? 1.45f : 1.1f;
-    const float harmonic2 = richness * (mode == 0 ? 0.10f : 0.22f);
-    const float harmonic3 = richness * (mode == 3 ? 0.16f : 0.08f);
+    const float harmonic2Scale = mode == 0 ? 0.10f : 0.22f;
+    const float harmonic3Scale = mode == 3 ? 0.16f : 0.08f;
     // Parallel saturation keeps low settings mostly clean instead of replacing
     // the whole sub with a heavily driven waveform. 808 mode still leans harder.
-    const float satK = 1.0f + saturation * (mode == 3 ? 5.0f : 3.0f);
-    const float satNorm = std::tanh (satK);
+    const float satScale = mode == 3 ? 5.0f : 3.0f;
+    float satK = 1.0f + saturationRamp.getCurrentValue() * satScale;
+    float satNorm = std::tanh (satK);
     float inputPeak = 0.0f;
     float outputPeak = 0.0f;
     float lastEnvelope = 0.0f;
 
     for (int i = 0; i < numSamples; ++i)
     {
+        const float amount = amountRamp.getNextValue();
+        const float dryMix = dryRamp.getNextValue();
+        const float richness = richnessRamp.getNextValue();
+        const float ceiling = ceilingRamp.getNextValue();
+        if (saturationRamp.isSmoothing())
+        {
+            satK = 1.0f + saturationRamp.getNextValue() * satScale;
+            satNorm = std::tanh (satK);
+        }
+        const float saturation = saturationRamp.getCurrentValue();
+
         // The analysis scratch now holds only the last chunk. Read this frame's
         // original channels before writing any output, preserving the previous
         // mono sum and envelope for the whole callback.
@@ -240,8 +266,8 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
             oscillatorPhase -= twoPi;
 
         float sub = std::sin (oscillatorPhase);
-        sub += harmonic2 * std::sin (2.0f * oscillatorPhase);
-        sub += harmonic3 * std::sin (3.0f * oscillatorPhase);
+        sub += richness * harmonic2Scale * std::sin (2.0f * oscillatorPhase);
+        sub += richness * harmonic3Scale * std::sin (3.0f * oscillatorPhase);
         sub = softClip (sub * modeDrive) * envelope * amount * 2.2f;
         if (saturation > 0.0f)
         {
@@ -255,7 +281,7 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         float mixedPeak = 0.0f;
         for (int ch = 0; ch < numChannels; ++ch)
         {
-            const float dry = subOnly ? 0.0f : buffer.getReadPointer (ch)[i] * dryMix;
+            const float dry = buffer.getReadPointer (ch)[i] * dryMix;
             mixedPeak = juce::jmax (mixedPeak, std::abs (dry + sub));
         }
         if (mixedPeak > ceiling)
@@ -266,7 +292,7 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* out = buffer.getWritePointer (ch);
-            const float dry = subOnly ? 0.0f : out[i] * dryMix;
+            const float dry = out[i] * dryMix;
             out[i] = (dry + sub) * limiterState;
             outputPeak = juce::jmax (outputPeak, std::abs (out[i]));
         }

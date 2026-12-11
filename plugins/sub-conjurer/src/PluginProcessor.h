@@ -7,6 +7,7 @@
 #include <sattari_audio_core/SattariPitchDetector.h>
 #include <sattari_audio_core/SattariPresetManager.h>
 #include <sattari_audio_core/SattariRealtime.h>
+#include "SubConjurerAnalysisFeed.h"
 
 class SubConjurerAudioProcessor final : public juce::AudioProcessor
 {
@@ -80,12 +81,16 @@ private:
     float smoothedHz = 55.0f;   // current glided oscillator frequency
     float targetHz = 55.0f;     // block target the oscillator glides toward
     float midiTargetHz = 55.0f; // last note-on target; persists across host blocks
+    float followTargetHz = 55.0f; // last detected pitch; persists across host blocks
     float limiterState = 1.0f;
+    // Ramped so moving a control or changing preset does not click.
+    juce::SmoothedValue<float> amountRamp, dryRamp, richnessRamp, saturationRamp, ceilingRamp;
+    void updateRampTargets();
     std::vector<float> monoScratch;
 
     // Shared suite pitch follower, tuned to the sub range (25-160 Hz), analysed on
     // a decimated hop schedule (the long analysis window spans several host blocks).
-    sattari::dsp::PitchDetector pitchDetector;
+    sattari::subconjurer::SubPitchTracker pitchDetector;
     int analysisHop = 512;
     int analysisAccumulator = 0;
     float limiterRecoveryCoeff = 0.001f;

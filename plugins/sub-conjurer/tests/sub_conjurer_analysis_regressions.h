@@ -321,6 +321,117 @@ inline int runSubConjurerAnalysisRegressions()
         processor.releaseResources();
     }
 
+    // Follow Pitch must reach a new note equally fast at every buffer size.
+    for (const int block : { 32, 64, 128, 512 })
+    {
+        SubConjurerAudioProcessor processor;
+        auto& params = processor.parameters();
+        const auto set = [&params] (const char* id, float value)
+        {
+            if (auto* parameter = params.getParameter (id))
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+        };
+        set ("mode", 0.0f); set ("tuning", 0.0f); set ("glide", 0.2f);
+        set ("subonly", 1.0f); set ("followKey", 0.0f);
+        constexpr double rate = 48000.0;
+        processor.prepareToPlay (rate, block);
+        double phase = 0.0;
+        juce::MidiBuffer midi;
+        for (int done = 0; done < (int) (rate * 2.5); done += block)
+        {
+            const double hz = done < (int) (rate * 2.0) ? 55.0 : 73.42;
+            juce::AudioBuffer<float> audio (2, block);
+            for (int i = 0; i < block; ++i)
+            {
+                const float input = 0.4f * (float) std::sin (phase);
+                phase += juce::MathConstants<double>::twoPi * hz / rate;
+                audio.setSample (0, i, input); audio.setSample (1, i, input);
+            }
+            processor.processBlock (audio, midi);
+        }
+        const float actual = processor.currentUiState().frequencyHz;
+        if (std::abs (actual - 73.42f) > 1.0f)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL Follow Pitch at buffer %d: %.2f Hz 500 ms after a move to 73.42\n", block, actual);
+        }
+        processor.releaseResources();
+    }
+
+    // Moving a control must not click: no sudden kink in a smooth low tone.
+    for (const char* id : { "amount", "dry", "subonly", "richness", "saturation", "limiter" })
+    {
+        SubConjurerAudioProcessor processor;
+        auto& params = processor.parameters();
+        constexpr double rate = 48000.0;
+        constexpr int block = 512;
+        processor.prepareToPlay (rate, block);
+        juce::MidiBuffer midi;
+        double phase = 0.0;
+        float older = 0.0f, old = 0.0f, worst = 0.0f;
+        for (int b = 0; b < 200; ++b)
+        {
+            if (b >= 100) params.getParameter (id)->setValueNotifyingHost ((b / 8) % 2 ? 1.0f : 0.0f);
+            juce::AudioBuffer<float> audio (2, block);
+            for (int i = 0; i < block; ++i)
+            {
+                const float input = 0.2f * (float) std::sin (phase);
+                phase += juce::MathConstants<double>::twoPi * 55.0 / rate;
+                audio.setSample (0, i, input); audio.setSample (1, i, input);
+            }
+            processor.processBlock (audio, midi);
+            for (int i = 0; i < block; ++i)
+            {
+                const float now = audio.getSample (0, i);
+                if (b > 50) worst = std::max (worst, std::abs (now - 2.0f * old + older));
+                older = old; old = now;
+            }
+        }
+        if (worst > 0.01f)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL moving %s clicks: jump %.4f\n", id, worst);
+        }
+        processor.releaseResources();
+    }
+
+   #if defined (NDEBUG)
+    // Real-time budget. 0.1.1 shipped needing several times real time, which no
+    // plug-in validator checks. The limit is generous so slower machines pass.
+    for (const double rate : { 48000.0, 96000.0, 192000.0 })
+    {
+        SubConjurerAudioProcessor processor;
+        auto& params = processor.parameters();
+        if (auto* tuning = params.getParameter ("tuning")) tuning->setValueNotifyingHost (0.0f);
+        constexpr int block = 256;
+        processor.prepareToPlay (rate, block);
+        juce::AudioBuffer<float> audio (2, block);
+        juce::MidiBuffer midi;
+        double phase = 0.0, spent = 0.0;
+        const int blocks = (int) (rate / block);
+        for (int b = 0; b < blocks; ++b)
+        {
+            for (int i = 0; i < block; ++i)
+            {
+                const float input = 0.4f * (float) std::sin (phase);
+                phase += juce::MathConstants<double>::twoPi * 55.0 / rate;
+                audio.setSample (0, i, input); audio.setSample (1, i, input);
+            }
+            const double start = juce::Time::getMillisecondCounterHiRes();
+            processor.processBlock (audio, midi);
+            spent += juce::Time::getMillisecondCounterHiRes() - start;
+        }
+        const double load = spent / (1000.0 * blocks * block / rate);
+        std::printf ("CPU at %.0f Hz: %.1f%% of real time\n", rate, load * 100.0);
+        if (load > 0.25)
+        {
+            ++failures;
+            std::fprintf (stderr, "FAIL CPU budget at %.0f Hz: %.0f%%\n", rate, load * 100.0);
+        }
+        processor.releaseResources();
+    }
+   #endif
+
     std::printf ("Sub Conjurer analysis regressions: %d failures\n", failures);
     return failures;
 }
