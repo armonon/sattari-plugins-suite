@@ -6,7 +6,7 @@ Thank you for testing. This is an early test build, not a finished release.
 
 - Automated tests and pluginval (strictness 10) pass on the build machines.
 - It has not yet been tested in every DAW, and nobody has signed off the sound by ear.
-- The Mac installer is not signed or notarized yet, so macOS asks you to confirm it once (see below). The Windows build is not code-signed.
+- On Mac, the plug-ins and the app are signed with a Developer ID. The installer package itself is not signed, and nothing is notarized by Apple yet, so macOS asks you to confirm it once (see below). The Windows build is not code-signed.
 - Expect bugs, and back up your projects before using it in one.
 
 ## Install

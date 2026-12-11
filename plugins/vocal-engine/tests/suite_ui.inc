@@ -380,7 +380,7 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         const bool askedFirst = dialog != nullptr && std::abs (assistant::valueIn (p.comparisonSnapshot (1), knobIds[Space]) - 0.9f) < 1e-4f
                              && p.selectedAB() == 0;
         if (dialog != nullptr) dialog->exitModalState (1);
-        pump (100);
+        for (int i = 0; i < 40 && p.selectedAB() != 1; ++i) pump (50);   // macOS delivers the answer after more than 100 ms
         const bool applied = p.selectedAB() == 1 && std::abs (p.value (knobIds[Impact]) - 0.95f) < 0.01f
                           && std::abs (assistant::valueIn (p.comparisonSnapshot (0), knobIds[Impact]) - impactA) < 1e-4f
                           && std::abs (p.value (knobIds[Space]) - 0.2f) < 1e-3f;
@@ -392,7 +392,7 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         p.selectAB (0);
         if (panel != nullptr) panel->applyPlan ({ { Edit::Param, knobIds[Texture], 0.05f, "Texture 5%" } }, true);
         if (auto* d = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent())) d->exitModalState (0);
-        pump (100);
+        pump (500);   // long enough for a wrongly applied change to arrive
         check (p.selectedAB() == 0 && std::abs (p.value (knobIds[Texture]) - 0.05f) > 0.01f, "U3: cancelling Apply as B changes nothing");
     }
 

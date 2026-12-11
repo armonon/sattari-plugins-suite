@@ -3,6 +3,9 @@
 // S2-S4 undo semantics, S5 host programs, and the minor state items. The deep-nesting
 // checks (B4) come last: before the fix they crash the process.
 {
+    // Values that went through a parameter's 0..1 range and back: arm64 fuses multiply-adds, so the
+    // last bit can differ from x86. Anything beyond rounding still fails.
+    auto sameValue = [] (float a, float b) { return std::abs (a - b) <= 2.0e-6f * std::max (1.0f, std::abs (b)); };
     std::printf ("== State suite (REVIEW-v0.3 state fixes)\n");
     using Report = VocalEngineProcessor::StateLoadReport;
 
@@ -441,16 +444,20 @@
             VocalEngineProcessor q;
             const auto r = load (q, blob);
             const auto rep = q.getLastStateLoadReport();
-            const bool repaired = std::abs (q.value (detailId (Presence, 3)) - 0.5f) < 1.0e-4f && juce::exactlyEqual (q.value (knobIds[Impact]), 1.0f)
-                               && juce::roundToInt (q.value (modeIds[Texture])) == 0 && juce::exactlyEqual (q.value (pid::outGain), 0.0f)
+            const bool repaired = std::abs (q.value (detailId (Presence, 3)) - 0.5f) < 1.0e-4f && sameValue (q.value (knobIds[Impact]), 1.0f)
+                               && juce::roundToInt (q.value (modeIds[Texture])) == 0 && sameValue (q.value (pid::outGain), 0.0f)
                                && paramsLegal (q);
             auto expected = values;   // everything else exactly as saved
-            for (const auto* id : { detailId (Presence, 3).toRawUTF8(), knobIds[Impact], modeIds[Texture], pid::outGain })
+            const auto missingId = detailId (Presence, 3);   // named: the list below only holds pointers
+            for (const auto* id : { missingId.toRawUTF8(), knobIds[Impact], modeIds[Texture], pid::outGain })
             {
                 auto* prm = dynamic_cast<juce::RangedAudioParameter*> (q.apvts.getParameter (id));
                 expected[(size_t) prm->getParameterIndex()] = prm->convertFrom0to1 (prm->getValue());
             }
-            check (r.wasOk() && repaired && paramsOf (q) == expected && rep.outcome == Report::Outcome::repaired && rep.details.size() >= 2,
+            const auto got = paramsOf (q);
+            bool restKept = got.size() == expected.size();
+            for (size_t i = 0; restKept && i < got.size(); ++i) restKept = sameValue (got[i], expected[i]);
+            check (r.wasOk() && repaired && restKept && rep.outcome == Report::Outcome::repaired && rep.details.size() >= 2,
                    "Missing -> default, out of range -> clamped, unknown mode -> default mode, the rest kept: \"" + rep.summary + "\"");
         }
         {   // A preset index this build does not have: params kept, preset becomes custom.
@@ -590,7 +597,7 @@
         gesture (p, busId (BusDelay, BusLevel), { -3.0f, -6.0f });   // Mixer
         gesture (p, mapLockIds[Layers], { 1.0f });           // map lock
         p.undo();
-        const bool lastUndone = juce::exactlyEqual (p.value (mapLockIds[Layers]), 0.0f) && juce::exactlyEqual (p.value (busId (BusDelay, BusLevel)), -6.0f);
+        const bool lastUndone = juce::exactlyEqual (p.value (mapLockIds[Layers]), 0.0f) && sameValue (p.value (busId (BusDelay, BusLevel)), -6.0f);
         p.undo(); p.undo();
         const bool bypassUndone = juce::exactlyEqual (p.value (pid::bypass), 0.0f) && std::abs (p.value (pid::morphAmount) - 0.4f) < 1.0e-4f;
         p.redo(); p.redo(); p.redo();
@@ -622,7 +629,7 @@
         std::thread ([&t, &gesture, &deferred] { gesture (t, pid::outGain, { -2.0f, -4.0f }); deferred = ! t.canUndo(); }).join();
         t.flushPendingGestureUndo();
         t.undo();
-        check (deferred && juce::exactlyEqual (t.value (pid::outGain), 0.0f) && ! t.canUndo(),
+        check (deferred && sameValue (t.value (pid::outGain), 0.0f) && ! t.canUndo(),
                "A gesture from another thread: no step recorded off the message thread; flushed later as one step that restores the start value");
 
         // Pins: wheel/keyboard steps on one pin coalesce; a drag is one step.
