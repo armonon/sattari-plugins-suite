@@ -4,7 +4,7 @@
 #include <sattari_audio_core/SattariCrossPluginBus.h>
 #include <sattari_audio_core/SattariEnvelopeFollower.h>
 #include <sattari_audio_core/SattariMidiLearn.h>
-#include <sattari_audio_core/SattariPitchDetector.h>
+#include "SubConjurerAnalysisFeed.h"
 #include <sattari_audio_core/SattariPresetManager.h>
 #include <sattari_audio_core/SattariRealtime.h>
 
@@ -85,7 +85,9 @@ private:
 
     // Shared suite pitch follower, tuned to the sub range (25-160 Hz), analysed on
     // a decimated hop schedule (the long analysis window spans several host blocks).
-    sattari::dsp::PitchDetector pitchDetector;
+    sattari::subconjurer::SubPitchTracker pitchDetector;
+    float trackedInputHz = 0.0f; // Untransposed; never fed back from the oscillator.
+    bool wasFollowingPitch = false;
     int analysisHop = 512;
     int analysisAccumulator = 0;
     float limiterRecoveryCoeff = 0.001f;

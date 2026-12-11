@@ -71,6 +71,41 @@ void measure (const juce::AudioBuffer<float>& b, double sr, double& rms, double&
     const double secs = (double) cnt / sr;
     domHz = secs > 0.0 ? (crossings / 2.0) / secs : 0.0;   // half-crossings per second
 }
+
+bool holdsSubPitchThroughDrumTransients()
+{
+    constexpr double rate = 48000.0;
+    constexpr int block = 128;
+    SubConjurerAudioProcessor processor;
+    auto& params = processor.parameters();
+    setParam (params, "mode", 2.0f);   // Deep: 76 Hz input should yield 38 Hz.
+    setParam (params, "tuning", 0.0f);
+    setParam (params, "glide", 0.0f);
+    processor.prepareToPlay (rate, block);
+
+    juce::AudioBuffer<float> audio (2, block);
+    juce::MidiBuffer midi;
+    juce::Random noise (327);
+    bool stable = true;
+    for (int callback = 0; callback < 550; ++callback)
+    {
+        for (int i = 0; i < block; ++i)
+        {
+            const int sample = callback * block + i;
+            const float time = (float) (sample % 6400) / (float) rate;
+            const float input = callback < 250
+                ? 0.42f * (float) std::sin (juce::MathConstants<double>::twoPi * 76.0 * sample / rate)
+                : 0.90f * std::exp (-time / 0.012f) * (2.0f * noise.nextFloat() - 1.0f);
+            audio.setSample (0, i, input);
+            audio.setSample (1, i, input);
+        }
+        processor.processBlock (audio, midi);
+        if (callback >= 240)
+            stable = stable && std::abs (processor.currentUiState().frequencyHz - 38.0f) < 1.0f;
+    }
+    processor.releaseResources();
+    return stable;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -114,6 +149,12 @@ int main (int argc, char** argv)
     double srms = 0.0, sdom = 0.0; measure (sil, sr, srms, sdom);
     std::printf ("silence: rms=%.5f peak=%.4f\n", srms, speak);
     if (srms > 1.0e-2)   { std::printf ("  FAIL synth runs on silence\n"); ++fails; }
+
+    if (! holdsSubPitchThroughDrumTransients())
+    {
+        std::printf ("  FAIL Follow Pitch lost the last voiced sub target across drum transients\n");
+        ++fails;
+    }
 
     std::printf (fails == 0 ? "Sub Conjurer contract ok\n" : "Sub Conjurer contract FAILED (%d)\n", fails);
     return fails == 0 ? 0 : 1;

@@ -1,6 +1,5 @@
 #include "PluginProcessor.h"
 #include <sattari_audio_core/SattariParameters.h>
-#include "SubConjurerAnalysisFeed.h"
 #include "PluginEditor.h"
 
 namespace
@@ -108,9 +107,9 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     monoScratch.resize ((size_t) juce::jmax (kRealtimeScratchReserve, juce::jmax (samplesPerBlock, 32)));
     sessionReader.start();   // poll the cross-plugin session bus off the audio thread
 
-    // Shared detector with a long low-frequency window (>= one period down to 25 Hz);
-    // ~90 ms so the 25 Hz floor still gets a couple of periods inside the window.
-    pitchDetector.prepare (sampleRate, 25.0f, 160.0f, 0.090f);
+    pitchDetector.prepare (sampleRate);
+    trackedInputHz = 0.0f;
+    wasFollowingPitch = false;
     analysisAccumulator = 0;
     analysisHop = juce::jmax (512, samplesPerBlock);
 
@@ -156,34 +155,33 @@ void SubConjurerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
     const float saturation = *apvts.getRawParameterValue ("saturation");
     const bool subOnly = *apvts.getRawParameterValue ("subonly") > 0.5f;
 
-    // Feed this block's mono sum into the shared low-frequency pitch detector.
-    // Host callbacks may exceed the prepareToPlay estimate. Consume all input in
-    // bounded chunks without growing storage on the audio thread.
-    sattari::subconjurer::feedPitchInput (buffer.getArrayOfReadPointers(), numChannels, numSamples,
-                                        monoScratch.data(), (int) monoScratch.size(), pitchDetector);
-
-    // Re-estimate the fundamental on a decimated schedule (analysis is O(window*lags)).
-    // Saturate at the hop to avoid overflow for an oversized callback.
-    if (numSamples >= analysisHop - analysisAccumulator)
-        analysisAccumulator = analysisHop;
-    else
-        analysisAccumulator += numSamples;
-    float wantedHz = smoothedHz;
-    if (analysisAccumulator >= analysisHop)
+    // Lock Note and MIDI Note do not need audio pitch analysis.
+    if (tuning == 0)
     {
-        analysisAccumulator = 0;
-        const auto detected = pitchDetector.analyse (0.22f);
-        if (detected.voiced)
+        if (! wasFollowingPitch)
         {
-            wantedHz = detected.frequencyHz;
-            // Octave-continuity guard (Follow Pitch only): fold a fresh estimate
-            // that leaps more than ~a fifth back toward the running pitch, so the
-            // sub stays locked instead of jumping an octave on a mis-detection.
-            if (tuning == 0 && smoothedHz > 0.0f)
-                wantedHz = sattari::dsp::foldToOctaveNear (wantedHz, smoothedHz);
+            pitchDetector.reset();
+            analysisAccumulator = 0;
+            trackedInputHz = 0.0f;
         }
-    }
 
+        sattari::subconjurer::feedPitchInput (buffer.getArrayOfReadPointers(), numChannels, numSamples,
+                                            monoScratch.data(), (int) monoScratch.size(), pitchDetector);
+        if (numSamples >= analysisHop - analysisAccumulator)
+        {
+            analysisAccumulator = 0;
+            const auto detected = pitchDetector.analyse();
+            if (detected.voiced)
+                trackedInputHz = sattari::dsp::foldToOctaveNear (detected.frequencyHz, trackedInputHz);
+        }
+        else
+            analysisAccumulator += numSamples;
+    }
+    wasFollowingPitch = tuning == 0;
+
+    // Keep the last reliable input note between analyses and through noise.
+    // Character/octave shaping below is applied to this raw target only once.
+    float wantedHz = trackedInputHz > 0.0f ? trackedInputHz : 55.0f;
     for (const auto metadata : midi)
         if (metadata.getMessage().isNoteOn())
             midiTargetHz = midiNoteToHz (metadata.getMessage().getNoteNumber());
