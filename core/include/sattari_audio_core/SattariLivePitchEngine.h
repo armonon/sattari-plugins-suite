@@ -753,6 +753,8 @@ public:
         guardAttack = 1.0 - std::exp (-1.0 / (0.0005 * sr));    // 0.5 ms envelope attack
         guardRelease = 1.0 - std::exp (-1.0 / (0.0300 * sr));   // 30 ms envelope release
         guardOnsetSamples = std::max (1, (int) std::lround (0.040 * sr));
+        guardGainAttack = 1.0 - std::exp (-1.0 / (0.0003 * sr));
+        guardGainRelease = 1.0 - std::exp (-1.0 / (0.0080 * sr));
         lpcWindow.assign ((size_t) lpcWindowLength, 0.0f);
         lpcFrame.assign ((size_t) lpcWindowLength, 0.0f);
         constexpr double pi = 3.1415926535897932384626433832795;
@@ -936,13 +938,38 @@ public:
                 // peak envelope. Steady singing is left untouched: a continuous
                 // gain guard or ceiling there modulates/clips within the period and
                 // measurably shifts F1 (5.8 % -> 7.6 %).
+                // An onset is digital silence ending, or the corrected path
+                // starting on a new voiced segment. Real input never reaches
+                // digital silence (noise floor), and a consonant before the vowel
+                // used up the window before correction began, so the second
+                // condition is the one that protects live singing.
                 const double ad = std::abs ((double) dry);
                 guardDry += (ad > guardDry ? guardAttack : guardRelease) * (ad - guardDry);
-                guardSinceOnset = guardDry < 1.0e-4 ? 0 : guardSinceOnset + 1;
+                const bool voicedStart = validPeriod && ! guardWasValid;
+                guardWasValid = validPeriod;
+                guardSinceOnset = (guardDry < 1.0e-4 || voicedStart) ? 0 : guardSinceOnset + 1;
+                // The guard is mainly a smooth gain (0.3 ms down, 8 ms back up):
+                // a hard clamp put corners in the waveform that read as clicks,
+                // worst at 96 kHz.
+                double guardTarget = 1.0;
                 if (guardSinceOnset < guardOnsetSamples)
                 {
                     const double ceiling = 1.5 * std::max (guardDry, ad) + 1.0e-6;
-                    coloured = std::clamp (coloured, -ceiling, ceiling);
+                    const double level = std::abs (coloured);
+                    if (level > ceiling) guardTarget = ceiling / level;
+                }
+                guardGain += (guardTarget < guardGain ? guardGainAttack : guardGainRelease) * (guardTarget - guardGain);
+                coloured *= guardGain;
+                if (guardSinceOnset < guardOnsetSamples)
+                {
+                    // What the gain is too slow for (an instant burst after
+                    // digital silence) meets a rounded ceiling: linear up to
+                    // 70 %, then a tanh knee that never exceeds the ceiling and
+                    // has no corner.
+                    const double ceiling = 1.5 * std::max (guardDry, ad) + 1.0e-6;
+                    const double knee = 0.7 * ceiling, level = std::abs (coloured);
+                    if (level > knee)
+                        coloured = std::copysign (knee + (ceiling - knee) * std::tanh ((level - knee) / (ceiling - knee)), coloured);
                 }
                 if (validPeriod)
                     shifted = coloured;
@@ -970,6 +997,8 @@ private:
         preEmphasisState = deEmphasisState = 0.0;
         guardDry = 0.0;
         guardSinceOnset = 0;
+        guardWasValid = false;
+        guardGain = 1.0;
         lpcCountdown = 0;
         // The cycle buffer must not mix signal domains across a mode switch.
         std::fill (ring.begin(), ring.end(), 0.0f);
@@ -1218,6 +1247,8 @@ private:
     double preEmphasisState = 0.0, deEmphasisState = 0.0;
     double guardDry = 0.0, guardAttack = 0.5, guardRelease = 0.001;
     int guardSinceOnset = 0, guardOnsetSamples = 720;
+    bool guardWasValid = false;
+    double guardGain = 1.0, guardGainAttack = 0.07, guardGainRelease = 0.0026;
 };
 
 class ExtremeLivePitchEngine

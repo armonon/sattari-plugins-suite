@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <utility>
 #include <vector>
 
 namespace
@@ -561,7 +563,83 @@ int main()
                      nonFinite, outPeak, inPeak);
     }
 
-    const bool ok = blockInvariant && onsetOk && formantOk && pauseOk
+    // ---- Regression 5: onsets after a realistic pause ------------------------
+    // Regression 4 uses digital silence. A microphone never delivers that: the
+    // gaps carry a noise floor and a vowel usually follows a consonant. The
+    // onset guard used to re-arm only below an absolute 1e-4 envelope, so with
+    // a -60 dB floor it never re-armed after the first note, and with a
+    // consonant first its 40 ms window had expired before the vowel was
+    // corrected; vowel onsets then overshot by up to ~3.5x. Each note: 40 ms of
+    // consonant noise, 15 ms of floor, then a vowel that is corrected (+40 c).
+    bool realPauseOk = true;
+    {
+        const double psr = 48000.0;
+        const int total = (int) (psr * 4.0);
+        for (bool formant : { true, false })
+            for (int block : { 64, 512 })
+            {
+                std::vector<float> in ((size_t) total), out ((size_t) total);
+                std::uint32_t seed = 12345u;
+                auto noise = [&seed] { seed = seed * 1664525u + 1013904223u; return (double) (seed >> 8) / 8388608.0 - 1.0; };
+                double ph = 0.0;
+                float worstRatio = 0.0f, worstCorner = 0.0f;
+                std::vector<std::pair<int, float>> vowelPeaks;   // vowel start, input peak
+                for (int i = 0; i < total; ++i)
+                {
+                    const double t = std::fmod (i / psr, 0.8);
+                    const bool consonant = t >= 0.10 && t < 0.14, vowel = t >= 0.155 && t < 0.65;
+                    const double rise = std::clamp ((t - 0.155) / 0.01, 0.0, 1.0);
+                    ph += 2.0 * 3.141592653589793 * 220.0 * std::pow (2.0, 40.0 / 1200.0) / psr;
+                    double v = 0.001 * noise();                                   // -60 dB floor
+                    if (consonant) v += 0.04 * noise();
+                    if (vowel) v += 0.22 * rise * (std::sin (ph) + 0.5 * std::sin (2.0 * ph) + 0.3 * std::sin (3.0 * ph)) / 1.8;
+                    in[(size_t) i] = (float) v;
+                }
+                sattari::dsp::ExtremeLivePitchEngine engine;
+                engine.prepare (psr, block);
+                engine.setFormantPreservation (formant);
+                engine.reset();
+                const int lat = engine.getLatencySamples();
+                const auto s = hardChromatic();
+                for (int p = 0; p < total; p += block)
+                    engine.processCorrected (in.data() + p, out.data() + p, std::min (block, total - p), s);
+                int nonFinite = 0;
+                for (float v : out) nonFinite += std::isfinite (v) ? 0 : 1;
+                for (double start = 0.155; start < 4.0; start += 0.8)
+                {
+                    const int a = (int) (start * psr), b = std::min (total - lat, a + (int) (0.08 * psr));
+                    float inPk = 0.0f, outPk = 0.0f;
+                    for (int i = a; i < b; ++i)
+                    {
+                        inPk = std::max (inPk, std::abs (in[(size_t) i]));
+                        outPk = std::max (outPk, std::abs (out[(size_t) (i + lat)]));
+                    }
+                    worstRatio = std::max (worstRatio, outPk / std::max (inPk, 1.0e-6f));
+                    // Corners: the largest second difference at the onset against
+                    // the largest one later in the same steady vowel. A clamp
+                    // that clips the onset burst shows up here as clicks.
+                    auto corner = [&out] (int from, int to)
+                    {
+                        float m = 0.0f;
+                        for (int i = from + 2; i < to; ++i)
+                            m = std::max (m, std::abs (out[(size_t) i] - 2.0f * out[(size_t) (i - 1)] + out[(size_t) (i - 2)]));
+                        return m;
+                    };
+                    const int steadyFrom = a + lat + (int) (0.20 * psr), steadyTo = std::min (total, a + lat + (int) (0.45 * psr));
+                    worstCorner = std::max (worstCorner, corner (a + lat, b + lat) / std::max (corner (steadyFrom, steadyTo), 1.0e-9f));
+                }
+                // The corner limit applies to the formant path, whose onset guard
+                // this test covers. The legacy path measures ~2.96x here before
+                // and after this change (its own onset crossfade); that is a
+                // separate, pre-existing finding and is printed, not gated.
+                const bool ok = nonFinite == 0 && worstRatio <= 1.6f && (! formant || worstCorner <= 1.5f);
+                realPauseOk = realPauseOk && ok;
+                std::printf ("  onset after a noisy pause (%s, block %d): worst vowel-onset peak %.2fx input (limit 1.6x), corners %.2fx steady (%s)%s\n",
+                             formant ? "formant" : "legacy", block, worstRatio, worstCorner, formant ? "limit 1.5x" : "info only", ok ? "" : "  FAIL");
+            }
+    }
+
+    const bool ok = blockInvariant && onsetOk && formantOk && pauseOk && realPauseOk
                  && shifter.getLatencySamples() <= 110
                  && std::abs (cents) < 20.0
                  && targetPower > 4.0 * sourcePower
