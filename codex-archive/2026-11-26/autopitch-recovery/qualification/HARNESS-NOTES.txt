@@ -1,0 +1,122 @@
+CURRENT FINAL QUALIFICATION — R4 / FROZEN v8 + SEPARATE v9-TRANSPOSE1024 FOLLOW-UP
+
+Qualification is complete, with retained quality and performance limits. This is not an all-green result or a10/10 quality claim. The final wrapper matrix has684 assertions:672pass and12 frozen strict Studio anti-phase null failures. All588 original functional assertions and all96 added stereo target measurements pass. Separate inherited Live near-anti-phase residual bursts are also preserved. Quiet96k Transpose exceeds caller-thread CPU and wall callback budgets at both512 and1024 frames. Health checks passing does not erase these limits.
+
+Package and scope:
+Exact package: work/autopitch-recovery/candidate-r4.
+Source commit:815bf2a5ed681387690f2d32a344b16ce5262e09.
+AU executable SHA256:542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7.
+VST3 executable SHA256:657e58445fabe70bef08ae81400149947e064bb99082162e1aa1df87b0505e3a.
+Every final run verifies requested factory/executable origin and exact unchanged executable hash; AU requires exactly one ONNX image in the requested bundle's Frameworks directory. In-process registration does not install or overwrite a user plugin. Direct host-API testing does not establish audio-device deadlines, DAW project/routing acceptance or listening quality. AU aufx native MIDI support does not prove Logic routing UI usability. Neural-on wrapper health does not expose model-result consumption. Local vocal tests use five commercial factory clips without independently labelled note ground truth; input/output audio remains local and is excluded from distribution.
+
+Frozen principal harnesses:
+AU universal binary:au-recovery-probe-final-v8.
+AU source:../source/plugins/auto-pitch/tools/auto_pitch_au_recovery_probe.mm.
+AU source SHA256:ed61cb53861a6434c4b53922709fadd0b0f4950d9069b857b2f38fc5c2ef062b.
+AU binary SHA256:00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9.
+VST3 universal binary:vst3-recovery-probe.
+VST3 source SHA256:e3ece97a845f2793c9699a48c55acf1edafd243501abdef680ca005a7eb05a9f.
+VST3 binary SHA256:04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74.
+See harness-manifest.json for exact source/tool provenance. The v8 AU runner is the current principal runner; previous binaries and manifests are historical.
+
+v8 coverage and controls:
+AU full runs44.1/48/96k, all four profiles, exact within-architecture512/127/1024 callback parity and realtime/offline parity. State restoration begins from deliberately wrong gain/amount/speed; automation and bypass must measurably change audio; scheduled MIDI must change audio relative to an otherwise identical MIDI-enabled/no-event control. Native MIDI offsets include997,16501,48533,72001. Gain automation is placed at exact boundaries by splitting callbacks; no AU automation-ramp or MIDI-learn CC sample-accuracy claim is made. State is actual AU class-info restoration into a fresh instance, not a saved DAW project.
+VST3 full actually renders held-C5 targets and stereo through IComponent/IAudioProcessor/IEditController, event queues and mapped parameter IDs at three rates; it is not merely bus inventory. AU mode-switch tests verify reported latency and exact delayed dry bypass after host notification settles. Stereo-edge includes right-only and exact anti-phase inputs at three rates with automatic and MIDI targets; it does not include the source contract's0.9999 near-phase fixture. Neural and real-vocal modes are runtime/parity checks with the scope limits above.
+
+Duration and performance evidence:
+The final fixed-minus12 actual-AU48k test completed120 audio minutes in1854.488 render-loop seconds (606/606 health/control assertions), same instance/ratio throughout. Concurrent heavy qualification makes its timing contended. Separate native repeated-Transpose Gaussian smoke passes27/27 across44.1/48/96k; envelope observations are on approximately1ms grid, complementing the parent's stricter mixed-material source timing gate.
+Quiet30-second v8 pilots passed23/23 health/control assertions. Four-profile48 and Transpose48 had zero measured wall/CPU callback or batch budget exceedances. Transpose96/512 had79/5625 wall and72 CPU exceedances of5.333ms; wall p99/p99.9/max5.995/6.756/7.653ms, CPU5.713/6.635/7.250ms.
+Paced30-minute four-profile48 and repeated-Transpose48 hosts overlapped1799.996938 seconds. These are five instances across TWO processes/render threads, with distinct10.667ms budgets, not one serial five-plugin callback.161/161 health/control assertions pass. Four-profile summed-render wall exceedances31/168750, max47.618ms; Transpose wall exceedances11/168750, max45.193ms. No caller-thread CPU exceedances in either process. All outputs finite, duplicate stereo exact, zero unexpected zero blocks, stable pitch/PDC. See candidate-r4-stress-paced-summary.json for complete tails and timing provenance.
+
+Separately versioned authorized follow-up:
+After paced stress ended, a test-only copy changed exactly the Transpose harness block constant512->1024. Production source, plugin and frozen v8 were unchanged. Source:au-recovery-probe-v9-transpose1024.mm; native arm64 binary:au-recovery-probe-v9-transpose1024. Source SHA256:54f2d46c6d8322adcee111787328407d69e5cb0e16d9071a436be560386f1e7b. Binary SHA256:fa8223f11ceca418471e0a0a669ef8addb233f61dc4aba3d57782cf843dc5058. Build command and exact diff are in harness-manifest-v9-transpose1024.json.
+One quiet30-second96k/1024 pilot passed9/9 health/control assertions, but52/2813 wall and49 CPU callbacks exceeded their actual buffer-duration budgets (nominal1024-frame budget10.667ms; one final512-frame callback has5.333ms). Wall p99/p99.9/max11.139/12.424/13.255ms; CPU11.102/12.351/12.727ms. It does not establish a realtime workaround. FixedPDC14016, output health, pitch and measured envelope remained correct. See candidate-r4-quiet-96k1024-summary.json. No further performance expansion was run.
+
+Measurement limits:
+CLOCK_THREAD_CPUTIME_ID measures the AudioUnitRender caller thread, not delegated/background worker CPU. Wall-minus-CPU includes waiting, descheduling and delegation; it does not establish the cause. All measured budget exceedances remain reported separately from functional health assertions. Callback timing includes first render; no discarded plugin prerender/warm-up was used. Silence checks allow initial expected output latency; settled pitch/envelope checks exclude the first2s of each segment. Host analysis/automation outside AudioUnitRender, wake-up scheduling error and physical I/O deadlines are not measured. Default and explicit user-interactive requests both observed QoS33; explicit request is not evidence of a changed class. Team DSP/build jobs were held during quiet pilots; ordinary OS/apps background activity and thermal state were uncontrolled.
+
+Exact current commands (workspace cwd /Users/lillypad/Documents/Codex/2026-11-26/i-w):
+The generic runner's default candidate-r1 is historical. Always pass --candidate candidate-r4 for current principal runs. Identical command names overwrite corresponding logs/JSON; preserve existing evidence before rerunning.
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 full --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au x86_64 full --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py vst3 arm64 full --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py vst3 x86_64 full --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 stereo-edge --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au x86_64 stereo-edge --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 switch --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 neural --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 file --fixture 1 --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 transpose-fixed-accelerated --duration 7200 --rate 48000 --qos default --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 soak --duration 30 --qos default --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 transpose-soak --duration 30 --rate 48000 --qos default --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 transpose-soak --duration 30 --rate 96000 --qos user-interactive --candidate candidate-r4
+Run these two paced commands concurrently to reproduce the five-instance stress topology:
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 soak --duration 1800 --qos default --candidate candidate-r4
+python3 work/autopitch-recovery/qualification/run_wrapper.py au arm64 transpose-soak --duration 1800 --rate 48000 --qos default --candidate candidate-r4
+The separately versioned follow-up runner is deliberately pinned to candidate-r4 and the1024 harness:
+python3 work/autopitch-recovery/qualification/run_transpose1024_pilot.py
+Summaries:
+python3 work/autopitch-recovery/qualification/summarize_wrappers.py candidate-r4
+python3 work/autopitch-recovery/qualification/summarize_paced.py quiet
+python3 work/autopitch-recovery/qualification/summarize_paced.py stress
+The wrapper summary exits2 for the12 preserved strict structure failures; this is expected evidence, not an incomplete run.
+
+HISTORICAL NOTES FOLLOW — PREVIOUS CANDIDATES/VERSIONS ONLY
+Historical descriptions below do not establish final run coverage or override the current section. Candidate-r1/r2/r3 examples, old harness defaults and planned coverage are retained for provenance only.
+
+Auto Pitch recovery qualification harness — 2026-11-26
+
+Source additions (no plugin DSP changes by this agent):
+plugins/auto-pitch/tools/auto_pitch_au_recovery_probe.mm
+plugins/auto-pitch/tools/auto_pitch_vst3_bus_probe.mm
+
+Native AU harness build (universal):
+clang++ -O2 -std=c++17 -fobjc-arc -arch arm64 -arch x86_64 <AU-source.mm> -framework Cocoa -framework AudioToolbox -o au-recovery-probe
+
+AU commands, using absolute candidate bundle path:
+au-recovery-probe <candidate.component> inspect
+au-recovery-probe <candidate.component> quick
+au-recovery-probe <candidate.component> full
+arch -x86_64 au-recovery-probe <candidate.component> full
+au-recovery-probe <candidate.component> accelerated 7200
+au-recovery-probe <candidate.component> soak 7200
+au-recovery-probe <candidate.component> file <local-vocal.mp3> <output-prefix>
+
+Quick = 48 kHz, all four profiles, 512/127/1024 callback comparisons, realtime/offline, stopped transport restart, binary-plist restored-state audio, sample-aligned gain automation and host bypass, held C5 MIDI target on A4, sample-offset MIDI schedule across callback partitions, duplicated and independent stereo.
+Full = same at 44.1,48,96 kHz. These are explicitly synthetic functional fixtures.
+No sample-offset AU automation-ramp claim: gain events are placed at exact sample boundaries by splitting callbacks. MIDI uses native event offsets inside callbacks.
+State capture is actual AU class-info binary plist into a fresh instance. It is not a complete DAW project save/reopen.
+AU is loaded by exact bundle executable and factory, with dladdr/realpath origin check. In-process registration is not installation and does not change the user's installed plugin files. ONNX dyld origin is printed; packaging requires root to check against the expected relocated Frameworks path.
+
+Soak = four actual AU instances (Studio/Extreme/Ultra/Range), each 48k/512, 440Hz input, held C5 MIDI, output-gain automation each11seconds. All four run continuously and interleaved. Storage is bounded (callback durations and a one-second initial/final output capture). Heartbeat every60audio seconds. Reports elapsed duration, frames, finite output, zero-energy blocks afterwarmup, maximum LRdifference, levels, initial/final independently measured frequency, callback p99,p99.9,max and count exceeding its buffer duration. A single late callback is reported, not silently equated with a physical device underrun. Neither device I/O nor a full DAW is opened. Timings during concurrent builds/scans are contended measurements and must be marked.
+Start with a short20second soak to check whether aggregate4instance rendering sustains the rate. The paced command sleeps to real time when faster; if slower, elapsed will exceed requestedaudio duration. It must not be described as realtime-capable solely because it completed.
+
+File mode uses Core Audio decoding/resampling, first20seconds at48k, originalchannels up to2. Each profile produces 512reference/127comparison/offlinecomparison with finite and nonzero tests and a local float WAV. This is robustness/parity evidence, not independently labelled pitch accuracy or listener judgement.
+local-vocal-manifest.json hashes five locally installed factory demo vocal sources. They are not an independent held-out singer dataset. Training and redistribution rights are unestablished; exclude their input/output audio from distribution archives.
+
+VST3 bus probe: compile with -I <JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK>, -framework Cocoa, -fobjc-arc, C++17, botharch ifwanted. It verifies requestedfactoryorigin, invokes VST3module entry, instantiates the audio IComponent through Steinberg interfaces and checksactualaudio+MIDIinputbus advertisement. It does not claim VST3MIDI-render or DAWrouting coverage. Pluginval supplies independent wrapper stress; nativeAU supplies detailedrender regressions.
+
+Baseline evidence:
+Preserved Oct18 portable-bypass-fixed AU factory and embeddedONNX origins verified.
+baseline-au-quick-arm64.log:44checks,9failures (oldharness v1 without sample-offsetMIDI extra4checks).
+Failures: MIDIevent -4/unimplemented and held-C5 target inall4profiles (8), plusExtreme duplicatedstereo maxLR0.154229 (1).
+35otherfunctionalchecks passed.
+Baseline v1 executable retained as au-recovery-probe. v3 adds sample-offsetMIDI, fileaudio andsoak. Finalsource has a furtherCLIrejection fix; rebuild beforefinalqualification andhash thepreciseharnessused.
+
+Finalsource additionallysupports AUTOPITCH_REQUIRE_BUNDLED_ONNX=1. Use this on packaged/relocatedcandidates tofail unless exactlyoneONNXimage resolvesinside the requestedbundle's Frameworksdirectory. Omitforunpackagedbuildsmoke. Invalidvaluesfail ratherthan silentlydisablingthegate.
+
+LATEST SOURCE UPDATE (supersedes VST3 inventory-only scope above):
+VST3 probe now connects actualIComponent/IEditController viaIConnectionPoint, mapsparameter titles/IDs, configuresaudio buses and IAudioProcessor, suppliesparameterqueues and anactualnote-on event, rendersA4->C5 inall4profiles, and checksnonzero/finite/stereo plus512/127callbackparity andchanging-ratiostereo. Optional `full` runs44.1/48/96k. No externalJUCEhost libraryneeded, only SDKheaders bundledwithJUCE plusCocoa.
+AU `neural` mode runs4profiles xrealtime/offline withNeuralPitch enabled, finite/nonzero/stereo checks. Publicwrappertelemetry doesnotproveactualneural inference-resultconsumption; reportexplicitly. No exactparity claimforasynchronousneural decisions.
+BaselineRosetta v3 completed48checks13failures:8MIDIcapability/target,4sample-offsetMIDIcapability,1Extreme stereo.35othercheckspass. Firstlocalrealvocal completed12checks0failures;4profilelocalrenderssaved, excludedfromredistribution.
+
+VST3 build command from recovery source:
+clang++ -O2 -std=c++17 -fobjc-arc -arch arm64 -arch x86_64 -I third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK plugins/auto-pitch/tools/auto_pitch_vst3_bus_probe.mm -framework Cocoa -o ../qualification/vst3-recovery-probe
+
+Transpose stress addition (v3):
+  python3 qualification/run_wrapper.py au arm64 transpose-accelerated --duration 24 --candidate candidate-r1
+  python3 qualification/run_wrapper.py au arm64 transpose-soak --duration 7200 --candidate FINAL_PACKAGE
+The runner supports duration-based records and a timeout longer than the requested run. Standard modes still use final-v2 so existing source/binary provenance remains exact. Transpose modes use final-v3. Source snapshots and manifests retain v1/v2. The Transpose test alternates -12/+12 every 12 seconds, checks fixed reported PDC, settled pitch and finite/stereo/dropout health, and reports independent AM-envelope lag on a 1 ms grid. Four known-delay controls calibrate the estimator. Envelope lag is an observation, not an implicit passed alignment gate. It uses direct AU rendering on the main thread with no physical device/DAW.
+
+Architecture diagnostic:
+The standalone audio-decode-comparison reproduces the wrapper harness's exact CoreAudio decode function. Original MP3 input decodes differ slightly between native and Rosetta. au-render-one generates one Extreme render from a single canonical float PCM WAV. audio-coarse-comparison computes 20 ms RMS envelope correlation and normalized 48-band spectra using 4096-point Hann FFTs. Identity and +6.0206 dB gain controls validate basic interpretation. These are numerical diagnostics, not perceptual or independently labelled pitch accuracy gates.

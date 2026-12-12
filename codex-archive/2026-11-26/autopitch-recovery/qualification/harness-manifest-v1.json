@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-26",
+  "scope": "Independent AU and VST3 host API qualification harnesses. Not DAW/device or listening-panel acceptance.",
+  "artifacts": [
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tools/auto_pitch_au_recovery_probe.mm",
+      "sha256": "8c12d7ac2d5c1c5925dcc4a675ec9d1bc210afaadc5e52277a095fa29a13b114",
+      "bytes": 32931
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tools/auto_pitch_vst3_bus_probe.mm",
+      "sha256": "e3ece97a845f2793c9699a48c55acf1edafd243501abdef680ca005a7eb05a9f",
+      "bytes": 17602
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final",
+      "sha256": "afaf724592008dc671ac9826d6bd91632b2a96200f16a09167e5ca78e0533194",
+      "bytes": 211768
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/vst3-recovery-probe",
+      "sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74",
+      "bytes": 127440
+    }
+  ]
+}

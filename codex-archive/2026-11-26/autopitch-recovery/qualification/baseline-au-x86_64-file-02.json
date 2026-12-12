@@ -1,0 +1,19 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v2",
+    "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component",
+    "file",
+    "/Users/lillypad/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Songs/Demo Songs/Goldhands - Elvira (Tevlo Vocal).mp3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/local-audio/baseline/x86_64/factory-vocal-02"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 53.68338894844055,
+  "plugin_sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+  "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae",
+  "scope": "Preserved Oct18 actual AU, same local vocal clip2; no CPU acceptance claim.",
+  "summary": [
+    "SUMMARY checks=12 failures=0"
+  ]
+}

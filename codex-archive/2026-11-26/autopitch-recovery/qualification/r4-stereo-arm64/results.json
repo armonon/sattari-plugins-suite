@@ -1,0 +1,18 @@
+[
+  {
+    "name": "stereo-guidance",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStereoGuidanceContract"
+    ],
+    "executable_sha256": "b567ce1b82ad17ebce9b6ae96fdbfdb4f2823bbda1e5bdfb5a0a6dc4df36c85f",
+    "started_utc": "2026-11-27T04:40:58.276724+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 1,
+    "elapsed_seconds": 152.2585952500085,
+    "executable_sha256_after": "b567ce1b82ad17ebce9b6ae96fdbfdb4f2823bbda1e5bdfb5a0a6dc4df36c85f",
+    "executable_unchanged": true
+  }
+]

@@ -1,0 +1,41 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r2/bundles/AU/Sattari Auto Pitch.component",
+    "stereo-edge"
+  ],
+  "exit_code": 1,
+  "elapsed_seconds": 19.255563974380493,
+  "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+  "plugin_sha256": "62513d86cdae503742810a68032c4bb8a88cd7d42f8af4ecc38ca01ee79338d1",
+  "scope": "Validation of final v8 edge harness on known defective R2; expected failures, not a final release run.",
+  "summary": [
+    "FAIL stereo-edge rate=44100 profile=0 target=automatic layout=anti-phase right_hz=450.284513 target_cents=40.000002 relation_peak=0.000000 latency=3166",
+    "FAIL stereo-edge rate=44100 profile=0 target=MIDI layout=anti-phase right_hz=440.000001 target_cents=-299.999997 relation_peak=0.000000 latency=3166",
+    "FAIL stereo-edge rate=44100 profile=1 target=automatic layout=right-only right_hz=450.284512 target_cents=39.999998 relation_peak=0.000000 latency=216",
+    "FAIL stereo-edge rate=44100 profile=1 target=MIDI layout=right-only right_hz=439.999999 target_cents=-300.000003 relation_peak=0.000000 latency=216",
+    "FAIL stereo-edge rate=44100 profile=2 target=automatic layout=right-only right_hz=450.284512 target_cents=39.999999 relation_peak=0.000000 latency=653",
+    "FAIL stereo-edge rate=44100 profile=2 target=MIDI layout=right-only right_hz=439.999999 target_cents=-300.000003 relation_peak=0.000000 latency=653",
+    "FAIL stereo-edge rate=44100 profile=3 target=automatic layout=right-only right_hz=450.284513 target_cents=40.000002 relation_peak=0.000000 latency=1081",
+    "FAIL stereo-edge rate=44100 profile=3 target=MIDI layout=right-only right_hz=439.999999 target_cents=-300.000002 relation_peak=0.000000 latency=1081",
+    "FAIL stereo-edge rate=48000 profile=0 target=automatic layout=anti-phase right_hz=450.284513 target_cents=40.000001 relation_peak=0.000000 latency=3301",
+    "FAIL stereo-edge rate=48000 profile=0 target=MIDI layout=anti-phase right_hz=440.000000 target_cents=-300.000000 relation_peak=0.000000 latency=3301",
+    "FAIL stereo-edge rate=48000 profile=1 target=automatic layout=right-only right_hz=450.284513 target_cents=40.000000 relation_peak=0.000000 latency=224",
+    "FAIL stereo-edge rate=48000 profile=1 target=MIDI layout=right-only right_hz=440.000000 target_cents=-300.000000 relation_peak=0.000000 latency=224",
+    "FAIL stereo-edge rate=48000 profile=2 target=automatic layout=right-only right_hz=450.284513 target_cents=40.000000 relation_peak=0.000000 latency=699",
+    "FAIL stereo-edge rate=48000 profile=2 target=MIDI layout=right-only right_hz=440.000000 target_cents=-300.000001 relation_peak=0.000000 latency=699",
+    "FAIL stereo-edge rate=48000 profile=3 target=automatic layout=right-only right_hz=450.284513 target_cents=40.000000 relation_peak=0.000000 latency=1165",
+    "FAIL stereo-edge rate=48000 profile=3 target=MIDI layout=right-only right_hz=440.000000 target_cents=-299.999999 relation_peak=0.000000 latency=1165",
+    "FAIL stereo-edge rate=96000 profile=0 target=automatic layout=anti-phase right_hz=450.284513 target_cents=40.000000 relation_peak=0.000000 latency=6474",
+    "FAIL stereo-edge rate=96000 profile=0 target=MIDI layout=anti-phase right_hz=440.000000 target_cents=-300.000000 relation_peak=0.000000 latency=6474",
+    "FAIL stereo-edge rate=96000 profile=1 target=automatic layout=right-only right_hz=450.284513 target_cents=40.000000 relation_peak=0.000000 latency=320",
+    "FAIL stereo-edge rate=96000 profile=1 target=MIDI layout=right-only right_hz=440.000000 target_cents=-300.000000 relation_peak=0.000000 latency=320",
+    "FAIL stereo-edge rate=96000 profile=2 target=automatic layout=right-only right_hz=450.284513 target_cents=40.000000 relation_peak=0.000000 latency=1261",
+    "FAIL stereo-edge rate=96000 profile=2 target=MIDI layout=right-only right_hz=440.000000 target_cents=-300.000000 relation_peak=0.000000 latency=1261",
+    "FAIL stereo-edge rate=96000 profile=3 target=automatic layout=right-only right_hz=450.284512 target_cents=40.000000 relation_peak=0.000000 latency=2194",
+    "FAIL stereo-edge rate=96000 profile=3 target=MIDI layout=right-only right_hz=440.000000 target_cents=-300.000000 relation_peak=0.000000 latency=2194",
+    "SUMMARY checks=48 failures=24"
+  ]
+}

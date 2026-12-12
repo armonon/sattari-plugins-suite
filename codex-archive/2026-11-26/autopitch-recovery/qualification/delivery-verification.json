@@ -1,0 +1,25 @@
+{
+  "source-verification.json": {
+    "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+    "source_snapshot_manifest_sha256": "c1bff409b6dad203757eabea5e697073e2ee25fe5900830e3bbe61617a19fcaa",
+    "source_snapshot_verified_files": 5897
+  },
+  "package-verification.json": {
+    "archive": "AutoPitch-Recovered-AU-VST3.zip",
+    "verified_files": 18,
+    "verified_bundle_signatures": 2,
+    "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+    "result": "PASS",
+    "outer_readme_sha256": "b25031a416535dcafd20334e302c26ca57862c21fcfe25bc14f04d0c6baebbb0",
+    "note": "README is an outer archive document; all tested candidate files and signatures are unchanged.",
+    "archive_rechecked_after_readme_update": true
+  },
+  "AutoPitch-Recovered-Source.tar.gz": {
+    "bytes": 51194108,
+    "sha256": "afccb19dca5f4dc192095fcef72d9fa0861f090359644e8e7f1d0e6cb9533a9e"
+  },
+  "AutoPitch-Recovered-AU-VST3.zip": {
+    "bytes": 57543100,
+    "sha256": "c34004de76c466b5a4e6569c7a753378441a1044b10b5f2f48fafa4fa1f93d21"
+  }
+}

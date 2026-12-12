@@ -1,0 +1,56 @@
+{
+  "root_cause": "R3 ScaleData constructed vDSP FFT objects without creating the precision-specific FFT plans; first complete analysis frame initialized plans on the audio callback.",
+  "previous_measurement_gap": "The original audit armed first callback and steady callbacks, but not the96 startup callbacks between them.",
+  "remedy": "Prepare the process_t precision FFT in ScaleData construction; permanently arm every startup callback.",
+  "processor_failure_before": {
+    "arm64": {
+      "summary": "Allocation contract: 115 zero-allocation gates, 2 MIDI integrity checks, 4 MIDI semantics checks, 6 failures",
+      "cold_failures": [
+        "FAIL mode=Studio rate=44100 stage=cold-start-through-first-analysis allocations=64 frees=1920 nonnull_frees=0",
+        "FAIL mode=Transpose rate=44100 stage=cold-start-through-first-analysis allocations=192 frees=1920 nonnull_frees=0",
+        "FAIL mode=Studio rate=48000 stage=cold-start-through-first-analysis allocations=64 frees=1920 nonnull_frees=0",
+        "FAIL mode=Transpose rate=48000 stage=cold-start-through-first-analysis allocations=192 frees=1920 nonnull_frees=0",
+        "FAIL mode=Studio rate=96000 stage=cold-start-through-first-analysis allocations=68 frees=1920 nonnull_frees=0",
+        "FAIL mode=Transpose rate=96000 stage=cold-start-through-first-analysis allocations=204 frees=1920 nonnull_frees=0"
+      ],
+      "artifacts_unchanged": true,
+      "provenance": "qualification/allocation/native-r3-cold-before.json"
+    },
+    "x86_64": {
+      "summary": "Allocation contract: 115 zero-allocation gates, 2 MIDI integrity checks, 4 MIDI semantics checks, 6 failures",
+      "cold_failures": [
+        "FAIL mode=Studio rate=44100 stage=cold-start-through-first-analysis allocations=76 frees=1920 nonnull_frees=0",
+        "FAIL mode=Transpose rate=44100 stage=cold-start-through-first-analysis allocations=228 frees=1920 nonnull_frees=0",
+        "FAIL mode=Studio rate=48000 stage=cold-start-through-first-analysis allocations=76 frees=1920 nonnull_frees=0",
+        "FAIL mode=Transpose rate=48000 stage=cold-start-through-first-analysis allocations=228 frees=1920 nonnull_frees=0",
+        "FAIL mode=Studio rate=96000 stage=cold-start-through-first-analysis allocations=82 frees=1920 nonnull_frees=0",
+        "FAIL mode=Transpose rate=96000 stage=cold-start-through-first-analysis allocations=246 frees=1920 nonnull_frees=0"
+      ],
+      "artifacts_unchanged": true,
+      "provenance": "qualification/allocation/rosetta-r3-cold-before.json"
+    }
+  },
+  "standalone": {
+    "arm64-before": {
+      "controls": 31,
+      "summary": "Cold vendor total allocations=96",
+      "log": "qualification/allocation/vendor-cold-start-r3-corrected-arm64.log"
+    },
+    "arm64-eager": {
+      "controls": 31,
+      "summary": "Cold vendor total allocations=0",
+      "log": "qualification/allocation/vendor-cold-start-eager-arm64.log"
+    },
+    "x86_64-before": {
+      "controls": 31,
+      "summary": "Cold vendor total allocations=114",
+      "log": "qualification/allocation/vendor-cold-start-r3-corrected-x86_64.log"
+    },
+    "x86_64-eager": {
+      "controls": 31,
+      "summary": "Cold vendor total allocations=0",
+      "log": "qualification/allocation/vendor-cold-start-eager-x86_64.log"
+    }
+  },
+  "output_parity": "qualification/window-rate-review/eager-fft-comparison.json"
+}

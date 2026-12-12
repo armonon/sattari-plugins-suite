@@ -1,0 +1,30 @@
+[
+  {
+    "name": "live-profile2-44100.wav",
+    "pcm_equal": true,
+    "wav_equal": true,
+    "r2_pcm_sha256": "9101fec780138c0f32f9cb8145a7a49f6ef0116e7bc8eb2eaf7267c079b28da4",
+    "r4_pcm_sha256": "9101fec780138c0f32f9cb8145a7a49f6ef0116e7bc8eb2eaf7267c079b28da4"
+  },
+  {
+    "name": "live-profile2-96000.wav",
+    "pcm_equal": true,
+    "wav_equal": true,
+    "r2_pcm_sha256": "51a0b03cd24287d71113402d484583df8313b16e7e8cdcb4d02e3dad8b40142c",
+    "r4_pcm_sha256": "51a0b03cd24287d71113402d484583df8313b16e7e8cdcb4d02e3dad8b40142c"
+  },
+  {
+    "name": "live-profile3-48000.wav",
+    "pcm_equal": true,
+    "wav_equal": true,
+    "r2_pcm_sha256": "c62b75afdb932d7e98f3cd9840bf7e0ae0cc44e9214cf114edaaef9795c8ea7b",
+    "r4_pcm_sha256": "c62b75afdb932d7e98f3cd9840bf7e0ae0cc44e9214cf114edaaef9795c8ea7b"
+  },
+  {
+    "name": "live-profile3-96000.wav",
+    "pcm_equal": true,
+    "wav_equal": true,
+    "r2_pcm_sha256": "b06eb35be5cc00033b279a62cd9bb26d49cd9f7331e2a7a6fc4b47a6bc04c896",
+    "r4_pcm_sha256": "b06eb35be5cc00033b279a62cd9bb26d49cd9f7331e2a7a6fc4b47a6bc04c896"
+  }
+]

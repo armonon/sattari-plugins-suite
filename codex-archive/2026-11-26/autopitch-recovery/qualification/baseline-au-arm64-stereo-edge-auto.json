@@ -1,0 +1,16 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-stereo-edge-probe-v2",
+    "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component",
+    "auto"
+  ],
+  "exit_code": 1,
+  "elapsed_seconds": 2.219496011734009,
+  "harness_sha256": "38e9f3e3429532f3eac05f7c7359d2217da4493491b8be048ba987dd8bf9d29f",
+  "source_sha256": "42bf256378b0104e14dca10bbbfabaaaf068d0113a9e227ebf189e339a181c8a",
+  "plugin_sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+  "scope": "Actual AU right-only and anti-phase A4+40 cents, automatic chromatic correction to A4, no MIDI, neural off; inherited-regression comparison, not performance.",
+  "output": "HOST_THREAD qos_request=default requested_qos_before=33 relative_before=0 requested_qos_after=33 relative_after=0 main_thread=1 cpu_clock=CLOCK_THREAD_CPUTIME_ID no_audio_device=1\nORIGIN factory=/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/MacOS/Sattari Auto Pitch type=aufx subtype=Ap01\nDEPENDENCY onnx=/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/Frameworks/libonnxruntime.1.22.0.dylib\nDEPENDENCY onnx_images=1\nSTEREO_EDGE auto_target=1 profile=0 anti_phase=0 right_hz=439.990803190 target_cents=-0.036186 relation_peak=0 latency=3301\nPASS stereo-edge target/polarity \nSTEREO_EDGE auto_target=1 profile=0 anti_phase=1 right_hz=450.284512632 target_cents=40.000001 relation_peak=0 latency=3301\nFAIL stereo-edge target/polarity \nSTEREO_EDGE auto_target=1 profile=1 anti_phase=0 right_hz=450.284512566 target_cents=40.000000 relation_peak=0 latency=224\nFAIL stereo-edge target/polarity \nSTEREO_EDGE auto_target=1 profile=1 anti_phase=1 right_hz=441.601834782 target_cents=6.291171 relation_peak=0.0159932561 latency=224\nFAIL stereo-edge target/polarity \nSTEREO_EDGE auto_target=1 profile=2 anti_phase=0 right_hz=450.284512594 target_cents=40.000000 relation_peak=0 latency=699\nFAIL stereo-edge target/polarity \nSTEREO_EDGE auto_target=1 profile=2 anti_phase=1 right_hz=440.002091317 target_cents=0.008229 relation_peak=0 latency=699\nPASS stereo-edge target/polarity \nSTEREO_EDGE auto_target=1 profile=3 anti_phase=0 right_hz=450.284512597 target_cents=40.000000 relation_peak=0 latency=1165\nFAIL stereo-edge target/polarity \nSTEREO_EDGE auto_target=1 profile=3 anti_phase=1 right_hz=440.000471102 target_cents=0.001854 relation_peak=0 latency=1165\nPASS stereo-edge target/polarity \nSUMMARY checks=8 failures=5\n"
+}

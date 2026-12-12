@@ -1,0 +1,1 @@
+Exact e8ac Auto Pitch/core source with older borrowed Rubber Band. This does not reproduce Oct16 qualified candidate. Only use for isolated non-RubberBand findings. ONNX off, ARA off, no plugin installs.

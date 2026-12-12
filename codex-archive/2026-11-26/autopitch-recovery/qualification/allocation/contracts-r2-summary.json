@@ -1,0 +1,62 @@
+{
+  "r2_source_commit": "[codex/autopitch-recovery-20261126 31ce838] Align dedicated Transpose engine and eliminate callback reset and MIDI allocations\n 26 files changed, 1108 insertions(+), 33 deletions(-)\n create mode 100644 plugins/auto-pitch/tests/AllocationAudit.h\n create mode 100644 plugins/auto-pitch/tests/AllocationAuditControls.h\n create mode 100644 plugins/auto-pitch/tests/allocation_contract.cpp\n create mode 100644 plugins/auto-pitch/tests/allocation_interposer.cpp\n create mode 100644 plugins/auto-pitch/tests/rubberband_classifier_reset_contract.cpp\n create mode 100644 plugins/auto-pitch/tests/rubberband_source_alignment_contract.cpp\n create mode 100644 scripts/qualify_autopitch_recovery.py",
+  "contracts": {
+    "classifier-r2-arm64": {
+      "passed_lines": 0,
+      "summary": "BinClassifier reset: 270 checks, 0 failures",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/classifier-r2-arm64.log"
+    },
+    "classifier-r2-x86_64": {
+      "passed_lines": 0,
+      "summary": "BinClassifier reset: 270 checks, 0 failures",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/classifier-r2-x86_64.log"
+    },
+    "source-clock-r2-arm64": {
+      "passed_lines": 10,
+      "summary": "PASS block=512 section=16s steady=0.250ms/r0.99869 dynamic=0.000ms/r0.99900",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/source-clock-r2-arm64.log"
+    },
+    "source-clock-r2-x86_64": {
+      "passed_lines": 10,
+      "summary": "PASS block=512 section=16s steady=0.250ms/r0.99869 dynamic=0.000ms/r0.99900",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/source-clock-r2-x86_64.log"
+    },
+    "resampler-phase-r2-arm64": {
+      "passed_lines": 13,
+      "summary": "PASS R3 emitted-frame clock: block=256 vs512",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-phase-r2-arm64.log"
+    },
+    "resampler-phase-r2-x86_64": {
+      "passed_lines": 13,
+      "summary": "PASS R3 emitted-frame clock: block=256 vs512",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-phase-r2-x86_64.log"
+    },
+    "resampler-continuity-r2-arm64": {
+      "passed_lines": 6,
+      "summary": "PASS channels=2 ratio=0.918750000000 prepared_reset_new_allocations=0 fresh_equal=1 finite=1",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-continuity-r2-arm64.log"
+    },
+    "resampler-continuity-r2-x86_64": {
+      "passed_lines": 6,
+      "summary": "PASS channels=2 ratio=0.918750000000 prepared_reset_new_allocations=0 fresh_equal=1 finite=1",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-continuity-r2-x86_64.log"
+    }
+  },
+  "audit": {}
+}

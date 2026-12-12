@@ -1,0 +1,50 @@
+{
+  "updated_epoch": 1795759398.0998132,
+  "agent": "/root/qualification",
+  "phase": "All assigned R4 qualification complete; retained stereo structure failures and quiet96k CPU/wall budget limits explicitly reported",
+  "active_harness": {
+    "au": "au-recovery-probe-final-v8",
+    "vst3": "vst3-recovery-probe",
+    "au_source_sha256": "ed61cb53861a6434c4b53922709fadd0b0f4950d9069b857b2f38fc5c2ef062b",
+    "au_binary_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9"
+  },
+  "completed": [
+    "R1 primary wrapper matrix588/588, both architectures; source-frame Transpose alignment failed separate observation.",
+    "R2 primary wrapper matrix588/588, both architectures; Gaussian timing passed3rates. Parent strict96k musical timing failed4.25\u20134.5ms, so R2 not final.",
+    "Stronger AU v6 R2 quick48/48; Oct18 baseline48checks13failures remain MIDI/Extreme stereo, with poisoned state and effect guards passing.",
+    "R2 fixed-minus12 long AU run intentionally interrupted after>=660audio seconds/206.21wall seconds. Neither pass nor fail.",
+    "Architecture vocal diagnosis found MP3-decoder sensitivity, inherited Oct18/R1 mono output identity; canonical float PCM envelope/spectrum nearly identical. One single-sample R1 right-channel boundary residual documented; no listening claim.",
+    "Reproduced inherited Live right-only and Studio anti-phase guide failures using MIDI and automatic targets; Oct18 also fails these automatic cases.",
+    "Frozen v8 stereo-edge mode reproduced24/48 expected failures on R2 across44.1/48/96k. Final primary matrix expands to684 assertions across20 runs.",
+    "R4 full wrapper684 assertions:672pass12strict Studio null failures retained. Base588functional allpass; stereo pitch targets96/96 pass.",
+    "R4 actual AU near-phase bounded four-case diagnostics are byte-identical to R2, proving inherited before R4 guidance repair.",
+    "Root approved long tests after focused96k and cold-allocation gates passed; no source or threshold changes.",
+    "R4 actual AU fixed-minus12 accelerated run completed 120 audio minutes / 1854.49 render-loop seconds:606/606 checks, fixed PDC7584, finite, stereo exact, zero dropout blocks. Wall timing contended; zero render-thread CPU budget exceedances.",
+    "R4 repeated-Transpose Gaussian smoke completed three rates:27/27 assertions, measured envelope offset<=0.181406ms on approximately1ms grid.",
+    "Parent confirmed all heavy jobs finished: Studio120 audio minutes at44.1/48k, full native/Rosetta strict timing matrices and32/88.2k branch cells all pass.",
+    "Quiet30s pilots passed23/23 health assertions. Four-profile48 and Transpose48 no budget exceedances. Transpose96 had79/5625 wall and72 CPU exceedances of5.333ms, retained as performance limit.",
+    "Concurrent30-minute four-profile48 and repeated-Transpose48 stress completed161/161 health/control assertions;1799.996938s overlap.31 summed-render wall and11 Transpose wall exceedances, zero caller-thread CPU exceedances.",
+    "One authorized separately versioned96k/1024 quiet30s follow-up completed9/9 health/control assertions, but52 wall and49 CPU budget exceedances remain. No realtime workaround established. v8 and plugin unchanged.",
+    "HARNESS-NOTES current section updated to R4/v8 and separate1024 probe, explicit candidate-r4 commands, all strict/performance limitations; prior notes labelled historical."
+  ],
+  "remaining_sequence": [],
+  "evidence_summaries": [
+    "R1-WRAPPER-RESULTS.txt",
+    "R2-WRAPPER-RESULTS.txt",
+    "candidate-r1-wrapper-summary.json",
+    "candidate-r2-wrapper-summary.json",
+    "candidate-r2-interrupted-transpose-long-summary.json",
+    "harness-manifest.json",
+    "HARNESS-NOTES.txt",
+    "performance-host-provenance.json",
+    "candidate-r4-wrapper-summary.json",
+    "candidate-r4-fixed-transpose-120min-summary.json",
+    "candidate-r4-gaussian-transpose-timing-summary.json",
+    "candidate-r4-quiet-paced-summary.json",
+    "candidate-r4-stress-paced-summary.json",
+    "candidate-r4-quiet-96k1024-summary.json",
+    "harness-manifest-v9-transpose1024.json",
+    "R4-WRAPPER-RESULTS.txt"
+  ],
+  "active_sessions": {}
+}

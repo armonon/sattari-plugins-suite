@@ -1,0 +1,72 @@
+{
+  "product": "Sattari Auto Pitch",
+  "date": "2026-11-26",
+  "intent": "Internal recovered candidate; no installed plugin replaced",
+  "lineage": {
+    "base": "e8ac565016e2beb88d7266fd8bd657f72a9690aa",
+    "preserved_reference": "October18 0.5.0 portable-bypass-fixed package",
+    "exact_oct18_source_recovered": false,
+    "reconstructed": [
+      "Missing Rubber Band patches",
+      "Missing processor overlay repairs"
+    ]
+  },
+  "latency_samples": {
+    "44100": {
+      "Studio": 3166,
+      "Extreme": 216,
+      "Ultra": 653,
+      "Range": 1081,
+      "Transpose": 7303
+    },
+    "48000": {
+      "Studio": 3301,
+      "Extreme": 224,
+      "Ultra": 699,
+      "Range": 1165,
+      "Transpose": 7584
+    },
+    "96000": {
+      "Studio": 6474,
+      "Extreme": 320,
+      "Ultra": 1261,
+      "Range": 2194,
+      "Transpose": 14016
+    }
+  },
+  "latency_scope": "Includes128-sample persistent scheduler; excludes interface, host buffer and detector acquisition. Transpose delay is deliberately larger and constant across ratio changes.",
+  "acceptance": {
+    "sharp_marker_timing": {
+      "absolute_error_ms_max": 3,
+      "correlation_min": 0.9
+    },
+    "callback_allocations": "No malloc/calloc/realloc/new or non-null free in measured startup, prepared reset, MIDI, mode-switch or steady callback gates",
+    "long_studio_audio_minutes_per_rate": 120,
+    "long_studio_rates": [
+      44100,
+      48000
+    ],
+    "long_transpose_audio_minutes": 120,
+    "paced_host_api_minutes": 30
+  },
+  "limits": [
+    "Quiet Transpose at 96 kHz exceeded callback CPU budgets at both 512 and 1024 frames on the tested M4; realtime operation at these points is not qualified.",
+    "No target DAW or physical audio interface qualification",
+    "No listening-panel or blinded quality score",
+    "Rosetta tests are not physical Intel hardware tests",
+    "macOS13.3 is the deployment target; runtime tested on macOS26.0.1 only",
+    "ARA test is an SDK fake-host contract, not DAW ARA certification",
+    "AU retains historical aufx identity; real DAW MIDI-routing remains unqualified",
+    "Five local factory demo vocals are smoke/parity material, not a labelled singer holdout",
+    "Neural wrapper smoke does not prove every asynchronous inference result was consumed",
+    "Crossarchitecture canonical PCM has one untraced Extreme right-channel sample discrepancy; no sample-identity claim",
+    "No signed/notarized public release; packages use ad hoc development signatures"
+  ],
+  "test_integrity": [
+    "Interrupted historical long runs are excluded from pass counts",
+    "Stricter startup allocation test replaces the warmed-only claim",
+    "Gain normalization/state recall/nonzero-effect guards corrected before final qualification",
+    "Harmony fixture now advances transport time; bank-switch silence accounts for the scheduler already queued",
+    "Strict Transpose threshold unchanged; estimator calibrated using identity and deliberately delayed negative controls"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "architecture": "arm64",
+  "executable": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract",
+  "before_sha256": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract"
+  ],
+  "note": "Unchanged header-only reset target reused by R3 build; does not link vendor archive.",
+  "exit_code": 0,
+  "elapsed_seconds": 0.6684799194335938,
+  "after_sha256": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+  "artifacts_unchanged": true
+}

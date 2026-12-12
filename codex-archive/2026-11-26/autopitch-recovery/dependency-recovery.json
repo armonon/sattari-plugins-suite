@@ -1,0 +1,68 @@
+{
+  "JUCE": {
+    "commit": "29396c22c93392d6738e021b83196283d6e4d850",
+    "version": "8.0.12",
+    "source": "/Users/lillypad/Documents/New project/tcc-operations/repos/sattari-plugins-suite/third_party/JUCE"
+  },
+  "ARA": {
+    "sdk_commit": "e723ce48a917b1ce2d7851c78e468f36b51ea151",
+    "api_commit": "d8a3d608e5243255aea40b1d40654d3b2c66af71",
+    "library_commit": "ac1beaa7a3b58c8b970628c40c8fe823f8bec573"
+  },
+  "onnx_headers_package": {
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.22.0/microsoft.ml.onnxruntime.1.22.0.nupkg",
+    "sha256": "d571e63a2329baacb713f441e65ad75284de354db6e1ac435fe4bebbb417986a"
+  },
+  "onnx": [
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/onnxruntime_cxx_api.h",
+      "package_entry": "build/native/include/onnxruntime_cxx_api.h",
+      "sha256": "7606924bbc40810a72fca54d8aff75c9564908301241eb835bc1814a3aee4ad8"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/onnxruntime_cxx_inline.h",
+      "package_entry": "build/native/include/onnxruntime_cxx_inline.h",
+      "sha256": "7b5bd16dad3acc97920298eb35645275d9099c7a7e0ab4ffdec7ad253d9ce592"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/onnxruntime_c_api.h",
+      "package_entry": "build/native/include/onnxruntime_c_api.h",
+      "sha256": "ed5c8a336708866d21e0c3f5374229e6753088046fcbf69f81394fcbfd730609"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/onnxruntime_float16.h",
+      "package_entry": "build/native/include/onnxruntime_float16.h",
+      "sha256": "f6885fe69ca80eb9c46f2f0b951138bbef81646407705fdf2d6c23aa50ce632e"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/onnxruntime_lite_custom_op.h",
+      "package_entry": "build/native/include/onnxruntime_lite_custom_op.h",
+      "sha256": "4748811e61bf5f11a58f2c11fd0b05b409651bd81fee58c039a32ec8933c477c"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/onnxruntime_run_options_config_keys.h",
+      "package_entry": "build/native/include/onnxruntime_run_options_config_keys.h",
+      "sha256": "38cfec5817e67990f242bbf7177db730a4d60f5ed256b4832f02ac38c3fd6d06"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/onnxruntime_session_options_config_keys.h",
+      "package_entry": "build/native/include/onnxruntime_session_options_config_keys.h",
+      "sha256": "15f39e425a5c7c5901298026d0358a446a73026a2a25a9eb697569dadc6e4a7a"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/provider_options.h",
+      "package_entry": "build/native/include/provider_options.h",
+      "sha256": "74f8accd5b30fbfe8abb24ca279e634657b446bf5b9be520badaaebcea63cade"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/include/cpu_provider_factory.h",
+      "package_entry": "build/native/include/cpu_provider_factory.h",
+      "sha256": "e2f658eeace78d79a8df82f233dcdeea135db498a77766156054bfc0d1d06c21"
+    },
+    {
+      "path": "third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+      "source": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/Frameworks/libonnxruntime.1.22.0.dylib",
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0"
+    }
+  ]
+}

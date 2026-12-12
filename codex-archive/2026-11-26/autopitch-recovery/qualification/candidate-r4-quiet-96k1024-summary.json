@@ -1,0 +1,167 @@
+{
+  "candidate": "candidate-r4",
+  "complete": true,
+  "record": "candidate-r4-au-arm64-transpose-soak-v9-30s-96000Hz-block1024-qos-user-interactive.json",
+  "log": "candidate-r4-au-arm64-transpose-soak-v9-30s-96000Hz-block1024-qos-user-interactive.log",
+  "record_provenance": {
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-v9-transpose1024",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+      "transpose-soak",
+      "30",
+      "96000"
+    ],
+    "candidate": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4",
+    "package_manifest_sha256": "72bc0b555d082cba7930040d8e6268705108b0f9a686a02c551f284a1e0c55e5",
+    "plugin_sha256_before": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+    "harness_source_sha256": "54f2d46c6d8322adcee111787328407d69e5cb0e16d9071a436be560386f1e7b",
+    "harness_sha256": "fa8223f11ceca418471e0a0a669ef8addb233f61dc4aba3d57782cf843dc5058",
+    "host_block_frames": 1024,
+    "requested_audio_seconds": 30,
+    "scope": "One quiet native actual-AU96k/1024 Transpose pilot; team DSP/build jobs finished; OS/apps background activity uncontrolled. AudioUnitRender durations, not device deadline or DAW certification. No discarded plugin prerender.",
+    "started": 1795759191.259884,
+    "exit_code": 0,
+    "elapsed_seconds": 30.557657718658447,
+    "plugin_sha256_after": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+    "unchanged_package_binary": true,
+    "summary": [
+      "SUMMARY checks=9 failures=0"
+    ]
+  },
+  "harness_manifest": "harness-manifest-v9-transpose1024.json",
+  "parsed": {
+    "HOST_THREAD": [
+      {
+        "qos_request": "user-interactive",
+        "requested_qos_before": 33,
+        "relative_before": 0,
+        "requested_qos_after": 33,
+        "relative_after": 0,
+        "main_thread": 1,
+        "cpu_clock": "CLOCK_THREAD_CPUTIME_ID",
+        "no_audio_device": 1
+      }
+    ],
+    "HOST_RUN_START": [
+      {
+        "kind": "transpose",
+        "unix_seconds": 1795759191.792638,
+        "audio_seconds": 30.0,
+        "paced": 1,
+        "instances": 1,
+        "rate": 96000,
+        "block": 1024,
+        "fixed_ratio": 0
+      }
+    ],
+    "TRANSPOSE_SEGMENT": [
+      {
+        "rate": 96000,
+        "index": 0,
+        "start_seconds": 0.0,
+        "seconds": 12.0,
+        "semitones": -12,
+        "hz": 219.992698883,
+        "cents": -0.057455,
+        "declared_samples": 14016,
+        "observed_envelope_lag_samples": 14016,
+        "envelope_pdc_error_ms": 0.0,
+        "envelope_correlation": 0.998037744,
+        "estimator_step_samples": 96,
+        "observed_declared_samples": 14016
+      },
+      {
+        "rate": 96000,
+        "index": 1,
+        "start_seconds": 12.0,
+        "seconds": 12.0,
+        "semitones": 12,
+        "hz": 880.023856319,
+        "cents": 0.046932,
+        "declared_samples": 14016,
+        "observed_envelope_lag_samples": 14016,
+        "envelope_pdc_error_ms": 0.0,
+        "envelope_correlation": 0.999863683,
+        "estimator_step_samples": 96,
+        "observed_declared_samples": 14016
+      },
+      {
+        "rate": 96000,
+        "index": 2,
+        "start_seconds": 24.0,
+        "seconds": 6.0,
+        "semitones": -12,
+        "hz": 219.990675151,
+        "cents": -0.073381,
+        "declared_samples": 14016,
+        "observed_envelope_lag_samples": 14016,
+        "envelope_pdc_error_ms": 0.0,
+        "envelope_correlation": 0.998006316,
+        "estimator_step_samples": 96,
+        "observed_declared_samples": 14016
+      }
+    ],
+    "HOST_RUN_END": [
+      {
+        "kind": "transpose",
+        "unix_seconds": 1795759221.793919,
+        "elapsed_seconds": 30.000946,
+        "audio_seconds": 30.0
+      }
+    ],
+    "TRANSPOSE_SOAK": [
+      {
+        "rate": 96000,
+        "seconds": 30.0,
+        "elapsed": 30.001,
+        "paced": 1,
+        "frames": 2880000,
+        "segments": 3,
+        "rms": 0.0878323142,
+        "peak": 0.250974625,
+        "maxLR": 0,
+        "zero_blocks": 0,
+        "late_callbacks": 52,
+        "p99_ms": 11.138666,
+        "p999_ms": 12.423708,
+        "max_ms": 13.255375,
+        "max_pitch_error_cents": 0.073381,
+        "max_envelope_pdc_error_ms": 0.0,
+        "min_envelope_correlation": 0.998006316,
+        "fixed_pdc": 1
+      }
+    ],
+    "TRANSPOSE_CPU": [
+      {
+        "fixed_ratio": 0,
+        "late_cpu_callbacks": 49,
+        "cpu_p99_ms": 11.102292,
+        "cpu_p999_ms": 12.350792,
+        "cpu_max_ms": 12.726708,
+        "max_wall_minus_cpu_ms": 1.939958
+      }
+    ],
+    "SUMMARY": [
+      {
+        "checks": 9,
+        "failures": 0
+      }
+    ]
+  },
+  "callbacks": 2813,
+  "wall_budget_exceedance_fraction": 0.01848560255954497,
+  "cpu_budget_exceedance_fraction": 0.01741912548880199,
+  "health_assertions": 9,
+  "health_failures": 0,
+  "performance_disposition": "96k/1024 still exceeded wall and caller-thread CPU budgets; this pilot does not establish a realtime workaround for the96k/512 limit.",
+  "scope": "One30-second quiet native actual-AU pilot, team build/render jobs finished. OS/apps background activity and thermal state uncontrolled; first callback included, no plugin prerender discarded. Callback duration only, not audio-device/DAW deadlines. No production change.",
+  "deadline_ms_nominal": 10.666666666666666,
+  "callback_partition": {
+    "full_1024_frame_callbacks": 2812,
+    "final_512_frame_callback": 1,
+    "short_callback_budget_ms": 5.333333333333333
+  },
+  "count_semantics": "Each exceedance is compared against its actual callback frame count/rate; nominal full-buffer budget10.667ms, final512-frame budget5.333ms. Individual callback timings are not retained in the log, so the counts are not reclassified at a universal10.667ms threshold."
+}

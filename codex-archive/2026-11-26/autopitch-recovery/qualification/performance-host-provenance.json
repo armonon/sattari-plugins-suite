@@ -1,0 +1,13 @@
+{
+  "captured_utc_epoch": 1795751791.6985412,
+  "scope": "Generic local host provenance for direct API timing proxies; no serial numbers or device identifiers collected.",
+  "os": "ProductName:\t\tmacOS\nProductVersion:\t\t26.0.1\nBuildVersion:\t\t25A362",
+  "hardware": {
+    "hw.model": "Mac16,12",
+    "hw.logicalcpu": "10",
+    "hw.physicalcpu": "10",
+    "hw.memsize": "25769803776",
+    "machdep.cpu.brand_string": "Apple M4"
+  },
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)"
+}

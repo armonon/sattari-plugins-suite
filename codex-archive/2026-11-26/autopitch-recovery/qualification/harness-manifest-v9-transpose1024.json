@@ -1,0 +1,32 @@
+{
+  "name": "v9-transpose1024",
+  "purpose": "One authorized quiet96k/1024 Transpose30-second follow-up; original v8 evidence unchanged",
+  "original_source": "work/autopitch-recovery/source/plugins/auto-pitch/tools/auto_pitch_au_recovery_probe.mm",
+  "original_source_sha256": "ed61cb53861a6434c4b53922709fadd0b0f4950d9069b857b2f38fc5c2ef062b",
+  "source": "work/autopitch-recovery/qualification/au-recovery-probe-v9-transpose1024.mm",
+  "source_sha256": "54f2d46c6d8322adcee111787328407d69e5cb0e16d9071a436be560386f1e7b",
+  "binary": "work/autopitch-recovery/qualification/au-recovery-probe-v9-transpose1024",
+  "binary_sha256": "fa8223f11ceca418471e0a0a669ef8addb233f61dc4aba3d57782cf843dc5058",
+  "architecture": "arm64",
+  "build_command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-fobjc-arc",
+    "-arch",
+    "arm64",
+    "work/autopitch-recovery/qualification/au-recovery-probe-v9-transpose1024.mm",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "AudioToolbox",
+    "-o",
+    "work/autopitch-recovery/qualification/au-recovery-probe-v9-transpose1024"
+  ],
+  "only_source_change": {
+    "before": "constexpr int block=512;const int envFrames=",
+    "after": "constexpr int block=1024;const int envFrames="
+  },
+  "production_source_unchanged": true,
+  "built_after_paced_stress_completed": true
+}

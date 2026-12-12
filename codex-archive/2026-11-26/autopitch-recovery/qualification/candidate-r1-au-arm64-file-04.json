@@ -1,0 +1,24 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v2",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r1/bundles/AU/Sattari Auto Pitch.component",
+    "file",
+    "/Users/lillypad/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Songs/Demo Songs/Goldhands - Lilya (LollieVox Vocal).mp3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/local-audio/candidate-r1/arm64/factory-vocal-04"
+  ],
+  "candidate": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r1",
+  "package_manifest_sha256": "8249fa3a8d19442cad5f7e7722bfe954051cf839b440785c27e1c6fd6a4cb919",
+  "plugin_sha256_before": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+  "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae",
+  "scope": "Actual wrapper hostAPI; not DAW/device or listening acceptance. Timings are contended unless independently stated.",
+  "started": 1795749814.116302,
+  "exit_code": 0,
+  "elapsed_seconds": 35.52333188056946,
+  "plugin_sha256_after": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+  "unchanged_package_binary": true,
+  "summary": [
+    "SUMMARY checks=12 failures=0"
+  ]
+}

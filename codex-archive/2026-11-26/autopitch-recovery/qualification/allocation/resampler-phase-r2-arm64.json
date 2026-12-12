@@ -1,0 +1,19 @@
+{
+  "architecture": "arm64",
+  "before": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract": "fcd0db19f7ce2bc1a2171f01c0eb52fd0ebad265e0af32cd731428b3c94e6266",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe"
+  },
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 8.00981593132019,
+  "after": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract": "fcd0db19f7ce2bc1a2171f01c0eb52fd0ebad265e0af32cd731428b3c94e6266",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe"
+  },
+  "artifacts_unchanged": true
+}

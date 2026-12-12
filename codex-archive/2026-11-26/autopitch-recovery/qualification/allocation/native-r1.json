@@ -1,0 +1,67 @@
+{
+  "architecture": "arm64",
+  "host": "Darwin-25.0.0-arm64-arm-64bit-Mach-O",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract"
+  ],
+  "before": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract": {
+      "sha256": "4a9b2c09af2999d2a6ed939b71caf93cd0ca16dcc6e7a71e64960c08f393efc6",
+      "bytes": 17846520,
+      "mtime_ns": 1795750069732532667
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib": {
+      "sha256": "e24a2a9e447e4b5a22c9d3127a45e4a6fdcedfcc6af95452d45e7f255cc52b9e",
+      "bytes": 109616,
+      "mtime_ns": 1795749899834840694
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a": {
+      "sha256": "344b2be2277234874b7ffd3279144cbbfb7c884cc353777119a461bcbc48a9db",
+      "bytes": 62202104,
+      "mtime_ns": 1795749166763622000
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": {
+      "sha256": "a9ed0ae6873be816f9c71a4d59c89b1e75e77826e122293c74ee8f42395c7514",
+      "bytes": 914088,
+      "mtime_ns": 1795749144757011000
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.dylib": {
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "bytes": 70926144,
+      "mtime_ns": 1792344607396073995
+    }
+  },
+  "start_unix": 1795750092.384953,
+  "exit_code": 1,
+  "elapsed_seconds": 10.234108924865723,
+  "after": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract": {
+      "sha256": "4a9b2c09af2999d2a6ed939b71caf93cd0ca16dcc6e7a71e64960c08f393efc6",
+      "bytes": 17846520,
+      "mtime_ns": 1795750069732532667
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib": {
+      "sha256": "e24a2a9e447e4b5a22c9d3127a45e4a6fdcedfcc6af95452d45e7f255cc52b9e",
+      "bytes": 109616,
+      "mtime_ns": 1795749899834840694
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a": {
+      "sha256": "344b2be2277234874b7ffd3279144cbbfb7c884cc353777119a461bcbc48a9db",
+      "bytes": 62202104,
+      "mtime_ns": 1795749166763622000
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": {
+      "sha256": "a9ed0ae6873be816f9c71a4d59c89b1e75e77826e122293c74ee8f42395c7514",
+      "bytes": 914088,
+      "mtime_ns": 1795749144757011000
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.dylib": {
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "bytes": 70926144,
+      "mtime_ns": 1792344607396073995
+    }
+  },
+  "artifacts_unchanged": true
+}

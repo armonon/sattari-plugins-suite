@@ -1,0 +1,58 @@
+{
+  "r4_source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "audit": {
+    "native-r4": {
+      "allocator_positive_controls_passed": 31,
+      "summary": "Allocation contract: 115 zero-allocation gates, 2 MIDI integrity checks, 4 MIDI semantics checks, 0 failures",
+      "measured_callbacks": 6573,
+      "explicit_resets": 15,
+      "cold_start_callbacks_included": 1440,
+      "absolute_totals": {
+        "allocations": 0,
+        "nonnull_frees": 0
+      },
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "elapsed_seconds": 13.361774921417236,
+      "log": "qualification/allocation/native-r4.log",
+      "provenance": "qualification/allocation/native-r4.json",
+      "artifact_sha256": {
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract": "1f1096743199fdfe35fc3e7ec0570bcd0211efa54f983c88111fea65ae6f78da",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a": "8dc2c835a7982159766b3effc417b62c70915a81c06630c43d9f2f1fee1ac435",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "545e0881cebae487f03120f5045092291a7eda2574273fd54ac037b6797cb976",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.dylib": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0"
+      }
+    },
+    "rosetta-r4": {
+      "allocator_positive_controls_passed": 31,
+      "summary": "Allocation contract: 115 zero-allocation gates, 2 MIDI integrity checks, 4 MIDI semantics checks, 0 failures",
+      "measured_callbacks": 6573,
+      "explicit_resets": 15,
+      "cold_start_callbacks_included": 1440,
+      "absolute_totals": {
+        "allocations": 0,
+        "nonnull_frees": 0
+      },
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "elapsed_seconds": 27.179269075393677,
+      "log": "qualification/allocation/rosetta-r4.log",
+      "provenance": "qualification/allocation/rosetta-r4.json",
+      "artifact_sha256": {
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract": "1f1096743199fdfe35fc3e7ec0570bcd0211efa54f983c88111fea65ae6f78da",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a": "8dc2c835a7982159766b3effc417b62c70915a81c06630c43d9f2f1fee1ac435",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "545e0881cebae487f03120f5045092291a7eda2574273fd54ac037b6797cb976",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.dylib": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0"
+      }
+    }
+  },
+  "limitations": [
+    "Counts only the thread executing processBlock/processBlockBypassed/reset; worker allocations excluded.",
+    "AutoKey and Neural Pitch disabled.",
+    "Interposes public C/zone/typed allocator entry points and all new families; direct zone-vtable/private allocator entry points and VM mappings excluded.",
+    "Actual processor harness, not AU/VST3 wrapper or hardware audio-deadline proof.",
+    "free(nullptr) API invocations reported separately from actual non-null deallocation."
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "scope": "Same settings and decoded local vocal inputs; numerical cross-architecture comparison, not perceptual or pitch accuracy acceptance.",
+  "comparisons": [
+    {
+      "fixture": 1,
+      "profile": 0,
+      "frames": 960000,
+      "peak_difference": 0.48784320056438446,
+      "rms_difference": 0.01751511331339624,
+      "exact_equal": false,
+      "arm64_wav_sha256": "3d0e858f7e977194e1e33d903b0bac3da5e9f7595443d6c75fd0b1d2bc574c18",
+      "x86_64_wav_sha256": "178127560a647b51299265eeb284a7c4a45d46d3827a5b0e5645e0c7ebaff45e"
+    },
+    {
+      "fixture": 1,
+      "profile": 1,
+      "frames": 960000,
+      "peak_difference": 0.738212525844574,
+      "rms_difference": 0.03221406844197534,
+      "exact_equal": false,
+      "arm64_wav_sha256": "1fcb15547f027fe167081082ecfbcfb2df7d39442d3dc4f56c752261d3bc3079",
+      "x86_64_wav_sha256": "124ea80aef4604c416f8593048e23c882c04c7af0ee84e305d151468b6043a40"
+    },
+    {
+      "fixture": 1,
+      "profile": 2,
+      "frames": 960000,
+      "peak_difference": 0.6574909389019012,
+      "rms_difference": 0.01005888778400697,
+      "exact_equal": false,
+      "arm64_wav_sha256": "11c48cc199f865ffacad6c000382a8b0b41ae7eb4220752bc9b089b215cd0eae",
+      "x86_64_wav_sha256": "d7295716685149f4b07ca071ec6860427e9a8f5b016fbf8045639564ca32c1c6"
+    },
+    {
+      "fixture": 1,
+      "profile": 3,
+      "frames": 960000,
+      "peak_difference": 0.6374307423830032,
+      "rms_difference": 0.009958061510805031,
+      "exact_equal": false,
+      "arm64_wav_sha256": "b5a2c117b71c6c8f4f0a2e28b019460801744f9d014bf38ab85e13190410361a",
+      "x86_64_wav_sha256": "7aad957af5332e1cda933dd1d0baf85443f86506f275b1ef650b16e3352f4b93"
+    },
+    {
+      "fixture": 2,
+      "profile": 0,
+      "frames": 960000,
+      "peak_difference": 0.27378095872700214,
+      "rms_difference": 0.007015833843032994,
+      "exact_equal": false,
+      "arm64_wav_sha256": "b533e6fe69925f6209c1d4b547a09c5d88cc159cc7474382f607e9b47d1a4ad9",
+      "x86_64_wav_sha256": "1e1a2819ccc7c5e783b4d3476f60a1e492df6375ac6b314e09f9f6b73e7e3e29"
+    },
+    {
+      "fixture": 2,
+      "profile": 1,
+      "frames": 960000,
+      "peak_difference": 1.8492997884750366,
+      "rms_difference": 0.1968751316597568,
+      "exact_equal": false,
+      "arm64_wav_sha256": "e15f361f65292f65f88262de82116832739a969f75da4714763da87bd41e76f9",
+      "x86_64_wav_sha256": "6a8cf5ce7a2c59c764c411a8b9b7e554c103fc0c1532f8d3a8698bc9af87fab4"
+    },
+    {
+      "fixture": 2,
+      "profile": 2,
+      "frames": 960000,
+      "peak_difference": 0.43210576474666595,
+      "rms_difference": 0.0030937071576117897,
+      "exact_equal": false,
+      "arm64_wav_sha256": "092d4ed5d17bb03de821fbaba5bfb608801cdd345c2f7a9e8a9b011b3a868aef",
+      "x86_64_wav_sha256": "a65cb59585b4001efad5c1a4941bc45b92994c966a80252f6d10869d623d478d"
+    },
+    {
+      "fixture": 2,
+      "profile": 3,
+      "frames": 960000,
+      "peak_difference": 0.6087273042649031,
+      "rms_difference": 0.004259601150759018,
+      "exact_equal": false,
+      "arm64_wav_sha256": "58be8dab9074a4cb064bd2f47c41733eb93b68af90ea551e58fee6efced194a3",
+      "x86_64_wav_sha256": "f35436050db4bd6f4d3f52c96b11086c73d27e9790c58062e3597a20ef86066b"
+    },
+    {
+      "fixture": 3,
+      "profile": 0,
+      "frames": 744803,
+      "peak_difference": 0.22281181812286377,
+      "rms_difference": 0.011047017622425293,
+      "exact_equal": false,
+      "arm64_wav_sha256": "eea8127451f026fb6b87eb07b0b6fc918fa521fec968d245c40eadecb727a714",
+      "x86_64_wav_sha256": "a22935bfcd6fe6f5d4c64a2e6aca5c309499382308aaaeb969b3c7f551f88255"
+    },
+    {
+      "fixture": 3,
+      "profile": 1,
+      "frames": 744803,
+      "peak_difference": 0.6353552937507629,
+      "rms_difference": 0.031484215787896765,
+      "exact_equal": false,
+      "arm64_wav_sha256": "8e9654b0132b2650bc83488b245a2909627f713829781e424ca169c7cbaf2cce",
+      "x86_64_wav_sha256": "a966a19b414dc440eafba0aebf7588e7844cb4f0c0819f25520710604f900bc0"
+    },
+    {
+      "fixture": 3,
+      "profile": 2,
+      "frames": 744803,
+      "peak_difference": 0.31640733778476715,
+      "rms_difference": 0.004284356099486796,
+      "exact_equal": false,
+      "arm64_wav_sha256": "9bf48d0b6eaf1e910827fd2db855ec9ed85ef8155764078cca4f2196ab13ef3d",
+      "x86_64_wav_sha256": "50a1ff4813538d7f577dfe942956edb18d1632b1e6ad03452be80b6fee55032d"
+    },
+    {
+      "fixture": 3,
+      "profile": 3,
+      "frames": 744803,
+      "peak_difference": 0.35207946598529816,
+      "rms_difference": 0.0037402242586689898,
+      "exact_equal": false,
+      "arm64_wav_sha256": "2af7155aa3c9a7b948a1d2e21129d6c92c72a8611691e08ab437e505cc3efba4",
+      "x86_64_wav_sha256": "3bc363f6cf2579594b1a7443a36f53f6fde3936f6840d2813adc4d7684ddee61"
+    },
+    {
+      "fixture": 4,
+      "profile": 0,
+      "frames": 960000,
+      "peak_difference": 0.5884870290756226,
+      "rms_difference": 0.05856451309184219,
+      "exact_equal": false,
+      "arm64_wav_sha256": "e74907c6ffa232e068d43255a406e8228ee5b9ec9d4f5f00bf0c708b592973af",
+      "x86_64_wav_sha256": "18c84d84f25638ee2d6b343e4907637445238493e7f2e598118d4a07def0f54d"
+    },
+    {
+      "fixture": 4,
+      "profile": 1,
+      "frames": 960000,
+      "peak_difference": 0.47057898342609406,
+      "rms_difference": 0.019296802147719838,
+      "exact_equal": false,
+      "arm64_wav_sha256": "4a8b00b92165f75675fb018d3ae315562efdf98b2a8be46d09cff25b5cb7ddbb",
+      "x86_64_wav_sha256": "088eb0ea891eeda1c9236793e45badd94d749640334e43e3daeed2c7543c947a"
+    },
+    {
+      "fixture": 4,
+      "profile": 2,
+      "frames": 960000,
+      "peak_difference": 0.510803610086441,
+      "rms_difference": 0.015282460767325427,
+      "exact_equal": false,
+      "arm64_wav_sha256": "e2acd2e1ec2b7a9906aa8d5283f0a1de4ff330d505e00d621d659a96e95899e5",
+      "x86_64_wav_sha256": "44652338f6ec9e33849e8ddcc820ada27cfa574ec9c35c9153c6a97e93228241"
+    },
+    {
+      "fixture": 4,
+      "profile": 3,
+      "frames": 960000,
+      "peak_difference": 0.510803610086441,
+      "rms_difference": 0.017215968944784686,
+      "exact_equal": false,
+      "arm64_wav_sha256": "321a5b4b619b7d5a3adc1bab9b36ecd342b8322df57877da53ec0c37d525cfd2",
+      "x86_64_wav_sha256": "220e979d1d8d387165b128af0082ec2028b8e56face8275d33c009f71ede1d76"
+    },
+    {
+      "fixture": 5,
+      "profile": 0,
+      "frames": 960000,
+      "peak_difference": 0.2955232858657837,
+      "rms_difference": 0.009511331784215094,
+      "exact_equal": false,
+      "arm64_wav_sha256": "d42d8cce21f3b28dc4c2e75c78b1067306ce43c440bfe94fe4a359024cfd0365",
+      "x86_64_wav_sha256": "7d0e3b02b1b26c54d978f5ceef2c1c6c1266912e4cf3e96a12957af5c35322de"
+    },
+    {
+      "fixture": 5,
+      "profile": 1,
+      "frames": 960000,
+      "peak_difference": 0.6794865131378174,
+      "rms_difference": 0.022115734112908327,
+      "exact_equal": false,
+      "arm64_wav_sha256": "445095a7911feae8ca5d9c90a6752f91f9756924e65ecb48223c4a3417e24cc7",
+      "x86_64_wav_sha256": "b85f3347a277ea240b30d65ed9f12ab92d37afaf6cf46097ad2eaac1e1bfcac6"
+    },
+    {
+      "fixture": 5,
+      "profile": 2,
+      "frames": 960000,
+      "peak_difference": 0.3637801632285118,
+      "rms_difference": 0.0023047728643604544,
+      "exact_equal": false,
+      "arm64_wav_sha256": "5594063874e647120e2466eebf6d728099bff125f952e9fa0e17d657bf957dc3",
+      "x86_64_wav_sha256": "d0075c2e5522e13d88e4fd59b83c4a2953391db89549ca40a26f8a5ff8f69cce"
+    },
+    {
+      "fixture": 5,
+      "profile": 3,
+      "frames": 960000,
+      "peak_difference": 0.31204938143491745,
+      "rms_difference": 0.002066469465953074,
+      "exact_equal": false,
+      "arm64_wav_sha256": "fa50faa7d03ca53a91f9d1a2888d891733422176960dfdd1c7f3fe3db4f52331",
+      "x86_64_wav_sha256": "2ce6e2d93531cb7f37730d5ea6cbfa177114b57e4b34a36934ded072d6c44255"
+    }
+  ]
+}

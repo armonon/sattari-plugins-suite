@@ -1,0 +1,11 @@
+{
+  "machdep.cpu.brand_string": "Apple M4",
+  "hw.memsize": "25769803776",
+  "hw.physicalcpu": "10",
+  "hw.logicalcpu": "10",
+  "os": "ProductName:\t\tmacOS\nProductVersion:\t\t26.0.1\nBuildVersion:\t\t25A362\n",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)\nTarget: arm64-apple-darwin25.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "cmake": "cmake version 4.3.3\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).\n",
+  "recorded_utc": "2026-11-27T04:14:39.438172+00:00",
+  "scope": "One Apple M4 macOS26.0.1 machine; x86_64 runs use Rosetta, not physical Intel hardware"
+}

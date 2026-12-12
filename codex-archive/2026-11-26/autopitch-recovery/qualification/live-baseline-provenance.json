@@ -1,0 +1,20 @@
+{
+  "scope": "Pre-fix e8ac565 AutoPitch recovered source, prior forensic static library with older unpatched RubberBand, ONNX/ARA disabled. Validates independent Live regression failure-before only; not the Oct18 package or Studio qualification.",
+  "files": [
+    {
+      "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-review/forensic-source/plugins/auto-pitch/src/PluginProcessor.cpp",
+      "sha256": "b4b56e86fe0123e8d4b5ebfefd640ca55d81b81c32a43fab35d3ec0b0ac6d6b0"
+    },
+    {
+      "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-review/forensic-source/plugins/auto-pitch/src/PluginProcessor.h",
+      "sha256": "11d594b64e94b4ef8d56b2a53bbd85ea50bd1d7d36959a6e33c8eb418f1295cb"
+    },
+    {
+      "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-review/forensic-source/core/include/sattari_audio_core/SattariLivePitchEngine.h",
+      "sha256": "b263b05a7c691313cc8c9e8fc301dd53a581cd7952da7b4ad2f4e0c43185e514"
+    }
+  ],
+  "test_source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/live_target_stereo_contract.before.cpp",
+  "test_source_sha256": "0ff389c4b2cdcdd7c89311b84efcd94102215a3378ab976845966e8e70f2721b",
+  "test_source_note": "The production test subsequently received only signed-index and range-copy warning cleanups; assertions and fixtures are unchanged."
+}

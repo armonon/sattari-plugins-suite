@@ -1,0 +1,40 @@
+{
+  "scope": "Local robustness/parity fixtures, not a held-out accuracy corpus. First20seconds resampled48k; original files unchanged.",
+  "fixtures": [
+    {
+      "id": "factory-vocal-01",
+      "path": "/Users/lillypad/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Songs/Demo Songs/Goldhands - Elisa (Tevlo Vocal).mp3",
+      "bytes": 627826,
+      "sha256": "064b73389b7613fbe95254d5d9f9c73fd2e99d1670d97a6015cd4f51add039b8",
+      "provenance": "Locally installed FL Studio Mobile Factory Data demo song audio; no independent pitch/note ground truth. Use only as local robustness/listening input. Redistribution/training permission not established; source and rendered audio excluded from deliverable archive."
+    },
+    {
+      "id": "factory-vocal-02",
+      "path": "/Users/lillypad/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Songs/Demo Songs/Goldhands - Elvira (Tevlo Vocal).mp3",
+      "bytes": 738603,
+      "sha256": "69f7e1340331a749aafb33efbb46e96bbbb609f7a266a6b4be9e7b09acfa322d",
+      "provenance": "Locally installed FL Studio Mobile Factory Data demo song audio; no independent pitch/note ground truth. Use only as local robustness/listening input. Redistribution/training permission not established; source and rendered audio excluded from deliverable archive."
+    },
+    {
+      "id": "factory-vocal-03",
+      "path": "/Users/lillypad/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Songs/Demo Songs/Goldhands - Jasmina (LollieVox Vocal).mp3",
+      "bytes": 372471,
+      "sha256": "f0c5fdd47daacdeb818e09e2c09b4f142acc04b6f5474774c42bfc87267bc48f",
+      "provenance": "Locally installed FL Studio Mobile Factory Data demo song audio; no independent pitch/note ground truth. Use only as local robustness/listening input. Redistribution/training permission not established; source and rendered audio excluded from deliverable archive."
+    },
+    {
+      "id": "factory-vocal-04",
+      "path": "/Users/lillypad/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Songs/Demo Songs/Goldhands - Lilya (LollieVox Vocal).mp3",
+      "bytes": 554283,
+      "sha256": "99db1fd007611abc464928c40f476ef8d2c34388f7b694083a9afd13230dd73d",
+      "provenance": "Locally installed FL Studio Mobile Factory Data demo song audio; no independent pitch/note ground truth. Use only as local robustness/listening input. Redistribution/training permission not established; source and rendered audio excluded from deliverable archive."
+    },
+    {
+      "id": "factory-vocal-05",
+      "path": "/Users/lillypad/Documents/Image-Line/Downloads/FL Studio Mobile Factory Data/Songs/Demo Songs/Knocked Out Vocals_ b3_2.mp3",
+      "bytes": 2428935,
+      "sha256": "ff08f3ebb7a7c5dc35e05905213bde277ecef5d1ce4be4094cfbf005fe9ea8a8",
+      "provenance": "Locally installed FL Studio Mobile Factory Data demo song audio; no independent pitch/note ground truth. Use only as local robustness/listening input. Redistribution/training permission not established; source and rendered audio excluded from deliverable archive."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "architecture": "x86_64",
+  "before": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract": "840195f7747f7c23048d39c470bbf7568ea20c066afddb5727a115d81bb63fe4",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe"
+  },
+  "command": [
+    "/usr/bin/arch",
+    "-x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 34.604382038116455,
+  "after": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract": "840195f7747f7c23048d39c470bbf7568ea20c066afddb5727a115d81bb63fe4",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe"
+  },
+  "artifacts_unchanged": true
+}

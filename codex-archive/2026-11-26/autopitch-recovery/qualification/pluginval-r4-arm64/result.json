@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Applications/pluginval.app/Contents/MacOS/pluginval",
+    "--strictness-level",
+    "10",
+    "--random-seed",
+    "20261126",
+    "--timeout-ms",
+    "180000",
+    "--output-dir",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/pluginval-r4-arm64",
+    "--validate",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/bundles/VST3/Sattari Auto Pitch.vst3"
+  ],
+  "started_utc": "2026-11-27T04:37:28.330886+00:00",
+  "validator_sha256": "32ec60efb9f8161f0b840103f9bd98fa455cd86ec59eb2803133b4382fa4425c",
+  "validator_version": "pluginval1.0.4",
+  "plugin_sha256": "657e58445fabe70bef08ae81400149947e064bb99082162e1aa1df87b0505e3a",
+  "scope": "VST3 wrapper strictness10; wall timing contended; no actual DAW/device claim",
+  "exit_code": 0,
+  "elapsed_seconds": 23.693292958007078,
+  "plugin_sha256_after": "657e58445fabe70bef08ae81400149947e064bb99082162e1aa1df87b0505e3a"
+}

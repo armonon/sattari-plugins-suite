@@ -1,0 +1,24 @@
+[
+  {
+    "name": "long-audio-44100",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "8",
+      "--long-minutes",
+      "120"
+    ],
+    "executable_sha256": "e97d5945a1d3b45e8c4043efda712188643fa75f9d6ec25056c499e03eb84a0d",
+    "started_utc": "2026-11-27T03:55:22.011417+00:00",
+    "architecture": "arm64",
+    "test_environment": {
+      "NOHARM_SOAK_SR": "44100"
+    },
+    "exit_code": -15,
+    "elapsed_seconds": 278.4631844999967,
+    "executable_sha256_after": "e97d5945a1d3b45e8c4043efda712188643fa75f9d6ec25056c499e03eb84a0d",
+    "executable_unchanged": true
+  }
+]

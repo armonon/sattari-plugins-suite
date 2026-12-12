@@ -1,0 +1,22 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/vst3-recovery-probe",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r2/bundles/VST3/Sattari Auto Pitch.vst3",
+    "full"
+  ],
+  "candidate": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r2",
+  "package_manifest_sha256": "df917c5ce67792e0f36566fc9af2e522a592f7f0d3d7ae07fba8475bc7a925f9",
+  "plugin_sha256_before": "c8122111711a96fedb4087700845fabf3efe21541619739a82bc1421d4ec0196",
+  "harness_sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74",
+  "scope": "Actual wrapper hostAPI; not DAW/device or listening acceptance. Timings are contended unless independently stated.",
+  "started": 1795751172.37929,
+  "exit_code": 0,
+  "elapsed_seconds": 54.2730450630188,
+  "plugin_sha256_after": "c8122111711a96fedb4087700845fabf3efe21541619739a82bc1421d4ec0196",
+  "unchanged_package_binary": true,
+  "summary": [
+    "SUMMARY checks=61 failures=0"
+  ]
+}

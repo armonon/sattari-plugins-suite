@@ -1,0 +1,62 @@
+[
+  {
+    "run": "native-r1",
+    "controls_passed": 31,
+    "summary": [
+      "Allocation contract: 94 zero-allocation gates, 15 failures"
+    ],
+    "failures": [
+      "FAIL mode=Studio rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Extreme rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Ultra rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Range rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Transpose rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Studio rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Extreme rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Ultra rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Range rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Transpose rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Studio rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Extreme rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Ultra rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Range rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Transpose rate=96000 stage=reset allocations=2 frees=2"
+    ],
+    "allocation_trace_api_bytes": [
+      "TRACE 0 api=malloc bytes=5456",
+      "TRACE 1 api=malloc bytes=5456"
+    ],
+    "artifacts_unchanged": true,
+    "elapsed_seconds": 10.234108924865723
+  },
+  {
+    "run": "rosetta-r1",
+    "controls_passed": 31,
+    "summary": [
+      "Allocation contract: 94 zero-allocation gates, 15 failures"
+    ],
+    "failures": [
+      "FAIL mode=Studio rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Extreme rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Ultra rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Range rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Transpose rate=44100 stage=reset allocations=2 frees=2",
+      "FAIL mode=Studio rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Extreme rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Ultra rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Range rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Transpose rate=48000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Studio rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Extreme rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Ultra rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Range rate=96000 stage=reset allocations=2 frees=2",
+      "FAIL mode=Transpose rate=96000 stage=reset allocations=2 frees=2"
+    ],
+    "allocation_trace_api_bytes": [
+      "TRACE 0 api=malloc bytes=5456",
+      "TRACE 1 api=malloc bytes=5456"
+    ],
+    "artifacts_unchanged": true,
+    "elapsed_seconds": 18.21114492416382
+  }
+]

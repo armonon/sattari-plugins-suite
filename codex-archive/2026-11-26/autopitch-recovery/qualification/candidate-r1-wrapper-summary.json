@@ -1,0 +1,197 @@
+{
+  "candidate": "candidate-r1",
+  "primary_wrapper_checks": 588,
+  "primary_wrapper_failures": 0,
+  "runs": [
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-full.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "full",
+      "checks": 144,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-vst3-arm64-full.json",
+      "format": "vst3",
+      "architecture": "arm64",
+      "mode": "full",
+      "checks": 61,
+      "failures": 0,
+      "plugin_sha256": "bec7f730f3ff30b8aa45948d4904da2ab048d7f92168eca64230c406dd45b082",
+      "harness_sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-switch.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "switch",
+      "checks": 21,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-neural.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "neural",
+      "checks": 8,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-file-01.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "file-01",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-file-02.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "file-02",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-file-03.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "file-03",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-file-04.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "file-04",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-arm64-file-05.json",
+      "format": "au",
+      "architecture": "arm64",
+      "mode": "file-05",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-full.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "full",
+      "checks": 144,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-vst3-x86_64-full.json",
+      "format": "vst3",
+      "architecture": "x86_64",
+      "mode": "full",
+      "checks": 61,
+      "failures": 0,
+      "plugin_sha256": "bec7f730f3ff30b8aa45948d4904da2ab048d7f92168eca64230c406dd45b082",
+      "harness_sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-switch.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "switch",
+      "checks": 21,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-neural.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "neural",
+      "checks": 8,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-file-01.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "file-01",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-file-02.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "file-02",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-file-03.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "file-03",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-file-04.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "file-04",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    },
+    {
+      "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r1-au-x86_64-file-05.json",
+      "format": "au",
+      "architecture": "x86_64",
+      "mode": "file-05",
+      "checks": 12,
+      "failures": 0,
+      "plugin_sha256": "7eddfc2df27d1aa37bbac336535cdb9ac4f735d6d55a9cf22306f998b809b469",
+      "harness_sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae"
+    }
+  ],
+  "known_remaining_failure": "Transpose wet-signal alignment: a separate 24-second actual AU envelope observation showed -5.4375 ms at -12 and -38.4375 ms after changing to +12 versus fixed 4581-sample PDC. Source-frame repair is pending; alignment is not counted as passed.",
+  "scope_limits": [
+    "Direct AU/VST3 API loading and rendering, not physical audio device or DAW routing acceptance.",
+    "Performance metrics contended; no clean real-time hardware claim.",
+    "Neural enabled control and runtime health; wrapper does not expose proof of inference-result consumption.",
+    "Five locally installed factory vocals, first 20 seconds only; no independent note ground truth or listening panel. Do not redistribute source or output audio.",
+    "AU automation controls changed at exact render boundaries, MIDI delivered at real intra-callback offsets.",
+    "VST3 renders MIDI/stereo/callback tests; broad state/automation checks are from actual AU plus parent processor tests."
+  ],
+  "historical_harness_calibration_limit": "This matrix used AU v2. State restoration target already matched saved parameters, and automation/bypass/scheduled-MIDI checks measured parity without a separate effect guard. Final v6 tests poison state and verify nonzero effects; do not present older assertions as the stronger v6 coverage."
+}

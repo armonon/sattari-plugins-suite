@@ -1,0 +1,33 @@
+R1 wrapper qualification — November 26, 2026
+
+Package: work/autopitch-recovery/candidate-r1, source e28da78.
+All tests loaded exact bundle executables directly; captured executable hashes remained unchanged. AU additionally verified a single ONNX image loaded from the requested bundle's Frameworks directory. No user plugin installation was changed.
+
+Primary functional checks: 588 passed, 0 failed across 18 runs.
+  Actual AU full matrix: 144/144 per architecture (arm64 and x86_64/Rosetta).
+  Actual VST3 full matrix: 61/61 per architecture.
+  AU mode switches and exact bypass delay: 21/21 per architecture.
+  AU neural-enabled runtime health: 8/8 per architecture.
+  Five local vocal clips, four profiles: 60/60 per architecture.
+Duplicate quick-smoke assertions are excluded from this total.
+
+Critical remaining timing issue:
+A separate actual AU Transpose smoke alternated -12 to +12 after 12 seconds. Declared PDC remained 4581 samples. Settled AM-envelope lag was 4320 samples (-5.4375 ms versus PDC) at -12, then 2736 samples (-38.4375 ms) at +12. Envelope correlations were 0.9981 and 0.9999. Independent known-delay estimator controls recovered PDC and PDC+20 ms within 21 samples at both pitches. Pitch stayed within 0.01 cents; stereo identity, finite output and dropout checks passed. This is an alignment concern, not a passed alignment result. The strict processor timing gate is owned by the parent/vendor repair work.
+
+Baseline comparison on preserved October 18 wrappers:
+  Corrected actual AU quick matrix: 48 checks, 13 failures — native MIDI API/held target/sample offsets and Extreme Live stereo identity.
+  Actual VST3 quick matrix: 21 checks, 7 failures — absent MIDI event input, all four held targets, Extreme Live steady/changing stereo identity.
+  R1 eliminates these reproduced failures on both architectures.
+  First real vocal clip: Ultra and Range output are exactly preserved; Studio differs by less than 1e-9 peak; Extreme left is exact and right changes consistently with the repaired stereo processing path. No perceptual superiority is inferred from these numerical comparisons.
+
+Scope:
+These are direct host-API wrapper tests, not a physical audio-device or DAW routing certification. Native MIDI support for AU aufx does not establish Logic routing usability. Neural control/runtime health does not prove consumption of model inference results, which public wrapper telemetry does not expose. Vocal clips lack independent note ground truth, and no listening panel was performed. AU automation controls are changed at exact render boundaries; MIDI is delivered with actual intra-callback offsets. VST3 covers event buses, MIDI target audio, stereo and callback partitions; broad state/automation coverage comes from AU and parent processor tests. Performance runs were contended and are not clean benchmark claims. No two-hour soak has begun.
+
+Evidence:
+candidate-r1-wrapper-summary.json lists every primary run and exact hashes.
+harness-manifest.json records current universal harnesses and source.
+local-vocal-manifest.json records source hashes and local-only use limits.
+candidate-r1-au-arm64-transpose-accelerated-24s.log contains the timing observation and controls.
+
+Follow-up architecture diagnosis:
+The broad native/Rosetta waveform difference on vocal clip 2 is inherited and largely driven by tiny MP3 decoder differences (decoded PCM peak 4.47e-5, RMS 8.42e-6). Extreme left output is exactly preserved from Oct18 to R1 separately on both architectures. With one canonical float WAV input, native/Rosetta Extreme envelope correlations are 1.0 left and 0.999999999697 right; mean coarse spectral distances are 1.16e-7 and 2.85e-6. A single right-channel sample at frame 801263 differs by 0.11349; nearby samples differ around 1e-5 and total right-channel difference RMS is 0.000116. This isolated boundary was sent for source inspection, without labelling the broad waveform difference as a recovery regression. Evidence: decoded-vocal-architecture-differences.json and vocal02-extreme-canonical-input-coarse-comparisons.json. The final claim remains within-architecture buffer/offline identity, not cross-architecture sample identity.

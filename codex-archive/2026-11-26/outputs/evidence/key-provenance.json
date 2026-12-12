@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-26",
+  "source_commit": "e8ac565016e2beb88d7266fd8bd657f72a9690aa",
+  "source_hashes": {
+    "plugins/song-key/src/SongKeyProcessor.cpp": "728a91f2ecf821c4ec7a015f55bab22365acb6b41e51540288c547b102613312",
+    "plugins/song-key/src/SongKeyProcessor.h": "b277542cd0dc56e34947b6a1aad6879e8e71d64dd2a90df03fa5181ccde5ff08",
+    "core/include/sattari_audio_core/SattariKeyDetector.h": "7b0e65a300b586a13bf78ace9875c8087f5e4abec64f6e294865d4e6e7a996e0",
+    "core/include/sattari_audio_core/SattariKeyAnalysis.h": "cc498e5b94022bcf6f9fd5dac8bc209984bf56cf8ec96fcb6f94db64bb6c3449",
+    "core/include/sattari_audio_core/SattariSongKeyEstimator.h": "3a5077177165801c619790a498b3d39db7cd2ae0c447ff5fd02793e20af6d0bf",
+    "core/include/sattari_audio_core/SattariDynamicKeyTracker.h": "f2a7f30ce1ea328a7bdbb28e4d4bfcebf4d6f662997cf093a0aae7bba9cdf381"
+  },
+  "configuration": "Release arm64; ONNX and ARA disabled; existing populated JUCE dependency; headless processor harness, no DAW/plugin installation",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)\nTarget: arm64-apple-darwin25.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n"
+}

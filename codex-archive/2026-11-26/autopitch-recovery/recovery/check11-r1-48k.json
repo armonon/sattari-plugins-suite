@@ -1,0 +1,16 @@
+{
+  "binary": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+  "sha256": "12565a03fe04334010ed40ea1cc9d5fa7973ecf6f46d3b725ea466a48df8557c",
+  "command": [
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+    "--check",
+    "11"
+  ],
+  "environment": {
+    "NOHARM_XPOSE_SR": "48000",
+    "NOHARM_XPOSE_QUICK": "1"
+  },
+  "exit_code": 1,
+  "elapsed_seconds": 53.68327599999611,
+  "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/recovery/check11-r1-48k.log"
+}

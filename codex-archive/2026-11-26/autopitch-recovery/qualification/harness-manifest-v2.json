@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-26",
+  "scope": "Actualwrapper hostAPI functional/reliability tests; not DAW/device/listening acceptance. AUbaselinev1 source retained separately; v2 onlyaddssoak aggregate timing.",
+  "artifacts": [
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tools/auto_pitch_au_recovery_probe.mm",
+      "sha256": "376dddcb40004e855e8451cd5b0e83804be954d8472dcdf7fcfc83b8ee84d93d",
+      "bytes": 33543
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tools/auto_pitch_vst3_bus_probe.mm",
+      "sha256": "e3ece97a845f2793c9699a48c55acf1edafd243501abdef680ca005a7eb05a9f",
+      "bytes": 17602
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v2",
+      "sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae",
+      "bytes": 211768
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/vst3-recovery-probe",
+      "sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74",
+      "bytes": 127440
+    }
+  ]
+}

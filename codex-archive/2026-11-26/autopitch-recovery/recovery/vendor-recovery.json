@@ -1,0 +1,271 @@
+{
+  "status": "RECONSTRUCTED; not an exact recovery of October 16 vendor patch",
+  "date": "2026-11-26",
+  "baseline_origin": "/Users/lillypad/Documents/Codex/2026-11-24/w/work/project-source-qualification/sattari-plugins-suite/third_party/rubberband",
+  "baseline_version": "Rubber Band 3.3.0",
+  "baseline_git_commit": "c0a5aa1160013d66d090e30a0d8a605cec685953",
+  "historical_sources_found": false,
+  "search_scope": [
+    "Named Documents/Codex, Projects and Downloads vendor copies and patch filenames",
+    "Git all-ref vendor history in latest suite clone",
+    "Retained compressed October Codex session records searched for BQResampler and integrated-candidate.patch"
+  ],
+  "changes": [
+    "Carry fractional input-frame phase across ratio grids and during phase wrap/drop advancement; interpolate the prototype at the fractional phase. Fixed-ratio filtering retains its existing phase-table path.",
+    "Discard old history on reset while reusing allocated storage; reuse matching fixed-rate filter data so a prepared reset does not regenerate/allocate a filter.",
+    "Advance the R3 duration calculator exactly once per emitted analysis frame, not per consume call.",
+    "Opt-in real-time R3 source-frame alignment for Transpose-to-Key: actual FFT-centre pad/trim, once-per-emitted-frame centre adjustment, and BQ pending-phase output clock. Disabled by default to preserve monophonic correction.",
+    "Prepared BinClassifier reset rotates/zeros owned lag buffers instead of freeing/reallocating (independent malloc audit/fix by fix_live).",
+    "Constructor-only OptionWindowRateConsistent used by the dedicated Transpose bank: select multi-window families and hop size relative to the classification FFT, preserving48k behavior while correcting96k window-family changes. Disabled by default; single-window mono unchanged.",
+    "Eager matching-precision FFT initialization in R3 ScaleData construction: allocate FFT plans and scratch buffers during prepare, without processing warm-up audio or changing reset/render state."
+  ],
+  "files": [
+    {
+      "path": "third_party/rubberband/rubberband/RubberBandStretcher.h",
+      "baseline_sha256": "e88ef6a9b4bdd917a1efea88c42549b667b71e5d203c3dcd6110d5b930462a72",
+      "reconstructed_sha256": "02f8b2a7c29e56d2d2a5b96ee8574ab37382609a0a0d9c54a9eb8a072dbb9f80",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/RubberBandStretcher.cpp",
+      "baseline_sha256": "eb9cae18c3d0104b3738fbabc5f4fcb98800031cb3dd2216859af5563d93b9ab",
+      "reconstructed_sha256": "fe3a23b620d72343015983cb5fe1e294486deadf5269bbe84d85fc4adcbec31c",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/common/BQResampler.cpp",
+      "baseline_sha256": "48a08c65fed737e53df8235bf38fed3e353574f1c3d8eab663efce68033995bc",
+      "historical_expected_sha256": "407196338e72440532a0ee748549b5bd2cefe7c11e873e3f16e6dfcad12b8e17",
+      "reconstructed_sha256": "3d7876c2077dafadb327f359cd406da38e1c5aaab48d8aa896924e91a46cb484",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/common/BQResampler.h",
+      "baseline_sha256": "25742b41e4b1a9f885db6213b8268b63778d2faa99429e4b05469ce86f157736",
+      "historical_expected_sha256": "04e4e638c62f57bcf60adf695d56dd6279403ce7c700ad1ca4bbe86cc5e2a205",
+      "reconstructed_sha256": "76a8c56dabc4cb6620c2481da07c0ecdf9ffafd27d36567854ab6850d7278e4a",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/common/Resampler.cpp",
+      "baseline_sha256": "c76f9ceb31697aeae463f92e9a9ed3ef896b86823cbdcb40ed00744ce48e8141",
+      "reconstructed_sha256": "24d9b6e099c4654ca9b00acb9db0ae0e15a33ec75104b733de2d50f273bf2621",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/common/Resampler.h",
+      "baseline_sha256": "7446f97cab68cd5b2940eb5cd56d56cd35774f6fe3f7361489c816fd36c8a3b1",
+      "reconstructed_sha256": "29d23bf87ee18c6708ab26d64d1211d7765e10349584cc5160b558677f51f27f",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/common/StretchCalculator.cpp",
+      "baseline_sha256": "4f9b3554513a1a73835355114452b52c550dbc3def4e197dda8762bffbbc7843",
+      "reconstructed_sha256": "84fa127eb39d096188ee79012d9478ccd281c777574440fa54408226f438b972",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/common/StretchCalculator.h",
+      "baseline_sha256": "ff77272c1097458c374e16c6c2a137a7806fbb73d766c2df1aab5ec23f7fda46",
+      "reconstructed_sha256": "c3107692a8a7513349b5fbafc06857e4797dfeaeac6d5b813a77356e9945976b",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/finer/BinClassifier.h",
+      "baseline_sha256": "c0f09516cd94ed30f860be7a7d864d85737334c6db7d23db7bc42b018403fede",
+      "reconstructed_sha256": "ac9ca853d250105f74bc3c24c0995ad60cbf9142fc8dbb01794249de622d65ac",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/finer/R3Stretcher.cpp",
+      "baseline_sha256": "a269d638cbeb2e96011e135013ecbfa0fdad11f0e0b998bff266ba684c174b17",
+      "historical_expected_sha256": "741a62e13f09d38f1a1c81f4cf329d757ddfd23a4a32a1853a1bbb71ca3be36d",
+      "reconstructed_sha256": "90ad5c96ce805b1dd8c8f2519f9252f43015dbdee924db3931e95135b03b4640",
+      "matches_historical": false
+    },
+    {
+      "path": "third_party/rubberband/src/finer/R3Stretcher.h",
+      "baseline_sha256": "315618542d0457742740c1022d471ab50ddc9106f2bb09ea0ac6305799f057d3",
+      "reconstructed_sha256": "7498d25f546975af714097eccc94291e5431ab261bade2a7cf1daa753df1ee0c",
+      "matches_historical": false
+    }
+  ],
+  "original_contract": {
+    "source": "plugins/auto-pitch/tests/rubberband_phase_carry_contract.cpp",
+    "source_sha256": "6f9efd66f6e22be62650b096b39b7bc2629aff30f08ae5e7c39886e7b712c505",
+    "before": "11 failures / 13 checks; baseline drift 1152\u20133456 samples",
+    "after": "13 / 13 pass; phase drift approximately zero; reset outputs and R3 callback partitions exactly equal",
+    "before_log": "vendor-phase-before.log",
+    "after_log": "vendor-phase-after.log",
+    "compile": [
+      "clang++",
+      "-std=c++17",
+      "-O2",
+      "-I",
+      "third_party/rubberband",
+      "plugins/auto-pitch/tests/rubberband_phase_carry_contract.cpp",
+      "third_party/rubberband/single/RubberBandSingle.cpp",
+      "-framework",
+      "Accelerate",
+      "-o",
+      "../recovery/vendor-phase-after"
+    ]
+  },
+  "limitations": [
+    "Passing the vendor regression does not replace final plugin integration, long-session or musical listening qualification.",
+    "No claim of exact October 18 processor/header overlay recovery.",
+    "Fixed-ratio initialization may allocate its filter as in the original vendor; real-time safety must be tested through the warm/prepared production integration."
+  ],
+  "diagnostic_stress": {
+    "source": "vendor_dynamic_probe.cpp",
+    "status": "Diagnostic only; mixed-ratio sum(input*ratio) oracle requires source-time qualification because resample ratio governs buffered history. The 1.037/1.17/0.883/1 pattern differs by0.04outputsample/cycle from that simple sum; not promoted to a release gate.",
+    "logs": [
+      "vendor-dynamic-phase-carry-only-failure.log",
+      "vendor-dynamic-quick.log"
+    ]
+  },
+  "source_frame_alignment": {
+    "status": "PASS final R4 defined strict timing matrix on native+Rosetta plus native32/88.2k branch cells; CPU/deadline/soak qualification tracked separately.",
+    "original_contract_recheck": "13/13 PASS",
+    "original_contract_log": "vendor-phase-r2.log",
+    "isolated_evidence": [
+      "r3-marker-alignment-probe.log",
+      "r3-marker-centre-probe.log",
+      "r3-sparse-probe.log",
+      "r3-gaussian-probe.log",
+      "r3-marker-full-probe.log",
+      "r3-sparse-full-probe.log"
+    ],
+    "static_vs_dynamic": "FFT-centre alignment removes the large startup-glide frame-clock drift in isolated probes. Sparse event measures show transient reshaping remains; centroid and onset threshold can differ by several milliseconds, especially at octaves. No fitted delay table or relaxed3ms gate.",
+    "isolated_source_clock_contract": "10/10 PASS; steady/dynamic Gaussian AM offsets0.000..+0.250ms at0.25ms resolution across64/256/512 blocks",
+    "source_clock_contract_log": "vendor-source-alignment-full-contract.log",
+    "multiwindow_marker_probe": "All5ratios\u00d72materials\u00d72startup modes within\u22122.50..+1.25ms, correlation\u2265.979; same3ms/r\u2265.90 estimator as strict check11",
+    "multiwindow_marker_log": "r3-marker-full-probe.log",
+    "sparse_attack_limit": "Individual25/50/75% rise locations can still differ by several milliseconds due to transient reshaping; no universal sample-exact attack claim.",
+    "r2_failure": {
+      "log": "check11-r2-full.log",
+      "metadata": "check11-r2-full.json",
+      "result": "44.1/48k all buffers pass;96k all buffers fail at octave-down musical marker+4.50ms static/+4.25ms dynamic. No FIFO/PDC failures."
+    },
+    "sample_rate_normalization": {
+      "log": "r3-marker-normalized-rates-probe.log",
+      "cases": 80,
+      "rates": [
+        32000,
+        48000,
+        88200,
+        96000
+      ],
+      "lag_range_ms": [
+        -2.74,
+        1.75
+      ],
+      "minimum_printed_correlation": 0.973,
+      "gate": "unchanged |lag|<=3ms, correlation>=.90",
+      "constructor_only": true,
+      "bandwidth_reduction": false,
+      "rejected_hop_only_log": "r3-marker-hop96-probe.log",
+      "cpu_diagnostic_logs": [
+        "r3-cpu-r2.log",
+        "r3-cpu-window-normalized.log"
+      ],
+      "cpu_scope": "process-CPU single-channel DSP diagnostic only, not actual callback deadline qualification",
+      "independent_preservation_review": "../qualification/window-rate-review/review-summary.json; native and Rosetta108/108 byte-exact controls against R2"
+    },
+    "r4_native_strict": {
+      "log": "check11-r4-native-full.log",
+      "metadata": "check11-r4-native-full.json",
+      "cells_passed": 9,
+      "marker_measurements": 144,
+      "lag_range_ms": [
+        -2.47,
+        1.75
+      ],
+      "minimum_printed_correlation": 0.979,
+      "fifo_underruns": 0,
+      "fail_safe_primes": 0,
+      "pdc_changes": 0,
+      "binary_sha256": "b8398e52c05196534b28302f33ee73c3e3c44e5fbc6f993e7500c9a3b7de4183"
+    },
+    "final_timing_summary": "transpose-timing-r4-summary.json",
+    "final_timing_result": {
+      "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+      "binary_sha256": "b8398e52c05196534b28302f33ee73c3e3c44e5fbc6f993e7500c9a3b7de4183",
+      "cells_passed": 20,
+      "marker_measurements": 320,
+      "lag_range_ms": [
+        -2.99,
+        1.75
+      ],
+      "minimum_printed_correlation": 0.975
+    },
+    "final_core_matrix": {
+      "architectures": [
+        "arm64",
+        "x86_64 under Rosetta"
+      ],
+      "rates_hz": [
+        44100,
+        48000,
+        96000
+      ],
+      "blocks": [
+        64,
+        256,
+        512
+      ],
+      "cells_passed": 18,
+      "marker_measurements": 288,
+      "lag_range_ms": [
+        -2.47,
+        1.75
+      ],
+      "maximum_absolute_lag_ms": 2.47,
+      "minimum_printed_correlation": 0.979
+    },
+    "final_focused_branches": {
+      "architecture": "arm64",
+      "rates_hz": [
+        32000,
+        88200
+      ],
+      "block": 512,
+      "cells_passed": 2,
+      "marker_measurements": 32,
+      "maximum_absolute_lag_ms": 2.99,
+      "minimum_printed_correlation": 0.975,
+      "narrow_margin": "The88.2k dynamic+12 estimate is\u22122.99ms against the unchanged3ms limit, within one approximately0.249ms grid step of that limit. This is a narrow measured pass, not sample-exact accuracy or a broad margin claim."
+    }
+  },
+  "cold_start_fft": {
+    "status": "PASSED final R4 actualprocessor cold/start/reset/toggle audit on native and Rosetta",
+    "before_logs": [
+      "../qualification/allocation/vendor-cold-start-r3-corrected-arm64.log",
+      "../qualification/allocation/vendor-cold-start-r3-corrected-x86_64.log",
+      "../qualification/allocation/native-r3-cold-before.log",
+      "../qualification/allocation/rosetta-r3-cold-before.log"
+    ],
+    "before_result": "Corrected native standalone fixture records96 genuine FFT setup allocations; initial97-count fixture included one warning allocation from over-retrieval. Actualprocessor confirms6 cold-stage failures perarchitecture (3Studio+3Transpose).",
+    "after_logs": [
+      "../qualification/allocation/vendor-cold-start-eager-arm64.log",
+      "../qualification/allocation/vendor-cold-start-eager-x86_64.log"
+    ],
+    "after_result": "31 allocator positive controls pass and0 cold-start allocations, botharchitectures;80/80 byte-exact output controls vsR3 perarchitecture across5rates/mono-stereo/full-short/optionoff-on/fresh-reset.",
+    "fix": "FFT::initFloat for process_t=float, otherwise FFT::initDouble, inside ScaleData constructor only. Reset retains plans; no warm-up audio.",
+    "interpretation": "Earlier warmed allocation passes did not establish cold-start safety; permanent audit now arms the entire startup interval.",
+    "final_processor_audit": {
+      "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+      "summary": "../qualification/allocation/r4-final-summary.json",
+      "per_architecture": {
+        "zero_allocation_gates": 115,
+        "allocator_positive_controls": 31,
+        "measured_callbacks": 6573,
+        "cold_callbacks_included": 1440,
+        "explicit_resets": 15,
+        "allocations": 0,
+        "nonnull_frees": 0
+      },
+      "limitations": "Actualprocessor callback thread with AutoKey/Neural disabled; worker allocations, private allocators/VM mappings and actual audio-deadline proof excluded."
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "arm64": {
+    "cases": 64,
+    "same_sha256": 64,
+    "ramped": {
+      "0": {
+        "residual_peak_min": 2.96044163e-06,
+        "residual_peak_max": 2.99625099e-05,
+        "normalized_rms_dB_min": -89.20907133995557,
+        "normalized_rms_dB_max": -86.74013280109656
+      },
+      "1": {
+        "residual_peak_min": 1.70376152e-05,
+        "residual_peak_max": 0.00026454404,
+        "normalized_rms_dB_min": -77.98071116723285,
+        "normalized_rms_dB_max": -70.50504700784124
+      }
+    }
+  },
+  "x86_64": {
+    "cases": 64,
+    "same_sha256": 64,
+    "ramped": {
+      "0": {
+        "residual_peak_min": 2.96044163e-06,
+        "residual_peak_max": 2.99625099e-05,
+        "normalized_rms_dB_min": -89.20907133995557,
+        "normalized_rms_dB_max": -86.74013280109656
+      },
+      "1": {
+        "residual_peak_min": 1.70376152e-05,
+        "residual_peak_max": 0.00026454404,
+        "normalized_rms_dB_min": -77.98071116723285,
+        "normalized_rms_dB_max": -70.50504700784124
+      }
+    }
+  },
+  "probe.cpp_sha256": "323c873feb5de8d86cbd77a63b1a09618e699c3e37dd05bcd411189a371cb716",
+  "probe-r2_sha256": "0a75fc6acef9cd3315fe821e6449b2bfad39aeab7fbebeb151ef376ade08ea66",
+  "probe-r4_sha256": "df924ce62b4927db6a1b651e4967fa1b8797880d586882312d14a5a48ee6d323",
+  "archives": {
+    "r2": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe",
+    "r4": "545e0881cebae487f03120f5045092291a7eda2574273fd54ac037b6797cb976"
+  },
+  "method": "Separate mono R3 Short engines on x and -x,128-sample inputblocks,48/96kHz,automatic-40c/MIDI+3semitone ratios,constant-target-from-construction or unity until60ms then3ms exponential ramp,phase0/1sample,levels.045/.09/.18/.36.64 full-output SHA256 controls perarchitecture.",
+  "conclusion": "Frozen R2 and final R4 backends give identical complete output arrays in128/128 before/after controls. The ramped ratio residual scale matches actual AU anti-phase diagnostics, showing inherited backend sign-equivariance limitation rather than new guide-routing damage.",
+  "limits": [
+    "This is a standalone backend control, not full processor or host acquisition timing proof.",
+    "Do not describe the observed small ramped residual as a universal numerical floor: constant shifted-from-construction engines show much larger inherited mismatch, about-22.8dB automatic/-4.68dB +3semitone normalized RMS. This startup state has not been reproduced through the actual processor.",
+    "Strict existing1e-5 structure gates remain unchanged and failed. No DSP workaround applied."
+  ],
+  "actual_au_reference": "qualification/candidate-r4-au-arm64-polarity-diagnostic.json"
+}

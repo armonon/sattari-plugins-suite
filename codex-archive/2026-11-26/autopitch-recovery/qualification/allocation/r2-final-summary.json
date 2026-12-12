@@ -1,0 +1,127 @@
+{
+  "r2_source_commit": "31ce8382a2e89a3fa52465b1b587d095d4ef7934",
+  "contracts": {
+    "classifier-r2-arm64": {
+      "passed_lines": 0,
+      "summary": "BinClassifier reset: 270 checks, 0 failures",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/classifier-r2-arm64.log"
+    },
+    "classifier-r2-x86_64": {
+      "passed_lines": 0,
+      "summary": "BinClassifier reset: 270 checks, 0 failures",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/classifier-r2-x86_64.log"
+    },
+    "source-clock-r2-arm64": {
+      "passed_lines": 10,
+      "summary": "PASS block=512 section=16s steady=0.250ms/r0.99869 dynamic=0.000ms/r0.99900",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/source-clock-r2-arm64.log"
+    },
+    "source-clock-r2-x86_64": {
+      "passed_lines": 10,
+      "summary": "PASS block=512 section=16s steady=0.250ms/r0.99869 dynamic=0.000ms/r0.99900",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/source-clock-r2-x86_64.log"
+    },
+    "resampler-phase-r2-arm64": {
+      "passed_lines": 13,
+      "summary": "PASS R3 emitted-frame clock: block=256 vs512",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-phase-r2-arm64.log"
+    },
+    "resampler-phase-r2-x86_64": {
+      "passed_lines": 13,
+      "summary": "PASS R3 emitted-frame clock: block=256 vs512",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-phase-r2-x86_64.log"
+    },
+    "resampler-continuity-r2-arm64": {
+      "passed_lines": 6,
+      "summary": "PASS channels=2 ratio=0.918750000000 prepared_reset_new_allocations=0 fresh_equal=1 finite=1",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-continuity-r2-arm64.log"
+    },
+    "resampler-continuity-r2-x86_64": {
+      "passed_lines": 6,
+      "summary": "PASS channels=2 ratio=0.918750000000 prepared_reset_new_allocations=0 fresh_equal=1 finite=1",
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "log": "qualification/allocation/resampler-continuity-r2-x86_64.log"
+    }
+  },
+  "audit": {
+    "native-r2": {
+      "allocator_positive_controls_passed": 31,
+      "summary": "Allocation contract: 100 zero-allocation gates, 2 MIDI integrity checks, 4 MIDI semantics checks, 0 failures",
+      "measured_callbacks": 5133,
+      "explicit_resets": 15,
+      "absolute_totals": {
+        "allocations": 0,
+        "nonnull_frees": 0
+      },
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "elapsed_seconds": 10.443937063217163,
+      "log": "qualification/allocation/native-r2.log",
+      "provenance": "qualification/allocation/native-r2.json",
+      "artifact_sha256": {
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract": "816afd839b5c9a0437d5a4182ffe0948aeae8a3eed58312bbf3bf5d2abf5084e",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a": "9f764deb69b050ca52971181b4137f16205a2baf51ab068aef1ce20c71163fab",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.dylib": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0"
+      }
+    },
+    "rosetta-r2": {
+      "allocator_positive_controls_passed": 31,
+      "summary": "Allocation contract: 100 zero-allocation gates, 2 MIDI integrity checks, 4 MIDI semantics checks, 0 failures",
+      "measured_callbacks": 5133,
+      "explicit_resets": 15,
+      "absolute_totals": {
+        "allocations": 0,
+        "nonnull_frees": 0
+      },
+      "exit_code": 0,
+      "artifacts_unchanged": true,
+      "elapsed_seconds": 16.58634614944458,
+      "log": "qualification/allocation/rosetta-r2.log",
+      "provenance": "qualification/allocation/rosetta-r2.json",
+      "artifact_sha256": {
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract": "816afd839b5c9a0437d5a4182ffe0948aeae8a3eed58312bbf3bf5d2abf5084e",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a": "9f764deb69b050ca52971181b4137f16205a2baf51ab068aef1ce20c71163fab",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.dylib": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0"
+      }
+    }
+  },
+  "limitations": [
+    "Counts only the thread executing processBlock/processBlockBypassed/reset; worker allocations excluded.",
+    "AutoKey and Neural Pitch disabled.",
+    "Interposes public C/zone/typed allocator entry points and all new families; direct zone-vtable/private allocator entry points and VM mappings excluded.",
+    "Actual processor harness, not AU/VST3 wrapper or hardware audio-deadline proof.",
+    "free(nullptr) API invocations reported separately from actual non-null deallocation."
+  ],
+  "failure_before": {
+    "logs": [
+      "native-r1-dense.log",
+      "rosetta-r1-dense.log"
+    ],
+    "failures_each": 18,
+    "reset_allocations_each": 2,
+    "reset_allocation_bytes_each": 5456,
+    "sysex_allocations": 1,
+    "dense_note_reallocations": 4,
+    "held_target_after_overflow": 67,
+    "held_target_fixed": 69
+  }
+}

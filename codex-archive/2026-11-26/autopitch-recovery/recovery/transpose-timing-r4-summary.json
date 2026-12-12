@@ -1,0 +1,193 @@
+{
+  "status": "PASS: all defined R4 timing gates",
+  "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "binary_sha256": "b8398e52c05196534b28302f33ee73c3e3c44e5fbc6f993e7500c9a3b7de4183",
+  "thresholds": {
+    "absolute_envelope_lag_ms": 3.0,
+    "minimum_correlation": 0.9,
+    "fifo_underrun_samples": 0,
+    "fail_safe_primes": 0,
+    "pdc_changes": 0
+  },
+  "cells_passed": 20,
+  "marker_measurements": 320,
+  "lag_range_ms": [
+    -2.99,
+    1.75
+  ],
+  "minimum_printed_correlation": 0.975,
+  "runs": [
+    {
+      "label": "check11-r4-native-full",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+        "--check",
+        "11"
+      ],
+      "environment_overrides": {},
+      "cells_passed": 9,
+      "marker_measurements": 144,
+      "lag_range_ms": [
+        -2.47,
+        1.75
+      ],
+      "minimum_printed_correlation": 0.979,
+      "elapsed_seconds": 769.7050732500065,
+      "log": "check11-r4-native-full.log",
+      "provenance": "check11-r4-native-full.json",
+      "binary_unchanged": true
+    },
+    {
+      "label": "check11-r4-rosetta-full",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+        "--check",
+        "11"
+      ],
+      "environment_overrides": {},
+      "cells_passed": 9,
+      "marker_measurements": 144,
+      "lag_range_ms": [
+        -2.47,
+        1.75
+      ],
+      "minimum_printed_correlation": 0.979,
+      "elapsed_seconds": 1207.2889292080072,
+      "log": "check11-r4-rosetta-full.log",
+      "provenance": "check11-r4-rosetta-full.json",
+      "binary_unchanged": true
+    },
+    {
+      "label": "check11-r4-32k",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+        "--check",
+        "11"
+      ],
+      "environment_overrides": {
+        "NOHARM_XPOSE_SR": "32000",
+        "NOHARM_XPOSE_QUICK": "1"
+      },
+      "cells_passed": 1,
+      "marker_measurements": 16,
+      "lag_range_ms": [
+        -1.75,
+        1.0
+      ],
+      "minimum_printed_correlation": 0.985,
+      "elapsed_seconds": 32.41126087500015,
+      "log": "check11-r4-32k.log",
+      "provenance": "check11-r4-32k.json",
+      "binary_unchanged": true
+    },
+    {
+      "label": "check11-r4-88k2",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+        "--check",
+        "11"
+      ],
+      "environment_overrides": {
+        "NOHARM_XPOSE_SR": "88200",
+        "NOHARM_XPOSE_QUICK": "1"
+      },
+      "cells_passed": 1,
+      "marker_measurements": 16,
+      "lag_range_ms": [
+        -2.99,
+        1.75
+      ],
+      "minimum_printed_correlation": 0.975,
+      "elapsed_seconds": 104.79108466699836,
+      "log": "check11-r4-88k2.log",
+      "provenance": "check11-r4-88k2.json",
+      "binary_unchanged": true
+    }
+  ],
+  "scope": {
+    "both_architectures_rates_hz": [
+      44100,
+      48000,
+      96000
+    ],
+    "both_architectures_blocks": [
+      64,
+      256,
+      512
+    ],
+    "native_branch_rates_hz": [
+      32000,
+      88200
+    ],
+    "native_branch_block": 512,
+    "static_semitones": [
+      0,
+      -12,
+      -7,
+      7,
+      12
+    ],
+    "midplay_semitones": [
+      0,
+      -12,
+      12,
+      -12
+    ],
+    "materials": [
+      "40ms noise bursts",
+      "80ms harmonic notes"
+    ],
+    "estimator": "5ms RMS envelope, demeaned correlation, approximately0.25ms lag grid; identity and injected20ms controls pass at every rate"
+  },
+  "limitations": [
+    "The88.2k dynamic+12 measurement is\u22122.99ms, close to the unchanged3ms boundary.",
+    "Values are printed to0.01ms/correlation0.001; lag grid is approximately0.25ms, not sample-exact onset proof.",
+    "This is the defined marker matrix, not a claim that every attack shape is preserved; individual25/50/75% rise points can shift because of transient reshaping.",
+    "CPU deadline, multi-instance and long-duration qualification are separate root/qualification-agent gates."
+  ],
+  "core_matrix": {
+    "architectures": [
+      "arm64",
+      "x86_64 under Rosetta"
+    ],
+    "rates_hz": [
+      44100,
+      48000,
+      96000
+    ],
+    "blocks": [
+      64,
+      256,
+      512
+    ],
+    "cells_passed": 18,
+    "marker_measurements": 288,
+    "lag_range_ms": [
+      -2.47,
+      1.75
+    ],
+    "maximum_absolute_lag_ms": 2.47,
+    "minimum_printed_correlation": 0.979
+  },
+  "focused_branch_cells": {
+    "architecture": "arm64",
+    "rates_hz": [
+      32000,
+      88200
+    ],
+    "block": 512,
+    "cells_passed": 2,
+    "marker_measurements": 32,
+    "maximum_absolute_lag_ms": 2.99,
+    "minimum_printed_correlation": 0.975,
+    "narrow_margin": "The88.2k dynamic+12 estimate is\u22122.99ms against the unchanged3ms limit, within one approximately0.249ms grid step of that limit. This is a narrow measured pass, not sample-exact accuracy or a broad margin claim."
+  }
+}

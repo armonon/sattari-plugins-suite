@@ -1,0 +1,32 @@
+[
+  {
+    "test": "key_detector",
+    "exit_code": 0,
+    "tail": [
+      "key detector contract: OK"
+    ]
+  },
+  {
+    "test": "key_analysis",
+    "exit_code": 0,
+    "tail": [
+      "key analysis engine contract: OK"
+    ]
+  },
+  {
+    "test": "song_key_estimator",
+    "exit_code": 0,
+    "tail": [
+      "song key estimator contract: OK"
+    ]
+  },
+  {
+    "test": "dynamic_key_tracker",
+    "exit_code": 0,
+    "tail": [
+      "  silence holds last trusted key                 ok",
+      "  low-margin guess is rejected                   ok",
+      "dynamic key tracker contract ok"
+    ]
+  }
+]

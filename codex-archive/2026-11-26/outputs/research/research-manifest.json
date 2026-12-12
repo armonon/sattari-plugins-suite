@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-26",
+  "artifacts": [
+    {
+      "path": "ten-out-of-ten-research.html",
+      "sha256": "5d8571d08d7c8c12262ccf0239e5acca225725220a5e5411d4274ac70884f13d",
+      "bytes": 36583
+    },
+    {
+      "path": "research/engineering-roadmap.json",
+      "sha256": "2bce756eb88a49927962e0dc8a052964f9213e2fda8090e656c24175e266a704",
+      "bytes": 20871
+    },
+    {
+      "path": "research/source-ledger.json",
+      "sha256": "ab979be119d0f5930dfba3325fdb67b18da37b97e4931c37514f0341a3014d1a",
+      "bytes": 7452
+    }
+  ],
+  "validation": "HTML nesting and local links checked; roadmap IDs, capability references and acyclic dependency graph checked. Product performance was not benchmarked in this research turn."
+}

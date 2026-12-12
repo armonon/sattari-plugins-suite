@@ -1,0 +1,16 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-render-one",
+    "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/local-audio/decoded/arm64-vocal-02.wav",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/local-audio/canonical-pcm/baseline-arm64-canonical-vocal02-extreme.wav"
+  ],
+  "exit_code": 0,
+  "elapsed_seconds": 2.9998738765716553,
+  "input_sha256": "0aa5085ba2cffeba027a59cf69426ffe2f27cd4f75a1133bd0370f8da282909d",
+  "plugin_sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+  "harness_sha256": "f145c3921ac565ae45af81eac74e306f5f4db1d1cd0ab1eca3e53bc2f7d50bc5",
+  "scope": "Exact canonical float PCM input, Extreme Live; no CPU acceptance claim."
+}

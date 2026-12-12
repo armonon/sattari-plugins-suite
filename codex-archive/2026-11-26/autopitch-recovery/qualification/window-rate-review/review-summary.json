@@ -1,0 +1,27 @@
+{
+  "source_sha256": {
+    "source/third_party/rubberband/rubberband/RubberBandStretcher.h": "02f8b2a7c29e56d2d2a5b96ee8574ab37382609a0a0d9c54a9eb8a072dbb9f80",
+    "source/third_party/rubberband/src/finer/R3Stretcher.h": "3d04ac81f5ab8488bf0b002bdb7ca112ea8fe4eb52903bd30ea81275cd780f4d",
+    "source/third_party/rubberband/src/finer/R3Stretcher.cpp": "90ad5c96ce805b1dd8c8f2519f9252f43015dbdee924db3931e95135b03b4640",
+    "source/plugins/auto-pitch/src/PluginProcessor.cpp": "0a5dea9d30526e7eda803c5e48fc360c932afe6c685578d911c933a507c1b4ff"
+  },
+  "artifact_sha256": {
+    "qualification/window-rate-review/render_controls.cpp": "16c2d5ee706e93907940e38389c651d3b4422cd86024ee552be635f4f86b5131",
+    "qualification/window-rate-review/render-r2": "3389b5753e088a8bf7b2f9dc37152bdcbc90baf0a9768fd224cbad6f5e25f183",
+    "qualification/window-rate-review/render-patched": "b248f9ef59cbea3e42011d682dda57c6f2c296c6b48d154f12ab45913bfceee6",
+    "qualification/window-rate-review/libsattari_rubberband-r2.a": "8fce83243431831355261d22ccd8c4db4dc0a66fe9e2b76ad84b7457cdb5a4fe",
+    "qualification/window-rate-review/rubberband-patched.o": "e1bca8e9a05c295f856af1a6775666a1d555bee019144670c32d59bc72ed13f4",
+    "qualification/window-rate-review/compile-vendor.sh": "b465a41fa3df46e68be946a8346af65dce1dccca0dacbae4d42f5dde2aaecc3c"
+  },
+  "results": {
+    "arm64": {
+      "checks": 108,
+      "failures": []
+    },
+    "x86_64": {
+      "checks": 108,
+      "failures": []
+    }
+  },
+  "scope": "Independent vendor renders using same universal Release compile command as R2, before final R3 production build. Allocation safety reviewed structurally; final actual-processor R3 audit remains required."
+}

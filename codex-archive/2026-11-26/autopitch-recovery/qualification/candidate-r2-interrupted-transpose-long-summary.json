@@ -1,0 +1,17 @@
+{
+  "record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/candidate-r2-au-arm64-transpose-fixed-accelerated-7200s-48000Hz-qos-default.json",
+  "status": "interrupted_for_code_revision",
+  "wall_seconds": 206.20986700057983,
+  "completed_audio_seconds_lower_bound": 660.0,
+  "settled_segments": 55,
+  "maximum_abs_envelope_pdc_error_ms": 0.0,
+  "maximum_abs_pitch_error_cents": 0.082243,
+  "last_heartbeat": {
+    "audio_seconds": 660.0,
+    "elapsed_seconds": 202.713,
+    "paced": 0.0,
+    "semitones": -12.0,
+    "late_callbacks": 18.0
+  },
+  "scope": "Partial diagnostic evidence only; intentional interruption for code revision. No full-duration or final health pass claim."
+}

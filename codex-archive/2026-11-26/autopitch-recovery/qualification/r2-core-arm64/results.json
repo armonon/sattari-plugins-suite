@@ -1,0 +1,18 @@
+[
+  {
+    "name": "core",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract"
+    ],
+    "executable_sha256": "0b03ef62bbe6cf45f9569513c453e246af14fb6a7210e974e94ac56cd3f83bbf",
+    "started_utc": "2026-11-27T03:46:06.347684+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 141.5043541250052,
+    "executable_sha256_after": "0b03ef62bbe6cf45f9569513c453e246af14fb6a7210e974e94ac56cd3f83bbf",
+    "executable_unchanged": true
+  }
+]

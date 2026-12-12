@@ -1,0 +1,37 @@
+{
+  "status": "internal candidate; strict stereo and 96 kHz Transpose performance failures remain",
+  "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "source_clean": true,
+  "public_release": false,
+  "installed": false,
+  "files": {
+    "AutoPitch-Recovered-AU-VST3.zip": {
+      "bytes": 57543100,
+      "sha256": "c34004de76c466b5a4e6569c7a753378441a1044b10b5f2f48fafa4fa1f93d21"
+    },
+    "AutoPitch-Recovered-Source.tar.gz": {
+      "bytes": 51194108,
+      "sha256": "afccb19dca5f4dc192095fcef72d9fa0861f090359644e8e7f1d0e6cb9533a9e"
+    },
+    "AutoPitch-Recovery-Evidence.zip": {
+      "bytes": 1011817,
+      "sha256": "ace84578b16c718b1098da9d1c3ee915087a3e654692d0daf4a679520638d6b4"
+    },
+    "AutoPitch-Recovery-Report.html": {
+      "bytes": 18881,
+      "sha256": "3e4152e5cdca1ad330b9288394753ff605a306534e6657e70f621824a5c1c8f2"
+    },
+    "README.txt": {
+      "bytes": 846,
+      "sha256": "b25031a416535dcafd20334e302c26ca57862c21fcfe25bc14f04d0c6baebbb0"
+    },
+    "package-verification.json": {
+      "bytes": 442,
+      "sha256": "def05d250f4153615129a8a6c7416171d25bce1853ff62079874e09dc3af85b1"
+    },
+    "source-verification.json": {
+      "bytes": 213,
+      "sha256": "f411b5e92df69ca05f40ed356520894b638bebfd742cec31e23b8a82e4074925"
+    }
+  }
+}

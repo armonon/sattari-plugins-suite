@@ -1,0 +1,10 @@
+{
+  "archive": "AutoPitch-Recovered-AU-VST3.zip",
+  "verified_files": 18,
+  "verified_bundle_signatures": 2,
+  "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "result": "PASS",
+  "outer_readme_sha256": "b25031a416535dcafd20334e302c26ca57862c21fcfe25bc14f04d0c6baebbb0",
+  "note": "README is an outer archive document; all tested candidate files and signatures are unchanged.",
+  "archive_rechecked_after_readme_update": true
+}

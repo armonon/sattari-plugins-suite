@@ -1,0 +1,118 @@
+{
+  "task": "Recover strongest Auto Pitch lineage, fix verified defects, qualify new candidate",
+  "source": "source",
+  "branch": "codex/autopitch-recovery-20261126",
+  "base": "e8ac565016e2beb88d7266fd8bd657f72a9690aa",
+  "status": "Recovery implementation and planned qualification completed; internal candidate with documented stereo and96k performance limits",
+  "build_session_id": null,
+  "build_directory": "build",
+  "source_provenance": "October16 source recovered; October18 exact overlay and patchedvendor unavailable; vendor reconstruction explicitly recorded",
+  "baseline_actual_AU": "qualification/baseline-au-quick-arm64.log:44checks9failures (8MIDI capability/target,1Extreme stereo),35passes",
+  "current_changes": [
+    "Live MIDI resolution + sample-offset dispatch",
+    "shared stereo ratio/guide trajectories",
+    "NEEDS_MIDI_INPUT with AU aufxidentitypreserved",
+    "legacyKeyMap absentstateclearing",
+    "exactwetbypassfadeendpoint",
+    "honestlatencydisplay andmeasuredlatencycontract",
+    "reconstructed BQ phase/reset andR3 frameclock"
+  ],
+  "remaining": [
+    "Coordinated stereo epoch/phase rendering to close strict structure failures",
+    "96k Transpose CPU optimization and renewed timing qualification",
+    "Target DAW/device routing and real-vocal listening acceptance"
+  ],
+  "agent_ownership": {
+    "recover_vendor": "Vendor reconstruction/provenance; final strict Transpose timing botharch after freeze",
+    "fix_live": "Targeted stereo detector guidance fix; startup allocation proof and final115-gate audit",
+    "qualification": "ActualAU/VST3 wrappers and stereo-edge baselines; final vocal/neural/long host-API runs"
+  },
+  "limits": [
+    "No installed plug-in replaced; no remote publication",
+    "Reconstructed source is not an exact October18 overlay recovery",
+    "120-minute audio tests,30-minute paced host-API tests and actual DAW/device/listening qualification are distinct"
+  ],
+  "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "build_log": "build-r4.log",
+  "candidate": "candidate-r4",
+  "core_initial_session": null,
+  "completed_evidence": [
+    "Vendor phase carry 13/13 and reset continuity6/6 direct checks",
+    "Live initial candidate81/81 vs pre-fix33 failures",
+    "State regression pre-fix3/5 failures",
+    "Corrected actual Oct18 AU baseline48checks13failures",
+    "Actual Oct18 VST3 baseline21checks7failures",
+    "Portable universal R1 AU/VST3 package signed and manifested",
+    "R1 full CoreContract passed after two valid fixture corrections for transport/scheduler",
+    "R1 10 small core/ARA/source-match contracts all passed",
+    "R1 native+Rosetta wrapper matrix588/588, neural/vocals both architectures",
+    "R1 pluginval1.0.4 strictness10 native+Rosetta passed",
+    "R1 actual malloc audit31 positive controls,94 gates:15reset failures;4830 normalcallbacks zeroalloc each architecture",
+    "BinClassifier queue-reuse patch270equivalence checks includingASan/UBSan",
+    "Opt-in Transpose frame-clock/FFTcentre fix: isolated Gaussian-AM static/dynamic0ms; sharptransient shape remains separately studied",
+    "R1NoHarm1..7 allpass1146s;9/10/12allpass; source9vibrato521.9s",
+    "R2separatefullR3Transposebank; finalisolatedsourceclock10/10, unchangedstrictmarker\u22643ms passedisolated",
+    "R2pureClassifierreset270/270botharchitectures",
+    "AdversarialMIDIbefore:SysEx1malloc,dense20k4reallocs,stucktarget; rootfilter1024events+128noteoffsoverflowfix",
+    "Cross-archrealvocal broaddivergence inheritedanddecoder-sensitive; canonicalPCMoneRight-sampledelta0.11349/960000samples; coarseenvandspectrumessentiallyequal, untracedcyclewraphypothesis",
+    "R2nativeCore141.5sPASS; RosettaCore229.1sPASS; smallcontractsallpassbotharchitectures",
+    "R2actualwrappermatrix588/588PASS, VST3pluginvalstrict10PASSbotharchitectures",
+    "R2actualAUGaussian9segments3ratesPDCerror\u22640.182ms; lat7303/7584/14016samples",
+    "R2allocationfinalbotharchitectures31controls+100gates+6MIDIassertionsPASS;5133callbacks+15resetszeroalloc/free",
+    "R2strictsharp-marker44.1/48allbuffersPASS;96kmusical\u221212+4.5msFAIL despitecoherentclockPASS",
+    "R2NoHarm1..7,9,10,12 passed; strict11 stillfails96k",
+    "R3constructor window/hop normalization80 isolatedmarkers pass,108 native+Rosetta exact preservation controls",
+    "Cold actualprocessor baseline6startup allocation gates fail eacharch; eagerFFT standalone0allocs31controls and80exact renders eacharch",
+    "R2actualAU right-only Live and anti-phase Studio fail correction, targetedrepairunderway",
+    "R4 stereo guidance source reviewed independently; full296-check processor fixture and48-check wrapper fixture ready, not yet passed",
+    "R4 universalbuild finished; cleancommit815bf2a5ed681387690f2d32a344b16ce5262e09; AU542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7,VST3657e58445fabe70bef08ae81400149947e064bb99082162e1aa1df87b0505e3a",
+    "R4NativeCore127.2s andRosetta243.1s PASS; pluginvalstrict10botharchPASS",
+    "R4focused96kstrict11PASS158s, noise-1.75..0ms,musical-2.25..+1.75ms,r>=.980,noFIFO/PDCissues",
+    "R4nativecoldallocation115gates+31controls+6MIDIassertionsPASS;Rosettapending",
+    "R4sourceStereo296checks/16structuralfailuresnative; allpitch+partition+250msleadertransitionPASS. 12Studiofloor~1e-4 plus4LiveNearAntiPhase~.005-.011 peaks. Frozenwrapper48checks/6Studiofloorfailuresperarch; alltargetsfixed. No tolerances changed. Diagnosisongoing.",
+    "R4strengthenedAUfull144eacharchPASS; nativeVST361/61+switch21/21PASS; fullremainingmatrixrunning",
+    "R4allocationbotharch31controls115gates6MIDIassertionsPASS;6573callbacks+15resetsperarch",
+    "R4allsmallcontracts/ARA/CorebotharchPASS",
+    "R4StudioR2vsR4rawShortengine64/64byteexacteacharch; actualrampresidualinherited, constant-shiftedstartupstandalonecanbemuchlargerandnotdemonstratedactualprocessor",
+    "Livefourautomaticnearphasefailuresare3.3\u20134.3ms bursts from1\u20132sampleepochchoices;96kRosettaRangeMIDIhasseparatesynthesisrounding;sharedperiodaloneinsufficient. HeaderunchangedR2/R4; actualwrapperparitypending. No tolerancechanges.",
+    "R4longStudio44.1/48both120minaudiocompletePASS1908.6/1992.0swall,0FIFO/primefailures,lat3166/3301fixed,physicalfootprintstable",
+    "R4actualAUfixed-12Transpose120minaudiocomplete606/606PASS,30m54.49swall;0dropout/nonfinite/stereodivergence,pitch<.085c;83contendedwallbudgetexceedances/0threadCPUexceedances",
+    "R4allstrictTransposetiming20rate/buffercellsPASS320markermeasurements;88.2focused-2.99msclosetolimit",
+    "Paced30min5instances complete161/161health,overlap1799.997s;31+11wallbudgetexceedances,0callingthreadCPUexceedances",
+    "Quiet48kpilotsnoexceedances;quiet96k512and1024bothCPUbudgetfailurespreserved",
+    "Finalsourceclean815bf2a;Ninjarechecknowork;archiveextractionverified5897sourcefiles,18packagefiles,2bundle signatures"
+  ],
+  "active_sessions": {},
+  "R1_issues": [
+    "strict check11 timing failed, preserved evidence; source-clock repair in R2",
+    "malloc audit found2allocations/reset; BinClassifier.h fixed in R2",
+    "adversarial MIDI allocations now bounded/filtered in R2; awaiting before/after stress audit"
+  ],
+  "long_test_plan": {
+    "paced_four_profiles_seconds": 1800,
+    "paced_transpose_seconds": 1800,
+    "accelerated_audio_minutes_per_rate": 120,
+    "accelerated_rates": [
+      44100,
+      48000
+    ],
+    "scope": "PacedhostAPI, notDAW/physicaldevice.30minwallruns do not countas2h; acceleratedtestsclosehistorical81minuteaudioFIFOcoverage.",
+    "paced_scope": "Quiet30s pilots followed by concurrent30min fourprofile+Transpose host-API runs, explicitly five-instance load; not isolated CPU or DAW/device certification."
+  },
+  "interrupted_long_runs": {
+    "studio48000": "r2-long-48000-arm64/interruption.json, at least10minaudiocompleted;SIGTERM",
+    "studio44100": "r2-long-44100-arm64/interruption.json, at least10minaudiocompleted;SIGTERM",
+    "transpose48000": "candidate-r2-interrupted-transpose-long-summary.json;11minaudio206.21swall;interruptedforcoderevision"
+  },
+  "R3_pending": {
+    "cause": "R3windowfamilythresholds1024/2048andhop256notnormalizedwhenclassificationFFTscales; hop-onlyexperimentfailedandwasrejected",
+    "isolated_result": "combinedwindowfamily+hopnormalization96kstrictmarkers\u22122.25..+1.25ms,r\u2265.979; preservesfullbandwidth;32/88.2focusedcasesrequested",
+    "implementation": "constructor-onlyopt-inforFullR3Transpose;defaultmonoand48kremainunchanged;notyetfrozen"
+  },
+  "open_quality_limits": [
+    "StrictStudioanti-phaseguard1e-5failsatrealisticrampedcorrection; observedactualpeak2.1e-5..1.323e-4; inheritedR3independentsign-equivariance",
+    "Ultra/Range0.9999scaledanti-phaseinputcanproduceshort.005\u2013.011residualbursts; sourceStereo296checks16native/17Rosettafailures(allstructure),pitch+partition+transitionpass",
+    "Properlinkedstereoepoch/phaseworkrequiredfor10/10; notclaimedfixedbythistargetedrecovery",
+    "Quiet96kTranspose512and1024bothmisscallingthreadCPUbudgets;1024notaworkaround. No hardwaredeadlineor10/10claim."
+  ]
+}

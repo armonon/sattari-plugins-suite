@@ -1,0 +1,21 @@
+{
+  "scope": "Pre-fix e8ac565 AutoPitch recovered source, prior forensic static library with older unpatched RubberBand, ONNX/ARA disabled. Validates independent state-recall regression failure-before only; not the Oct18 package or Studio qualification.",
+  "files": [
+    {
+      "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-review/forensic-source/plugins/auto-pitch/src/PluginProcessor.cpp",
+      "sha256": "b4b56e86fe0123e8d4b5ebfefd640ca55d81b81c32a43fab35d3ec0b0ac6d6b0"
+    },
+    {
+      "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-review/forensic-source/plugins/auto-pitch/src/PluginProcessor.h",
+      "sha256": "11d594b64e94b4ef8d56b2a53bbd85ea50bd1d7d36959a6e33c8eb418f1295cb"
+    }
+  ],
+  "test_source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tests/recovery_state_contract.cpp",
+  "test_source_sha256": "516c8118e9c16e279a14b375173f3df52c4238a0fdaf6a93d01e0e2374f901c1",
+  "result": {
+    "checks": 5,
+    "failures": 3,
+    "log": "state-baseline.log"
+  },
+  "executable_sha256": "4ac65cb5741d86681d095e197e56563b4cb545d2b7fc0b2104b14cb690555643"
+}

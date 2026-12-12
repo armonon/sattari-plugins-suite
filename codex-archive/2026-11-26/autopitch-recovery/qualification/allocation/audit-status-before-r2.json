@@ -1,0 +1,124 @@
+{
+  "source_hashes": {
+    "plugins/auto-pitch/tests/AllocationAudit.h": "ab5e5132d720cb79766e41e497ac9387a0fd0c3763e70558ea7ba399d4f50015",
+    "plugins/auto-pitch/tests/AllocationAuditControls.h": "4c58ad1c85c9ddaaa1333cf58c63fe2d8ad26abcda9499afac2e6fe810ae4334",
+    "plugins/auto-pitch/tests/allocation_contract.cpp": "b5f72976aa146ea57b5df3eb31e28cce9bc4c6e3b948d9dcc5eb0699c65c3b02",
+    "plugins/auto-pitch/tests/allocation_interposer.cpp": "8881413fdeac6509a9d34b9df3ffb17b35420d2beed37853592e8444a11f6e3b",
+    "plugins/auto-pitch/tests/rubberband_classifier_reset_contract.cpp": "f76fd007e90d5ebabc1968be03297fba58bcf360799c757dadfad152ca9a3613",
+    "third_party/rubberband/src/finer/BinClassifier.h": "ac9ca853d250105f74bc3c24c0995ad60cbf9142fc8dbb01794249de622d65ac"
+  },
+  "baseline_runs": {
+    "native-r1": {
+      "positive_controls_passed": 31,
+      "summary": [
+        "Allocation contract: 94 zero-allocation gates, 15 failures"
+      ],
+      "failures": [
+        "FAIL mode=Studio rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Extreme rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Ultra rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Range rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Transpose rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Studio rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Extreme rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Ultra rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Range rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Transpose rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Studio rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Extreme rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Ultra rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Range rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Transpose rate=96000 stage=reset allocations=2 frees=2"
+      ],
+      "artifacts_unchanged": true,
+      "provenance": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/allocation/native-r1.json"
+    },
+    "rosetta-r1": {
+      "positive_controls_passed": 31,
+      "summary": [
+        "Allocation contract: 94 zero-allocation gates, 15 failures"
+      ],
+      "failures": [
+        "FAIL mode=Studio rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Extreme rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Ultra rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Range rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Transpose rate=44100 stage=reset allocations=2 frees=2",
+        "FAIL mode=Studio rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Extreme rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Ultra rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Range rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Transpose rate=48000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Studio rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Extreme rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Ultra rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Range rate=96000 stage=reset allocations=2 frees=2",
+        "FAIL mode=Transpose rate=96000 stage=reset allocations=2 frees=2"
+      ],
+      "artifacts_unchanged": true,
+      "provenance": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/allocation/rosetta-r1.json"
+    },
+    "native-r1-dense": {
+      "positive_controls_passed": 31,
+      "summary": [
+        "Allocation contract: 97 zero-allocation gates, 2 MIDI integrity checks, 2 MIDI semantics checks, 18 failures"
+      ],
+      "failures": [
+        "FAIL mode=Studio rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Extreme rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Ultra rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Range rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Transpose rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Studio rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Extreme rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Ultra rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Range rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Transpose rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Studio rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Extreme rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Ultra rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Range rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Transpose rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL adversarial-large-sysex allocations=1 frees=9 nonnull_frees=1",
+        "FAIL adversarial-dense-notes allocations=4 frees=8 nonnull_frees=0",
+        "FAIL MIDI overflow released held target target=67.000 voiced=1"
+      ],
+      "artifacts_unchanged": true,
+      "provenance": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/allocation/native-r1-dense.json"
+    },
+    "rosetta-r1-dense": {
+      "positive_controls_passed": 31,
+      "summary": [
+        "Allocation contract: 97 zero-allocation gates, 2 MIDI integrity checks, 2 MIDI semantics checks, 18 failures"
+      ],
+      "failures": [
+        "FAIL mode=Studio rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Extreme rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Ultra rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Range rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Transpose rate=44100 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Studio rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Extreme rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Ultra rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Range rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Transpose rate=48000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Studio rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Extreme rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Ultra rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Range rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL mode=Transpose rate=96000 stage=reset allocations=2 frees=2 nonnull_frees=2",
+        "FAIL adversarial-large-sysex allocations=1 frees=9 nonnull_frees=1",
+        "FAIL adversarial-dense-notes allocations=4 frees=8 nonnull_frees=0",
+        "FAIL MIDI overflow released held target target=67.000 voiced=1"
+      ],
+      "artifacts_unchanged": true,
+      "provenance": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/allocation/rosetta-r1-dense.json"
+    }
+  },
+  "limitations": [
+    "callback/reset thread only",
+    "AutoKey and Neural Pitch disabled",
+    "public C, zone, typed and C++ allocator API interposition, not direct zone vtables/private allocators or VM mappings",
+    "processor harness, not AU/VST3 wrapper or hardware deadline evidence"
+  ]
+}

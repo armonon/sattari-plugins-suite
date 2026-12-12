@@ -1,0 +1,81 @@
+{
+  "date": "2026-11-26",
+  "scope": "Direct AU/VST3 host API. v6 poisons parameters before AU state restoration and verifies that automation, bypass and scheduled MIDI actually affect audio, in addition to exact partition parity. Retains QoS/thread-CPU and fixed/repeated Transpose stress. Earlier source/binary versions remain archived.",
+  "artifacts": [
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tools/auto_pitch_au_recovery_probe.mm",
+      "sha256": "21d2523e735d1aca3c9f3df26c8d9a92cf5feb2eda533bb51111912a46840666",
+      "bytes": 46045
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tools/auto_pitch_vst3_bus_probe.mm",
+      "sha256": "e3ece97a845f2793c9699a48c55acf1edafd243501abdef680ca005a7eb05a9f",
+      "bytes": 17602
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v2",
+      "sha256": "797b822a6db134f0b565509181d3d12321a643502e105fd82ec97dd59b47fdae",
+      "bytes": 211768
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/vst3-recovery-probe",
+      "sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74",
+      "bytes": 127440
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v3",
+      "sha256": "aa3a43fb69093eea6573a6c3c1f282c86c3ebd6bef38a1e6e8fb3a6d34ad8beb",
+      "bytes": 245240
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/run_wrapper.py",
+      "sha256": "f0096f53afba83ff118ce4df956c9b2ebd93e90f00a65d34c3c8d081962953f3",
+      "bytes": 3668
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/audio-decode-comparison.mm",
+      "sha256": "72db1fcb4218432ad8036f9b50d307124d4f60142b0b8af6fa872f4dba870efe",
+      "bytes": 3002
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/audio-decode-comparison",
+      "sha256": "86c52c21e5a3224c3b72f01f2e3f3c8b7a313246896b0d33aa5dd8edbff9aebf",
+      "bytes": 87480
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-render-one.mm",
+      "sha256": "6eaf69e7cd8f5c36f3adc4237935bd0956abcee0a4ca12e61bd283bee86f3cd2",
+      "bytes": 35927
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-render-one",
+      "sha256": "f145c3921ac565ae45af81eac74e306f5f4db1d1cd0ab1eca3e53bc2f7d50bc5",
+      "bytes": 142848
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/audio-coarse-comparison.cpp",
+      "sha256": "c5f25f1f274049974530f7e3beaa287177d4a3becca6b1b7b7cf206ddd47bb39",
+      "bytes": 3611
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/audio-coarse-comparison",
+      "sha256": "61252e9ad370b3535e41699560583d25983cfca0168d47f0d0047d0be3e9fbae",
+      "bytes": 38248
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v4",
+      "sha256": "068e43122592b7f55206b03fea6e1bd4c069af4b7239883a5be3632ca976a319",
+      "bytes": 245240
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v5",
+      "sha256": "e3d86644bd56f3464bec3a29277aa26ef4b695373af65948078b214c7b42b903",
+      "bytes": 245672
+    },
+    {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v6",
+      "sha256": "f9a48632723318e7e4e5eb4bf3011971f18b53c38aae24a6ce73a009501a0379",
+      "bytes": 245672
+    }
+  ]
+}

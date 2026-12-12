@@ -1,0 +1,132 @@
+{
+  "observed_at": "2026-10-25T18:59:05.040496+00:00",
+  "scope": "New internal manifest-defined package from exact original AU/VST3 bundles plus two recovered notice files. No new build, signing, seal modification, install or publication. Relocated duplicate test fixture intentionally excluded.",
+  "source_root": "/Users/lillypad/Documents/Sattari-CreatingCo-Restored-2026-10-19/Products/Sattari/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed",
+  "candidate_root": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate",
+  "candidate_bytes": 180056043,
+  "cap_bytes": 200000000,
+  "copy_method": "macOS /bin/cp -p -c per file; APFS clone preferred by explicit flag; no fallback or original writes",
+  "free_bytes_after": 20397256704,
+  "files": [
+    {
+      "relative_path": "bundles/AU/Sattari Auto Pitch.component/Contents/Info.plist",
+      "bytes": 1891,
+      "sha256": "bb5567de184f4ebe52b01462bd62bbcc6d474596a7322f1aa30c3481043f8ec0",
+      "expected_sha256": "bb5567de184f4ebe52b01462bd62bbcc6d474596a7322f1aa30c3481043f8ec0",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/AU/Sattari Auto Pitch.component/Contents/PkgInfo",
+      "bytes": 8,
+      "sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+      "expected_sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/AU/Sattari Auto Pitch.component/Contents/_CodeSignature/CodeResources",
+      "bytes": 2504,
+      "sha256": "e4e6eb03836264fc09b3b2ae790e269f2138ac999f5f14060798bc8b7a74255a",
+      "expected_sha256": "e4e6eb03836264fc09b3b2ae790e269f2138ac999f5f14060798bc8b7a74255a",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/AU/Sattari Auto Pitch.component/Contents/MacOS/Sattari Auto Pitch",
+      "bytes": 18909712,
+      "sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+      "expected_sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/AU/Sattari Auto Pitch.component/Contents/Frameworks/libonnxruntime.1.22.0.dylib",
+      "bytes": 70926144,
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "expected_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/VST3/Sattari Auto Pitch.vst3/Contents/Info.plist",
+      "bytes": 1050,
+      "sha256": "8aae62bfc4652a90292a2a98cfe906c050ce8fa014bedaa2bbaea631692829eb",
+      "expected_sha256": "8aae62bfc4652a90292a2a98cfe906c050ce8fa014bedaa2bbaea631692829eb",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/VST3/Sattari Auto Pitch.vst3/Contents/PkgInfo",
+      "bytes": 8,
+      "sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+      "expected_sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/VST3/Sattari Auto Pitch.vst3/Contents/_CodeSignature/CodeResources",
+      "bytes": 2748,
+      "sha256": "3c950908e085c8c14e7d2fd8d7f324c07199ef05189ce005bc9f9c6d4646842c",
+      "expected_sha256": "3c950908e085c8c14e7d2fd8d7f324c07199ef05189ce005bc9f9c6d4646842c",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/VST3/Sattari Auto Pitch.vst3/Contents/MacOS/Sattari Auto Pitch",
+      "bytes": 18956512,
+      "sha256": "199d8d7bd8bd1407cbac3aabbdc2e2165aea94a15ad532534635fad5011bc12d",
+      "expected_sha256": "199d8d7bd8bd1407cbac3aabbdc2e2165aea94a15ad532534635fad5011bc12d",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/VST3/Sattari Auto Pitch.vst3/Contents/Resources/moduleinfo.json",
+      "bytes": 1376,
+      "sha256": "03f99b9820fa6ca98d03db1f17e8f85e7cfc7754e8140d73d15c999cefb0f609",
+      "expected_sha256": "03f99b9820fa6ca98d03db1f17e8f85e7cfc7754e8140d73d15c999cefb0f609",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "bundles/VST3/Sattari Auto Pitch.vst3/Contents/Frameworks/libonnxruntime.1.22.0.dylib",
+      "bytes": 70926144,
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "expected_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "Licenses/ONNX-Runtime-1.22.0/ThirdPartyNotices.txt",
+      "bytes": 326866,
+      "sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+      "expected_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "Licenses/ONNX-Runtime-1.22.0/LICENSE",
+      "bytes": 1073,
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+      "expected_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+      "match": true,
+      "source_unchanged_after_copy": true
+    },
+    {
+      "relative_path": "Licenses/ONNX-Runtime-1.22.0/VERSION_NUMBER",
+      "bytes": 7,
+      "sha256": "a482aec6f30758f5ba391b686d1f33d8ef1ab78ac649da44307ae41eb5ecad43",
+      "expected_sha256": "a482aec6f30758f5ba391b686d1f33d8ef1ab78ac649da44307ae41eb5ecad43",
+      "match": true,
+      "source_unchanged_after_copy": true
+    }
+  ],
+  "passed": true,
+  "original_package_missing_notices_preserved": true,
+  "notices_manifest_sha256": "663a1723e7c19b4d0b0737ea6c723cbda8da5d0bbc6e0383fdcda7b31c363aa5",
+  "limits": [
+    "Manifest-shaped package composition only; original candidate root also contains retained test evidence and a relocated duplicate.",
+    "Original seal and executable bytes unchanged; no new codesign command or distribution-signing claim.",
+    "Not release-ready: corresponding source, rights, full AU/DAW/listening/install/platform and distribution signing gates remain."
+  ]
+}

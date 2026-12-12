@@ -1,0 +1,86 @@
+[
+  {
+    "profile": 0,
+    "frames": 960000,
+    "comparison": "Same local factoryvocal01,20s,48k,physicalsettings identical; baselineoldharnessfilemode didnotexercisegainautomation. No perceivedquality inference.",
+    "channels": [
+      {
+        "channel": 0,
+        "peak_difference": 9.313225746154785e-10,
+        "rms_difference": 9.797828020448108e-13,
+        "exact_equal": false
+      },
+      {
+        "channel": 1,
+        "peak_difference": 3.637978807091713e-12,
+        "rms_difference": 3.714922813090323e-15,
+        "exact_equal": false
+      }
+    ],
+    "baseline_wav_sha256": "9b350dd11959c37847ca3c180a1ebcc10e83c3be8d624120c69cfa107a053657",
+    "candidate_wav_sha256": "3d0e858f7e977194e1e33d903b0bac3da5e9f7595443d6c75fd0b1d2bc574c18"
+  },
+  {
+    "profile": 1,
+    "frames": 960000,
+    "comparison": "Same local factoryvocal01,20s,48k,physicalsettings identical; baselineoldharnessfilemode didnotexercisegainautomation. No perceivedquality inference.",
+    "channels": [
+      {
+        "channel": 0,
+        "peak_difference": 0.0,
+        "rms_difference": 0.0,
+        "exact_equal": true
+      },
+      {
+        "channel": 1,
+        "peak_difference": 0.9565297961235046,
+        "rms_difference": 0.05855126909427305,
+        "exact_equal": false
+      }
+    ],
+    "baseline_wav_sha256": "e29ef7647a1e21f57c7fc806f87dddd293bfebc3c3eb4d2941a55c3bc71e01d1",
+    "candidate_wav_sha256": "1fcb15547f027fe167081082ecfbcfb2df7d39442d3dc4f56c752261d3bc3079"
+  },
+  {
+    "profile": 2,
+    "frames": 960000,
+    "comparison": "Same local factoryvocal01,20s,48k,physicalsettings identical; baselineoldharnessfilemode didnotexercisegainautomation. No perceivedquality inference.",
+    "channels": [
+      {
+        "channel": 0,
+        "peak_difference": 0.0,
+        "rms_difference": 0.0,
+        "exact_equal": true
+      },
+      {
+        "channel": 1,
+        "peak_difference": 0.0,
+        "rms_difference": 0.0,
+        "exact_equal": true
+      }
+    ],
+    "baseline_wav_sha256": "11c48cc199f865ffacad6c000382a8b0b41ae7eb4220752bc9b089b215cd0eae",
+    "candidate_wav_sha256": "11c48cc199f865ffacad6c000382a8b0b41ae7eb4220752bc9b089b215cd0eae"
+  },
+  {
+    "profile": 3,
+    "frames": 960000,
+    "comparison": "Same local factoryvocal01,20s,48k,physicalsettings identical; baselineoldharnessfilemode didnotexercisegainautomation. No perceivedquality inference.",
+    "channels": [
+      {
+        "channel": 0,
+        "peak_difference": 0.0,
+        "rms_difference": 0.0,
+        "exact_equal": true
+      },
+      {
+        "channel": 1,
+        "peak_difference": 0.0,
+        "rms_difference": 0.0,
+        "exact_equal": true
+      }
+    ],
+    "baseline_wav_sha256": "b5a2c117b71c6c8f4f0a2e28b019460801744f9d014bf38ab85e13190410361a",
+    "candidate_wav_sha256": "b5a2c117b71c6c8f4f0a2e28b019460801744f9d014bf38ab85e13190410361a"
+  }
+]

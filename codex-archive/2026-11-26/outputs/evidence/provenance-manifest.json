@@ -1,0 +1,479 @@
+{
+  "review_date": "2026-11-26",
+  "remote": "https://github.com/armonon/sattari-plugins-suite",
+  "remote_heads_verified_via_git_ls_remote": {
+    "codex/release-candidates-macos-windows-20260928": {
+      "sha": "c9f14f7b70841f0d0781bb9dc784a8ba1001b875",
+      "main_only_commits": 19,
+      "branch_only_commits": 1,
+      "last_commit": "2026-09-28 23:18:25 -0700 Build snapshot: branded Mac and Windows release candidates"
+    },
+    "codex/release-readiness-windows-2026-10-05": {
+      "sha": "a00f712b89c7b887bb8bb008c551dd633facdfd9",
+      "main_only_commits": 14,
+      "branch_only_commits": 7,
+      "last_commit": "2026-10-05 20:32:26 -0700 Make Scope spectrum lambda portable to MSVC"
+    },
+    "experiment/poly-tune": {
+      "sha": "594b8a4bebdf1eadca7e04745d131d4d6f2f9bfa",
+      "main_only_commits": 421,
+      "branch_only_commits": 0,
+      "last_commit": "2026-08-25 23:59:01 -0700 feat(poly-tune): Agent C Phase B \u2014 POLY TUNE BETA"
+    },
+    "feature/harmony-engine": {
+      "sha": "021c6390265835fa84b388e55d32f82e053ee9ae",
+      "main_only_commits": 419,
+      "branch_only_commits": 0,
+      "last_commit": "2026-08-25 23:47:46 -0700 feat(harmony-audio): Agent B \u2014 HARMONY AUDIO RC"
+    },
+    "feature/live-pitch": {
+      "sha": "a23e6bea6ea83d8cbbdc66518b4df968e3b13086",
+      "main_only_commits": 421,
+      "branch_only_commits": 0,
+      "last_commit": "2026-08-25 23:27:48 -0700 feat(live-pitch-p2): Agent A \u2014 LIVE PITCH PRODUCTION PASS"
+    },
+    "fix/autopitch-accuracy-20260923": {
+      "sha": "08b7ad4f8a4838af2d8b507c95163da3a4044fb5",
+      "main_only_commits": 20,
+      "branch_only_commits": 49,
+      "last_commit": "2026-09-29 17:21:07 -0700 qualification c63d63c: 60-min soaks at 44.1 and 48 kHz PASS; packaged candidate (self-contained, pluginval 5); packaging script SK fix"
+    },
+    "fix/critical-review-findings": {
+      "sha": "7af4feb58cec6b2bd7d5772d4dacd84d655e2eb8",
+      "main_only_commits": 269,
+      "branch_only_commits": 96,
+      "last_commit": "2026-09-11 00:12:08 -0700 perf(stemdeck): constrain playback repaint regions"
+    },
+    "fix/restore-third-party-deps": {
+      "sha": "910e77d201635e482dd91ed71a5cef5db4179e0e",
+      "main_only_commits": 403,
+      "branch_only_commits": 2,
+      "last_commit": "2026-08-26 18:13:34 -0700 fix(build): restore missing tracktion_engine submodule URL in .gitmodules"
+    },
+    "fix/review-round-2": {
+      "sha": "04ae54997c1be9dcd97dff8e0ebc63dd7cec3326",
+      "main_only_commits": 269,
+      "branch_only_commits": 101,
+      "last_commit": "2026-08-28 12:30:18 -0700 test(auto-pitch): make the objective benchmark able to fail, and gate CI on it"
+    },
+    "harmony-engine-and-portal-compass": {
+      "sha": "6b95b6f9d39539e98c4085721880b3a7122847d9",
+      "main_only_commits": 33,
+      "branch_only_commits": 0,
+      "last_commit": "2026-08-28 09:47:06 -0700 feat(harmony): default Low Latency on, so the R3 move costs +5.3 ms not +21.4"
+    },
+    "integration/account-wide-20261010": {
+      "sha": "1a596d9b5b63d2839df0d8728111c75797a12175",
+      "main_only_commits": 10,
+      "branch_only_commits": 20,
+      "last_commit": "2026-10-11 10:18:35 -0700 Prevent benchmark reruns appending corrupt WAV output"
+    },
+    "integration/native-web-links-20261011": {
+      "sha": "9f3e7672cf811c38c365ddfe84aaa80a6a84da77",
+      "main_only_commits": 11,
+      "branch_only_commits": 0,
+      "last_commit": "2026-10-11 09:21:11 -0700 Connect native audio web pages to current Creating Co apps"
+    },
+    "main": {
+      "sha": "c0a5aa1160013d66d090e30a0d8a605cec685953",
+      "main_only_commits": 0,
+      "branch_only_commits": 0,
+      "last_commit": "2026-10-28 03:59:50 -0700 Merge pull request #7 from armonon/openclaw/phase28-runtime-boundaries"
+    },
+    "openclaw/phase26-selective-audio-port": {
+      "sha": "f4db38032565c9530c5735376cdf7cd83acb2e98",
+      "main_only_commits": 3,
+      "branch_only_commits": 0,
+      "last_commit": "2026-10-25 12:00:55 -0700 fix: validate current StemDeck HostGraph source layout"
+    },
+    "openclaw/phase28-runtime-boundaries": {
+      "sha": "5b36860aca2c60d1ef115999690b94dc640748a7",
+      "main_only_commits": 1,
+      "branch_only_commits": 0,
+      "last_commit": "2026-10-25 12:20:14 -0700 test: add fail-closed StemDeck component storage fixtures"
+    },
+    "rnd/next-gen-20260927": {
+      "sha": "9092f51b6d2b5f5279188681da77d4f13b704a9f",
+      "main_only_commits": 20,
+      "branch_only_commits": 56,
+      "last_commit": "2026-09-29 18:21:21 -0700 track B wide vibrato: defect quantified (target flips 11/s leave the centre uncorrected, widen up to 1.39x; 93-95% of real sustained wide-vibrato segments flip); vibrato-centre target (fixes synthetic, default OFF: no real-voice gain yet); bench trace records the real target"
+    },
+    "stemdeck": {
+      "sha": "3fe0b371f240bcc29ef55f80d21b48525d639f08",
+      "main_only_commits": 427,
+      "branch_only_commits": 0,
+      "last_commit": "2026-07-06 11:41:07 -0700 Launcher scenes, CF assign, follow actions, velocity editor, soft takeover, clip lock, intro/outro markers"
+    },
+    "te-migration": {
+      "sha": "2da986dad7a8cabf2845837f685465d52d3eacc7",
+      "main_only_commits": 28,
+      "branch_only_commits": 0,
+      "last_commit": "2026-08-28 11:57:34 -0700 fix(stemdeck): stop auto-linking a system ONNX Runtime, which broke the universal build"
+    },
+    "unified": {
+      "sha": "8b985f235b84903e3c048a6e0f325835021a8d86",
+      "main_only_commits": 269,
+      "branch_only_commits": 93,
+      "last_commit": "2026-08-27 22:40:07 -0700 fix(stemdeck): half the beat-confidence formula was mathematically dead"
+    },
+    "validation/adversarial-expansion": {
+      "sha": "48a2449a34be6690d62209c0bd0efddbef30332d",
+      "main_only_commits": 421,
+      "branch_only_commits": 0,
+      "last_commit": "2026-08-26 00:02:13 -0700 feat(adversarial): Agent D \u2014 ADVERSARIAL QA PHASE 2 PASS"
+    }
+  },
+  "full_history_repo": "/Users/lillypad/Documents/New project/tcc-operations/repos/sattari-plugins-suite",
+  "best_recovered_source": {
+    "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate",
+    "commit": "e8ac565016e2beb88d7266fd8bd657f72a9690aa",
+    "clean": true,
+    "description": "October16 qualified DSP source preserved in October24 recovery commit; incomplete dependencies, not reproducible full candidate",
+    "checks": [
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/plugins/auto-pitch/src/PluginProcessor.cpp",
+        "expected_sha256": "b4b56e86fe0123e8d4b5ebfefd640ca55d81b81c32a43fab35d3ec0b0ac6d6b0",
+        "actual_sha256": "b4b56e86fe0123e8d4b5ebfefd640ca55d81b81c32a43fab35d3ec0b0ac6d6b0",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/plugins/auto-pitch/src/PluginProcessor.h",
+        "expected_sha256": "11d594b64e94b4ef8d56b2a53bbd85ea50bd1d7d36959a6e33c8eb418f1295cb",
+        "actual_sha256": "11d594b64e94b4ef8d56b2a53bbd85ea50bd1d7d36959a6e33c8eb418f1295cb",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/third_party/rubberband/src/common/BQResampler.cpp",
+        "expected_sha256": "407196338e72440532a0ee748549b5bd2cefe7c11e873e3f16e6dfcad12b8e17",
+        "actual_sha256": null,
+        "match": false
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/third_party/rubberband/src/common/BQResampler.h",
+        "expected_sha256": "04e4e638c62f57bcf60adf695d56dd6279403ce7c700ad1ca4bbe86cc5e2a205",
+        "actual_sha256": null,
+        "match": false
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/plugins/auto-pitch/tests/callback_schedule_contract.cpp",
+        "expected_sha256": "119039b8b733fc460389721883b78186c39688dee1ca215cf352177f9725b8d6",
+        "actual_sha256": "119039b8b733fc460389721883b78186c39688dee1ca215cf352177f9725b8d6",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/plugins/auto-pitch/tests/rubberband_phase_carry_contract.cpp",
+        "expected_sha256": "6f9efd66f6e22be62650b096b39b7bc2629aff30f08ae5e7c39886e7b712c505",
+        "actual_sha256": "6f9efd66f6e22be62650b096b39b7bc2629aff30f08ae5e7c39886e7b712c505",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/third_party/rubberband/src/finer/R3Stretcher.cpp",
+        "expected_sha256": "741a62e13f09d38f1a1c81f4cf329d757ddfd23a4a32a1853a1bbb71ca3be36d",
+        "actual_sha256": null,
+        "match": false
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/plugins/auto-pitch/CMakeLists.txt",
+        "expected_sha256": "8b52daf2fa188ba5a1bd7c487ed7bc8c42f408b2da35ff37860c4bfbaaef14f0",
+        "actual_sha256": "8b52daf2fa188ba5a1bd7c487ed7bc8c42f408b2da35ff37860c4bfbaaef14f0",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/notice-recovery-candidate/plugins/auto-pitch/tools/auto_pitch_au_host_probe.mm",
+        "expected_sha256": "e1222b00ab7b556c2156285915c9f11b0036c749f73b8b0eeaa1d011c53dd88f",
+        "actual_sha256": "e1222b00ab7b556c2156285915c9f11b0036c749f73b8b0eeaa1d011c53dd88f",
+        "match": true
+      }
+    ]
+  },
+  "latest_located_packaged_candidate": {
+    "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate",
+    "underlying_candidate_date": "2026-10-18",
+    "notice_recovery_date": "2026-10-25",
+    "saved_summary": {
+      "date": "2026-10-18",
+      "status": "PASS scoped internal standard-insert candidate checks; distribution NOT approved",
+      "currentCandidate": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed",
+      "sourceOverlay": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed-build/source",
+      "integratedSourcePatch": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed-build/integrated-candidate.patch",
+      "endpointOnlyPatch": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/bypass-endpoint.patch",
+      "bundles": [
+        {
+          "format": "AU",
+          "bundle": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/bundles/AU/Sattari Auto Pitch.component",
+          "testedRelocatedBundle": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/relocated path with spaces/AU/Sattari Auto Pitch.component",
+          "binarySha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+          "bundledOnnxSha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+          "architectures": [
+            "arm64",
+            "x86_64"
+          ],
+          "signature": "ad-hoc development",
+          "notarized": false
+        },
+        {
+          "format": "VST3",
+          "bundle": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/bundles/VST3/Sattari Auto Pitch.vst3",
+          "testedRelocatedBundle": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/relocated path with spaces/VST3/Sattari Auto Pitch.vst3",
+          "binarySha256": "199d8d7bd8bd1407cbac3aabbdc2e2165aea94a15ad532534635fad5011bc12d",
+          "bundledOnnxSha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+          "architectures": [
+            "arm64",
+            "x86_64"
+          ],
+          "signature": "ad-hoc development",
+          "notarized": false
+        }
+      ],
+      "tests": [
+        {
+          "test": "AU session/automation/bypass and exact ONNX origin",
+          "architecture": "arm64",
+          "exitCode": 0,
+          "elapsedSeconds": 43.94927570800064,
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-candidate/session-au-probe-v2",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/autopitch-blockers-20261016/au-host-input.raw",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/relocated path with spaces/AU/Sattari Auto Pitch.component"
+          ]
+        },
+        {
+          "test": "AU session/automation/bypass and exact ONNX origin",
+          "architecture": "x86_64",
+          "exitCode": 0,
+          "elapsedSeconds": 72.35904616699554,
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-candidate/session-au-probe-v2",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/autopitch-blockers-20261016/au-host-input.raw",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/relocated path with spaces/AU/Sattari Auto Pitch.component"
+          ]
+        },
+        {
+          "test": "relocated VST3 pluginval10 GUI enabled",
+          "architecture": "arm64",
+          "exitCode": 0,
+          "elapsedSeconds": 19.224203915975522,
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Applications/pluginval.app/Contents/MacOS/pluginval",
+            "--strictness-level",
+            "10",
+            "--sample-rates",
+            "44100,48000",
+            "--block-sizes",
+            "64,128,512,1024",
+            "--timeout-ms",
+            "120000",
+            "--validate",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/relocated path with spaces/VST3/Sattari Auto Pitch.vst3"
+          ]
+        },
+        {
+          "test": "relocated VST3 pluginval10 GUI enabled",
+          "architecture": "x86_64",
+          "exitCode": 0,
+          "elapsedSeconds": 20.892291375028435,
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Applications/pluginval.app/Contents/MacOS/pluginval",
+            "--strictness-level",
+            "10",
+            "--sample-rates",
+            "44100,48000",
+            "--block-sizes",
+            "64,128,512,1024",
+            "--timeout-ms",
+            "120000",
+            "--validate",
+            "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/relocated path with spaces/VST3/Sattari Auto Pitch.vst3"
+          ]
+        }
+      ],
+      "nativeAUPassedChecks": {
+        "arm64": 12,
+        "x86_64": 12
+      },
+      "nativeAUScope": {
+        "state": "Four fresh-instance binary-plist class-info restores per architecture; six nondefault parameter values and identical rendered audio at512/1024 realtime/offline. Not a complete DAW project restore.",
+        "automation": "Three exact comparisons per architecture for Output Gain at host callback boundaries12000/24000/36000;512/1024 realtime/offline; not scheduled intra-callback ramps.",
+        "bypass": "Three transition comparisons and two steady bypass cases per architecture. Transitions now bit-identical across512/1024/offline. Steady bypass exactly matches3301-sample delay at48k.",
+        "input": "Private12-second48k vocal input in stereo; finite/channel-equality checks. Default Studio insert configuration; not a full Live-profile/native AU matrix."
+      },
+      "endpointFix": {
+        "before": "13 unequal samples at24512..24543, peak1.49011611938e-8; reference fade used cancellation arithmetic after mix reached1 until callback fragment ended",
+        "after": "Fully wet fade endpoint copies processed sample exactly; same original exact-comparison tests pass; no tolerance or fade-duration change",
+        "preservedFailureEvidence": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-candidate/bypass-diagnostic-arm64.log"
+      },
+      "portableDependencyProof": {
+        "staticClosure": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/dependency-closure.json",
+        "unresolvedNonSystem": 0,
+        "pluginDependency": "@loader_path/../Frameworks/libonnxruntime.1.22.0.dylib",
+        "checkoutRpathRemoved": true,
+        "runtimeAUProof": "Both architectures enumerate loaded dyld images and require exactly one ONNX image at the relocated sibling Frameworks path; candidate factory origin checked too",
+        "environment": "DYLD_* and LD_LIBRARY_PATH removed; unrelated empty cwd; relocated path contains spaces; original library remains untouched",
+        "limitation": "Same Mac relocation/loader proof, not a clean OS or installer test; VST3 dynamic success plus direct dependency path, explicit image-origin enumeration done in AU probe"
+      },
+      "notices": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/licence-notices.json",
+      "scopePolicy": {
+        "qualification": "Standard insert only",
+        "ARA": "Compiled support retained, explicitly unqualified for content/binding workflows; not removed or silently disabled",
+        "compatibility": "Universal arm64/x86_64; tested native Apple silicon and Rosetta, not physical Intel. Both plugin and ONNX declare13.3 minimum OS; older OS deployment not tested. VST3 scanner44.1/48k64/128/512/1024 GUI enabled.",
+        "existingSessionIdentifiers": "Product0.5.0 and parameter IDs/order/defaults unchanged; display labels corrected only"
+      },
+      "provenance": {
+        "originalSourceUnchanged": true,
+        "retainedInputsUnchanged": true,
+        "sourceHashes": {
+          "docs/auto-pitch-parity.md": "70760d305ab439128628112cdf2cde26c3634f3a2ce76634ff27485ee665464e",
+          "plugins/auto-pitch/README.md": "f3766b61a59cdafd18f5ead2a04d1a4c15c2bdaec728ec77389308eb985aea27",
+          "plugins/auto-pitch/tests/AutoKeyEvidenceContract.h": "111a9cbc6a6cf4c18aa019855d75d4c33e7f42135e1b6b25902b3ea342e6b85a",
+          "plugins/auto-pitch/tests/HarmonyFileRender.h": "246d2cd4055d4d019e513004335d887e2499f2e12719479af5c96a5058d1044c",
+          "plugins/auto-pitch/tests/rubberband_phase_carry_contract.cpp": "6f9efd66f6e22be62650b096b39b7bc2629aff30f08ae5e7c39886e7b712c505",
+          "plugins/auto-pitch/tests/HarmonyUpgradeContract.h": "ecd92551c8975748078c27b4bcf83bf65d8a1ab40aff5cc424852f4ff0a7f174",
+          "plugins/auto-pitch/tests/callback_schedule_contract.cpp": "119039b8b733fc460389721883b78186c39688dee1ca215cf352177f9725b8d6",
+          "plugins/auto-pitch/tests/auto_pitch_core_contract.cpp": "9be8376f6c1e87d848c9d87c7f20772e5c8e7121132cd30262b1d90418851e83",
+          "plugins/auto-pitch/tests/ProfileTransitionContract.h": "ac2a6573d0f6d8f9300771710549f0e414f0591026e8b212b3a37493b832119b",
+          "plugins/auto-pitch/tests/PolyphonicContract.h": "80bf516c7653c3541bf135c04477c856f25115c0c6b9a2d9fd11d50034b780b1",
+          "plugins/auto-pitch/src/PluginEditor.h": "4cee6a5d17185a528a5f723787b5a2cac668c60dfe444e04baf2089a387fca6c",
+          "plugins/auto-pitch/src/PluginProcessor.h": "0fd0011adac95283cab2091a3bbcf88244d8dbec44070f4b049818b34c386357",
+          "plugins/auto-pitch/src/PolyphonicNotePlan.h": "ccd396cc520d21a118f24da814ed2c3340cfec77c8d1d48f1c34b98c7e040cef",
+          "plugins/auto-pitch/src/ContinuousMotionEstimator.h": "0bf01ee98fa7d6f0c346a949e4e58d1b282ba34cbf6c95df9c0827e6686880ec",
+          "plugins/auto-pitch/src/PluginProcessor.cpp": "03183c5f7961bcb28ac27c2c806d08f7dbcf5ef76dc9c9398ef9373a83ba3f91",
+          "plugins/auto-pitch/src/PluginEditor.cpp": "3c28c42bda21d1d63da4674b0434433648f07b79b89631a3355f8f718fb4cbdc",
+          "plugins/auto-pitch/src/AutoPitchARA.cpp": "56791b34dd744d5d87a0bc48cf7d5203a2e33cbf89c82e27f844d9ce532bfc1e"
+        },
+        "probeSha256": "ba4f7a7d166dc80a9f2b7817a0416e1e5d3af5a73a8a91e10557c3c173201a99",
+        "probeSourceSha256": "202eb7ef31bd611c2c6806f9fe816af484898e47abe964c8239262b8f2fe042f",
+        "integratedPatchSha256": "3ba1a8e8923cab79d449cba905797512dbffb40991e0de7e163f345e19b3c3bd",
+        "packageManifestSha256": "bbc7be4c126481207e34acad27f3c54d14b5d810f35696073ce538aa2d50b918",
+        "buildRecord": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed-build/build-record.json",
+        "packagingRecord": "/Users/lillypad/Projects/sattari-plugins-main/build/release-readiness-inventory-20261018/portable-bypass-fixed/packaging-record.json",
+        "scopeLimit": "Bounded partial rebuild using retained fingerprinted JUCE/ARA/wrapper objects; no new full core or long soak on these final wrapper hashes. Prior full-core evidence belongs to its earlier isolated candidate."
+      },
+      "resourceStatus": {
+        "allBuildsAndScannersComplete": true,
+        "furtherHeavyWorkQueued": false,
+        "fixedReserveGiB": 10,
+        "buildBudgetGiB": 1.5,
+        "packagingBudgetGiB": 1,
+        "freeBytes": 12350496768,
+        "freeGiB": 11.502296447753906,
+        "headroomAboveReserveGiB": 1.5022964477539062,
+        "candidateRetainedBytes": 360162091,
+        "noInstallDeletionCredentialChange": true
+      },
+      "ownerActions": [
+        "Review/merge isolated changes into chosen frozen source candidate; keep licence notices with packaged bundles",
+        "Authorize a controlled candidate AU installation/rescan in a test environment if actual Logic acceptance is required; current scope prohibits replacing installed plugins",
+        "Then duplicate the existing test Logic project and verify fresh/reopened session, automation, bypass, offline/realtime bounce and Live/profile/PDC behavior; restore devices/buffers deliberately; human listening approval still required",
+        "Decide standard-insert-only beta feature/support wording with ARA workflows explicitly excluded from acceptance",
+        "Complete suite licensing/distribution review, proper Developer ID signing/notarization and clean-machine install/update/uninstall before external sharing",
+        "Remaining DSP/platform gates: Extreme2ms target, active pitched/transpose timing, fresh long-session/allocation verification on final binaries, held-out singer/OpenClaw data, Windows and actual Intel coverage"
+      ]
+    },
+    "current_package_checks": [
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/Info.plist",
+        "expected_sha256": "bb5567de184f4ebe52b01462bd62bbcc6d474596a7322f1aa30c3481043f8ec0",
+        "actual_sha256": "bb5567de184f4ebe52b01462bd62bbcc6d474596a7322f1aa30c3481043f8ec0",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/PkgInfo",
+        "expected_sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+        "actual_sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/_CodeSignature/CodeResources",
+        "expected_sha256": "e4e6eb03836264fc09b3b2ae790e269f2138ac999f5f14060798bc8b7a74255a",
+        "actual_sha256": "e4e6eb03836264fc09b3b2ae790e269f2138ac999f5f14060798bc8b7a74255a",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/MacOS/Sattari Auto Pitch",
+        "expected_sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+        "actual_sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component/Contents/Frameworks/libonnxruntime.1.22.0.dylib",
+        "expected_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+        "actual_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/VST3/Sattari Auto Pitch.vst3/Contents/Info.plist",
+        "expected_sha256": "8aae62bfc4652a90292a2a98cfe906c050ce8fa014bedaa2bbaea631692829eb",
+        "actual_sha256": "8aae62bfc4652a90292a2a98cfe906c050ce8fa014bedaa2bbaea631692829eb",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/VST3/Sattari Auto Pitch.vst3/Contents/PkgInfo",
+        "expected_sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+        "actual_sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/VST3/Sattari Auto Pitch.vst3/Contents/_CodeSignature/CodeResources",
+        "expected_sha256": "3c950908e085c8c14e7d2fd8d7f324c07199ef05189ce005bc9f9c6d4646842c",
+        "actual_sha256": "3c950908e085c8c14e7d2fd8d7f324c07199ef05189ce005bc9f9c6d4646842c",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/VST3/Sattari Auto Pitch.vst3/Contents/MacOS/Sattari Auto Pitch",
+        "expected_sha256": "199d8d7bd8bd1407cbac3aabbdc2e2165aea94a15ad532534635fad5011bc12d",
+        "actual_sha256": "199d8d7bd8bd1407cbac3aabbdc2e2165aea94a15ad532534635fad5011bc12d",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/VST3/Sattari Auto Pitch.vst3/Contents/Resources/moduleinfo.json",
+        "expected_sha256": "03f99b9820fa6ca98d03db1f17e8f85e7cfc7754e8140d73d15c999cefb0f609",
+        "actual_sha256": "03f99b9820fa6ca98d03db1f17e8f85e7cfc7754e8140d73d15c999cefb0f609",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/VST3/Sattari Auto Pitch.vst3/Contents/Frameworks/libonnxruntime.1.22.0.dylib",
+        "expected_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+        "actual_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/Licenses/ONNX-Runtime-1.22.0/ThirdPartyNotices.txt",
+        "expected_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+        "actual_sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/Licenses/ONNX-Runtime-1.22.0/LICENSE",
+        "expected_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "actual_sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "match": true
+      },
+      {
+        "path": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/Licenses/ONNX-Runtime-1.22.0/VERSION_NUMBER",
+        "expected_sha256": "a482aec6f30758f5ba391b686d1f33d8ef1ab78ac649da44307ae41eb5ecad43",
+        "actual_sha256": "a482aec6f30758f5ba391b686d1f33d8ef1ab78ac649da44307ae41eb5ecad43",
+        "match": true
+      }
+    ],
+    "all_current_manifest_entries_match": true,
+    "exact_source_overlay_found": false,
+    "exact_vendor_patches_found": false,
+    "evidence_reconciliation": "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase17-artifacts/autopitch-latest-readonly.json"
+  },
+  "findings": [
+    "Main latest suite commit is not strongest AutoPitch tuning lineage; accuracy/account-wide branches diverge and October16/18 source remains isolated.",
+    "October16 processor and its focused test sources match exact tested hashes, but BQResampler.cpp/.h and R3Stretcher.cpp missing. Current available vendor copies all carry older hashes.",
+    "October18 final wrappers have stronger portable loader/session/bypass evidence than October16, but no final-wrapper fresh long soak/full core evidence.",
+    "October18 source overlay and integrated patch were recorded October25 but their original restoration tree no longer exists; no matching files located in current Documents/Projects/Downloads search.",
+    "Old engine freeze/product RC reports explicitly disavow missing commit hashes and false-green history.",
+    "Older April AutoPitchOGT1.2.1 is a different lineage; version numbers across lineages are not chronological proof."
+  ]
+}

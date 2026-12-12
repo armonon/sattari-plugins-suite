@@ -1,0 +1,496 @@
+{
+  "date": "2026-11-26",
+  "scope": "Research-backed proposals; no implementation or new model benchmark performed in this research turn. Numeric targets are proposed and require feasibility calibration on the frozen baseline.",
+  "release_policy": {
+    "gate": "Q03",
+    "rule": "Union common dependencies with requirements for every advertised capability, then take transitive closure. Completing an experiment may mean retaining the qualified baseline; it does not require shipping an unproven replacement.",
+    "capabilities": [
+      {
+        "id": "auto_pitch_live",
+        "required": [
+          "F02",
+          "F03",
+          "F04",
+          "F06",
+          "T01",
+          "T02",
+          "D02",
+          "Q01",
+          "Q02"
+        ]
+      },
+      {
+        "id": "auto_pitch_studio",
+        "required": [
+          "F02",
+          "F03",
+          "F06",
+          "T01",
+          "T02",
+          "D02",
+          "Q01",
+          "Q02"
+        ]
+      },
+      {
+        "id": "autokey_vocal_song_dynamic",
+        "required": [
+          "F02",
+          "F03",
+          "K01",
+          "K02",
+          "D02",
+          "Q01",
+          "Q02"
+        ]
+      },
+      {
+        "id": "poly_sustained_isolated",
+        "required": [
+          "F02",
+          "F03",
+          "F05",
+          "F06",
+          "P01",
+          "P02",
+          "D02",
+          "Q01",
+          "Q02"
+        ]
+      },
+      {
+        "id": "poly_offline_note_editor",
+        "required": [
+          "F02",
+          "F03",
+          "F05",
+          "F06",
+          "P01",
+          "P02",
+          "P03",
+          "D02",
+          "Q01",
+          "Q02"
+        ]
+      },
+      {
+        "id": "poly_full_mix_editing",
+        "required": [
+          "P01",
+          "P02",
+          "P03",
+          "R01",
+          "D02",
+          "Q01",
+          "Q02"
+        ],
+        "release_eligible": false,
+        "note": "Research only until scope, feasibility and independent qualification establish a new production gate."
+      }
+    ]
+  },
+  "tickets": [
+    {
+      "id": "F01",
+      "priority": "P0",
+      "stage": "Foundation",
+      "title": "Recover and freeze one buildable candidate",
+      "owner_role": "Build/release engineer",
+      "depends_on": [],
+      "work": [
+        "Recover October 16 vendor patches and October 18 overlay; verify hashes against preserved manifests.",
+        "Timebox recovery. If exact files are unavailable, reconstruct a new explicitly identified candidate and retain October 18 binaries only as comparison references.",
+        "Commit dependency revisions, patch files, model hashes, compiler/SDK configuration and build commands."
+      ],
+      "acceptance": [
+        "A clean checkout builds without hidden local paths.",
+        "Every tested package has a source/model/dependency manifest. Historical evidence remains attached to its original hashes."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "F02",
+      "priority": "P0",
+      "stage": "Foundation",
+      "title": "Make musical state survive recall",
+      "owner_role": "Plugin/core engineer",
+      "depends_on": [
+        "F01"
+      ],
+      "work": [
+        "Serialize the accepted Sattari Key lock, authority, root/mode, reference and source/map identity.",
+        "Clear absent legacy map fields; version migrations and coherent state snapshots."
+      ],
+      "acceptance": [
+        "Fresh-instance and existing-instance restore retain intended key and edits.",
+        "Loading an old or empty state clears previous-song context; disabled/missing bus/model returns the declared fallback."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "F03",
+      "priority": "P0",
+      "stage": "Foundation",
+      "title": "Share source-time musical decisions across engines",
+      "owner_role": "DSP/core engineer",
+      "depends_on": [
+        "F01"
+      ],
+      "work": [
+        "Define timestamped observations, KeyDecision, NotePlan and per-voice render controls.",
+        "Separate host callback buffering from analysis/control cadence; make MIDI and automation offsets explicit.",
+        "Bound worker queues; reject stale events; define deterministic offline and late-result Live behavior."
+      ],
+      "acceptance": [
+        "Same musical command produces the same intended target in Studio, Extreme, Ultra, Range, Harmony and relevant Poly workflows.",
+        "Deterministic rendering passes irregular callback/restart/seek comparisons; Live prefix-invariance passes.",
+        "Record callback timing tails and maximum observed time relative to the callback deadline under a declared hardware/instance/load matrix; enforce predeclared headroom and worker late-result limits."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "F04",
+      "priority": "P0",
+      "stage": "Foundation",
+      "title": "Repair Live MIDI and stereo dispatch",
+      "owner_role": "DSP engineer",
+      "depends_on": [
+        "F03"
+      ],
+      "work": [
+        "Carry held MIDI into Live target resolution with explicit precedence.",
+        "Deliver identical time-varying ratios to each stereo channel; preserve channel-specific audio."
+      ],
+      "acceptance": [
+        "A4 input with held C5 targets C5 in every Live profile.",
+        "Identical L/R remains identical without intentional modulation through note transitions and all callback partitions."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "F05",
+      "priority": "P0",
+      "stage": "Foundation",
+      "title": "Bound Poly phase and verify long operation",
+      "owner_role": "DSP engineer",
+      "depends_on": [
+        "F01"
+      ],
+      "work": [
+        "Wrap synthesis phase consistently for identity, corrected and harmony paths; use appropriate internal precision.",
+        "Add actual audio drift tests to the arithmetic regression."
+      ],
+      "acceptance": [
+        "Less than 1 cent added drift over two-hour steady synthetic tests, with no cumulative sample drift.",
+        "Wall-clock Poly host run remains finite, stable and click-free in the tested corpus."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "F06",
+      "priority": "P0",
+      "stage": "Foundation",
+      "title": "Reconcile latency and transpose timing",
+      "owner_role": "DSP/plugin engineer",
+      "depends_on": [
+        "F03"
+      ],
+      "work": [
+        "Measure delay per engine/rate/ratio and dry/wet/bypass route; correct scheduling to source time.",
+        "Update latency UI and assertions from the implemented contract.",
+        "Retain current 128-sample adapter as a reference; evaluate smaller or independent control quanta without undoing partition invariance."
+      ],
+      "acceptance": [
+        "Reported versus measured alignment differs by no more than one sample on declared alignment fixtures.",
+        "Transpose timing defects close on voiced onsets and dynamic ratios; no-harm gates no longer exempt those offsets.",
+        "UI describes actual processing delay and separate acquisition behavior."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "D01",
+      "priority": "P0",
+      "stage": "Evaluation",
+      "title": "Establish independent ground truth and rights",
+      "owner_role": "MIR/data lead",
+      "depends_on": [],
+      "work": [
+        "Recover original corpus audio IDs and splits; annotate acceptable musical alternatives.",
+        "Commission consenting diverse singers and isolated instruments with matching accompaniment/score where relevant.",
+        "Keep singer, song/composition, instrument recording and transposition relatives in one split.",
+        "Track code, checkpoint, audio and annotation permissions separately."
+      ],
+      "acceptance": [
+        "Immutable development/calibration/holdout manifests with content hashes, provenance, rights and subgroup labels.",
+        "Sealed holdout cannot be retuned after inspection without creating a new evaluation set."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "D02",
+      "priority": "P0",
+      "stage": "Evaluation",
+      "title": "Score musical harm and uncertainty",
+      "owner_role": "MIR/evaluation engineer",
+      "depends_on": [
+        "D01"
+      ],
+      "work": [
+        "Measure F0/voicing/octave errors, target errors and actual corrected-output harm separately.",
+        "For keys, distinguish exact label, note-mask safety, risk/coverage and modulation events.",
+        "For Poly, separate analysis-only, oracle-label renderer and end-to-end tests.",
+        "Pin metrics including MIREX descending-fifth policy and loudness matching.",
+        "For Poly, preregister note matching, independently selected steady regions, note-weighted and duration-weighted metrics, coverage and harmful-edit denominators."
+      ],
+      "acceptance": [
+        "Scores include coverage, subgroup distributions and confidence intervals clustered by singer/song.",
+        "Always-abstain, all-pass and wrong-target controls are detected; no single aggregate can hide severe failures."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "T01",
+      "priority": "P1",
+      "stage": "Auto Pitch experiment",
+      "title": "Compare causal pitch hypotheses and Studio models",
+      "owner_role": "MIR/DSP engineer",
+      "depends_on": [
+        "F03",
+        "D02"
+      ],
+      "work": [
+        "Keep YIN/CREPE baseline; implement multiple F0 hypotheses and bounded causal temporal decoding.",
+        "Compare at most two pinned challengers at a time; FCPE/RMVPE/current SwiftF0 are primarily Studio/analysis experiments until actual lookahead/CPU are measured."
+      ],
+      "acceptance": [
+        "Future audio does not change emitted Live decisions.",
+        "Selected candidate improves predefined errors on sealed singers without acquisition, CPU-tail or subgroup regressions."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "T02",
+      "priority": "P1",
+      "stage": "Auto Pitch experiment",
+      "title": "Improve formants, articulation and expression",
+      "owner_role": "DSP engineer",
+      "depends_on": [
+        "F06",
+        "D02"
+      ],
+      "work": [
+        "Compare recovered R3 against an independently configured renderer with identical target trajectories.",
+        "Evaluate voiced/unvoiced transitions, vibrato center/depth, slides, plosives, breathiness and formant preservation independently."
+      ],
+      "acceptance": [
+        "Blind listener panel meets preregistered quality criteria for Natural and Hard Tune separately.",
+        "Unity/no-edit and timing tests remain green; no clipped or altered consonants hidden by average pitch scores."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "K01",
+      "priority": "P1",
+      "stage": "AutoKey architecture",
+      "title": "Separate vocal, song and dynamic inference",
+      "owner_role": "MIR/core engineer",
+      "depends_on": [
+        "F02",
+        "F03",
+        "D02"
+      ],
+      "work": [
+        "Retain separate vocal-F0 and full-mix feature streams.",
+        "Output alternatives, accepted mask, unknown state and coherent authority snapshot.",
+        "Use slow tonal priors plus fast contradiction evidence and a duration-aware causal switch controller."
+      ],
+      "acceptance": [
+        "Relative-major/minor ambiguity does not automatically cause harmful retuning.",
+        "Single notes, silence and percussion adversarial cases abstain; chord motion is scored separately from modulation.",
+        "Late cross-plugin events have defined safe behavior and session isolation."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "K02",
+      "priority": "P1",
+      "stage": "AutoKey experiment",
+      "title": "Calibrate risk and evaluate a compact reranker",
+      "owner_role": "MIR engineer",
+      "depends_on": [
+        "K01",
+        "D02"
+      ],
+      "work": [
+        "Calibrate each source route/duration using a separate calibration split.",
+        "Compare multiscale DSP fusion with a small DSP-guided learned reranker; use larger/global or bidirectional models as task-appropriate research references only."
+      ],
+      "acceptance": [
+        "Proposed target: at most 0.5% wrong active automatic note-set time at at least 90% automatic-context coverage of the same independently labelled unambiguous voiced population. Count retained/stale automatic decisions while new evidence is rejected; define wrong using admissible reference masks fixed independently.",
+        "Full risk/coverage and false-switch/delay curves are reported; thresholds cannot be relaxed to manufacture a win.",
+        "Score false changes on stable-key audio. Require a predefined minimum modulation-detection coverage or maximum miss rate; missed changes cannot disappear from a p95 computed only on detected changes. Report rendered harm and missed correction separately."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "P01",
+      "priority": "P1",
+      "stage": "Poly experiment",
+      "title": "Track notes and partial ownership over time",
+      "owner_role": "DSP/MIR engineer",
+      "depends_on": [
+        "F05",
+        "D02"
+      ],
+      "work": [
+        "Track fundamentals, harmonics, onset and amplitude evolution jointly; preserve ambiguous alternatives.",
+        "Compare multiresolution bass analysis and inharmonicity handling with the frozen renderer.",
+        "Start with declared isolated 2\u20134-note material.",
+        "Version the supported instrument families, pitch/shift ranges, sustain/decay, pedal/reverb, stereo and Live/offline domain; coincident same-pitch sources are not independently editable unless demonstrated."
+      ],
+      "acceptance": [
+        "Per-instrument false/missed-note and unwanted-shift metrics improve; confidence-based passthrough reports its coverage.",
+        "Proposed sustained-note target: median error at most 3 cents, p95 at most 10 cents, plus separately reported false/missed notes.",
+        "Meet predeclared minimum coverage and maximum harmful-edit rates per supported instrument; report octave/wrong assignments and missed notes outside matched-note cents statistics."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "P02",
+      "priority": "P1",
+      "stage": "Poly experiment",
+      "title": "Preserve attacks, residual and stereo",
+      "owner_role": "DSP engineer",
+      "depends_on": [
+        "P01"
+      ],
+      "work": [
+        "Evaluate complementary tonal/residual reconstruction and explicit transient treatment.",
+        "Use joint note decisions while preserving per-channel spatial relationships.",
+        "Ablate each added component against current rendering.",
+        "Exercise independent L/R material, unequal levels, hard-panned notes and coincident harmonics; an internal dry bypass cannot stand in for rendered-no-edit reconstruction."
+      ],
+      "acceptance": [
+        "Latency-aligned rendered-no-edit reconstruction, transient/onset preservation, unchanged-note leakage, stereo image and mono compatibility meet predeclared pass/fail tolerances.",
+        "Decomposition is retained only if blind listening and objective preservation improve."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "P03",
+      "priority": "P2",
+      "stage": "Poly product",
+      "title": "Build offline editable note objects",
+      "owner_role": "MIR/plugin/UX engineers",
+      "depends_on": [
+        "P01",
+        "P02",
+        "F02"
+      ],
+      "work": [
+        "Benchmark Basic Pitch note proposals, then stronger transcription only where needed.",
+        "Add stable note IDs, pitch curves, onset/offset, confidence and partial ownership with add/delete/split/merge.",
+        "Cache deterministic renders and implement undo, recall and source-change invalidation.",
+        "Persist immutable source identity/analysis version separately from user edit commands, manual ownership corrections, stable IDs, tuning reference and renderer settings."
+      ],
+      "acceptance": [
+        "An individual note can be changed while measuring unintended changes in other notes.",
+        "Manual analysis correction remains authoritative after rerender and project reopen.",
+        "Transcription score alone cannot pass the renderer gate.",
+        "Manual analysis correction survives unrelated edits, rerender, reopen and sample-rate changes; source changes trigger explicit invalidation or reviewed remapping rather than silently erasing edits."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "Q01",
+      "priority": "P0",
+      "stage": "Qualification",
+      "title": "Validate actual final plugin wrappers",
+      "owner_role": "QA/build engineer",
+      "depends_on": [
+        "F01"
+      ],
+      "work": [
+        "Pin current validator versions and test inventory.",
+        "Pilot pluginval2 acceptance mode beside the established validator because it is a prerelease; add independent regression fixtures.",
+        "Test the actual AU/VST3 artifacts and supported hardware/hosts, including clean install and reopen."
+      ],
+      "acceptance": [
+        "All declared tests run; skipped or missing tests fail the release gate.",
+        "Package hashes, source hashes, seeds, inputs and settings are captured.",
+        "New golden renders require explicit engineering review and are never auto-recorded by release CI."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "Q02",
+      "priority": "P1",
+      "stage": "Qualification",
+      "title": "Run independent listening and usability trials",
+      "owner_role": "Audio QA/listener lead",
+      "depends_on": [
+        "D02"
+      ],
+      "work": [
+        "Recruit singers, producers and engineers; randomize and level-match candidate/reference trials.",
+        "Separate Natural quality, deliberate Hard Tune behavior, Poly edits and unmodified-content preservation.",
+        "Measure visible authority, uncertain states, correction workflow and recall trust."
+      ],
+      "acceptance": [
+        "Noninferiority margin and analysis are specified before final tests; confidence intervals pass per primary material family.",
+        "No recurring severe artifact or destructive workflow is averaged away."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "Q03",
+      "priority": "P0",
+      "stage": "Release gate",
+      "title": "Qualify the selected frozen product scope",
+      "owner_role": "Release/QA lead",
+      "depends_on": [
+        "F02",
+        "F04",
+        "F05",
+        "F06",
+        "D02",
+        "Q01",
+        "Q02"
+      ],
+      "work": [
+        "Freeze selected experiment winners and advertised feature/platform matrix.",
+        "Run two-hour wall-clock stress per rendering family plus extended accelerated coverage, multi-instance automation, bypass/seek/recall and install/update checks.",
+        "Repeat relevant gates on the exact final packages; keep research features separately labelled.",
+        "Generate mandatory feature-specific gates from the advertised capability matrix; the common dependency list alone cannot authorize any new capability."
+      ],
+      "acceptance": [
+        "Zero observed crashes, underruns, NaN/Inf and forbidden callback allocation in the recorded matrix.",
+        "Advertised features have current wrapper, musical-quality and host evidence.",
+        "No release claim inherits tests from a different source/model/binary.",
+        "Every advertised capability has all its required tickets completed and evidence attached to the exact source/model/package; unqualified full-mix editing is excluded.",
+        "Callback deadline headroom and worker lateness satisfy the predeclared minimum-hardware load budget; wall-clock host stress and accelerated musical-drift evidence remain separate."
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "R01",
+      "priority": "Research",
+      "stage": "Future Poly capability",
+      "title": "Explore learned rendering and full-mix edits",
+      "owner_role": "MIR/audio research team",
+      "depends_on": [
+        "P03",
+        "D02"
+      ],
+      "work": [
+        "Compare PolyDDSP/semantic latent rendering with the conventional baseline on requested edits and source preservation.",
+        "Treat multi-instrument source ownership, same-pitch overlap and generative alteration as independent unresolved problems."
+      ],
+      "acceptance": [
+        "Demonstrated quality and edit-locality gains on unseen real instruments/mixes before any production dependency.",
+        "No guaranteed schedule or general-perfect-editing claim is attached to this research track."
+      ],
+      "status": "proposed"
+    }
+  ]
+}

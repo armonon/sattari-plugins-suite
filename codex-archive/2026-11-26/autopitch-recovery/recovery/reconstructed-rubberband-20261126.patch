@@ -1,0 +1,638 @@
+--- a/third_party/rubberband/rubberband/RubberBandStretcher.h
++++ b/third_party/rubberband/rubberband/RubberBandStretcher.h
+@@ -423,7 +423,12 @@
+         OptionChannelsTogether     = 0x10000000,
+ 
+         OptionEngineFaster         = 0x00000000,
+-        OptionEngineFiner          = 0x20000000
++        OptionEngineFiner          = 0x20000000,
++
++        // Local, constructor-only extension for multi-window R3. Keep the
++        // 48 kHz window families and overlap proportions at other FFT scales.
++        // Disabled by default; single-window processing is unaffected.
++        OptionWindowRateConsistent = 0x40000000
+ 
+         // n.b. Options is int, so we must stop before 0x80000000
+     };
+@@ -600,6 +605,16 @@
+     void setPitchScale(double scale);
+ 
+     /**
++     * Local extension for fixed source-time alignment in real-time R3 using
++     * OptionPitchHighConsistency. Disabled by default; ignored by R2. Call at
++     * a stream reset, after setting the initial pitch scale, before requesting
++     * getPreferredStartPad()/getStartDelay() or processing input. The caller
++     * must apply that pad/trim and reserve fixed output latency. This aligns
++     * frame centres; it does not promise preservation of every transient shape.
++     */
++    void setSourceFrameAlignment(bool enabled);
++
++    /**
+      * Set a pitch scale for the vocal formant envelope separately
+      * from the overall pitch scale.  This is a ratio of target
+      * frequency to source frequency.  For example, a ratio of 2.0
+--- a/third_party/rubberband/src/RubberBandStretcher.cpp
++++ b/third_party/rubberband/src/RubberBandStretcher.cpp
+@@ -124,6 +124,11 @@
+         else m_r3->setPitchScale(scale);
+     }
+ 
++    void setSourceFrameAlignment(bool enabled)
++    {
++        if (m_r3) m_r3->setSourceFrameAlignment(enabled);
++    }
++
+     RTENTRY__
+     void
+     setFormantScale(double scale)
+@@ -402,6 +407,12 @@
+     m_d->setPitchScale(scale);
+ }
+ 
++void
++RubberBandStretcher::setSourceFrameAlignment(bool enabled)
++{
++    m_d->setSourceFrameAlignment(enabled);
++}
++
+ RTENTRY__
+ void
+ RubberBandStretcher::setFormantScale(double scale)
+--- a/third_party/rubberband/src/common/BQResampler.cpp
++++ b/third_party/rubberband/src/common/BQResampler.cpp
+@@ -113,6 +113,8 @@
+ {
+     m_initialised = false;
+     m_fade_count = 0;
++    m_s = &m_state_a;
++    m_fade = &m_state_b;
+ }
+ 
+ BQResampler::QualityParams::QualityParams(Quality q)
+@@ -194,7 +196,8 @@
+         } else if (final && m_s->fill > m_s->centre) {
+             out[o++] = reconstruct_one(m_s);
+         } else if (final && m_s->fill == m_s->centre &&
+-                   m_s->current_phase != m_s->initial_phase) {
++                   (m_s->current_phase != m_s->initial_phase ||
++                    m_s->phase_fraction != 0.0)) {
+             out[o++] = reconstruct_one(m_s);
+         } else {
+             break;
+@@ -224,6 +227,19 @@
+     }
+         
+     return o / m_channels;
++}
++
++double
++BQResampler::getPendingOutputFrames() const
++{
++    if (!m_initialised) return 0.0;
++    // Convert retained input frames and the carried fractional phase to the
++    // current output grid. Unlike a sum of per-call ratios this includes input
++    // that was buffered before the most recent ratio change.
++    const double phases = m_s->parameters.numerator;
++    return (double(m_s->fill - m_s->centre) / m_channels
++            + double(m_s->current_phase - m_s->initial_phase) / phases
++            + m_s->phase_fraction) * m_s->parameters.effective;
+ }
+ 
+ double
+@@ -480,6 +496,13 @@
+                              const BQResampler::state &BQ_R__ prev_state) const
+ {
+     params parameters = pick_params(ratio);
++    // A prepared fixed-rate resampler is reset during transport changes. Its
++    // filter depends only on the ratio and immutable quality settings: retain
++    // it when these match, while resetting stream history below. Rebuilding
++    // the filter here would allocate on the audio thread after every reset.
++    const bool reuseFixedFilter = m_dynamism == RatioMostlyFixed &&
++        !target_state.phase_info.empty() &&
++        target_state.parameters.ratio == ratio;
+     target_state.parameters = parameters;
+     
+     target_state.filter_length =
+@@ -495,6 +518,8 @@
+ 
+     target_state.initial_phase = initial_phase;
+     target_state.current_phase = initial_phase;
++    target_state.phase_fraction = 0.0;
++    target_state.current_channel = 0;
+ 
+     if (m_dynamism == RatioMostlyFixed) {
+         
+@@ -503,15 +528,17 @@
+                  << target_state.filter_length << endl;
+         }
+ 
+-        vector<double> filter =
+-            make_filter(target_state.filter_length, parameters.peak_to_zero);
+-
+-        phase_data_for(target_state.phase_info,
+-                       target_state.phase_sorted_filter,
+-                       target_state.filter_length, &filter,
+-                       target_state.initial_phase,
+-                       input_spacing,
+-                       parameters.denominator);
++        if (!reuseFixedFilter) {
++            vector<double> filter =
++                make_filter(target_state.filter_length, parameters.peak_to_zero);
++
++            phase_data_for(target_state.phase_info,
++                           target_state.phase_sorted_filter,
++                           target_state.filter_length, &filter,
++                           target_state.initial_phase,
++                           input_spacing,
++                           parameters.denominator);
++        }
+     } else {
+         phase_data_for(target_state.phase_info,
+                        target_state.phase_sorted_filter,
+@@ -525,8 +552,10 @@
+     int buffer_right = buffer_left + 1;
+ 
+     int buffer_length = buffer_left + buffer_right;
+-    buffer_length = max(buffer_length,
+-                        int(prev_state.buffer.size() / m_channels));
++    if (m_initialised) {
++        buffer_length = max(buffer_length,
++                            int(prev_state.buffer.size() / m_channels));
++    }
+ 
+     target_state.centre = buffer_length / 2;
+     target_state.left = target_state.centre - buffer_left;
+@@ -551,12 +580,13 @@
+              << " of " << n_phases << endl;
+     }
+ 
+-    if (prev_state.buffer.size() > 0) {
++    // reset() must preserve allocation capacity but discard all old history.
++    if (m_initialised && prev_state.buffer.size() > 0) {
+         if (int(prev_state.buffer.size()) == buffer_length) {
+             target_state.buffer = prev_state.buffer;
+             target_state.fill = prev_state.fill;
+         } else {
+-            target_state.buffer = floatbuf(buffer_length, 0.0);
++            target_state.buffer.assign(buffer_length, 0.0);
+             for (int i = 0; i < prev_state.fill; ++i) {
+                 int offset = i - prev_state.centre;
+                 int new_ix = offset + target_state.centre;
+@@ -570,12 +600,24 @@
+         int phases_then = int(prev_state.phase_info.size());
+         double distance_through =
+             double(prev_state.current_phase) / double(phases_then);
+-        target_state.current_phase = int(round(n_phases * distance_through));
++        if (m_dynamism == RatioOftenChanging) {
++            distance_through += prev_state.phase_fraction;
++        }
++        target_state.current_phase = m_dynamism == RatioOftenChanging
++            ? int(floor(n_phases * distance_through))
++            : int(round(n_phases * distance_through));
+         if (target_state.current_phase >= n_phases) {
+             target_state.current_phase = n_phases - 1;
+         }
++        if (target_state.current_phase < 0) {
++            target_state.current_phase = 0;
++        }
++        if (m_dynamism == RatioOftenChanging) {
++            target_state.phase_fraction = distance_through -
++                double(target_state.current_phase) / double(n_phases);
++        }
+     } else {
+-        target_state.buffer = floatbuf(buffer_length, 0.0);
++        target_state.buffer.assign(buffer_length, 0.0);
+     }
+ }
+ 
+@@ -609,8 +651,10 @@
+         for (int i = 0; i < dot_length; ++i) {
+             double sample =
+                 s->buffer[s->left + i * m_channels + s->current_channel];
+-            int filter_index = i * s->parameters.numerator + s->current_phase;
++            double filter_index = i * s->parameters.numerator + s->current_phase
++                + s->phase_fraction * s->parameters.numerator;
+             double proto_index = m * filter_index;
++            if (proto_index >= m_proto_length) break;
+             int iix = int(floor(proto_index));
+             double remainder = proto_index - iix;
+             double filter_value = m_prototype[iix] * (1.0 - remainder);
+@@ -622,9 +666,26 @@
+     s->current_channel = (s->current_channel + 1) % m_channels;
+     
+     if (s->current_channel == 0) {
+-
+-        if (pr.drop > 0) {
+-            int drop = pr.drop * m_channels;
++        int inputDrop = pr.drop;
++        int nextPhase = pr.next_phase;
++        if (m_dynamism == RatioOftenChanging) {
++            // Advance in input-frame units, including the fraction carried
++            // across ratio grids. Using the integer table's drop here loses
++            // that fraction whenever it crosses the wrap boundary.
++            const double phases = s->parameters.numerator;
++            double next = double(s->current_phase) / phases + s->phase_fraction
++                - double(s->parameters.denominator) / phases;
++            const double integer = std::round(next);
++            if (std::abs(next - integer) < 1.0e-12) next = integer;
++            inputDrop = std::max(0, int(std::ceil(-next)));
++            next += inputDrop;
++            nextPhase = std::min(s->parameters.numerator - 1,
++                                 std::max(0, int(std::floor(next * phases))));
++            s->phase_fraction = next - double(nextPhase) / phases;
++        }
++
++        if (inputDrop > 0) {
++            int drop = inputDrop * m_channels;
+             v_move(s->buffer.data(), s->buffer.data() + drop,
+                    int(s->buffer.size()) - drop);
+             for (int i = 1; i <= drop; ++i) {
+@@ -633,7 +694,7 @@
+             s->fill -= drop;
+         }
+ 
+-        s->current_phase = pr.next_phase;
++        s->current_phase = nextPhase;
+     }
+     
+     return result * s->parameters.scale;
+--- a/third_party/rubberband/src/common/BQResampler.h
++++ b/third_party/rubberband/src/common/BQResampler.h
+@@ -61,6 +61,7 @@
+                             double ratio, bool final);
+ 
+     double getEffectiveRatio(double ratio) const;
++    double getPendingOutputFrames() const;
+     
+     void reset();
+ 
+@@ -107,6 +108,9 @@
+         params parameters;
+         int initial_phase;
+         int current_phase;
++        // Fractional input-frame position lost when current_phase is mapped
++        // onto a different rational grid. In particular, unity has one phase.
++        double phase_fraction;
+         int current_channel;
+         int filter_length;
+         std::vector<phase_rec> phase_info;
+@@ -115,7 +119,7 @@
+         int left;
+         int centre;
+         int fill;
+-        state() : initial_phase(0), current_phase(0), current_channel(0),
++        state() : initial_phase(0), current_phase(0), phase_fraction(0.0), current_channel(0),
+                   filter_length(0), left(0), centre(0), fill(0) { }
+     };
+ 
+--- a/third_party/rubberband/src/common/Resampler.cpp
++++ b/third_party/rubberband/src/common/Resampler.cpp
+@@ -32,6 +32,7 @@
+ #include <cmath>
+ 
+ #include <iostream>
++#include <limits>
+ #include <algorithm>
+ 
+ #ifdef HAVE_IPP
+@@ -103,6 +104,11 @@
+ 
+     virtual int getChannelCount() const = 0;
+     virtual double getEffectiveRatio(double ratio) const = 0;
++    // Only BQ exposes its pending source phase. Other backends retain the
++    // duration calculator's existing virtual clock.
++    virtual double getPendingOutputFrames() const {
++        return std::numeric_limits<double>::quiet_NaN();
++    }
+ 
+     virtual void reset() = 0;
+ };
+@@ -799,6 +805,7 @@
+     double getEffectiveRatio(double ratio) const {
+         return m_resampler->getEffectiveRatio(ratio);
+     }
++    double getPendingOutputFrames() const override { return m_resampler->getPendingOutputFrames(); }
+ 
+     void reset();
+ 
+@@ -1387,6 +1394,9 @@
+     return d->getEffectiveRatio(ratio);
+ }
+ 
++double
++Resampler::getPendingOutputFrames() const { return d->getPendingOutputFrames(); }
++
+ void
+ Resampler::reset()
+ {
+--- a/third_party/rubberband/src/common/Resampler.h
++++ b/third_party/rubberband/src/common/Resampler.h
+@@ -160,6 +160,7 @@
+      * will just return the given ratio.
+      */
+     double getEffectiveRatio(double ratio) const;
++    double getPendingOutputFrames() const;
+     
+     /**
+      * Reset the internal processing state so that the next call
+--- a/third_party/rubberband/src/common/StretchCalculator.cpp
++++ b/third_party/rubberband/src/common/StretchCalculator.cpp
+@@ -329,7 +329,8 @@
+                                    size_t inIncrement,
+                                    size_t analysisWindowSize,
+                                    size_t synthesisWindowSize,
+-                                   bool alignFrameStarts)
++                                   bool alignFrameStarts,
++                                   double outputFrameOffset)
+ {
+     double ratio = timeRatio / effectivePitchRatio;
+     
+@@ -410,7 +411,7 @@
+ 
+     int64_t intended, projected;
+     if (alignFrameStarts) { // R3
+-        intended = expectedOutFrame(m_inFrameCounter, timeRatio);
++        intended = int64_t(std::llround(expectedOutFrame(m_inFrameCounter, timeRatio) + outputFrameOffset));
+         projected =
+             int64_t(round(m_outFrameCounter));
+     } else { // R2
+--- a/third_party/rubberband/src/common/StretchCalculator.h
++++ b/third_party/rubberband/src/common/StretchCalculator.h
+@@ -77,7 +77,11 @@
+                         size_t increment,
+                         size_t analysisWindowSize,
+                         size_t synthesisWindowSize,
+-                        bool alignFrameStarts);
++                        bool alignFrameStarts,
++                        double outputFrameOffset = 0.0);
++
++    // Local R3 source-time alignment uses the resampler's actual output clock.
++    void setOutputFramePosition(double position) { m_outFrameCounter = position; }
+ 
+     void setUseHardPeaks(bool use) { m_useHardPeaks = use; }
+ 
+--- a/third_party/rubberband/src/finer/BinClassifier.h
++++ b/third_party/rubberband/src/finer/BinClassifier.h
+@@ -92,14 +92,13 @@
+ 
+     void reset()
+     {
+-        while (m_vfQueue.getReadSpace() > 0) {
++        // The queue owns a fixed set of lag buffers. Rotate exactly its
++        // current length to clear them without changing ownership or order;
++        // reset may be called on the audio thread.
++        const int queued = m_vfQueue.getReadSpace();
++        for (int i = 0; i < queued; ++i) {
+             process_t *entry = m_vfQueue.readOne();
+-            deallocate(entry);
+-        }
+-        
+-        for (int i = 0; i < m_parameters.horizontalFilterLag; ++i) {
+-            process_t *entry =
+-                allocate_and_zero<process_t>(m_parameters.binCount);
++            v_zero(entry, m_parameters.binCount);
+             m_vfQueue.write(&entry, 1);
+         }
+ 
+--- a/third_party/rubberband/src/finer/R3Stretcher.cpp
++++ b/third_party/rubberband/src/finer/R3Stretcher.cpp
+@@ -63,6 +63,17 @@
+     Profiler profiler("R3Stretcher::R3Stretcher");
+ 
+     initialise();
++    m_alignmentInitialDelay = m_guideConfiguration.longestFftSize * 0.5 / m_pitchScale;
++}
++
++void
++R3Stretcher::setSourceFrameAlignment(bool enabled)
++{
++    // Source/output-clock accounting below is for real-time R3 with a stable
++    // after-resampling topology. It must not affect the normal correction path.
++    m_sourceFrameAlignment = enabled && isRealTime() &&
++        (m_parameters.options & RubberBandStretcher::OptionPitchHighConsistency);
++    m_alignmentInitialDelay = m_guideConfiguration.longestFftSize * 0.5 / m_pitchScale;
+ }
+ 
+ void
+@@ -135,8 +146,15 @@
+         GuidedPhaseAdvance::Parameters guidedParameters
+             (fftSize, m_parameters.sampleRate, m_parameters.channels,
+              isSingleWindowed());
++        const bool rateConsistent = !isSingleWindowed() &&
++            (m_parameters.options & RubberBandStretcher::OptionWindowRateConsistent);
++        // The 48 kHz classifier FFT is 2048. Select window families by their
++        // role relative to that scale, not absolute FFT size: at 96 kHz the
++        // classifier doubles to 4096 but must retain its paired windows.
++        const int windowFamilyReference = rateConsistent
++            ? fftSize * 2048 / m_guideConfiguration.classificationFftSize : fftSize;
+         m_scaleData[fftSize] = std::make_shared<ScaleData>
+-            (guidedParameters, m_log);
++            (guidedParameters, m_log, windowFamilyReference);
+     }
+ 
+     m_calculator = std::unique_ptr<StretchCalculator>
+@@ -168,7 +186,7 @@
+     if (singleWindowMode) {
+         return HannWindow;
+     } else {
+-        if (fftSize < 1024 || fftSize > 2048) return HannWindow;
++        if (windowFamilyFftSize < 1024 || windowFamilyFftSize > 2048) return HannWindow;
+         else return NiemitaloForwardWindow;
+     }
+ }
+@@ -185,7 +203,7 @@
+     if (singleWindowMode) {
+         return HannWindow;
+     } else {
+-        if (fftSize < 1024 || fftSize > 2048) return HannWindow;
++        if (windowFamilyFftSize < 1024 || windowFamilyFftSize > 2048) return HannWindow;
+         else return NiemitaloReverseWindow;
+     }
+ }
+@@ -196,7 +214,7 @@
+     if (singleWindowMode) {
+         return fftSize;
+     } else {
+-        if (fftSize > 2048) return fftSize/2;
++        if (windowFamilyFftSize > 2048) return fftSize/2;
+         else return fftSize;
+     }
+ }
+@@ -360,6 +378,14 @@
+         proposedOuthop = pow(2.0, 8.0 + 2.0 * log10(ratio));
+     }
+ 
++    if (!isSingleWindowed() &&
++        (m_parameters.options & RubberBandStretcher::OptionWindowRateConsistent)) {
++        // Temporal classification uses a fixed number of frames. Preserve the
++        // analysis/synthesis overlap when the FFT scale doubles at 96 kHz,
++        // rather than silently doubling the classifier's update frequency.
++        proposedOuthop *= m_guideConfiguration.classificationFftSize / 2048.0;
++    }
++
+     if (isSingleWindowed()) {
+         // the single (shorter) window mode actually uses a longer
+         // synthesis window for the 2048-bin FFT and drops the
+@@ -512,7 +538,9 @@
+     } else {
+         bool resamplingBefore = false;
+         areWeResampling(&resamplingBefore, nullptr);
+-        size_t pad = getWindowSourceSize() / 2;
++        // FFT centres define audio time; the extra classification readahead
++        // in getWindowSourceSize() is processing availability, not source time.
++        size_t pad = m_sourceFrameAlignment ? m_guideConfiguration.longestFftSize / 2 : getWindowSourceSize() / 2;
+         if (resamplingBefore) {
+             return size_t(ceil(pad * m_pitchScale));
+         } else {
+@@ -529,7 +557,7 @@
+     } else {
+         bool resamplingBefore = false;
+         areWeResampling(&resamplingBefore, nullptr);
+-        size_t delay = getWindowSourceSize() / 2;
++        size_t delay = m_sourceFrameAlignment ? m_guideConfiguration.longestFftSize / 2 : getWindowSourceSize() / 2;
+         if (resamplingBefore) {
+             return delay;
+         } else {
+@@ -547,6 +575,7 @@
+ void
+ R3Stretcher::reset()
+ {
++    m_alignmentInitialDelay = m_guideConfiguration.longestFftSize * 0.5 / m_pitchScale;
+     m_inhop = 1;
+     m_prevInhop = 1;
+     m_prevOuthop = 1;
+@@ -962,19 +991,6 @@
+             m_resampler->getEffectiveRatio(effectivePitchRatio);
+     }
+     
+-    int outhop = m_calculator->calculateSingle(m_timeRatio,
+-                                               effectivePitchRatio,
+-                                               1.f,
+-                                               inhop,
+-                                               longest,
+-                                               longest,
+-                                               true);
+-
+-    if (outhop < 1) {
+-        m_log.log(0, "R3Stretcher::consume: WARNING: outhop calculated as", outhop);
+-        outhop = 1;
+-    }
+-    
+     // Now inhop is the distance by which the input stream will be
+     // advanced after our current frame has been read, and outhop is
+     // the distance by which the output will be advanced after it has
+@@ -991,13 +1007,7 @@
+     if (inhop != m_prevInhop) {
+         m_log.log(2, "change in inhop", double(m_prevInhop), double(inhop));
+     }
+-    if (outhop != m_prevOuthop) {
+-        m_log.log(2, "change in outhop", double(m_prevOuthop), double(outhop));
+-    }
+-
+     auto &cd0 = m_channelData.at(0);
+-
+-    m_log.log(2, "consume: write space and outhop", cd0->outbuf->getWriteSpace(), outhop);
+         
+     // NB our ChannelData, ScaleData, and ChannelScaleData maps
+     // contain shared_ptrs; whenever we retain one of them in a
+@@ -1027,6 +1037,38 @@
+             }
+         }
+ 
++        // The duration calculator advances its own timing history. Advance it
++        // exactly once per emitted analysis frame, after confirming that a
++        // frame is available. consume() may otherwise do zero or several
++        // frames depending only on the caller's input partition.
++        // Align the centre of each emitted analysis frame to its source time.
++        // A changing pitch ratio moves the synthesis centre in output time;
++        // compensating only the initial getStartDelay() cannot track this.
++        // Use emitted frames plus the BQ resampler's pending phase, because
++        // summing old hop*ratio estimates loses the clock when a new ratio is
++        // applied to samples still buffered in that resampler.
++        if (m_sourceFrameAlignment && resamplingAfter && m_resampler) {
++            const double pending = m_resampler->getPendingOutputFrames();
++            if (std::isfinite(pending)) {
++                m_calculator->setOutputFramePosition(m_totalOutputDuration + pending);
++            }
++        }
++        int outhop = m_calculator->calculateSingle(m_timeRatio,
++                                                  effectivePitchRatio,
++                                                  1.f,
++                                                  inhop,
++                                                  longest,
++                                                  longest,
++                                                  true,
++                                                  m_sourceFrameAlignment
++                                                    ? m_alignmentInitialDelay - longest * 0.5 * effectivePitchRatio : 0.0);
++        if (outhop < 1) {
++            m_log.log(0, "R3Stretcher::consume: WARNING: outhop calculated as", outhop);
++            outhop = 1;
++        }
++        if (outhop != m_prevOuthop) {
++            m_log.log(2, "change in outhop", double(m_prevOuthop), double(outhop));
++        }
+         ensureOutbuf(outhop);
+         
+         // Analysis
+--- a/third_party/rubberband/src/finer/R3Stretcher.h
++++ b/third_party/rubberband/src/finer/R3Stretcher.h
+@@ -43,6 +43,7 @@
+ #include <map>
+ #include <memory>
+ #include <atomic>
++#include <type_traits>
+ 
+ namespace RubberBand
+ {
+@@ -69,6 +70,10 @@
+     
+     void setTimeRatio(double ratio);
+     void setPitchScale(double scale);
++
++    // Local extension. Call only at a stream reset, after setting the initial
++    // pitch scale. Default false preserves upstream monophonic rendering.
++    void setSourceFrameAlignment(bool enabled);
+     void setFormantScale(double scale);
+ 
+     double getTimeRatio() const;
+@@ -289,6 +294,7 @@
+ 
+     struct ScaleData {
+         int fftSize;
++        int windowFamilyFftSize;
+         bool singleWindowMode;
+         FFT fft;
+         Window<process_t> analysisWindow;
+@@ -297,8 +303,9 @@
+         GuidedPhaseAdvance guided;
+ 
+         ScaleData(GuidedPhaseAdvance::Parameters guidedParameters,
+-                  Log log) :
++                  Log log, int windowFamilyReference) :
+             fftSize(guidedParameters.fftSize),
++            windowFamilyFftSize(windowFamilyReference),
+             singleWindowMode(guidedParameters.singleWindowMode),
+             fft(fftSize),
+             analysisWindow(analysisWindowShape(),
+@@ -308,6 +315,12 @@
+             windowScaleFactor(0.0),
+             guided(guidedParameters, log)
+         {
++            // FFT backends may create plans and scratch buffers on their first
++            // transform. ScaleData is constructed while the engine is prepared;
++            // initialise only the processing precision here, before callbacks.
++            // Reset retains this plan and does not process any warm-up audio.
++            if (std::is_same<process_t, float>::value) fft.initFloat();
++            else fft.initDouble();
+             int asz = analysisWindow.getSize(), ssz = synthesisWindow.getSize();
+             int off = (asz - ssz) / 2;
+             for (int i = 0; i < ssz; ++i) {
+@@ -341,6 +354,8 @@
+     std::atomic<int> m_inhop;
+     int m_prevInhop;
+     int m_prevOuthop;
++    bool m_sourceFrameAlignment = false;
++    double m_alignmentInitialDelay = 0.0;
+     uint32_t m_unityCount;
+     int m_startSkip;
+ 

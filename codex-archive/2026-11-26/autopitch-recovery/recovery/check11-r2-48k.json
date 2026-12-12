@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "e97d5945a1d3b45e8c4043efda712188643fa75f9d6ec25056c499e03eb84a0d",
+  "source_commit": "31ce8382a2e89a3fa52465b1b587d095d4ef7934",
+  "start_utc": "2026-11-27T03:46:11.312880+00:00",
+  "seconds": 74.60867487500946,
+  "exit_code": 0,
+  "command": "NOHARM_XPOSE_SR=48000 NOHARM_XPOSE_QUICK=1 AutoPitchNoHarm --check 11",
+  "log": "check11-r2-48k.log"
+}

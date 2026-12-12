@@ -1,0 +1,16 @@
+R2 wrapper qualification — November 26, 2026
+
+Exact immutable package: work/autopitch-recovery/candidate-r2, source 31ce838.
+Primary actual-wrapper functional matrix: 588/588 assertions across 18 runs, both arm64 and x86_64/Rosetta. This includes AU 144 per architecture, VST3 61 per architecture, AU mode-switch/exact bypass delay 21 per architecture, neural-control/runtime-health 8 per architecture, and five local vocal clips 60 per architecture. Package executable hashes remained unchanged. Scope limits and individual records are in candidate-r2-wrapper-summary.json.
+
+Three-rate actual AU Gaussian Transpose smoke:
+Repeated -12/+12/-12 over 36 audio seconds at 44.1, 48 and 96 kHz. All 27 harness assertions passed. Nine settled segments had maximum envelope/PDC error 0.182 ms on an approximately 1 ms estimator grid, correlation at least 0.9980, and pitch error below 0.057 cents. Reported Transpose latency was 7303/7584/14016 samples. Exact bypass-delay switching also passed on both architectures. This demonstrates the source-clock improvement on this fixture.
+
+R2 is not final:
+The parent strict mixed musical/transient test found 96 kHz octave-down offsets 4.25–4.5 ms against the 3 ms criterion. Gaussian clock smoke does not supersede that failure. A Transpose-only hop normalization is under test. R2 long qualification was intentionally interrupted for code revision; no final-duration or real-time certification is claimed.
+
+Interrupted long test:
+One actual AU fixed-minus12 instance at 48 kHz completed at least 660 audio seconds (11 minutes), 55 settled segments, in 206.21 wall seconds before intentional termination. All observed envelope lags remained 0 ms on the 1 ms grid; maximum pitch error was0.0823 cents. No final aggregate health/deadline summary was reached. Status is interrupted_for_code_revision, neither pass nor fail. Exact record and explanation: candidate-r2-interrupted-transpose-long-summary.json.
+
+Performance instrumentation:
+The v5 test host records requested QoS before/after and measures render-thread CPU and wall duration separately, including all observed budget exceedances. Inherited main-thread QoS is 33, QOS_CLASS_USER_INTERACTIVE. A six-second contended smoke showed 4.59 ms maximum render-thread CPU versus 17.66 ms maximum wall duration; the difference includes descheduling or waits and does not isolate their cause. This is not an isolated performance result. No paced pilots or 30-minute paced tests have started. Hardware/OS provenance is recorded separately without unique device identifiers.

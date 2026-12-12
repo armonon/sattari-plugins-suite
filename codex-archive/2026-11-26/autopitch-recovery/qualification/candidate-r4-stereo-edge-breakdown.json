@@ -1,0 +1,157 @@
+{
+  "package": "candidate-r4",
+  "scope": "Frozen v8 exact anti-phase and right-only cases; does not include source contract near-anti-phase0.9999 fixture. Original strict combined failures remain unchanged.",
+  "architectures": [
+    {
+      "architecture": "arm64",
+      "cases": 48,
+      "target_checks_passing": 48,
+      "structure_checks_passing": 42,
+      "strict_combined_failures": [
+        {
+          "rate": "44100",
+          "profile": "0",
+          "target": "automatic",
+          "layout": "anti-phase",
+          "right_hz": "439.978628",
+          "target_cents": "-0.084091",
+          "relation_peak": "0.000029",
+          "latency": "3166",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "44100",
+          "profile": "0",
+          "target": "MIDI",
+          "layout": "anti-phase",
+          "right_hz": "523.229899",
+          "target_cents": "-0.070248",
+          "relation_peak": "0.000132",
+          "latency": "3166",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "48000",
+          "profile": "0",
+          "target": "automatic",
+          "layout": "anti-phase",
+          "right_hz": "439.990802",
+          "target_cents": "-0.036191",
+          "relation_peak": "0.000030",
+          "latency": "3301",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "48000",
+          "profile": "0",
+          "target": "MIDI",
+          "layout": "anti-phase",
+          "right_hz": "523.230735",
+          "target_cents": "-0.067481",
+          "relation_peak": "0.000132",
+          "latency": "3301",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "96000",
+          "profile": "0",
+          "target": "automatic",
+          "layout": "anti-phase",
+          "right_hz": "439.996193",
+          "target_cents": "-0.014979",
+          "relation_peak": "0.000021",
+          "latency": "6474",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "96000",
+          "profile": "0",
+          "target": "MIDI",
+          "layout": "anti-phase",
+          "right_hz": "523.246740",
+          "target_cents": "-0.014526",
+          "relation_peak": "0.000068",
+          "latency": "6474",
+          "verdict": "FAIL"
+        }
+      ],
+      "maximum_abs_target_cents": 6.306516
+    },
+    {
+      "architecture": "x86_64",
+      "cases": 48,
+      "target_checks_passing": 48,
+      "structure_checks_passing": 42,
+      "strict_combined_failures": [
+        {
+          "rate": "44100",
+          "profile": "0",
+          "target": "automatic",
+          "layout": "anti-phase",
+          "right_hz": "439.978628",
+          "target_cents": "-0.084092",
+          "relation_peak": "0.000029",
+          "latency": "3166",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "44100",
+          "profile": "0",
+          "target": "MIDI",
+          "layout": "anti-phase",
+          "right_hz": "523.229899",
+          "target_cents": "-0.070250",
+          "relation_peak": "0.000132",
+          "latency": "3166",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "48000",
+          "profile": "0",
+          "target": "automatic",
+          "layout": "anti-phase",
+          "right_hz": "439.990801",
+          "target_cents": "-0.036193",
+          "relation_peak": "0.000030",
+          "latency": "3301",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "48000",
+          "profile": "0",
+          "target": "MIDI",
+          "layout": "anti-phase",
+          "right_hz": "523.230735",
+          "target_cents": "-0.067483",
+          "relation_peak": "0.000132",
+          "latency": "3301",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "96000",
+          "profile": "0",
+          "target": "automatic",
+          "layout": "anti-phase",
+          "right_hz": "439.996193",
+          "target_cents": "-0.014980",
+          "relation_peak": "0.000021",
+          "latency": "6474",
+          "verdict": "FAIL"
+        },
+        {
+          "rate": "96000",
+          "profile": "0",
+          "target": "MIDI",
+          "layout": "anti-phase",
+          "right_hz": "523.246739",
+          "target_cents": "-0.014529",
+          "relation_peak": "0.000068",
+          "latency": "6474",
+          "verdict": "FAIL"
+        }
+      ],
+      "maximum_abs_target_cents": 6.306515
+    }
+  ],
+  "diagnostic": "candidate-r4-au-arm64-polarity-diagnostic.json"
+}

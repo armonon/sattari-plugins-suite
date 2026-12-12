@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v4",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r2/bundles/AU/Sattari Auto Pitch.component",
+    "transpose-accelerated",
+    "36.0",
+    "44100"
+  ],
+  "candidate": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r2",
+  "package_manifest_sha256": "df917c5ce67792e0f36566fc9af2e522a592f7f0d3d7ae07fba8475bc7a925f9",
+  "plugin_sha256_before": "62513d86cdae503742810a68032c4bb8a88cd7d42f8af4ecc38ca01ee79338d1",
+  "harness_sha256": "068e43122592b7f55206b03fea6e1bd4c069af4b7239883a5be3632ca976a319",
+  "scope": "Actual wrapper hostAPI; not DAW/device or listening acceptance. Timings are contended unless independently stated.",
+  "started": 1795751083.496465,
+  "requested_audio_seconds_per_profile": 36.0,
+  "exit_code": 0,
+  "elapsed_seconds": 14.59072494506836,
+  "plugin_sha256_after": "62513d86cdae503742810a68032c4bb8a88cd7d42f8af4ecc38ca01ee79338d1",
+  "unchanged_package_binary": true,
+  "summary": [
+    "SUMMARY checks=9 failures=0"
+  ]
+}

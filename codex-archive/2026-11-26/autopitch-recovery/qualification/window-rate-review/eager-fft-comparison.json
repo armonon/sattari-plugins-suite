@@ -1,0 +1,16 @@
+{
+  "arm64": {
+    "checks": 80,
+    "failures": []
+  },
+  "x86_64": {
+    "checks": 80,
+    "failures": []
+  },
+  "source_sha256": "7498d25f546975af714097eccc94291e5431ab261bade2a7cf1daa753df1ee0c",
+  "artifact_sha256": {
+    "qualification/window-rate-review/rubberband-eager.o": "85a440eba2cdf33931fa696e72dbdd54cd1dffdb1f088f271e545b2c1adec609",
+    "qualification/window-rate-review/render-eager": "4058589f2dcb91ebd2a4b1e0473fa0fd55f419a776df5926c9836f887ae5e9ea",
+    "qualification/window-rate-review/render-patched": "b248f9ef59cbea3e42011d682dda57c6f2c296c6b48d154f12ab45913bfceee6"
+  }
+}

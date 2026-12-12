@@ -1,0 +1,555 @@
+{
+  "architecture": "x86_64",
+  "checks": [
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c1_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c2_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r32000_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c1_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c2_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r44100_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c1_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c2_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r48000_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c1_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c2_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r88200_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c1_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c2_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "default-off-R2-parity",
+      "case": "r96000_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c1_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c2_short0_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "48k-flag-on-parity",
+      "case": "r48000_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r32000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r32000_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r32000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r32000_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r44100_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r44100_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r44100_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r44100_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r48000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r48000_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r48000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r48000_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r88200_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r88200_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r88200_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r88200_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r96000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r96000_c1_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r96000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "single-window-flag-ignored",
+      "case": "r96000_c2_short1_flag0_reset.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c1_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c1_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c2_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r32000_c2_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c1_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c1_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c2_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r44100_c2_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c1_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c1_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c2_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r48000_c2_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c1_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c1_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c2_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r88200_c2_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c1_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c1_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c1_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c1_short1_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c2_short0_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c2_short0_flag1_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c2_short1_flag0_fresh.bin",
+      "pass": true
+    },
+    {
+      "kind": "reset-fresh-equality",
+      "case": "r96000_c2_short1_flag1_fresh.bin",
+      "pass": true
+    }
+  ],
+  "changed-option-positive-controls": [
+    {
+      "case": "r96000_c1_short0_flag0_fresh.bin",
+      "flag_changes_output": true
+    },
+    {
+      "case": "r96000_c2_short0_flag0_fresh.bin",
+      "flag_changes_output": true
+    }
+  ]
+}

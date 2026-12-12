@@ -1,0 +1,27 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-v9-transpose1024",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+    "transpose-soak",
+    "30",
+    "96000"
+  ],
+  "candidate": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4",
+  "package_manifest_sha256": "72bc0b555d082cba7930040d8e6268705108b0f9a686a02c551f284a1e0c55e5",
+  "plugin_sha256_before": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+  "harness_source_sha256": "54f2d46c6d8322adcee111787328407d69e5cb0e16d9071a436be560386f1e7b",
+  "harness_sha256": "fa8223f11ceca418471e0a0a669ef8addb233f61dc4aba3d57782cf843dc5058",
+  "host_block_frames": 1024,
+  "requested_audio_seconds": 30,
+  "scope": "One quiet native actual-AU96k/1024 Transpose pilot; team DSP/build jobs finished; OS/apps background activity uncontrolled. AudioUnitRender durations, not device deadline or DAW certification. No discarded plugin prerender.",
+  "started": 1795759191.259884,
+  "exit_code": 0,
+  "elapsed_seconds": 30.557657718658447,
+  "plugin_sha256_after": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+  "unchanged_package_binary": true,
+  "summary": [
+    "SUMMARY checks=9 failures=0"
+  ]
+}

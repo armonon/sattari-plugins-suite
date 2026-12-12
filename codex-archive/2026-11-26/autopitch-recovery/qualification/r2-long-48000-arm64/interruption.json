@@ -1,0 +1,7 @@
+{
+  "status": "interrupted before completion; no long-duration pass claimed",
+  "reason": "96k strict timing requires another source revision; final long tests will use corrected exact binaries",
+  "stopped_utc": "2026-11-27T04:00:00.463077+00:00",
+  "terminated_pid": 96568,
+  "completed_audio_lower_bound_minutes": 10
+}

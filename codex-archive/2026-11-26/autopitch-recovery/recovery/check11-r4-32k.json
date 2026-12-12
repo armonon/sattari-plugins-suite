@@ -1,0 +1,21 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+    "--check",
+    "11"
+  ],
+  "environment_overrides": {
+    "NOHARM_XPOSE_SR": "32000",
+    "NOHARM_XPOSE_QUICK": "1"
+  },
+  "source_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "start_utc": "2026-11-27T05:17:56.981496+00:00",
+  "elapsed_seconds": 32.41126087500015,
+  "exit_code": 0,
+  "binary_sha256_before": "b8398e52c05196534b28302f33ee73c3e3c44e5fbc6f993e7500c9a3b7de4183",
+  "binary_sha256_after": "b8398e52c05196534b28302f33ee73c3e3c44e5fbc6f993e7500c9a3b7de4183",
+  "binary_unchanged": true,
+  "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/recovery/check11-r4-32k.log"
+}

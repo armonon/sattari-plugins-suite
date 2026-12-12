@@ -1,0 +1,18 @@
+[
+  {
+    "fixture": 1,
+    "sample_count": 1920000,
+    "peak_difference": 3.4689903259277344e-05,
+    "rms_difference": 7.84527485536935e-06,
+    "arm64_sha256": "93e862f132ff6d36ae37ec87ae6455d459b0cd391558003bbfb5c4a80e198c72",
+    "x86_64_sha256": "8eb087e2e68704be9dcbc80a5c0f21a3c8c5bf58036dd3c79ea108616320e2ee"
+  },
+  {
+    "fixture": 2,
+    "sample_count": 1920000,
+    "peak_difference": 4.470348358154297e-05,
+    "rms_difference": 8.419357507909075e-06,
+    "arm64_sha256": "0aa5085ba2cffeba027a59cf69426ffe2f27cd4f75a1133bd0370f8da282909d",
+    "x86_64_sha256": "636b4046e0b52445c9db8fd3af8eea47ed25dc0620306a48bf983daed7916d05"
+  }
+]

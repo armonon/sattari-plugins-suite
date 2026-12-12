@@ -1,0 +1,30 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v6",
+    "/Users/lillypad/Documents/Codex/2026-10-23/task-4/evidence/phase27-selective-integration/autopitch-notice-candidate/bundles/AU/Sattari Auto Pitch.component",
+    "quick"
+  ],
+  "exit_code": 1,
+  "elapsed_seconds": 25.184038162231445,
+  "plugin_sha256": "bbf7fd6941539d0cba52c095bcea7a6faa3cebf8146aac2b94d9e31b30aecba8",
+  "harness_sha256": "f9a48632723318e7e4e5eb4bf3011971f18b53c38aae24a6ce73a009501a0379",
+  "scope": "Preserved Oct18 baseline with stronger changed-state and nonzero-effect guards. Functional, not performance acceptance.",
+  "summary": [
+    "FAIL native-midi-event rate=48000 profile=0 status=-4",
+    "FAIL held-C5-target rate=48000 profile=0 hz=439.982859 cents=-300.067444",
+    "FAIL sample-offset-midi-partition rate=48000 profile=0 peak=0.000000 effect_peak=0.002003 status=-4",
+    "FAIL nonzero/stereo-identity rate=48000 profile=1 maxLR=0.154229 latency=224",
+    "FAIL native-midi-event rate=48000 profile=1 status=-4",
+    "FAIL held-C5-target rate=48000 profile=1 hz=439.633618 cents=-301.442176",
+    "FAIL sample-offset-midi-partition rate=48000 profile=1 peak=0.000000 effect_peak=0.000000 status=-4",
+    "FAIL native-midi-event rate=48000 profile=2 status=-4",
+    "FAIL held-C5-target rate=48000 profile=2 hz=440.002368 cents=-299.990682",
+    "FAIL sample-offset-midi-partition rate=48000 profile=2 peak=0.000000 effect_peak=0.000000 status=-4",
+    "FAIL native-midi-event rate=48000 profile=3 status=-4",
+    "FAIL held-C5-target rate=48000 profile=3 hz=439.997530 cents=-300.009717",
+    "FAIL sample-offset-midi-partition rate=48000 profile=3 peak=0.000000 effect_peak=0.000000 status=-4",
+    "SUMMARY checks=48 failures=13"
+  ]
+}

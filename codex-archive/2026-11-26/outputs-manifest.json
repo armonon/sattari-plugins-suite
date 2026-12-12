@@ -1,0 +1,45 @@
+{
+  "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/outputs",
+  "included_count": 29,
+  "included_bytes": 206884,
+  "skipped_count": {
+    "included": 29,
+    "binary, audio, or log": 12
+  },
+  "skipped_bytes": {
+    "included": 206884,
+    "binary, audio, or log": 109802086
+  },
+  "flagged_paths": [],
+  "included_paths": [
+    "source-verification.json",
+    "ten-out-of-ten-research.html",
+    "package-verification.json",
+    "AutoPitch-Delivery-Manifest.json",
+    "evidence-sha256.json",
+    "README.txt",
+    "AutoPitch-Recovery-Report.html",
+    "SHA256SUMS.txt",
+    "critical-review.html",
+    "research/source-ledger.json",
+    "research/research-manifest.json",
+    "research/engineering-roadmap.json",
+    "evidence/original-oct16-source-hashes.json",
+    "evidence/key-JuceHeader.h",
+    "evidence/key-provenance.json",
+    "evidence/original-oct18-qualification.json",
+    "evidence/key-contract-results.json",
+    "evidence/live-midi-processor-probe.cpp",
+    "evidence/live-stereo-probe.cpp",
+    "evidence/original-song-key-corpus-record.txt",
+    "evidence/reviewed-chats.json",
+    "evidence/original-oct16-engine-record.txt",
+    "evidence/forensic-build-scope.txt",
+    "evidence/original-oct14-poly-record.txt",
+    "evidence/poly-phase-probe.cpp",
+    "evidence/provenance-manifest.json",
+    "evidence/key-state-probe.cpp",
+    "evidence/original-oct16-autokey-record.txt",
+    "evidence/key-build-CMakeLists.txt"
+  ]
+}
