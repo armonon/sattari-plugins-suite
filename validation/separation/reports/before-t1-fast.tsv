@@ -1,0 +1,5 @@
+# track	path	duration_s	wall_s	sdr_d	sdr_b	sdr_o	sdr_v	global_d	global_b	global_o	global_v	gain_d	gain_b	gain_o	gain_v	best_d	best_b	best_o	best_v	recon_db	vs_oneshot_db	seam_db	seam_ctl_db	note
+AM Contra - Heart Peripheral	onnx	210.106	301.977	7.458	-5.556	0.466	10.359	7.993	-1.385	0.467	11.416	-0.207	-7.883	-0.735	-0.032	0	2	2	3	30.262	nan	nan	nan	
+AM Contra - Heart Peripheral	stream	210.106	184.344	7.433	-8.157	0.431	10.342	7.893	-1.420	0.424	11.270	-0.218	-7.940	-1.166	-0.020	0	2	2	3	29.988	17.825	0.711	0.315	first segment after 6.25 s
+AM Contra - Heart Peripheral	rtss	210.106	0.286	0.052	-8.042	-1.341	-1.522	0.051	-6.100	-1.108	-0.639	-3.088	-21.052	-26.302	-7.911	0	0	0	3	-1.440	nan	nan	nan	
+AM Contra - Heart Peripheral	scnet	210.106	53.718	9.813	-5.265	0.945	11.262	9.309	-0.418	0.905	12.314	0.108	-6.513	-0.987	0.016	0	2	2	3	32.934	nan	nan	nan	processing_seconds=51.40055025002221

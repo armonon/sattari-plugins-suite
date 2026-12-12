@@ -1,0 +1,134 @@
+StemDeck separation check: SDR on real multitrack music with true stems
+Material: MUSDB18-HQ test set (44.1 kHz, full-length songs), tracks listed below.
+SDR: BSS Eval v4 as museval computes it (1 s frames, median per track).
+'median' = median over tracks (the published convention); 'mean' = mean over tracks.
+'avg' = mean of the four per-stem figures. Ours 'music' is graded against MUSDB 'other'.
+
+path      tracks  drums   bass    other   vocals  | avg     (median over tracks)
+onnx          20    9.61    9.11    5.86    9.10  | 8.42
+scnet         20    9.47    9.77    6.61    8.92  | 8.69
+demucs        20    9.66    9.23    5.97    9.16  | 8.50
+rtss          20   -0.03   -5.44   -1.06   -1.51  | -2.01
+rtss-ap       20    0.11   -1.83    0.57    1.25  | 0.02
+
+path      tracks  drums   bass    other   vocals  | avg     (mean over tracks)
+onnx          20    9.45    7.79    5.32    8.43  | 7.75
+scnet         20    9.87    8.25    6.33    9.27  | 8.43
+demucs        20    9.52    7.73    5.48    8.52  | 7.81
+rtss          20    0.14   -5.68   -1.30   -1.67  | -2.13
+rtss-ap       20    0.31   -2.47    0.48    1.25  | -0.11
+
+Sanity per path (means over tracks):
+path      RTF     fit-gain dB (d/b/o/v; + = ours too quiet)   sum-vs-mix SNR  stems on wrong source
+onnx       4.116   -0.50  -0.83  -0.72  -0.20              29.04        3 of 80
+scnet      0.839   -0.39  -0.63  -0.44  -0.18              31.98        3 of 80
+demucs     2.419   -0.38  -0.69  -0.10  -0.21              27.92        2 of 80
+rtss       0.007  -14.24 -30.17 -15.20 -12.56              -2.04        52 of 80
+rtss-ap    0.003    1.96  -9.58  -2.75  -5.40             254.66        38 of 80
+
+Per track (museval SDR d/b/o/v, RTF):
+  [onnx]
+    AM Contra - Heart Peripheral                       7.46  -5.56   0.47  10.36   rtf 2.293
+    Al James - Schoolboy Facination                    6.78  12.12   4.88   9.00   rtf 2.579
+    Angels In Amplifiers - I'm Alright                 7.29  10.86   8.12   9.59   rtf 1.385
+    Arise - Run Run Run                               -2.69  12.55   0.88  10.11   rtf 2.598
+    BKS - Bulldozer                                   12.43   9.85   6.62   5.02   rtf 2.834
+    BKS - Too Much                                    10.03  14.53   6.04  11.85   rtf 5.705
+    Ben Carrigan - We'll Talk About It All Tonight    10.00  13.29   5.61   4.68   rtf 3.943
+    Bobby Nobody - Stitch Up                           7.39  11.13   5.75   9.79   rtf 12.862
+    Buitraker - Revo X                                14.21  11.60   6.83   5.91   rtf 7.464
+    Carlos Gonzalez - A Place For Us                   6.45  -0.01   7.75   7.47   rtf 2.505
+    Cristina Vane - So Easy                           13.62   7.23   5.53  10.87   rtf 6.777
+    Detsky Sad - Walkie Talkie                         9.84   4.43   1.86  10.16   rtf 2.516
+    Enda Reilly - Cur An Long Ag Seol                 16.44  10.98   9.44  10.77   rtf 10.397
+    Forkupines - Semantics                            11.81   8.38   5.97   7.33   rtf 5.091
+    Georgia Wonder - Siren                            10.50  10.36   6.20   7.01   rtf 4.218
+    Girls Under Glass - We Feel Alright                9.37   5.87   5.75   5.50   rtf 1.336
+    Hollow Ground - Ill Fate                           6.57   3.60   5.17   7.50   rtf 1.725
+    James Elder & Mark M Thompson - The English Actor   8.03   8.19   8.21   7.25   rtf 4.197
+    Juliet's Rescue - Heartbeats                      18.02   0.03   6.13   9.19   rtf 1.803
+    Little Chicago's Finest - My Own                   5.47   6.33  -0.88   9.21   rtf 1.105
+  [scnet]
+    AM Contra - Heart Peripheral                       9.81  -5.26   0.94  11.26   rtf 0.413
+    Al James - Schoolboy Facination                    7.07  10.87   5.35   9.34   rtf 0.396
+    Angels In Amplifiers - I'm Alright                 8.02  10.12   8.55  10.24   rtf 0.740
+    Arise - Run Run Run                                0.57   9.42   3.67  12.98   rtf 0.703
+    BKS - Bulldozer                                   13.18  10.24   7.61   5.83   rtf 0.679
+    BKS - Too Much                                    10.62  14.57   7.17  12.90   rtf 0.970
+    Ben Carrigan - We'll Talk About It All Tonight    10.08  12.20   6.40   5.71   rtf 2.117
+    Bobby Nobody - Stitch Up                           8.59  10.78   6.71  10.99   rtf 2.571
+    Buitraker - Revo X                                14.42  11.65   7.32   7.08   rtf 0.613
+    Carlos Gonzalez - A Place For Us                   7.88   1.19   9.14   8.49   rtf 1.596
+    Cristina Vane - So Easy                           14.69   6.97   6.08  12.79   rtf 0.772
+    Detsky Sad - Walkie Talkie                         9.13   5.63   1.19   9.50   rtf 1.036
+    Enda Reilly - Cur An Long Ag Seol                 16.38  11.59  11.82  14.19   rtf 0.640
+    Forkupines - Semantics                            12.02   8.45   6.50   7.80   rtf 0.916
+    Georgia Wonder - Siren                            11.76  11.42   6.95   8.20   rtf 0.450
+    Girls Under Glass - We Feel Alright                8.70   4.86   5.92   5.88   rtf 0.467
+    Hollow Ground - Ill Fate                           7.37   3.69   5.57   7.83   rtf 0.396
+    James Elder & Mark M Thompson - The English Actor   8.48   7.12   8.31   7.51   rtf 1.006
+    Juliet's Rescue - Heartbeats                      17.55   4.41   7.43   9.77   rtf 0.382
+    Little Chicago's Finest - My Own                   1.16  15.05   4.01   7.21   rtf 0.300
+  [demucs]
+    AM Contra - Heart Peripheral                       7.84  -9.76   0.45  10.37   rtf 1.302
+    Al James - Schoolboy Facination                    6.89  12.20   4.99   9.02   rtf 1.088
+    Angels In Amplifiers - I'm Alright                 7.35  10.90   8.24   9.66   rtf 1.444
+    Arise - Run Run Run                               -2.79  12.05   0.91  10.31   rtf 1.456
+    BKS - Bulldozer                                   12.38   9.82   6.64   4.58   rtf 0.828
+    BKS - Too Much                                    10.04  14.51   6.11  11.92   rtf 1.640
+    Ben Carrigan - We'll Talk About It All Tonight    10.02  13.46   5.97   4.72   rtf 1.425
+    Bobby Nobody - Stitch Up                           7.46  11.32   5.68   9.87   rtf 1.454
+    Buitraker - Revo X                                14.23  11.75   6.82   5.95   rtf 1.353
+    Carlos Gonzalez - A Place For Us                   6.25  -0.17   7.44   7.14   rtf 1.587
+    Cristina Vane - So Easy                           13.77   7.21   5.60  11.02   rtf 1.574
+    Detsky Sad - Walkie Talkie                         9.87   5.00   1.97   9.88   rtf 3.405
+    Enda Reilly - Cur An Long Ag Seol                 16.43  11.15   9.45  10.74   rtf 2.980
+    Forkupines - Semantics                            11.83   8.38   5.97   7.54   rtf 2.125
+    Georgia Wonder - Siren                            10.65  10.59   6.31   7.26   rtf 2.017
+    Girls Under Glass - We Feel Alright                9.46   5.96   5.81   5.54   rtf 6.555
+    Hollow Ground - Ill Fate                           6.63   3.49   5.13   7.45   rtf 2.846
+    James Elder & Mark M Thompson - The English Actor   8.17   8.16   8.03   7.48   rtf 5.578
+    Juliet's Rescue - Heartbeats                      18.29   0.02   6.07   9.30   rtf 4.910
+    Little Chicago's Finest - My Own                   5.62   8.63   1.95  10.72   rtf 2.595
+  [rtss]
+    AM Contra - Heart Peripheral                       0.05  -8.04  -1.34  -1.52   rtf 0.004
+    Al James - Schoolboy Facination                   -0.06  -2.89  -1.62  -0.12   rtf 0.003
+    Angels In Amplifiers - I'm Alright                -0.19  -4.74  -1.91  -1.13   rtf 0.003
+    Arise - Run Run Run                               -0.22  -4.20  -0.22  -3.50   rtf 0.003
+    BKS - Bulldozer                                   -0.03  -5.42  -1.55  -2.96   rtf 0.003
+    BKS - Too Much                                     0.04  -3.36  -1.36  -1.24   rtf 0.003
+    Ben Carrigan - We'll Talk About It All Tonight    -0.08  -3.74  -0.59  -2.61   rtf 0.002
+    Bobby Nobody - Stitch Up                          -0.20  -3.56  -0.74  -2.86   rtf 0.005
+    Buitraker - Revo X                                -0.04  -5.73  -0.57  -0.04   rtf 0.005
+    Carlos Gonzalez - A Place For Us                  -0.07  -8.45  -0.75  -2.01   rtf 0.010
+    Cristina Vane - So Easy                           -0.02  -6.66  -1.18  -1.11   rtf 0.009
+    Detsky Sad - Walkie Talkie                         0.05  -7.64  -2.30  -1.50   rtf 0.010
+    Enda Reilly - Cur An Long Ag Seol                  0.04  -5.60  -0.83  -2.38   rtf 0.009
+    Forkupines - Semantics                            -0.03  -7.78  -0.94  -1.06   rtf 0.008
+    Georgia Wonder - Siren                             0.14  -3.95  -2.01  -1.47   rtf 0.014
+    Girls Under Glass - We Feel Alright               -0.01  -4.12   0.44  -2.60   rtf 0.008
+    Hollow Ground - Ill Fate                          -0.05  -5.46  -0.35  -2.13   rtf 0.011
+    James Elder & Mark M Thompson - The English Actor  -0.06  -4.84  -0.70  -1.62   rtf 0.009
+    Juliet's Rescue - Heartbeats                      -0.02 -11.02  -1.85  -0.33   rtf 0.007
+    Little Chicago's Finest - My Own                   3.52  -6.40  -5.65  -1.17   rtf 0.011
+  [rtss-ap]
+    AM Contra - Heart Peripheral                       0.22  -6.84  -0.79   3.17   rtf 0.002
+    Al James - Schoolboy Facination                    0.16   2.68   0.87   3.26   rtf 0.001
+    Angels In Amplifiers - I'm Alright                 0.06  -1.02   1.27   1.60   rtf 0.004
+    Arise - Run Run Run                                0.23  -0.04   0.30   0.70   rtf 0.004
+    BKS - Bulldozer                                    0.07  -1.95   0.25  -2.42   rtf 0.002
+    BKS - Too Much                                     0.18   3.19   0.29   3.98   rtf 0.003
+    Ben Carrigan - We'll Talk About It All Tonight     0.19   1.05   1.57  -0.94   rtf 0.009
+    Bobby Nobody - Stitch Up                           0.43   3.13   0.11   0.43   rtf 0.016
+    Buitraker - Revo X                                 0.13  -2.56   2.53   1.42   rtf 0.003
+    Carlos Gonzalez - A Place For Us                   0.02  -7.51   2.13   1.68   rtf 0.005
+    Cristina Vane - So Easy                            0.01  -4.87   0.07   3.14   rtf 0.003
+    Detsky Sad - Walkie Talkie                         0.36  -6.38  -1.56   2.09   rtf 0.009
+    Enda Reilly - Cur An Long Ag Seol                  0.07  -2.82   1.40   3.58   rtf 0.002
+    Forkupines - Semantics                             0.03  -6.26   0.61  -0.10   rtf 0.003
+    Georgia Wonder - Siren                             0.37   0.41   0.56   1.07   rtf 0.001
+    Girls Under Glass - We Feel Alright                0.03  -1.50   2.26  -0.77   rtf 0.002
+    Hollow Ground - Ill Fate                           0.09  -1.35   0.49  -0.95   rtf 0.001
+    James Elder & Mark M Thompson - The English Actor   0.02  -1.71   1.57   0.32   rtf 0.002
+    Juliet's Rescue - Heartbeats                       0.01 -10.35   0.57   0.65   rtf 0.001
+    Little Chicago's Finest - My Own                   3.58  -4.75  -4.91   2.98   rtf 0.001

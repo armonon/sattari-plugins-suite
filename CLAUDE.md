@@ -294,24 +294,69 @@ DSP stands); chunking fix (commit `02fac82`); cancellation reuse (`NeuralBeatEng
 ---
 
 ## 8. Separation
-"Demucs is still a stub" is stale — checked directly, on both paths StemDeck
-actually has. The `demucs` CLI is real (installed via
-`scripts/setup_stemdeck_demucs.sh`, invoked by `StemProvider::runSeparatorCommand`)
-and produces genuinely distinct stems — confirmed by ear/eye in the running app,
-four visibly different per-stem waveform envelopes on a loaded deck, not a
-placeholder. The on-device path (`NeuralStemEngine` + ONNX) loads the real
-`neural-model.onnx`, separates, and — as of this review — cancels and resumes
-correctly (§7). Neither path has been graded for separation QUALITY on real
-music; that is a real gap, just not the one "still a stub" describes.
+All four paths are real and now graded on real music (2026-12-12). The `demucs`
+CLI (`scripts/setup_stemdeck_demucs.sh`, `StemProvider::runSeparatorCommand`,
+model htdemucs), the on-device ONNX path (`NeuralStemEngine`, one-shot
+`separate()` and the streamed `separateStreaming()` that writes the cache WAVs
+prints and exports use), SCNet through Core ML (`AppleStemEngine` in the app; `stemlab` CLI here), and the live
+`RealTimeStemSeparator` (RTSS).
 
-**Two-tier, as designed:** fast causal (~20 ms, lower quality) for live; full
-Demucs running ahead of playback + again at export. Pre-separate on load into a
-cache; re-separate at full quality at export. The live tier exists and is wired
-in: `RealTimeStemSeparator` (biquad crossovers + mid/side + transient gating, no
-FFT, no lookahead, RT-safe, and exactly reconstructs the dry signal by
-construction — `bass+vocals+drums+music == input`, sample-exact), driven via
-`MainPluginProcessor::isDeckRtssActive`. Not graded for separation quality
-against real music either, same caveat as the other two paths above.
+**Material: 20 MUSDB18-HQ test tracks** (full length, 44.1 kHz, true stems;
+`validation/separation/musdb18hq-test/`, gitignored, non-commercial research
+licence, internal only). Tool: `StemDeckSeparationCheck` (manual, not in ctest),
+museval BSS Eval v4 SDR (1 s frames, median per track, median over tracks).
+Report: `validation/separation/reports/separation-2026-12-12.txt`.
+
+| SDR dB, 20 tracks, median | drums | bass | other | vocals | avg |
+|---|---|---|---|---|---|
+| ONNX (one-shot; streamed is identical, below) | 9.61 | 9.11 | 5.86 | 9.10 | **8.42** |
+| demucs CLI (htdemucs) | 9.66 | 9.23 | 5.97 | 9.16 | **8.50** |
+| SCNet (Core ML) | 9.47 | 9.77 | 6.61 | 8.92 | **8.69** |
+| RTSS, raw | -0.03 | -5.44 | -1.06 | -1.51 | -2.01 |
+| RTSS, against crossover-matched refs | 0.11 | -1.83 | 0.57 | 1.25 | 0.02 |
+
+- **Published, 50 test tracks:** HT Demucs 8.80 avg (drums 10.05, bass 9.78,
+  other 6.42, vocals 8.93); SCNet 9.00. Ours are 0.3 dB lower on 20 of those 50
+  tracks, in the same order (SCNet > demucs ~ ONNX). Read that as "the models run
+  as published", not as a gap: 20 tracks is a different median.
+- **ONNX vs demucs:** the same model, within 0.1 dB per stem. The ONNX path does
+  not lose quality against the CLI.
+- **The demucs "bass too quiet" question is the material, not the CLI.** On
+  track 1 (AM Contra) every model reads bass at -5 to -10 dB SDR and about
+  -7 dB level, because that song's synth bass is labelled "other". Two more
+  songs (Carlos Gonzalez, Juliet's Rescue) sit near 0 dB bass on all three
+  models. Over 20 tracks the demucs bass level is -0.69 dB, the same as ONNX
+  (-0.83) and SCNet (-0.63).
+- **Speed is not measured cleanly.** The runs shared the Mac with other
+  sessions' builds (load 15-370). Typical real-time factor there: SCNet 0.4-1,
+  demucs 1-6, ONNX 1-13. Alone on track 1: streamed ONNX 0.9, one-shot 1.2,
+  SCNet 0.26.
+
+**Two fixes in `NeuralStemEngine` (2026-12-12).**
+- **Streamed output now equals one-shot, sample for sample.** `separateStreaming`
+  used its own window grid and blend, so the cache stems (prints, export) were not
+  the stems `separate()` gives. Now it runs separate()'s windows and overlap-add,
+  emits a provisional head when the window before is not done, and replaces it
+  later. Track 1 (AM Contra, 210 s): streamed against one-shot went from 17.8 dB
+  apart to identical (254 dB, float rounding); streamed bass SDR -8.16 -> -5.56,
+  the one-shot figure. Checked on track 1 only.
+- **The first ~109 samples of every track were silent.** The overlap norm rule
+  (`norm > 1e-6 ? 1/norm : 1`) zeroed them, as the Hann window is near zero
+  there. Fixed; too short to move SDR.
+
+**RTSS is not "sample-exact", and it does not separate.** Its four outputs sum
+to an allpass of the input (an LR4 crossover at 180 Hz), not the input: sum
+against mix is about -2 dB SNR on these tracks, and level and phase move near
+180 Hz. Graded raw it is -2.0 dB SDR; against references run through the same
+crossover (so the phase shift costs nothing) it is 0.0 dB, i.e. about the same
+as handing each stem the whole mix. 38 of 80 stems match a different source
+better than their own. It is a band split with mid/side and transient gating,
+fine as a fast preview, not a separator. Do not grade or sell it as one.
+
+**Still open:** listening tests; streamed = one-shot is checked on one track
+only. SCNet was graded through the `stemlab` CLI on the same Core ML model the
+app's `AppleStemEngine` loads, not through `AppleStemEngine` itself (its
+region/tile path is not graded).
 
 ---
 
