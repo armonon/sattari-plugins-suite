@@ -4,6 +4,7 @@
 #include <map>
 #include <vector>
 #include "MusicLibraryView.h"
+#include "ComponentStoragePolicy.h"
 
 // =============================================================================
 //  RekordboxIO — rekordbox.xml interop (the practical cross-ecosystem bridge).
@@ -121,8 +122,21 @@ namespace RekordboxIO
                  .getChildFile ("rekordbox-cues.json");
     }
 
-    inline void saveCueStore (const CueMap& map)
+    // Explicit component seam. Cue-map keys remain metadata; this does not grant
+    // permission to read their referenced media. The policy is not a sandbox
+    // against a concurrent process replacing fixture directories after checks.
+    inline bool canAccessCueStore (const ComponentStoragePolicy& policy, const juce::File& file)
     {
+        return file != juce::File() && policy.permitsPath (file)
+            && policy.permitsPath (file.getParentDirectory());
+    }
+
+    inline bool saveCueStore (const CueMap& map,
+                              const ComponentStoragePolicy& policy,
+                              const juce::File& file)
+    {
+        if (! canAccessCueStore (policy, file))
+            return false;
         auto* obj = new juce::DynamicObject();
         for (const auto& [path, cues] : map)
         {
@@ -136,14 +150,19 @@ namespace RekordboxIO
             }
             obj->setProperty (path, arr);
         }
-        cueStoreFile().getParentDirectory().createDirectory();
-        cueStoreFile().replaceWithText (juce::JSON::toString (juce::var (obj), true));
+        const auto json = juce::JSON::toString (juce::var (obj), true);
+        if (file.getParentDirectory().createDirectory().failed()
+            || ! canAccessCueStore (policy, file))
+            return false;
+        return file.replaceWithText (json);
     }
 
-    inline CueMap loadCueStore()
+    inline CueMap loadCueStore (const ComponentStoragePolicy& policy, const juce::File& file)
     {
         CueMap map;
-        const auto parsed = juce::JSON::parse (cueStoreFile());
+        if (! canAccessCueStore (policy, file))
+            return map;
+        const auto parsed = juce::JSON::parse (file);
         if (auto* obj = parsed.getDynamicObject())
         {
             for (const auto& prop : obj->getProperties())
@@ -159,5 +178,16 @@ namespace RekordboxIO
             }
         }
         return map;
+    }
+
+    // Preserve existing production call sites and default storage location.
+    inline void saveCueStore (const CueMap& map)
+    {
+        (void) saveCueStore (map, ComponentStoragePolicy::production(), cueStoreFile());
+    }
+
+    inline CueMap loadCueStore()
+    {
+        return loadCueStore (ComponentStoragePolicy::production(), cueStoreFile());
     }
 }
