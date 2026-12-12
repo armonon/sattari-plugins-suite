@@ -131,10 +131,6 @@ private:
     static double strictMapSample (const TrackBeatGrid& grid, double projectBeat, double sourceBeatLengthSamples);
     static double strictSourceSample (const TrackBeatGrid& grid, double projectBeat,
                                       double sourceBeatLengthSamples, double sourceLengthSamples);
-    // Beats each side of the one being placed. 8 (17 beats) followed the beat
-    // tracker's own +-10 ms jitter on real songs; real drift is slower than this.
-    static constexpr int kFollowHalfWindow = 32;
-    static constexpr int kFollowMinBeats = 32;
     // On by default. Off only so StemDeckStretchCheck can measure against plain
     // Strict in the same build; nothing in the app clears it.
 public:

@@ -1,7 +1,6 @@
 #include "BeatSyncEngine.h"
 
 #include <limits>
-#include <cstdlib>
 
 namespace
 {
@@ -20,12 +19,6 @@ float sanitiseBpm (float bpm) noexcept
 // map is left empty and Strict stays a straight line.
 constexpr int kFollowHalfWindow = 32;   // beats each side; 8 followed the tracker's own +-10 ms jitter
 constexpr int kFollowMinBeats = 32;
-// TUNING ONLY (remove before shipping): env overrides for StemDeckStretchCheck runs.
-double knob (const char* name, double fallback)
-{
-    if (const char* v = std::getenv (name)) return std::atof (v);
-    return fallback;
-}
 void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLength,
                      std::vector<double>& followBeat, std::vector<double>& followSample,
                      BeatSyncEngine::FollowReport* report)
@@ -118,19 +111,6 @@ void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLe
         for (int i = count - edge; i < count; ++i)
             smooth[(size_t) i] = smooth[(size_t) (count - 1 - edge)] + (i - (count - 1 - edge)) * endSlope;
     }
-    if (const int m = (int) knob ("SYNC_FOLLOW_SMOOTH", 0); m > 0)
-    {
-        // A centred moving mean after the median: the median moves in steps (one
-        // beat's jitter at a time), which is a speed change at that beat.
-        std::vector<double> mean ((size_t) count);
-        for (int i = 0; i < count; ++i)
-        {
-            const int w = juce::jmin (m, i, count - 1 - i);
-            double sum = 0; for (int k = i - w; k <= i + w; ++k) sum += smooth[(size_t) k];
-            mean[(size_t) i] = sum / (2 * w + 1);
-        }
-        smooth.swap (mean);
-    }
     {
         std::vector<double> dev ((size_t) count);
         for (int i = 0; i < count; ++i) dev[(size_t) i] = std::abs (phase[(size_t) i] - smooth[(size_t) i]);
@@ -148,10 +128,13 @@ void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLe
         reference = (int) (std::min_element (beats.begin(), beats.end(), [&] (double a, double b)
             { return std::abs (a - analysis.downbeatSample) < std::abs (b - analysis.downbeatSample); }) - beats.begin());
     // Believable drift only: no stretch of 65 beats may need more than 2% of speed,
-    // and a list that leaves out more than 3 beats in 10 is not trusted.
-    if (flips > (count + flips) * knob ("SYNC_FOLLOW_MAXOFF", 0.3)) return refuse ("too many beats are off the beat");
-    if (rep.worstSpeed > knob ("SYNC_FOLLOW_MAXSPEED", 0.02)) return refuse ("the drift would need too much speed");
-    if (const double j = knob ("SYNC_FOLLOW_MAXJITTER", 0); j > 0 && rep.jitterBeats > j) return refuse ("the beats are too irregular");
+    // and a list that leaves out more than 3 beats in 10 is not trusted. On the 30
+    // FMAK songs (2026-12-12) letting the 5 refused songs follow anyway (up to 85%
+    // left out) moved them only 101->83, 85->77, 155->144 and 20->23 ms, and made
+    // their speed jumpier; a jitter ceiling would not have caught the one beatless
+    // song that follows (112369), which following helps (28 -> 2 ms).
+    if (flips > (count + flips) * 0.3) return refuse ("too many beats are off the beat");
+    if (rep.worstSpeed > 0.02) return refuse ("the drift would need too much speed");
     followBeat.reserve ((size_t) count);
     followSample.reserve ((size_t) count);
     for (int i = 0; i < count; ++i)

@@ -520,23 +520,41 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
      moves it 55); onset sharpness 0.985 live, 0.988 export, against 0.987 for tape
      speed, which does not stretch at all; +1 semitone lands at 99.9 cents with no
      drift (0.3 ms). Reports: `validation/fmak/reports/stretch-check-2026-12-11.txt`.
-   - **Timing against the project grid (2026-12-11, corrected).** An earlier figure
-     here ("10 of 30 within 20 ms, 170 ms typical") was wrong: the tool had neural
-     refinement OFF and graded songs with no clear beat. Re-measured on the 12 FMAK
-     songs with a clear beat (`modes 03`, 4 s windows, x128/124):
+   - **Timing against the project grid (2026-12-12, all 30 FMAK songs, x128/124).**
+     Earlier figures here (12 songs, "sharpness drops about 0.02", "one beatless
+     song 116 -> 147 ms") came from a faulty measure and grader. Both are fixed:
+     - **Sharpness:** the old least-squares line was pulled off by wrong matches. It
+       read plain tape speed as low as 0.28. Now the slope is the known speed and
+       stray matches are dropped, and a dense map (every 1 s) follows modes that
+       vary speed. On tape and export, all three maps agree within 0.002 on every
+       song.
+     - **Grader:** it now grades 28 of 30 songs, against 12 before. It reads the
+       beat or half beat, judges each window against the music's own noise, and
+       picks windows on the song. Half-beat slips are counted separately, because
+       the half-beat reading cannot see them.
 
-     | Strict sync | typical | within 20 ms | onset sharpness |
-     |---|---|---|---|
-     | straight (old) | 46 ms | 2 / 12 | 0.982 |
-     | follows the music's drift (new default) | **27 ms** | **5 / 12** | 0.958 |
+     | Mode | typical off grid | within 20 ms | half-beat slips | sharpness |
+     |---|---|---|---|---|
+     | Strict, follows the beats (default) | **11.1 ms** | **24 / 28** | **55 / 935** | 0.985 |
+     | Strict, straight | 20.0 ms | 15 / 28 | 143 / 935 | 0.985 |
+     | Groove | 15.8 ms | 15 / 28 | 152 / 935 | 0.965 |
+     | Anchor | 20.0 ms | 14 / 28 | 60 / 935 | 0.913 |
 
-     Strict now follows the neural beats' slow phase drift (65-beat median; off-beat
-     stretches left out; never DSP beats, whose lists had whole sections at the wrong
-     tempo; never a typed tempo). Wins: 147 -> 17, 131 -> 13, 46 -> 9 ms. Costs: one
-     beatless song 116 -> 147 ms, and sharpness drops about 0.02 (part of that is the
-     measure, which assumes a steady speed between points 8 s apart; not separated
-     yet). 18 of 30 songs had no clear beat and cannot be graded this way.
-     `validation/fmak/reports/strict-beat-following-2026-12-11.txt`.
+     The songs at their own tempo: 21.1 ms typical, 141 slips. Strict stays the
+     default.
+     - **Following does not blur hits:** 0.985 either way. The worst cost is 0.012
+       on one song. Smoother speed changes moved it by at most 0.002, so they are
+       not shipped.
+     - **Refused songs:** Strict refuses 7 songs (more than 30% of beats off the
+       beat, e.g. 115664 at 42%). Forcing them to follow helped little (101 -> 83 ms
+       on 115664) and made the speed jumpier, so the rule stays. Anchor does better
+       on three of them (115664 7.8 ms against 101.5) but loses on 121216 (111 against
+       20) and blurs (0.77-0.89). An automatic fallback is not built.
+     - **112369:** it follows, and following helps: 2.1 ms against 28.4 straight.
+       The old "worse" figure came from the old grader.
+     - **Worst case of following:** 121208, 8.7 ms against 2.1 ms straight.
+
+     `validation/fmak/reports/sync-timing-2026-12-12.txt`.
    - **Neural refinement of long songs used to drop fields** (until 2026-12-11): it
      copied the placeholder load-time analysis, so the refined result, also cached as
      the newest version, had no length, transients or structure. Fixed, and such
