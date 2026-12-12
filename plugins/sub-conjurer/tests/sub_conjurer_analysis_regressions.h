@@ -476,6 +476,8 @@ inline int runSubConjurerAnalysisRegressions()
         setenv ("SATTARI_SESSION_ID", session.toRawUTF8(), 1);
         sattari::xplugin::publishSession ("song-key", 4, 0, 120.0, 0);   // E
         SubConjurerAudioProcessor processor;
+        processor.parameters().getParameter ("mode")->setValueNotifyingHost (
+            processor.parameters().getParameter ("mode")->convertTo0to1 (1.0f));
         processor.prepareToPlay (48000.0, 512);
         double phase = 0.0;
         juce::MidiBuffer midi;
