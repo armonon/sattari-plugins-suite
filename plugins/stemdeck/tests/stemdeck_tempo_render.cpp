@@ -14,7 +14,10 @@ int main (int argc, char** argv)
 
     stemdeck::TempoPanelModel m;
     m.trackBpm = 78.0; m.nativeBpm = 78.0; m.liveBpm = 80.0;   // pitched +2.6%
-    m.confidence = 0.58f; m.source = "neural";                 // low -> amber + octave nudge
+    m.confidence = -1.0f; m.source = "detected - engines disagree";
+    m.alternateBpm = 117.0;                                     // 3:2 dispute -> amber + "other engine"
+    m.alternateChoice = 3;                                      // x1.5 turns 78 into 117: one-click fix
+    m.showCorrectionTools = true;
     m.dynamic = true; m.pitchRange = 8;
 
     for (int i = 0; i <= 40; ++i)

@@ -12,6 +12,7 @@
 // bold — the ScenePilot look.
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "DesignTokens.h"
 #include <vector>
 
 namespace stemdeck
@@ -33,11 +34,11 @@ inline float arcStateEnergy (ArcState s)
 }
 inline juce::Colour arcStateColour (ArcState s)
 {
-    switch (s) { case ArcState::restraint: return juce::Colour (0xff4A9EFF);   // blue
-                 case ArcState::pulse:     return juce::Colour (0xff4AD9C4);    // teal
-                 case ArcState::build:     return juce::Colour (0xffB47AFF);    // violet
-                 case ArcState::burst:     return juce::Colour (0xffD4537E);    // rose (peak)
-                 default:                  return juce::Colour (0xffFFB84A); }  // amber (release)
+    switch (s) { case ArcState::restraint: return stemdeck::tokens::c (stemdeck::tokens::deckB);   // blue
+                 case ArcState::pulse:     return stemdeck::tokens::c (stemdeck::tokens::deckA);    // teal
+                 case ArcState::build:     return stemdeck::tokens::c (stemdeck::tokens::deckC);    // violet
+                 case ArcState::burst:     return stemdeck::tokens::c (stemdeck::tokens::stemVox);    // rose (peak)
+                 default:                  return stemdeck::tokens::c (stemdeck::tokens::deckD); }  // amber (release)
 }
 
 struct ArcSection
@@ -80,10 +81,8 @@ inline void drawEnergyArc (juce::Graphics& g, juce::Rectangle<float> area,
                            const std::vector<ArcSection>& arc, float playheadNorm,
                            int hoveredIndex = -1)
 {
-    g.setColour (juce::Colour (0xff0B0B0D));
-    g.fillRoundedRectangle (area, 8.0f);
-    g.setColour (juce::Colour (0xff2A2A30));
-    g.drawRoundedRectangle (area.reduced (0.5f), 8.0f, 1.0f);
+    g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgWell));
+    g.fillRoundedRectangle (area, stemdeck::tokens::radiusWell);
 
     auto plot = area.reduced (10.0f, 8.0f);
     auto labels = plot.removeFromBottom (16.0f);
@@ -93,13 +92,13 @@ inline void drawEnergyArc (juce::Graphics& g, juce::Rectangle<float> area,
     auto yFor = [&] (float e) { return plot.getBottom() - juce::jlimit (0.0f, 1.0f, e) * plot.getHeight(); };
 
     // Faint energy gridlines (25/50/75/100%).
-    g.setColour (juce::Colour (0xff1C1C20));
+    g.setColour (stemdeck::tokens::c (stemdeck::tokens::borderFaint));
     for (float e : { 0.25f, 0.5f, 0.75f, 1.0f })
         g.drawHorizontalLine ((int) yFor (e), plot.getX(), plot.getRight());
 
     if (arc.empty())
     {
-        g.setColour (juce::Colour (0xff5A5A62));
+        g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgFaint));
         g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
         g.drawText (juce::String::fromUTF8 (
                         "Auto Director \xe2\x80\x94 load a track to build the energy arc"),
@@ -124,8 +123,8 @@ inline void drawEnergyArc (juce::Graphics& g, juce::Rectangle<float> area,
     }
     fill.lineTo (plot.getRight(), plot.getBottom());
     fill.closeSubPath();
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4AD9C4).withAlpha (0.30f), plot.getX(), plot.getY(),
-                                             juce::Colour (0xffD4537E).withAlpha (0.10f), plot.getX(), plot.getBottom(), false));
+    g.setGradientFill (juce::ColourGradient (stemdeck::tokens::c (stemdeck::tokens::deckA).withAlpha (0.30f), plot.getX(), plot.getY(),
+                                             stemdeck::tokens::c (stemdeck::tokens::stemVox).withAlpha (0.10f), plot.getX(), plot.getBottom(), false));
     g.fillPath (fill);
 
     // The curve line itself, coloured by each segment's peak state.
@@ -146,7 +145,7 @@ inline void drawEnergyArc (juce::Graphics& g, juce::Rectangle<float> area,
     {
         const auto& a = arc[i];
         const float x0 = xFor (a.startNorm), x1 = xFor (a.endNorm);
-        g.setColour (juce::Colour (0xff2A2A30));
+        g.setColour (stemdeck::tokens::c (stemdeck::tokens::borderFaint));
         g.drawVerticalLine ((int) x0, plot.getY(), plot.getBottom());
 
         // State label chip under the plot.
@@ -159,14 +158,14 @@ inline void drawEnergyArc (juce::Graphics& g, juce::Rectangle<float> area,
         // Node handle.
         const auto p = pts[i];
         const bool hov = (int) i == hoveredIndex;
-        g.setColour (juce::Colour (0xff0B0B0D));
+        g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgWell2));
         g.fillEllipse (p.x - (hov ? 7.0f : 5.0f), p.y - (hov ? 7.0f : 5.0f), hov ? 14.0f : 10.0f, hov ? 14.0f : 10.0f);
         g.setColour (arcStateColour (a.state));
         g.fillEllipse (p.x - (hov ? 5.0f : 3.5f), p.y - (hov ? 5.0f : 3.5f), hov ? 10.0f : 7.0f, hov ? 10.0f : 7.0f);
     }
 
     // Playhead.
-    g.setColour (juce::Colour (0xffF2F2F5).withAlpha (0.9f));
+    g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgPrimary).withAlpha (0.9f));
     g.fillRect (xFor (playheadNorm) - 0.5f, plot.getY(), 1.0f, plot.getHeight());
 }
 

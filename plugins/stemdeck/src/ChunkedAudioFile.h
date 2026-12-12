@@ -33,6 +33,10 @@ public:
     // The preceding immutable window keeps EOF wraps / overlapping grains
     // readable while the worker services the newly requested side of the file.
     ReadView acquirePreviousReadView() const noexcept;
+    // Offline rendering only: the host runs faster than the worker's read-ahead, and a
+    // miss would be printed as silence. Asks for the window around the position and
+    // waits for it. Never called on a live callback.
+    void waitUntilReady (double sourcePosition) noexcept;
     static float readInterpolated (const ReadView& view, int channel,
                                    double sourcePosition) noexcept;
     std::size_t residentBytes() const noexcept;

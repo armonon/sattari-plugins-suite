@@ -32,7 +32,7 @@ public:
     {
         ChannelType  type   = ChannelType::input;
         juce::String name;
-        juce::Colour accent { 0xff4AD9C4 };
+        juce::Colour accent { stemdeck::tokens::deckA };
         bool  focused = false;
         float gain    = 1.0f;    // 0..3 linear; unity is the physical midpoint
         float level   = 0.0f;    // 0..1 for the meter (input peak / instrument activity)
@@ -127,7 +127,6 @@ public:
         auto r = getLocalBounds().toFloat();
         const auto panel   = T::c (T::bgPanel);      // #101014 per tokens (was #131316)
         const auto raised  = T::c (T::bgControl);
-        const auto hair    = T::c (T::borderSubtle);
         const auto textPri = T::c (T::fgPrimary);
         const auto textSec = T::c (T::fgTertiary);
 
@@ -139,8 +138,11 @@ public:
 
         g.setColour (panel);
         g.fillRoundedRectangle (r, T::radiusPanel);
-        g.setColour (state.focused ? state.accent.withAlpha (0.9f) : hair);
-        g.drawRoundedRectangle (r.reduced (0.5f), T::radiusPanel, state.focused ? 1.6f : 1.0f);
+        if (state.focused)   // flat focus: a 2px accent bar along the top edge
+        {
+            g.setColour (state.accent.withAlpha (0.9f));
+            g.fillRoundedRectangle (r.getX() + 8.0f, r.getY(), r.getWidth() - 16.0f, 2.0f, 1.0f);
+        }
 
         // Accent stripe — same language as a deck panel.
         g.setColour (state.accent.withAlpha (0.85f));
@@ -261,8 +263,6 @@ public:
                                         (float) m.getWidth() - 4.0f,
                                         segmentHeight, 0.8f);
             }
-            g.setColour (hair);
-            g.drawRoundedRectangle (m.toFloat().reduced (0.5f), 5.0f, 1.0f);
 
             if (state.clipping)
             {
@@ -468,7 +468,7 @@ private:
         {
             const auto r = i == 0 ? armBounds : latencyBounds;
             const bool on = i == 0 ? state.armed : state.lowLatency;
-            g.setColour (on ? state.accent.withAlpha (0.2f) : juce::Colour (0xff252b33));
+            g.setColour (on ? state.accent.withAlpha (0.2f) : stemdeck::tokens::c (stemdeck::tokens::bgControl));
             g.fillRoundedRectangle (r.toFloat(), 4.0f);
             g.setColour (on ? state.accent : juce::Colours::lightgrey);
             g.drawFittedText (i == 0 ? (state.armed ? "REC ARMED" : "REC OFF") : (state.lowLatency ? "LOW LAT ON" : "LOW LAT OFF"), r, juce::Justification::centred, 1);
@@ -486,8 +486,6 @@ private:
         const auto r = bounds.toFloat();
         g.setColour (T::c (T::bgPanel));
         g.fillRoundedRectangle (r, T::radiusPanel);
-        g.setColour (T::c (T::borderSubtle));
-        g.drawRoundedRectangle (r.reduced (0.5f), T::radiusPanel, 1.0f);
         g.setColour (state.accent.withAlpha (0.82f));
         g.fillRoundedRectangle (r.getX(), r.getY() + 12.0f, 3.0f,
                                 r.getHeight() - 24.0f, 1.5f);

@@ -178,7 +178,52 @@ beatOffset, downbeat, crossfaderReverse, masterBpm, hostSync, beatSync,
 micMonitorGlobal, micGainGlobal, liveInstrumentOn, liveInstrumentGain,
 masterFxX, masterFxY, smartMasterOn, smartMasterMode, smartMasterAmount,
 stemLink, padGain, slipMode, padTrigger,
+transitionFrom, transitionTo, transitionCurve,          // v4 perform dock
+masterStemGain, masterStemMute, masterStemSolo,
+chainMix, chainBypass, inputArmed, inputLowLatency,
+inputCompThreshold, inputCompRatio, inputCompAttack, inputCompRelease,
+padStop, musicalSceneQueue, musicalSceneCancel, channelCue, channelSend, sendReturn,
+samplerRoot, performanceTransport, originalMixPlayback,
+sessionClipLaunch, sessionClipStop, sessionClipRelease, // Session clip grid
+keyMatchMode, masterKeyMinor,                           // Mode-aware key matching
 ```
+
+**Session clip grid events.** They record launch *intent*, never the resulting seek,
+so the audio thread re-derives the identical quantized fire on replay
+(`StemDeckSessionClips` proves the replay is sample-identical).
+
+| ParamId | Scope | `index` | `value` | `stableId` |
+|---|---|---|---|---|
+| `sessionClipLaunch` | channel | scene row | quantum beats (0 = immediate) | cell content hash; replay refuses a launch whose cell was edited |
+| `sessionClipStop` | channel, or master = every channel | — | quantum beats | — |
+| `sessionClipRelease` | channel | — | 1 | — |
+
+The clip definitions themselves live in project state (`<SESSION_CLIPS>`), not in the
+stream: a cell is a section of a track (start/length in that track's beats from its
+downbeat), so the grid survives a track's beat-grid being corrected.
+
+**Key matching events.** Ordinary APVTS-backed parameter writes (`KeyMatch.h` decides
+the transpose from them; the audio thread and the UI call the same function).
+
+| ParamId | Scope | `value` |
+|---|---|---|
+| `keyMatchMode` | channel | 0 off, 1 same key, 2 harmonic (cheapest compatible key, never > 2 st) |
+| `masterKeyMinor` | master | project key mode: 0 major, 1 minor (pairs with `masterKey`, 0 = no project key) |
+
+With `keyMatchMode` = 0 the legacy tonic-only `keyTarget` / `masterKey` behaviour is
+unchanged bit for bit, so streams captured before these IDs existed replay as recorded.
+
+**Tempo interpretation values (`tempoInterp`, channel scope).** `value` is the
+choice index: 0 normal, 1 half-time, 2 double-time, 3 x1.5 (3:2), 4 x2/3 (2:3).
+3 and 4 were appended on 2026-12-08 for detections read at 2/3 or 3/2 of the true
+tempo (11 of 36 GiantSteps tracks were read at 2/3 before the DSP fix). From the
+same date the interpretation also scales the Anchor and Groove warp grid (each
+analysed beat advances that many project beats). Before, those modes ignored it.
+Streams that never set `tempoInterp` replay bit for bit, and so do Strict-mode
+streams. A stream captured earlier that set half/double time **in Anchor or
+Groove mode** now replays with the correction applied, which is the behaviour it
+asked for and did not get. Host automation recorded in a DAW for this
+parameter stores 0-1, so it lands on different choices now that there are five.
 
 Appending is safe. **Renumbering or reusing a value is a breaking change** and requires
 a schema-version bump plus a migration.

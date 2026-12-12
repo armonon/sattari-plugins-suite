@@ -18,9 +18,29 @@ renderer="${build_dir}/StemDeckEditorRender"
 for surface in decks library mixer arranger performance; do
   "${renderer}" "${output_dir}/${surface}.png" 1680 1050 4 0 0 1 "${surface}"
 done
-"${renderer}" "${output_dir}/master-output.png" 1680 1050 4 0 0 1 performance 0 master-output
-"${renderer}" "${output_dir}/master-dock-laptop.png" 1180 760 4 0 0 1 performance 0 master-dock
-"${renderer}" "${output_dir}/master-dock-small.png" 1024 630 4 0 0 1 performance 0 master-dock
+# The Blocks board at the laptop size, the minimum window, and a wide display.
+# Each run also clicks real stem blocks and checks the processor followed.
+"${renderer}" "${output_dir}/blocks-laptop.png"  1280 800 4 0 0 1 performance 0 blocks
+"${renderer}" "${output_dir}/blocks-small.png"   1024 630 4 0 0 1 performance 0 blocks
+"${renderer}" "${output_dir}/blocks-wide.png"    2200 1200 4 0 0 1 performance 0 blocks
+# The channel page behind "More", and the mixer, with two tracks of known tempo and key.
+for size in "1280 800" "1024 630" "2200 1200"; do
+  read -r w h <<< "${size}"
+  "${renderer}" "${output_dir}/channel-${w}.png" "${w}" "${h}" 4 0 0 1 performance 0 channel
+  "${renderer}" "${output_dir}/mixer-${w}.png"   "${w}" "${h}" 4 0 0 1 mixer 0 mixer
+done
+# The Arrange screen from a performed take. Each run plays the stems back against the
+# performance and presses the screen's own buttons; it exits non-zero if either is off.
+"${renderer}" "${output_dir}/arrange-laptop.png" 1280 800 4 0 0 1 arranger 0 blocks-arrange
+"${renderer}" "${output_dir}/arrange-small.png"  1024 630 4 0 0 1 arranger 0 blocks-arrange
+"${renderer}" "${output_dir}/arrange-wide.png"   2200 1200 4 0 0 1 arranger 0 blocks-arrange
+# Channel tools, the Master page and the Tools page. Each run presses real controls.
+for size in "1280 800" "1024 630" "2200 1200"; do
+  read -r w h <<< "${size}"
+  "${renderer}" "${output_dir}/channel-tools-${w}.png" "${w}" "${h}" 4 0 0 1 performance 0 detail
+  "${renderer}" "${output_dir}/master-${w}.png"        "${w}" "${h}" 4 0 0 1 performance 0 master-dock
+  "${renderer}" "${output_dir}/tools-${w}.png"         "${w}" "${h}" 4 0 0 1 performance 0 master-output
+done
 "${renderer}" "${output_dir}/master-dock-recording.png" 1680 1050 4 0 0 1 performance 1 master-dock
 
 # Source editors are a separate performance workflow from DJ decks. Gate the

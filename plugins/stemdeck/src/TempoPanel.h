@@ -15,6 +15,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <vector>
+#include <array>
 #include <algorithm>
 #include "DesignTokens.h"
 
@@ -28,6 +29,19 @@ struct TempoPanelModel
     double nativeBpm  = 124.0;     // deck's native (for the +N readout)
     float  confidence = 1.0f;      // 0..1
     juce::String source = "neural"; // neural / DSP / manual / host
+    // The other tempo engine's answer when the two disagreed (0 = they agreed,
+    // or only one ran). See TrackAnalysis::TempoCheck: this, not the model's
+    // confidence, is the measured signal that a detected BPM may be wrong.
+    double alternateBpm = 0.0;
+    // The /2 x2 edit tap row. Off until the host wires it: correcting a detected
+    // tempo rewrites the beat grid, which must go through the captured event
+    // stream, and drawing buttons that do nothing is worse than drawing none.
+    bool   showCorrectionTools = false;
+    int    interpretation = 0;     // current TempoInterpretation choice
+    // The correction choice that turns this grid into the other engine's tempo,
+    // or 0 when that answer is not a simple ratio of this grid (then no
+    // interpretation can produce it and the line is informational).
+    int    alternateChoice = 0;
     bool   dynamic    = false;     // Dynamic (follow map) vs Straight (fixed)
     int    pitchRange = 8;         // +/-8 / 16 / 50 %
 
@@ -60,62 +74,118 @@ inline void tempoGraphGeometry (juce::Rectangle<float> area, const TempoPanelMod
     span = juce::jmax (1.0, hi - lo);
 }
 
+// The /2 x2 x1.5 x2/3 row. Values are BeatSyncEngine::TempoInterpretation
+// choice indices (that header is not included here, so they are mirrored;
+// StemDeckArchitectureContract checks the two agree).
+constexpr int kTempoCorrectionCount = 4;
+constexpr int kTempoCorrectionChoice[kTempoCorrectionCount] = { 1, 2, 3, 4 };
+constexpr const char* kTempoCorrectionLabel[kTempoCorrectionCount] = { "/2", "x2", "x1.5", "x2/3" };
+
+// Left-column rectangles, shared by drawing and hit-testing so a click lands
+// on what is drawn.
+struct TempoLeftColumn
+{
+    juce::Rectangle<float> column, title, bpm, source, hint, dynamic;
+    std::array<juce::Rectangle<float>, kTempoCorrectionCount> tools {};
+};
+
+inline TempoLeftColumn tempoLeftColumn (juce::Rectangle<float> area, const TempoPanelModel& m)
+{
+    TempoLeftColumn L;
+    auto b = area.reduced (12.0f, 10.0f);
+    L.column = b.removeFromLeft (150.0f);
+    auto left = L.column;
+    L.title  = left.removeFromTop (12.0f);
+    L.bpm    = left.removeFromTop (34.0f);
+    L.source = left.removeFromTop (14.0f);
+    const bool hasHint = m.alternateBpm > 1.0 || tempoLowConfidence (m.confidence);
+    if (hasHint)
+        L.hint = left.removeFromTop (14.0f);
+    if (m.showCorrectionTools)
+    {
+        auto tools = left.removeFromTop (18.0f);
+        const float tw = tools.getWidth() / (float) kTempoCorrectionCount;
+        for (auto& cell : L.tools)
+            cell = tools.removeFromLeft (tw).reduced (1.0f, 0.0f);
+    }
+    L.dynamic = left.removeFromTop (18.0f).withTrimmedTop (3.0f);
+    return L;
+}
+
 inline void drawTempoPanel (juce::Graphics& g, juce::Rectangle<float> area, const TempoPanelModel& m)
 {
     g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgPanel2));
-    g.fillRoundedRectangle (area, 8.0f);
-    g.setColour (stemdeck::tokens::c (stemdeck::tokens::borderSubtle));
-    g.drawRoundedRectangle (area.reduced (0.5f), 8.0f, 1.0f);
+    g.fillRoundedRectangle (area, stemdeck::tokens::radiusPanel);
 
     auto b = area.reduced (12.0f, 10.0f);
-    const bool lowConf = tempoLowConfidence (m.confidence);
+    const bool disputed = m.alternateBpm > 1.0;
+    const bool lowConf = disputed || tempoLowConfidence (m.confidence);
     const auto amber = stemdeck::tokens::c (stemdeck::tokens::warn2);
 
     // ── 5.1 Track BPM (left) ────────────────────────────────────────────────────
-    auto left = b.removeFromLeft (150.0f);
+    const auto L = tempoLeftColumn (area, m);
+    b.removeFromLeft (L.column.getWidth());
     {
         g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgTertiary));
         g.setFont (juce::FontOptions (8.0f, juce::Font::bold).withKerningFactor (0.08f));
-        g.drawText ("TRACK BPM", left.removeFromTop (12.0f).toNearestInt(), juce::Justification::centredLeft);
+        g.drawText ("TRACK BPM", L.title.toNearestInt(), juce::Justification::centredLeft);
 
-        auto row = left.removeFromTop (34.0f);
         g.setColour (lowConf ? amber : stemdeck::tokens::c (stemdeck::tokens::fgPrimary));
         g.setFont (juce::FontOptions (30.0f, juce::Font::bold));
-        g.drawText (juce::String (m.trackBpm, 1), row, juce::Justification::centredLeft);
+        g.drawText (juce::String (m.trackBpm, 1), L.bpm, juce::Justification::centredLeft);
 
         // source + confidence (italic + faded when low, per the AI-honesty rule).
-        auto conf = left.removeFromTop (14.0f);
         juce::Font cf (juce::FontOptions (10.0f)); cf.setItalic (lowConf);
         g.setColour ((lowConf ? amber : stemdeck::tokens::c (stemdeck::tokens::fgSecondary)).withAlpha (lowConf ? 0.8f : 1.0f));
         g.setFont (cf);
         g.drawText (m.confidence < 0.0f ? m.source : m.source + "  " + juce::String (m.confidence, 2),
-                    conf, juce::Justification::centredLeft);
+                    L.source, juce::Justification::centredLeft);
 
+        // The engines disagreed: name the other answer. Real disagreements are
+        // as often 3:2 (drum & bass read at 2/3 tempo) as 2:1, so a fixed "x2?"
+        // guess would be wrong about half the time. When the other answer is a
+        // simple ratio of this grid, the line is a button that applies it.
+        if (disputed)
+        {
+            const bool usable = m.alternateChoice > 0;
+            if (usable)
+            {
+                g.setColour (amber.withAlpha (0.16f));
+                g.fillRoundedRectangle (L.hint, 3.0f);
+            }
+            g.setColour (amber);
+            g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+            g.drawText ("other engine: " + juce::String (m.alternateBpm, 1)
+                            + (usable ? juce::String ("  - use") : juce::String ("?")),
+                        L.hint.reduced (usable ? 4.0f : 0.0f, 0.0f), juce::Justification::centredLeft);
+        }
         // low-confidence octave-error nudge (§5.1).
-        if (lowConf)
+        else if (lowConf)
         {
             g.setColour (amber);
             g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
             g.drawText ("might be " + juce::String (m.trackBpm * 2.0, 0) + "?  x2",
-                        left.removeFromTop (13.0f), juce::Justification::centredLeft);
+                        L.hint, juce::Justification::centredLeft);
         }
 
-        // ÷2 · ×2 · edit · tap
-        auto tools = left.removeFromTop (18.0f);
-        const char* lab[] = { "/2", "x2", "edit", "tap" };
-        const float tw = tools.getWidth() / 4.0f;
-        for (int i = 0; i < 4; ++i)
-        {
-            auto cell = tools.removeFromLeft (tw).reduced (1.0f, 0.0f);
-            g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgControl)); g.fillRoundedRectangle (cell, 3.0f);
-            g.setColour (i == 1 && lowConf ? amber : stemdeck::tokens::c (stemdeck::tokens::fgSecondary));   // ×2 pushed forward when low-conf
-            g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
-            g.drawText (lab[i], cell, juce::Justification::centred);
-        }
+        // Grid corrections: each sets the deck's TempoInterpretation (a captured,
+        // replayed parameter). Clicking the active one returns to the detection.
+        if (m.showCorrectionTools)
+            for (int i = 0; i < kTempoCorrectionCount; ++i)
+            {
+                const auto cell = L.tools[(size_t) i];
+                const bool on = m.interpretation == kTempoCorrectionChoice[i];
+                g.setColour (on ? stemdeck::tokens::c (stemdeck::tokens::deckA).withAlpha (0.28f)
+                                : stemdeck::tokens::c (stemdeck::tokens::bgControl));
+                g.fillRoundedRectangle (cell, 3.0f);
+                g.setColour (on ? stemdeck::tokens::c (stemdeck::tokens::deckA)
+                                : stemdeck::tokens::c (stemdeck::tokens::fgSecondary));
+                g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+                g.drawText (kTempoCorrectionLabel[i], cell, juce::Justification::centred);
+            }
 
         // Dynamic / Straight
-        auto ds = left.removeFromTop (18.0f).withTrimmedTop (3.0f);
-        auto half = ds.withWidth (ds.getWidth() / 2.0f);
+        auto half = L.dynamic.withWidth (L.dynamic.getWidth() / 2.0f);
         auto seg = [&] (juce::Rectangle<float> h, const juce::String& t, bool on)
         {
             if (on) { g.setColour (stemdeck::tokens::c (stemdeck::tokens::deckA).withAlpha (0.22f)); g.fillRoundedRectangle (h.reduced (1), 3.0f); }
@@ -230,8 +300,26 @@ public:
     // Fired whenever the retroactive lane is edited (normalised (beat, bpm) points).
     std::function<void (std::vector<std::pair<float, double>>)> onLaneChanged;
 
+    // Fired with a TempoInterpretation choice index (0 = back to the detection).
+    std::function<void (int)> onInterpretationChosen;
+
     void mouseDown (const juce::MouseEvent& e) override
     {
+        const auto L = tempoLeftColumn (getLocalBounds().toFloat(), model);
+        if (model.showCorrectionTools)
+            for (int i = 0; i < kTempoCorrectionCount; ++i)
+                if (L.tools[(size_t) i].contains (e.position))
+                {
+                    const int choice = kTempoCorrectionChoice[i];
+                    chooseInterpretation (model.interpretation == choice ? 0 : choice);
+                    return;
+                }
+        if (model.alternateBpm > 1.0 && model.alternateChoice > 0 && L.hint.contains (e.position))
+        {
+            chooseInterpretation (model.alternateChoice);
+            return;
+        }
+
         juce::Rectangle<float> graph; double lo, span;
         tempoGraphGeometry (getLocalBounds().toFloat(), model, graph, lo, span);
         if (! graph.contains (e.position)) { dragIdx = -1; return; }
@@ -272,6 +360,12 @@ public:
     }
 
 private:
+    void chooseInterpretation (int choice)
+    {
+        if (onInterpretationChosen)
+            onInterpretationChosen (choice);
+    }
+
     static double bpmAtY (float y, juce::Rectangle<float> graph, double lo, double span)
     {
         const double t = juce::jlimit (0.0, 1.0, (double) (graph.getBottom() - y) / graph.getHeight());

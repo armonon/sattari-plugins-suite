@@ -119,7 +119,12 @@ int main()
         fillInput();
         monoMidi.clear();
         monoProcessor.processBlock (monoDevice, monoMidi);
-        check (monoDevice.getMagnitude (0, blockSize) < 1.0e-6f,
+        // The master limiter looks ahead: the first `latency` output samples are the
+        // previous (monitored) block still leaving. This block's input starts after them.
+        const int monoLatency = monoProcessor.getLatencySamples();
+        check (monoLatency < blockSize, "the block is longer than the master latency");
+        check (monoDevice.getMagnitude (0, monoLatency, blockSize - monoLatency) < 1.0e-6f
+                   && monoDevice.getMagnitude (1, monoLatency, blockSize - monoLatency) < 1.0e-6f,
                "starting recording does not enable legacy microphone monitoring");
         monoProcessor.stopMasterRecording();
         juce::AudioFormatManager formats;
@@ -229,8 +234,11 @@ int main()
     }
     midi.clear();
     processor.processBlock (audio, midi);
-    check (audio.getMagnitude (0, 0, blockSize) < 1.0e-6f
-               && audio.getMagnitude (1, 0, blockSize) < 1.0e-6f,
+    // Skip the previous, monitored block still leaving the limiter's lookahead.
+    const int latency = processor.getLatencySamples();
+    check (latency < blockSize, "the block is longer than the master latency");
+    check (audio.getMagnitude (0, latency, blockSize - latency) < 1.0e-6f
+               && audio.getMagnitude (1, latency, blockSize - latency) < 1.0e-6f,
            "monitor-off silences only the live mix path");
     const float monitorOffActivity =
         processor.getChannelActivity (inputIndex);

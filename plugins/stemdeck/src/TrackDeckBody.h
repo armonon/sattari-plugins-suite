@@ -29,6 +29,8 @@
 #include "BeatSyncEngine.h"
 #include "TrackAnalysis.h"
 #include "StemGain.h"
+#include "StemPrint.h"
+#include "KeyMatch.h"
 
 // Per-block parameter snapshot for one TrackDeck. Plain values; filled by the owner
 // each block. Stem gains are raw PERCENT (converted to linear inside processInto,
@@ -39,7 +41,7 @@ struct TrackDeckParams
     float volume = 0.0f, fader = 1.0f;
     float low = 0.0f, mid = 0.0f, high = 0.0f, filter = 0.5f;
     float pitch = 0.0f, bpm = 120.0f, beatOffset = 0.0f, downbeat = 0.0f;
-    int   tempoInterp = 0, syncMode = 0, keyTarget = 0;
+    int   tempoInterp = 0, syncMode = 0, keyTarget = 0, keyMatch = 0;
     int   warpRevision = 0;
     bool  keyLock = false, liveKey = false;
     std::array<float, DeckPlayer::numStemLanes> stemGainPercent { { 100.0f, 100.0f, 100.0f, 100.0f, 100.0f } };
@@ -49,11 +51,13 @@ struct TrackDeckParams
     float revMix = 0.0f, echoMix = 0.0f;
 
     // Globals the deck render reads.
-    bool  hostSync = false, beatSync = false, deckSync = true;
+    bool  hostSync = false, beatSync = true, deckSync = true;
     int   masterKey = 0;
+    bool  masterKeyMinor = false;
 
     // Live-key harmonic-match inputs (published from the deck's live analysis).
     int   liveKeyPitchClass = -1;
+    bool  liveKeyMinor = false;
     float liveKeyConfidence  = 0.0f;
 };
 
@@ -92,6 +96,17 @@ public:
         deck.prepare (preparedRate, block, preparedChannels);
         deckFX.prepare (preparedRate, block);
         rtss.prepare (preparedRate, block);
+        rtssIdle = true;
+        splitMix.reset (preparedRate, kSplitCrossfadeSeconds);
+        splitMix.setCurrentAndTargetValue (0.0f);
+        for (int stem = 0; stem < 4; ++stem)
+        {
+            auto& smoother = stemGainGlide[(size_t) stem];
+            smoother.reset (preparedRate, DeckPlayer::kStemGainGlideSeconds);
+            smoother.setCurrentAndTargetValue (stemdeck::stemgain::percentToLinear (
+                params.stemGainPercent[(size_t) (DeckPlayer::drumsStem + stem)]));
+            stemRampStart[(size_t) stem] = stemRampEnd[(size_t) stem] = smoother.getCurrentValue();
+        }
         for (auto& fx : stemFx) fx.prepare (preparedRate, block, preparedChannels);
 
         // Half a second of headroom per stem covers any realistic plugin latency and is
@@ -161,29 +176,32 @@ public:
             // dragged BPM or downbeat—the worst possible moment for a live tool.
         }
 
-        const bool hostTempoSync = params.hostSync && ctx.transport.bpm > 1.0;
+        // The project grid is independent of WHICH clock drives it: "Follow Host
+        // Tempo" only picks host vs. Songboard's own master BPM (TransportSync
+        // already feeds the internal BPM when it is off or there is no host).
+        // Turning it off must never silently un-warp every track.
+        const bool projectClockValid = ctx.transport.bpm > 1.0;
 
         // ── Harmonic-match key (live estimate first, else the loaded analysis) ──
-        int keyPc = -1; bool keyHas = false;
+        stemdeck::keymatch::Key trackKey;
         if (params.liveKey && params.liveKeyPitchClass >= 0 && params.liveKeyPitchClass < 12 && params.liveKeyConfidence > 0.0f)
-        {
-            keyHas = true; keyPc = params.liveKeyPitchClass;
-        }
+            trackKey = { params.liveKeyPitchClass, params.liveKeyMinor };
         else if (deckAudio && analysis.hasKey())
-        {
-            keyHas = true; keyPc = analysis.keyPitchClass;
-        }
-        const int   targetKey  = keyTargetToPitchClass (params.masterKey > 0 ? params.masterKey : params.keyTarget);
-        const float matchShift = (keyHas && targetKey >= 0)
-                               ? (float) TrackAnalyzer::nearestSemitoneDelta (keyPc, targetKey) : 0.0f;
+            trackKey = { analysis.keyPitchClass, analysis.keyIsMinor };
+        const float matchShift = (float) stemdeck::keymatch::effectiveShift (
+            trackKey, { params.keyMatch, params.masterKey, params.masterKeyMinor, params.keyTarget });
+        // A key match is a transpose at the SAME tempo, which only a
+        // pitch-preserving path can do; the resample fallback would also change
+        // the speed. So an active match engages key lock for as long as it shifts.
+        const bool preservePitch = params.keyLock || (params.keyMatch != 0 && matchShift != 0.0f);
 
         const auto& gridInUse = heldGrid != nullptr ? heldGrid->grid : cachedGrid;
         const auto warpPlan = warp.makePlan (ctx.transport, gridInUse,
                                              deckAudio ? deckAudio->sourceSampleRate : preparedRate,
                                              deckAudio ? (double) deckAudio->numSourceSamples() : 0.0,
                                              params.pitch + matchShift,
-                                             params.keyLock,
-                                             hostTempoSync && params.beatSync && params.deckSync,
+                                             preservePitch,
+                                             projectClockValid && params.beatSync && params.deckSync,
                                              /*wantStatus*/ false);
 
         // ── Per-stem gains (percent → linear) and pitch ──
@@ -193,6 +211,20 @@ public:
             stemGains[(size_t) lane]    = stemdeck::stemgain::percentToLinear (params.stemGainPercent[(size_t) lane]);
             stemPitchArr[(size_t) lane] = (lane >= DeckPlayer::drumsStem && lane <= DeckPlayer::vocalsStem)
                                         ? params.stemPitch[(size_t) lane] : 0.0f;
+        }
+
+        // ── Block-level stem gain glide for the paths that remix AFTER the deck
+        // (live separator, prepared-stem FX). Same time constant as DeckPlayer's
+        // per-sample glide; applied with addFromWithRamp so it is click-free.
+        for (int stem = 0; stem < 4; ++stem)
+        {
+            auto& smoother = stemGainGlide[(size_t) stem];
+            const float target = stemGains[(size_t) (DeckPlayer::drumsStem + stem)];
+            if (params.play) smoother.setTargetValue (target);
+            else             smoother.setCurrentAndTargetValue (target);
+            stemRampStart[(size_t) stem] = smoother.getCurrentValue();
+            smoother.skip (n);
+            stemRampEnd[(size_t) stem] = smoother.getCurrentValue();
         }
 
         // ── Deck playback (writes the summed stem mix into the cleared scratch) ──
@@ -218,6 +250,7 @@ public:
                 stem->clear (0, n);
             }
         preFaderScratch.clear (0, n);
+        const double positionBefore = deck.getPlayheadReferenceSamples();
         deck.process (scratch, 0, n, params.play, params.volume, params.fader,
                       params.low, params.mid, params.high, params.filter, 1.0f,
                       warpPlan.timePitch, stemGains, stemPitchArr, warpPlan.beatSync,
@@ -228,10 +261,39 @@ public:
         if (onPreFaderCapture)
             onPreFaderCapture (preFaderScratch, n);
 
+        // What this deck was told to do this block, for printing clean stems after
+        // the take (StemPrint.h). Plain numbers only; the receiver decides to keep it.
+        if (onDrive)
+        {
+            stemdeck::stemprint::DriveRecord r;
+            r.play = params.play;
+            r.tempo = warpPlan.timePitch.tempoRatio;
+            r.pitch = warpPlan.timePitch.pitchRatio;
+            r.rate  = warpPlan.timePitch.sourceRateMultiplier;
+            r.keepPitch = warpPlan.timePitch.pitchPreservingActive;
+            r.synced = warpPlan.beatSync.syncEnabled && warpPlan.beatSync.hasLockedSourcePosition;
+            r.locked = r.synced ? warpPlan.beatSync.lockedSourcePositionSamples : 0.0;
+            r.syncOffset = r.synced ? deck.getSyncOffsetSamples() : 0.0;
+            r.position = positionBefore;
+            r.seek = deck.getConsumedSeekSamples();
+            r.loopOn = deck.isLoopActive();
+            r.loopIn = deck.getLoopInSamples(); r.loopOut = deck.getLoopOutSamples();
+            r.slip = deck.isSlipEnabled();
+            r.original = deck.isOriginalMixPlayback();
+            r.directStems = hasPreparedStems && ! correctionPreview;
+            r.stemPlugins = stemPluginProcessingRequired.load (std::memory_order_acquire);
+            r.stemPitch = stemPitchArr; r.stemGain = stemGains;
+            if (! r.original)   // the original mix plays without any of them
+                for (size_t lane = 0; lane < r.stemSend.size(); ++lane) { r.stemFilter[lane] = params.stemFilt[lane]; r.stemSend[lane] = params.stemSend[lane]; }
+            r.trim = juce::Decibels::decibelsToGain (juce::jlimit (-60.0f, 9.542425f, params.volume));
+            r.level = juce::jlimit (0.0f, 1.0f, params.fader);
+            onDrive (r, n, deckAudio.get());
+        }
+
         // ── Real-time stem separation (only when no offline stem files are loaded) ──
         if (processPreparedStems)
         {
-            renderPreparedStemEffects (scratch, isolated, stemGains, n);
+            renderPreparedStemEffects (scratch, isolated, n);
             deck.finishStemMix (scratch, n, params.volume, params.fader,
                                 params.low, params.mid, params.high, params.filter, 1.0f);
         }
@@ -268,10 +330,6 @@ private:
         }
     };
 
-    static int keyTargetToPitchClass (int choiceIndex) noexcept
-    {
-        return choiceIndex > 0 ? juce::jlimit (0, 11, choiceIndex - 1) : -1;
-    }
 
     void renderRealtimeSeparation (juce::AudioBuffer<float>& deckBuffer, int n) noexcept
     {
@@ -280,17 +338,19 @@ private:
             hasOfflineStems = hasOfflineStems || deck.getStemAudio (lane) != nullptr;
 
         if (deck.isOriginalMixPlayback() || hasOfflineStems || deckBuffer.getNumChannels() < 2)
+        {
+            rtssIdle = true;
+            splitMix.setCurrentAndTargetValue (0.0f);
             return;
+        }
 
-        using stemdeck::stemgain::percentToLinear;
-        const float gDrums  = percentToLinear (params.stemGainPercent[(size_t) DeckPlayer::drumsStem]);
-        const float gBass   = percentToLinear (params.stemGainPercent[(size_t) DeckPlayer::bassStem]);
-        const float gMusic  = percentToLinear (params.stemGainPercent[(size_t) DeckPlayer::musicStem]);
-        const float gVocals = percentToLinear (params.stemGainPercent[(size_t) DeckPlayer::vocalsStem]);
-        const bool anyStemMoved = (gDrums  < 0.999f || gDrums  > 1.001f)
-                               || (gBass   < 0.999f || gBass   > 1.001f)
-                               || (gMusic  < 0.999f || gMusic  > 1.001f)
-                               || (gVocals < 0.999f || gVocals > 1.001f);
+        // A stem counts as moved while it is off unity at EITHER end of this
+        // block's glide, so the separator stays engaged until a knob returned to
+        // 100 has actually arrived there — bypassing mid-ramp would be a step.
+        const auto offUnity = [] (float g) { return g < 0.999f || g > 1.001f; };
+        bool anyStemMoved = false;
+        for (int stem = 0; stem < 4; ++stem)
+            anyStemMoved = anyStemMoved || offUnity (stemRampStart[(size_t) stem]) || offUnity (stemRampEnd[(size_t) stem]);
         bool anyBuiltInStemFx = false;
         for (int lane = DeckPlayer::drumsStem; lane <= DeckPlayer::vocalsStem; ++lane)
             anyBuiltInStemFx = anyBuiltInStemFx
@@ -298,16 +358,36 @@ private:
                 || params.stemSend[(size_t) lane] > 0.0005f;
         const bool hasStemPlugins = stemPluginProcessingRequired.load (std::memory_order_acquire);
 
-        // Separating and immediately re-summing a unity, effect-free full mix cannot
-        // change the sound. Avoid the separator entirely in the overwhelmingly common
-        // case; it is one of the most expensive jobs in the live render path.
-        if (! anyStemMoved && ! anyBuiltInStemFx && ! hasStemPlugins)
+        // Separating and immediately re-summing a unity, effect-free full mix
+        // cannot help, and the split sums to an allpass of the input rather than
+        // the input (RealTimeStemSeparator.h). Avoid the separator entirely in the
+        // overwhelmingly common case — it is also one of the most expensive jobs
+        // in the live render path — and crossfade dry <-> split around it so
+        // engaging or bypassing it is never a hard switch.
+        const bool wantSplit = anyStemMoved || anyBuiltInStemFx || hasStemPlugins;
+        splitMix.setTargetValue (wantSplit ? 1.0f : 0.0f);
+        const float mix0 = splitMix.getCurrentValue();
+        splitMix.skip (n);
+        const float mix1 = splitMix.getCurrentValue();
+        if (! wantSplit && mix0 <= 0.0f && mix1 <= 0.0f)
+        {
+            rtssIdle = true;
             return;
+        }
 
         const int ch = deckBuffer.getNumChannels();
         for (auto* b : { &drums, &bass, &music, &vocals })
             if (b->getNumSamples() < n)
                 return; // host exceeded prepare() contract; never allocate in render
+
+        // Re-engaging after a bypass: the crossover and envelope state describe
+        // audio from whenever the separator last ran. Start clean instead; the
+        // crossfade starts fully dry, so the cold filters are inaudible.
+        if (rtssIdle)
+        {
+            rtss.reset();
+            rtssIdle = false;
+        }
 
         rtss.process (deckBuffer.getReadPointer (0), deckBuffer.getReadPointer (1), n,
                       drums .getWritePointer (0), drums .getWritePointer (ch > 1 ? 1 : 0),
@@ -317,7 +397,6 @@ private:
         ++realtimeSeparationBlocks;
 
         juce::AudioBuffer<float>* stemBufs[4] = { &drums, &bass, &music, &vocals };
-        bool anyStemFx = false;
         for (int s = 0; s < 4; ++s)
         {
             const int lane = DeckPlayer::drumsStem + s;
@@ -325,7 +404,6 @@ private:
             const float send = params.stemSend[(size_t) lane];
             if (std::abs (filt - 0.5f) > 0.005f || send > 0.0005f)
             {
-                anyStemFx = true;
                 juce::AudioBuffer<float> view (stemBufs[s]->getArrayOfWritePointers(), ch, n);
                 stemFx[(size_t) s].process (view, filt, send);
             }
@@ -333,34 +411,28 @@ private:
 
         // Per-stem plugin chains, then align them all to the slowest one.
         if (hasStemPlugins && onStemFx)
-        {
             for (int s = 0; s < 4; ++s)
             {
                 juce::AudioBuffer<float> view (stemBufs[s]->getArrayOfWritePointers(), ch, n);
                 onStemFx (s, view);
             }
-            anyStemFx = true;   // buffers may have changed even at unity gain
-        }
         applyStemCompensation (stemBufs, ch, n);
 
-        if (anyStemMoved || anyStemFx)
-        {
-            // Re-mix with each stem's own gain ONLY — deck.process already applied the
-            // full-mix gain to the signal these stems were split from (avoid gFull^2).
-            deckBuffer.clear (0, n);
-            for (int c = 0; c < ch; ++c)
-            {
-                deckBuffer.addFrom (c, 0, drums,  c, 0, n, gDrums);
-                deckBuffer.addFrom (c, 0, bass,   c, 0, n, gBass);
-                deckBuffer.addFrom (c, 0, music,  c, 0, n, gMusic);
-                deckBuffer.addFrom (c, 0, vocals, c, 0, n, gVocals);
-            }
-        }
+        // dry * (1 - mix) + sum(stem * gain) * mix. Each stem uses its OWN gain
+        // only — deck.process already applied the full-mix gain to the signal
+        // these stems were split from (avoid gFull^2). Both factors ramp
+        // linearly across the block; their product is close enough to linear
+        // over one block for a click-free fade.
+        deckBuffer.applyGainRamp (0, n, 1.0f - mix0, 1.0f - mix1);
+        for (int c = 0; c < ch; ++c)
+            for (int s = 0; s < 4; ++s)
+                deckBuffer.addFromWithRamp (c, 0, stemBufs[s]->getReadPointer (c), n,
+                                            stemRampStart[(size_t) s] * mix0,
+                                            stemRampEnd[(size_t) s]   * mix1);
     }
 
     void renderPreparedStemEffects (juce::AudioBuffer<float>& fullMix,
                                      const DeckPlayer::StemCaptureBuffers& stems,
-                                     const std::array<float, DeckPlayer::numStemLanes>& gains,
                                      int n) noexcept
     {
         const int ch = juce::jmin (fullMix.getNumChannels(), preparedChannels);
@@ -379,19 +451,28 @@ private:
         delayStemBuffer (fullMix, 4, getMaxStemChainLatency(), ch, n);
         for (int stem = 0; stem < 4; ++stem)
             for (int channel = 0; channel < ch; ++channel)
-                fullMix.addFrom (channel, 0, *stems[(size_t) stem], channel, 0, n,
-                                 gains[(size_t) stem + DeckPlayer::drumsStem]);
+                fullMix.addFromWithRamp (channel, 0, stems[(size_t) stem]->getReadPointer (channel), n,
+                                         stemRampStart[(size_t) stem], stemRampEnd[(size_t) stem]);
     }
 
     DeckPlayer               deck;
     DeckFX                   deckFX;
     RealTimeStemSeparator    rtss;
+    bool                     rtssIdle = true;   // audio thread: separator was bypassed last block
+    // Dry <-> live-split crossfade. Short: it only has to hide the allpass
+    // phase difference below the 180 Hz crossover, not shape a musical move.
+    static constexpr double  kSplitCrossfadeSeconds = 0.020;
+    juce::LinearSmoothedValue<float> splitMix;
+    std::array<juce::LinearSmoothedValue<float>, 4> stemGainGlide;   // drums, bass, music, vocals
+    std::array<float, 4>     stemRampStart { { 1.0f, 1.0f, 1.0f, 1.0f } };
+    std::array<float, 4>     stemRampEnd   { { 1.0f, 1.0f, 1.0f, 1.0f } };
     // Set once by the host; called on the AUDIO thread for each stem. std::function
     // dispatch does not allocate, and this mirrors how Channel::onPostBody already
     // reaches the host's plugin graph.
 public:
     std::function<void (int stemIndex, juce::AudioBuffer<float>&)> onStemFx;
     std::function<void (juce::AudioBuffer<float>&, int numSamples)> onPreFaderCapture;
+    std::function<void (stemdeck::stemprint::DriveRecord, int numSamples, const DeckPlayer::LoadedAudio*)> onDrive;
 
     // Message thread: publish each stem chain's reported latency.
     void setStemChainLatency (int stemIndex, int samples) noexcept

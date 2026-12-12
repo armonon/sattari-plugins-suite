@@ -307,7 +307,12 @@ void testReadableThemeContrast()
         for (const auto text : { T::fgPrimary, T::fgSecondary, T::fgTertiary, T::fgMuted })
             check (contrast (text, surface) >= 4.5, "small-text palette contrast >= 4.5:1");
     check (contrast (T::bgApp, T::selected) >= 4.5, "primary action text contrast");
-    check (contrast (T::fgPrimary, T::recordFill) >= 4.5, "record action text contrast");
+    check (contrast (T::barText, T::recordFill) >= 4.5, "record action text contrast");
+    for (const auto block : { T::blockVox, T::blockDrm, T::blockBas, T::blockOth, T::blockOff })
+        check (contrast (T::blockInk, block) >= 4.5, "stem block text contrast");
+    for (const auto face : { T::barFace, T::barControl })
+        for (const auto text : { T::barText, T::barTextDim })
+            check (contrast (text, face) >= 4.5, "action bar text contrast");
 }
 } // namespace
 

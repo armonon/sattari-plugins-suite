@@ -1,5 +1,6 @@
 #pragma once
 
+#include "StemDeckLookAndFeel.h"
 #include <JuceHeader.h>
 #include <sattari_audio_core/SattariBranding.h>
 #include <functional>
@@ -86,7 +87,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        using namespace sattari::brand;
+        using namespace stemdeck::palette;
         auto b = getLocalBounds();
         g.fillAll (juce::Colour (kPanelDeep).darker (0.2f));
 
@@ -167,8 +168,6 @@ public:
             const float vel = juce::jlimit (0.2f, 1.0f, (float) n.velocity / 127.0f);
             g.setColour (juce::Colour (kAccent).withAlpha (0.40f + 0.55f * vel));
             g.fillRoundedRectangle (r, 2.0f);
-            g.setColour (juce::Colours::white.withAlpha (0.5f));
-            g.drawRoundedRectangle (r, 2.0f, 1.0f);
         }
 
         // ── Velocity editor panel ────────────────────────────────────────────

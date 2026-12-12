@@ -3,6 +3,8 @@
 #include <sattari_audio_core/SattariBranding.h>
 #if SATTARI_STEMDECK_NATIVE_MOBILE
  #include "MobileDesignTokens.h"
+#else
+ #include "StemDeckLookAndFeel.h"
 #endif
 
 namespace
@@ -297,7 +299,11 @@ void WaveformDisplay::mouseWheelMove (const juce::MouseEvent&, const juce::Mouse
 
 void WaveformDisplay::paint (juce::Graphics& g)
 {
-    using namespace sattari::brand;
+   #if SATTARI_STEMDECK_NATIVE_MOBILE
+    using namespace sattari::brand;      // the iPhone app keeps its own dark look
+   #else
+    using namespace stemdeck::palette;
+   #endif
     // Paint into a logical left-to-right timeline, then rotate that timeline
     // clockwise for compact monitors. This keeps the waveform, loop, beat grid,
     // cues and playhead on one shared time transform instead of maintaining a
@@ -365,7 +371,7 @@ void WaveformDisplay::paint (juce::Graphics& g)
         const auto loopRect = juce::Rectangle<float> (inX, wave.getY(), outX - inX, wave.getHeight());
         g.setColour (accent.withAlpha (loopActive ? 0.22f : 0.10f));
         g.fillRect (loopRect);
-        g.setColour (accent.brighter (0.4f).withAlpha (loopActive ? 0.9f : 0.5f));
+        g.setColour (accent.darker (0.2f).withAlpha (loopActive ? 0.9f : 0.5f));
         g.drawLine (inX,  wave.getY(), inX,  wave.getBottom(), 1.5f);
         g.drawLine (outX, wave.getY(), outX, wave.getBottom(), 1.5f);
     }

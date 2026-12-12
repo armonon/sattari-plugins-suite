@@ -28,6 +28,16 @@ public:
         return writeWav (buf, s.sampleRate, out, bitDepth);
     }
 
+    // Tempo re-export: render with explicit options (e.g. TempoMode::keyLockedStretch
+    // after SessionModel::setMasterTempo) and get back what the render actually did.
+    static bool renderToWav (const SessionModel& s, const SessionRenderer::AudioProvider& provider,
+                             const juce::File& out, const SessionRenderer::Options& options,
+                             SessionRenderer::Report& report, int bitDepth = 24)
+    {
+        const auto buf = SessionRenderer::render (s, provider, options, report);
+        return writeWav (buf, s.sampleRate, out, bitDepth);
+    }
+
     static bool writeWav (const juce::AudioBuffer<float>& buf, double sr, const juce::File& out, int bitDepth = 24)
     {
         out.getParentDirectory().createDirectory();

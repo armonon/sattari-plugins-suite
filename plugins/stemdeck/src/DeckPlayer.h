@@ -35,6 +35,8 @@ public:
 
     struct LoadedAudio
     {
+        // Names this load across threads without sharing ownership (StemPrint's log).
+        std::uint32_t identity = nextIdentity();
         juce::AudioBuffer<float> audio;
         std::shared_ptr<ChunkedAudioFile> streamed;
         std::shared_ptr<const ProgressiveStemBuffer> progressive;
@@ -54,6 +56,9 @@ public:
         }
     };
 
+    static std::uint32_t nextIdentity() noexcept
+    { static std::atomic<std::uint32_t> last { 0 }; return last.fetch_add (1, std::memory_order_relaxed) + 1; }
+
     static juce::String stemLaneId (int laneIndex);
     static juce::String stemLaneLabel (int laneIndex);
 
@@ -66,8 +71,17 @@ public:
     juce::String getPath() const;
     juce::String getStemPath (int laneIndex) const;
     void seekStart();
+    // The host is rendering offline: wait for the disk instead of printing silence.
+    void setOfflineReads (bool shouldWait) noexcept { offlineReads.store (shouldWait, std::memory_order_relaxed); }
+    std::atomic<bool> offlineReads { false };
+    // Offline drivers only (StemPrint), between process() calls: put the player where
+    // another one was. Unlike a seek this does not re-anchor the sync lock, so it then
+    // converges on the grid exactly as the original did.
+    void resumeAt (double referenceSamples, double syncOffset) noexcept;
     void seekToSamples (double referenceSamples);   // thread-safe — queued for next process()
     double getPlayheadReferenceSamples() const noexcept;
+    // Audio thread only: the seek the last process() call consumed, or -1.
+    double getConsumedSeekSamples() const noexcept { return consumedSeekSamples; }
     bool isStemBuffering() const noexcept { return stemBuffering.load (std::memory_order_relaxed); }
     double getStemPreparationReferenceSamples() const noexcept
     { return isStemBuffering() ? stemPreparationSamples.load (std::memory_order_relaxed) : getPlayheadReferenceSamples(); }
@@ -108,6 +122,27 @@ public:
     void setRefinedAnalysis (std::shared_ptr<const TrackAnalysis> a);
     std::shared_ptr<const TrackAnalysis> getRefinedAnalysis() const noexcept
     { return std::atomic_load (&refinedAnalysis); }
+
+    // ── Waiting analysis (neural pass finished mid-take) ──────────────────────
+    // The neural pass can finish while this deck plays or a take is captured.
+    // Publishing it then moves the grid under the performer (loops and sync jump),
+    // and a take must run on ONE analysis version so its replay can pin it. The
+    // processor parks the result here and publishes it at the next safe moment.
+    // Workers set it; the message thread takes it. Never touched by the audio thread.
+    struct WaitingAnalysis
+    {
+        std::shared_ptr<const TrackAnalysis> analysis;
+        const void* source = nullptr;   // the LoadedAudio it was computed for
+        juce::String path;
+    };
+    void setWaitingAnalysis (WaitingAnalysis waiting);
+    WaitingAnalysis takeWaitingAnalysis();
+    std::shared_ptr<const TrackAnalysis> getWaitingAnalysis() const;
+    void clearWaitingAnalysis() { (void) takeWaitingAnalysis(); }
+    // Neural passes queued or running for this deck (0 when none).
+    void beginAnalysisRefine() noexcept { analysisRefinesInFlight.fetch_add (1, std::memory_order_acq_rel); }
+    void endAnalysisRefine()   noexcept { analysisRefinesInFlight.fetch_sub (1, std::memory_order_acq_rel); }
+    bool isAnalysisRefining() const noexcept { return analysisRefinesInFlight.load (std::memory_order_acquire) > 0; }
 
     void process (juce::AudioBuffer<float>& destination,
                   int startSample,
@@ -183,7 +218,7 @@ private:
                                float highDb,
                                float filterControl,
                                const TimePitchDecision& timePitch,
-                               const std::array<float, numStemLanes>& stemLaneGains,
+                               std::array<float, numStemLanes>& stemLaneGains,
                                const BeatSyncEngine::PlaybackPlan& beatSyncPlan,
                                const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio,
                                const StreamReadViews& readViews,
@@ -196,7 +231,7 @@ private:
                               const StreamReadViews& readViews,
                               double referenceSampleRate,
                               double sourceLength,
-                              const std::array<float, numStemLanes>& stemLaneGains);
+                              std::array<float, numStemLanes>& stemLaneGains);
 #endif
 
     std::array<std::shared_ptr<const LoadedAudio>, numStemLanes> loadedAudio;
@@ -216,12 +251,51 @@ private:
     // decks in phase with un-key-locked ones (a beat-matching correctness issue).
     std::atomic<int> timeStretchLatency { 0 };
     std::shared_ptr<const TrackAnalysis> refinedAnalysis;   // atomic_load/store only
+    WaitingAnalysis waitingAnalysis;                        // publicationLock
+    std::atomic<int> analysisRefinesInFlight { 0 };
     std::atomic<double> pendingSeekSamples    { -1.0 };
+    double              consumedSeekSamples = -1.0;   // audio thread only
     // A manual seek on a phase-locked deck establishes a new phrase offset from
     // the master transport. Without this, the next audio block's strict sync plan
     // overwrites the seek and the waveform visibly snaps back.
     double              manualSyncOffsetSamples = 0.0; // audio thread only
     std::atomic<double> publicSyncOffsetSamples { 0.0 };
+    // One loop rule for every render path. Before this existed only the plain
+    // resample path honoured a loop: key lock (granular / Rubber Band) ignored it,
+    // and a synced deck re-derived its position from the grid every block, which
+    // jumped straight back out of the loop. Positions BEFORE loopIn play through
+    // normally (a loop set ahead of the playhead); anything at/after loopOut folds
+    // back by whole loop lengths, so a beat-length loop keeps grid phase.
+    struct LoopWindow { bool active = false; double in = 0.0, out = 0.0; };
+    LoopWindow readLoopWindow() const noexcept
+    {
+        LoopWindow w;
+        w.in  = loopInRefSamples.load  (std::memory_order_relaxed);
+        w.out = loopOutRefSamples.load (std::memory_order_relaxed);
+        w.active = loopActiveFlag.load (std::memory_order_relaxed) && w.in >= 0.0 && w.out > w.in + 64.0;
+        return w;
+    }
+    static double foldIntoLoop (double position, const LoopWindow& w) noexcept
+    {
+        if (! w.active || position < w.out) return position;
+        return w.in + std::fmod (position - w.in, w.out - w.in);
+    }
+    LoopWindow rubberBandLoop;   // audio thread: loop in force while feeding the stretcher
+
+    // Stem gain glide. Linear over a fixed TIME, not per block, so the audible
+    // ramp is the same at any host block size (render determinism across buffer
+    // sizes is a project constraint). 30 ms: long enough that a kill from unity
+    // to silence does not click, short enough that a hand on a knob feels direct.
+public:
+    static constexpr double kStemGainGlideSeconds = 0.030;
+private:
+    std::array<juce::LinearSmoothedValue<float>, numStemLanes> stemGainSmoothers;
+    bool stemGainsPrimed = false;   // first block after prepare/load snaps, never glides from 0
+    void advanceStemGains (std::array<float, numStemLanes>& gains) noexcept
+    {
+        for (int lane = 0; lane < numStemLanes; ++lane)
+            gains[(size_t) lane] = stemGainSmoothers[(size_t) lane].getNextValue();
+    }
     std::atomic<double> loopInRefSamples      { -1.0 };
     std::atomic<double> loopOutRefSamples     { -1.0 };
     std::atomic<bool>   loopActiveFlag        { false };

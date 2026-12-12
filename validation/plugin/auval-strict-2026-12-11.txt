@@ -1,0 +1,2856 @@
+
+    AU Validation Tool
+    Version: 1.10.0 
+    Copyright 2003-2019, Apple Inc. All Rights Reserved.
+    Specify -h (-help) for command options
+
+--------------------------------------------------
+VALIDATING AUDIO UNIT: 'aumu' - 'Sd01' - 'Satr'
+--------------------------------------------------
+Manufacturer String: Sattari
+AudioUnit Name: Sattari Songboard
+Component Version: 0.5.0 (0x500)
+
+* * PASS
+--------------------------------------------------
+TESTING OPEN TIMES:
+COLD:
+Time to open AudioUnit:         556.168 ms
+WARM:
+Time to open AudioUnit:         9.372  ms
+This AudioUnit is a version 2 implementation.
+FIRST TIME:
+Time for initialization:        50.833 ms
+
+* * PASS
+--------------------------------------------------
+VERIFYING DEFAULT SCOPE FORMATS:
+Input Scope Bus Configuration:
+ Default Bus Count:1
+    Bus Name: Mic / Input
+    Default Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+
+Output Scope Bus Configuration:
+ Default Bus Count:2
+    Bus Name: Output
+    Format Bus 0: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+    Bus Name: Headphones / Cue
+    Format Bus 1: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+    Bus 0, Has Channel Layouts: 0x640001 0x650002 0x660002 0x670002 0x6A0002 
+    Default Layout (bus 0):
+	Tag=0x650002, Num Chan Descs=0
+    Bus 1, Has Channel Layouts: 0x650002 0x660002 0x670002 0x6A0002 0x930000 
+    Default Layout (bus 1):
+	Tag=0x650002, Num Chan Descs=0
+
+* * PASS
+--------------------------------------------------
+VERIFYING REQUIRED PROPERTIES:
+
+* * PASS
+--------------------------------------------------
+VERIFYING RECOMMENDED PROPERTIES:
+  VERIFYING PROPERTY: Latency
+    PASS
+
+* * PASS
+--------------------------------------------------
+VERIFYING OPTIONAL PROPERTIES:
+  VERIFYING PROPERTY: Tail Time
+    PASS
+  VERIFYING PROPERTY: Bypass Effect
+    PASS
+
+* * PASS
+--------------------------------------------------
+VERIFYING SPECIAL PROPERTIES:
+
+VERIFYING CUSTOM UI
+Cocoa Views Available: 1
+  JUCE_AUCocoaViewClass_58c85a84ff32d925
+    PASS
+
+HAS FACTORY PRESETS
+    ID:   0    Name: Untitled
+
+VERIFYING CLASS INFO
+    PASS
+
+TESTING HOST CALLBACKS
+    PASS
+
+* * PASS
+--------------------------------------------------
+PUBLISHED PARAMETER INFO:
+
+# # # 339 Global Scope Parameters:
+Parameter ID:15918290
+Name: Deck B Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:28808735
+Name: Deck A Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:45286939
+Name: Deck G Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:54144367
+Name: Deck A Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:74627276
+Name: Crossfader Reverse
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:90744120
+Name: Deck E Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:103137303
+Name: Deck B Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:103761804
+Name: Deck D Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:103783808
+Name: Deck D Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:104145289
+Name: Deck D Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:107404886
+Name: Deck F Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:113758397
+Name: Deck H Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:135867855
+Name: Deck E Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:135889859
+Name: Deck E Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:136251340
+Name: Deck E Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:139410739
+Name: Deck B Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:143410847
+Name: Transition From
+Parameter Type: Indexed
+Values: Minimum = A, Default = A, Maximum = H
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 8
+Value: 0,  String: A
+Value: 1,  String: B
+Value: 2,  String: C
+Value: 3,  String: D
+Value: 4,  String: E
+Value: 5,  String: F
+Value: 6,  String: G
+Value: 7,  String: H
+  -parameter PASS
+
+Parameter ID:147806966
+Name: Deck H Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:148091034
+Name: Transition Curve
+Parameter Type: Indexed
+Values: Minimum = Smooth, Default = Smooth, Maximum = Reverse
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Smooth
+Value: 1,  String: Linear
+Value: 2,  String: Sharp
+Value: 3,  String: Reverse
+  -parameter PASS
+
+Parameter ID:152925818
+Name: Deck F Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:158469399
+Name: Deck G Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:161819380
+Name: Deck D Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:161841384
+Name: Deck D Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:162202865
+Name: Deck D Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:170712619
+Name: Deck A Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:172079666
+Name: Deck C Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:190829396
+Name: Deck E Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:210754781
+Name: Deck B Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:211298333
+Name: Global Master BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:211302404
+Name: Master FX Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:211302405
+Name: Master FX Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:211306653
+Name: Master Key Target
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:221066935
+Name: Deck B Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:229010952
+Name: Deck H Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:229032956
+Name: Deck H Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:229394437
+Name: Deck H Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:248602243
+Name: Deck F Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:274075142
+Name: Deck F Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:281961848
+Name: Deck G Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:287068528
+Name: Deck H Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:287090532
+Name: Deck H Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:287452013
+Name: Deck H Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:299650808
+Name: Deck A Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:303123204
+Name: Deck D Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:318432251
+Name: Deck H Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:321464848
+Name: Deck C Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:360601611
+Name: Deck B Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:360623615
+Name: Deck B Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:360985096
+Name: Deck B Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:367513210
+Name: Deck A High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:367754252
+Name: Deck A Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:367856499
+Name: Deck A Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:368436731
+Name: Deck B High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:368677773
+Name: Deck B Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:368780020
+Name: Deck B Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:369360252
+Name: Deck C High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:369601294
+Name: Deck C Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:369703541
+Name: Deck C Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:370283773
+Name: Deck D High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:370524815
+Name: Deck D Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:370627062
+Name: Deck D Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:371207294
+Name: Deck E High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:371448336
+Name: Deck E Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:371550583
+Name: Deck E Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:372130815
+Name: Deck F High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:372371857
+Name: Deck F Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:372474104
+Name: Deck F Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:373054336
+Name: Deck G High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:373295378
+Name: Deck G Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:373397625
+Name: Deck G Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:373977857
+Name: Deck H High
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:374218899
+Name: Deck H Play
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:374321146
+Name: Deck H Project Sync
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:385321270
+Name: Crossfader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:429270862
+Name: Deck D Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:429292866
+Name: Deck D Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:429654347
+Name: Deck D Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:431737309
+Name: Deck D Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:438442912
+Name: Deck E Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:441209973
+Name: Deck G Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:445581931
+Name: Deck H Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:450474176
+Name: Deck B Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:502987828
+Name: Deck A Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:512078199
+Name: Deck E Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:512108851
+Name: Deck D Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:530945685
+Name: Deck E Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:555821116
+Name: Deck F Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:556986457
+Name: Deck H Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:557599131
+Name: Deck E Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:561096120
+Name: Deck C Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:563305682
+Name: Deck C Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566039047
+Name: Deck A Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566048636
+Name: Deck A Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566049392
+Name: Deck A Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566068838
+Name: Deck B Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566078427
+Name: Deck B Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566079183
+Name: Deck B Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566098629
+Name: Deck C Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566108218
+Name: Deck C Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566108974
+Name: Deck C Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566128420
+Name: Deck D Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566138009
+Name: Deck D Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566138765
+Name: Deck D Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566158211
+Name: Deck E Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566167800
+Name: Deck E Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566168556
+Name: Deck E Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566188002
+Name: Deck F Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566197591
+Name: Deck F Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566198347
+Name: Deck F Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566217793
+Name: Deck G Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566227382
+Name: Deck G Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566228138
+Name: Deck G Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566247584
+Name: Deck H Source BPM
+Parameter Type: Generic
+Values: Minimum = 40.0, Default = 120.0, Maximum = 240.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566257173
+Name: Deck H Low
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:566257929
+Name: Deck H Mid
+Parameter Type: Generic
+Values: Minimum = 6, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:574822851
+Name: AI Master Amount
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.8, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:588289742
+Name: Deck E Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:588311746
+Name: Deck E Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:588631428
+Name: Deck G Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:588673227
+Name: Deck E Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:609320429
+Name: Deck C Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:609342433
+Name: Deck C Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:609703914
+Name: Deck C Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:653403038
+Name: Deck A Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:653655493
+Name: Deck E Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:654438134
+Name: Deck E Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:662891880
+Name: Deck A Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:666131043
+Name: Deck H Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:667378005
+Name: Deck C Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:667400009
+Name: Deck C Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:667761490
+Name: Deck C Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:682032189
+Name: Deck B Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:682899367
+Name: Deck E Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:682963769
+Name: Master Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:683162067
+Name: Master Music Stem Mute
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:683334809
+Name: Master Music Stem Solo
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:686311442
+Name: Live Instrument Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 50, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:691521031
+Name: Deck B Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:695939966
+Name: Deck A Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:705856791
+Name: Deck H Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:710661340
+Name: Deck C Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:720150182
+Name: Deck C Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:722673869
+Name: Deck C Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:722695873
+Name: Deck C Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:723057354
+Name: Deck C Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:725152413
+Name: Pad 1 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:726075934
+Name: Pad 2 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:726138161
+Name: Deck B Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:726999455
+Name: Pad 3 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:727922976
+Name: Pad 4 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:728846497
+Name: Pad 5 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:729770018
+Name: Pad 6 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:730675959
+Name: Deck D Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:730693539
+Name: Pad 7 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:731617060
+Name: Pad 8 Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:734569577
+Name: Deck G Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:734591581
+Name: Deck G Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:734612980
+Name: Deck F Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:734953062
+Name: Deck G Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:739290491
+Name: Deck D Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:741021345
+Name: Master Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:741219643
+Name: Master Drums Stem Mute
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:741392385
+Name: Master Drums Stem Solo
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:743727379
+Name: Mic/Input Monitor
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:748779333
+Name: Deck D Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:767919642
+Name: Deck E Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:777408484
+Name: Deck E Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:792627153
+Name: Deck G Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:792649157
+Name: Deck G Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:793010638
+Name: Deck G Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:796548793
+Name: Deck F Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:806037635
+Name: Deck F Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:815977873
+Name: Deck H Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:815999877
+Name: Deck H Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:816361358
+Name: Deck H Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:825177944
+Name: Deck G Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:829078003
+Name: Live MIDI Instrument
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:834666786
+Name: Deck G Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:850255244
+Name: Deck G Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:850686620
+Name: Deck A Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:852138036
+Name: Deck E Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:853807095
+Name: Deck H Channel Fader
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 1.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:863295937
+Name: Deck H Pitch Shift
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:901125305
+Name: Deck D Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:903421971
+Name: Deck C Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:916751512
+Name: Deck D Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:928660613
+Name: Deck H Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:932891753
+Name: Master Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:933090051
+Name: Master Bass Stem Mute
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:933262793
+Name: Master Bass Stem Solo
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:935781968
+Name: Deck A Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:937295934
+Name: Deck C Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:940930736
+Name: Transition To
+Parameter Type: Indexed
+Values: Minimum = A, Default = B, Maximum = H
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 8
+Value: 0,  String: A
+Value: 1,  String: B
+Value: 2,  String: C
+Value: 3,  String: D
+Value: 4,  String: E
+Value: 5,  String: F
+Value: 6,  String: G
+Value: 7,  String: H
+  -parameter PASS
+
+Parameter ID:958364090
+Name: Deck G Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:961008353
+Name: Deck A Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:962272444
+Name: Deck D Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1000533450
+Name: Deck A Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1000555454
+Name: Deck A Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1000916935
+Name: Deck A Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1004187782
+Name: Deck F Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1016076876
+Name: Deck B Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1016098880
+Name: Deck B Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1016460361
+Name: Deck B Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1026914420
+Name: Deck C Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1028015987
+Name: Deck E Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1035969151
+Name: Deck B Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:1045973080
+Name: Deck H Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1053354598
+Name: Mic/Input Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 25, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1062545082
+Name: Deck G Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1066216034
+Name: Master
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1066355293
+Name: Deck E Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1071539921
+Name: Deck H Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:1078333077
+Name: Deck F Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1078374751
+Name: Deck D Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1091723592
+Name: Deck D Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:1114879054
+Name: Deck B Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1114901058
+Name: Deck B Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1115262539
+Name: Deck B Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1130811474
+Name: Deck A Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1169465529
+Name: Deck H Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1172936630
+Name: Deck B Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1172958634
+Name: Deck B Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1173320115
+Name: Deck B Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1192167221
+Name: Deck F Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1228221581
+Name: Deck D Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1228243585
+Name: Deck D Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1228605066
+Name: Deck D Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1240128202
+Name: Deck F Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1240150206
+Name: Deck F Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1240511687
+Name: Deck F Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1241154490
+Name: Deck E Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:1252352462
+Name: AI Master Mode
+Parameter Type: Indexed
+Values: Minimum = Streaming -14, Default = Streaming -14, Maximum = Warm -16
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Streaming -14
+Value: 1,  String: Club -9
+Value: 2,  String: Warm -16
+  -parameter PASS
+
+Parameter ID:1254928557
+Name: Deck F Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1268053426
+Name: Deck G Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:1275898257
+Name: Deck A Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1298185778
+Name: Deck F Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1298207782
+Name: Deck F Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1298569263
+Name: Deck F Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1306062882
+Name: Deck G Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1309479883
+Name: Deck A Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1309501887
+Name: Deck A Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1309863368
+Name: Deck A Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1321418994
+Name: Deck D Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1321424825
+Name: Deck C Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1327028081
+Name: Project Grid Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1354720071
+Name: Deck G Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1366945757
+Name: Deck C Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1370607798
+Name: Deck C Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1375998336
+Name: Deck C Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:1398987097
+Name: Crossfader Curve
+Parameter Type: Indexed
+Values: Minimum = Smooth, Default = Smooth, Maximum = Cut
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Smooth
+Value: 1,  String: Linear
+Value: 2,  String: Sharp
+Value: 3,  String: Cut
+  -parameter PASS
+
+Parameter ID:1399009985
+Name: Deck A Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1399390706
+Name: Deck A Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1403142482
+Name: Deck H Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1403164486
+Name: Deck H Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1403525967
+Name: Deck H Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1418449366
+Name: Deck F Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1425514083
+Name: Link Stem Gains Across Decks
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1442854559
+Name: Deck B Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1445541908
+Name: Deck H Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1450809363
+Name: Deck D Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1455909712
+Name: Deck G Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1455931716
+Name: Deck G Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1456293197
+Name: Deck G Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1464566931
+Name: Deck F Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:1491062840
+Name: Deck H Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1500547817
+Name: Deck C Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:1532196406
+Name: Deck G Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1541941815
+Name: Deck F Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1568103707
+Name: Deck F Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1576889470
+Name: Deck D Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1581183675
+Name: Deck F Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:1598295929
+Name: Deck F Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1603910340
+Name: Deck H Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:1614822001
+Name: Deck C Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1620437679
+Name: Deck A Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1620459683
+Name: Deck A Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1620821164
+Name: Deck A Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1639504944
+Name: Deck A Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1654932682
+Name: AI Master
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1659601870
+Name: Deck E Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1661080436
+Name: Deck E Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:1678495255
+Name: Deck A Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1678517259
+Name: Deck A Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1678878740
+Name: Deck A Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1682236410
+Name: Deck H Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1696545489
+Name: Deck G Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1696567493
+Name: Deck G Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1696928974
+Name: Deck G Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1705252360
+Name: Deck H Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1716027521
+Name: Deck D Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:1718306590
+Name: Deck C Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1726098138
+Name: Deck B Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1745686827
+Name: Deck E Music Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1745708831
+Name: Deck E Music Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1746070312
+Name: Deck E Music Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1749542274
+Name: Deck B Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1771619070
+Name: Deck B Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1790925652
+Name: Deck D Reverb Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1803744403
+Name: Deck E Drums Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1803766407
+Name: Deck E Drums Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1804127888
+Name: Deck E Drums Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1823285649
+Name: Deck B Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1846898787
+Name: Follow Host Tempo
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1850215221
+Name: Deck G Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1857593941
+Name: Deck D Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:1868153420
+Name: Deck C Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1868175424
+Name: Deck C Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1868536905
+Name: Deck C Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1872225591
+Name: Deck H Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1895736153
+Name: Deck G Echo Mix
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1908225008
+Name: Deck B Full mix Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1909372042
+Name: Deck B Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:1914418101
+Name: Deck D Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1921212860
+Name: Deck G Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:1927399925
+Name: Limiter Ceiling
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = -1.0, Maximum = -0.1
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1945994721
+Name: Deck F Music Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1948413184
+Name: Deck A Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1965836758
+Name: Deck G Filter
+Parameter Type: Generic
+Values: Minimum = -1.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1979534129
+Name: Deck B Downbeat Position
+Parameter Type: Generic
+Values: Minimum = -16.0, Default = 0.0, Maximum = 16.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1989948496
+Name: Deck F Bass Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1989970500
+Name: Deck F Bass Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:1990331981
+Name: Deck F Bass Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2002953192
+Name: Master Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2003151490
+Name: Master Vocals Stem Mute
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2003324232
+Name: Master Vocals Stem Solo
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2010539637
+Name: Deck B Drums Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2012734565
+Name: Deck G Tempo Interpretation
+Parameter Type: Indexed
+Values: Minimum = Normal, Default = Normal, Maximum = x2/3 (2:3)
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 5
+Value: 0,  String: Normal
+Value: 1,  String: Half-time
+Value: 2,  String: Double-time
+Value: 3,  String: x1.5 (3:2)
+Value: 4,  String: x2/3 (2:3)
+  -parameter PASS
+
+Parameter ID:2028521398
+Name: Deck A Sync Mode
+Parameter Type: Indexed
+Values: Minimum = Strict, Default = Strict, Maximum = Free Drift
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 4
+Value: 0,  String: Strict
+Value: 1,  String: Groove
+Value: 2,  String: Anchor
+Value: 3,  String: Free Drift
+  -parameter PASS
+
+Parameter ID:2054107446
+Name: Deck C Match Target Key
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = B
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 13
+Value: 0,  String: Off
+Value: 1,  String: C
+Value: 2,  String: C#/Db
+Value: 3,  String: D
+Value: 4,  String: D#/Eb
+Value: 5,  String: E
+Value: 6,  String: F
+Value: 7,  String: F#/Gb
+Value: 8,  String: G
+Value: 9,  String: G#/Ab
+Value: 10,  String: A
+Value: 11,  String: A#/Bb
+Value: 12,  String: B
+  -parameter PASS
+
+Parameter ID:2056056706
+Name: Deck E Key Match
+Parameter Type: Indexed
+Values: Minimum = Off, Default = Off, Maximum = Harmonic
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+Parameter has Value Strings
+Num Strings = 3
+Value: 0,  String: Off
+Value: 1,  String: Same Key
+Value: 2,  String: Harmonic
+  -parameter PASS
+
+Parameter ID:2064275183
+Name: Deck D Key Lock
+Parameter Type: Boolean
+Values: Minimum = Off, Default = On, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2073662332
+Name: Deck E Bass Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2087423647
+Name: Deck C Vocals Stem Pitch
+Parameter Type: Generic
+Values: Minimum = -12.0, Default = 0.0, Maximum = 12.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2095841551
+Name: Deck F Vocals Stem Filter
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.5, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2095863555
+Name: Deck F Vocals Stem Gain
+Parameter Type: Generic
+Values: Minimum = 0, Default = 100, Maximum = 300
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2096225036
+Name: Deck F Vocals Stem Space/Echo
+Parameter Type: Generic
+Values: Minimum = 0.0, Default = 0.0, Maximum = 1.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2100074563
+Name: Deck C Beat Grid Offset
+Parameter Type: Generic
+Values: Minimum = -4.0, Default = 0.0, Maximum = 4.0
+Flags: Values Have Strings, High Resolution, Can Ramp, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2130771451
+Name: Deck A Live Key Analysis
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Parameter ID:2141980952
+Name: Project Key Is Minor
+Parameter Type: Boolean
+Values: Minimum = Off, Default = Off, Maximum = On
+Flags: Values Have Strings, High Resolution, Readable, Writable 
+  -parameter PASS
+
+Testing that parameters retain value across reset and initialization
+  PASS
+
+* * PASS
+--------------------------------------------------
+FORMAT TESTS:
+
+Reported Channel Capabilities (explicit):
+      [-1, 1]  [-1, 2]  
+
+Input/Output Channel Handling:
+1-1   1-2   1-4   1-5   1-6   1-7   1-8   2-2   2-4   2-5   2-6   2-7   2-8   4-4   4-5   5-5   6-6   7-7   8-8
+X     X                                   X                                                                       
+
+# # AudioChannelLayouts (5), Output Scope:
+ChannelLayout is Writable: T
+The Unit publishes the following Channel Layouts:
+  0x640001, 0x650002, 0x660002, 0x670002, 0x6A0002, 
+
+Is Audio Channel Layout Available:
+Mono    Stereo  Binau.  AU_4    Ambi.   AU_5    AU_5_0  AU_6    AU_6_0  AU_7_0  AU_7_0F AU_8    AU_5_1  AU_6_1  AU_7_1  AU_7_1F 
+X       X       X                                                                                                               
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x640001, Success - did not reset format with mis-matched layout
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x650002, Successsful
+
+Current Format:AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Current Format Tag = 0x650002, New Format Tag = 0x6A0002, Successsful
+
+* * PASS
+--------------------------------------------------
+RENDER TESTS:
+
+Input Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Output Format: AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+Render Test at 512 frames
+Slicing Render Test at 64 frames
+  PASS
+
+
+Render Test at 64 frames, sample rate: 22050 Hz
+Render Test at 137 frames, sample rate: 96000 Hz
+Render Test at 4096 frames, sample rate: 48000 Hz
+Render Test at 4096 frames, sample rate: 192000 Hz
+Render Test at 4096 frames, sample rate: 11025 Hz
+Render Test at 512 frames, sample rate: 44100 Hz
+  PASS
+
+1 Channel Test:
+Render Test at 512 frames
+  PASS
+
+1 to 2 Channel Render Test at 256 frames
+  PASS
+
+Checking connection semantics:
+Connection format:
+AudioStreamBasicDescription:  2 ch,  44100 Hz, Float32, deinterleaved
+  PASS
+
+Bad Max Frames - Render should fail
+  PASS
+
+Checking parameter setting
+Using AudioUnitSetParameter
+Using AudioUnitScheduleParameter
+  PASS
+
+Checking ramped parameter scheduling
+  PASS
+
+Test MIDI
+  PASS
+
+* * PASS
+--------------------------------------------------
+AU VALIDATION SUCCEEDED.
+--------------------------------------------------

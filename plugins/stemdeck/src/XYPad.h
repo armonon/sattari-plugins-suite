@@ -41,9 +41,7 @@ public:
 
         // Flat panel.
         g.setColour (juce::Colour (kPanel));
-        g.fillRoundedRectangle (r, 10.0f);
-        g.setColour (juce::Colour (kHairline));
-        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        g.fillRoundedRectangle (r, 8.0f);
 
         // Title — muted, letter-spaced.
         g.setColour (juce::Colour (kTextMuted));
@@ -64,8 +62,6 @@ public:
             g.drawLine (gx, pad.getY() + 3.0f, gx, pad.getBottom() - 3.0f, 0.5f);
             g.drawLine (pad.getX() + 3.0f, gy, pad.getRight() - 3.0f, gy, 0.5f);
         }
-        g.setColour (juce::Colour (kHairline));
-        g.drawRoundedRectangle (pad.reduced (0.5f), 6.0f, 1.0f);
 
         // Axis hints.
         g.setColour (juce::Colour (kTextMuted).withAlpha (0.75f));

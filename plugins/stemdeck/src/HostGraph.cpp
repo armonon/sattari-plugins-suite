@@ -1,5 +1,45 @@
 #include "HostGraph.h"
 
+#if JUCE_WINDOWS
+ #include <windows.h>
+#else
+ #include <cerrno>
+ #include <csignal>
+ #include <unistd.h>
+#endif
+
+namespace
+{
+// The load dead man's pedal is per process (load_pedal-<pid>.txt). It used to be
+// one shared load_pedal.txt, so any second process that started while another was
+// opening a plug-in (the app and the plug-in in a DAW, or two tests under ctest -j2)
+// read the in-flight load as a crash and quarantined that plug-in for good. Found
+// 2026-12-12: Morph EQ was quarantined during a parallel contract run.
+long currentProcessId() noexcept
+{
+   #if JUCE_WINDOWS
+    return (long) ::GetCurrentProcessId();
+   #else
+    return (long) ::getpid();
+   #endif
+}
+
+bool processIsRunning (long pid) noexcept
+{
+    if (pid <= 0) return false;
+   #if JUCE_WINDOWS
+    const auto handle = ::OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid);
+    if (handle == nullptr) return false;
+    DWORD code = 0;
+    const bool running = ::GetExitCodeProcess (handle, &code) && code == STILL_ACTIVE;
+    ::CloseHandle (handle);
+    return running;
+   #else
+    return ::kill ((pid_t) pid, 0) == 0 || errno == EPERM;
+   #endif
+}
+}
+
 namespace
 {
 juce::File hostDataDirectory()
@@ -40,9 +80,17 @@ HostGraph::HostGraph()
     if (quarantine.existsAsFile())
         quarantinedPluginFiles.addLines (
             quarantine.loadFileAsString());
-    const auto loadPedal = getLoadDeadMansPedalFile();
-    if (loadPedal.existsAsFile())
+    // A pedal left by a process that is still running is a load in flight, not a
+    // crash. Only a pedal whose process is gone (or the old shared, pid-less file)
+    // quarantines its plug-in.
+    for (const auto& loadPedal : hostDataDirectory().findChildFiles (
+             juce::File::findFiles, false, "load_pedal*.txt"))
     {
+        const auto name = loadPedal.getFileNameWithoutExtension();
+        const long pid = name.containsChar ('-')
+            ? name.fromLastOccurrenceOf ("-", false, false).getLargeIntValue() : 0;
+        if (pid > 0 && (pid == currentProcessId() || processIsRunning (pid)))
+            continue;
         const auto crashed = loadPedal.loadFileAsString().trim();
         if (crashed.isNotEmpty())
         {
@@ -110,10 +158,10 @@ juce::String HostGraph::chainName (Chain chain)
 {
     switch (chain)
     {
-        case Chain::deckA: return "Deck A Plugin Chain";
-        case Chain::deckB: return "Deck B Plugin Chain";
-        case Chain::deckC: return "Deck C Plugin Chain";
-        case Chain::deckD: return "Deck D Plugin Chain";
+        case Chain::deckA: return "Channel A Plugin Chain";
+        case Chain::deckB: return "Channel B Plugin Chain";
+        case Chain::deckC: return "Channel C Plugin Chain";
+        case Chain::deckD: return "Channel D Plugin Chain";
         case Chain::mic: return "Mic/Vocal Plugin Chain";
         case Chain::master: return "Master Plugin Chain";
         case Chain::stemFirst:
@@ -124,7 +172,7 @@ juce::String HostGraph::chainName (Chain chain)
     {
         static const char* const stems[] = { "Drums", "Bass", "Music", "Vocals" };
         const int n = (int) chain - (int) Chain::stemFirst;
-        return "Deck " + juce::String::charToString ((juce_wchar) ('A' + n / kNumStemsPerDeck))
+        return "Channel " + juce::String::charToString ((juce_wchar) ('A' + n / kNumStemsPerDeck))
              + " " + stems[n % kNumStemsPerDeck] + " FX";
     }
     if ((int) chain >= (int) Chain::channelExtraFirst
@@ -151,6 +199,7 @@ void HostGraph::initialiseGraph (ChainState& state)
     const juce::ScopedLock lock (state.graphLock);
     state.graph.clear();
     state.pluginNodes.clear();
+    state.builtInFactories.clear();
     state.pluginCountAtomic.store (0, std::memory_order_relaxed);
     state.inputNode = state.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor>
                                            (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioInputNode));
@@ -164,6 +213,7 @@ void HostGraph::initialiseGraph (ChainState& state)
             state.graph.addConnection ({ { state.inputNode->nodeID, ch }, { state.outputNode->nodeID, ch } });
 
     state.graph.prepareToPlay (currentSampleRate, currentBlockSize);
+    sizeDryDelay (state);
     state.safetyBuffer.setSize (currentChannels, currentBlockSize,
                                 false, true, false);
     state.outputFaulted.store (false, std::memory_order_relaxed);
@@ -190,6 +240,7 @@ void HostGraph::prepare (double sampleRate, int blockSize, int channels)
             const juce::ScopedLock lock (chain.graphLock);
             chain.graph.setPlayConfigDetails (currentChannels, currentChannels, currentSampleRate, currentBlockSize);
             chain.graph.prepareToPlay (currentSampleRate, currentBlockSize);
+            sizeDryDelay (chain);
             chain.safetyBuffer.setSize (currentChannels, currentBlockSize,
                                         false, true, false);
             chain.outputFaulted.store (false, std::memory_order_relaxed);
@@ -200,6 +251,7 @@ void HostGraph::prepare (double sampleRate, int blockSize, int channels)
             for (auto& sandbox : chain.sandboxes)
                 sandbox->prepare (currentSampleRate, currentBlockSize,
                                   currentChannels);
+            sizeDryDelay (chain);
         }
     }
 }
@@ -230,9 +282,6 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
     const bool chainBypassed = state.chainBypassed.load (std::memory_order_relaxed);
     const float targetWet = chainBypassed ? 0.0f : juce::jlimit (
         0.0f, 1.0f, state.chainMix.load (std::memory_order_relaxed));
-    if (chainBypassed && state.smoothedChainMix <= 0.0001f)
-        return;
-
     // Fast path: with 16 stem chains added, an empty chain is the overwhelmingly common
     // case and must cost nothing. This atomic mirrors pluginNodes.size() and lets an
     // empty chain bail before touching the lock at all.
@@ -264,56 +313,8 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
 
     // Sandbox lifetime is protected by graphLock too. The audio callback still
     // never waits: a concurrent load/remove simply dry-bypasses this block.
-    if (! state.sandboxes.empty())
-    {
-        if (audio.getNumChannels() > state.safetyBuffer.getNumChannels()
-            || audio.getNumSamples() > state.safetyBuffer.getNumSamples())
-            return;
-        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-            state.safetyBuffer.copyFrom (channel, 0, audio, channel, 0,
-                                         audio.getNumSamples());
-        for (size_t insert = 0; insert < state.sandboxes.size(); ++insert)
-            if (insert >= state.sandboxBypassed.size()
-                || ! state.sandboxBypassed[insert])
-                state.sandboxes[insert]->process (audio, midi);
-        const float fromWet = state.smoothedChainMix;
-        if (targetWet < 0.9999f || fromWet < 0.9999f)
-            for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-            {
-                auto* wetSamples = audio.getWritePointer (channel);
-                const auto* drySamples = state.safetyBuffer.getReadPointer (channel);
-                for (int i = 0; i < audio.getNumSamples(); ++i)
-                {
-                    const float t = (float) (i + 1) / (float) audio.getNumSamples();
-                    const float mix = fromWet + (targetWet - fromWet) * t;
-                    wetSamples[i] = wetSamples[i] * mix + drySamples[i] * (1.0f - mix);
-                }
-            }
-        state.smoothedChainMix = targetWet;
-        if (state.resumeFromDry)
-        {
-            const int fade = juce::jmin (64, audio.getNumSamples());
-            for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-                for (int i = 0; i < fade; ++i)
-                {
-                    const float t = (float) (i + 1) / (float) fade;
-                    audio.setSample (channel, i,
-                        state.safetyBuffer.getSample (channel, i) * (1.0f - t)
-                        + audio.getSample (channel, i) * t);
-                }
-            state.resumeFromDry = false;
-        }
-        for (int channel = 0; channel < audio.getNumChannels()
-                              && channel < (int) state.lastOutputSample.size(); ++channel)
-            if (audio.getNumSamples() > 0)
-                state.lastOutputSample[(size_t) channel] = audio.getSample (channel, audio.getNumSamples() - 1);
-        return;
-    }
-
-    if (! state.prepared || ! state.live || state.pluginNodes.isEmpty())
-        return;
-
-    if (state.outputFaulted.load (std::memory_order_relaxed))
+    const bool sandboxed = ! state.sandboxes.empty();
+    if (! sandboxed && (! state.prepared || ! state.live || state.pluginNodes.isEmpty()))
         return;
 
     // The host should honour the maximum block size supplied to prepare(), but
@@ -323,26 +324,50 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
         || audio.getNumSamples() > state.safetyBuffer.getNumSamples())
         return;
 
-    const int channelsToCopy = juce::jmin (audio.getNumChannels(),
-                                            state.safetyBuffer.getNumChannels());
-    const int samplesToCopy = juce::jmin (audio.getNumSamples(),
-                                           state.safetyBuffer.getNumSamples());
+    const int channelsToCopy = audio.getNumChannels();
+    const int samplesToCopy = audio.getNumSamples();
     for (int channel = 0; channel < channelsToCopy; ++channel)
         state.safetyBuffer.copyFrom (channel, 0, audio, channel, 0, samplesToCopy);
 
-    state.graph.processBlock (audio, midi);
+    // The dry copy is delayed by the chain's latency, so the dry half of a blend,
+    // a bypassed chain and the fault fallback all stay on the same grid as the wet
+    // signal and as the other stems (whose compensation counts this latency).
+    state.dryDelay.process (state.safetyBuffer, channelsToCopy, samplesToCopy,
+                            chainLatencyLocked (state));
 
-    bool invalid = false;
-    for (int channel = 0; channel < audio.getNumChannels() && ! invalid; ++channel)
+    // A faulted chain plays its delayed dry signal: still aligned.
+    if (! sandboxed && state.outputFaulted.load (std::memory_order_relaxed))
     {
-        const auto* samples = audio.getReadPointer (channel);
-        for (int sample = 0; sample < audio.getNumSamples(); ++sample)
-            if (! std::isfinite (samples[sample]) || std::abs (samples[sample]) > 32.0f)
-            {
-                invalid = true;
-                break;
-            }
+        for (int channel = 0; channel < channelsToCopy; ++channel)
+            audio.copyFrom (channel, 0, state.safetyBuffer, channel, 0, samplesToCopy);
+        return;
     }
+
+    // The chain keeps running while bypassed, so its latency, its internal state
+    // and any tail carry on, and un-bypassing it does not jump. Bypass is a mix of 0.
+    bool invalid = false;
+    if (sandboxed)
+    {
+        for (size_t insert = 0; insert < state.sandboxes.size(); ++insert)
+            if (insert >= state.sandboxBypassed.size()
+                || ! state.sandboxBypassed[insert])
+                state.sandboxes[insert]->process (audio, midi);
+    }
+    else
+    {
+        state.graph.processBlock (audio, midi);
+        for (int channel = 0; channel < audio.getNumChannels() && ! invalid; ++channel)
+        {
+            const auto* samples = audio.getReadPointer (channel);
+            for (int sample = 0; sample < audio.getNumSamples(); ++sample)
+                if (! std::isfinite (samples[sample]) || std::abs (samples[sample]) > 32.0f)
+                {
+                    invalid = true;
+                    break;
+                }
+        }
+    }
+
     if (invalid)
     {
         for (int channel = 0; channel < channelsToCopy; ++channel)
@@ -357,6 +382,11 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
             {
                 auto* wetSamples = audio.getWritePointer (channel);
                 const auto* drySamples = state.safetyBuffer.getReadPointer (channel);
+                if (targetWet <= 0.0f && fromWet <= 0.0f)
+                {
+                    juce::FloatVectorOperations::copy (wetSamples, drySamples, samplesToCopy);
+                    continue;
+                }
                 for (int i = 0; i < samplesToCopy; ++i)
                 {
                     const float t = (float) (i + 1) / (float) samplesToCopy;
@@ -384,6 +414,37 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
                           && channel < (int) state.lastOutputSample.size(); ++channel)
         if (samplesToCopy > 0)
             state.lastOutputSample[(size_t) channel] = audio.getSample (channel, samplesToCopy - 1);
+}
+
+int HostGraph::chainLatencyLocked (const ChainState& state)
+{
+    if (! state.sandboxes.empty())
+    {
+        int latency = 0;
+        for (int insert = 0; insert < (int) state.sandboxes.size(); ++insert)
+            if (insert >= (int) state.sandboxBypassed.size()
+                || ! state.sandboxBypassed[(size_t) insert])
+                latency += state.sandboxes[(size_t) insert]->latencySamples();
+        return latency;
+    }
+    if (! state.prepared || state.pluginNodes.isEmpty())
+        return 0;
+    // Serial chain: the graph reports the summed latency of its path.
+    return juce::jmax (0, state.graph.getLatencySamples());
+}
+
+void HostGraph::sizeDryDelay (ChainState& state)
+{
+    // Room for the chain's latency now, and for every insert's own report in case
+    // the graph has not re-summed them yet. Never shrinks.
+    int latency = chainLatencyLocked (state);
+    int summed = 0;
+    for (const auto& node : state.pluginNodes)
+        if (node != nullptr && node->getProcessor() != nullptr)
+            summed += juce::jmax (0, node->getProcessor()->getLatencySamples());
+    for (const auto& sandbox : state.sandboxes)
+        if (sandbox != nullptr) summed += juce::jmax (0, sandbox->latencySamples());
+    state.dryDelay.reserve (currentChannels, juce::jmax (latency, summed), currentBlockSize);
 }
 
 juce::StringArray HostGraph::getSupportedPluginFormats() const
@@ -444,7 +505,8 @@ juce::File HostGraph::getCacheFile() const
 
 juce::File HostGraph::getLoadDeadMansPedalFile() const
 {
-    return hostDataDirectory().getChildFile ("load_pedal.txt");
+    return hostDataDirectory().getChildFile (
+        "load_pedal-" + juce::String ((juce::int64) currentProcessId()) + ".txt");
 }
 
 juce::File HostGraph::getLoadQuarantineFile() const
@@ -604,6 +666,7 @@ juce::StringArray HostGraph::restoreState (
             chainState.sandboxDescriptions.push_back (description);
             chainState.sandboxBypassed.push_back (
                 (bool) item.getProperty ("bypassed", false));
+            sizeDryDelay (chainState);
             chainState.pluginCountAtomic.store (
                 (int) chainState.sandboxes.size(), std::memory_order_relaxed);
             messages.add ("Restoring " + description.name
@@ -647,6 +710,7 @@ juce::StringArray HostGraph::restoreState (
                 currentSampleRate, currentBlockSize);
             chainState.graph.prepareToPlay (
                 currentSampleRate, currentBlockSize);
+            sizeDryDelay (chainState);
             chainState.prepared = true;
             chainState.live = true;
             // Disarm only after state restoration and graph preparation both
@@ -709,6 +773,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
         state.sandboxes.push_back (std::move (sandbox));
         state.sandboxDescriptions.push_back (description);
         state.sandboxBypassed.push_back (false);
+        sizeDryDelay (state);
         state.pluginCountAtomic.store ((int) state.sandboxes.size(),
                                        std::memory_order_release);
         sandboxIdentity->launch (description,
@@ -808,6 +873,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
             rebuildChainConnections (state);
             state.graph.setPlayConfigDetails (currentChannels, currentChannels, currentSampleRate, currentBlockSize);
             state.graph.prepareToPlay (currentSampleRate, currentBlockSize);
+            sizeDryDelay (state);
             state.prepared = true;
             // prepareToPlay can execute arbitrary plugin code; keep the pedal
             // armed until the complete load path has survived.
@@ -933,19 +999,9 @@ int HostGraph::getChainLatencySamples (Chain chain) const
 {
     auto& state = stateFor (chain);
     const juce::ScopedLock lock (state.graphLock);
-    if (! state.sandboxes.empty())
-    {
-        int latency = 0;
-        for (int insert = 0; insert < (int) state.sandboxes.size(); ++insert)
-            if (insert >= (int) state.sandboxBypassed.size()
-                || ! state.sandboxBypassed[(size_t) insert])
-                latency += state.sandboxes[(size_t) insert]->latencySamples();
-        return latency;
-    }
-    if (! state.prepared || state.pluginNodes.isEmpty())
-        return 0;
-    // Serial chain: the graph reports the summed latency of its path.
-    return juce::jmax (0, state.graph.getLatencySamples());
+    // A bypassed chain still delays by this much (processChain), so the stem
+    // compensation built on it does not change when the chain is bypassed.
+    return chainLatencyLocked (state);
 }
 
 int HostGraph::getChainPluginCount (Chain chain) const
@@ -1002,6 +1058,7 @@ void HostGraph::moveChainPlugin (Chain chain, int fromIndex, int toIndex)
     state.pluginNodes.move (fromIndex, toIndex);
     rebuildChainConnections (state);   // order in the array IS the signal order
     state.graph.prepareToPlay (currentSampleRate, currentBlockSize);
+    sizeDryDelay (state);
 }
 
 void HostGraph::setChainPluginBypassed (Chain chain, int index, bool bypassed)
@@ -1148,9 +1205,116 @@ void HostGraph::removeChainPlugin (Chain chain, int index)
         return;
     }
     if (! juce::isPositiveAndBelow (index, state.pluginNodes.size())) return;
+    state.builtInFactories.erase (state.pluginNodes[index]->nodeID.uid);
     state.graph.removeNode (state.pluginNodes[index]->nodeID);
     state.pluginNodes.remove (index);
     state.pluginCountAtomic.store (state.pluginNodes.size(), std::memory_order_relaxed);
     rebuildChainConnections (state);
     state.graph.prepareToPlay (currentSampleRate, currentBlockSize);
+    sizeDryDelay (state);
+}
+
+// ── Stem prints ──────────────────────────────────────────────────────────────
+juce::String HostGraph::PrintChain::identity() const
+{
+    juce::StringArray names;
+    for (const auto& insert : inserts)
+        names.add ((insert.sandboxed ? "isolated:" : "") + insert.name + "|" + insert.description.fileOrIdentifier);
+    return names.joinIntoString ("\n");
+}
+
+HostGraph::PrintChain HostGraph::capturePrintChain (Chain chain) const
+{
+    PrintChain out;
+    const auto& state = stateFor (chain);
+    const juce::ScopedLock lock (state.graphLock);
+    out.mix = state.chainMix.load (std::memory_order_relaxed);
+    out.bypassed = state.chainBypassed.load (std::memory_order_relaxed);
+    for (const auto& node : state.pluginNodes)
+    {
+        auto* processor = node != nullptr ? node->getProcessor() : nullptr;
+        if (processor == nullptr) continue;
+        PrintInsert insert;
+        insert.name = processor->getName();
+        insert.bypassed = node->isBypassed();
+        if (auto* instance = dynamic_cast<juce::AudioPluginInstance*> (processor))
+            instance->fillInPluginDescription (insert.description);
+        if (const auto it = state.builtInFactories.find (node->nodeID.uid); it != state.builtInFactories.end())
+            insert.builtIn = it->second;
+        processor->getStateInformation (insert.state);
+        out.inserts.push_back (std::move (insert));
+    }
+    for (size_t i = 0; i < state.sandboxes.size(); ++i)
+    {
+        PrintInsert insert;
+        insert.description = state.sandboxDescriptions[i];
+        insert.name = insert.description.name;
+        insert.sandboxed = true;
+        insert.bypassed = i < state.sandboxBypassed.size() && state.sandboxBypassed[i];
+        insert.state = state.sandboxes[i]->getStateSnapshot();
+        out.inserts.push_back (std::move (insert));
+    }
+    return out;
+}
+
+std::unique_ptr<juce::AudioProcessor> HostGraph::createPrintInstance (const PrintInsert& insert, double sampleRate,
+                                                                      int blockSize, juce::String& error)
+{
+    std::unique_ptr<juce::AudioProcessor> instance;
+    if (insert.sandboxed)
+    {
+        // The helper's audio ring is real-time only: a late block comes back dry.
+        // Printing through it would not be repeatable, so it is not attempted.
+        error = "it runs in a separate helper, which cannot print yet";
+        return {};
+    }
+    if (insert.builtIn)
+        instance = insert.builtIn();
+    else if (isPluginQuarantined (insert.description))
+    {
+        error = "it crashed while loading before";
+        return {};
+    }
+    else
+    {
+        // Opening a plug-in runs its code: arm the same dead man's pedal as a load.
+        const auto pedal = getLoadDeadMansPedalFile();
+        pedal.replaceWithText (insert.description.fileOrIdentifier);
+        juce::String why;
+        instance = formatManager.createPluginInstance (insert.description, sampleRate, blockSize, why);
+        if (instance != nullptr && insert.state.getSize() > 0)
+            instance->setStateInformation (insert.state.getData(), (int) insert.state.getSize());
+        pedal.deleteFile();
+        if (instance == nullptr) error = why.isNotEmpty() ? why : juce::String ("it could not be opened");
+        return instance;
+    }
+    if (instance == nullptr) { error = "it could not be opened"; return {}; }
+    if (insert.state.getSize() > 0)
+        instance->setStateInformation (insert.state.getData(), (int) insert.state.getSize());
+    return instance;
+}
+
+bool HostGraph::addBuiltInProcessor (Chain chain, ProcessorFactory factory)
+{
+    if (! factory) return false;
+    auto processor = factory();
+    if (processor == nullptr) return false;
+    auto& state = stateFor (chain);
+    {
+        const juce::ScopedLock lock (state.graphLock);
+        if (! state.sandboxes.empty()) return false;
+    }
+    if (! state.prepared) initialiseGraph (state);
+    const juce::ScopedLock lock (state.graphLock);
+    auto node = state.graph.addNode (std::move (processor));
+    if (node == nullptr) return false;
+    state.builtInFactories[node->nodeID.uid] = std::move (factory);
+    state.pluginNodes.add (node);
+    state.pluginCountAtomic.store (state.pluginNodes.size(), std::memory_order_relaxed);
+    rebuildChainConnections (state);
+    state.graph.setPlayConfigDetails (currentChannels, currentChannels, currentSampleRate, currentBlockSize);
+    state.graph.prepareToPlay (currentSampleRate, currentBlockSize);
+    sizeDryDelay (state);
+    state.prepared = true;
+    return true;
 }

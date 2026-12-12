@@ -29,11 +29,11 @@ inline juce::Colour stemLaneColour (int lane)
 {
     switch (lane)
     {
-        case DeckPlayer::drumsStem:  return juce::Colour (0xff4A9EFF);   // DRM blue
-        case DeckPlayer::bassStem:   return juce::Colour (0xff4AD9C4);   // BAS teal
-        case DeckPlayer::musicStem:  return juce::Colour (0xff888780);   // OTH neutral
-        case DeckPlayer::vocalsStem: return juce::Colour (0xffD4537E);   // VOX rose
-        default:                     return juce::Colour (0xff8A8A93);   // full mix
+        case DeckPlayer::drumsStem:  return stemdeck::tokens::c (stemdeck::tokens::deckB);   // DRM blue
+        case DeckPlayer::bassStem:   return stemdeck::tokens::c (stemdeck::tokens::deckA);   // BAS teal
+        case DeckPlayer::musicStem:  return stemdeck::tokens::c (stemdeck::tokens::stemOth);   // OTH neutral
+        case DeckPlayer::vocalsStem: return stemdeck::tokens::c (stemdeck::tokens::stemVox);   // VOX rose
+        default:                     return stemdeck::tokens::c (stemdeck::tokens::neutral);   // full mix
     }
 }
 
@@ -106,20 +106,15 @@ inline void drawPanel (juce::Graphics& g, juce::Rectangle<int> bounds, juce::Col
     namespace sdp = stemdeck::tokens;
     const auto r = bounds.toFloat();
 
-    // Flat matte card.
+    // Flat region: one tone step above the canvas, no outline at rest. An
+    // ACTIVE region is marked by a 2px accent bar along its top edge — the
+    // flat equivalent of a focus outline, readable without boxing it in.
     g.setColour (juce::Colour (sdp::bgPanel));
     g.fillRoundedRectangle (r, corner);
-
-    // Single border: neutral hairline at rest, accent only when active. No sheen.
     if (active)
     {
-        g.setColour (accent.withAlpha (0.80f));
-        g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.2f);
-    }
-    else
-    {
-        g.setColour (juce::Colour (sdp::borderFaint));
-        g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
+        g.setColour (accent.withAlpha (0.95f));
+        g.fillRoundedRectangle (r.getX() + corner, r.getY(), juce::jmax (0.0f, r.getWidth() - 2.0f * corner), 2.0f, 1.0f);
     }
 }
 }

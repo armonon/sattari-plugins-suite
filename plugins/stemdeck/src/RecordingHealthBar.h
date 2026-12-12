@@ -119,10 +119,11 @@ public:
         auto outer = getLocalBounds().toFloat();
         g.setColour (tokens::c (tokens::bgApp));
         g.fillRoundedRectangle (outer, tokens::radiusPanel);
-        g.setColour ((state.recording ? red : tokens::c (tokens::borderSubtle))
-                         .withAlpha (state.recording ? 0.72f : 0.85f));
-        g.drawRoundedRectangle (outer.reduced (0.5f), tokens::radiusPanel,
-                                state.recording ? 1.6f : 1.0f);
+        if (state.recording)   // flat: recording is a red bar along the top edge, not a frame
+        {
+            g.setColour (red.withAlpha (0.85f));
+            g.fillRoundedRectangle (outer.getX() + 10.0f, outer.getY(), outer.getWidth() - 20.0f, 2.0f, 1.0f);
+        }
 
         if (state.recording)
         {
@@ -246,9 +247,11 @@ private:
         auto outer = getLocalBounds();
         g.setColour (tokens::c (tokens::bgPanel));
         g.fillRoundedRectangle (outer.toFloat(), tokens::radiusPanel);
-        g.setColour ((state.recording ? red : tokens::c (tokens::borderSubtle)).withAlpha (0.8f));
-        g.drawRoundedRectangle (outer.toFloat().reduced (0.5f), tokens::radiusPanel,
-                                state.recording ? 1.5f : 1.0f);
+        if (state.recording)   // flat: recording is a red bar along the top edge, not a frame
+        {
+            g.setColour (red.withAlpha (0.85f));
+            g.fillRoundedRectangle (outer.toFloat().getX() + 10.0f, outer.toFloat().getY(), outer.toFloat().getWidth() - 20.0f, 2.0f, 1.0f);
+        }
 
         auto row = outer.reduced (10, 6);
         auto transport = row.removeFromLeft (juce::jmin (190, row.getWidth() / 4));
@@ -292,8 +295,6 @@ private:
         undoBounds = undo;
         g.setColour (tokens::c (tokens::bgControl));
         g.fillRoundedRectangle (undo.toFloat(), tokens::radiusControl);
-        g.setColour (tokens::c (tokens::borderSubtle));
-        g.drawRoundedRectangle (undo.toFloat().reduced (0.5f), tokens::radiusControl, 1.0f);
         label (g, juce::String::charToString ((juce_wchar) 0x21B6), undo, secondary,
                16.0f, juce::Justification::centred);
 
@@ -384,18 +385,9 @@ private:
                                 : accent.withAlpha (hover ? 0.82f : 0.68f);
         const auto bottom = active ? accent.withAlpha (0.70f)
                                    : accent.withAlpha (hover ? 0.52f : 0.38f);
-        g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(),
-                                                 bottom, r.getX(), r.getBottom(), false));
+        juce::ignoreUnused (bottom);
+        g.setColour (top);   // flat solid fill: no gradient, rim or highlight line
         g.fillRoundedRectangle (r, tokens::radiusControl);
-        g.setColour (accent.withAlpha (active ? 0.98f : hover ? 0.94f : 0.82f));
-        g.drawRoundedRectangle (r.reduced (0.5f), tokens::radiusControl,
-                                active || hover ? 1.35f : 1.0f);
-        if (! down)
-        {
-            g.setColour (juce::Colours::white.withAlpha (active ? 0.18f : 0.08f));
-            g.drawLine (r.getX() + tokens::radiusControl, r.getY() + 0.8f,
-                        r.getRight() - tokens::radiusControl, r.getY() + 0.8f, 1.0f);
-        }
     }
 
     static void drawRecordGlyph (juce::Graphics& g, juce::Rectangle<int> bounds,
@@ -408,8 +400,6 @@ private:
         else
         {
             g.fillEllipse (r.reduced (2.0f));
-            g.setColour (juce::Colours::white.withAlpha (0.28f));
-            g.drawEllipse (r.reduced (2.5f), 1.0f);
         }
     }
 

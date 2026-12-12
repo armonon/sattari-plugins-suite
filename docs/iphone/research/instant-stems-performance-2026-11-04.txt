@@ -72,7 +72,7 @@ The existing RealTimeStemSeparator is heuristic filtering/mid-side processing,
 not the neural separator. Its responsiveness does not establish AI readiness.
 
 HISTORICAL EVIDENCE, KEPT SEPARATE
-plugins/stemdeck/LIVE_STEMS_QUALIFICATION.md records 42.586 seconds to first
+docs/notes/stemdeck/LIVE_STEMS_QUALIFICATION.md records 42.586 seconds to first
 preview and 115.133 seconds to complete a generated 30-second track on a loaded
 M3 Mac. That is end-to-end functional evidence with failed performance qualification,
 not today's isolated inference time and not an iPhone estimate. The earlier CoreML
@@ -85,7 +85,7 @@ budget in 3517/22500 iterations, the audio was watermarked, and the inspected AP
 returned a weighted mix rather than simultaneous isolated PCM buses. These are
 historical desktop candidate results, not production integration, quality approval,
 phone results, or comparable measurements against the current ONNX run.
-See plugins/stemdeck/RAPIDLY_EVALUATION.txt and
+See docs/notes/stemdeck/RAPIDLY_EVALUATION.txt and
 plugins/stemdeck/validation/rapidly-evaluation-2026-10-04.json.
 Those pre-existing evaluation files were not changed by this investigation.
 

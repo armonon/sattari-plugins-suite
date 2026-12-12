@@ -48,6 +48,34 @@ std::vector<std::pair<double, float>> unpackCurve (const void* data, int bytes)
     }
     return v;
 }
+
+// ── Provenance bitfield ───────────────────────────────────────────────────────
+// bit 0  beat grid from the neural model
+// bit 1  key from the neural model
+// bit 2  key below the trust floor
+// bits 3-4  TrackAnalysis::TempoCheck
+constexpr int kProvBeatNeural = 1 << 0, kProvKeyNeural = 1 << 1, kProvKeyLow = 1 << 2;
+constexpr int kProvTempoShift = 3, kProvTempoMask = 0x3 << kProvTempoShift;
+
+int packProvenance (const TrackAnalysis& a)
+{
+    return (a.beatSource == TrackAnalysis::Source::neural ? kProvBeatNeural : 0)
+         | (a.keySource  == TrackAnalysis::Source::neural ? kProvKeyNeural  : 0)
+         | (a.keyLowConfidence ? kProvKeyLow : 0)
+         | (((int) a.tempoCheck << kProvTempoShift) & kProvTempoMask);
+}
+
+void unpackProvenance (int bits, float alternateBpm, TrackAnalysis& out)
+{
+    out.beatSource       = (bits & kProvBeatNeural) != 0 ? TrackAnalysis::Source::neural : TrackAnalysis::Source::dsp;
+    out.keySource        = (bits & kProvKeyNeural)  != 0 ? TrackAnalysis::Source::neural : TrackAnalysis::Source::dsp;
+    out.keyLowConfidence = (bits & kProvKeyLow) != 0;
+    const int check = (bits & kProvTempoMask) >> kProvTempoShift;
+    out.tempoCheck = check == (int) TrackAnalysis::TempoCheck::agreed   ? TrackAnalysis::TempoCheck::agreed
+                   : check == (int) TrackAnalysis::TempoCheck::disputed ? TrackAnalysis::TempoCheck::disputed
+                                                                        : TrackAnalysis::TempoCheck::unchecked;
+    out.alternateBpm = out.tempoCheck == TrackAnalysis::TempoCheck::disputed ? alternateBpm : 0.0f;
+}
 } // namespace
 
 struct AnalysisCache::Impl
@@ -77,6 +105,7 @@ struct AnalysisCache::Impl
         // migration that could associate a performance with the wrong grid.
         bool analysisTableExists = false;
         bool hasAnalysisVersionColumn = false;
+        bool hasProvenanceColumns = false;
         sqlite3_stmt* columns = nullptr;
         if (sqlite3_prepare_v2 (db, "PRAGMA table_info(analysis);", -1,
                                 &columns, nullptr) == SQLITE_OK)
@@ -88,17 +117,35 @@ struct AnalysisCache::Impl
                     sqlite3_column_text (columns, 1));
                 hasAnalysisVersionColumn = hasAnalysisVersionColumn
                     || (name != nullptr && std::strcmp (name, "avers") == 0);
+                hasProvenanceColumns = hasProvenanceColumns
+                    || (name != nullptr && std::strcmp (name, "prov") == 0);
             }
         }
         sqlite3_finalize (columns);
         if (analysisTableExists && ! hasAnalysisVersionColumn)
+        {
             exec ("DROP TABLE analysis;");
+            analysisTableExists = false;
+        }
         exec ("DROP TABLE IF EXISTS analysis_v1_singlekey;");
         exec ("CREATE TABLE IF NOT EXISTS analysis ("
               "hash TEXT, avers INTEGER, version INTEGER, sr REAL, dur REAL, rms REAL, bpm REAL, "
               "downbeat REAL, bpb INTEGER, key_pc INTEGER, key_min INTEGER, key_conf REAL, "
               "grid BLOB, transients BLOB, tempo BLOB, created INTEGER, "
+              "prov INTEGER, alt_bpm REAL, "
               "PRIMARY KEY (hash, avers));");
+
+        // Provenance (which engine produced the grid and key, the low-confidence
+        // key flag, and the tempo cross-check) was never stored, so every cache
+        // hit came back reading DSP / trusted, and most loads are cache hits.
+        // Added as nullable columns rather than a schema-version bump: a bump
+        // would discard rows that captured sessions replay against (§6.2), and a
+        // NULL simply means "recorded before provenance existed".
+        if (analysisTableExists && ! hasProvenanceColumns)
+        {
+            exec ("ALTER TABLE analysis ADD COLUMN prov INTEGER;");
+            exec ("ALTER TABLE analysis ADD COLUMN alt_bpm REAL;");
+        }
     }
     ~Impl() { if (db) sqlite3_close (db); }
 
@@ -159,7 +206,7 @@ bool AnalysisCache::lookup (const juce::String& hash, TrackAnalysis& out, uint32
     if (sqlite3_prepare_v2 (impl->db,
             // wantVersion 0 = newest; otherwise the EXACT analysis asked for. A replay
             // must never be silently handed a newer, different one.
-            "SELECT version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,avers "
+            "SELECT version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,avers,prov,alt_bpm "
             "FROM analysis WHERE hash=? AND (?2=0 OR avers=?2) "
             "ORDER BY avers DESC LIMIT 1;", -1, &st, nullptr) != SQLITE_OK)
         return false;
@@ -182,6 +229,8 @@ bool AnalysisCache::lookup (const juce::String& hash, TrackAnalysis& out, uint32
         out.transientAnchorSamples = unpackDoubles (sqlite3_column_blob (st, 11), sqlite3_column_bytes (st, 11));
         out.tempoCurve             = unpackCurve   (sqlite3_column_blob (st, 12), sqlite3_column_bytes (st, 12));
         out.analysisVersion = (uint32_t) sqlite3_column_int (st, 13);
+        if (sqlite3_column_type (st, 14) != SQLITE_NULL)
+            unpackProvenance (sqlite3_column_int (st, 14), (float) sqlite3_column_double (st, 15), out);
         hit = true;
     }
     sqlite3_finalize (st);
@@ -196,8 +245,8 @@ void AnalysisCache::store (const juce::String& hash, const TrackAnalysis& a)
     sqlite3_stmt* st = nullptr;
     if (sqlite3_prepare_v2 (impl->db,
             "INSERT OR REPLACE INTO analysis "
-            "(hash,avers,version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,created) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);", -1, &st, nullptr) != SQLITE_OK)
+            "(hash,avers,version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,created,prov,alt_bpm) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);", -1, &st, nullptr) != SQLITE_OK)
         return;
 
     const auto grid  = packDoubles (a.beatGridSamples);
@@ -220,6 +269,8 @@ void AnalysisCache::store (const juce::String& hash, const TrackAnalysis& a)
     sqlite3_bind_blob   (st, 14, trans.getData(), (int) trans.getSize(), SQLITE_TRANSIENT);
     sqlite3_bind_blob   (st, 15, curve.getData(), (int) curve.getSize(), SQLITE_TRANSIENT);
     sqlite3_bind_int64  (st, 16, (sqlite3_int64) juce::Time::currentTimeMillis());
+    sqlite3_bind_int    (st, 17, packProvenance (a));
+    sqlite3_bind_double (st, 18, a.alternateBpm);
 
     sqlite3_step (st);
     sqlite3_finalize (st);

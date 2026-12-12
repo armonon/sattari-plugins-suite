@@ -32,7 +32,7 @@ public:
         sync.onClick  = [this] { if (onSync) onSync(); };
         clear.onClick = [this] { if (onClear) onClear(); };
         clear.setColour (juce::TextButton::textColourOffId,
-                         juce::Colour (0xffff6961));
+                         stemdeck::tokens::c (stemdeck::tokens::danger));
     }
 
     std::function<void()> onToggleFocus, onLoad, onSplit, onSync, onClear;
@@ -77,10 +77,9 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto bounds = getLocalBounds().toFloat();
-        g.setColour (tokens::c (tokens::bgPanel));
-        g.fillRoundedRectangle (bounds, 14.0f);
-        g.setColour (tokens::c (tokens::borderSubtle));
-        g.drawRoundedRectangle (bounds.reduced (0.5f), 14.0f, 1.0f);
+        // Flat overlay: elevation is one tone step up from the panels below, no frame.
+        g.setColour (tokens::c (tokens::bgPanel2));
+        g.fillRoundedRectangle (bounds, tokens::radiusPanel);
 
         auto area = getLocalBounds().reduced (18);
         g.setColour (tokens::deckAccent (deckIndex()));

@@ -1,0 +1,1067 @@
+#pragma once
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BlocksPerformView — the default Perform surface.
+//
+// One column per channel. Four solid blocks per track: the block IS the stem
+// switch, coloured while that stem plays and grey while it does not, with that
+// stem's own waveform inside it. Under them one fat level bar. Along the bottom a
+// black action bar says in words what is being heard and holds the few moves made
+// while mixing.
+//
+// Everything finer (EQ, cues, loops, pitch, per-stem gain and FX) lives on the
+// channel's own page, one click away behind "More". This view never hides a
+// control that exists nowhere else.
+//
+// It owns no audio state. The editor pushes a Model each UI tick and wires
+// Callbacks to the processor's *Dispatched calls, so a stem switched here is
+// captured intent and replays.
+//
+// Controls are real child components (Button / Slider), not painted rectangles:
+// keyboard focus, screen readers and hit targets come from JUCE.
+// ─────────────────────────────────────────────────────────────────────────────
+
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
+#include <memory>
+#include "BlocksModel.h"
+#include "DesignTokens.h"
+#include "LayoutStack.h"
+
+namespace stemdeck::blocks
+{
+
+struct ChannelView
+{
+    ChannelMix mix;
+    juce::int64 id = -1;              // identity: columns are rebuilt only when ids change
+    int deckSlot = -1;                // -1 for inputs and instruments
+    juce::String title, stateLine;
+    juce::String levelText;
+    float levelNorm = 0.0f;           // position of the level bar, 0..1
+    float meter = 0.0f;               // live level for inputs/instruments
+    double positionSeconds = 0.0, totalSeconds = 0.0;
+    std::array<bool, kNumStems> soloed {};
+    bool separated = false;           // real per-stem audio exists; else a live split
+    bool canPlay = true;
+    double bpm = 0.0, trackBpm = 0.0;  // as it plays now / as it was made
+    bool bpmUnsure = false, keyUnsure = false;
+    juce::String key, clashesWith;    // "8A"; letter of a heard channel in a clashing key
+    int beatsPerBar = 4;
+    bool hasBeats = false;
+};
+
+struct Crossfade
+{
+    float value = 0.5f;               // 0 = left only, 1 = right only
+    juce::String left, right;         // channel letters
+    BeatMatch match;
+    bool moveRight = true;            // "Line up" moves the quieter side, so the mix on air never jumps
+};
+
+struct Model
+{
+    std::vector<ChannelView> channels;
+    int selected = -1;                // index into channels
+    double filterNorm = 0.5;
+    bool loopOn = false, echoOn = false;
+    std::array<float, 2> masterPeak {};
+    double lufs = -100.0;
+    Crossfade crossfade;
+};
+
+namespace paintkit
+{
+    namespace T = stemdeck::tokens;
+    inline constexpr int kBarPitch = 5, kBarWidth = 3;   // waveform bars, px
+
+    inline void focusRing (juce::Graphics& g, const juce::Component& c, juce::Colour colour)
+    {
+        if (! c.hasKeyboardFocus (true)) return;
+        g.setColour (colour);
+        g.drawRoundedRectangle (c.getLocalBounds().toFloat().reduced (2.0f), T::radiusControl, 2.0f);
+    }
+
+    // Peak bars. `peaks` covers the whole track; the block shows all of it, so a
+    // DJ can see where the vocal comes back, not only where it is now.
+    inline void bars (juce::Graphics& g, juce::Rectangle<float> r, const std::vector<float>& peaks, juce::Colour colour)
+    {
+        if (r.getHeight() < 6.0f || r.getWidth() < 10.0f) return;
+        g.setColour (colour);
+        const int count = juce::jmax (1, (int) (r.getWidth() / (float) kBarPitch));
+        const int n = (int) peaks.size();
+        for (int i = 0; i < count; ++i)
+        {
+            float peak = 0.0f;
+            if (n > 0)
+                for (int k = i * n / count, end = juce::jmax (k + 1, (i + 1) * n / count); k < end && k < n; ++k)
+                    peak = juce::jmax (peak, peaks[(size_t) k]);
+            const float h = juce::jmax (1.0f, peak * r.getHeight());
+            g.fillRect (r.getX() + (float) (i * kBarPitch), r.getCentreY() - h * 0.5f, (float) kBarWidth, h);
+        }
+    }
+
+    inline void playGlyph (juce::Graphics& g, juce::Rectangle<float> r, bool playing, juce::Colour colour)
+    {
+        g.setColour (colour);
+        if (playing)
+        {
+            const float w = r.getWidth() * 0.32f;
+            g.fillRect (r.withWidth (w));
+            g.fillRect (r.withLeft (r.getRight() - w));
+            return;
+        }
+        juce::Path p;
+        p.addTriangle (r.getX(), r.getY(), r.getRight(), r.getCentreY(), r.getX(), r.getBottom());
+        g.fillPath (p);
+    }
+}
+
+// One stem of one track.
+class StemBlock : public juce::Button
+{
+public:
+    explicit StemBlock (int displayStem) : juce::Button (stemName (displayStem)), stem (displayStem)
+    {
+        setClickingTogglesState (false);      // the processor owns the state
+        setWantsKeyboardFocus (true);
+        setTooltip ("Click to switch this stem on or off. Option-click to hear it alone.");
+    }
+    std::function<void (bool solo)> onSwitch;
+
+    void setPeaks (std::vector<float> p) { peaks = std::move (p); repaint(); }
+    void setStemState (bool isOn, bool isSolo, bool isSeparated, const juce::String& channelLetter)
+    {
+        if (isOn != getToggleState())
+        {
+            setToggleState (isOn, juce::dontSendNotification);
+            repaint();
+        }
+        if (solo != isSolo || separated != isSeparated) { solo = isSolo; separated = isSeparated; repaint(); }
+        const auto title = stemName (stem) + ", channel " + channelLetter + (isOn ? ", on" : ", off");
+        if (getTitle() != title) setTitle (title);
+    }
+    void setPlayheadNorm (float p)
+    {
+        const int before = playheadX(); playhead = juce::jlimit (0.0f, 1.0f, p); const int after = playheadX();
+        if (before == after) return;
+        repaint (before - 2, 0, 5, getHeight());
+        repaint (after - 2, 0, 5, getHeight());
+    }
+    void clicked (const juce::ModifierKeys& mods) override
+    {
+        if (onSwitch) onSwitch (mods.isAltDown() || mods.isPopupMenu());
+    }
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        namespace T = stemdeck::tokens;
+        const bool on = getToggleState();
+        auto face = on ? T::blockFill (stem) : T::c (T::blockOff);
+        if (down) face = face.darker (0.10f); else if (over) face = face.darker (0.04f);
+        g.setColour (face);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+
+        auto r = getLocalBounds().reduced (padX(), T::gap6);
+        const bool labelled = r.getHeight() >= 14;
+        const bool stacked = r.getHeight() >= 46;
+        auto text = stacked ? r.removeFromTop (18) : r.removeFromLeft (r.getWidth() * 2 / 5);
+        const auto ink = T::c (on ? T::blockInk : T::fgMuted);
+        if (labelled)
+        {
+            g.setColour (ink);
+            g.setFont (T::display (stacked ? 15.0f : 13.0f));
+            const juce::String state = solo ? "Alone" : on ? "On" : "Off";
+            if (stacked) g.drawText (state, text.removeFromRight (48), juce::Justification::centredRight, false);
+            g.drawText (stemName (stem), text, juce::Justification::centredLeft, true);
+        }
+        if (stacked) r.removeFromTop (T::gap3);
+        const auto waveInk = on ? T::c (T::blockInk).withAlpha (separated ? 1.0f : 0.45f)
+                                : T::c (T::fgFaint).withAlpha (separated ? 0.75f : 0.4f);
+        paintkit::bars (g, r.toFloat(), peaks, waveInk);
+        if (playhead > 0.0f)
+        {
+            g.setColour (T::c (T::meterHot));
+            g.fillRect (playheadX() - 1, r.getY() - 2, 2, r.getHeight() + 4);
+        }
+        paintkit::focusRing (g, *this, T::c (T::blockInk));
+    }
+
+private:
+    int padX() const { return getWidth() < 180 ? tokens::gap7 : tokens::gap10; }
+    int playheadX() const { return padX() + juce::roundToInt (playhead * (float) (getWidth() - 2 * padX())); }
+    const int stem;
+    bool solo = false, separated = true;
+    float playhead = 0.0f;
+    std::vector<float> peaks;
+};
+
+// A filled level bar: the whole bar is the control.
+class LevelBar : public juce::Slider
+{
+public:
+    LevelBar()
+    {
+        setSliderStyle (juce::Slider::LinearHorizontal);
+        setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        setRange (0.0, 1.0, 0.0);
+        setWantsKeyboardFocus (true);
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setScrollWheelEnabled (false);        // a trackpad brush must not move a live fader
+        setTooltip ("Drag to set the level");
+    }
+    void setReadout (const juce::String& t) { if (t != readout) { readout = t; repaint(); } }
+    void setMeter (float m) { if (std::abs (m - meter) > 0.01f) { meter = m; repaint(); } }
+    void paint (juce::Graphics& g) override
+    {
+        namespace T = stemdeck::tokens;
+        const auto r = getLocalBounds().toFloat();
+        juce::Path clip; clip.addRoundedRectangle (r, T::radiusControl);
+        const float x = r.getWidth() * (float) getValue();
+        auto draw = [&] (juce::Rectangle<float> part, juce::Colour face, juce::Colour text)
+        {
+            if (part.isEmpty()) return;
+            juce::Graphics::ScopedSaveState save (g);
+            g.reduceClipRegion (clip);
+            g.reduceClipRegion (part.getSmallestIntegerContainer());
+            g.setColour (face);
+            g.fillRect (part);
+            auto label = getLocalBounds().reduced (T::gap10, 0);
+            g.setColour (text);
+            g.setFont (T::display (15.0f));
+            g.drawText (readout, label.removeFromRight (40), juce::Justification::centredRight, false);
+            g.drawText ("Level", label, juce::Justification::centredLeft, true);
+        };
+        // Text is drawn twice, clipped to each side, so it stays readable on both.
+        draw (r.withWidth (x), T::c (T::blockInk), T::c (T::barText));
+        draw (r.withTrimmedLeft (x), T::c (T::blockOff), T::c (T::fgPrimary));
+        if (meter > 0.0f)
+        {
+            g.setColour (T::c (T::blockBas));
+            g.fillRect (r.withHeight (4.0f).withBottomY (r.getBottom()).withWidth (r.getWidth() * juce::jmin (1.0f, meter)));
+        }
+        paintkit::focusRing (g, *this, T::c (T::fgFaint));
+    }
+private:
+    juce::String readout;
+    float meter = 0.0f;
+};
+
+// Thin strip under the title: where the track is. Click or drag to move.
+class PositionStrip : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    PositionStrip() { setTooltip ("Click or drag to move through the track"); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    std::function<void (float)> onSeek;
+    void set (double position, double total)
+    {
+        const auto t = clock (position) + " / " + clock (total);
+        const float n = total > 0.0 ? (float) juce::jlimit (0.0, 1.0, position / total) : 0.0f;
+        if (t == text && std::abs (n - norm) < 0.0005f) return;
+        text = t; norm = n; repaint();
+    }
+    void mouseDown (const juce::MouseEvent& e) override { seek (e); }
+    void mouseDrag (const juce::MouseEvent& e) override { seek (e); }
+    void paint (juce::Graphics& g) override
+    {
+        namespace T = stemdeck::tokens;
+        auto r = getLocalBounds();
+        g.setColour (T::c (T::fgMuted));
+        g.setFont (T::numeric (T::tSmall));
+        g.drawText (text, r.removeFromRight (kTextWidth), juce::Justification::centredRight, false);
+        const auto track = r.withTrimmedRight (T::gap6).toFloat().withSizeKeepingCentre ((float) r.getWidth() - T::gap6, 6.0f);
+        g.setColour (T::c (T::bgWell2));
+        g.fillRoundedRectangle (track, 3.0f);
+        g.setColour (T::c (T::fgPrimary));
+        g.fillRoundedRectangle (track.withWidth (juce::jmax (6.0f, track.getWidth() * norm)), 3.0f);
+    }
+private:
+    static constexpr int kTextWidth = 92;
+    static juce::String clock (double s)
+    {
+        const int t = juce::jmax (0, (int) s);
+        return juce::String (t / 60) + ":" + juce::String (t % 60).paddedLeft ('0', 2);
+    }
+    void seek (const juce::MouseEvent& e)
+    {
+        const int w = juce::jmax (1, getWidth() - kTextWidth - tokens::gap6);
+        if (onSeek && e.getMouseDownX() <= w) onSeek (juce::jlimit (0.0f, 1.0f, (float) e.x / (float) w));
+    }
+    juce::String text;
+    float norm = 0.0f;
+};
+
+// Flat button used in the columns and on the black action bar.
+class BlockButton : public juce::Button
+{
+public:
+    enum class Style { control, toggle, play, bar, barPrimary };
+    BlockButton (const juce::String& label, Style s) : juce::Button (label), style (s)
+    { setButtonText (label); setWantsKeyboardFocus (true); }
+    void setAccent (int displayStem) { if (accent != displayStem) { accent = displayStem; repaint(); } }   // bar style only; -1 = none
+    void setOn (bool v) { if (v != getToggleState()) { setToggleState (v, juce::dontSendNotification); repaint(); } }
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        namespace T = stemdeck::tokens;
+        const bool on = getToggleState();
+        auto face = T::c (T::blockOff), text = T::c (T::fgPrimary);
+        if ((style == Style::play || style == Style::toggle) && on)  { face = T::c (T::blockInk); text = T::c (T::barText); }
+        if (style == Style::bar)         { face = on ? T::c (T::blockBas) : T::c (T::barControl); text = on ? T::c (T::blockInk) : T::c (T::barText); }
+        if (style == Style::bar && accent >= 0 && isEnabled()) { face = T::blockFill (accent); text = T::c (T::blockInk); }
+        if (style == Style::barPrimary)  { face = T::c (T::barText); text = T::c (T::blockInk); }
+        const float alpha = isEnabled() ? 1.0f : 0.4f;
+        if (over || down)
+            face = face.interpolatedWith (style == Style::bar && ! on && accent < 0 ? T::c (T::barText) : T::c (T::blockInk), down ? 0.16f : 0.08f);
+        g.setColour (face.withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+        if (style == Style::play)
+        {
+            const float side = juce::jmin (14.0f, (float) getHeight() * 0.3f);
+            paintkit::playGlyph (g, juce::Rectangle<float> (side * 0.86f, side).withCentre (getLocalBounds().toFloat().getCentre()),
+                                 on, text.withMultipliedAlpha (alpha));
+        }
+        else
+        {
+            g.setColour (text.withMultipliedAlpha (alpha));
+            g.setFont (T::display (14.0f));
+            g.drawFittedText (getButtonText(), getLocalBounds().reduced (T::gap6, 0), juce::Justification::centred, 1);
+        }
+        paintkit::focusRing (g, *this, style == Style::bar ? T::c (T::barText) : T::c (T::fgFaint));
+    }
+private:
+    Style style;
+    int accent = -1;
+};
+
+// Tempo and key: what the track plays at now. Click for the full tool.
+class ReadoutButton : public juce::Button
+{
+public:
+    ReadoutButton() : juce::Button ({}) { setWantsKeyboardFocus (true); }
+    enum class Tone { plain, unsure, clash };
+    void set (const juce::String& v, const juce::String& u, Tone t, const juce::String& spoken)
+    {
+        if (v != value || u != unit || t != tone) { value = v; unit = u; tone = t; repaint(); }
+        if (getTitle() != spoken) { setTitle (spoken); setTooltip (spoken); }
+    }
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        namespace T = stemdeck::tokens;
+        // Not the vocal pink this once used: a stem colour means that stem and nothing else.
+        auto face = tone == Tone::clash ? T::c (T::barText).interpolatedWith (T::c (T::danger), 0.14f) : T::c (T::blockOff);
+        if (over || down) face = face.darker (down ? 0.10f : 0.04f);
+        g.setColour (face);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+        auto r = getLocalBounds().reduced (T::gap6, 0);
+        g.setColour (T::c (tone == Tone::unsure ? T::warn : tone == Tone::clash ? T::danger : T::fgPrimary));
+        g.setFont (T::display (16.0f));
+        const int w = unit.isEmpty() ? r.getWidth() : (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), value)) + T::gap3;
+        g.drawText (value, r.removeFromLeft (juce::jmin (w, r.getWidth())), unit.isEmpty() ? juce::Justification::centred : juce::Justification::centredLeft, false);
+        g.setColour (T::c (T::fgMuted));
+        g.setFont (T::ui (T::tSmall));
+        if (r.getWidth() >= 24) g.drawText (unit, r, juce::Justification::centredLeft, false);
+        paintkit::focusRing (g, *this, T::c (T::fgPrimary));
+    }
+private:
+    juce::String value, unit;
+    Tone tone = Tone::plain;
+};
+
+// Tempo and key in words, shared by the board and the channel page.
+inline void showReadouts (ReadoutButton& tempo, ReadoutButton& key, const ChannelView& c)
+{
+    using Tone = ReadoutButton::Tone;
+    const auto who = "Channel " + c.mix.letter;
+    const auto unknown = juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x93"));
+    juce::String say;
+    if (c.bpm <= 1.0) say = who + ": tempo not known yet";
+    else
+    {
+        say = who + " plays at " + juce::String (c.bpm, 1) + " BPM";
+        if (std::abs (c.bpm - c.trackBpm) >= 0.05) say << ", the track itself is " << juce::String (c.trackBpm, 1);
+        if (c.bpmUnsure) say << ". Not certain: click to check the tempo";
+    }
+    tempo.set (c.bpm > 1.0 ? juce::String (c.bpm, 1) + (c.bpmUnsure ? "?" : "") : unknown, "BPM",
+                   c.bpmUnsure ? Tone::unsure : Tone::plain, say);
+    say = c.key.isEmpty() ? who + ": key not known yet" : who + " is in " + c.key;
+    if (c.clashesWith.isNotEmpty()) say << ", which clashes with " << c.clashesWith;
+    if (c.keyUnsure) say << ". Not certain";
+    key.set (c.key.isEmpty() ? unknown : c.key + (c.keyUnsure ? "?" : ""), {},
+                 c.clashesWith.isNotEmpty() ? Tone::clash : c.keyUnsure ? Tone::unsure : Tone::plain, say);
+}
+
+// One square per beat of the bar, the current one filled, and the bar number.
+class BeatCounter : public juce::Component
+{
+public:
+    BeatCounter() { setInterceptsMouseClicks (false, false); }
+    void set (const BeatNow& n, int beatsPerBar, bool gridExists)
+    {
+        if (n.known == now.known && n.inBar == now.inBar && n.bar == now.bar && beatsPerBar == meter && gridExists == hasGrid) return;
+        now = n; meter = juce::jlimit (1, 12, beatsPerBar); hasGrid = gridExists;
+        repaint();
+    }
+    const BeatNow& get() const noexcept { return now; }
+    void paint (juce::Graphics& g) override
+    {
+        namespace T = stemdeck::tokens;
+        auto r = getLocalBounds();
+        g.setFont (T::ui (T::tSmall));
+        if (! hasGrid)
+        {
+            g.setColour (T::c (T::fgMuted));
+            g.drawText ("No beats found", r, juce::Justification::centredRight, true);
+            return;
+        }
+        const int side = 10, gap = 4, squares = meter * (side + gap) - gap;
+        auto text = r.withTrimmedRight (squares + T::gap6);
+        auto box = juce::Rectangle<int> (r.getRight() - squares, r.getCentreY() - side / 2, side, side);
+        for (int i = 0; i < meter; ++i, box.translate (side + gap, 0))
+        {
+            const bool lit = now.known && i == now.inBar;
+            g.setColour (T::c (lit ? (i == 0 ? T::meterHot : T::fgPrimary) : T::bgWell2));
+            g.fillRect (lit ? box.expanded (1) : box);
+        }
+        if (now.known && text.getWidth() >= 44)
+        {
+            g.setColour (T::c (T::fgMuted));
+            g.drawText (now.bar > 0 ? "Bar " + juce::String (now.bar) : juce::String ("Pickup"), text, juce::Justification::centredRight, true);
+        }
+    }
+private:
+    BeatNow now;
+    int meter = 4;
+    bool hasGrid = false;
+};
+
+// The blend between two channels, with what their beats are doing written above it.
+class CrossfadeSlider : public juce::Slider
+{
+public:
+    CrossfadeSlider()
+    {
+        setSliderStyle (juce::Slider::LinearHorizontal);
+        setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        setRange (0.0, 1.0, 0.0);
+        setDoubleClickReturnValue (true, 0.5);
+        setWantsKeyboardFocus (true);
+        setScrollWheelEnabled (false);
+        setSliderSnapsToMousePosition (false);   // grabbing it must not jump the mix
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setTooltip ("Drag to blend from one channel to the other. Double-click for the middle.");
+        setComponentID ("crossfade");
+    }
+    void paint (juce::Graphics& g) override
+    {
+        namespace T = stemdeck::tokens;
+        auto r = getLocalBounds().toFloat();
+        const float w = 14.0f, x = w * 0.5f + (r.getWidth() - w) * (float) getValue(), cy = r.getCentreY();
+        g.setColour (T::c (T::barControl));
+        g.fillRoundedRectangle (r.withSizeKeepingCentre (r.getWidth(), 8.0f), 4.0f);
+        g.setColour (T::c (T::barTextDim));
+        g.fillRect (juce::Rectangle<float> (2.0f, 14.0f).withCentre ({ r.getCentreX(), cy }));
+        g.setColour (T::c (T::barText));
+        g.fillRoundedRectangle (juce::Rectangle<float> (w, juce::jmin (24.0f, r.getHeight())).withCentre ({ x, cy }), 3.0f);
+        paintkit::focusRing (g, *this, T::c (T::barText));
+    }
+};
+
+// Above the crossfader: how the two sides line up, and, when they do not, the
+// button that fixes it. Plain words otherwise, so it never invites a useless click.
+class LineUpButton : public juce::Button
+{
+public:
+    LineUpButton() : juce::Button ("Line up") { setWantsKeyboardFocus (true); }
+    void set (const BeatMatch& m, const juce::String& moves)
+    {
+        if (m.text == match.text && m.state == match.state && moves == letter) return;
+        match = m; letter = moves;
+        const bool off = match.state == BeatMatch::State::off;
+        setEnabled (off);
+        setTitle (off ? match.text + ". Line up " + letter : match.text.isEmpty() ? juce::String ("Crossfade") : match.text);
+        setTooltip (off ? match.text + ". Press to move " + letter + " onto the other channel's beat and bar." : juce::String());
+        repaint();
+    }
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        namespace T = stemdeck::tokens;
+        const bool off = match.state == BeatMatch::State::off;
+        if (off)
+        {
+            g.setColour (T::c (T::barControl).interpolatedWith (T::c (T::barText), down ? 0.25f : over ? 0.12f : 0.0f));
+            g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+        }
+        g.setFont (T::ui (T::tSmall, off));
+        g.setColour (T::c (off || match.state == BeatMatch::State::good ? T::barText : T::barTextDim));
+        const auto action = "Line up " + letter;
+        const auto full = action + ": " + match.text;
+        const auto r = getLocalBounds().reduced (T::gap3, 0);
+        const bool room = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), full) <= (float) r.getWidth();
+        g.drawText (off ? (room ? full : action) : match.text.isEmpty() ? juce::String ("Crossfade") : match.text,
+                    r, juce::Justification::centred, true);
+        paintkit::focusRing (g, *this, T::c (T::barText));
+    }
+private:
+    BeatMatch match;
+    juce::String letter;
+};
+
+// Bipolar filter on the action bar: centre is open, left darkens, right thins.
+class FilterBar : public juce::Slider
+{
+public:
+    FilterBar()
+    {
+        setSliderStyle (juce::Slider::LinearHorizontal);
+        setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        setRange (0.0, 1.0, 0.0);
+        setDoubleClickReturnValue (true, 0.5);
+        setWantsKeyboardFocus (true);
+        setScrollWheelEnabled (false);
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setTooltip ("Drag left to keep only the lows, right to keep only the highs. Double-click to open it.");
+    }
+    void setCaption (const juce::String& c) { if (caption != c) { caption = c; setTitle (c); repaint(); } }
+    void paint (juce::Graphics& g) override
+    {
+        namespace T = stemdeck::tokens;
+        const auto r = getLocalBounds().toFloat();
+        if (! isEnabled()) g.beginTransparencyLayer (0.4f);
+        g.setColour (T::c (T::barControl));
+        g.fillRoundedRectangle (r, T::radiusControl);
+        const float cx = r.getCentreX(), x = r.getX() + r.getWidth() * (float) getValue();
+        const bool open = std::abs (getValue() - 0.5) < 0.01;
+        if (! open)
+        {
+            juce::Path clip; clip.addRoundedRectangle (r, T::radiusControl);
+            juce::Graphics::ScopedSaveState save (g);
+            g.reduceClipRegion (clip);
+            g.setColour (T::c (T::blockBas).withAlpha (0.35f));
+            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jmin (cx, x), r.getY(), juce::jmax (cx, x), r.getBottom()));
+        }
+        g.setColour (T::c (T::barText));
+        g.fillRect (x - 1.5f, r.getBottom() - 12.0f, 3.0f, 8.0f);
+        g.setFont (T::display (14.0f));
+        g.drawFittedText (open ? caption : caption + (getValue() < 0.5 ? " lows" : " highs"),
+                          getLocalBounds().reduced (T::gap6, 0).withTrimmedBottom (T::gap6), juce::Justification::centred, 1);
+        if (! isEnabled()) g.endTransparencyLayer();
+        paintkit::focusRing (g, *this, T::c (T::barText));
+    }
+private:
+    juce::String caption { "Filter" };
+};
+
+class BlocksPerformView : public juce::Component,
+                          public juce::FileDragAndDropTarget,
+                          private juce::Timer
+{
+public:
+    struct Callbacks
+    {
+        std::function<void (int channel)>                      onSelect, onTogglePlay, onMore;
+        std::function<void (int channel, int stem, bool solo)> onSwitchStem;
+        std::function<void (int channel, float norm)>          onLevel, onSeek;
+        std::function<void (int channel, const juce::File&)>   onDropFile;   // channel -1 = a new one
+        std::function<void()>                                  onAddChannel, onOpenMaster;
+        std::function<void (int a, int b)>                     onSwapStems;
+        std::function<void (float norm)>                       onFilter;
+        std::function<void()>                                  onToggleLoop, onToggleEcho;
+        std::function<void (int channel)>                      onTempo, onKey;
+        std::function<void (float norm)>                       onCrossfade;
+        std::function<void (bool right)>                       onPickCrossfade;   // which channel is on that end
+        std::function<void()>                                  onLineUp;
+        std::function<BeatNow (int channel)>                   readBeat;          // polled faster than the model
+    } callbacks;
+
+    BlocksPerformView()
+    {
+        setComponentID ("blocks-perform");
+        setTitle ("Perform");
+        for (auto* b : { &swap, &loop, &echo, &master }) addAndMakeVisible (*b);
+        addAndMakeVisible (filter);
+        swap.setTooltip ("Exchange which stems the two channels are playing");
+        loop.setTooltip ("Repeat the next 8 beats until you press it again");
+        echo.setTooltip ("Add echo to the selected channel");
+        master.setTooltip ("Open the master output controls");
+        swap.onClick   = [this] { const auto p = currentSwap(); if (p.first >= 0 && callbacks.onSwapStems) callbacks.onSwapStems (p.first, p.second); };
+        loop.onClick   = [this] { if (callbacks.onToggleLoop) callbacks.onToggleLoop(); };
+        echo.onClick   = [this] { if (callbacks.onToggleEcho) callbacks.onToggleEcho(); };
+        master.onClick = [this] { if (callbacks.onOpenMaster) callbacks.onOpenMaster(); };
+        filter.onValueChange = [this] { if (callbacks.onFilter) callbacks.onFilter ((float) filter.getValue()); };
+        for (auto* b : { &crossLeft, &crossRight }) addAndMakeVisible (*b);
+        addAndMakeVisible (cross);
+        cross.setTitle ("Crossfader");
+        crossLeft.setTooltip ("Choose the channel on the left of the crossfader");
+        crossRight.setTooltip ("Choose the channel on the right of the crossfader");
+        crossLeft.onClick  = [this] { if (callbacks.onPickCrossfade) callbacks.onPickCrossfade (false); };
+        crossRight.onClick = [this] { if (callbacks.onPickCrossfade) callbacks.onPickCrossfade (true); };
+        cross.onValueChange = [this] { if (callbacks.onCrossfade) callbacks.onCrossfade ((float) cross.getValue()); };
+        addAndMakeVisible (lineUp);
+        lineUp.setComponentID ("line-up");
+        lineUp.onClick = [this] { if (callbacks.onLineUp) callbacks.onLineUp(); };
+        addAndMakeVisible (addColumn);
+        addColumn.onClick = [this] { if (callbacks.onAddChannel) callbacks.onAddChannel(); };
+    }
+
+    void setModel (Model m)
+    {
+        bool rebuilt = m.channels.size() != columns.size();
+        for (size_t i = 0; ! rebuilt && i < columns.size(); ++i)
+            rebuilt = columns[i]->id != m.channels[i].id || columns[i]->isTrack != m.channels[i].mix.isTrack
+                   || columns[i]->loaded != m.channels[i].mix.loaded;
+        const bool selectionMoved = m.selected != model.selected;
+        model = std::move (m);
+        if (rebuilt) rebuildColumns();
+        if (rebuilt || selectionMoved) { scrollToSelected(); resized(); repaint(); }
+        pushState();
+    }
+    const Model& getModel() const noexcept { return model; }
+    void setStemPeaks (int channel, int stem, std::vector<float> peaks)
+    {
+        if (juce::isPositiveAndBelow (channel, (int) columns.size()) && juce::isPositiveAndBelow (stem, kNumStems)
+            && columns[(size_t) channel]->stems[(size_t) stem] != nullptr)
+            columns[(size_t) channel]->stems[(size_t) stem]->setPeaks (std::move (peaks));
+    }
+    StemBlock* stemBlock (int channel, int stem) const
+    {
+        return juce::isPositiveAndBelow (channel, (int) columns.size()) && juce::isPositiveAndBelow (stem, kNumStems)
+            ? columns[(size_t) channel]->stems[(size_t) stem].get() : nullptr;
+    }
+
+    juce::Slider& crossfader() noexcept { return cross; }
+    juce::Button& lineUpButton() noexcept { return lineUp; }
+    juce::Button& crossfadeEnd (bool right) noexcept { return right ? crossRight : crossLeft; }
+    struct Readouts { ReadoutButton* tempo = nullptr; ReadoutButton* key = nullptr; BeatCounter* beats = nullptr; };
+    Readouts readouts (int channel) const
+    {
+        if (! juce::isPositiveAndBelow (channel, (int) columns.size())) return {};
+        auto& c = *columns[(size_t) channel];
+        return { &c.tempo, &c.key, &c.beats };
+    }
+
+    static constexpr int kMinColumn = 150, kMaxColumn = 420, kAddMin = 64;
+
+    void resized() override
+    {
+        namespace T = stemdeck::tokens;
+        namespace L = stemdeck::layout;
+        const bool compact = getHeight() < 600;
+        auto area = getLocalBounds();
+        barBounds = area.removeFromBottom (compact ? 76 : 104);
+        layoutBar (compact);
+
+        auto board = area.reduced (kMargin, 0).withTrimmedTop (T::gap5).withTrimmedBottom (kColumnGap);
+        const int n = (int) columns.size();
+        // Columns share the width up to a cap; the empty "drop a track" slot takes
+        // the rest. When there are too many to fit, the row scrolls sideways.
+        visibleColumns = n;
+        int width = 0;
+        if (n > 0)
+        {
+            const int usable = board.getWidth() - kAddMin - kColumnGap * n;
+            visibleColumns = juce::jlimit (1, n, (usable + kColumnGap) / (kMinColumn + kColumnGap));
+            // An empty slot as wide as a channel while there is room for one.
+            const int slots = juce::jmax (visibleColumns + 1, 3);
+            width = juce::jlimit (kMinColumn, kMaxColumn, (board.getWidth() - kColumnGap * (slots - 1)) / slots);
+            if ((width + kColumnGap) * visibleColumns + kAddMin > board.getWidth())
+                width = (board.getWidth() - kAddMin) / visibleColumns - kColumnGap;
+        }
+        firstColumn = juce::jlimit (0, juce::jmax (0, n - visibleColumns), firstColumn);
+        for (int i = 0; i < n; ++i)
+        {
+            const bool shown = i >= firstColumn && i < firstColumn + visibleColumns;
+            auto r = shown ? board.removeFromLeft (width) : juce::Rectangle<int>();
+            if (shown) board.removeFromLeft (kColumnGap);
+            columns[(size_t) i]->layout (r, compact);
+        }
+        addColumn.setBounds (board.withTrimmedTop (n > 0 ? (compact ? 46 : 58) : 0));
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        namespace T = stemdeck::tokens;
+        g.fillAll (T::c (T::bgApp));
+        for (int i = 0; i < (int) columns.size(); ++i)
+        {
+            const auto& col = *columns[(size_t) i];
+            if (col.header.isEmpty()) continue;
+            const auto& c = model.channels[(size_t) i];
+            auto h = col.header;
+            const bool selected = i == model.selected;
+            g.setFont (T::display ((float) h.getHeight() * 1.05f));
+            const auto letterW = juce::jmin (h.getWidth() / 3, 8 + (int) std::ceil (
+                juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), c.mix.letter)));
+            auto letter = h.removeFromLeft (letterW);
+            g.setColour (T::c (c.mix.heard() || selected ? T::fgPrimary : T::fgFaint));
+            g.drawText (c.mix.letter, letter, juce::Justification::centredLeft, false);
+            if (selected && columns.size() > 1)
+                g.fillRoundedRectangle (letter.withTrimmedRight (T::gap6).toFloat().withTop ((float) letter.getBottom() - 4.0f), 2.0f);
+            h.removeFromRight (col.playWidth);
+            h.removeFromLeft (T::gap3);
+            auto top = h.removeFromTop (h.getHeight() / 2);
+            g.setColour (T::c (T::fgPrimary));
+            g.setFont (T::display (17.0f));
+            g.drawText (c.title, top.withTrimmedBottom (-2), juce::Justification::bottomLeft, true);
+            g.setColour (T::c (T::fgMuted));
+            g.setFont (T::ui (T::tBody));
+            g.drawText (c.stateLine, h.withTrimmedTop (2), juce::Justification::topLeft, true);
+            if (! c.mix.isTrack && ! col.sourcePanel.isEmpty())
+            {
+                const auto r = col.sourcePanel.toFloat();
+                g.setColour (T::c (T::blockOff));
+                g.fillRoundedRectangle (r, T::radiusControl);
+                g.setColour (T::c (T::blockOth));
+                const float lit = r.getHeight() * juce::jlimit (0.0f, 1.0f, c.meter);
+                if (lit > 2.0f) g.fillRoundedRectangle (r.withTop (r.getBottom() - lit), T::radiusControl);
+                g.setColour (T::c (T::fgPrimary));
+                g.setFont (T::display (15.0f));
+                g.drawText (c.meter > 0.01f ? "Live" : "Waiting for sound", col.sourcePanel.reduced (T::gap10, T::gap7),
+                            juce::Justification::topLeft, true);
+            }
+        }
+        if (firstColumn > 0 || firstColumn + visibleColumns < (int) columns.size())
+        {
+            g.setColour (T::c (T::fgMuted));
+            g.setFont (T::ui (T::tSmall));
+            g.drawText ("Channels " + juce::String (firstColumn + 1) + " to " + juce::String (firstColumn + visibleColumns)
+                            + " of " + juce::String ((int) columns.size()) + ". Scroll sideways for more.",
+                        getLocalBounds().withTop (barBounds.getY() - kColumnGap).withHeight (kColumnGap).reduced (kMargin, 0),
+                        juce::Justification::centredLeft, true);
+        }
+
+        g.setColour (T::c (T::barFace));
+        g.fillRect (barBounds);
+        auto words = sentenceBounds;
+        g.setColour (T::c (T::barText));
+        g.setFont (T::display (18.0f));
+        const bool tall = words.getHeight() >= 62;          // room for two lines of detail
+        g.drawFittedText (sentence.headline, words.removeFromTop (tall ? words.getHeight() * 2 / 5 : words.getHeight() / 2).withTrimmedBottom (-1), juce::Justification::bottomLeft, 1, 0.8f);
+        g.setColour (T::c (sentence.clash ? T::blockVox : T::barTextDim));
+        g.setFont (T::ui (T::tBody));
+        g.drawFittedText (sentence.detail, words.withTrimmedTop (3), juce::Justification::topLeft, tall ? 2 : 1, 1.0f);
+
+        if (! meterBounds.isEmpty())
+        {
+            auto m = meterBounds.toFloat();
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                auto row = m.withHeight (10.0f).translated (0.0f, ch == 0 ? 0.0f : 15.0f);
+                const float db = juce::Decibels::gainToDecibels (model.masterPeak[(size_t) ch], -60.0f);
+                const float norm = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
+                g.setColour (T::c (T::barControl));
+                g.fillRect (row);
+                g.setColour (T::c (db > -0.3f ? T::blockVox : T::blockBas));
+                g.fillRect (row.withWidth (row.getWidth() * norm));
+            }
+        }
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        for (int i = 0; i < (int) columns.size(); ++i)
+            if (columns[(size_t) i]->bounds.contains (e.getPosition()) && callbacks.onSelect) { callbacks.onSelect (i); return; }
+    }
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+    {
+        if (visibleColumns >= (int) columns.size()) return;
+        wheel += std::abs (w.deltaX) > std::abs (w.deltaY) ? -w.deltaX : -w.deltaY;
+        if (std::abs (wheel) < 0.15f) return;
+        firstColumn += wheel > 0.0f ? 1 : -1; wheel = 0.0f;
+        resized(); repaint();
+    }
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        for (const auto& f : files) if (isAudio (f)) return true;
+        return false;
+    }
+    void filesDropped (const juce::StringArray& files, int x, int y) override
+    {
+        int target = -1;
+        for (int i = 0; i < (int) columns.size(); ++i)
+            if (model.channels[(size_t) i].mix.isTrack && columns[(size_t) i]->bounds.contains (x, y)) target = i;
+        for (const auto& f : files)
+            if (isAudio (f)) { if (callbacks.onDropFile) callbacks.onDropFile (target, juce::File (f)); return; }
+    }
+
+private:
+    static constexpr int kMargin = 24, kColumnGap = 24;
+
+    // The open slot: always present, so adding a track never needs a menu.
+    class AddSlot : public juce::Button
+    {
+    public:
+        AddSlot() : juce::Button ("Add a channel") { setTitle ("Add a channel"); setWantsKeyboardFocus (true); }
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            namespace T = stemdeck::tokens;
+            const auto r = getLocalBounds().toFloat().reduced (1.5f);
+            if (over || down) { g.setColour (T::c (down ? T::blockOff : T::bgPanel)); g.fillRoundedRectangle (r, T::radiusControl); }
+            juce::Path outline; outline.addRoundedRectangle (r, T::radiusControl);
+            juce::Path dashed; const float dashes[] { 8.0f, 5.0f };
+            juce::PathStrokeType (2.0f).createDashedStroke (dashed, outline, dashes, 2);
+            g.setColour (T::c (over ? T::fgPrimary : T::fgFaint));
+            g.fillPath (dashed);
+            g.setColour (T::c (T::fgPrimary));
+            if (getWidth() < 130)
+            {
+                const auto c = r.getCentre();
+                g.fillRect (juce::Rectangle<float> (22.0f, 3.0f).withCentre (c));
+                g.fillRect (juce::Rectangle<float> (3.0f, 22.0f).withCentre (c));
+            }
+            else
+            {
+                auto text = getLocalBounds().withSizeKeepingCentre (getWidth() - 2 * T::gap10, 58);
+                g.setFont (T::display (20.0f));
+                g.drawFittedText ("Drop a track here", text.removeFromTop (30), juce::Justification::centred, 1);
+                g.setColour (T::c (T::fgMuted));
+                g.setFont (T::ui (T::tBody));
+                g.drawFittedText ("or click to add a mic or instrument", text, juce::Justification::centredTop, 1);
+            }
+            paintkit::focusRing (g, *this, T::c (T::fgPrimary));
+        }
+    };
+
+    struct Column
+    {
+        juce::int64 id = -1;
+        bool isTrack = true, loaded = false;
+        juce::Rectangle<int> bounds, header, sourcePanel;
+        int playWidth = 0;
+        BlockButton play { "Play", BlockButton::Style::play };
+        BlockButton more { "More", BlockButton::Style::control };
+        std::array<std::unique_ptr<StemBlock>, kNumStems> stems;
+        PositionStrip position;
+        LevelBar level;
+        ReadoutButton tempo, key;
+        BeatCounter beats;
+
+        void layout (juce::Rectangle<int> r, bool compact)
+        {
+            namespace T = stemdeck::tokens;
+            namespace L = stemdeck::layout;
+            bounds = r;
+            enum { head, info, pos, b0, b1, b2, b3, lvl, count };
+            const bool tracks = isTrack;
+            const int blockMin = 30;
+            const std::vector<L::Item> spec {
+                L::Item::fixed (compact ? 40 : 52, 10, T::gap5),
+                L::Item::fixed (tracks ? (compact ? 24 : 28) : 0, 8, tracks ? T::gap5 : 0),
+                L::Item::fixed (tracks ? 18 : 0, 3, tracks ? T::gap5 : 0),
+                L::Item::flexible (blockMin, blockMin, 1.0f, 9, T::gap6),
+                L::Item::flexible (tracks ? blockMin : 0, tracks ? blockMin : 0, tracks ? 1.0f : 0.0f, 9, tracks ? T::gap6 : 0),
+                L::Item::flexible (tracks ? blockMin : 0, tracks ? blockMin : 0, tracks ? 1.0f : 0.0f, 9, tracks ? T::gap6 : 0),
+                L::Item::flexible (tracks ? blockMin : 0, tracks ? blockMin : 0, tracks ? 1.0f : 0.0f, 9, tracks ? T::gap6 : 0),
+                L::Item::fixed (compact ? 40 : 52, 10, 0) };
+            static_assert (count == 8);
+            const auto rows = L::rows (r, spec);
+            header = rows[head];
+            playWidth = isTrack && ! header.isEmpty() ? header.getHeight() + T::gap6 : 0;
+            auto place = [] (juce::Component& c, juce::Rectangle<int> b) { c.setVisible (! b.isEmpty()); c.setBounds (b); };
+            place (play, isTrack && ! header.isEmpty() ? header.withLeft (header.getRight() - header.getHeight()) : juce::Rectangle<int>());
+            place (position, isTrack ? rows[pos] : juce::Rectangle<int>());
+            const std::vector<L::Item> facts {
+                L::Item::flexible (64, 96, 0.0f, 9, T::gap5),
+                L::Item::flexible (44, 52, 0.0f, 8, T::gap5),
+                L::Item::flexible (56, 56, 1.0f, 6, 0) };
+            const auto cells = L::columns (isTrack ? rows[info] : juce::Rectangle<int>(), facts);
+            place (tempo, cells[0]); place (key, cells[1]); place (beats, cells[2]);
+            for (int s = 0; s < kNumStems; ++s)
+                if (stems[(size_t) s] != nullptr) place (*stems[(size_t) s], rows[(size_t) (b0 + s)]);
+            sourcePanel = isTrack ? juce::Rectangle<int>() : rows[b0];
+            auto foot = rows[lvl];
+            place (more, foot.isEmpty() ? foot : foot.removeFromRight (juce::jmin (64, foot.getWidth() / 3)));
+            foot.removeFromRight (T::gap6);
+            place (level, foot);
+        }
+    };
+
+    void rebuildColumns()
+    {
+        columns.clear();
+        for (int i = 0; i < (int) model.channels.size(); ++i)
+        {
+            auto col = std::make_unique<Column>();
+            const auto& c = model.channels[(size_t) i];
+            col->id = c.id; col->isTrack = c.mix.isTrack; col->loaded = c.mix.loaded;
+            auto* raw = col.get();
+            for (auto* comp : { (juce::Component*) &raw->play, (juce::Component*) &raw->more,
+                                (juce::Component*) &raw->position, (juce::Component*) &raw->level,
+                                (juce::Component*) &raw->tempo, (juce::Component*) &raw->key, (juce::Component*) &raw->beats }) addAndMakeVisible (*comp);
+            raw->play.onClick = [this, i] { if (callbacks.onTogglePlay) callbacks.onTogglePlay (i); };
+            raw->more.onClick = [this, i] { if (callbacks.onMore) callbacks.onMore (i); };
+            raw->tempo.onClick = [this, i] { if (callbacks.onTempo) callbacks.onTempo (i); };
+            raw->key.onClick = [this, i] { if (callbacks.onKey) callbacks.onKey (i); };
+            raw->more.setTooltip ("EQ, cues, loops, pitch, effects and stem levels for this channel");
+            raw->position.onSeek = [this, i] (float n) { if (callbacks.onSeek) callbacks.onSeek (i, n); };
+            raw->level.onValueChange = [this, i, raw] { if (callbacks.onLevel) callbacks.onLevel (i, (float) raw->level.getValue()); };
+            if (c.mix.isTrack)
+                for (int s = 0; s < kNumStems; ++s)
+                {
+                    raw->stems[(size_t) s] = std::make_unique<StemBlock> (s);
+                    raw->stems[(size_t) s]->onSwitch = [this, i, s] (bool solo) { if (callbacks.onSwitchStem) callbacks.onSwitchStem (i, s, solo); };
+                    addAndMakeVisible (*raw->stems[(size_t) s]);
+                }
+            columns.push_back (std::move (col));
+        }
+        if (onColumnsRebuilt) onColumnsRebuilt();
+    }
+
+    void pushState()
+    {
+        std::vector<ChannelMix> mixes;
+        for (int i = 0; i < (int) columns.size(); ++i)
+        {
+            auto& col = *columns[(size_t) i];
+            const auto& c = model.channels[(size_t) i];
+            mixes.push_back (c.mix);
+            col.play.setOn (c.mix.playing);
+            col.play.setEnabled (c.canPlay);
+            col.play.setTitle ((c.mix.playing ? "Pause channel " : "Play channel ") + c.mix.letter);
+            col.more.setTitle ("More controls for channel " + c.mix.letter);
+            col.level.setTitle ("Level, channel " + c.mix.letter);
+            if (! col.level.isMouseButtonDown()) col.level.setValue (c.levelNorm, juce::dontSendNotification);
+            col.level.setReadout (c.levelText);
+            col.level.setMeter (c.mix.isTrack ? 0.0f : c.meter);
+            col.position.set (c.positionSeconds, c.totalSeconds);
+            if (c.mix.isTrack) showReadouts (col.tempo, col.key, c);
+            const float head = c.totalSeconds > 0.0 ? (float) (c.positionSeconds / c.totalSeconds) : 0.0f;
+            for (int s = 0; s < kNumStems; ++s)
+                if (auto* b = col.stems[(size_t) s].get())
+                {
+                    b->setStemState (c.mix.on[(size_t) s], c.soloed[(size_t) s], c.separated, c.mix.letter);
+                    b->setPlayheadNorm (head);
+                    b->setEnabled (c.mix.loaded);
+                }
+        }
+        tickBeats();
+        const bool anyPlaying = std::any_of (model.channels.begin(), model.channels.end(),
+                                             [] (const auto& c) { return c.mix.isTrack && c.mix.playing; });
+        if (anyPlaying && ! isTimerRunning()) startTimerHz (30);
+        else if (! anyPlaying) stopTimer();
+
+        const auto& x = model.crossfade;
+        if (! cross.isMouseButtonDown()) cross.setValue (x.value, juce::dontSendNotification);
+        lineUp.set (x.match, x.moveRight ? x.right : x.left);
+        for (auto* b : { &crossLeft, &crossRight })
+        {
+            const bool right = b == &crossRight;
+            const auto letter = right ? x.right : x.left;
+            if (b->getButtonText() != letter) b->setButtonText (letter);
+            b->setTitle ((right ? "Right of the crossfader, channel " : "Left of the crossfader, channel ") + letter);
+        }
+        // Header words and the action bar repaint only when what they say changes.
+        juce::String signature;
+        for (const auto& c : model.channels)
+            signature << c.title << '|' << c.stateLine << '|' << (int) c.mix.heard() << '|' << (c.mix.isTrack ? 0 : (int) (c.meter * 50.0f)) << ';';
+        if (signature != headerSignature)
+        {
+            headerSignature = signature;
+            for (const auto& col : columns) { repaint (col->header); if (! col->isTrack) repaint (col->sourcePanel); }
+        }
+        const auto next = describeMix (mixes);
+        if (next.headline != sentence.headline || next.detail != sentence.detail) { sentence = next; repaint (barBounds); }
+        repaint (meterBounds);
+
+        const bool target = juce::isPositiveAndBelow (model.selected, (int) mixes.size())
+                         && mixes[(size_t) model.selected].isTrack && mixes[(size_t) model.selected].loaded;
+        const auto letter = target ? " " + mixes[(size_t) model.selected].letter : juce::String();
+        auto name = [] (juce::Button& b, const juce::String& t) { if (b.getButtonText() != t) { b.setButtonText (t); b.setTitle (t); } };
+        name (loop, "Loop 8" + letter);
+        name (echo, "Echo" + letter);
+        filter.setCaption ("Filter" + letter);
+        loop.setEnabled (target); echo.setEnabled (target); filter.setEnabled (target);
+        loop.setOn (model.loopOn && target); echo.setOn (model.echoOn && target);
+        if (! filter.isMouseButtonDown()) filter.setValue (target ? model.filterNorm : 0.5, juce::dontSendNotification);
+        const auto pair = swapPair (mixes, model.selected);
+        swap.setEnabled (pair.first >= 0);
+        name (swap, pair.first >= 0 ? "Swap " + mixes[(size_t) pair.first].letter + " and " + mixes[(size_t) pair.second].letter : "Swap all stems");
+        name (master, model.lufs > -70.0 ? juce::String (model.lufs, 1) + " LUFS" : juce::String ("Master"));
+    }
+
+    // The model arrives about ten times a second, which is too coarse to show a beat.
+    void tickBeats()
+    {
+        for (int i = 0; i < (int) columns.size() && i < (int) model.channels.size(); ++i)
+            if (const auto& c = model.channels[(size_t) i]; c.mix.isTrack)
+                columns[(size_t) i]->beats.set (callbacks.readBeat ? callbacks.readBeat (i) : BeatNow(), c.beatsPerBar, c.hasBeats);
+    }
+    void timerCallback() override { if (isShowing()) tickBeats(); }
+
+    std::pair<int, int> currentSwap() const
+    {
+        std::vector<ChannelMix> mixes;
+        for (const auto& c : model.channels) mixes.push_back (c.mix);
+        return swapPair (mixes, model.selected);
+    }
+
+    void layoutBar (bool compact)
+    {
+        namespace T = stemdeck::tokens;
+        namespace L = stemdeck::layout;
+        const int h = compact ? 44 : 52;
+        auto row = barBounds.reduced (kMargin, 0);
+        enum { words, sw, xf, fl, lp, ec, space, meter, mst, count };
+        const std::vector<L::Item> spec {
+            L::Item::flexible (160, 250, 0.0f, 7, T::gap10),
+            L::Item::fixed (124, 8, T::gap10),
+            L::Item::flexible (196, 264, 0.6f, 10, T::gap10),
+            L::Item::flexible (92, 120, 0.0f, 6, T::gap6),
+            L::Item::fixed (84, 5, T::gap6),
+            L::Item::fixed (76, 5, T::gap6),
+            L::Item::flexible (0, 0, 0.4f, 1, T::gap6),
+            L::Item::flexible (50, 120, 0.0f, 4, T::gap10),
+            L::Item::fixed (104, 9, 0) };
+        static_assert (count == 9);
+        const auto cells = L::columns (row, spec);
+        sentenceBounds = cells[words].isEmpty() ? juce::Rectangle<int>() : cells[words].withSizeKeepingCentre (cells[words].getWidth(), 62);
+        auto place = [&] (juce::Component& c, int i)
+        {
+            const auto b = cells[(size_t) i];
+            c.setVisible (! b.isEmpty());
+            c.setBounds (b.isEmpty() ? b : b.withSizeKeepingCentre (b.getWidth(), h));
+        };
+        auto ends = cells[xf].isEmpty() ? juce::Rectangle<int>() : cells[xf].withSizeKeepingCentre (cells[xf].getWidth(), h);
+        crossLeft.setBounds (ends.removeFromLeft (34)); crossRight.setBounds (ends.removeFromRight (34));
+        auto middle = ends.reduced (T::gap6, 0);
+        lineUp.setBounds (middle.removeFromTop (juce::jmin (24, middle.getHeight() / 2)));
+        cross.setBounds (middle);
+        for (auto* c : { (juce::Component*) &crossLeft, (juce::Component*) &crossRight, (juce::Component*) &cross, (juce::Component*) &lineUp }) c->setVisible (! cells[xf].isEmpty());
+        place (swap, sw); place (filter, fl); place (loop, lp); place (echo, ec); place (master, mst);
+        meterBounds = cells[meter].isEmpty() ? juce::Rectangle<int>() : cells[meter].withSizeKeepingCentre (cells[meter].getWidth(), 25);
+    }
+
+    void scrollToSelected()
+    {
+        if (model.selected < 0 || visibleColumns <= 0) return;
+        if (model.selected < firstColumn) firstColumn = model.selected;
+        else if (model.selected >= firstColumn + visibleColumns) firstColumn = model.selected - visibleColumns + 1;
+    }
+    static bool isAudio (const juce::String& f)
+    {
+        for (const char* ext : { ".wav", ".aif", ".aiff", ".mp3", ".flac", ".m4a", ".ogg" })
+            if (f.endsWithIgnoreCase (ext)) return true;
+        return false;
+    }
+
+public:
+    std::function<void()> onColumnsRebuilt;   // peaks must be handed over again
+
+private:
+    Model model;
+    std::vector<std::unique_ptr<Column>> columns;
+    int firstColumn = 0, visibleColumns = 0;
+    float wheel = 0.0f;
+    MixSentence sentence;
+    juce::String headerSignature;
+    juce::Rectangle<int> barBounds, sentenceBounds, meterBounds;
+    AddSlot addColumn;
+    BlockButton swap { "Swap all stems", BlockButton::Style::barPrimary };
+    BlockButton loop { "Loop 8", BlockButton::Style::bar }, echo { "Echo", BlockButton::Style::bar }, master { "Master", BlockButton::Style::bar };
+    FilterBar filter;
+    BlockButton crossLeft { "A", BlockButton::Style::bar }, crossRight { "B", BlockButton::Style::bar };
+    CrossfadeSlider cross;
+    LineUpButton lineUp;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BlocksPerformView)
+};
+
+} // namespace stemdeck::blocks

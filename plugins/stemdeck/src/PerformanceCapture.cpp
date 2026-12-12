@@ -1,4 +1,5 @@
 #include "PerformanceCapture.h"
+#include "PerformanceLogTypes.h"
 
 namespace
 {
@@ -191,17 +192,17 @@ juce::var PerformanceCapture::buildArrangementJson (const std::vector<Event>& so
             if (event.deck != deck)
                 continue;
 
-            if (event.type == "track_loaded" && event.path.isNotEmpty())
+            if (event.type == stemdeck::perflog::trackLoaded && event.path.isNotEmpty())
                 currentPath = event.path;
 
-            if (event.type == "play_start" && clipStart < 0.0)
+            if (event.type == stemdeck::perflog::playStart && clipStart < 0.0)
             {
                 clipStart = event.timeSeconds;
                 if (event.path.isNotEmpty())
                     currentPath = event.path;
             }
 
-            if ((event.type == "play_stop" || event.type == "cue_jump") && clipStart >= 0.0)
+            if ((event.type == stemdeck::perflog::playStop || event.type == stemdeck::perflog::cueJump) && clipStart >= 0.0)
             {
                 clips.add (objectWith ({
                     { "id", deck.replaceCharacter (' ', '_').toLowerCase() + "_clip_" + juce::String (clips.size() + 1) },
@@ -212,7 +213,7 @@ juce::var PerformanceCapture::buildArrangementJson (const std::vector<Event>& so
                     { "durationSeconds", juce::jmax (0.0, event.timeSeconds - clipStart) },
                     { "editable", true }
                 }));
-                clipStart = event.type == "cue_jump" ? event.timeSeconds : -1.0;
+                clipStart = event.type == stemdeck::perflog::cueJump ? event.timeSeconds : -1.0;
             }
         }
 
@@ -252,9 +253,9 @@ juce::var PerformanceCapture::buildArrangementJson (const std::vector<Event>& so
     double micStart = -1.0;
     for (const auto& event : sourceEvents)
     {
-        if (event.type == "mic_start" && micStart < 0.0)
+        if (event.type == stemdeck::perflog::micStart && micStart < 0.0)
             micStart = event.timeSeconds;
-        if (event.type == "mic_stop" && micStart >= 0.0)
+        if (event.type == stemdeck::perflog::micStop && micStart >= 0.0)
         {
             micClips.add (objectWith ({
                 { "id", "mic_clip_" + juce::String (micClips.size() + 1) },

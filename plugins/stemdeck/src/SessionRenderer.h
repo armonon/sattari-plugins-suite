@@ -18,10 +18,12 @@
 
 #include "SessionRender.h"
 #include "Interpolation.h"
+#include "OfflineStretch.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <array>
 #include <cmath>
 #include <functional>
+#include <map>
 
 namespace stemdeck::session
 {
@@ -101,6 +103,7 @@ struct RenderLimiter
 
 class SessionRenderer
 {
+    static constexpr bool stretchAvailable() noexcept { return stemdeck::offline::available(); }
 public:
     static constexpr int kMaxDecks = 4;
 
@@ -115,6 +118,25 @@ public:
         double limiterCeilingDb = -1.0;  // master brickwall ceiling; +inf disables
         double limiterLookaheadMs = 2.0;
         double limiterReleaseMs = 60.0;
+
+        // Tempo re-export. `native` plays every source at its own rate (events
+        // still re-time to the master tempo, but the audio does not follow).
+        // `keyLockedStretch` time-stretches each source, offline and key-locked,
+        // so its beat lands on the master grid at whatever master tempo the
+        // session now has: perform at 124, export at 128. Needs the track's
+        // analysed BPM (TrackRef::bpm); a track without one plays native.
+        enum class TempoMode { native, keyLockedStretch };
+        TempoMode tempoMode = TempoMode::native;
+    };
+
+    // What the render actually did, so export can report it honestly.
+    struct Report
+    {
+        int  stretchedTracks = 0;          // sources time-stretched to the master tempo
+        int  nativeTracks = 0;             // sources played at their own rate
+        bool stretchUnavailable = false;   // stretch requested, build has no stretcher
+        bool missingTrackBpm = false;      // a source had no analysed BPM (played native)
+        bool tempoLaneApproximated = false;// variable tempo lane: stretched at masterTempo
     };
 
     static juce::AudioBuffer<float> render (const SessionModel& s, const AudioProvider& provider)
@@ -125,6 +147,24 @@ public:
     static juce::AudioBuffer<float> render (const SessionModel& s, const AudioProvider& provider,
                                             const Options& opt)
     {
+        Report ignored;
+        return render (s, provider, opt, ignored);
+    }
+
+    static juce::AudioBuffer<float> render (const SessionModel& s, const AudioProvider& provider,
+                                            const Options& opt, Report& report)
+    {
+        report = {};
+        const bool stretchMode = opt.tempoMode == Options::TempoMode::keyLockedStretch;
+        if (stretchMode && ! s.tempoLane.empty()) report.tempoLaneApproximated = true;
+        // Stretched copies, one per (track, ratio). Deck::src points into this
+        // map; std::map nodes never move, so the pointers stay valid.
+        std::map<juce::String, juce::AudioBuffer<float>> stretchedCache;
+        auto trackBpm = [&s] (const juce::String& id)
+        {
+            for (const auto& t : s.tracks) if (t.id == id) return t.bpm;
+            return 0.0;
+        };
         const double outRate = s.sampleRate > 0.0 ? s.sampleRate : 44100.0;
 
         double lastBeat = 0.0;
@@ -169,10 +209,31 @@ public:
                     switch (a.kind)
                     {
                         case ActionKind::deckLoad:
+                        {
                             d.src = provider (a.trackId, d.srcRate);
                             if (d.srcRate <= 0.0) d.srcRate = outRate;
                             d.playhead = 0.0;
+                            if (d.src == nullptr) break;
+                            const double bpm = trackBpm (a.trackId);
+                            if (! stretchMode)                { ++report.nativeTracks; break; }
+                            if (bpm <= 0.0)                   { ++report.nativeTracks; report.missingTrackBpm = true; break; }
+                            if (! stretchAvailable())     { ++report.nativeTracks; report.stretchUnavailable = true; break; }
+                            // The track's beat is 60/bpm s; on the master grid it must be
+                            // 60/masterTempo s, so its duration scales by bpm/masterTempo.
+                            const double ratio = bpm / s.masterTempo;
+                            const auto key = a.trackId + "@" + juce::String (ratio, 9);
+                            auto it = stretchedCache.find (key);
+                            if (it == stretchedCache.end())
+                            {
+                                juce::AudioBuffer<float> st;
+                                if (! stemdeck::offline::stretch (*d.src, d.srcRate, ratio, st))
+                                { ++report.nativeTracks; report.stretchUnavailable = true; break; }
+                                it = stretchedCache.emplace (key, std::move (st)).first;
+                            }
+                            d.src = &it->second;
+                            ++report.stretchedTracks;
                             break;
+                        }
                         case ActionKind::play:  d.playing = true;  break;
                         case ActionKind::pause: d.playing = false; break;
                         case ActionKind::cue:   d.playing = false; d.playhead = 0.0; break;

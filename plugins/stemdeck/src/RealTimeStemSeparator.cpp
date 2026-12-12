@@ -55,15 +55,22 @@ void RealTimeStemSeparator::prepare (double sampleRate, int /*maxBlockSize*/)
 {
     sr = sampleRate;
 
-    bassLP1.setLowpass  (kBassFc,    sr, kButterworthQ);
-    bassLP2.setLowpass  (kBassFc,    sr, kButterworthQ);   // cascade → LR4
     vMidHP .setHighpass (kVocalLoFc, sr, kButterworthQ);
     vMidLP .setLowpass  (kVocalHiFc, sr, kButterworthQ);
     vSideHP.setHighpass (kVocalLoFc, sr, kButterworthQ);
     vSideLP.setLowpass  (kVocalHiFc, sr, kButterworthQ);
+    vTopHP .setHighpass (kVocalHiFc, sr, kButterworthQ);
 
     for (auto& c : ch)
+    {
+        // Linkwitz-Riley 4th order: two cascaded Butterworth sections each side.
+        // LP4 + HP4 is an ALLPASS, not the identity — see process().
+        c.lowLP1.setLowpass  (kBassFc, sr, kButterworthQ);
+        c.lowLP2.setLowpass  (kBassFc, sr, kButterworthQ);
+        c.lowHP1.setHighpass (kBassFc, sr, kButterworthQ);
+        c.lowHP2.setHighpass (kBassFc, sr, kButterworthQ);
         c.drumHP.setHighpass (kDrumHpFc, sr, kButterworthQ);
+    }
 
     envCoeff       = smoothingCoeff (0.015, sr);   // 15 ms dominance follower
     fastRelease    = (float) std::exp (-1.0 / (0.030 * sr));   // 30 ms drum release
@@ -77,11 +84,13 @@ void RealTimeStemSeparator::prepare (double sampleRate, int /*maxBlockSize*/)
 
 void RealTimeStemSeparator::reset()
 {
-    bassLP1.reset(); bassLP2.reset();
     vMidHP.reset();  vMidLP.reset();
     vSideHP.reset(); vSideLP.reset();
+    vTopHP.reset();
     for (auto& c : ch)
     {
+        c.lowLP1.reset(); c.lowLP2.reset();
+        c.lowHP1.reset(); c.lowHP2.reset();
         c.drumHP.reset();
         c.fastEnv = 0.0f;
         c.slowEnv = 1.0e-4f;
@@ -111,10 +120,33 @@ void RealTimeStemSeparator::process (const float* inL, const float* inR, int num
         const float mid  = 0.5f * (lIn + rIn);
         const float side = 0.5f * (lIn - rIn);
 
-        // ── BASS: LR4 low-pass of the mono sum (mono, summed into both ch) ───────
-        const float bass = bassLP2.process (bassLP1.process (mid));
+        // ── BASS / UPPER: a true Linkwitz-Riley crossover, per channel ───────────
+        // This used to be bass = LP4(mid) and upper = input - bass. That sums back
+        // to the input exactly, but LP4 rotates the phase of the very band it
+        // passes (~-50 deg at 55 Hz), so "input - bass" left most of the bass IN
+        // the upper stems: killing BASS removed about 1.3 dB of a 55 Hz line.
+        // LP4/HP4 are magnitude-complementary and phase-matched, so a kill is a
+        // real kill (> 40 dB an octave below the crossover). The price is that the
+        // four stems now sum to an ALLPASS of the input rather than the input
+        // itself; TrackDeckBody crossfades from the dry signal on engage and back
+        // to it before bypassing, so that difference is never switched in hard.
+        float bassCh[2], upperCh[2];
+        {
+            const float inCh[2] = { lIn, rIn };
+            for (int c = 0; c < 2; ++c)
+            {
+                auto& s = ch[(size_t) c];
+                bassCh[c]  = s.lowLP2.process (s.lowLP1.process (inCh[c]));
+                upperCh[c] = s.lowHP2.process (s.lowHP1.process (inCh[c]));
+            }
+        }
+        const float upperMid = 0.5f * (upperCh[0] + upperCh[1]);
 
         // ── VOCALS: centre-dominant vocal-band content of the mid channel ────────
+        // Detection (how centred is the vocal band?) uses the band-passes below.
+        // The vocal SIGNAL is carved from the upper mid complementarily —
+        // upperMid minus its own top band — so subtracting it from the upper
+        // stems below cancels in phase instead of leaving a rotated residue.
         const float vbMid  = vMidLP.process (vMidHP.process (mid));
         const float vbSide = vSideLP.process (vSideHP.process (side));
 
@@ -128,10 +160,10 @@ void RealTimeStemSeparator::process (const float* inL, const float* inR, int num
         const float vMaskRaw  = dominance * vocalsMidWeight.load (std::memory_order_relaxed);
         vMaskSm += vMaskSmooth * (vMaskRaw - vMaskSm);
 
-        const float vocals = vbMid * vMaskSm;   // mono vocal estimate
+        const float vocalBand = upperMid - vTopHP.process (upperMid);
+        const float vocals = vocalBand * vMaskSm;   // mono vocal estimate
 
         // ── Per-channel: drums (transient gate) + music (residual) ───────────────
-        const float inCh[2]  = { lIn, rIn };
         float* drumsOut[2]   = { drumsL, drumsR };
         float* musicOut[2]   = { musicL, musicR };
 
@@ -139,8 +171,7 @@ void RealTimeStemSeparator::process (const float* inL, const float* inR, int num
         {
             auto& s = ch[(size_t) c];
 
-            const float hp  = inCh[c] - bass;     // everything above bass (exact)
-            const float src = hp - vocals;        // non-vocal upper signal
+            const float src = upperCh[c] - vocals;   // non-vocal upper signal
 
             // Transient detection on a high-passed copy of src
             const float d   = s.drumHP.process (src);
@@ -164,8 +195,9 @@ void RealTimeStemSeparator::process (const float* inL, const float* inR, int num
             musicOut[c][i] = music;
         }
 
-        // Bass and vocals are mono → write to both channels.
-        bassL[i]   = bass;   bassR[i]   = bass;
-        vocalsL[i] = vocals; vocalsR[i] = vocals;
+        // Bass keeps its stereo image (side content below the crossover used to
+        // fall into the upper stems); vocals are a mono estimate.
+        bassL[i]   = bassCh[0]; bassR[i]   = bassCh[1];
+        vocalsL[i] = vocals;    vocalsR[i] = vocals;
     }
 }

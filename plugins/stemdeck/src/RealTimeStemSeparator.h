@@ -5,37 +5,43 @@
 #include <atomic>
 
 /**
- * Sample-accurate real-time stem separator (v2 — exact reconstruction).
+ * Real-time stem separator (v3 — phase-matched crossover).
  *
  * Splits stereo audio into four stems in a single zero-latency pass using
  * biquad crossovers, center-channel (mid/side) extraction, and transient
  * onset gating.  No FFT, no lookahead, RT-safe (no allocations in process()).
+ * This is the separator the stem knobs drive the instant a track loads, before
+ * any neural stems exist.
  *
- * The defining property of this version is **exact reconstruction**:
+ * v2 claimed "exact reconstruction": every stem was a residual of the last, so
+ * the four summed to the input bit-for-bit.  True, and it hid a real defect —
+ * the bass LP4 rotates phase across its own passband, so "input - bass" left
+ * most of the bass inside the upper stems.  Killing BASS on a 55 Hz line took
+ * off about 1.3 dB (StemDeckStemKnobs measured it).  A kill that does not kill
+ * is the worse failure for a DJ control, so v3 trades the property:
  *
- *     bass + vocals + drums + music  ==  input    (per channel, sample exact)
+ *     bass + vocals + drums + music  ==  ALLPASS_LR4(input)   (per channel)
  *
- * Each stem is carved out as a residual of the previous, so summing all four
- * at unity gain reproduces the dry signal bit-for-bit — riding the stem knobs
- * never introduces phase cancellation or level shift.  This is the property
- * that makes spectral-mask separators (djay Neural Mix, Serato Stems) sound
- * clean, and the previous v1 lacked it.
+ * Unity gains therefore sound identical in magnitude but not sample-identical
+ * to the dry signal.  TrackDeckBody never switches that difference in hard: it
+ * bypasses the separator at unity and crossfades dry <-> split on engage and on
+ * return.
  *
  * Carving order:
- *   bass   = LR4 low-pass (~180 Hz) of the mono sum.
- *   hp     = input − bass                         (everything above bass, exact)
- *   vocals = center-dominant vocal-band content of mid(hp).  A mid/side power
- *            ratio gates the 220 Hz–5.2 kHz band of the centre channel, so
- *            lead vocals (centre-panned) are pulled while panned instruments
- *            stay behind.
- *   drums  = transient-gated (hp − vocals).  A fast/slow envelope ratio on a
+ *   bass   = LR4 low-pass (~180 Hz), per channel (keeps low-end stereo).
+ *   upper  = LR4 high-pass (~180 Hz), per channel — phase-matched to bass.
+ *   vocals = center-dominant vocal band of mid(upper): upperMid minus its own
+ *            top band (> 5.2 kHz), gated by a mid/side dominance mask computed
+ *            on 220 Hz-5.2 kHz band-passes.  Carved complementarily, so it
+ *            cancels in phase when subtracted below.
+ *   drums  = transient-gated (upper - vocals).  A fast/slow envelope ratio on a
  *            120 Hz high-passed signal opens a soft gate on percussive onsets.
- *   music  = (hp − vocals) − drums                (tonal residual, exact)
+ *   music  = (upper - vocals) - drums              (tonal residual, exact)
  *
- * Quality caveat: still well below Demucs/HTDemucs — snares bleed between the
- * drums and vocals lanes, and dense mixes smear.  But it is genuinely usable
- * for live "pull the vocal / kill the drums" moves, and the AI Split button
- * still delivers full-quality offline separation when there is time to wait.
+ * Quality caveat: still well below Demucs/SCNet — snares bleed between the
+ * drums and vocals lanes, and dense mixes smear.  Not graded on real music.
+ * It exists so the knobs respond the moment a track loads; the neural stems
+ * replace it when they arrive.
  */
 class RealTimeStemSeparator
 {
@@ -84,13 +90,15 @@ private:
     };
 
     // Mono-path filters (mid / side derived once per sample)
-    Biquad bassLP1, bassLP2;     // LR4 low-pass on mid → bass
-    Biquad vMidHP,  vMidLP;      // vocal band-pass on mid
-    Biquad vSideHP, vSideLP;     // vocal band-pass on side (for dominance ratio)
+    Biquad vMidHP,  vMidLP;      // vocal band-pass on mid  (dominance DETECTION only)
+    Biquad vSideHP, vSideLP;     // vocal band-pass on side (dominance DETECTION only)
+    Biquad vTopHP;               // carves the vocal band's top edge, complementarily
 
     // Per-channel filters / envelopes
     struct Chan
     {
+        Biquad lowLP1, lowLP2;   // LR4 low-pass  -> bass
+        Biquad lowHP1, lowHP2;   // LR4 high-pass -> everything above bass
         Biquad drumHP;           // isolate snare/hat transients
         float  fastEnv = 0.0f;
         float  slowEnv = 1.0e-4f;

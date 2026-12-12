@@ -68,6 +68,35 @@ All are `EXCLUDE_FROM_ALL`; build by name. These four are the load-bearing gates
 | `StemDeckArchitectureContract` | Architecture / beat-sync / key-lock / render contract. |
 | `StemDeckLayout` | The layout constraint solver: header items never overlap, the stem waveform keeps its floor. Pure geometry, runs in ms. |
 
+`StemDeckStemPrint` (prints add back up to the recording, stretched prints keep
+time, a plug-in hosted on a stem is in its print and one that cannot be opened is named), `StemDeckBlocks` (the wording) and `StemDeckBlocksArrange` (the Arrange screen
+end to end, through `StemDeckEditorRender ... arranger 0 blocks-arrange`) guard the
+Blocks surfaces. Drive long takes with `setNonRealtime (true)`, or disk streaming
+falls behind and you measure the harness. `_ArrangementStems.cpp` and
+`_BlocksArrange.cpp` are desktop only; the phone app shares the other arranger files,
+so those must not call into them.
+
+`StemDeckBlocks_{blocks,channel,mixer}_{1280,1024}` do the same for Perform, the
+channel page and the mixer: two generated grooves with a known tempo and key, then
+the readouts, beat counter, crossfader and levels are checked against the processor.
+They wait for analysis to finish; a fixed delay only tested how busy the Mac was.
+
+**Read a channel's analysis through `getDeckAnalysis()`,** never
+`getLoadedAudio()->analysis`. The latter is the load-time answer, which is blank
+until analysis lands and is never updated by the neural pass; the audio plays from
+the refined one. The beat lines, warp markers and arranger tempo all read the wrong
+one until 2026-12-10, so beat lines could be missing or disagree with the sound.
+
+**The master output is delayed by the limiter's lookahead** (`MasterLimiter.h`,
+since 2026-12-11): 119 samples at 44.1 kHz, 127 at 48 kHz, reported through
+`getLatencySamples()`. A test that compares `processBlock` output with a reference
+must shift by `p.getLatencySamples()`. The recorded master file is NOT shifted: the
+processor drops the first `latency` samples of a take and appends the limiter's
+tail in `stopMasterRecording`, so it lines up with the channel files. Below the
+ceiling the limiter passes audio bit for bit. `LoudnessMeter.h` holds the one
+BS.1770-4 analyser that the live meter (`LiveLoudnessMeter`), exports and tests all
+use; `StemDeckLoudnessTest` checks it against the EBU Tech 3341/3342 cases.
+
 `StemDeckEditorRender` is the visual gate — it renders the whole perform window
 offline to a PNG, which is the only practical way to see layout regressions:
 
@@ -123,6 +152,15 @@ Rules when touching layout:
   the badge / BPM / key rectangles. They used to be assigned inside `paint()`,
   so clicks between a resize and the next paint used stale geometry. Do not move
   geometry back into `paint()`.
+- The arranger timeline (`ArrangementRecorderView`) follows the same rule:
+  `layoutTimeline()` in `MainPluginEditor_ArrangementPaint.cpp` computes every
+  rectangle and hit target (lane buttons, tool rail, inspector, scrollbar) and
+  runs from `resized()` and at the top of `paint()`; the `paint*` helpers only
+  draw. `paint()` used to be one 1,285-line function that assigned hit targets
+  while drawing, so lanes paged off-screen kept live buttons over the lanes
+  that replaced them. Verify arranger changes with the render tool's
+  `arranger` surface (args 8-10, e.g. `... 2 0 0 1 arranger 1 session-take-extend`)
+  at 1280x800 and 2200x1200 (the inspector appears only at 1320 px and wider).
 - A row that asks for a large `preferred` squeezes its siblings even on a roomy
   window. If a row should merely *expand into* spare space, set
   `preferred == min` and give it `grow`.
@@ -160,6 +198,26 @@ is a deprecated alias namespace kept only for the `using namespace` blocks insid
    on real songs, and there is still no user-editable beatgrid UI.
 6. **Notarized installer / onboarding** — packaging via
    `scripts/package_stemdeck_app_alpha.sh`.
+
+## Where processor code lives
+
+`MainPluginProcessor` is one class split by concern across translation units, so
+no file has to be read whole to change one feature:
+
+| File | Holds |
+|---|---|
+| `MainPluginProcessor.cpp` | constructor/destructor, channel list, latency compensation, parameter layout, `prepareToPlay`, `processBlock`, limiter |
+| `_Events.cpp` | `applyEvent`, mute/solo, the APVTS <-> event table, `*Dispatched` helpers (the capture/replay surface) |
+| `_Loading.cpp` | decode, deck/stem/pad loads, library preview, AI stems, `refineAnalysisAsync` |
+| `_Transport.cpp` | arrangement playback, MIDI/sampler, slip, automix, seek, hot cues, markers, loops, tap tempo |
+| `_Recording.cpp` | master/deck recording and deck path/playhead accessors |
+| `_Analysis.cpp` | analysis getters, key, beat sync, beat-grid and warp-marker editing, stem readiness |
+| `_State.cpp` | plugin hosting, get/setStateInformation, performance scenes, capture state, musical scenes |
+| `_Session.cpp` | the session clip grid |
+
+Helpers shared between them live in `MainPluginProcessorInternal.h`
+(`stemdeck::processor_detail`). Helpers used by one file stay in that file's
+anonymous namespace.
 
 ## Shared core you can reuse (don't reinvent these)
 

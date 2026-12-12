@@ -1,4 +1,5 @@
 #pragma once
+#include "DesignTokens.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Channel — the shared frame wrapped around every ChannelBody. Identical UI/audio
@@ -23,7 +24,7 @@ public:
 
     ChannelID       id;
     juce::String    name;
-    juce::Colour    accent { 0xff4AD9C4 };
+    juce::Colour    accent { stemdeck::tokens::deckA };
     int             slotIndex = -1;                 // APVTS param-bank binding (Step 2)
     // Updated during render, also read during message-thread project saves.
     std::atomic<CrossfaderSide> cfSide { CrossfaderSide::center };

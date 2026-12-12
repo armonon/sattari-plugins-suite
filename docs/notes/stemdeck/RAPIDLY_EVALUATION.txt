@@ -1,0 +1,87 @@
+RAPIDLY DESKTOP EVALUATION — 2026-10-04
+
+Decision: promising candidate; NOT approved for production or djay parity.
+No StemDeck runtime, UI, build target, installed application, or website changed.
+No purchase, licence credentials, activation, subscription, or vendor outreach.
+Vendor SDK and weights are NOT vendored in this repository.
+
+Provenance
+SDK: https://github.com/rapidly-labs/rapidly-sdk
+Commit: a75155656556b38709fe77a706958dcbe1f13624
+Model: music-stem-separation-96ms.v1.1.rapidly
+Mode: unlicensed, intentionally audibly watermarked demo.
+Machine: Apple M3 Mac15,13, 24 GiB RAM, Darwin 25.5.0.
+Details and hashes: validation/rapidly-evaluation-2026-10-04.json
+Vendor evaluation terms: https://www.rapidly.io/pricing
+SDK source/weights remain subject to the vendor's commercial licence.
+
+Method
+Standalone C++17 executable compiled with -O2 -Wall -Wextra -Werror.
+Input: the bundled eight-second sattari-practice-demo.wav, resampled to
+48 kHz stereo float32; repeated for the 120-second tests. No audio upload.
+Each processor is owned by one thread; two decks are fed sequentially in
+each 256-frame iteration, with deck B using a different source offset.
+Paced test sleeps to wall-clock deadlines. Deck A resets and seeks halfway.
+This is NOT an audio-device callback test, a full music corpus, nor a direct
+djay comparison. The fixture is dual-mono; additional asymmetric stereo
+renders verified nonzero stereo-side output, not stereo separation quality.
+
+Results (clean sequential runner, without concurrent evaluation renders)
+Single deck: 8 s processed in 1.101 s; 24.45 MiB peak process RSS.
+Model creation: 5.17 ms in the single-deck process (not a cold-boot test).
+SDK reports 4,608 frames / 48 kHz = 96 ms model latency; mono model internally.
+Two streams for 120 s: 40.44 CPU seconds, approximately 33.70% of one core,
+36.95 MiB peak process RSS. First available output: 82.27 / 84.11 ms.
+Reset call: 0.088 ms; first output after reset: 81.19 ms wall-clock,
+after feeding 4,096 frames (85.33 ms). Not measured device round-trip latency.
+All six gain parameters read back correctly. Output remained finite and
+below full scale in these fixtures; eight-second demo renders drained fully.
+
+Real-time warning
+At a 5.333 ms feeding budget, 3,517 / 22,500 iterations exceeded the budget.
+Combined two-deck feed p95 = 7.206 ms; p99 = 8.603 ms; maximum = 168.118 ms.
+These are feed-call overruns, NOT observed hardware XRUNs. One scheduler or
+SDK outlier cannot be attributed from this harness. Do not call inference
+directly from the audio callback. A bounded worker/read-ahead architecture
+must be built and measured under real playback before approving integration.
+An earlier run measured 33.01% of one core / 37.25 MiB, but included short
+concurrent render checks; the archived JSON uses the clean repeat above.
+
+Audio and API limitations
+Demo watermark remains even with all busses muted; sound quality, bleed,
+reconstruction error, and mute-to-silence cannot be certified in this mode.
+The exposed API returns a gain-weighted combined output. It does not expose
+an obvious simultaneous per-stem PCM retrieval method. Per-stem gains/mutes
+are a candidate use; independent stem FX, recordings, and meters need a
+vendor-supported separate-bus API, not repeated inference assumed to be free.
+Do not infer quality from changed output, bus names, model size, or speed.
+No licence/watermark bypass was attempted. No unwatermarked quality verdict.
+
+Reproduce
+Obtain the SDK from its official repository and pin the commit above.
+Keep the vendor's LICENSE and notices with that separate evaluation checkout.
+From this project root:
+  bash scripts/run_rapidly_eval.sh /path/to/rapidly-sdk /path/to/audio.wav 120
+The runner makes a unique /tmp directory, compiles the isolated harness,
+decodes at most 30 s, runs single/dual/seek tests sequentially, renders mix,
+drums, no-drums and muted WAVs, and validates artifacts with:
+  node scripts/check_rapidly_eval.mjs /tmp/stemdeck-rapidly-run.XXXXXX
+Validation means data integrity only, explicitly not a quality/release gate.
+Raw artifacts from this run: /tmp/stemdeck-rapidly-run.rxLeoD
+SDK checkout: /tmp/stemdeck-rapidly-eval.PBIhR6/sdk
+Temporary directories may be removed by the OS. The JSON and harness persist.
+
+Before integration
+1. Request an unwatermarked music-model evaluation licence and production
+   quote. Ask for offline/perpetual terms and licence-expiration behavior.
+2. Ask about direct access to separate PCM stems from one inference pass,
+   stereo handling, reset warm-up, and gain-change smoothing guarantees.
+3. Compare representative vocal/music genres against djay on the same songs.
+4. Test a bounded two-worker/read-ahead prototype including random seeks,
+   short loops, stalled workers and dry/stem phase-aligned crossfades.
+5. Measure actual device dropouts, end-to-end latency and thermal load in a
+   long session with StemDeck recording, FX and arrangement enabled.
+6. Keep separation optional internally until qualification passes. Never
+   route demo watermarks to an unsuspecting performer or published export.
+
+Native macOS/iOS candidate only: no browser/WASM engine was integrated.

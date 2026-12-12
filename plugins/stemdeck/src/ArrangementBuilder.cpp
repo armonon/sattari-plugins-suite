@@ -1,4 +1,5 @@
 #include "ArrangementBuilder.h"
+#include "PerformanceLogTypes.h"
 
 juce::var ArrangementBuilder::objectWith (std::initializer_list<std::pair<juce::Identifier, juce::var>> properties)
 {
@@ -131,65 +132,121 @@ juce::var ArrangementBuilder::buildArrangementJson (const std::vector<Performanc
         const auto channelType =
             channelTypes[(size_t) deckIndex].isNotEmpty()
                 ? channelTypes[(size_t) deckIndex] : juce::String ("trackDeck");
+        // Who drives the channel decides whether it is audible, exactly as the
+        // processor does it: while Session owns a channel its clip launcher plays
+        // and stops the deck; otherwise the channel's own Play control does.
+        //   play_start / play_stop  — Play control edge; also hands the channel
+        //                             back from Session (the processor releases
+        //                             at that same edge).
+        //   clip_launch             — Session takes the channel and starts a
+        //                             clip. Always a region boundary, even when
+        //                             already playing: each launch is its own
+        //                             region, named after the clip.
+        //   clip_stop               — the Session clip stopped.
+        //   clip_release            — Session handed the channel back.
+        //   cue_jump                — boundary, as before.
         juce::String currentPath;
         double clipStart = -1.0;
+        bool playParam = false, sessionOwned = false, sessionPlaying = false;
+        int openScene = -1;
+        double openLoopPeriod = 0.0;
+        juce::String openLabel;
         juce::Array<juce::var> clips;
+
+        auto closeClip = [&] (double endTime)
+        {
+            if (clipStart < 0.0) return;
+            if (endTime - clipStart > 1.0e-3)   // a launch at the same sample as a play edge
+            {
+                auto clip = objectWith ({
+                    { "id", deck.replaceCharacter (' ', '_').toLowerCase() + "_clip_" + juce::String (clips.size() + 1) },
+                    { "type", openScene >= 0 ? "session_clip" : "song_clip" },
+                    { "source", currentPath },
+                    { "sourceDeckAudio", sourceDeckFiles[(size_t) deckIndex].getFullPathName() },
+                    { "printedDeckAudio", printedDeckFiles[(size_t) deckIndex].getFullPathName() },
+                    { "startSeconds", clipStart },
+                    { "endSeconds", endTime },
+                    { "durationSeconds", juce::jmax (0.0, endTime - clipStart) },
+                    { "editable", true }
+                });
+                if (openScene >= 0)
+                {
+                    clip.getDynamicObject()->setProperty ("sessionScene", openScene);
+                    if (openLabel.isNotEmpty())
+                        clip.getDynamicObject()->setProperty ("label", openLabel);
+                    // The print repeats exactly every cycle of a grid-locked loop,
+                    // so the arranger may extend this region by repeating it.
+                    if (openLoopPeriod > 0.0)
+                        clip.getDynamicObject()->setProperty ("loopPeriodSeconds", openLoopPeriod);
+                }
+                clips.add (clip);
+            }
+            clipStart = -1.0;
+        };
+        auto audible = [&] { return sessionOwned ? sessionPlaying : playParam; };
 
         for (const auto& event : sourceEvents)
         {
             if (event.deck != deck)
                 continue;
 
-            if (event.type == "track_loaded" && event.path.isNotEmpty())
+            if (event.type == stemdeck::perflog::trackLoaded && event.path.isNotEmpty())
                 currentPath = event.path;
 
-            if (event.type == "play_start" && clipStart < 0.0)
+            const double t = event.timeSeconds;
+            if (event.type == stemdeck::perflog::playStart || event.type == stemdeck::perflog::playStop)
             {
-                clipStart = event.timeSeconds;
-                if (event.path.isNotEmpty())
+                playParam = event.type == stemdeck::perflog::playStart;
+                if (sessionOwned) { closeClip (t); sessionOwned = false; }
+                if (playParam && event.path.isNotEmpty())
                     currentPath = event.path;
             }
-
-            if ((event.type == "play_stop" || event.type == "cue_jump") && clipStart >= 0.0)
+            else if (event.type == stemdeck::perflog::clipLaunch)
             {
-                clips.add (objectWith ({
-                    { "id", deck.replaceCharacter (' ', '_').toLowerCase() + "_clip_" + juce::String (clips.size() + 1) },
-                    { "type", "song_clip" },
-                    { "source", currentPath },
-                    { "sourceDeckAudio", sourceDeckFiles[(size_t) deckIndex].getFullPathName() },
-                    { "printedDeckAudio", printedDeckFiles[(size_t) deckIndex].getFullPathName() },
-                    { "startSeconds", clipStart },
-                    { "endSeconds", event.timeSeconds },
-                    { "durationSeconds", juce::jmax (0.0, event.timeSeconds - clipStart) },
-                    { "editable", true }
-                }));
-                clipStart = event.type == "cue_jump" ? event.timeSeconds : -1.0;
+                closeClip (t);
+                sessionOwned = sessionPlaying = true;
+                if (event.path.isNotEmpty())
+                    currentPath = event.path;
+                const auto tokens = juce::StringArray::fromTokens (event.value, " ", {});
+                openScene = tokens.isEmpty() ? -1 : tokens[0].getIntValue();
+                openLoopPeriod = tokens.size() > 1 ? juce::jmax (0.0, tokens[1].getDoubleValue()) : 0.0;
+                openLabel = event.details;
+            }
+            else if (event.type == stemdeck::perflog::clipStop)
+            {
+                sessionPlaying = false;
+            }
+            else if (event.type == stemdeck::perflog::clipRelease)
+            {
+                if (sessionOwned) { closeClip (t); sessionOwned = sessionPlaying = false; }
+            }
+            else if (event.type == stemdeck::perflog::cueJump)
+            {
+                closeClip (t);
+            }
+            else
+                continue;
+
+            if (! audible())
+                closeClip (t);
+            else if (clipStart < 0.0)
+            {
+                clipStart = t;
+                if (! sessionOwned) { openScene = -1; openLoopPeriod = 0.0; openLabel.clear(); }
             }
         }
 
-        if (clipStart >= 0.0)
-        {
-            clips.add (objectWith ({
-                { "id", deck.replaceCharacter (' ', '_').toLowerCase() + "_clip_" + juce::String (clips.size() + 1) },
-                { "type", "song_clip" },
-                { "source", currentPath },
-                { "sourceDeckAudio", sourceDeckFiles[(size_t) deckIndex].getFullPathName() },
-                { "printedDeckAudio", printedDeckFiles[(size_t) deckIndex].getFullPathName() },
-                { "startSeconds", clipStart },
-                { "endSeconds", endSeconds },
-                { "durationSeconds", juce::jmax (0.0, endSeconds - clipStart) },
-                { "editable", true }
-            }));
-        }
+        closeClip (endSeconds);
 
         juce::Array<juce::var> automation;
         addAutomationLane (automation, "fader", "Channel Fader", automationPointsFor (sourceEvents, { "fader" }, deck));
         addAutomationLane (automation, "volume", "Trim/Gain", automationPointsFor (sourceEvents, { "volume" }, deck));
+        addAutomationLane (automation, "send", "Mute, solo and crossfader", automationPointsFor (sourceEvents, { "send" }, deck));
         addAutomationLane (automation, "pitch", "Pitch", automationPointsFor (sourceEvents, { "pitch" }, deck));
         addAutomationLane (automation, "tempo", "Tempo/BPM", automationPointsFor (sourceEvents, { "bpm", "tempo_ratio", "tempo_interpretation" }, deck));
         addAutomationLane (automation, "eq", "EQ", automationPointsFor (sourceEvents, { "eq_low", "eq_mid", "eq_high" }, deck));
         addAutomationLane (automation, "filter", "Filter", automationPointsFor (sourceEvents, { "filter" }, deck));
-        addAutomationLane (automation, "loops_cues", "Cues + Loops", automationPointsFor (sourceEvents, { "cue_jump", "cue", "loop", "loop_start", "loop_end" }, deck));
+        addAutomationLane (automation, "loops_cues", "Cues + Loops", automationPointsFor (sourceEvents, { stemdeck::perflog::cueJump, "cue", "loop", "loop_start", "loop_end" }, deck));
         addAutomationLane (automation, "effects", "FX", automationPointsFor (sourceEvents, { "fx", "reverb_mix", "echo_mix", "key_lock", "live_key", "effect_toggle" }, deck));
         addAutomationLane (automation, "sync", "Sync Changes", automationPointsFor (sourceEvents, { "project_sync", "sync_mode", "beat_offset", "downbeat", "host_sync", "beat_sync", "sync_change" }, deck));
 
@@ -216,9 +273,9 @@ juce::var ArrangementBuilder::buildArrangementJson (const std::vector<Performanc
     double micStart = -1.0;
     for (const auto& event : sourceEvents)
     {
-        if (event.type == "mic_start" && micStart < 0.0)
+        if (event.type == stemdeck::perflog::micStart && micStart < 0.0)
             micStart = event.timeSeconds;
-        if (event.type == "mic_stop" && micStart >= 0.0)
+        if (event.type == stemdeck::perflog::micStop && micStart >= 0.0)
         {
             micClips.add (objectWith ({
                 { "id", "mic_clip_" + juce::String (micClips.size() + 1) },
@@ -293,8 +350,26 @@ juce::var ArrangementBuilder::buildArrangementJson (const std::vector<Performanc
         { "automationLanes", juce::Array<juce::var>() }
     }));
 
+    // The tempo the take was performed at: the master BPM logged at the start of
+    // the take (initialisePerformanceCaptureState writes it at sample 0). Tempo
+    // re-export needs this to compute the stretch ratio. Additive field: older
+    // v3 readers ignore it, and older takes without it fall back to the current
+    // master tempo with a warning (see exportArrangementMixdown).
+    double performedBpm = 0.0;
+    bool tempoVaried = false;
+    for (const auto& event : sourceEvents)
+    {
+        if (event.parameter != "master_bpm") continue;
+        const double bpm = event.value.getDoubleValue();
+        if (! (bpm >= 20.0 && bpm <= 400.0)) continue;
+        if (performedBpm <= 0.0) performedBpm = bpm;
+        else if (std::abs (bpm - performedBpm) > 0.01) tempoVaried = true;
+    }
+
     return objectWith ({
-        { "schema", "SattariStemDeck.arrangement.v3" },
+        { "schema", juce::String (stemdeck::perflog::arrangementSchemaPrefix) + juce::String (stemdeck::perflog::arrangementSchemaMajor) },
+        { "performedBpm", performedBpm },
+        { "performedTempoVaried", tempoVaried },
         { "durationSamples", (double) endSample },
         { "durationSeconds", endSeconds },
         { "sampleRate", sampleRate },

@@ -77,7 +77,7 @@ Three full-track analyses can't be made fast — make them non-blocking.
 - One primary surface at a time (Perform vs Arrange are different screens).
 - Progressive disclosure; direct manipulation over parameter lists; show state not modes.
 - Fluidity is frame timing: GPU waveforms, 60fps floor, 150–250ms interruptible transitions, no UI-thread blocking ever, optimistic UI.
-- Visual language djay is beatable on: stem-colored waveforms, structure markers, transitions as visible objects, a real dark aesthetic, typography as hierarchy (BPM/key large, rest recedes).
+- Visual language djay is beatable on: stem-colored waveforms, structure markers, transitions as visible objects, the Blocks look (white ground, ink type, one flat colour per stem, a black action bar; chosen by the owner 2026-12-09, replacing the earlier dark direction), typography as hierarchy (BPM/key large, rest recedes).
 
 **How layout is enforced.** `plugins/stemdeck/src/LayoutStack.h` is a constraint
 solver: rows and columns declare `min` / `preferred` / `grow` / `priority`, and it
@@ -87,8 +87,91 @@ produced overlapping header controls and starved the stem waveform to a sliver a
 1280x800. Verify layout changes with `StemDeckEditorRender` **at 1280x800**, not
 just at 1680x1050 — the narrow case is where it breaks.
 
-**Surfaces.** PERFORM is channels + master band + pads. ARRANGER is the energy
-arc, the edit toolbar and the capture timeline. The arrangement used to be a
+**Surfaces.** PERFORM opens on the Blocks board (`BlocksPerformView`): one row per
+channel, one block per stem, tap to switch a stem. Each channel shows its tempo,
+key and place in the bar, and the crossfader sits in the bottom bar with its two
+ends choosable. "More" opens the channel page (`BlocksChannelView`: stem levels,
+EQ, filter, cues, loops, sync); "All tools" there opens
+`BlocksTrackToolsView` (effects and pitch per stem, timing, bar jumps, hold to
+repeat, loop points, stems and MIDI). The header's Tools button opens
+`BlocksToolsView` (project, timing, microphone, MIDI, and the effects rack), and
+the master level opens `BlocksMasterView`. "More" on an audio input or MIDI
+instrument channel opens `BlocksSourceView` (level, EQ, filter, and for inputs
+echo, reverb, squash, source, hear, record, low latency). Every control on it goes
+through the dispatched setters; the older `ChannelStrip` set an input's EQ and
+filter on the body directly, so takes never saw those moves. The mixer (`MixerView`) reads the same model as the
+board, so the two cannot disagree. ARRANGE opens on Blocks too (`BlocksArrangeView`): one row per stem, the
+performed handovers as slants, and a bar of plain actions (8 bars longer, fade the
+end, give to B now). "All tracks" opens the full timeline. Both edit the same clips.
+
+**Stem prints.** A take becomes stem rows because `StemPrint` re-drives each channel
+from a per-block log of what it was told (`DriveLog`) and writes clean per-stem
+FLACs beside the take. Switched-off stems are printed too, which is what makes
+"run the vocal 8 bars longer" possible after the fact. The files are a rendering,
+not the source of truth. The stem filter, echo and pitch are in them. They cost disk space.
+
+**Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
+`HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
+chain mix). Insert moves applied during the take (`insertParam`, `insertBypass`,
+`chainMix`, `chainBypass`) are logged at the take sample. After the take, each print
+gets its own fresh copy of the chain (`stemprint::InsertChain`, wired and mixed like
+`HostGraph::processChain`), replays the moves at those samples, and drops the chain's
+latency so the print stays on the take's grid. `StemDeckStemPrint`, generated tones,
+whole take, against the channel recording at the best lag and level:
+
+| Insert on the vocal stem | left over | lag | a dry print would leave |
+|---|---|---|---|
+| built-in test insert (state, smoothed gain, filter, echo tail, 96-sample latency; param move, bypass, half mix in the take) | **-101.5 dB** | 96 = its latency | -8.5 dB |
+| Morph EQ (the real Sattari VST3 installed on this Mac; param move, bypass, half mix) | **-110.2 dB** | its reported latency (49 in one run, 31 in another) | -8.8 to -11.9 dB |
+
+The channel recording carries the chain latency and the print does not, which is
+how it should be. The Morph EQ case runs only where a Sattari VST3 is installed. CI
+has the built-in insert alone. **Still printed dry, and named per stem in Arrange
+(`Channel::pluginsLeftOut`):** inserts in the sandbox helper (its real-time ring
+falls back to dry when it runs late, so a print through it would not repeat exactly), plug-ins that are
+quarantined or will not open, and a chain edited mid-take (inserts added, removed or
+reordered). Limits: a move made in a plug-in's own editor reaches the log when the
+editor timer polls it, so a few tens of ms late. A tail already ringing at take start
+is not in the print. **The load crash marker is per process now (2026-12-12).** It was one
+shared `load_pedal.txt`, so a second process starting while another opened a plug-in
+(the app beside the plug-in in a DAW, or two tests under `ctest -j2`) read the load as
+a crash and quarantined that plug-in for good; Morph EQ was quarantined that way
+during a contract run. Now each process writes `load_pedal-<pid>.txt` and a marker only
+counts while its process is gone. A pid reused after a reboot can hide one real crash.
+The quick-split (no separated stems) path feeds the chain a stem
+that already has the channel level on it, so a compressor there can act
+differently; not measured.
+
+**Chain mix and chain bypass keep the stems aligned (fixed 2026-12-12).** Until then
+`HostGraph::processChain` blended the wet signal with an UNdelayed dry copy when the
+chain mix was below 1, so a latency insert comb filtered. A bypassed chain also returned
+its input undelayed while the stem compensation still counted its latency, so that stem
+played early against the others. Now the dry copy goes through a delay line
+(`HostGraph::DryDelay`, at least 16384 samples, sized on the message thread, so nothing is
+allocated on the audio thread) set to the chain's latency. A bypassed chain keeps
+running and outputs that delayed dry signal: its latency, internal state and tails
+carry on, and un-bypassing does not jump. A faulted chain plays the delayed dry signal too.
+The print's chain (`stemprint::InsertChain`) uses the same `DryDelay` and the same
+order of steps. `StemDeckStemPrint` (`dryPathAlignment`, generated test signal, a
+300-sample pure-delay insert, moves to half mix, bypass, un-bypass, bypass at half mix
+and quarter mix): live output against the input delayed by 300 samples is -334 dB at
+half mix and -336 dB through the bypass toggles, i.e. float rounding. The reported latency does not
+change while bypassed. The print's chain equals the live one bit for bit. Not
+covered: a lock miss on the audio thread still plays one block of undelayed dry
+signal, with the existing 64-sample fade. Bypassing ONE insert (not the chain) is up to
+the plug-in: JUCE's default bypass does not delay, so an insert that reports latency
+but does not delay in bypass still shifts that stem. A bypassed chain now costs the
+same CPU as a running one.
+
+**Whole-channel lanes** (a channel with no stems) are recorded before the fader,
+so Arrange rebuilds the level: the channel fader plus a per-block `send` event
+(mute x solo x crossfader) logged during the take. Until 2026-12-11 Arrange
+ignored the crossfader, mute and solo, and stored the linear fader in gain-knob
+units (0.5 = unity), so those lanes played 8-14 dB hot. `StemDeckChannelArrange`
+fails on the old code. Takes recorded before the fix have no `send` lane: the
+fader is now read correctly for them, the crossfader still is not.
+
+The arrangement used to be a
 footer on the perform screen — the product's central claim rendered at the
 smallest size on screen, competing for vertical space with the thing it was
 meant to support. It owns its own surface now, and the perform screen gave the
@@ -166,7 +249,12 @@ measured on real music.
    header's NEURAL/DSP chip now actually reads that record — it used to read
    `deckHasNeuralStems()` (true for stems from ANY source, including the demucs
    CLI, and true even in ONNX-disabled builds), so it could and did print NEURAL
-   for output the neural engine never touched.
+   for output the neural engine never touched. **Until 2026-12-08 the analysis
+   cache dropped that record:** it stored no provenance, so every cache hit (most
+   loads, §4) came back reading DSP and showed a low-confidence key as trusted.
+   `AnalysisCache` now stores it in nullable `prov` / `alt_bpm` columns, added by
+   `ALTER TABLE` rather than a schema-version bump, so rows that captured
+   sessions replay against survive. Pre-provenance rows read as "unchecked".
 3. ~~**Downsample aliasing.**~~ **DONE, UNVERIFIED.** A 6th-order Butterworth
    pre-filter now runs before the 22.05 kHz decimation. `LagrangeInterpolator`
    interpolates but does not band-limit, so everything above 11.025 kHz was
@@ -234,7 +322,35 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
 
 **Needs work:** Chord Delay, Resonator, Spectral Freeze, Unison, Vocoder. **Big:** VoxSynth in Arrange.
 
-**Must build:** time-stretch engine (blocks tempo re-export — on the critical path); LUFS/true-peak metering; mix-bus limiter with lookahead; crossfeed monitoring.
+**Must build:** time-stretch engine (blocks tempo re-export — on the critical path); crossfeed monitoring.
+
+**Built (2026-12-12): master limiter with lookahead, LUFS and true-peak metering.**
+- `MasterLimiter.h`: stereo-linked, holds the ceiling as TRUE peak (4x oversampled,
+  `TruePeak.h`), 2 ms linear attack, 30 ms hold, 180 ms release. It delays the master
+  by 119 samples at 44.1 kHz (127 at 48 kHz, about 2.7 ms), reported to the host.
+  **Kept on in live use**: 2.7 ms is less than a typical digital DJ mixer adds; a mic
+  heard through the master gets it too. Below the ceiling it is bit-exact. The
+  recorded master is re-timed (first 2.7 ms dropped, the lookahead tail appended at
+  stop) so it still lines up with the channel files. Replay stays sample-identical
+  (`StemDeckReplayHash`).
+- `LoudnessMeter.h`: one BS.1770-4 / EBU R128 analyser (momentary, short-term,
+  integrated with gating, loudness range, true peak) used by the live meter, export
+  and tests. The Blocks master page shows loudness now, last 3 s, whole mix, range,
+  highest true peak (red over the ceiling) and true-peak bars with the ceiling line.
+- **Meter conformance, on synthetic EBU reference signals** (generated to EBU Tech
+  3341 cases 1-5, 9, 12, 15-19 and Tech 3342 cases 1-4, at 44.1 and 48 kHz;
+  `StemDeckLoudnessTest`): every loudness case within 0.04 LU (tolerance 0.1), loudness
+  range exact (tolerance 1 LU), true peak within 0.004 dB (tolerance +0.2/-0.4),
+  including an 18 kHz tone the old meter under-read. K-weighting matches the
+  coefficients printed in BS.1770-4 at 48 kHz. Not checked: surround (case 6) and
+  the authentic-programme cases 7-8.
+- **Export loudness** (master page, Export loudness: as performed / -16 / -14 / -9
+  LUFS; project state, not a host parameter): the export job measures, sets the
+  level, re-measures through the limiter, and reports LUFS and dBTP of the written
+  file. `StemDeckExportLoudness`, generated material: aimed at -14, the file reads
+  -14.00 LUFS at -1.12 dBTP; below the ceiling the export is the source unshifted
+  (-138 dBFS, 24-bit rounding). Not tried on a real mix yet. The phone export gets
+  the limiter but not the target.
 
 **Integration caution:** wire 3–4 inserts first (EQ, Comp, Auto Pitch, one effect), prove hosting + render determinism, then expand.
 
@@ -263,18 +379,226 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
    **measured** and rejected, not taken on trust — `StemDeckCorpusSelfTest` runs
    with the contracts and guards that detector.
 
-   What remains is the corpus itself. CI is wired to a secret archive URL and,
-   until that is configured, says out loud that accuracy is uncertified rather
-   than substituting tones. **Every accuracy claim in this document is still from
-   synthetic signals** — the anti-alias fix, the beat tracker and the load-latency
-   figures included. Feeding this gate is what converts the rest of the list from
-   "implemented" to "works".
-5. Basic arrangement view (ugly but correct) — partly there (`ArrangementView`,
-   `ArrangementBuilder`, the arrange lanes in the editor); the data model is
-   proven by the replay gate.
+   **First real-music number (key only, 2026-12-06).** `scripts/fetch_fmak_corpus.py`
+   (FMAK labels on commercially-licensed FMA audio, `110-124.zip`) → 30 tracks,
+   143 min, `REAL_CORPUS_KEY_OK`:
+
+   | Key, 30 real tracks | exact | MIREX |
+   |---|---|---|
+   | Effective (what the app shows) | **80.0%** (24/30) | 84.0% |
+   | DSP alone | 63.3% | 72.7% |
+   | Neural alone | 76.7% | — |
+
+   The confidence gate earns its keep: the combination beats either engine.
+   Misses: 2 fifths, 2 semitones, 1 parallel, 1 unrelated. Small corpus, mostly
+   two artists, so treat ±10 points as noise. Two 1920s recordings were excluded
+   (`EXCLUDED_TRACKS`): the generated-audio guard correctly cannot tell them
+   from tones.
+
+   **First real-music tempo number (2026-12-07).** 36 GiantSteps Tempo tracks
+   (2-minute Beatport previews, EDM, already on disk from key training;
+   `validation/giantsteps-local/`), graded against the v2 tap labels, with the
+   v1 forum labels reported alongside:
+
+   | Tempo, 36 real tracks | Acc1 (4%) | Acc2 (+octaves) | within 0.5 BPM of v1 |
+   |---|---|---|---|
+   | Effective (what the app shows) | **86.1%** | 91.7% | 72.2% |
+   | DSP alone | 88.9% | 88.9% | 69.4% |
+   | Neural alone | 86.1% | 91.7% | 72.2% |
+
+   - **The frame-quantisation fix is confirmed on real music.** Estimates now
+     land on whole-number tempos (128.00, 120.00, 175.00) that match the v1
+     labels on 26 of 36 tracks. "Within 0.5 BPM of v2" is only 11%, because v2
+     tap labels sit about 1 BPM off v1 on most tracks. That is label noise, not
+     ours. On FMAK, DSP values that used to sit on the lattice (129.199,
+     135.999, 123.05) now read 127.998, 137.994 and 182.00.
+   - **DSP went from 58.3% to 88.9% Acc1 on these 36 in two fixes**: the
+     octave guard's salience comb stepped by whole frames (fixed: fractional
+     period), and DSP read drum & bass at exactly 2/3 tempo, so the guard now
+     also tries x1.5 **upward only** (allowing x2/3 pushed 7 correct house
+     tracks down). **The full set below showed 88.9% was optimistic: DSP was
+     72.1% on 657 tracks**, with the 2/3 misread its main failure. Retuning the
+     guard on that set took it to 80.4%.
+
+   **Full GiantSteps Tempo set (2026-12-08).** 661 previews downloaded with the
+   owner's OK (`validation/giantsteps-full/`, gitignored, md5-checked). 657
+   graded; 2 rejected by the generated-audio guard (LOFI encodes with nothing
+   above 8 kHz) and 2 ungradeable. Run in 4 shards, about 25 minutes. Figures
+   are from the run with the retuned DSP guard compiled in (`run4`).
+
+   | Tempo, 657 real tracks | Acc1 (4%) | Acc2 (+octaves) |
+   |---|---|---|
+   | Effective (what the app shows) | **87.7%** | 93.5% |
+   | DSP alone | 80.4% (was 72.1%) | 87.7% (was 78.1%) |
+   | Neural alone | 87.7% | 93.5% |
+
+   | Engine cross-check | tracks | shown tempo right | DSP right | neural right |
+   |---|---|---|---|---|
+   | Agreed (within 4%) | 521 (79%) | **95.4%** | 95.2% | 95.4% |
+   | Disputed | 136 (21%) | 58.1% | 23.5% | 58.1% |
+
+   - **Beat confidence does not gate; engine agreement flags bad tempos
+     instead.** Neural cleared its floor on every track. `TrackAnalysis::TempoCheck`
+     records agree/dispute (4% is the standard Acc1 tolerance, not tuned), the
+     cache stores it, the BPM chip shows `?` in amber, and the tempo panel names
+     the other engine's answer. An agreed tempo is right 95.4% of the time
+     (100% allowing octaves); a disputed one 58%.
+   - **DSP 3:2 guard retuned on the full set (2026-12-09).** Two bands: up to
+     180 BPM the x1.5 candidate needs 0.8 of the current salience, from 180 to
+     210 it still needs the old 1.05. Fixes 57 tracks (all labelled 160-180,
+     mostly drum & bass) and breaks 3 (near 110, now read at 165). It gains on
+     every one of 200 random halves. What the app SHOWS is unchanged at 87.7%,
+     because neural wins whenever it runs; the gain is for DSP-only builds, the
+     first answer before neural refinement lands, and fewer false `?` marks.
+   - **Check tempo changes on FMAK as well as GiantSteps.** A single 0.8 / 180
+     band was tried first. It passed held-out validation on the all-EDM set
+     (79.9%) and still cut three FMAK tracks to 2/3 of their tempo (182 -> 121
+     where neural read 182). With two bands no FMAK DSP tempo moves. FMAK has no
+     tempo labels, so this is a regression check, not an accuracy figure.
+   - **The cost, stated plainly:** of 81 wrong shown tempos the `?` now flags 57,
+     down from 65. The 8 newly agreed-but-wrong tracks are labelled at half time
+     (79-88 BPM) where both engines read about double. False alarms fell from 133
+     to 79.
+   - **Cached analyses keep their old DSP tempo and `?`** until re-analysed.
+     Rows are pinned for session replay, so this is deliberate.
+   - **Who wins a dispute: neural, now on evidence.** 58% vs 24%. A
+     low-confidence tie-break (use DSP below neural confidence 0.65) was tested
+     on 200 random half/half splits: it gains about 1 track in 328 held out and
+     loses in 1 split in 10 (tested before the guard retune). Not shipped.
+   - **Disputes by DSP/neural ratio:** DSP at 2/3 of neural, 7 tracks,
+     down from 70 (neural right 6, DSP right 0); not a simple ratio, 82 (42 / 21);
+     DSP at 2x, 29 (23 / 6); DSP at 3/4, 11 (4 / 4). So the panel offers the other
+     engine's tempo as a one-click fix except in the 2/3 case, where it has
+     never been right.
+   - **Tempo correction is real now.** The panel's /2 x2 x1.5 x2/3 buttons set
+     the captured `TempoInterpretation` parameter (3:2 and 2:3 appended). It
+     also scales the Anchor and Groove warp grid. Before, those modes ignored
+     the interpretation entirely, so half/double time did nothing there
+     (`expectTempoInterpretationCorrectsTheGrid` in the architecture contract
+     fails on the old code).
+   - **Still uncertified:** beat PHASE and downbeat (no labels), meter,
+     long-range drift (the previews are 2 minutes), and every genre that is not
+     EDM. The anti-alias fix and load-latency figures are still synthetic.
+
+   **Key held through all of it:** FMAK re-run after the tempo fixes gave 80.0%
+   exact / 84.0% MIREX, identical to before.
+
+   **First real-music sound measurement (2026-12-10).** `StemDeckSoundCheck` on the
+   30 full-length FMAK songs (143 min, all 44.1 kHz). It runs the real playback code
+   but is run by hand, not in CI (it needs the songs).
+
+   | 30 real songs | typical | worst |
+   |---|---|---|
+   | Untouched playback, difference from the file | -151.3 dB | -151.3 dB |
+   | Untouched playback, level error | 0.000 dB | 0.000 dB |
+   | Played at another sample rate, difference from ideal | -77.0 dB | -43.3 dB |
+   | Two songs at once, limiter distortion measure, old limiter | -23.5 dB | -21.3 dB |
+   | Same, new limiter (29 songs) | -30.6 dB | -29.4 dB |
+   | Same, lookahead limiter (2026-12-12, 29 songs) | -30.6 dB | -29.1 dB |
+
+   - Three faults were found and fixed to get here: the EQ took up to 1.9 dB off
+     every track with all knobs at zero (now bit-exact), long files and arrangement
+     clips used linear interpolation, and the limiter let go too fast.
+   - The 2026-12-10 limiter is about 1.5 dB quieter than the old one on the same
+     material.
+   - **True peak, same 29 song pairs, ceiling -1 (2026-12-12,
+     `validation/fmak/reports/limiter-lookahead-2026-12-12.txt`).** The two songs
+     summed peak at +5.1 dBTP typical, +6.3 worst. The no-lookahead limiters held the
+     sample peak but not the true peak:
+
+     | Ceiling -1, 29 real song pairs | true peak typical | worst | 4x points over -1 dBTP, typical / worst |
+     |---|---|---|---|
+     | oldest limiter | +0.3 dBTP | +2.4 dBTP | 22,505 / 47,435 |
+     | 2026-12-10 limiter | 0.0 dBTP | +2.0 dBTP | 3,307 / 6,882 |
+     | lookahead limiter (now in the app) | **-1.03 dBTP** | **-1.03 dBTP** | **0 / 0** |
+
+     Same level as the 2026-12-10 limiter (0.0 dB), same distortion measure (-30.6 dB
+     typical, -29.1 worst against -29.4), and the guard clip behind it never acted.
+     Numbers, not ears: no listening test yet.
+   - **Key lock and tempo change (2026-12-11, `StemDeckStretchCheck`, same 30 songs,
+     x128/124):** pitch held within 0.3 cents live and in export (plain tape speed
+     moves it 55); onset sharpness 0.985 live, 0.988 export, against 0.987 for tape
+     speed, which does not stretch at all; +1 semitone lands at 99.9 cents with no
+     drift (0.3 ms). Reports: `validation/fmak/reports/stretch-check-2026-12-11.txt`.
+   - **Timing against the project grid (2026-12-11, corrected).** An earlier figure
+     here ("10 of 30 within 20 ms, 170 ms typical") was wrong: the tool had neural
+     refinement OFF and graded songs with no clear beat. Re-measured on the 12 FMAK
+     songs with a clear beat (`modes 03`, 4 s windows, x128/124):
+
+     | Strict sync | typical | within 20 ms | onset sharpness |
+     |---|---|---|---|
+     | straight (old) | 46 ms | 2 / 12 | 0.982 |
+     | follows the music's drift (new default) | **27 ms** | **5 / 12** | 0.958 |
+
+     Strict now follows the neural beats' slow phase drift (65-beat median; off-beat
+     stretches left out; never DSP beats, whose lists had whole sections at the wrong
+     tempo; never a typed tempo). Wins: 147 -> 17, 131 -> 13, 46 -> 9 ms. Costs: one
+     beatless song 116 -> 147 ms, and sharpness drops about 0.02 (part of that is the
+     measure, which assumes a steady speed between points 8 s apart; not separated
+     yet). 18 of 30 songs had no clear beat and cannot be graded this way.
+     `validation/fmak/reports/strict-beat-following-2026-12-11.txt`.
+   - **Neural refinement of long songs used to drop fields** (until 2026-12-11): it
+     copied the placeholder load-time analysis, so the refined result, also cached as
+     the newest version, had no length, transients or structure. Fixed, and such
+     cache rows are now re-analysed.
+   - **The neural pass no longer lands mid-take (2026-12-12).** A finished result
+     waits (`hasWaitingDeckAnalysis`) while any take or intent capture runs or the
+     deck plays (Play or a Session clip). The 30 Hz deferred-action timer applies it
+     at the next stop, or the user accepts it (`applyWaitingDeckAnalysis`, refused
+     mid-take). A take therefore runs on one analysis version. The take log
+     records it as `analysis_version`. `pinDeckAnalysisVersion` replays on that
+     exact cached version, BPM parameter included. `StemDeckAnalysisHold`: the pass
+     finished mid-take, the grid did not move, it was applied at the stop, and the
+     pinned replay was sample-identical to the take, 6 of 6 runs.
+     `StemDeckSessionClips` loads with the neural pass again: 8 of 8 runs. Both use
+     a generated click/tone track. Not built yet: a "new grid ready" chip in the UI,
+     and nothing in Arrange or the app's replay reads `analysis_version` back yet.
+     Each load also adds a cache row, because the neural pass stores a new version
+     every time.
+   - **Not measured:** stem separation quality, and any listening test. These are
+     numbers, not ears.
+
+   Tests: `StemDeckBeatGridDecoderTest` (128, 174, 92.3 and 140 BPM to 0.05 BPM;
+   confirmed to fail on the old code) and `StemDeckBeatDetectTest` (90 to 174 BPM
+   to 0.15 BPM) both pass, and the contract suite passed 46/46 at that point.
+5. ~~Basic arrangement view~~ — Blocks Arrange, over the existing timeline model.
+   Gated by `StemDeckBlocksArrange`: performs a two-track take, checks the stem
+   blocks play back as performed (-113 dB difference on one track, -34 dB during
+   the blend), then presses the real buttons, undoes, saves and reloads.
+   *Generated audio only.* Building it exposed a bug that is now fixed: in a
+   faster-than-real-time host bounce, channels longer than the in-memory limit
+   outran their disk reader and printed silence, with nothing counted as dropped.
 6. Demucs two-tier + pre-separation cache. Also: give `NeuralStemEngine::separate()`
    a cancel hook (§7) — its `onProgress` callback is the place.
-7. Library DB + rekordbox/Serato/Traktor import.
+7. Library DB + rekordbox/Serato/Traktor import. **Import is in**
+   (`DjLibraryImport.h`, Tools > Import a DJ library): rekordbox XML, Traktor NML
+   and a `_Serato_` folder bring crates/playlists (kept as library crates) and hot
+   cues. Serato cues, loops and beat grids are read from the Markers2 and BeatGrid
+   tags in MP3 (ID3), FLAC (Vorbis comment), MP4/M4A (`----:com.serato.dj` atoms)
+   and AIFF/WAV (ID3 chunk). Cue names and colours are read from all three apps
+   (NML has no colours).
+   - **Beat grids are opt-in (2026-12-12).** Our analysis stands by default. After
+     an import the app asks "Use X's beat grids?". On yes, a constant-tempo grid
+     is applied through the captured `Bpm`, `Downbeat`, `BeatOffset`,
+     `SyncMode` (Strict) and `TempoInterpretation` params, so it is in the take's
+     event stream. Grids that change tempo are read but not offered. When their
+     tempo and ours differ by more than 0.5%, the status line shows both.
+     Limit: when the library tempo is within 0.1% of ours and the beats are
+     neural, Strict follows our beat phase, not the library's anchor.
+   - **Memory cues and loops are stored, not shown.** They are kept in
+     `dj-library-import.json` and counted in the import status line. The app has
+     no saved-loop slots or memory-cue list; a hot loop's start lands on its
+     pad. Cue names and colours are stored but not drawn on the pads yet.
+   - **What is tested.** `StemDeckLibraryImport` checks every format against
+     files **written by the test** to the published layouts, **not by rekordbox,
+     Traktor or Serato**: rekordbox XML, Traktor NML, Serato `database V2`, crates,
+     and MP3/FLAC/M4A/AIFF/WAV tags. It also checks that an applied library grid
+     lands on the same beats in `BeatSyncEngine` (within 2e-6 ms), and that
+     applying it records Bpm/Downbeat/SyncMode events in a take on the real
+     processor. **The only file written by a real app that has been read** is one
+     Serato `database V2` in `~/Music/_Serato_`: 2 tracks with tempo and key, no
+     crates. Its 2 MP3s are not on this Mac, so no real Serato tag has been read.
+     No rekordbox or Traktor export from the real apps has been read.
 8. MIDI learn mapping.
 9. Time-stretch engine (blocks tempo re-export).
 10. GPU waveform renderer + visual language.

@@ -169,8 +169,6 @@ private:
         {
             g.setColour (tokens::activeFill (tokens::c (tokens::deckA)));
             g.fillRoundedRectangle (area.toFloat(), tokens::radiusControl);
-            g.setColour (tokens::activeBorder (tokens::c (tokens::deckA)));
-            g.drawRoundedRectangle (area.toFloat(), tokens::radiusControl, 1.0f);
         }
         g.setColour (tokens::c (selected ? tokens::fgPrimary : tokens::fgSecondary));
         g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
@@ -386,19 +384,23 @@ public:
         bool hasMissingMedia = false;
         juce::String recordingName;
         juce::String freeSpace;
+        double performedBpm = 0.0;     // 0 = unknown (take written before this was recorded)
+        bool stretchAvailable = false; // build has the offline key-locked stretcher
     };
 
     explicit ExportCenterPanel (State initial) : state (std::move (initial))
     {
-        setSize (650, 470);
+        setSize (650, 514);
         setTitle ("Export Center");
         setDescription ("Render the finished set or package the complete Songboard session.");
         configure (mixdown, "Export Final Mix...");
+        configure (mixdownAtTempo, "At Another Tempo...");
         configure (package, "Export Session Package...");
         configure (project, "Save Project...");
         configure (bounce, "Bounce Arrangement Edits");
         configure (reveal, "Reveal Last Recording");
         mixdown.onClick = [this] { if (onMixdown) onMixdown(); };
+        mixdownAtTempo.onClick = [this] { if (onMixdownAtTempo) onMixdownAtTempo(); };
         package.onClick = [this] { if (onPackage) onPackage(); };
         project.onClick = [this] { if (onSaveProject) onSaveProject(); };
         bounce.onClick = [this] { if (onBounce) onBounce(); };
@@ -406,9 +408,10 @@ public:
         reveal.setEnabled (state.hasRecording);
         package.setEnabled (state.hasProjectContent);
         mixdown.setEnabled (state.hasProjectContent);
+        mixdownAtTempo.setEnabled (state.hasProjectContent && state.stretchAvailable);
     }
 
-    std::function<void()> onMixdown, onPackage, onSaveProject, onBounce, onReveal;
+    std::function<void()> onMixdown, onMixdownAtTempo, onPackage, onSaveProject, onBounce, onReveal;
 
     void paint (juce::Graphics& g) override
     {
@@ -425,13 +428,22 @@ public:
                    "Linked media", state.hasMissingMedia ? "Some source files are missing" : "All available");
         drawCheck (g, area.removeFromTop (44), state.freeSpace.isNotEmpty(),
                    "Storage", state.freeSpace);
+        drawCheck (g, area.removeFromTop (44), state.stretchAvailable,
+                   "Tempo re-export",
+                   ! state.stretchAvailable ? "This build has no key-locked stretcher"
+                   : state.performedBpm > 0.0
+                       ? "Performed at " + juce::String (state.performedBpm, 2) + " BPM - export at any tempo, pitch kept"
+                       : "Performed tempo not recorded - the current master tempo is assumed");
     }
 
     void resized() override
     {
         auto area = getLocalBounds().reduced (24);
         auto actions = area.removeFromBottom (138);
-        mixdown.setBounds (actions.removeFromTop (38));
+        auto mixRow = actions.removeFromTop (38);
+        mixdownAtTempo.setBounds (mixRow.removeFromRight (184));
+        mixRow.removeFromRight (8);
+        mixdown.setBounds (mixRow);
         actions.removeFromTop (8);
         package.setBounds (actions.removeFromTop (38));
         actions.removeFromTop (8);
@@ -469,7 +481,7 @@ private:
     }
 
     State state;
-    juce::TextButton mixdown, package, project, bounce, reveal;
+    juce::TextButton mixdown, mixdownAtTempo, package, project, bounce, reveal;
 };
 
 class PerformanceFlowPanel final : public juce::Component

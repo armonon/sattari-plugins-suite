@@ -2,6 +2,9 @@
 
 #include <JuceHeader.h>
 #include <array>
+#include <functional>
+#include <map>
+#include <vector>
 #include "PluginSandboxClient.h"
 
 // Standalone-first plugin host graph. The graph is intentionally separate from
@@ -143,6 +146,88 @@ public:
                                        int fallbackParameterIndex,
                                        float normalizedValue);
 
+    // ── Stem prints (StemPrint.h) ─────────────────────────────────────────────
+    // The dry side of a chain, delayed by the chain's latency. Used by processChain
+    // and by the stem print's copy of a chain, so the two cannot drift apart.
+    // The dry signal must be delayed for two reasons. With chain mix below 1, the
+    // dry and wet halves would otherwise sit `latency` samples apart and comb filter.
+    // And a bypassed chain still reports its latency to the stem compensation, so
+    // it must still delay by it, or the stem lands early against the others.
+    // Sized on the message thread; process() never allocates.
+    struct DryDelay
+    {
+        static constexpr int kMinimumCapacity = 16384;
+        juce::AudioBuffer<float> line;
+        int write = 0;
+
+        // Message thread. Never shrinks, so a buffer in use stays valid in size.
+        void reserve (int channels, int latencySamples, int blockSize)
+        {
+            const int needed = juce::jmax (kMinimumCapacity,
+                                           juce::nextPowerOfTwo (latencySamples + blockSize + 1));
+            if (line.getNumChannels() >= channels && line.getNumSamples() >= needed) return;
+            line.setSize (juce::jmax (channels, line.getNumChannels()),
+                          juce::jmax (needed, line.getNumSamples()), false, true, false);
+            write = 0;
+        }
+        int capacity() const noexcept { return line.getNumSamples(); }
+        // Replaces the first n samples of `dry` with the same signal `latency`
+        // samples earlier. Latency above the capacity is clamped.
+        void process (juce::AudioBuffer<float>& dry, int channels, int n, int latency) noexcept
+        {
+            const int size = capacity();
+            if (size <= 0 || n <= 0) return;
+            channels = juce::jmin (channels, line.getNumChannels(), dry.getNumChannels());
+            latency = juce::jlimit (0, size - 1, latency);
+            for (int c = 0; c < channels; ++c)
+            {
+                auto* store = line.getWritePointer (c);
+                auto* io = dry.getWritePointer (c);
+                int w = write;
+                for (int i = 0; i < n; ++i)
+                {
+                    store[w] = io[i];
+                    int r = w - latency;
+                    if (r < 0) r += size;
+                    io[i] = store[r];
+                    if (++w == size) w = 0;
+                }
+            }
+            write = (write + n) % size;
+        }
+    };
+
+    // A print renders a stem offline after the take, through its OWN copy of the
+    // stem's chain. These describe the chain as it stood when the take began, so the
+    // copy starts where the live one did. Message thread only.
+    using ProcessorFactory = std::function<std::unique_ptr<juce::AudioProcessor>()>;
+    struct PrintInsert
+    {
+        juce::String name;
+        juce::PluginDescription description;
+        juce::MemoryBlock state;                 // getStateInformation at take start
+        bool bypassed = false;
+        bool sandboxed = false;                  // lives in a helper process
+        ProcessorFactory builtIn;                // set for a built-in processor
+    };
+    struct PrintChain
+    {
+        std::vector<PrintInsert> inserts;
+        float mix = 1.0f;
+        bool bypassed = false;
+        // Names in order: a different list at the end of a take means the chain was
+        // edited mid-take, which a print cannot replay.
+        juce::String identity() const;
+    };
+    PrintChain capturePrintChain (Chain) const;
+    // A fresh, unprepared instance with the take-start state restored. Null, with a
+    // reason, when it cannot be had (sandboxed, quarantined, failed to open).
+    std::unique_ptr<juce::AudioProcessor> createPrintInstance (const PrintInsert&, double sampleRate,
+                                                               int blockSize, juce::String& error);
+    // Hosts a processor built in to the app (no plug-in file) at the end of a chain.
+    // The factory is kept so a print can make its own copy. Message thread.
+    bool addBuiltInProcessor (Chain, ProcessorFactory);
+
     static juce::String chainId (Chain chain);
     static juce::String chainName (Chain chain);
     static std::uint64_t stableParameterId (juce::AudioProcessorParameter&,
@@ -164,6 +249,7 @@ private:
         // Preallocated dry safety copy. A plugin that emits NaN/Inf or runaway
         // amplitude is automatically bypassed for the rest of the session.
         juce::AudioBuffer<float> safetyBuffer;
+        DryDelay dryDelay;   // sized under graphLock on the message thread
         std::atomic<bool> outputFaulted { false };
         std::atomic<bool> chainBypassed { false };
         std::atomic<float> chainMix { 1.0f };
@@ -178,6 +264,8 @@ private:
         std::vector<std::unique_ptr<PluginSandboxClient>> sandboxes;
         std::vector<juce::PluginDescription> sandboxDescriptions;
         std::vector<bool> sandboxBypassed; // guarded by graphLock
+        // Built-in processors by node, so a stem print can make its own copy.
+        std::map<juce::uint32, ProcessorFactory> builtInFactories; // guarded by graphLock
     };
 
     juce::AudioPluginFormat* findFormatByName (const juce::String& formatName) const;
@@ -185,6 +273,8 @@ private:
     const ChainState& stateFor (Chain chain) const;
     void initialiseGraph (ChainState& state);
     void rebuildChainConnections (ChainState& state);   // input -> plugins... -> output
+    void sizeDryDelay (ChainState& state);              // under graphLock, message thread
+    static int chainLatencyLocked (const ChainState& state);
     bool standaloneHostingEnabled() const noexcept;
     juce::File getLoadDeadMansPedalFile() const;
     juce::File getLoadQuarantineFile() const;

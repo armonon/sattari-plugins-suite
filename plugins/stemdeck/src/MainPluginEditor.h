@@ -9,6 +9,7 @@
 #include "MainPluginProcessor.h"
 #include "MixerSection.h"
 #include "MixerView.h"
+#include "SessionView.h"
 #include "ArrangementView.h"
 #include "ToolbarIcons.h"
 #include "MusicLibraryView.h"
@@ -25,6 +26,13 @@
 #include "GainScale.h"
 #include "CamelotWheel.h"
 #include "WaveformRegion.h"
+#include "BlocksPerformView.h"
+#include "BlocksArrangeView.h"
+#include "BlocksChannelView.h"
+#include "BlocksMasterView.h"
+#include "BlocksToolsView.h"
+#include "BlocksTrackToolsView.h"
+#include "BlocksSourceView.h"
 #include "TempoPanel.h"
 #include "SessionModel.h"
 #include "SattariFxRack.h"
@@ -63,6 +71,11 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
+    // Perform has two depths: the board (all channels) and one channel's own page.
+    void showChannelBoard();
+    void showArrangeDetail (bool detailed);
+    void showChannelDetail (int channelIndex);   // a track opens the Blocks page, anything else its tools
+    void showChannelTools (int channelIndex);    // the full control surface
     bool keyPressed (const juce::KeyPress&) override;
 
     // Select a deck's segmented tab (CUE/LOOP/FX/SYNC/SRC) from outside the editor.
@@ -75,7 +88,7 @@ public:
     // compatible while making "performance" mean the actual Perform workspace.
     enum class PrimarySurface
     {
-        perform, library, mixer, arranger, files,
+        perform, library, mixer, arranger, files, session,
         decks = perform,
         performance = perform
     };
@@ -263,6 +276,21 @@ private:
             int          sourceTake    = -1;         // >=0 when promoted from a take lane
             bool         active        = true;       // Ableton-style clip activation
             float        gainDb        = 0.0f;       // non-destructive region gain
+            // Session loop region: seconds per loop cycle (0 = not a loop) and the
+            // source span that was actually performed. Dragging the end past
+            // loopRecordedEndSeconds repeats the final cycle (LoopExtension.h).
+            double       loopPeriodSeconds       = 0.0;
+            double       loopRecordedStartSeconds = 0.0;
+            double       loopRecordedEndSeconds   = 0.0;
+            // A printed stem (StemPrint.h): which stem, whose channel, and the level it
+            // was performed at. File time is take time. Null for ordinary clips.
+            std::shared_ptr<const stemdeck::stemprint::Region> performed;
+            int          sourceChannel = -1;
+            bool canLoopExtend() const noexcept
+            {
+                return loopPeriodSeconds > 0.0
+                    && loopRecordedEndSeconds - loopRecordedStartSeconds >= loopPeriodSeconds - 1.0e-6;
+            }
 
             double lengthSeconds() const noexcept { return juce::jmax (0.0, trimEndSeconds - trimStartSeconds); }
             double timelineEndSeconds() const noexcept { return timelineStartSeconds + lengthSeconds(); }
@@ -334,6 +362,9 @@ private:
         static juce::String defaultTrackName (TrackType type, int ordinal);
         static juce::String trackTypeLabel (TrackType type);
         void updateClipAfterBounce (int laneIndex, const juce::File& newFile, double newDuration);
+        // Write the repeats a loop region was dragged out to, and point the
+        // region at the result. Returns false (region unchanged) on failure.
+        bool materializeLoopExtension (int laneIndex, int clipIndex);
         void resetSelectedClipEdits();
         void resetClipEdits (int laneIndex);
         bool copyClip (int sourceLane, int destLane);
@@ -398,12 +429,14 @@ private:
                                                           smartAmount,
                                                           smartMode,
                                                           smartOn,
-                                                          limiterCeilingDb;
+                                                          limiterCeilingDb,
+                                                          tempoBpm;   // performed master tempo (tempo re-export)
             bool empty() const noexcept
             {
                 return gainDb.empty() && fxX.empty() && fxY.empty()
                     && smartAmount.empty() && smartMode.empty()
-                    && smartOn.empty() && limiterCeilingDb.empty();
+                    && smartOn.empty() && limiterCeilingDb.empty()
+                    && tempoBpm.empty();
             }
         };
         struct LaneSnapshot
@@ -428,6 +461,34 @@ private:
             double savedLoopStart = 0.0, savedLoopEnd = 0.0;
             bool savedLoopEnabled = false;
         };
+        // ---- Blocks (MainPluginEditor_ArrangementStems.cpp) ----
+        // Every curve one clip plays through, in engine units and timeline seconds.
+        // Playback and export both build from this, so they cannot disagree.
+        struct ClipAutomation { stemdeck::stemprint::Curve gain, low, mid, high, filter, reverb, echo; };
+        ClipAutomation automationForClip (int lane, const LaneClip&) const;
+        // Replace captured channel clips with one row per stem. Undoable; the channel
+        // clips stay in the project, switched off. False when no four rows are free.
+        bool applyStemPrints (const std::vector<stemdeck::stemprint::Channel>&);
+        bool hasStemBlocks() const noexcept;
+        bool isAsCaptured() const noexcept { return asCaptured; }
+        juce::File getTakeMaster() const { return masterFile; }
+        double contentSeconds() const;
+        // Peaks (0..1) of what a clip plays across its length, level included.
+        std::vector<float> clipPeaks (int lane, int clip, int count) const;
+        // Every clip on the lane has been read through and is silence (below -80 dB).
+        // Reads the files off the message thread; false until it knows.
+        bool isSilent (int lane) const;
+        // Timeline limits a clip's edge can be pulled to.
+        juce::Range<double> edgeLimits (int lane, int clip, bool endEdge) const;
+        // The block this one hands over to: the next one in the row, starting around
+        // where this one ends. -1 = none.
+        int handoverPartner (int lane, int clip) const;
+        // Move an edge. With `together`, the partner's start moves by the same amount, so
+        // a transition is retimed as one thing. Returns the distance actually moved.
+        double moveEdge (int lane, int clip, bool endEdge, double delta, bool together);
+        void setEndFade (int lane, int clip, double seconds);      // 0 = a clean cut
+        double endFadeSeconds (int lane, int clip) const;
+        bool handOverAt (int lane, int clip, double timelineSeconds);
         LaneSnapshot captureLaneState (int laneIndex) const;
         LaneSnapshot captureFullState() const;   // whole arrangement (for cross-lane moves)
         void commitEdit (LaneSnapshot before);
@@ -440,6 +501,7 @@ private:
         std::function<void(int)> onStopDeckRequest;   // stop the deck's transport (launcher Stop)
         std::function<void(int)> onRouteRequest;
         std::function<void(int)> onTrackStateChanged;
+        std::function<void()>    onThumbnailsChanged;   // more waveform data arrived
         std::function<void()>    onLaneMixChanged;    // mute/solo/gain edited — apply live
         std::function<void(double)> onSeek;   // user clicked the ruler to move the play cursor
         struct MidiRef { int lane = -1; int clip = -1; bool valid() const noexcept { return lane >= 0 && clip >= 0; } };
@@ -541,6 +603,10 @@ private:
             return juce::isPositiveAndBelow (lane, numLanes)
                        ? &capturedDsp[(size_t) lane] : nullptr;
         }
+        // Tempo the loaded take was performed at (0 = unknown: a take written
+        // before this was recorded). Drives tempo re-export.
+        double performedBpm() const noexcept { return takePerformedBpm; }
+        bool performedTempoVaried() const noexcept { return takeTempoVaried; }
         const CapturedMasterAutomation& capturedMasterAutomation() const noexcept
         {
             return capturedMaster;
@@ -568,6 +634,7 @@ private:
         }
 
         void paint (juce::Graphics&) override;
+        void resized() override;
         void mouseMove (const juce::MouseEvent& e) override;
         void mouseDown (const juce::MouseEvent& e) override;
         void mouseDrag (const juce::MouseEvent& e) override;
@@ -591,8 +658,78 @@ private:
         void drawCurve (juce::Graphics& g, juce::Rectangle<int> bounds,
                         const AutomationCurve& curve, double timeScale) const;
 
+        // ---- Layout and paint (MainPluginEditor_ArrangementPaint.cpp) ----
+        // layoutTimeline() computes every rectangle, including every hit target,
+        // from current state. It runs from resized() and at the top of paint();
+        // the paint* helpers only draw. Hit targets used to be assigned while
+        // drawing, so a click after a resize used the previous frame's geometry,
+        // and lanes paged off-screen kept live button rectangles over the
+        // lanes that replaced them.
+        struct TimelineLayout
+        {
+            juce::Rectangle<int> header, statusArea, scrollStrip, ruler, rulerLabel, masterLaneRect;
+            juce::Rectangle<int> mapRect;
+            int gridLeft = 0, gridRight = 0, gridTop = 0, gridBottom = 0;
+            int laneHeight = 0, shownTracks = 0;
+            double maxLen = 0.0, bpm = 120.0, secsPerBeat = 0.5, secsPerBar = 2.0, rulerLen = 0.0;
+            int firstVisibleBar = 0, lastVisibleBar = 0, labelStep = 1;
+        };
+        struct LaneHeaderGeometry
+        {
+            juce::Rectangle<int> cell, numberBox, titleBox, typeBox, controls;
+            juce::Rectangle<int> mute, solo, automation, armSlot, monitorSlot, route;
+            juce::Rectangle<int> gainTrack, gainValue;
+            bool hasMixControls = false, recordable = false, monitorable = false;
+        };
+        struct InspectorGeometry
+        {
+            juce::Rectangle<int> mixTab, fxTab, body;              // body: what is left below the fixed rows
+            juce::Rectangle<int> channelHead;                      // valid lane only
+            juce::Rectangle<int> mute, solo, automation;           // MIX page only
+            juce::Rectangle<int> mixTitle, faderArea, gainTrack, readout;
+        };
+        TimelineLayout timeline;
+        void layoutTimeline();
+        LaneHeaderGeometry laneHeaderGeometry (int lane, juce::Rectangle<int> laneRect) const;
+        InspectorGeometry inspectorGeometry() const;
+        static juce::Rectangle<int> laneTrackRect (juce::Rectangle<int> laneRect) noexcept
+        {
+            return laneRect.withTrimmedLeft (trackHeaderWidth).reduced (4, 3);
+        }
+        static juce::Rectangle<int> autoTargetChipRect (juce::Rectangle<int> track) noexcept
+        {
+            return { track.getRight() - 62, track.getY() + 2, 60, 15 };
+        }
+
+        void paintToolRail (juce::Graphics&) const;
+        void paintHeaderRow (juce::Graphics&) const;
+        void paintRuler (juce::Graphics&) const;
+        void paintLane (juce::Graphics&, int lane, juce::Rectangle<int> laneRect,
+                        const juce::String& laneTitle, juce::Colour colour) const;
+        void paintLaneHeader (juce::Graphics&, int lane, juce::Rectangle<int> laneRect,
+                              const juce::String& laneTitle, juce::Colour colour) const;
+        void paintLaneGrid (juce::Graphics&, juce::Rectangle<int> track) const;
+        void paintDemoBlock (juce::Graphics&, int lane, juce::Rectangle<int> track, juce::Colour colour) const;
+        void paintAudioClips (juce::Graphics&, int lane, juce::Rectangle<int> track,
+                              juce::Colour colour, bool laneSelected) const;
+        juce::Rectangle<int> paintAudioClip (juce::Graphics&, int lane, int clipIndex,
+                                             juce::Rectangle<int> track, juce::Colour laneColour,
+                                             bool laneSelected) const;
+        void paintRecordingLane (juce::Graphics&, juce::Rectangle<int> track, juce::Colour colour) const;
+        void paintEmptyLaneHint (juce::Graphics&, int lane, juce::Rectangle<int> track) const;
+        void paintMidiClips (juce::Graphics&, int lane, juce::Rectangle<int> track, juce::Colour colour) const;
+        void paintAutomationEditor (juce::Graphics&, int lane, juce::Rectangle<int> track) const;
+        void paintDetailPanel (juce::Graphics&) const;
+        void paintInspector (juce::Graphics&) const;
+        void paintInspectorMixPage (juce::Graphics&, const InspectorGeometry&, juce::Colour channelColour) const;
+        void paintInspectorFxPage (juce::Graphics&, juce::Rectangle<int> panel, juce::Colour channelColour) const;
+        void paintLauncherSlotStates (juce::Graphics&) const;
+        void paintTimelineOverlays (juce::Graphics&) const;   // drag target, loop, playhead
+        void paintScrollbar (juce::Graphics&) const;
+        void paintStatusBar (juce::Graphics&) const;
+
         Mode mode = Mode::Idle;
-        juce::String status { "Hit Record to capture your set across four deck lanes." };
+        juce::String status { "Hit Record to capture your set as editable channels." };
         double elapsedSeconds = 0.0;
         juce::String recordingPath;
 
@@ -616,6 +753,11 @@ private:
         std::array<EditAutomation, numLanes> editAuto;
         std::array<CapturedDspAutomation, numLanes> capturedDsp;
         CapturedMasterAutomation capturedMaster;
+        double takePerformedBpm = 0.0;
+        bool takeTempoVaried = false;
+        mutable std::map<juce::String, std::shared_ptr<std::atomic<int>>> silence;   // -1 reading, 0 sound, 1 silent
+        mutable std::unique_ptr<juce::ThreadPool> silencePool;
+        bool asCaptured = false;       // nothing edited since the take was loaded
         int dragAutoLane = -1, dragAutoPointIdx = -1;
         int dragGainLane = -1;
         bool showDemoBlocks = false;   // showcase placeholder timeline clips (opt-in via Settings)
@@ -778,7 +920,6 @@ private:
     // or DSP topology.
     std::array<bool, MainPluginProcessor::numDecks> revealedEmptyDecks {};
     juce::Rectangle<int> emptySessionBounds {};
-    juce::Rectangle<int> masterCardBounds {};
     juce::Rectangle<int> contextualInspectorBounds {};
     bool masterFocused = false;
 
@@ -791,23 +932,25 @@ private:
     std::array<juce::Rectangle<int>, MainPluginProcessor::numDecks> deckTabStripBounds {};
     std::array<juce::Rectangle<int>, MainPluginProcessor::numDecks> deckTabPanelBounds {};
     // Master Control Band — stage controls remain visible without displacing FX.
-    juce::Rectangle<int> scopePanelBounds {};   // SCOPE
-    juce::Rectangle<int> syncPanelBounds {};     // SYNC (stacked BPM/KEY pills)
-    juce::Rectangle<int> xfPanelBounds {};       // arbitrary From -> To transition
-    juce::Rectangle<int> fxRackPanelBounds {};   // trusted insert rack
-    juce::Rectangle<int> masterFxPanelBounds {}; // retired; kept empty for state/UI compatibility
-    juce::Rectangle<int> masterOutBounds {};     // master stems + output safety
-    void layoutMasterOutputDock();
-    void paintMasterOutputHealth (juce::Graphics&);
-    juce::Rectangle<int> masterRecordingBounds, masterActionsBounds, masterStemSummaryBounds;
-    juce::Rectangle<int> masterMeterBounds {};  // stereo meter zone inside it
-    juce::Rectangle<int> masterTempoBounds {};  // painted GLOBAL TEMPO box
-    juce::Rectangle<int> masterLufsBounds {};   // live integrated LUFS + limiter GR readout
-    juce::Rectangle<int> masterCorrelationBounds {};
-    juce::Rectangle<int> masterSignalFlowBounds {};
+    void hideStageDock();
+    bool wantsMasterPage() const;
+    bool wantsToolsPage() const;
+    void layoutMasterPages();
+    void refreshMasterPages();
+    void wireMasterPages();
+    bool wantsTrackTools() const;
+    void layoutTrackTools();
+    void refreshTrackTools();
+    void wireTrackTools();
+    // Inputs and MIDI instruments: the Blocks page "More" opens for them.
+    bool wantsSourcePage() const;
+    void layoutSourcePage();
+    void refreshSourcePage();
+    void wireSourcePage();
+    void runTool (stemdeck::blocks::BlocksToolsView::Tool);
+    juce::Component& anchorFor (juce::Component& usual);   // where a menu opens from
     std::array<float, 2> masterMeterHold { { 0.0f, 0.0f } };   // per-channel peak-hold (0..1)
     std::array<juce::Rectangle<int>, MainPluginProcessor::numDecks> deckMeterBounds {};  // console per-deck meters
-    std::array<juce::Rectangle<int>, 4> masterStemCellBounds {};
     std::array<stemdeck::StemGainKnob, 4> masterStemGains;
     std::array<juce::TextButton, 4> masterStemMutes;
     std::array<juce::TextButton, 4> masterStemSolos;
@@ -816,11 +959,14 @@ private:
     juce::ComboBox aiMasterMode;
     juce::Slider aiMasterAmount;   // depth of the auto-master (smartMasterAmount), was hardwired 0.8
     juce::TextButton rbxExportButton { "Export XML" };
-    juce::TextButton rbxImportButton { "Import XML" };
+    juce::TextButton rbxImportButton { "Import library" };
     std::unique_ptr<juce::FileChooser> rbxChooser;
     RekordboxIO::CueMap importedCues;   // path → cues, persisted; applied on deck load
     std::array<juce::String, MainPluginProcessor::numDecks> lastCuePaths;
     void applyImportedCues (int deckIndex);
+    // rekordbox .xml, Traktor .nml or a _Serato_ folder: crates into the library,
+    // hot cues into the cue store. Returns the status line it showed.
+    juce::String importDjLibrary (const juce::File& chosen);
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> aiMasterAttachment;
     std::unique_ptr<SliderAttachment> aiMasterAmountAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> aiMasterModeAttachment;
@@ -847,9 +993,9 @@ private:
     juce::TextButton monitorDimButton  { "Dim -12" };
     juce::TextButton monitorMuteButton { "Mute" };
     juce::TextButton resetMetersButton { "Reset Meter" };
-    stemdeck::ToolButton masterPlayButton { stemdeck::ToolIcon::play,  "Play All", juce::Colour (0xff2fd8f0) };   // header: play/stop ALL decks
-    stemdeck::ToolButton topRecordButton  { stemdeck::ToolIcon::rec,   "Record",   juce::Colour (0xffff3b47) };   // header: arm/stop capturing
-    stemdeck::ToolButton automixButton    { stemdeck::ToolIcon::magic, "Auto Mix", juce::Colour (0xffe8c25c) };   // header: phrase-aligned auto-transition
+    stemdeck::ToolButton masterPlayButton { stemdeck::ToolIcon::play,  "Play All", stemdeck::tokens::c (stemdeck::tokens::selected) };   // header: play/stop ALL decks
+    stemdeck::ToolButton topRecordButton  { stemdeck::ToolIcon::rec,   "Record",   stemdeck::tokens::c (stemdeck::tokens::danger) };   // header: arm/stop capturing
+    stemdeck::ToolButton automixButton    { stemdeck::ToolIcon::magic, "Auto Mix", stemdeck::tokens::c (stemdeck::tokens::warn) };   // header: phrase-aligned auto-transition
     juce::TextButton safeModeButton { "Safe" };   // reversible emergency FX bypass
     juce::Label      automixStatusLabel; // shows the current transition plan / progress
     juce::TextButton camelotButton { "Key" };
@@ -866,7 +1012,7 @@ private:
     juce::TextButton midiLearnButton { "MIDI" };
     juce::Label libraryMetaLabel;   // shows BPM / key / duration for hovered file
     juce::TextButton revealRecordingButton { "Reveal" };
-    juce::TextButton reloadIntoDecksButton { "Reload to Decks" };
+    juce::TextButton reloadIntoDecksButton { "Reload to Channels" };
     juce::TextButton bounceEditsButton { "Bounce Edits" };
     juce::TextButton snapToggleButton { "Snap" };
     juce::TextButton razorButton { "Razor" };
@@ -890,10 +1036,66 @@ private:
     void layoutArrangerSurface (juce::Rectangle<int> bounds);
     void showAddArrangementTrackMenu();
     void showArrangementRouteMenu (int lane);
+    // ── Blocks board: the default Perform surface (BlocksPerformView.h) ──────
+    stemdeck::blocks::BlocksPerformView blocksView;
+    juce::TextButton channelBoardButton { "All channels" };
+    stemdeck::blocks::BlocksChannelView channelPage;
+    stemdeck::blocks::BlocksMasterView masterPage;
+    stemdeck::blocks::BlocksToolsView toolsPage;
+    stemdeck::blocks::BlocksTrackToolsView trackToolsPage;
+    stemdeck::blocks::BlocksSourceView sourcePage;
+    juce::String trackToolsNote;                // what the last MIDI export found
+    int rollingSlot = -1;                       // channel a held repeat began on
+    bool channelPageOpen = false;               // the Blocks page for the focused channel
+    bool wantsChannelPage() const;
+    void refreshChannelPage();
+    void wireChannelPage();
+    bool channelDetailOpen = false;             // a channel's own page is showing
+    // Beat grid and analysis facts per channel slot, rebuilt only when they change:
+    // both copy whole-track vectors, and the beat counter reads them 30 times a second.
+    struct BoardTrack
+    {
+        juce::String stamp;
+        stemdeck::blocks::BeatGrid grid;
+        double detectedBpm = 0.0;
+        bool tempoDisputed = false, keyUnsure = false;
+    };
+    std::array<BoardTrack, MainPluginProcessor::numDecks> boardTracks;
+    void refreshBoardTrack (int slot);
+    juce::Rectangle<int> boardReadoutBounds (int slot, bool key) const;   // empty unless the board shows it
+    void pickCrossfadeChannel (bool right);
+    void wireMixer();
+    void refreshMixer();
+    std::pair<int, int> crossfadePair() const;   // slots on the left and right ends
+    std::vector<int> boardChannels;             // board column -> channel list index
+    bool isPerformSurfaceActive() const;
+    bool wantsChannelBoard() const;
+    void wireChannelBoard();
+    void layoutChannelBoard();
+
+    // BLOCKS arrange surface (MainPluginEditor_BlocksArrange.cpp).
+    stemdeck::blocks::BlocksArrangeView blocksArrange;
+    juce::TextButton arrangeBlocksButton { "Blocks" };
+    bool arrangeDetailOpen = false;             // the full track timeline is showing
+    int blockLane = -1, blockClip = -1;         // selected block
+    double blockDragApplied = 0.0;
+    ArrangementRecorderView::LaneSnapshot blockDragBefore;
+    bool wantsBlocksArrange() const;
+    void layoutBlocksArrange();
+    void wireBlocksArrange();
+    void refreshBlocksArrange();
+    void serviceStemPrints();
+    void editBlock (const std::function<bool()>& edit);   // one undo step, heard at once
+    void refreshChannelBoard();
+    void pushBoardPeaks (int deckSlot);
+    stemdeck::blocks::ChannelView modelChannel (int channelIndex) const;
+    void goToPerform();
     // Enforces "one primary surface at a time": blanks the perform screen so an
     // overlay (ARRANGER / MIXER / piano roll) does not show decks through its gaps.
     void hidePerformSurface();
     void toggleArrangementPlayback();
+    void startArrangementPlayback();
+    void restartArrangementIfPlaying();
     void saveProject();
     void loadProject();
     void createSessionSnapshot();
@@ -904,7 +1106,9 @@ private:
     void showOnboarding (bool force = false);
     void showExportCenter();
     void showPerformanceFlow();
-    void exportArrangementMixdown();
+    void exportArrangementMixdown (double targetBpm = 0.0);   // 0 = performed tempo
+    void exportArrangementMixdownAtTempo();
+    double arrangementPerformedBpm (bool& assumed) const;
     void exportSessionPackage();
     void keepRetrospectiveAudio();
     void selectPerformanceTake (int delta);
@@ -932,9 +1136,14 @@ private:
     void openPianoRollForClip (int lane, int clip);
     juce::Label masterKeyLabel;
     juce::ComboBox masterKey;
-    juce::TextButton syncAllDecksButton { "Sync All Decks" };
+    juce::TextButton syncAllDecksButton { "Sync All Channels" };
     juce::ToggleButton stemLinkToggle { "Link Stems" };
     std::unique_ptr<ComboBoxAttachment> masterKeyAttachment;
+    // Project key mode (masterKeyMinor). Without it the project key was a bare
+    // tonic, and every "match" compared tonics — A minor vs C major read as a
+    // 3 st clash although they share every note.
+    juce::TextButton masterKeyModeButton { "maj" };
+    std::unique_ptr<ButtonAttachment> masterKeyModeAttachment;
     std::unique_ptr<ButtonAttachment> stemLinkAttachment;
     bool stemLinkMirroring = false;
     juce::Label recordStatus;
@@ -948,6 +1157,12 @@ private:
     ArrangementView mixArrangeView;
     void refreshMixArrangement();   // rebuild the snapshot session from deck state
     juce::TextButton mixerButton { "Mixer" };
+    // SESSION: Ableton-style clip launcher (channels x scenes). Its own primary
+    // surface, between Perform and Arrange in the rail.
+    juce::TextButton sessionButton { "SESSION" };
+    SessionView sessionView;
+    void setSessionVisible (bool show);
+    void wireSessionView();
     juce::TextButton saveProjButton { "Save" }, openProjButton { "Open" };
     juce::TextButton metronomeButton { "Click" };
     juce::TextButton talkoverButton  { "Talkover" };    // talkover ducking toggle
@@ -972,7 +1187,7 @@ private:
     std::array<std::unique_ptr<ButtonAttachment>, 4> masterStemMuteAttachments, masterStemSoloAttachments;
     std::unique_ptr<ButtonAttachment> hostSyncAttachment, beatSyncAttachment, micMonitorAttachment, liveMidiAttachment;
 
-    juce::FileChooser deckChooser { "Load a deck track" };
+    juce::FileChooser deckChooser { "Load a track" };
     juce::FileChooser padChooser { "Load a one-shot sample" };
     juce::FileChooser recordChooser { "Save Songboard master recording", juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Songboard-master.wav"), "*.wav" };
     std::array<juce::String, MainPluginProcessor::numDecks> deckPaths;
@@ -996,8 +1211,7 @@ private:
     // Three destinations mirror the user's actual journey: prepare a Set,
     // Perform it, then Replay/edit the take. Mixer remains a contextual action,
     // not a fourth place the user has to navigate to.
-    std::array<juce::Rectangle<int>, 3> navRects {};
-    void drawNavIcon (juce::Graphics&, int which, juce::Rectangle<float> box, juce::Colour) const;
+    std::array<juce::Rectangle<int>, 4> navRects {};
     juce::TextButton commandButton { "Search" };
     juce::TextButton inspectorButton { "Inspect" };
     juce::TextButton focusModeButton { "Focus" };
@@ -1061,15 +1275,19 @@ private:
     // paint, every chip hit-test used stale geometry.
     void layoutDeckHeaderChips (int deckIndex);
     std::array<juce::Rectangle<int>, MainPluginProcessor::numDecks> deckBpmChipBounds {}, deckKeyChipBounds {},
-                                                                        deckSyncChipBounds {};
+                                                                        deckSyncChipBounds {}, deckMatchChipBounds {};
     // Row 1 of the deck header: the track name owns the full column width. Row 2
     // carries the numerics + the NEURAL/DSP provenance chip.
     std::array<juce::Rectangle<int>, MainPluginProcessor::numDecks> deckNameBounds {}, deckSrcChipBounds {};
     int    bpmDragDeck = -1;
     int    bpmDragStartY = 0;
     double bpmDragStartVal = 120.0;
-    bool   masterBpmDragging = false;   // drag on the GLOBAL TEMPO box
     void setDeckBpm (int deckIndex, double bpm);
+    // The deck's TempoInterpretation (0 normal .. 4 x2/3) and its BPM multiplier.
+    int    deckTempoInterpretation (int deckIndex) const;
+    double deckTempoFactor (int deckIndex) const;
+    void   setDeckTempoInterpretation (int deckIndex, int choice);
+    stemdeck::TempoPanelModel makeTempoPanelModel (int deckIndex) const;
     void showKeyMenuForDeck (int deckIndex);
     void syncBpmAll();   // warp all decks to the master deck's tempo (hotkey B)
     void syncKeyAll();   // harmonically match all decks to the master deck (hotkey K)

@@ -12,6 +12,7 @@
 #include "DeckPlayer.h"
 #include "HostGraph.h"
 #include "MasterRecorder.h"
+#include "StemPrint.h"
 #include "MidiMappingManager.h"
 #include "PadBank.h"
 #include "PerformanceRecorder.h"
@@ -28,6 +29,7 @@
 #include "GraphSnapshot.h"
 #include "MasterFx.h"
 #include "MasterMonitor.h"
+#include "MasterLimiter.h"
 #include "SmartMaster.h"
 #include "LiveLoudnessMeter.h"
 #include "StemGain.h"
@@ -40,6 +42,8 @@
 #include "EventDispatcher.h"
 #include "RetrospectiveRecorder.h"
 #include "MusicalSceneEngine.h"
+#include "SessionClipLauncher.h"
+#include "KeyMatch.h"
 #include "SamplerBody.h"
 
 class MainPluginProcessor final : public juce::AudioProcessor,
@@ -136,6 +140,50 @@ public:
     void stopMusicalScenes();
     MusicalSceneState getMusicalSceneState(int slot) const;
     juce::ValueTree getMusicalSceneDefinition(int slot) const;
+    // ── Session clip grid (Ableton-style Session view) ───────────────────────
+    // Channels are columns, scenes are rows. A session clip is a SECTION OF A
+    // TRACK (start/length in the track's own bars-and-beats from its downbeat)
+    // played by the channel's own deck, so a launched clip keeps live stems, key
+    // lock, key match, project-grid warping and inserts. Launches are quantized
+    // (default one bar) and captured as intent, so they replay sample-identically.
+    // All of these are message-thread calls addressed by channel SLOT.
+    static constexpr int numSessionScenes = stemdeck::SessionClipLauncher::numScenes;
+    struct SessionClip
+    {
+        juce::String name, path;
+        double startBeat = 0.0, lengthBeats = 16.0;   // track beats from its downbeat
+        bool   loop = true;
+        int    colour = 0;
+        bool   isValid() const noexcept { return path.isNotEmpty() && lengthBeats > 0.0; }
+        std::uint64_t contentHash() const noexcept
+        {
+            return (std::uint64_t) (path + "|" + juce::String (startBeat, 6) + "|"
+                                    + juce::String (lengthBeats, 6) + "|" + (loop ? "L" : "1")).hashCode64();
+        }
+    };
+    struct SessionChannelState
+    {
+        int playingScene = -1, queuedScene = -1;
+        bool stopping = false, inSession = false, loadingForLaunch = false;
+        float progress = 0.0f;
+    };
+    bool setSessionClip (int channelSlot, int scene, const SessionClip& clip);
+    SessionClip getSessionClip (int channelSlot, int scene) const;
+    void clearSessionClip (int channelSlot, int scene);
+    // Grab the section under the channel's playhead (snapped to the bar) into a
+    // cell. Uses the deck's active loop length when a loop is set, else lengthBeats.
+    bool captureSessionClipFromDeck (int channelSlot, int scene, double lengthBeats = 16.0);
+    bool launchSessionClip (int channelSlot, int scene);
+    void launchSessionScene (int scene);
+    void stopSessionChannel (int channelSlot);
+    void stopAllSessionClips();
+    // Hand a channel back from Session to its own transport (the Play button).
+    void releaseSessionChannel (int channelSlot);
+    void setSessionQuantumBeats (int beats);   // 0 = immediate, 1, 2, 4, 8, 16
+    int  getSessionQuantumBeats() const;
+    juce::String getSessionSceneName (int scene) const;
+    void setSessionSceneName (int scene, const juce::String& name);
+    SessionChannelState getSessionChannelState (int channelSlot) const;
     void setPerformanceTransportPlaying(bool playing);
     bool isPerformanceTransportPlaying() const;
     bool setChannelType(int channelIndex,ChannelType type);
@@ -166,7 +214,8 @@ public:
     void stopPad (int padIndex);
     void rewindDeck (int deckIndex);
     void seekDeckSeconds (int deckIndex, double seconds);
-    bool matchDecksToLeader (int leaderIndex, int quantumBeats = 1);
+    // onlyFollower >= 0 moves just that channel and leaves the rest of the mix alone.
+    bool matchDecksToLeader (int leaderIndex, int quantumBeats = 1, int onlyFollower = -1);
     void beatJumpDeck (int deckIndex, double bars);      // negative = back
 
     // Library audition is intentionally separate from every deck and from the
@@ -260,6 +309,22 @@ public:
     int getIntentCaptureTargetCount() const noexcept
     { return (int) stemdeck::events::ParamId::count; }
     juce::File getLastIntentStreamFile() const { return lastIntentStreamFile; }
+
+    // Clean per-stem prints of each take, made in the background after Stop
+    // (StemPrint.h) and looked up by the take's master recording. Off until an
+    // arranger that can use them asks for it. Message thread.
+    enum class StemPrintState { printing, ready, failed };
+    struct StemPrintStatus
+    {
+        StemPrintState state = StemPrintState::printing;
+        float progress = 0.0f;
+        bool waitingForSeparation = false;
+        juce::String message;
+    };
+    void setStemPrintingEnabled (bool on) noexcept { stemPrintingEnabled = on; }
+    const StemPrintStatus* getStemPrintStatus (const juce::File& master) const;
+    const std::vector<stemdeck::stemprint::Channel>* getStemPrints (const juce::File& master) const;
+    void cancelStemPrints();
     bool saveRetrospectiveAudio (const juce::File& file, double seconds,
                                  juce::String& error)
     { return retrospectiveRecorder.saveLastSeconds (file, seconds, error); }
@@ -320,6 +385,26 @@ public:
     TrackAnalysis getDeckAnalysis (int deckIndex) const;
     TrackAnalysis getDeckLiveAnalysis (int deckIndex) const;
     TrackAnalysis getDeckActiveAnalysis (int deckIndex) const;
+    // Changes whenever the loaded track or its analysis is replaced. Cheap.
+    juce::String getDeckAnalysisStamp (int deckIndex) const;
+
+    // ── Neural refinement that lands mid-take (MainPluginProcessor_Loading.cpp) ──
+    // A finished neural pass is published at once only when it cannot move a grid
+    // someone is using: not while any take or intent capture runs, and not while
+    // this deck plays (its Play button or a Session clip). Otherwise it waits, and
+    // the deferred-action timer publishes it at the next stop. A take therefore
+    // runs on one analysis version from start to end.
+    bool isDeckAnalysisRefining (int deckIndex) const;       // a neural pass is queued or running
+    bool hasWaitingDeckAnalysis (int deckIndex) const;       // a finished pass is held back
+    TrackAnalysis getWaitingDeckAnalysis (int deckIndex) const;
+    bool isDeckAnalysisSwapHeld (int deckIndex) const;       // would a publish now be held?
+    // The user accepts the waiting result now (deck playing, no capture). Refused,
+    // returning false, while a take or intent capture runs: a mid-take swap could
+    // not be replayed.
+    bool applyWaitingDeckAnalysis (int deckIndex);
+    // Replay: publish exactly this cached analysis version for the loaded track,
+    // and drop any waiting result. False when the cache has no such version.
+    bool pinDeckAnalysisVersion (int deckIndex, uint32_t analysisVersion);
 
     // The TrackDeck bound to permanent parameter slot `deckSlot`.
     // Legacy deckA..deckD APIs are slot-addressed; dynamic UI rows translate their
@@ -344,6 +429,8 @@ public:
     bool didMidiCaptureOverflow() const noexcept    { return midiCapture.overflowed(); }
 
     juce::String getChannelName (int index) const;
+    // UI-facing name: a generated "Deck A" default reads "Channel A" (ChannelNaming.h).
+    juce::String getChannelDisplayName (int index) const;
     void         setChannelName (int index, const juce::String& name);
     int          getChannelEditorPage (int index) const;
     void         setChannelEditorPage (int index, int page);
@@ -443,6 +530,25 @@ public:
     { return juce::isPositiveAndBelow (deckIndex, numDecks) ? deckAt (deckIndex).getStemAudio (lane) : nullptr; }
     void refreshLiveKeyAnalysis();
     juce::String getDeckKeyInfo (int deckIndex) const;
+
+    // ── Key matching (KeyMatch.h) ──────────────────────────────────────────
+    // The track's key as the renderer sees it (live estimate when Live Key is
+    // on and confident, else the loaded analysis). Invalid = unknown.
+    stemdeck::keymatch::Key getDeckTrackKey (int deckIndex) const;
+    // Semitones the renderer is adding for key matching right now (excludes
+    // the manual Pitch knob). Same function the audio thread calls.
+    int  getDeckKeyMatchShift (int deckIndex) const;
+    stemdeck::keymatch::Mode getDeckKeyMatchMode (int deckIndex) const;
+    stemdeck::keymatch::Key  getProjectKey() const;
+    // Parameter writes, so each is captured intent and replays.
+    void setProjectKey (stemdeck::keymatch::Key key);
+    void setDeckKeyMatchMode (int deckIndex, stemdeck::keymatch::Mode mode);
+    // One-tap match. With no project key set, adopts the reference channel's
+    // key (or, failing that, this channel's own) as the project key first, so
+    // the first match always has something to match TO. Returns false only
+    // when no key is known anywhere.
+    bool engageDeckKeyMatch (int deckIndex, int referenceDeck,
+                             stemdeck::keymatch::Mode mode = stemdeck::keymatch::Mode::harmonic);
     juce::String getDeckTimePitchStatus (int deckIndex) const;
     juce::String getDeckBeatSyncStatus (int deckIndex) const;
 
@@ -489,6 +595,25 @@ public:
     juce::StringArray getPluginHostChainNames() const;
     void loadHostPluginToChainAsync (int chainIndex, int pluginIndex, HostGraph::LoadCallback callback);
     void clearHostPluginChain (int chainIndex);
+    // Hosts a known plug-in, or a processor built in to the app, on a chain. Used by
+    // tests that need a particular insert without a scanned plug-in list.
+    void loadPluginDescriptionToChainAsync (int chainIndex, const juce::PluginDescription& description,
+                                            HostGraph::LoadCallback callback)
+    {
+        hostGraph.loadPluginToChainAsync ((HostGraph::Chain) chainIndex, description,
+            [this, cb = std::move (callback), alive = aliveFlag] (bool ok, juce::String message)
+            {
+                if (alive->load (std::memory_order_acquire)) refreshLatencyCompensation();
+                if (cb) cb (ok, message);
+            });
+    }
+    bool addBuiltInChainProcessor (int chainIndex, HostGraph::ProcessorFactory factory)
+    {
+        const bool ok = juce::isPositiveAndBelow (chainIndex, (int) HostGraph::Chain::count)
+                     && hostGraph.addBuiltInProcessor ((HostGraph::Chain) chainIndex, std::move (factory));
+        refreshLatencyCompensation();
+        return ok;
+    }
     // FX-rack introspection for the Sattari FX panel (chainIndex maps to HostGraph::Chain).
     int getChainPluginCount (int chainIndex) const { return hostGraph.getChainPluginCount ((HostGraph::Chain) chainIndex); }
     juce::String getChainPluginName (int chainIndex, int i) const { return hostGraph.getChainPluginName ((HostGraph::Chain) chainIndex, i); }
@@ -570,6 +695,17 @@ public:
     double getLiveIntegratedLufs() const noexcept { return liveLoudness.getIntegratedLufs(); }
     double getLiveMomentaryLufs()  const noexcept { return liveLoudness.getMomentaryLufs(); }
     double getLivePeakDb()         const noexcept { return liveLoudness.getPeakDb(); }
+    double getLiveShortTermLufs()  const noexcept { return liveLoudness.getShortTermLufs(); }
+    double getLiveLoudnessRange()  const noexcept { return liveLoudness.getLoudnessRange(); }
+    double getLiveTruePeakMaxDb()  const noexcept { return liveLoudness.getTruePeakMaxDb(); }
+    float  getLiveTruePeakNow (int ch) const noexcept { return liveLoudness.getTruePeakNow (ch); }
+    int    getMasterLimiterLatency() const noexcept { return outputLimiter.getLatencySamples(); }
+    juce::int64 getMasterLimiterGuardClips() const noexcept { return outputLimiter.clippedSamples(); }
+    // Export loudness target (message thread). Choice 0 as performed, 1 -16, 2 -14,
+    // 3 -9 LUFS; saved with the project on the state tree, not a host parameter.
+    int    getExportLoudnessChoice() const;
+    void   setExportLoudnessChoice (int choice);
+    double getExportLoudnessTarget() const;   // LUFS, 0 = leave the level as it is
     void   resetLiveLoudness() noexcept           { liveLoudness.resetIntegration(); }
     float  getLimiterGrDb() const noexcept        { return limiterGrDb.load (std::memory_order_relaxed); }
     void setMasterMonitorMono (bool enabled) noexcept { masterMonitor.setMono (enabled); }
@@ -695,6 +831,10 @@ private:
     // hot-swap the refined grid/key in. No audio interruption: the refined analysis
     // is published through an atomic shared_ptr the audio thread reads per block.
     void refineAnalysisAsync (int deckIndex, const juce::File& file);
+    // Message thread: publish every waiting neural result whose deck is no longer held.
+    void applyWaitingDeckAnalyses();
+    // Build the grid off the audio thread, then swap the analysis in.
+    void publishDeckAnalysis (int deckIndex, std::shared_ptr<const TrackAnalysis> analysis);
     void restoreFileAssignmentsFromState();
     void setStatePathProperty (const juce::Identifier& property, const juce::String& path);
     void applyPremiumStemMix (int deckIndex);
@@ -754,6 +894,29 @@ private:
     RetrospectiveRecorder retrospectiveRecorder;
     juce::AudioFormatManager formatManager;
     stemdeck::MusicalSceneEngine musicalScenes;
+    stemdeck::SessionClipLauncher sessionClips;
+    static_assert (stemdeck::SessionClipLauncher::maxChannels >= kMaxChannels,
+                   "every channel slot must be launchable");
+    std::array<bool, kMaxChannels> lastDeckPlayParam {};          // audio thread only
+    struct PendingSessionLoad { int scene = -1; double deadlineMs = 0.0; };
+    std::array<PendingSessionLoad, kMaxChannels> pendingSessionLoads {};   // message thread
+    juce::ValueTree sessionClipTree (bool create);
+    bool makeSessionLaunch (int channelSlot, int scene, int quantum,
+                            stemdeck::SessionClipLauncher::Launch& out) const;
+    void dispatchSessionLaunch (int channelSlot, int scene);
+    void serviceSessionLaunches();
+    // Session -> Arrangement capture. The audio thread records each launch /
+    // stop / release that fires while a take is being captured (POD, lock-free
+    // SPSC); the message thread turns them into clip_launch / clip_stop /
+    // clip_release performance events, which ArrangementBuilder cuts into
+    // arranger regions. Without this a channel played from the Session grid
+    // never moves its Play control, so the take came back with empty lanes.
+    struct SessionCaptureRecord { std::int64_t sample = 0; int slot = -1, scene = -1, kind = 0; double loopPeriodSeconds = 0.0; };
+    juce::String sessionCaptureValue (int scene, double loopPeriodSeconds) const;
+    std::array<SessionCaptureRecord, 512> sessionCaptureLog {};
+    std::atomic<size_t> sessionCaptureRead { 0 }, sessionCaptureWrite { 0 };
+    std::atomic<int> sessionCaptureDropped { 0 };
+    void drainSessionCaptureLog();
     std::array<unsigned int,numMusicalScenes> musicalSceneGeneration{};
     std::array<juce::String,numMusicalScenes> musicalSceneDetails;
     std::vector<stemdeck::MusicalSceneEngine::Launch> capturedSceneLaunches;
@@ -866,6 +1029,11 @@ private:
     // exact live deck sound as a safety/reference render.
     std::array<MasterRecorder, kMaxChannels> deckSourceRecorders;
     std::array<MasterRecorder, kMaxChannels> deckPrintedRecorders;
+public:
+    // Host tells us it is rendering offline: every capture tap waits for its
+    // disk thread instead of dropping (MasterRecorder::setOfflineCapture).
+    void setNonRealtime (bool isNonRealtime) noexcept override;
+private:
     PerformanceRecorder performanceRecorder;
     stemdeck::LiveLooper liveLooper;
     TransportSync sync;
@@ -893,7 +1061,12 @@ private:
 
     double currentSampleRate = 44100.0;
     int preparedBlockSize = 0;
-    float limiterEnvelope = 1.0f;
+    MasterLimiter outputLimiter;     // lookahead true-peak limiter; its delay is reported to the host
+    // The master file must line up with the channel files although the limiter
+    // delays the master: skip its first `latency` samples, close it with the tail.
+    int  masterCaptureSkip = 0;      // audio thread (or message thread under the callback lock)
+    bool masterCaptureOpen = false;
+    float lastLimiterCeilingDb = -1.0f;
 
     // Talkover ducking state (audio-thread + message-thread atomics)
     std::atomic<bool>  talkoverEnabled      { false };
@@ -945,6 +1118,17 @@ private:
     juce::File lastPerformanceEventLogFile;
     juce::File lastArrangementFile;
     juce::File lastIntentStreamFile;
+
+    struct StemPrintRun;
+    stemdeck::stemprint::DriveLog driveLog;
+    std::unique_ptr<juce::ThreadPool> stemPrintPool;
+    std::vector<std::shared_ptr<StemPrintRun>> stemPrintRuns;
+    bool stemPrintingEnabled = false;
+    void startStemPrint (stemdeck::stemprint::DriveLog::Take, juce::int64 lengthSamples);
+    void noteStemChainsAtTakeStart();
+    void noteStemInsertMove (int chainIndex, const stemdeck::events::Event&);
+    void resolveStemFiles (StemPrintRun&, const std::function<bool()>& cancelled);
+    void finishStemPrint (StemPrintRun&);
     std::array<juce::File, kMaxChannels> lastDeckSourceTargets;
     std::array<juce::File, kMaxChannels> lastDeckPrintedTargets;
     // Pre-allocated audio-thread scratch (sized in prepareToPlay) for mic capture.
@@ -976,7 +1160,7 @@ private:
     // a juce::String; caching keeps processBlock's per-deck reads allocation-free.
     struct DeckParamIds
     {
-        juce::String bpm, beatOffset, downbeat, tempoInterp, syncMode, deckSync, keyTarget, pitch,
+        juce::String bpm, beatOffset, downbeat, tempoInterp, syncMode, deckSync, keyTarget, keyMatch, pitch,
                      play, liveKey, keyLock, volume, fader, low, mid, high, filter, revMix, echoMix;
         juce::String displayName;   // "Deck A" — cached constant, so the audio-thread
                                     // capture path doesn't rebuild it every block.
@@ -1039,6 +1223,9 @@ private:
         float filter = 0.0f;
         float revMix = 0.0f;
         float echoMix = 0.0f;
+        // What the channel reached the mix at: mute x solo x crossfader. Negative
+        // until the first block of a take logs it.
+        float send = -1.0f;
         int tempoInterpretation = 0;
         int syncMode = 0;
     };

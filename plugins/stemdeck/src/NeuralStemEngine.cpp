@@ -10,6 +10,7 @@
  #include <cmath>
  #include <mutex>
  #include <algorithm>
+ #include <map>
 #endif
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -276,6 +277,27 @@ void NeuralStemEngine::cancelPending() noexcept
         impl->cancelPending();
 }
 
+namespace
+{
+// Overlap-add weight of sample i in a window of win samples: periodic (DFT-even)
+// Hann, non-zero at both ends. separate() and separateStreaming() must use this
+// one function so the two give the same result.
+float stemWindowWeight (int64_t i, int64_t win) noexcept
+{
+    const double x = win > 0 ? ((double) i + 0.5) / (double) win : 0.5;
+    return (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * x));
+}
+
+// 1 / (sum of weights). It used to fall back to 1 below a 1e-6 sum, but the
+// first ~109 samples of a song are covered only by window 0, whose Hann weight
+// there is below 1e-6, so they came out multiplied by ~0: every track started
+// with 2.5 ms of silence. The weight is never exactly 0, so divide whenever > 0.
+float stemOverlapGain (float norm) noexcept
+{
+    return norm > 0.0f ? 1.0f / norm : 1.0f;
+}
+}
+
 bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double sampleRate,
                                  juce::AudioBuffer<float>& outDrums,
                                  juce::AudioBuffer<float>& outBass,
@@ -356,8 +378,7 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double s
                 // Periodic (DFT-even) Hann: non-zero at both endpoints, so global
                 // sample 0 (and the final sample) aren't forced to silence, and it
                 // sums to a constant under 50% overlap (proper COLA).
-                const double x = win > 0 ? ((double) i + 0.5) / (double) win : 0.5;
-                const float w = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * x));
+                const float w = stemWindowWeight (i, win);
                 const int64_t idx = start + i;
                 if (idx >= total) break;
                 norm[(size_t) idx] += w;
@@ -374,7 +395,7 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double s
         {
             if ((i & 0x3ffff) == 0 && shouldCancel && shouldCancel())
             { message = "Neural separation cancelled"; return false; }
-            const float g = norm[(size_t) i] > 1.0e-6f ? 1.0f / norm[(size_t) i] : 1.0f;
+            const float g = stemOverlapGain (norm[(size_t) i]);
             for (auto* b : outs) { b->setSample (0, i, b->getSample (0, i) * g); b->setSample (1, i, b->getSample (1, i) * g); }
         }
     }
@@ -414,22 +435,80 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
     if (total < 16) { message = "Input too short"; return false; }
     if (onProgress) onProgress (0.001f);
 
+    // Windows sit on separate()'s grid (start k*hop, hop = win - win/4) and are
+    // blended with the same periodic-Hann weights, in the same float operations
+    // and order, so the finished result equals separate() sample for sample.
+    // These used to be independent, non-overlapping windows: every 7.8 s the
+    // stems restarted with no left context, and runNeuralSeparationStreaming
+    // wrote that seamed preview into the WAV cache that prints and exports read.
+    //
+    // Tile k = [k*hop, (k+1)*hop) (the last runs to the end). Only its first
+    // win/4 samples are covered by two windows (k-1 and k); the rest belongs to
+    // window k alone. When window k-1 is not done yet (the first window after the
+    // playhead, or after a seek), the head is published from window k alone and
+    // published again, blended, once k-1 lands. A caller that copies segments by
+    // start position therefore ends with the final result.
     const int64_t win = impl->windowSamples > 0 ? impl->windowSamples
                                                 : (int64_t) juce::jmin ((int) total, (int) (10.0 * 44100.0));
-    const int64_t numSegs = (total + win - 1) / win;
+    const int64_t hop = juce::jmax<int64_t> (1, win - win / 4);
+    const int64_t overlap = win - hop;
+    const int64_t numSegs = (total + hop - 1) / hop;
+    auto tileEnd = [&] (int64_t k) { return k == numSegs - 1 ? total : juce::jmin (total, (k + 1) * hop); };
+    auto headLength = [&] (int64_t k) { return k > 0 ? juce::jmin (overlap, tileEnd (k) - k * hop) : (int64_t) 0; };
 
     // Playhead-first segment order: the segment containing the playhead, forward to
     // the end, then wrap to cover everything before it.
-    const int64_t startSeg = juce::jlimit<int64_t> (0, numSegs - 1, playheadSample / win);
+    const int64_t startSeg = juce::jlimit<int64_t> (0, numSegs - 1, playheadSample / hop);
     std::vector<int64_t> order;
     order.reserve ((size_t) numSegs);
     for (int64_t s = startSeg; s < numSegs; ++s) order.push_back (s);
     for (int64_t s = 0; s < startSeg; ++s)       order.push_back (s);
 
+    // Planar [L | R] slices of `overlap` samples per stem.
+    using Slice = std::array<std::vector<float>, 4>;
+    std::map<int64_t, Slice> tails;   // window k over tile k+1's head, until k+1 has used it
+    std::map<int64_t, Slice> heads;   // window k over its own head, while window k-1 is pending
+    std::vector<char> done ((size_t) numSegs, 0);
+
     std::vector<float> interleaved ((size_t) (2 * win));
     std::array<std::vector<float>, 4> outWin;
     juce::AudioBuffer<float> segBuf[4];
     const int ch = input.getNumChannels();
+
+    auto slice = [&] (int64_t from, int64_t n)
+    {
+        Slice out;
+        for (int s = 0; s < 4; ++s)
+        {
+            out[(size_t) s].resize ((size_t) (2 * overlap));
+            for (int c = 0; c < 2; ++c)
+                for (int64_t i = 0; i < n; ++i)
+                    out[(size_t) s][(size_t) (c * overlap + i)] = outWin[(size_t) s][(size_t) (c * win + from + i)];
+        }
+        return out;
+    };
+    // Same arithmetic as separate(): acc = 0; acc += w_{k-1} x_{k-1}; acc += w_k x_k; out = acc * (1 / norm).
+    auto blendHead = [&] (const Slice& previousTail, const Slice& ownHead, int64_t n)
+    {
+        for (int64_t i = 0; i < n; ++i)
+        {
+            const float wa = stemWindowWeight (hop + i, win), wb = stemWindowWeight (i, win);
+            float norm = 0.0f; norm += wa; norm += wb;
+            const float g = stemOverlapGain (norm);
+            for (int s = 0; s < 4; ++s)
+                for (int c = 0; c < 2; ++c)
+                {
+                    // Products in their own statements: no FMA contraction, so the
+                    // rounding matches separate()'s addSample (w * x) exactly.
+                    const float pa = wa * previousTail[(size_t) s][(size_t) (c * overlap + i)];
+                    const float pb = wb * ownHead[(size_t) s][(size_t) (c * overlap + i)];
+                    float acc = 0.0f;
+                    acc += pa;
+                    acc += pb;
+                    segBuf[s].setSample (c, (int) i, acc * g);
+                }
+        }
+    };
 
     try
     {
@@ -440,11 +519,12 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
             // Already completed segments are not recomputed by this pass.
             if (currentPlayhead)
             {
-                const auto wanted = juce::jlimit<int64_t> (0, numSegs - 1, currentPlayhead() / win);
+                const auto wanted = juce::jlimit<int64_t> (0, numSegs - 1, currentPlayhead() / hop);
                 stemdeck::prioritizeStemSegment (order, k, wanted, numSegs);
             }
-            const int64_t segStart = order[k] * win;
-            const int64_t n = juce::jmin (win, total - segStart);   // last segment is short
+            const int64_t seg = order[k];
+            const int64_t segStart = seg * hop;
+            const int64_t n = tileEnd (seg) - segStart;
             for (int64_t i = 0; i < win; ++i)
             {
                 const int64_t idx = segStart + i;
@@ -455,25 +535,56 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
             }
             if (! impl->runWindow (interleaved.data(), win, outWin, shouldCancel))
             {
-                // runWindow's own early-return (before touching the model) fires on
-                // the SAME predicate as cancellation, so a cancelled window used to
-                // be reported as "Inference failed" — a live model reporting a
-                // fabricated error for doing exactly what it was told to do.
                 message = ((shouldCancel && shouldCancel()) || impl->cancellationRequested.load (std::memory_order_acquire))
                         ? "Neural separation cancelled" : "Inference failed";
                 return false;
             }
 
-            for (int s = 0; s < 4; ++s)
+            // The tile: window k alone, in separate()'s single-window form (w x) * (1 / w).
+            for (int s = 0; s < 4; ++s) segBuf[s].setSize (2, (int) n, false, false, true);
+            for (int64_t i = 0; i < n; ++i)
             {
-                segBuf[s].setSize (2, (int) n, false, false, true);
-                for (int64_t i = 0; i < n; ++i)
+                const float w = stemWindowWeight (i, win);
+                float norm = 0.0f; norm += w;
+                const float g = stemOverlapGain (norm);
+                for (int s = 0; s < 4; ++s)
+                    for (int c = 0; c < 2; ++c)
+                    {
+                        const float p = w * outWin[(size_t) s][(size_t) (c * win + i)];
+                        float acc = 0.0f;
+                        acc += p;
+                        segBuf[s].setSample (c, (int) i, acc * g);
+                    }
+            }
+            const int64_t head = headLength (seg);
+            if (head > 0)
+            {
+                auto own = slice (0, head);
+                if (done[(size_t) (seg - 1)])
                 {
-                    segBuf[s].setSample (0, (int) i, outWin[(size_t) s][(size_t) i]);
-                    segBuf[s].setSample (1, (int) i, outWin[(size_t) s][(size_t) (win + i)]);
+                    blendHead (tails[seg - 1], own, head);
+                    tails.erase (seg - 1);
+                }
+                else
+                {
+                    heads[seg] = std::move (own);   // provisional head published below
                 }
             }
+            if (seg + 1 < numSegs)
+                tails[seg] = slice (hop, headLength (seg + 1));
+            done[(size_t) seg] = 1;
             if (onSegment) onSegment (segStart, segBuf[0], segBuf[1], segBuf[2], segBuf[3]);
+
+            // The next tile was published before this window existed: finish its head.
+            if (seg + 1 < numSegs && done[(size_t) (seg + 1)])
+            {
+                const int64_t nextHead = headLength (seg + 1);
+                for (int s = 0; s < 4; ++s) segBuf[s].setSize (2, (int) nextHead, false, false, true);
+                blendHead (tails[seg], heads[seg + 1], nextHead);
+                tails.erase (seg);
+                heads.erase (seg + 1);
+                if (onSegment) onSegment ((seg + 1) * hop, segBuf[0], segBuf[1], segBuf[2], segBuf[3]);
+            }
             if (onProgress) onProgress (juce::jlimit (0.0f, 1.0f, (float) (k + 1) / (float) order.size()));
         }
     }

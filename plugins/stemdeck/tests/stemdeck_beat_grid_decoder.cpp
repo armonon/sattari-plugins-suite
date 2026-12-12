@@ -76,6 +76,47 @@ int main()
     }
     check (maxChange <= 4, "tempo-state transitions remain gradual");
 
+    // ── Tempo is not quantised to whole frames ───────────────────────────────
+    // Every fixture above is 120 BPM = exactly 25 frames at 50 fps, which is how
+    // a decoder that could only report 60*fps/k (125.00 or 130.43, never 128)
+    // passed for its whole life. Found on real music (FMAK run, 2026-12-06).
+    // Activations here are Gaussian bumps centred on the TRUE fractional beat
+    // time, the shape a network produces, so the beat positions are checked too.
+    for (const double trueBpm : { 128.0, 174.0, 92.3, 140.0 })
+    {
+        const double period = fps * 60.0 / trueBpm;
+        std::vector<float> act (3000, 0.01f);
+        std::vector<double> truth;
+        for (double c = 7.3; c < (double) act.size() - 3.0; c += period)
+        {
+            truth.push_back (c);
+            for (int f = (int) c - 3; f <= (int) c + 3; ++f)
+                if (f >= 0 && f < (int) act.size())
+                    act[(size_t) f] = std::max (act[(size_t) f],
+                        (float) std::exp (-0.5 * std::pow (((double) f - c) / 0.9, 2.0)));
+        }
+        const auto grid = stemdeck::BeatGridDecoder::decode (act, fps);
+        check ((bool) grid, "fractional-period grid is valid");
+        if (! grid) continue;
+        const bool tempoOk = std::abs (grid.bpm - trueBpm) < 0.05;
+        if (! tempoOk)
+            std::cerr << "  " << trueBpm << " BPM decoded as " << grid.bpm << '\n';
+        check (tempoOk, "tempo resolves a non-integer frame period to within 0.05 BPM");
+
+        double worst = 0.0;
+        size_t matched = 0;
+        for (const double p : grid.positions)
+        {
+            double nearest = 1.0e9;
+            for (const double t : truth) nearest = std::min (nearest, std::abs (p - t));
+            if (nearest < period * 0.25) { worst = std::max (worst, nearest); ++matched; }
+        }
+        check (matched + 2 >= truth.size(), "every true beat is decoded");
+        check (worst < 0.15, "beat positions within 0.15 frame (3 ms) of the true time");
+        std::cout << "  " << trueBpm << " BPM -> " << grid.bpm << " BPM, worst beat error "
+                  << worst * 1000.0 / fps << " ms\n";
+    }
+
     std::vector<float> silence (1000, 0.0f);
     check (! stemdeck::BeatGridDecoder::decode (silence, fps),
            "silence does not produce a fabricated beat grid");

@@ -1,4 +1,5 @@
 #include "ChunkedAudioFile.h"
+#include "Interpolation.h"
 #include <algorithm>
 
 std::shared_ptr<ChunkedAudioFile> ChunkedAudioFile::create (const juce::File& file)
@@ -117,6 +118,23 @@ ChunkedAudioFile::ReadView ChunkedAudioFile::acquireReadView (
     return { current, &current->audio, current->start };
 }
 
+void ChunkedAudioFile::waitUntilReady (double sourcePosition) noexcept
+{
+    const auto last = juce::jmax<juce::int64> (0, sourceLength - 1);
+    const auto target = juce::jlimit<juce::int64> (0, last, (juce::int64) std::floor (sourcePosition));
+    const auto from = juce::jmax<juce::int64> (0, target - (juce::int64) (sourceRate * 0.5));
+    const auto to = juce::jmin<juce::int64> (sourceLength, target + (juce::int64) sourceRate);
+    requestedPosition.store (target, std::memory_order_relaxed);
+    for (int waited = 0; waited < 10000 && ! threadShouldExit(); ++waited)   // bounded: a dead disk cannot hang the host
+    {
+        const auto current = std::atomic_load (&cache);
+        if (current != nullptr && current->start <= from
+            && current->start + current->audio.getNumSamples() >= to) return;
+        notify();
+        juce::Thread::sleep (1);
+    }
+}
+
 ChunkedAudioFile::ReadView ChunkedAudioFile::acquirePreviousReadView() const noexcept
 {
     const auto previous = std::atomic_load (&previousCache);
@@ -136,6 +154,10 @@ float ChunkedAudioFile::readInterpolated (
     const int ch = juce::jlimit (0, view.audio->getNumChannels() - 1,
                                  channel);
     const float frac = (float) (local - i0);
+    // The good reader needs neighbours on both sides; near the edge of a cached window
+    // it would invent them, so the last few samples fall back to a straight line.
+    if (frac > 0.0f && i0 >= stemdeck::SincKernelTable::halfWidth && i0 + stemdeck::SincKernelTable::halfWidth < view.audio->getNumSamples())
+        return stemdeck::readSinc (*view.audio, ch, local);
     const float a = view.audio->getSample (ch, i0);
     return a + frac * (view.audio->getSample (ch, i0 + 1) - a);
 }

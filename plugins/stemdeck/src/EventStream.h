@@ -116,6 +116,15 @@ enum class ParamId : std::uint16_t
     // Explicit Original/Stems audition is captured as channel-scoped intent.
     // Append only: previously serialized parameter IDs retain their meaning.
     originalMixPlayback,
+    // Session clip grid (SessionClipLauncher). Captured as launch INTENT, not as
+    // the resulting seek: index = scene row, value = quantum beats (0 = immediate),
+    // stableId = the cell's content hash so a replay against an edited grid refuses
+    // rather than launching a different clip. Append only.
+    sessionClipLaunch, sessionClipStop, sessionClipRelease,
+    // Mode-aware key matching (KeyMatch.h). keyMatchMode is per channel
+    // (0 off, 1 same key, 2 harmonic); masterKeyMinor gives the project key its
+    // mode (0 major, 1 minor). Append only.
+    keyMatchMode, masterKeyMinor,
 
     count
 };

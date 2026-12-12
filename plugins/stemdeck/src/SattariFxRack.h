@@ -45,7 +45,6 @@ public:
     {
         targetModel.setTargets (std::move (names), std::move (chainIndices),
                                 std::move (targetKinds));
-        folded.clear();
         repaint();
     }
     int currentTarget() const noexcept { return targetModel.currentIndex(); }
@@ -77,226 +76,110 @@ public:
     juce::Rectangle<int> addSlotBounds() const noexcept { return addRect; }
     juce::Rectangle<int> targetPickerBounds() const noexcept { return targetRect; }
 
+    // Top to bottom: where the effects sit, then each effect in the order the sound
+    // passes through it, then one row to add another, then all of them at once.
     void paint (juce::Graphics& g) override
     {
         namespace T = stemdeck::tokens;
-        auto full = getLocalBounds();
+        editRects.clear(); removeRects.clear(); bypassRects.clear(); kindRects.clear();
+        tileRects.clear(); insertionRects.clear(); addRect = {}; chainBypassRect = {}; chainMixRect = {};
+        auto button = [&g] (juce::Rectangle<int> r, const juce::String& text, bool on)
+        {
+            g.setColour (T::c (on ? T::blockInk : T::blockOff));
+            g.fillRoundedRectangle (r.toFloat(), T::radiusControl);
+            g.setColour (T::c (on ? T::barText : T::fgPrimary));
+            g.setFont (T::display (13.0f));
+            g.drawFittedText (text, r.reduced (T::gap6, 0), juce::Justification::centred, 1);
+        };
+        auto body = getLocalBounds();
 
-        g.setColour (T::c (T::bgPanel2));
-        g.fillRoundedRectangle (full.toFloat(), 8.0f);
-        g.setColour (T::c (T::borderSubtle));
-        g.drawRoundedRectangle (full.toFloat().reduced (0.5f), 8.0f, 1.0f);
-
-        auto body = full.reduced (T::gap7);
-
-        // ── Header: routing class + explicit destination breadcrumb ──
-        auto header = body.removeFromTop (24);
-        g.setColour (T::c (T::fgTertiary));
-        g.setFont (juce::FontOptions (T::tSmall, juce::Font::bold).withKerningFactor (0.06f));
-        auto labelR = header.removeFromLeft (58);
-        g.drawText ("FX ROUTE", labelR, juce::Justification::centredLeft);
-        header.removeFromLeft (T::gap4);
-
-        kindRects.clear();
-        static const char* const kindNames[] = { "MASTER", "CHANNEL", "STEM" };
-        const int currentKind = (int) currentTargetKind();
+        auto kinds = body.removeFromTop (kRow);
+        static const char* const names[] { "Master", "Channel", "Stem" };
         for (int i = 0; i < 3; ++i)
         {
-            const int w = i == 1 ? 64 : 52;
-            auto cell = header.removeFromLeft (juce::jmin (w, header.getWidth()));
+            auto cell = kinds.removeFromLeft ((kinds.getWidth() - T::gap5 * (2 - i)) / (3 - i));
+            kinds.removeFromLeft (T::gap5);
             kindRects.push_back ({ i, cell });
-            if (i == currentKind)
-            {
-                g.setColour (accent.withAlpha (0.18f));
-                g.fillRoundedRectangle (cell.toFloat(), T::radiusPill);
-            }
-            g.setColour (i == currentKind ? accent : T::c (T::fgMuted));
-            g.setFont (juce::FontOptions (T::tCaption, juce::Font::bold));
-            g.drawText (kindNames[i], cell, juce::Justification::centred);
-            header.removeFromLeft (T::gap2);
+            button (cell, names[i], i == (int) currentTargetKind());
         }
-
-        header.removeFromLeft (T::gap4);
-        targetRect = header;
-        if (! targetRect.isEmpty())
-        {
-            g.setColour (T::c (T::bgControl));
-            g.fillRoundedRectangle (targetRect.toFloat(), T::radiusPill);
-            g.setColour (T::c (T::borderSubtle).brighter (0.18f));
-            g.drawRoundedRectangle (targetRect.toFloat().reduced (0.5f), T::radiusPill, 1.0f);
-            g.setColour (T::c (T::fgPrimary));
-            g.setFont (juce::FontOptions (T::tSmall, juce::Font::bold));
-            g.drawFittedText (currentTargetName() + "  "
-                                  + juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xbe")),
-                              targetRect.reduced (9, 0),
-                              juce::Justification::centredLeft, 1);
-        }
-
         body.removeFromTop (T::gap5);
+        targetRect = body.removeFromTop (kRow);
+        button (targetRect, "Effects on: " + currentTargetName(), false);
+        body.removeFromTop (T::gap10);
 
-        // ── Insert rail: bg-well holding left-to-right tiles with flow arrows ──
-        auto rail = body;
-        g.setColour (T::c (T::bgWell));
-        g.fillRoundedRectangle (rail.toFloat(), 8.0f);
-
-        editRects.clear(); removeRects.clear(); bypassRects.clear(); foldRects.clear();
-        tileRects.clear(); insertionRects.clear(); addRect = {}; chainBypassRect = {}; chainMixRect = {};
-
-        auto lane = rail.reduced (T::gap7);
-        juce::Rectangle<int> chainControlArea;
-        if (lane.getWidth() >= 180)
-        {
-            chainControlArea = lane.removeFromRight (108);
-            lane.removeFromRight (T::gap5);
-        }
+        auto statusRow = status.isNotEmpty() ? body.removeFromBottom (20) : juce::Rectangle<int>();
         const int count = getPluginCount ? getPluginCount() : 0;
-        if ((int) folded.size() < count) folded.resize ((size_t) count, false);
-        constexpr int kTileW = 140, kFoldedW = 86, kArrowW = 12, kAddW = 86;
+        if (count > 0)
+        {
+            auto foot = body.removeFromBottom (kRow);
+            body.removeFromBottom (T::gap5);
+            const bool off = isChainBypassed && isChainBypassed();
+            chainBypassRect = foot.removeFromLeft (juce::jmax (96, foot.getWidth() / 3));
+            foot.removeFromLeft (T::gap5);
+            button (chainBypassRect, off ? "All off" : "All on", ! off);
+            chainMixRect = foot;
+            const float mix = getChainMix ? juce::jlimit (0.0f, 1.0f, getChainMix()) : 1.0f;
+            auto draw = [&] (juce::Rectangle<int> part, juce::uint32 face, juce::uint32 text)
+            {
+                juce::Graphics::ScopedSaveState save (g);
+                juce::Path clip; clip.addRoundedRectangle (chainMixRect.toFloat(), T::radiusControl);
+                g.reduceClipRegion (clip); g.reduceClipRegion (part);
+                g.setColour (T::c (face)); g.fillRect (part);
+                g.setColour (T::c (text)); g.setFont (T::display (13.0f));
+                auto words = chainMixRect.reduced (T::gap10, 0);
+                g.drawText (juce::String (juce::roundToInt (mix * 100.0f)), words.removeFromRight (36), juce::Justification::centredRight, false);
+                g.drawText ("How much", words, juce::Justification::centredLeft, true);
+            };
+            const int edge = chainMixRect.getX() + juce::roundToInt ((float) chainMixRect.getWidth() * mix);
+            draw (chainMixRect.withLeft (edge), T::blockOff, T::fgPrimary);
+            draw (chainMixRect.withRight (edge), T::blockInk, T::barText);
+        }
 
+        int hidden = 0;
         for (int i = 0; i < count; ++i)
         {
-            const int tileW = folded[(size_t) i] ? kFoldedW : kTileW;
-            if (lane.getWidth() < tileW + kArrowW) break;   // rail full; remainder scrolls off
-            insertionRects.push_back ({ i, lane.withWidth (8).translated (-4, 0) });
-            auto tile = lane.removeFromLeft (tileW);
-            tileRects.push_back ({ i, tile });
-            paintInsertTile (g, tile, i);
-
-            lane.removeFromLeft (T::gap3);
-            auto arrow = lane.removeFromLeft (kArrowW);
-            g.setColour (T::c (T::fgFaint));
-            g.setFont (juce::FontOptions (12.0f));
-            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x86\x92")), arrow, juce::Justification::centred);
-            lane.removeFromLeft (T::gap3);
+            if (body.getHeight() < kRow * 2 + T::gap5) { hidden = count - i; break; }    // always leave room to add one
+            insertionRects.push_back ({ i, body.withHeight (4).translated (0, -4) });
+            auto row = body.removeFromTop (kRow);
+            body.removeFromTop (T::gap5);
+            tileRects.push_back ({ i, row });
+            const bool off = isBypassed && isBypassed (i);
+            auto power = row.removeFromLeft (52);   row.removeFromLeft (T::gap5);
+            auto remove = row.removeFromRight (74); row.removeFromRight (T::gap5);
+            auto open = row.removeFromRight (58);   row.removeFromRight (T::gap5);
+            bypassRects.push_back ({ i, power }); removeRects.push_back ({ i, remove }); editRects.push_back ({ i, open });
+            button (power, off ? "Off" : "On", ! off);
+            g.setColour (T::c (off ? T::fgFaint : T::fgPrimary));
+            g.setFont (T::display (14.0f));
+            g.drawFittedText (getPluginName ? getPluginName (i) : juce::String ("Effect"), row, juce::Justification::centredLeft, 1);
+            button (open, "Open", false);
+            button (remove, "Remove", false);
         }
-
-        insertionRects.push_back ({ count, lane.withWidth (8).translated (-4, 0) });
-
+        insertionRects.push_back ({ count, body.withHeight (4).translated (0, -4) });
         if (dragFrom >= 0 && dragInsert >= 0)
             for (const auto& [index, rect] : insertionRects)
-                if (index == dragInsert)
-                {
-                    g.setColour (accent);
-                    g.fillRoundedRectangle (rect.toFloat(), 2.0f);
-                }
+                if (index == dragInsert) { g.setColour (T::c (T::blockInk)); g.fillRect (rect); }
 
-        // Empty state is an "add FX" SLOT, never a dead "No FX loaded" message — the
-        // reference is explicit about this. The slot is always present, so adding the
-        // first insert and the fifth are the same gesture in the same place.
-        if (lane.getWidth() >= kAddW)
+        addRect = body.removeFromTop (kRow);
+        if (addRect.getHeight() >= kRow)
         {
-            addRect = lane.removeFromLeft (kAddW).withSizeKeepingCentre (kAddW, juce::jmin (100, lane.getHeight()));
-            juce::Path dashed;
-            dashed.addRoundedRectangle (addRect.toFloat().reduced (0.5f), T::radiusWell);
-            const float dash[] = { 3.0f, 3.0f };
-            juce::PathStrokeType (1.0f).createDashedStroke (dashed, dashed, dash, 2);
-            g.setColour (T::c (T::borderSubtle));
-            g.fillPath (dashed);
-
-            auto inner = addRect.reduced (4);
-            g.setColour (accent);
-            g.setFont (juce::FontOptions (20.0f));
-            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xef\xbc\x8b")),
-                        inner.removeFromTop (inner.getHeight() / 2), juce::Justification::centredBottom);
-            g.setColour (T::c (T::fgTertiary));
-            g.setFont (juce::FontOptions (T::tLabel));
-            g.drawText (count == 0 ? "DROP EFFECTS HERE" : "ADD FX", inner,
-                        juce::Justification::centredTop);
+            juce::Path outline, dashed;
+            outline.addRoundedRectangle (addRect.toFloat().reduced (1.0f), T::radiusControl);
+            const float dash[] { 5.0f, 4.0f };
+            juce::PathStrokeType (1.5f).createDashedStroke (dashed, outline, dash, 2);
+            g.setColour (T::c (T::fgFaint)); g.fillPath (dashed);
+            g.setColour (T::c (T::fgPrimary)); g.setFont (T::display (13.0f));
+            g.drawText (count == 0 ? "Add the first effect" : "Add an effect", addRect, juce::Justification::centred, false);
         }
-
-
-        // End-of-chain controls are always visible: global bypass plus true
-        // dry/wet mix. They are atomics in HostGraph and therefore stage-safe.
-        if (! chainControlArea.isEmpty())
+        else addRect = {};
+        if (hidden > 0)
         {
-            auto end = chainControlArea.reduced (4);
-            chainBypassRect = end.removeFromTop (18).removeFromLeft (52);
-            chainMixRect = end.removeFromBottom (18);
-            const bool chainOff = isChainBypassed && isChainBypassed();
-            g.setColour (chainOff ? T::c (T::warn).withAlpha (0.18f) : T::c (T::bgControl));
-            g.fillRoundedRectangle (chainBypassRect.toFloat(), T::radiusPill);
-            g.setColour (chainOff ? T::c (T::warn) : T::c (T::fgSecondary));
-            g.setFont (juce::FontOptions (T::tCaption, juce::Font::bold));
-            g.drawText (chainOff ? "CHAIN OFF" : "CHAIN ON", chainBypassRect,
-                        juce::Justification::centred);
-            const float mix = getChainMix ? juce::jlimit (0.0f, 1.0f, getChainMix()) : 1.0f;
-            g.setColour (T::c (T::borderSubtle));
-            g.fillRoundedRectangle (chainMixRect.toFloat(), 2.0f);
-            g.setColour (accent);
-            g.fillRoundedRectangle (chainMixRect.toFloat().withWidth (chainMixRect.getWidth() * mix), 2.0f);
-            g.setColour (T::c (T::fgTertiary));
-            g.drawText ("MIX " + juce::String ((int) std::round (mix * 100.0f)) + "%",
-                        chainMixRect.translated (0, -17), juce::Justification::centred);
+            g.setColour (T::c (T::fgMuted)); g.setFont (T::ui (T::tSmall));
+            g.drawText (juce::String (hidden) + (hidden == 1 ? " more effect" : " more effects") + " than fit. Make the window taller.",
+                        body, juce::Justification::centredTop, true);
         }
-
-        if (status.isNotEmpty())
-        {
-            g.setColour (T::c (T::fgSecondary));
-            g.setFont (juce::FontOptions (T::tSmall));
-            g.drawText (status, full.removeFromBottom (14).reduced (T::gap7, 2),
-                        juce::Justification::centredLeft, true);
-        }
-    }
-
-    void paintInsertTile (juce::Graphics& g, juce::Rectangle<int> tile, int i)
-    {
-        namespace T = stemdeck::tokens;
-        const bool byp = isBypassed && isBypassed (i);
-
-        g.setColour (T::c (T::bgTile));
-        g.fillRoundedRectangle (tile.toFloat(), T::radiusWell);
-        g.setColour (T::c (T::borderSubtle));
-        g.drawRoundedRectangle (tile.toFloat().reduced (0.5f), T::radiusWell, 0.5f);
-
-        auto in = tile.reduced (T::gap5);
-        const float dim = byp ? 0.45f : 1.0f;
-
-        // Uniform header: [power] [fold] [name] [preset/editor] [remove].
-        auto header = in.removeFromTop (18);
-        auto power = header.removeFromLeft (18);
-        auto fold = header.removeFromLeft (18);
-        auto remove = header.removeFromRight (18);
-        auto preset = header.removeFromRight (34);
-        bypassRects.push_back ({ i, power });
-        foldRects.push_back ({ i, fold });
-        removeRects.push_back ({ i, remove });
-        editRects.push_back ({ i, preset });
-
-        g.setColour (byp ? T::c (T::fgMuted) : accent);
-        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-        g.drawText (byp ? "○" : "●", power, juce::Justification::centred);
-        g.setColour (T::c (T::fgSecondary));
-        g.drawText (folded[(size_t) i] ? ">" : "v", fold, juce::Justification::centred);
-        g.setColour (T::c (T::fgPrimary).withMultipliedAlpha (dim));
-        g.setFont (juce::FontOptions (T::tLabel, juce::Font::bold));
-        g.drawFittedText (getPluginName ? getPluginName (i) : juce::String ("FX"),
-                          header, juce::Justification::centredLeft, 1);
-        g.setColour (T::c (T::fgMuted));
-        g.setFont (juce::FontOptions (T::tCaption));
-        g.drawText ("UI", preset, juce::Justification::centred);
-        g.drawText (juce::String::charToString ((juce_wchar) 0x00d7), remove,
-                    juce::Justification::centred);
-
-        if (folded[(size_t) i])
-            return;
-
-        in.removeFromTop (T::gap3);
-        auto thumb = in.removeFromTop (juce::jmax (18, in.getHeight() / 2));
-        g.setColour (accent.withAlpha (0.08f));
-        g.fillRoundedRectangle (thumb.toFloat(), 4.0f);
-        g.setColour (accent.withAlpha (0.35f));
-        for (int bar = 0; bar < 7; ++bar)
-        {
-            const float h = 3.0f + (float) ((bar * 7) % 13);
-            g.fillRoundedRectangle ((float) thumb.getX() + 6.0f + bar * 14.0f,
-                                    (float) thumb.getCentreY() - h * 0.5f,
-                                    7.0f, h, 1.5f);
-        }
-        in.removeFromTop (T::gap2);
-        g.setColour (T::c (T::fgTertiary).withMultipliedAlpha (dim));
-        g.setFont (juce::FontOptions (T::tCaption));
-        g.drawFittedText ("MIX 100   TONE 0   DRIVE 0", in,
-                          juce::Justification::centredLeft, 1);
+        g.setColour (T::c (T::fgMuted)); g.setFont (T::ui (T::tSmall));
+        g.drawText (status, statusRow, juce::Justification::centredLeft, true);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -325,7 +208,7 @@ public:
         int distance = std::numeric_limits<int>::max();
         for (const auto& [index, rect] : insertionRects)
         {
-            const int d = std::abs (e.x - rect.getCentreX());
+            const int d = std::abs (e.y - rect.getCentreY());
             if (d < distance) { distance = d; best = index; }
         }
         if (best != dragInsert) { dragInsert = best; repaint(); }
@@ -337,7 +220,7 @@ public:
         if (adjustingChainMix) { adjustingChainMix = false; updateChainMixFromX (e.x); return; }
 
         // A dragged tile has a visible insertion gap. Dropping outside the rack is
-        // an explicit remove gesture, mirroring Ableton's device rail.
+        // an explicit remove gesture, so an effect can be thrown out with one gesture.
         if (dragFrom >= 0 && e.getDistanceFromDragStart() > 6)
         {
             const int from = dragFrom;
@@ -357,17 +240,14 @@ public:
             if (rect.contains (p) && onChooseTarget) { onChooseTarget (i); return; }
         if (targetRect.contains (p) && onChooseTarget) { onChooseTarget (-1); return; }
         for (const auto& [i, rect] : bypassRects) if (rect.contains (p) && onToggleBypass) { onToggleBypass (i); repaint(); return; }
-        for (const auto& [i, rect] : foldRects) if (rect.contains (p))
-        { if (juce::isPositiveAndBelow (i, (int) folded.size())) folded[(size_t) i] = ! folded[(size_t) i]; repaint(); return; }
         for (const auto& [i, rect] : editRects)   if (rect.contains (p) && onEdit)   { onEdit (i);   return; }
         for (const auto& [i, rect] : removeRects) if (rect.contains (p) && onRemove) { onRemove (i); return; }
         if (chainBypassRect.contains (p) && onToggleChainBypass) { onToggleChainBypass(); repaint(); return; }
         if (! addRect.isEmpty() && addRect.contains (p) && onAdd) { onAdd(); return; }
     }
 
-    void setAccent (juce::Colour c) { accent = c; repaint(); }
-
 private:
+    static constexpr int kRow = 38;
     void updateChainMixFromX (int x)
     {
         if (chainMixRect.isEmpty() || ! onChainMixChanged) return;
@@ -378,13 +258,11 @@ private:
 
     juce::String status;
     std::vector<std::pair<int, juce::Rectangle<int>>> editRects, removeRects, bypassRects,
-        foldRects, tileRects, kindRects, insertionRects;
-    std::vector<bool> folded;
+        tileRects, kindRects, insertionRects;
     juce::Rectangle<int> addRect, targetRect, chainBypassRect, chainMixRect;
     FxTargetModel targetModel;
     int dragFrom = -1, dragInsert = -1;
     bool adjustingChainMix = false;
-    juce::Colour accent { stemdeck::tokens::deckA };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SattariFxRack)
 };
 

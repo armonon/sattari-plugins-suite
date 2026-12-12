@@ -11,7 +11,12 @@
 #include "MasterFx.h"
 #include "SmartMaster.h"
 #include "MidiClipPlayer.h"
+#include "OfflineStretch.h"
+#include "TempoTimeMap.h"
+#include "MasterLimiter.h"
+#include "LoudnessMeter.h"
 #include <algorithm>
+#include <limits>
 
 namespace stemdeck::offline
 {
@@ -41,7 +46,14 @@ struct MixdownMasterSettings
     bool smartOn = false;
     int smartMode = 0;
     float smartAmount = 0.0f;
+    // Below 0 dB: the master limiter (MasterLimiter.h, lookahead, true peak) holds
+    // this ceiling, exactly as in playback. 0 dB or above means a neutral render
+    // (stems, the printed master): no limiter, only a whole-file trim if a fixed-point
+    // file would clip.
     float limiterCeilingDb = -1.0f;
+    // Integrated loudness to aim the export at (BS.1770 / EBU R128), e.g. -14.
+    // 0 = keep the level as performed. Needs the limiter (ceiling below 0 dB).
+    double targetLufs = 0.0;
     std::vector<std::pair<double, float>> gainAutomation;
     std::vector<std::pair<double, float>> fxXAutomation;
     std::vector<std::pair<double, float>> fxYAutomation;
@@ -86,6 +98,39 @@ public:
     {
     }
 
+    ~ArrangementMixdownJob() override { removeRetimeFiles(); }
+
+    // What the written file measures (BS.1770 / EBU R128), delivered on the message
+    // thread just before the completion callback. Set before the job runs.
+    struct LoudnessReport
+    {
+        double integratedLufs = -300.0, truePeakDb = -300.0, loudnessRange = 0.0;
+        double gainDb = 0.0;                 // level change made to reach the target
+        juce::int64 limiterGuardClips = 0;   // should be 0
+    };
+    std::function<void (const LoudnessReport&)> onLoudness;
+
+    // Tempo re-export. The arrangement was performed at `performedBpm`; render it
+    // at `targetBpm` with pitch unchanged. Every clip's source segment goes through
+    // Rubber Band's offline R3 stretcher, and every time on the timeline (clip
+    // starts, lengths, fades, all automation, the render window) is scaled by the
+    // same ratio. MIDI is written in beats, so it follows by changing its tempo.
+    //
+    // The overload taking a tempo curve handles a take whose master tempo moved:
+    // each stretch of the performance is mapped by its own tempo (TempoTimeMap),
+    // so a 124 -> 126 take exported at 128 sits on one 128 grid throughout.
+    //
+    // If the build has no stretcher, the export FAILS rather than varispeeding,
+    // because varispeed would change pitch with tempo.
+    void setTempoRetime (double performedBpm, double targetBpm)
+    {
+        setTempoRetime (std::vector<std::pair<double, double>> { { 0.0, performedBpm } }, targetBpm);
+    }
+    void setTempoRetime (std::vector<std::pair<double, double>> performedTempo, double targetBpm)
+    {
+        timeMap = TempoTimeMap (std::move (performedTempo), targetBpm);
+    }
+
     JobStatus runJob() override
     {
         struct RuntimeClip
@@ -106,6 +151,9 @@ public:
        #if JUCE_USE_MP3AUDIOFORMAT
         formats.registerFormat (new juce::MP3AudioFormat(), true);
        #endif
+
+        if (! applyTempoRetime (formats))
+            return finish (false, 0.0f);
 
         std::vector<RuntimeClip> runtime;
         runtime.reserve (clips.size());
@@ -374,36 +422,113 @@ public:
                     : 0.0f);
         };
 
-        // First pass measures the edited mix. Do not boost quiet material; only
-        // protect exports that exceed a -1 dBFS ceiling.
-        float peak = 0.0f;
-        float outputGain = 1.0f;
-        for (juce::int64 pos = 0; pos < totalSamples;
-             pos += blockSize)
+        auto resetDsp = [&]
         {
-            if (shouldExit()) return finish (false, peak);
-            const int count = (int) juce::jmin<juce::int64> (
-                blockSize, totalSamples - pos);
-            renderBlock (pos, count);
-            // Warm the same DSP state as full-session playback, but measure and
-            // write only the selected region. Envelopes keep absolute timing.
-            const int offset = (int) juce::jlimit<juce::int64> (0, count, firstOutputSample - pos);
-            if (offset < count)
-                peak = juce::jmax (peak, block.getMagnitude (offset, count - offset));
-            for (int sample = offset; sample < count; ++sample)
+            masterFx.reset();
+            smartMaster.reset();
+            midiPlayer.allNotesOff();
+            for (auto& r : runtime)
             {
-                const double seconds = (double) (pos + sample) / sampleRate;
-                const float ceiling = juce::Decibels::decibelsToGain (
-                    automationValueAt (
-                        master.limiterAutomation, seconds,
-                        master.limiterCeilingDb));
-                const float magnitude = juce::jmax (
-                    std::abs (block.getSample (0, sample)),
-                    std::abs (block.getSample (1, sample)));
-                if (! floatOutput && magnitude > ceiling)
-                    outputGain = juce::jmin (
-                        outputGain, ceiling / magnitude);
+                r.eq.reset();
+                r.filter.reset();
+                if (r.deckFx != nullptr) r.deckFx->reset();
             }
+        };
+        const bool limit = master.limiterCeilingDb < 0.0f;
+        const bool aim = limit && master.targetLufs < 0.0 && master.targetLufs > -70.0;
+        MasterLimiter limiter;
+        limiter.prepare (sampleRate);
+        LoudnessAnalyzer meter;
+        meter.prepare (sampleRate);
+        auto ceilingAt = [&] (juce::int64 at)
+        {
+            return automationValueAt (master.limiterAutomation, (double) at / sampleRate, master.limiterCeilingDb);
+        };
+
+        // One pass over the whole render: gain, then (optionally) the limiter, then
+        // the meter, then (optionally) the file. The limiter delays its output by its
+        // latency; output is re-timed here so the file starts on the first sample and
+        // the tail held in the lookahead is flushed at the end.
+        float peak = 0.0f;
+        auto pass = [&] (float gain, bool useLimiter, juce::AudioFormatWriter* out) -> bool
+        {
+            limiter.reset();
+            meter.reset();
+            peak = 0.0f;
+            const int delay = useLimiter ? limiter.getLatencySamples() : 0;
+            auto emit = [&] (juce::int64 firstInput, int count) -> bool
+            {
+                const int offset = (int) juce::jlimit<juce::int64> (0, count, firstOutputSample - firstInput);
+                if (offset >= count) return true;
+                const float* p[2] { block.getReadPointer (0, offset), block.getReadPointer (1, offset) };
+                meter.process (p, 2, count - offset);
+                peak = juce::jmax (peak, block.getMagnitude (offset, count - offset));
+                return out == nullptr || out->writeFromAudioSampleBuffer (block, offset, count - offset);
+            };
+            for (juce::int64 pos = 0; pos < totalSamples; pos += blockSize)
+            {
+                if (shouldExit()) return false;
+                const int count = (int) juce::jmin<juce::int64> (blockSize, totalSamples - pos);
+                renderBlock (pos, count);
+                if (gain != 1.0f) block.applyGain (0, count, gain);
+                if (useLimiter)
+                {
+                    float* d[2] { block.getWritePointer (0), block.getWritePointer (1) };
+                    limiter.processRaw (d, 2, count, ceilingAt (pos));
+                }
+                if (! emit (pos - delay, count)) return false;
+            }
+            if (delay > 0)
+            {
+                block.clear();
+                float* d[2] { block.getWritePointer (0), block.getWritePointer (1) };
+                limiter.processRaw (d, 2, delay, ceilingAt (totalSamples));
+                if (! emit (totalSamples - delay, delay)) return false;
+            }
+            meter.finish();
+            return true;
+        };
+
+        float outputGain = 1.0f;
+        if (aim)
+        {
+            // Measure, set the gain, measure again through the limiter (limiting takes
+            // a little loudness off), correct. Every pass starts from the same state.
+            if (! pass (1.0f, false, nullptr)) return finish (false, peak);
+            const double measured = meter.integratedLufs();
+            if (measured > -70.0)
+            {
+                double gainDb = juce::jlimit (-40.0, 24.0, master.targetLufs - measured);
+                for (int attempt = 0; attempt < 3; ++attempt)
+                {
+                    resetDsp();
+                    if (! pass ((float) juce::Decibels::decibelsToGain (gainDb), true, nullptr)) return finish (false, peak);
+                    const double error = master.targetLufs - meter.integratedLufs();
+                    if (std::abs (error) <= 0.05 || gainDb >= 24.0) break;
+                    gainDb = juce::jlimit (-40.0, 24.0, gainDb + error);
+                }
+                outputGain = (float) juce::Decibels::decibelsToGain (gainDb);
+            }
+            resetDsp();
+        }
+        else if (! limit && ! floatOutput)
+        {
+            // Neutral render: never boost; only trim the whole file if a fixed-point
+            // file would clip. (Unchanged from before the limiter came to export.)
+            for (juce::int64 pos = 0; pos < totalSamples; pos += blockSize)
+            {
+                if (shouldExit()) return finish (false, peak);
+                const int count = (int) juce::jmin<juce::int64> (blockSize, totalSamples - pos);
+                renderBlock (pos, count);
+                const int offset = (int) juce::jlimit<juce::int64> (0, count, firstOutputSample - pos);
+                for (int sample = offset; sample < count; ++sample)
+                {
+                    const float ceiling = juce::Decibels::decibelsToGain (ceilingAt (pos + sample));
+                    const float magnitude = juce::jmax (std::abs (block.getSample (0, sample)), std::abs (block.getSample (1, sample)));
+                    if (magnitude > ceiling) outputGain = juce::jmin (outputGain, ceiling / magnitude);
+                }
+            }
+            resetDsp();
         }
 
         destination.getParentDirectory().createDirectory();
@@ -425,29 +550,13 @@ public:
         if (writer == nullptr)
             return finish (false, peak);
 
-        // The measurement and write passes must begin from identical state.
-        masterFx.reset();
-        smartMaster.reset();
-        midiPlayer.allNotesOff();
-        for (auto& r : runtime)
-        {
-            r.eq.reset();
-            r.filter.reset();
-            if (r.deckFx != nullptr) r.deckFx->reset();
-        }
-        for (juce::int64 pos = 0; pos < totalSamples;
-             pos += blockSize)
-        {
-            if (shouldExit()) return finish (false, peak);
-            const int count = (int) juce::jmin<juce::int64> (
-                blockSize, totalSamples - pos);
-            renderBlock (pos, count);
-            block.applyGain (0, count, outputGain);
-            const int offset = (int) juce::jlimit<juce::int64> (0, count, firstOutputSample - pos);
-            if (offset < count && ! writer->writeFromAudioSampleBuffer (
-                    block, offset, count - offset))
-                return finish (false, peak);
-        }
+        if (! pass (outputGain, limit, writer.get()))
+            return finish (false, peak);
+        report.integratedLufs = meter.integratedLufs();
+        report.truePeakDb = meter.truePeakDb();
+        report.loudnessRange = meter.loudnessRange();
+        report.gainDb = juce::Decibels::gainToDecibels (outputGain, -100.0f);
+        report.limiterGuardClips = limit ? limiter.clippedSamples() : 0;
         // Finish the WAV header and surface late flush/disk-full errors before
         // the writer relinquishes its owned stream.
         const bool headerWritten = writer->flush();
@@ -455,15 +564,135 @@ public:
         const bool writeFinished = headerWritten && fileStream->getStatus().wasOk();
         writer.reset();
         if (! writeFinished) return finish (false, peak);
-        return finish (destination.existsAsFile(), peak * outputGain);
+        return finish (destination.existsAsFile(), peak);
     }
 
 private:
+    // Replace each clip with a key-locked stretched copy of just the segment it
+    // plays, and scale the timeline. Memory: one clip segment at a time, decoded
+    // to float (about 23 MB per stereo minute at 48 kHz, plus the stretched copy).
+    bool applyTempoRetime (juce::AudioFormatManager& formats)
+    {
+        if (timeMap.isIdentity())
+            return true;
+        if (! stemdeck::offline::available())
+            return false;
+
+        const auto& m = timeMap;
+        retimeDir = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                        .getNonexistentChildFile ("SongboardTempoExport", {}, false);
+        if (! retimeDir.createDirectory())
+            return false;
+
+        auto scale = [&m] (std::vector<std::pair<double, float>>& points)
+        {
+            for (auto& p : points) p.first = m.map (p.first);
+        };
+
+        int index = 0;
+        for (auto& clip : clips)
+        {
+            if (shouldExit()) return false;
+            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (clip.file));
+            if (reader == nullptr || reader->sampleRate <= 0.0 || clip.length <= 0.0)
+                continue;   // runJob skips these too
+            const double rate = reader->sampleRate;
+            const auto first = juce::jmax<juce::int64> (0, (juce::int64) std::llround (clip.sourceStart * rate));
+            const auto count = juce::jmin<juce::int64> ((juce::int64) std::llround (clip.length * rate),
+                                                        reader->lengthInSamples - first);
+            if (count <= 0 || count > (juce::int64) std::numeric_limits<int>::max() / 2)
+                return false;
+            const int channels = juce::jlimit (1, 8, (int) reader->numChannels);
+            juce::AudioBuffer<float> source (channels, (int) count);
+            source.clear();
+            if (! reader->read (&source, 0, (int) count, first, true, true))
+                return false;
+            reader.reset();
+
+            // This clip's span of the time map: overall ratio plus a key frame at
+            // every tempo change inside it.
+            const double inStart = clip.timelineStart, inEnd = clip.timelineStart + clip.length;
+            const double outStart = m.map (inStart), outEnd = m.map (inEnd);
+            const double ratio = (outEnd - outStart) / clip.length;
+            std::map<size_t, size_t> keyFrames;
+            size_t lastIn = 0, lastOut = 0;
+            for (const double t : m.breakpointsIn (inStart, inEnd))
+            {
+                const auto in = (size_t) std::llround ((t - inStart) * rate);
+                const auto out = (size_t) std::llround ((m.map (t) - outStart) * rate);
+                if (in > lastIn && out > lastOut && in < (size_t) count)
+                {
+                    keyFrames[in] = out;
+                    lastIn = in; lastOut = out;
+                }
+            }
+
+            juce::AudioBuffer<float> stretched;
+            if (! stemdeck::offline::stretch (source, rate, ratio, stretched, keyFrames))
+                return false;
+            source.setSize (0, 0);
+
+            const auto out = retimeDir.getChildFile ("clip-" + juce::String (index++) + ".wav");
+            {
+                std::unique_ptr<juce::OutputStream> stream = out.createOutputStream();
+                if (stream == nullptr) return false;
+                juce::WavAudioFormat wav;
+                auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}
+                                                               .withSampleRate (rate)
+                                                               .withNumChannels (channels)
+                                                               .withBitsPerSample (32)
+                                                               .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+                if (writer == nullptr
+                    || ! writer->writeFromAudioSampleBuffer (stretched, 0, stretched.getNumSamples())
+                    || ! writer->flush())
+                    return false;
+            }
+
+            clip.file = out;
+            clip.sourceStart = 0.0;
+            clip.fadeIn = clip.fadeIn > 0.0 ? m.map (inStart + clip.fadeIn) - outStart : 0.0;
+            clip.fadeOut = clip.fadeOut > 0.0 ? outEnd - m.map (inEnd - clip.fadeOut) : 0.0;
+            clip.length = juce::jmin (outEnd - outStart, (double) stretched.getNumSamples() / rate);
+            clip.timelineStart = outStart;
+            for (auto* points : { &clip.gainAutomation, &clip.lowAutomation, &clip.midAutomation,
+                                  &clip.highAutomation, &clip.filterAutomation, &clip.reverbAutomation,
+                                  &clip.echoAutomation })
+                scale (*points);
+        }
+
+        for (auto* points : { &master.gainAutomation, &master.fxXAutomation, &master.fxYAutomation,
+                              &master.smartAmountAutomation, &master.smartModeAutomation,
+                              &master.smartOnAutomation, &master.limiterAutomation })
+            scale (*points);
+        for (auto& lane : midiAutomation)
+            for (auto* points : { &lane.gainAutomation, &lane.lowAutomation, &lane.midAutomation,
+                                  &lane.highAutomation, &lane.filterAutomation, &lane.reverbAutomation,
+                                  &lane.echoAutomation })
+                scale (*points);
+        // Notes and expression are in beats at midiBpm, the master tempo the take
+        // started at; they play at the target tempo.
+        midiBpm /= m.initialSlope();
+        minimumLength = m.map (minimumLength);
+        const double renderEnd = renderStart + renderDuration;
+        renderStart = m.map (renderStart);
+        if (renderDuration > 0.0) renderDuration = m.map (renderEnd) - renderStart;
+        return true;
+    }
+
+    void removeRetimeFiles()
+    {
+        if (retimeDir != juce::File() && retimeDir.isDirectory())
+            retimeDir.deleteRecursively();
+        retimeDir = juce::File();
+    }
+
     JobStatus finish (bool ok, float peak)
     {
+        removeRetimeFiles();
         juce::MessageManager::callAsync (
-            [callback = completion, ok, file = destination, peak]
+            [callback = completion, ok, file = destination, peak, loudness = onLoudness, r = report]
             {
+                if (ok && loudness) loudness (r);
                 if (callback) callback (ok, file, peak);
             });
         return jobHasFinished;
@@ -486,5 +715,8 @@ private:
     double renderStart = 0.0, renderDuration = 0.0;
     std::vector<MidiClipPlayer::LaneInstrument> midiInstruments;
     std::vector<MidiClipPlayer::LaneAutomation> midiAutomation;
+    TempoTimeMap timeMap;   // identity = no re-time
+    LoudnessReport report;
+    juce::File retimeDir;
 };
 } // namespace stemdeck::offline

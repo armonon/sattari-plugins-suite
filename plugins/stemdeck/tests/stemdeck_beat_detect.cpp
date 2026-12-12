@@ -125,7 +125,11 @@ int main (int argc, char** argv)
 
         const double tempoErr = std::abs (a.detectedBpm - bpm);
         const double gridErr  = std::abs (gridBpm - bpm);
-        const bool ok = tempoErr <= 2.0 && gridErr <= 3.0;
+        // 0.15 BPM, not the old 2.0: at hop 512 / 44.1 kHz an integer-lag tempo
+        // can only be 126.05 or 129.20 for a 128 track, and 2.0 let that pass for
+        // the analyser's whole life. A grid 1.2 BPM off drifts a full beat in
+        // under 2 minutes; found on real music (FMAK run, 2026-12-06).
+        const bool ok = tempoErr <= 0.15 && gridErr <= 1.0;
         if (! ok) ++fails;
         std::cout << "true=" << bpm
                   << "  detected=" << juce::String (a.detectedBpm, 2)

@@ -7,7 +7,7 @@ namespace
 {
 juce::String deckDropName (int deck)
 {
-    return "DECK " + juce::String::charToString ((juce_wchar) ('A' + deck));
+    return "CHANNEL " + juce::String::charToString ((juce_wchar) ('A' + deck));
 }
 }
 
@@ -29,7 +29,7 @@ void MainPluginEditor::paintOverChildren (juce::Graphics& g)
         juce::jmin (target.toNearestInt().getWidth() - 12, 280), 30);
     g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgWell).withAlpha (0.92f));
     g.fillRoundedRectangle (label.toFloat(), 6.0f);
-    g.setColour (colour.brighter (0.25f));
+    g.setColour (colour.darker (0.2f));
     g.setFont (stemdeck::tokens::technical (10.0f, true));
     g.drawFittedText (activeDropTarget.label, label.reduced (8, 0),
                       juce::Justification::centred, 1);
@@ -85,17 +85,7 @@ MainPluginEditor::DropTarget MainPluginEditor::findDropTarget (juce::Point<int> 
             target.kind = DropTarget::Kind::pluginChain;
             target.chain = fxRack.currentChainIndex();
             target.bounds = fxRack.getBounds();
-            target.label = "ADD PLUGIN TO " + fxRack.currentTargetName().toUpperCase();
-            target.colour = stemdeck::tokens::c (stemdeck::tokens::effects);
-            return target;
-        }
-
-        if (! masterOutBounds.isEmpty() && masterOutBounds.contains (point))
-        {
-            target.kind = DropTarget::Kind::pluginChain;
-            target.chain = (int) HostGraph::Chain::master;
-            target.bounds = masterOutBounds;
-            target.label = "ADD PLUGIN TO MASTER BUS";
+            target.label = "Add plug-in to " + fxRack.currentTargetName();
             target.colour = stemdeck::tokens::c (stemdeck::tokens::effects);
             return target;
         }
@@ -363,7 +353,7 @@ void MainPluginEditor::handleAudioFilesDrop (const juce::Array<juce::File>& file
         }
         if (loaded > 1)
             recordStatus.setText ("Loaded " + juce::String (loaded)
-                                  + " tracks across Decks "
+                                  + " tracks across channels "
                                   + juce::String::charToString ((juce_wchar) ('A' + target.index))
                                   + "-"
                                   + juce::String::charToString ((juce_wchar) ('A' + target.index + loaded - 1)),

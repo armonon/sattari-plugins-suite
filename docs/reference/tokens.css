@@ -5,51 +5,73 @@
    ============================================================================= */
 
 :root {
-  /* ---- Surfaces (darkest → lightest, by nesting depth) ---- */
-  --bg-app:            #141416;   /* graphite canvas */
-  --bg-panel:          #202023;   /* primary source surface */
-  --bg-panel-2:        #28282C;   /* lifted contextual surface */
-  --bg-well:           #19191C;   /* waveform / musical content well */
-  --bg-well-2:         #111113;   /* deepest meter / timeline recess */
-  --bg-control:        #343438;   /* raised control face */
-  --bg-control-hover:  #444449;
-  --bg-tile:           #2D2D31;   /* insert tile / knob face */
+  /* ---- Surfaces (Blocks: lightest → darkest, by nesting depth) ---- */
+  --bg-app:            #FFFFFF;   /* white ground */
+  --bg-panel:          #F5F6F7;   /* region surface */
+  --bg-panel-2:        #ECEDEF;   /* lifted contextual surface */
+  --bg-well:           #ECEDEF;   /* waveform / musical content well */
+  --bg-well-2:         #DDE0E3;   /* deepest meter / timeline recess */
+  --bg-control:        #E4E6E9;   /* control face */
+  --bg-control-hover:  #D6D9DD;
+  --bg-tile:           #E9EBED;   /* insert tile / knob face */
 
   /* ---- Borders ---- */
-  --border-subtle:     #424247;
-  --border-faint:      #303034;   /* stem-lane dividers, grid lines */
+  --border-subtle:     #C9CCD1;
+  --border-faint:      #DFE1E4;   /* stem-lane dividers, grid lines */
 
-  /* ---- Foreground (opacity ladder off #F2F2F5) ---- */
-  --fg-primary:        #F5F5F7;   /* headline numerics, active labels */
-  --fg-secondary:      #D1D1D6;   /* body copy */
-  --fg-tertiary:       #B3B3BD;   /* labels, inactive */
-  --fg-muted:          #A1A1AA;   /* captions, hints */
-  --fg-faint:          #62626A;   /* disabled, dividers */
+  /* ---- Foreground (ink ladder) ---- */
+  --fg-primary:        #111111;   /* ink: headline numerics, active */
+  --fg-secondary:      #2E3135;   /* body copy */
+  --fg-tertiary:       #4A4E53;   /* labels, inactive */
+  --fg-muted:          #55595E;   /* captions, hints */
+  --fg-faint:          #8A8F95;   /* disabled, dividers */
 
   /* ---- Warn / meter ---- */
-  --signal:            #6EE7A8;   /* active / signal-present LED */
-  --selected:          #8BC5FF;   /* focused control / primary action */
-  --effects:           #A855F7;   /* automation / effects */
-  --warn:              #FFB800;   /* solo / caution */
-  --warn-2:            #FFB800;   /* take marker / caution */
-  --meter-hot:         #FF3B30;   /* meter clip / overload / record */
-  --record-fill:       #BE3044;   /* white-text recording face */
+  --signal:            #0B6B47;   /* active / signal present */
+  --selected:          #111111;   /* focus / primary action: ink face, white text */
+  --effects:           #7B2FD0;   /* automation / effects */
+  --warn:              #8F5200;   /* solo / caution */
+  --warn-2:            #8F5200;   /* take marker / caution */
+  --meter-hot:         #D1203C;   /* clip / overload / record */
+  --record-fill:       #D1203C;   /* white-text recording face */
+
+  --danger:            #D1203C;   /* record / destructive / clip */
+  --neutral:           #5F646A;   /* full-mix / unclassified */
+  --neural:            #0B6F62;   /* on-device neural result */
+  --auto-volume:       #0B6F62;   /* automation curves */
+  --auto-pitch:        #B81E55;
+  --auto-filter:       #8F5200;
+  --marker-intro:      #0A6A8A;
+  --marker-outro:      #8F5200;
+  --bg-idle:           #F5F6F7;   /* idle source surface */
 
   /* ---- Deck accents (distinguishable under protanopia/deuteranopia) ---- */
-  --deck-a:            #4AD9C4;   /* teal */
-  --deck-b:            #4A9EFF;   /* blue */
-  --deck-c:            #B47AFF;   /* violet */
-  --deck-d:            #E8A54A;   /* amber (D channel header used #E8A54A) */
+  --deck-a:            #0B6F62;   /* teal */
+  --deck-b:            #1A5FBD;   /* blue */
+  --deck-c:            #7438B8;   /* violet */
+  --deck-d:            #8F5200;   /* amber */
 
   /* ---- Stem colors (fixed identity, never remap) ---- */
-  --stem-vox:          #D4537E;   /* pink */
-  --stem-vox-light:    #ED93B1;
-  --stem-drm:          #4A9EFF;   /* blue */
-  --stem-drm-light:    #85B7EB;
-  --stem-bas:          #4AD9C4;   /* teal */
-  --stem-bas-light:    #5DCAA5;
-  --stem-oth:          #888780;   /* gray */
-  --stem-oth-light:    #B4B2A9;
+  --stem-vox:          #B81E55;   /* pink, deep: text / lines on light */
+  --stem-vox-light:    #9C1747;
+  --stem-drm:          #1A5FBD;   /* blue, deep */
+  --stem-drm-light:    #154C98;
+  --stem-bas:          #0B6F62;   /* teal, deep */
+  --stem-bas-light:    #09594F;
+  --stem-oth:          #5F5D55;   /* gray, deep */
+  --stem-oth-light:    #4B4943;
+
+  /* ---- Blocks: solid stem fills, black ink on top. Never text in these. ---- */
+  --block-vox:         #FF8DB0;
+  --block-drm:         #7DB8FF;
+  --block-bas:         #5FE0CC;
+  --block-oth:         #C9C7BC;
+  --block-off:         #ECEDEF;   /* a stem that is not playing */
+  --block-ink:         #111111;
+  --bar-face:          #111111;   /* bottom action bar */
+  --bar-control:       #33363A;
+  --bar-text:          #FFFFFF;
+  --bar-text-dim:      #C4C8CD;
 
   /* ---- Accent tints (accent at low alpha, for active-state fills) ---- */
   /* pattern: rgba(<accent>, 0.12) fill + 0.5px solid rgba(<accent>, 0.4) border */

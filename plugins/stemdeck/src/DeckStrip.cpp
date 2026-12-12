@@ -27,10 +27,10 @@ namespace
 {
     struct StemDef { const char* label; juce::uint32 colour; int lane; };
     const std::array<StemDef, 4> kStems { {
-        { "VOX", tokens::stemVox, 3 },
-        { "DRM", tokens::stemDrm, 0 },
-        { "BAS", tokens::stemBas, 1 },
-        { "OTH", tokens::stemOth, 2 },
+        { "Vocals", tokens::stemVox, 3 },
+        { "Drums", tokens::stemDrm, 0 },
+        { "Bass", tokens::stemBas, 1 },
+        { "Other", tokens::stemOth, 2 },
     } };
 
     const char* quantLabel (int q)
@@ -321,11 +321,10 @@ void DeckStrip::paint (juce::Graphics& g)
 void DeckStrip::paintPill (juce::Graphics& g, juce::Rectangle<float> r, bool active,
                            bool hover, juce::Colour acc) const
 {
-    const float rad = 5.0f;
-    g.setColour (active ? acc.withAlpha (0.18f) : (hover ? tok::bgHover : tok::bgControl));
+    // Flat: state is a tone step, never an outline.
+    const float rad = 3.0f;
+    g.setColour (active ? acc.withAlpha (0.26f) : (hover ? tok::bgHover : tok::bgControl));
     g.fillRoundedRectangle (r, rad);
-    g.setColour (active ? acc.withAlpha (0.9f) : tok::border);
-    g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
 }
 
 void DeckStrip::paintPlayGlyph (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c) const
@@ -421,8 +420,11 @@ void DeckStrip::paintRow1 (juce::Graphics& g)
         const bool hover = hovered == Hit::play;
         g.setColour (playing ? tok::bgActLift : (hover ? tok::bgHover : tok::bgControl));
         g.fillRoundedRectangle (rr, 6.0f);
-        g.setColour (playing ? accent.withAlpha (0.9f) : (state.cueHeld ? accent : tok::border));
-        g.drawRoundedRectangle (rr.reduced (0.5f), 6.0f, state.cueHeld ? 1.3f : 1.0f);
+        if (playing || state.cueHeld)   // flat identity bar along the bottom edge
+        {
+            g.setColour (accent.withAlpha (playing ? 0.95f : 0.7f));
+            g.fillRoundedRectangle (rr.getX() + 6.0f, rr.getBottom() - 2.5f, rr.getWidth() - 12.0f, 2.5f, 1.0f);
+        }
         const auto glyphC = dimc (live ? tok::primary (playing ? 1.0f : 0.75f) : tok::disabled());
         if (playing) paintPauseGlyph (g, rr, glyphC);
         else         paintPlayGlyph  (g, rr, glyphC);
@@ -435,8 +437,6 @@ void DeckStrip::paintRow1 (juce::Graphics& g)
         const bool hover = hovered == Hit::cue;
         g.setColour (held ? accent.withAlpha (0.85f) : (hover ? tok::bgHover : tok::bgControl));
         g.fillRoundedRectangle (rr, 6.0f);
-        g.setColour (held ? accent : tok::border);
-        g.drawRoundedRectangle (rr.reduced (0.5f), 6.0f, 1.0f);
         const float a = ! state.cueSet ? 0.45f : (held ? 1.0f : 0.75f);
         g.setColour (dimc (held ? juce::Colours::white : tok::primary (a)));
         g.setFont (grotesque (15.0f, true));
@@ -543,7 +543,7 @@ void DeckStrip::paintRow1 (juce::Graphics& g)
         auto rr = regionFor (Hit::take);
         const bool hover = hovered == Hit::take;
         paintPill (g, rr, false, hover, accent);
-        const auto dotCol = dimc (hover ? juce::Colour (0xffFF7A7A) : juce::Colour (0xffFF5A5A));
+        const auto dotCol = dimc (hover ? stemdeck::tokens::c (stemdeck::tokens::danger).darker (0.25f) : stemdeck::tokens::c (stemdeck::tokens::danger));
         if (compactMode)
         {
             g.setColour (dotCol);
@@ -591,12 +591,15 @@ void DeckStrip::paintRow2 (juce::Graphics& g, float alpha)
             g.fillRoundedRectangle (rr.withWidth (rr.getWidth() * juce::jlimit (0.05f, 1.0f, state.sepProgress)), 4.0f);
         }
 
-        g.setColour (st == 2 ? col : (hover ? col.withAlpha (0.8f) : tok::border));
-        g.drawRoundedRectangle (rr.reduced (0.5f), 4.0f, st == 2 ? 1.3f : 1.0f);
+        if (st == 2 || hover)   // ready / hover: a stem-coloured base bar, no ring
+        {
+            g.setColour (st == 2 ? col : col.withAlpha (0.6f));
+            g.fillRoundedRectangle (rr.getX() + 3.0f, rr.getBottom() - 2.0f, rr.getWidth() - 6.0f, 2.0f, 1.0f);
+        }
 
         // Label.
         const float la = separating ? 0.35f : (st == 1 ? 0.30f : 1.0f);
-        g.setColour ((st == 1 ? tok::fg : col.brighter (0.4f)).withAlpha (la));
+        g.setColour ((st == 1 ? tok::fg : stemdeck::tokens::emphasise (col)).withAlpha (la));
         g.setFont (grotesque (11.0f, true).withExtraKerningFactor (0.04f));
         g.drawText (kStems[(size_t) i].label, rr.toNearestInt(), juce::Justification::centred);
 

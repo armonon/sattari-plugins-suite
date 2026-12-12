@@ -39,6 +39,9 @@ void DeckPlayer::prepare (double sampleRate, int maxBlockSize, int outputChannel
     channels = juce::jmax (1, outputChannels);
     eq.prepare (sampleRate, outputChannels);
     filter.prepare (sampleRate);
+    for (auto& smoother : stemGainSmoothers)
+        smoother.reset (sampleRate, kStemGainGlideSeconds);
+    stemGainsPrimed = false;
 
 #if SATTARI_STEMDECK_HAS_RUBBERBAND
     const int maxRubberInputFrames = juce::jmax (preparedMaxBlockSize * 8, preparedMaxBlockSize + 8192);
@@ -105,6 +108,24 @@ void DeckPlayer::setRefinedAnalysis (std::shared_ptr<const TrackAnalysis> analys
     std::erase_if (retiredAnalysis, [] (const auto& old) { return ! old || old.use_count() == 1; });
 }
 
+void DeckPlayer::setWaitingAnalysis (WaitingAnalysis waiting)
+{
+    const juce::ScopedLock lock (publicationLock);
+    waitingAnalysis = std::move (waiting);
+}
+
+DeckPlayer::WaitingAnalysis DeckPlayer::takeWaitingAnalysis()
+{
+    const juce::ScopedLock lock (publicationLock);
+    return std::exchange (waitingAnalysis, WaitingAnalysis {});
+}
+
+std::shared_ptr<const TrackAnalysis> DeckPlayer::getWaitingAnalysis() const
+{
+    const juce::ScopedLock lock (publicationLock);
+    return waitingAnalysis.analysis;
+}
+
 std::shared_ptr<const DeckPlayer::LoadedAudio> DeckPlayer::getStemAudio (int laneIndex) const
 {
     return juce::isPositiveAndBelow (laneIndex, numStemLanes)
@@ -147,6 +168,17 @@ void DeckPlayer::seekToSamples (double referenceSamples)
     // is intentionally not entered, but the waveform/timer must still retain the
     // user's scrub position instead of repainting from the previous playhead.
     publicPlayheadSamples.store (target, std::memory_order_release);
+}
+
+void DeckPlayer::resumeAt (double referenceSamples, double syncOffset) noexcept
+{
+    playheadSamples = juce::jmax (0.0, referenceSamples);
+    stemPreparationSamples.store (playheadSamples, std::memory_order_relaxed);
+    publicPlayheadSamples.store (playheadSamples, std::memory_order_relaxed);
+    manualSyncOffsetSamples = syncOffset;
+   #if SATTARI_STEMDECK_HAS_RUBBERBAND
+    rubberBandActive = false;               // re-primes from the playhead on the next block
+   #endif
 }
 
 void DeckPlayer::setLoopRegion (double inSamples, double outSamples)
@@ -395,16 +427,17 @@ bool DeckPlayer::fillRubberBandInput (int numFrames,
                                       const StreamReadViews& readViews,
                                       double referenceSampleRate,
                                       double sourceLength,
-                                      const std::array<float, numStemLanes>& stemLaneGains)
+                                      std::array<float, numStemLanes>& stemLaneGains)
 {
     const int frames = juce::jlimit (0, rubberBandInput.getNumSamples(), numFrames);
     const double referenceStep = referenceSampleRate / currentSampleRate;
 
     // Never feed unavailable PCM into a time stretcher: doing so consumes the
     // source timeline and contaminates future output even after coverage arrives.
-    for (int i = 0; i < frames; ++i)
+    double probe = rubberBandSourceReadSamples;
+    for (int i = 0; i < frames; ++i, probe = foldIntoLoop (probe + referenceStep, rubberBandLoop))
     {
-        const auto position = wrapPosition (rubberBandSourceReadSamples + i * referenceStep, sourceLength);
+        const auto position = wrapPosition (probe, sourceLength);
         if (! preparedAt (position,
                           referenceSampleRate, laneAudio, stemLaneGains, readViews))
         {
@@ -416,6 +449,7 @@ bool DeckPlayer::fillRubberBandInput (int numFrames,
 
     for (int i = 0; i < frames; ++i)
     {
+        advanceStemGains (stemLaneGains);
         const double sourceReferencePosition = wrapPosition (rubberBandSourceReadSamples, sourceLength);
 
         for (int lane = 0; lane < numStemLanes; ++lane)
@@ -445,7 +479,7 @@ bool DeckPlayer::fillRubberBandInput (int numFrames,
                 rubberBandInput.addSample (ch, i, 0.5f * (left + right));
         }
 
-        rubberBandSourceReadSamples += referenceStep;
+        rubberBandSourceReadSamples = foldIntoLoop (rubberBandSourceReadSamples + referenceStep, rubberBandLoop);
         if (rubberBandSourceReadSamples >= sourceLength)
             rubberBandSourceReadSamples = wrapPosition (rubberBandSourceReadSamples, sourceLength);
     }
@@ -462,7 +496,7 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
                                        float highDb,
                                        float filterControl,
                                        const TimePitchDecision& timePitch,
-                                       const std::array<float, numStemLanes>& stemLaneGains,
+                                       std::array<float, numStemLanes>& stemLaneGains,
                                        const BeatSyncEngine::PlaybackPlan& beatSyncPlan,
                                        const std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio,
                                        const StreamReadViews& readViews,
@@ -496,6 +530,7 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
     // dropped and fire stale later. seekTarget is in reference samples.
     {
         const double seekTarget = pendingSeekSamples.exchange (-1.0, std::memory_order_acq_rel);
+        consumedSeekSamples = seekTarget;
         if (seekTarget >= 0.0)
         {
             rubberBandSourceReadSamples = wrapPosition (seekTarget, sourceLength);
@@ -510,14 +545,17 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
         }
     }
 
+    rubberBandLoop = readLoopWindow();
     publicSyncOffsetSamples.store (manualSyncOffsetSamples, std::memory_order_relaxed);
     if (beatSyncPlan.syncEnabled && beatSyncPlan.hasLockedSourcePosition)
     {
-        const double locked = wrapPosition (beatSyncPlan.lockedSourcePositionSamples
-                                             + manualSyncOffsetSamples,
-                                             sourceLength);
-        const double audible = wrapPosition (playheadSamples, sourceLength);
-        const double delta = std::remainder (locked - audible, sourceLength);
+        const double locked = foldIntoLoop (wrapPosition (beatSyncPlan.lockedSourcePositionSamples
+                                                           + manualSyncOffsetSamples,
+                                                           sourceLength), rubberBandLoop);
+        const double audible = foldIntoLoop (wrapPosition (playheadSamples, sourceLength), rubberBandLoop);
+        const bool bothInLoop = rubberBandLoop.active && locked >= rubberBandLoop.in && audible >= rubberBandLoop.in;
+        const double modulus = bothInLoop ? rubberBandLoop.out - rubberBandLoop.in : sourceLength;
+        const double delta = std::remainder (locked - audible, modulus);
         // Slew small phase errors; only an explicit transport discontinuity may
         // reset the stretcher. Never repeatedly reset an unprimed read-ahead cursor.
         if (std::abs (delta) > referenceSampleRate * 0.5)
@@ -649,10 +687,10 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
     // Track what listeners actually heard, not the read-ahead cursor. Besides making
     // the waveform honest, this prevents sync from mistaking normal stretcher
     // look-ahead for phase drift and continuously resetting the processor.
-    playheadSamples = wrapPosition (
+    playheadSamples = wrapPosition (foldIntoLoop (
         playheadSamples + (double) framesRetrieved
                         * referenceSampleRate / currentSampleRate * correctedTempo,
-        sourceLength);
+        rubberBandLoop), sourceLength);
     publicPlayheadSamples.store (playheadSamples, std::memory_order_relaxed);
     return true;
 }
@@ -677,9 +715,25 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
                           const StemCaptureBuffers* isolatedStemCapture)
 {
     const bool wasBuffering = stemBuffering.exchange (false, std::memory_order_relaxed);
+    consumedSeekSamples = -1.0;
     const bool originalOnly = originalMixPlayback.load (std::memory_order_relaxed);
-    auto stemLaneGains = requestedStemGains;
-    if (originalOnly) stemLaneGains[fullMixStem] = 1.0f;
+    // Stem gains glide (kStemGainGlideSeconds, linear) rather than stepping once
+    // per block: a knob turn that steps 512 samples at a time is audible zipper
+    // noise, and a kill from unity to silence is a click. stemLaneGains holds the
+    // CURRENT gains and is advanced once per output sample (or stretcher feed
+    // frame) by advanceStemGains().
+    for (int lane = 0; lane < numStemLanes; ++lane)
+    {
+        const float target = juce::jlimit (0.0f, 3.0f, (originalOnly && lane == fullMixStem)
+                                                           ? 1.0f : requestedStemGains[(size_t) lane]);
+        auto& smoother = stemGainSmoothers[(size_t) lane];
+        if (! stemGainsPrimed || ! shouldPlay) smoother.setCurrentAndTargetValue (target);
+        else                                   smoother.setTargetValue (target);
+    }
+    stemGainsPrimed = true;
+    std::array<float, numStemLanes> stemLaneGains {};
+    for (int lane = 0; lane < numStemLanes; ++lane)
+        stemLaneGains[(size_t) lane] = stemGainSmoothers[(size_t) lane].getCurrentValue();
     std::array<std::shared_ptr<const LoadedAudio>, numStemLanes> laneAudio;
     bool hasAnyAudio = false;
     for (int lane = 0; lane < numStemLanes; ++lane)
@@ -750,9 +804,10 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
     for (int lane = 0; lane < numStemLanes; ++lane)
         if (const auto& audio = laneAudio[(size_t) lane]; audio && audio->streamed)
         {
-            readViews[(size_t) lane].current = audio->streamed->acquireReadView (
-                wrapPosition (readPosition * audio->sourceSampleRate / referenceSampleRate,
-                              (double) audio->numSourceSamples()));
+            const double position = wrapPosition (readPosition * audio->sourceSampleRate / referenceSampleRate,
+                                                  (double) audio->numSourceSamples());
+            if (offlineReads.load (std::memory_order_relaxed)) audio->streamed->waitUntilReady (position);
+            readViews[(size_t) lane].current = audio->streamed->acquireReadView (position);
             readViews[(size_t) lane].previous = audio->streamed->acquirePreviousReadView();
         }
 
@@ -797,6 +852,7 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
     // see the grain read below), so convert the same way line ~503 does.
     {
         const double seekTarget = pendingSeekSamples.exchange (-1.0, std::memory_order_acq_rel);
+        consumedSeekSamples = seekTarget;
         if (seekTarget >= 0.0)
         {
             playheadSamples = useGranularKeyLock ? seekTarget / tempoRatio : seekTarget;
@@ -813,9 +869,9 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
     publicSyncOffsetSamples.store (manualSyncOffsetSamples, std::memory_order_relaxed);
     if (beatSyncPlan.syncEnabled && beatSyncPlan.hasLockedSourcePosition)
     {
-        const double sourceReferencePosition = wrapPosition (
+        const double sourceReferencePosition = foldIntoLoop (wrapPosition (
             beatSyncPlan.lockedSourcePositionSamples + manualSyncOffsetSamples,
-            sourceLength);
+            sourceLength), readLoopWindow());
         playheadSamples = useGranularKeyLock ? sourceReferencePosition / tempoRatio : sourceReferencePosition;
     }
 
@@ -844,10 +900,17 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
 
     for (int i = 0; i < numSamples; ++i)
     {
+        advanceStemGains (stemLaneGains);
         if (hasLoop && ! useGranularKeyLock)
         {
             if (playheadSamples >= loopOut)
                 playheadSamples = loopIn + std::fmod (playheadSamples - loopIn, loopOut - loopIn);
+        }
+        else if (hasLoop && useGranularKeyLock && playheadSamples * tempoRatio >= loopOut)
+        {
+            // Granular key lock runs the playhead in output coordinates
+            // (source = playhead x tempoRatio); fold in source space.
+            playheadSamples = (loopIn + std::fmod (playheadSamples * tempoRatio - loopIn, loopOut - loopIn)) / tempoRatio;
         }
         else
         {

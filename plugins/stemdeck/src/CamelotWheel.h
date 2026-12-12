@@ -125,9 +125,9 @@ inline void drawCamelotWheel (juce::Graphics& g, juce::Rectangle<float> area,
             juce::Colour fill;
             if (isCurrent)      fill = stemdeck::tokens::c (stemdeck::tokens::deckA);
             else if (compat)    fill = stemdeck::tokens::c (stemdeck::tokens::deckA).withAlpha (0.28f);
-            else                fill = stemdeck::tokens::c (stemdeck::tokens::bgControl).brighter (juce::jmax (0.0f, 0.18f - cost * 0.03f));
+            else                fill = stemdeck::tokens::c (stemdeck::tokens::bgControl).darker (juce::jmin (0.18f, cost * 0.03f));
             const bool isHover = haveHover && slot.number == hovered.number && slot.minor == hovered.minor;
-            if (isHover && ! isCurrent) fill = fill.brighter (0.25f);
+            if (isHover && ! isCurrent) fill = fill.darker (0.15f);
 
             g.setColour (fill);
             g.fillPath (path);

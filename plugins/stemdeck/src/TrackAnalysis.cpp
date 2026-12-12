@@ -85,8 +85,11 @@ std::vector<float> makeOnsetEnvelope (const juce::AudioBuffer<float>& audio, int
 // (centred ~125 BPM) to bias toward the perceptually likely tempo, then an
 // explicit octave-error guard that scores {bpm, 2x, 0.5x} by a comb over tempo
 // multiples and keeps the strongest musically-sane candidate.
+thread_local TempoGuardDiagnostics tempoGuardDiagnostics;
+
 float estimateTempoFromOnsets (const std::vector<float>& env, double sampleRate, int hopSize)
 {
+    tempoGuardDiagnostics = {};
     if (env.size() < 16 || sampleRate <= 0.0 || hopSize <= 0)
         return 0.0f;
 
@@ -116,21 +119,69 @@ float estimateTempoFromOnsets (const std::vector<float>& env, double sampleRate,
     }
     if (bestLag <= 0 || best <= 1.0e-9) return 0.0f;
 
-    const double baseBpm = lagToBpm (bestLag);
+    // Sub-lag period. lagToBpm (bestLag) is quantised to 60*fps/k - at hop 512 /
+    // 44.1 kHz that is 126.05 or 129.20, never 128. Measured on real music (FMAK,
+    // 2026-12-06): every DSP tempo sat on that lattice. Refine with the parabolic
+    // vertex of the autocorrelation peak at k*lag for k = 1..8 and fit the period
+    // through the origin (P = sum k*v_k / sum k^2): the k-th peak carries the
+    // same absolute error as the first, so it pins the period k times tighter.
+    // Mean products (not sums) so the falling overlap does not bias long lags.
+    auto meanProduct = [&] (int lag) -> double
+    {
+        if (lag <= 0 || lag >= (int) env.size()) return 0.0;
+        double sum = 0.0;
+        for (size_t i = (size_t) lag; i < env.size(); ++i)
+            sum += (double) env[i] * (double) env[i - (size_t) lag];
+        return sum / (double) (env.size() - (size_t) lag);
+    };
+    double weightedVertex = 0.0, weightSquares = 0.0;
+    for (int k = 1; k <= 8; ++k)
+    {
+        const int centre = k * bestLag;
+        const int radius = juce::jmax (1, k / 2 + 1);
+        if (centre + radius + 1 >= (int) env.size() / 2) break;
+        int peak = centre;
+        double peakValue = meanProduct (centre);
+        for (int lag = centre - radius; lag <= centre + radius; ++lag)
+        {
+            const double v = meanProduct (lag);
+            if (v > peakValue) { peakValue = v; peak = lag; }
+        }
+        const double a = meanProduct (peak - 1), c = meanProduct (peak + 1);
+        const double curvature = a - 2.0 * peakValue + c;
+        const double vertex = (double) peak + (curvature < -1.0e-15 ? juce::jlimit (-0.5, 0.5, 0.5 * (a - c) / curvature) : 0.0);
+        weightedVertex += (double) k * vertex;
+        weightSquares += (double) (k * k);
+    }
+    const double period = weightSquares > 0.0 ? weightedVertex / weightSquares : (double) bestLag;
+    const double baseBpm = (period > 0.5 * bestLag && period < 1.5 * bestLag)
+                         ? framesPerSec * 60.0 / period
+                         : lagToBpm (bestLag);
 
     // Octave-error guard via per-beat SALIENCE: the true (kick-defined) tempo lands
     // its beats on the strong onsets, so its best-phase average onset energy per
     // beat is higher than the double tempo (which alternates kick/weak-offbeat).
     // Weighted by the perceptual prior to break ties (e.g. 174 DnB vs 87).
+    // The comb steps by the FRACTIONAL period. It used to step by bpmToLag (bpm),
+    // a whole frame count: at 174 BPM that is 30 frames for a 29.70-frame beat, so
+    // the comb walked ~17 frames off the kicks over 20 s, the true tempo lost its
+    // salience and 87 won. Same quantisation family as the lag bug above.
     auto salience = [&] (double bpm) -> double
     {
-        const int P = juce::jmax (2, bpmToLag (bpm));
-        const int step = juce::jmax (1, P / 8);
+        const double P = framesPerSec * 60.0 / bpm;
+        if (P < 2.0) return 0.0;
+        const double step = P / 16.0;
         double bestAvg = 0.0;
-        for (int ph = 0; ph < P; ph += step)
+        for (double ph = 0.0; ph < P; ph += step)
         {
             double s = 0.0; int c = 0;
-            for (int f = ph; f < (int) env.size(); f += P) { s += (double) env[(size_t) f]; ++c; }
+            for (double f = ph; f < (double) env.size() - 1.0; f += P)
+            {
+                const auto i = (size_t) f;
+                // a beat lands on the stronger of the two frames it falls between
+                s += (double) juce::jmax (env[i], env[i + 1]);
+                ++c;
+            }
             if (c > 0) bestAvg = juce::jmax (bestAvg, s / (double) c);
         }
         return bestAvg;
@@ -143,7 +194,72 @@ float estimateTempoFromOnsets (const std::vector<float>& env, double sampleRate,
         const double sc = salience (cand) * prior (cand);
         if (sc > bestScore) { bestScore = sc; bestBpm = cand; }
     }
+
+    // 3:2 as well as 2:1. On GiantSteps (2026-12-07) DSP reported exactly 2/3 of
+    // the tempo on 11 of 36 tracks (116.67 for drum & bass at 175): the
+    // autocorrelation peaks at the dotted-beat lag of a breakbeat, and a guard that
+    // only tries x2 / x0.5 can never get back from a ternary error.
+    // The ternary move is judged on salience ALONE. The prior is a 2:1 tie-breaker;
+    // a 3:2 step is 0.585 octaves, so with the prior a clean 174 click track was
+    // pulled to 116 (measured). Neither comb nests in the other, so their
+    // per-beat salience is directly comparable.
+    // UPWARD ONLY. Allowing x2/3 as well moved 7 correct four-on-the-floor tracks
+    // down to 2/3 (120 -> 80, 95 -> 63) while fixing the breakbeat ones: a net
+    // gain that was a coin flip per track. Every observed ternary error was the
+    // autocorrelation locking to the dotted-beat lag, which reads LOW; none read
+    // high, so the guard only corrects in that direction.
+    //
+    // Two bands, fitted on the 657-track GiantSteps Tempo set (2026-12-08). Up to
+    // 180 BPM a weaker margin (0.8) is enough: that is where drum & bass read at
+    // 2/3 tempo lands. Above 180 the original strict margin (1.05) stays. A
+    // single 0.8 / 180 rule scored nearly as well on that all-EDM set, but
+    // dropping the upper band cut three FMAK (non-EDM) tracks to 2/3 of their
+    // previous tempo, so do not simplify this back to one band. Candidate rules
+    // can be scored offline from the corpus gate's dspTempoGuard fields.
+    auto& diag = tempoGuardDiagnostics;
+    diag.autocorrBpm = baseBpm;
+    diag.binaryBpm = bestBpm;
+    diag.salience = salience (bestBpm);
+    diag.salienceUp = salience (bestBpm * 1.5);
+    diag.salienceDown = salience (bestBpm * 2.0 / 3.0);
+    diag.salienceDouble = salience (bestBpm * 2.0);
+    diag.salienceHalf = salience (bestBpm * 0.5);
+
+    if (const double up = bestBpm * 1.5;
+        (up <= 180.0 && diag.salienceUp > diag.salience * 0.8)
+        || (up <= 210.0 && diag.salienceUp > diag.salience * 1.05))
+        bestBpm = up;
+    diag.finalBpm = bestBpm;
     return juce::jlimit (40.0f, 240.0f, (float) bestBpm);
+}
+
+// Moves each beat (in samples, on a whole onset frame) to the parabolic vertex of
+// the local onset peak, when there is one: a beat the tracker bridged through a
+// quiet passage has no peak and keeps its frame. Order is preserved.
+void refineBeatsToOnsetPeaks (std::vector<double>& beats, const std::vector<float>& env, int hopSize)
+{
+    if (env.size() < 3 || hopSize <= 0) return;
+    auto sorted = env;
+    std::nth_element (sorted.begin(), sorted.begin() + (long) (sorted.size() / 2), sorted.end());
+    const double median = sorted[sorted.size() / 2];
+    const int last = (int) env.size() - 1;
+    double previous = -1.0;
+    for (auto& beat : beats)
+    {
+        const int f = juce::jlimit (0, last, (int) std::lround (beat / (double) hopSize));
+        int peak = f;
+        if (f > 0 && env[(size_t) (f - 1)] > env[(size_t) peak]) peak = f - 1;
+        if (f < last && env[(size_t) (f + 1)] > env[(size_t) peak]) peak = f + 1;
+        if (peak > 0 && peak < last && (double) env[(size_t) peak] > 2.0 * median)
+        {
+            const double a = env[(size_t) (peak - 1)], b = env[(size_t) peak], c = env[(size_t) (peak + 1)];
+            const double curvature = a - 2.0 * b + c;
+            const double offset = curvature < -1.0e-12 ? juce::jlimit (-0.5, 0.5, 0.5 * (a - c) / curvature) : 0.0;
+            const double refined = ((double) peak + offset) * (double) hopSize;
+            if (refined > previous) beat = refined;
+        }
+        previous = beat;
+    }
 }
 
 // Dynamic-programming beat tracker (Ellis 2007): find the beat sequence that
@@ -437,6 +553,8 @@ float TrackAnalyzer::goertzelPower (const juce::AudioBuffer<float>& audio, int s
     return (float) juce::jmax (0.0, q1 * q1 + q2 * q2 - coeff * q1 * q2);
 }
 
+TempoGuardDiagnostics TrackAnalyzer::lastTempoGuardDiagnostics() noexcept { return tempoGuardDiagnostics; }
+
 TrackAnalysis TrackAnalyzer::analyze (const juce::AudioBuffer<float>& audio, double sampleRate)
 {
     TrackAnalysis result;
@@ -473,6 +591,9 @@ TrackAnalysis TrackAnalyzer::analyze (const juce::AudioBuffer<float>& audio, dou
     const double firstTransient = result.transientAnchorSamples.empty() ? 0.0 : result.transientAnchorSamples.front();
     if (trackedBeats.size() >= 6)
     {
+        // The DP tracker places beats on whole onset frames (11.6 ms at hop 512);
+        // move each to the parabolic vertex of its onset peak.
+        refineBeatsToOnsetPeaks (trackedBeats, onsetEnvelope, onsetHopSize);
         result.beatGridSamples = std::move (trackedBeats);
         int downbeatIndex = 0;
         result.beatsPerBar    = detectMeter (result.beatGridSamples, onsetEnvelope, onsetHopSize, downbeatIndex);

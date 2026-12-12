@@ -11,8 +11,6 @@ float makeOnePoleCoeff (double sampleRate, float hz)
 void EQProcessor::prepare (double sampleRate, int)
 {
     lowCoeff = makeOnePoleCoeff (sampleRate, 220.0f);
-    midLowCoeff = makeOnePoleCoeff (sampleRate, 350.0f);
-    midHighCoeff = makeOnePoleCoeff (sampleRate, 3200.0f);
     highCoeff = makeOnePoleCoeff (sampleRate, 6000.0f);
     reset();
 }
@@ -30,17 +28,17 @@ float EQProcessor::dbToGain (float db)
 
 float EQProcessor::processOne (float input, ChannelState& s, float lowGain, float midGain, float highGain)
 {
-    s.lowState += lowCoeff * (input - s.lowState);
-    s.midLowState += midLowCoeff * (input - s.midLowState);
-    s.midHighState += midHighCoeff * (input - s.midHighState);
+    s.lowState  += lowCoeff  * (input - s.lowState);
     s.highState += highCoeff * (input - s.highState);
 
-    const float low = s.lowState;
-    const float mid = s.midHighState - s.midLowState;
+    // The three bands add up to the input exactly, and only the CHANGE to each band is
+    // added to it. With every knob at zero the output is the input, bit for bit. The
+    // earlier version blended in a second, narrower mid band and so took up to 1.9 dB
+    // off every track with the EQ untouched.
+    const float low  = s.lowState;
     const float high = input - s.highState;
-    const float dryMid = input - low - high;
-
-    return low * lowGain + (0.65f * mid + 0.35f * dryMid) * midGain + high * highGain;
+    const float mid  = s.highState - s.lowState;
+    return input + low * (lowGain - 1.0f) + mid * (midGain - 1.0f) + high * (highGain - 1.0f);
 }
 
 void EQProcessor::processSample (float& left, float& right, float lowDb, float midDb, float highDb)

@@ -20,7 +20,8 @@ struct BeatGridDecoder
 {
     struct Result
     {
-        std::vector<int> frames;
+        std::vector<int> frames;      // decoded beat frames (the Viterbi path)
+        std::vector<double> positions; // the same beats refined to fractional frames
         double bpm = 0.0;
         double confidence = 0.0;
         int referencePeriodFrames = 0;
@@ -182,17 +183,50 @@ struct BeatGridDecoder
         result.frames = std::move (reverseFrames);
         result.referencePeriodFrames = referencePeriod;
 
-        std::vector<int> intervals;
-        intervals.reserve (result.frames.size() - 1);
+        // ── Sub-frame refinement ───────────────────────────────────────────────
+        // The path lives on whole frames (20 ms at 50 fps). Reporting tempo as
+        // 60*fps / median-integer-interval quantised it to 60*fps/k: 125.00 or
+        // 130.43 BPM, never 128 - the most common tempo in the target genre - and
+        // every beat time carried up to +-10 ms of grid error. Measured on the
+        // first real-music run (FMAK, 2026-12-06): all 30 neural tempos sat
+        // exactly on that lattice. The fixtures only ever used 120 BPM, which is
+        // exactly 25 frames, so no test could see it.
+        //
+        // Each beat with real evidence moves to the parabolic vertex of its local
+        // activation peak. Beats the path bridged through silence keep their frame.
+        result.positions.reserve (result.frames.size());
         double selectedStrength = 0.0;
-        for (size_t i = 0; i < result.frames.size(); ++i)
+        for (const int f : result.frames)
         {
-            selectedStrength += std::max (0.0, ((double) activation[(size_t) result.frames[i]] - median) / scale);
-            if (i > 0)
-                intervals.push_back (result.frames[i] - result.frames[i - 1]);
+            selectedStrength += std::max (0.0, ((double) activation[(size_t) f] - median) / scale);
+            double position = (double) f;
+            int peak = f;
+            if (f > 0 && activation[(size_t) (f - 1)] > activation[(size_t) peak]) peak = f - 1;
+            if (f + 1 < frameCount && activation[(size_t) (f + 1)] > activation[(size_t) peak]) peak = f + 1;
+            if (peak > 0 && peak + 1 < frameCount
+                && ((double) activation[(size_t) peak] - median) > 0.5 * scale)
+            {
+                const double a = activation[(size_t) (peak - 1)];
+                const double b = activation[(size_t) peak];
+                const double c = activation[(size_t) (peak + 1)];
+                const double curvature = a - 2.0 * b + c;
+                const double offset = curvature < -1.0e-9 ? std::clamp (0.5 * (a - c) / curvature, -0.5, 0.5) : 0.0;
+                position = (double) peak + offset;
+            }
+            result.positions.push_back (position);
         }
-        std::sort (intervals.begin(), intervals.end());
-        const double medianPeriod = (double) intervals[intervals.size() / 2];
+
+        // ── Tempo: median slope over long spans ────────────────────────────────
+        // A span of k beats divides any residual position error by k, and the
+        // median over all spans ignores a stray beat or a short wrong section.
+        const size_t beats = result.positions.size();
+        const size_t span = std::clamp<size_t> ((beats - 1) / 2, 1, 32);
+        std::vector<double> slopes;
+        slopes.reserve (beats - span);
+        for (size_t i = 0; i + span < beats; ++i)
+            slopes.push_back ((result.positions[i + span] - result.positions[i]) / (double) span);
+        std::sort (slopes.begin(), slopes.end());
+        const double medianPeriod = slopes[slopes.size() / 2];
         result.bpm = medianPeriod > 0.0 ? 60.0 * framesPerSecond / medianPeriod : 0.0;
 
         // Regularity must be measured against something the BACKTRACK DID NOT PRODUCE.
@@ -208,7 +242,7 @@ struct BeatGridDecoder
         // HIGHER (0.98) than a correct but quiet one (0.77). The gate protecting the DSP
         // grid from a bad neural override was close to inoperative, and inverted.
         //
-        // The median interval is an independent reference: it comes from the decoded frames
+        // The median span period is an independent reference: it comes from the decoded frames
         // as a population, not from the per-state period that placed any individual beat. A
         // grid with gradual tempo drift still scores high (small per-interval deviations,
         // which the tempo-state path is designed to permit); a grid whose spacing wanders
@@ -222,12 +256,12 @@ struct BeatGridDecoder
         // CLAUDE.md §11 that is not judgeable on synthetic input — it needs the real-music
         // corpus (§10 item 4).
         double timingError = 0.0;
-        for (size_t i = 1; i < result.frames.size(); ++i)
+        for (size_t i = 1; i < beats; ++i)
         {
-            const double actual = (double) (result.frames[i] - result.frames[i - 1]);
+            const double actual = result.positions[i] - result.positions[i - 1];
             timingError += std::abs (actual - medianPeriod) / std::max (1.0, medianPeriod);
         }
-        const double regularity = 1.0 / (1.0 + timingError / (double) intervals.size());
+        const double regularity = 1.0 / (1.0 + timingError / (double) (beats - 1));
         const double evidence = selectedStrength / (double) result.frames.size();
         // Map arbitrarily strong evidence asymptotically instead of hard-clamping
         // it to 1.0. A generated click can be extremely clear, but the decoder

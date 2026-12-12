@@ -38,10 +38,10 @@ juce::Font eyebrow (float h) { juce::Font f (juce::FontOptions (h, juce::Font::b
 
 void panel (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour top, juce::Colour bot)
 {
-    g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(), bot, r.getX(), r.getBottom(), false));
-    g.fillRoundedRectangle (r, radius);
-    g.setColour (pal::hair);
-    g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+    // Flat: one solid tone, no gradient, no frame.
+    juce::ignoreUnused (bot);
+    g.setColour (top);
+    g.fillRoundedRectangle (r, juce::jmin (radius, 6.0f));
 }
 
 // A precise selection outline, not four blurred-looking overdraw passes.
@@ -105,13 +105,9 @@ juce::Colour ArrangementView::deckColour (int deck)
 void ArrangementView::paint (juce::Graphics& g)
 {
     auto full = getLocalBounds().toFloat();
-    // Background: deep gradient + a faint top glow.
-    g.setGradientFill (juce::ColourGradient (pal::bgTop, 0, 0, pal::bgBot, 0, full.getHeight(), false));
+    // Background: one flat tone.
+    juce::ignoreUnused (full);
     g.fillAll (pal::bgTop);
-    g.fillRect (full);
-    g.setGradientFill (juce::ColourGradient (pal::accent.withAlpha (0.06f), full.getCentreX(), -40.0f,
-                                             juce::Colours::transparentBlack, full.getCentreX(), 120.0f, false));
-    g.fillRect (full.removeFromTop (140.0f));
 
     auto bounds = getLocalBounds();
     auto header = bounds.removeFromTop (34);

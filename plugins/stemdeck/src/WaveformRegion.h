@@ -44,7 +44,7 @@ public:
                        stemdeck::tokens::c (stemdeck::tokens::deckB),   // DRM blue
                        stemdeck::tokens::c (stemdeck::tokens::deckA),   // BAS teal
                        stemdeck::tokens::c (stemdeck::tokens::stemOth) };  // OTH neutral
-        stemLabel  = { "VOX", "DRM", "BAS", "OTH" };
+        stemLabel  = { "Vocals", "Drums", "Bass", "Other" };
     }
 
     // ── Data (abs peaks 0..1 across the WHOLE track; same length per stem) ────────
@@ -67,13 +67,36 @@ public:
             repaint();
         }
     }
+    // Peaks are extracted once per load; the Blocks board draws from the same set.
+    const std::vector<float>& getStemPeaks (int stem) const { return stems[(size_t) juce::jlimit (0, kNumStems - 1, stem)]; }
     void setStructure (std::vector<StructureRegion> s) { structure = std::move (s); repaint(); }
 
     // Key-over-time (§6.2 Phase 0): (normalised-position, camelotLabel, colour) segments
     // drawn as a thin strip in the overview so modulations are visible at a glance.
     struct KeyBand { float startNorm = 0.0f, endNorm = 0.0f; juce::String label; juce::Colour colour; };
     void setKeyBands (std::vector<KeyBand> k) { keyBands = std::move (k); repaint(); }
-    void setStemMuted (int stem, bool m) { if (juce::isPositiveAndBelow (stem, kNumStems)) { muted[(size_t) stem] = m; repaint(); } }
+    void setStemMuted (int stem, bool m) { if (juce::isPositiveAndBelow (stem, kNumStems) && muted[(size_t) stem] != m) { muted[(size_t) stem] = m; repaint(); } }
+    void setStemSoloed (int stem, bool on) { if (juce::isPositiveAndBelow (stem, kNumStems) && soloed[(size_t) stem] != on) { soloed[(size_t) stem] = on; repaint(); } }
+
+    // Which separator is feeding the stem knobs right now. The knobs work the
+    // instant a track loads; this says HOW WELL — the live crossover split, the
+    // neural stems still arriving, or the finished neural set.
+    enum class StemSource { none, live, preparing, neural };
+    void setStemSource (StemSource source, float progress01 = 0.0f)
+    {
+        const int pct = juce::roundToInt (juce::jlimit (0.0f, 1.0f, progress01) * 100.0f);
+        if (source == stemSource && pct == stemSourcePercent) return;
+        stemSource = source; stemSourcePercent = pct; repaint();
+    }
+    StemSource getStemSource() const noexcept { return stemSource; }
+
+    // Column header strip height: the tap target that kills/restores a stem.
+    static constexpr int kStemHeaderHeight = 18;
+    juce::Rectangle<int> stemHeaderRect (int stem) const
+    {
+        return juce::isPositiveAndBelow (stem, kNumStems)
+            ? columnRects()[(size_t) stem].withHeight (kStemHeaderHeight) : juce::Rectangle<int>();
+    }
     void setHotCues (std::array<HotCue, 8> c) { hotCues = std::move (c); repaint(); }
     void setWarpMarkers (std::vector<WarpMarkerView> markers)
     {
@@ -151,6 +174,9 @@ public:
     // the flat WaveformDisplay drop target.
     std::function<void (const juce::StringArray&)> onFilesDropped;
     std::function<void (float)> onSeekNorm;   // overview click -> jump the playhead (0..1)
+    // Tap a column header to kill/restore that stem (djay-style); Option- or
+    // right-click solos it. Column index is DISPLAY order (VOX, DRM, BAS, OTH).
+    std::function<void (int column, bool solo)> onStemHeaderClicked;
     std::function<void (float)> onSetDownbeatNorm; // Option-click overview -> grid anchor
     std::function<void()> onBeginWarpEdit;
     // Drag a detailed beat line, or Shift-click the overview, to add an anchor.
@@ -160,6 +186,13 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (onStemHeaderClicked)
+            for (int stem = 0; stem < kNumStems; ++stem)
+                if (stemHeaderRect (stem).contains (e.getPosition()))
+                {
+                    onStemHeaderClicked (stem, e.mods.isAltDown() || e.mods.isPopupMenu());
+                    return;
+                }
         if (detailRect.contains (e.getPosition()))
         {
             float t0, t1; visibleWindow (t0, t1);
@@ -379,10 +412,13 @@ public:
         auto top = b.removeFromTop (30);
         toggleRect = top.removeFromRight (86).reduced (3);
         zoomRect = top.removeFromRight (96).reduced (3);
+        const auto sourceRect = stemSource == StemSource::none || top.getWidth() < 220
+                              ? juce::Rectangle<int>() : top.removeFromRight (62).reduced (3);
         overviewRect = top.reduced (4, 3);
         drawOverview (g, overviewRect.toFloat());
         drawToggle (g, toggleRect);
         drawZoom (g, zoomRect);
+        drawStemSource (g, sourceRect);
 
         // ── Detail: bar gutter + four vertical stem columns ────────────────────
         b.removeFromTop (2);
@@ -421,8 +457,8 @@ public:
 
         if (dragOver)
         {
-            g.setColour (stemdeck::tokens::c (stemdeck::tokens::deckA).withAlpha (0.9f));
-            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 6.0f, 2.0f);
+            g.setColour (stemdeck::tokens::c (stemdeck::tokens::deckA).withAlpha (0.12f));
+            g.fillRoundedRectangle (getLocalBounds().toFloat(), stemdeck::tokens::radiusWell);
         }
     }
 
@@ -557,17 +593,47 @@ private:
         }
     }
 
+    void drawStemSource (juce::Graphics& g, juce::Rectangle<int> r)
+    {
+        if (r.isEmpty()) return;
+        using namespace stemdeck::tokens;
+        juce::String text; juce::Colour tone;
+        switch (stemSource)
+        {
+            case StemSource::live:      text = "LIVE";  tone = c (fgSecondary); break;
+            case StemSource::preparing: text = "AI " + juce::String (stemSourcePercent) + "%"; tone = c (warn2); break;
+            case StemSource::neural:    text = "AI";    tone = c (deckA); break;
+            case StemSource::none:      return;
+        }
+        g.setColour (tone.withAlpha (0.14f));
+        g.fillRoundedRectangle (r.toFloat(), 4.0f);
+        g.setColour (tone);
+        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+        g.drawText (text, r, juce::Justification::centred);
+    }
+
     void drawStemColumn (juce::Graphics& g, juce::Rectangle<int> col, int stem)
     {
-        const float dim = muted[(size_t) stem] ? 0.4f : 1.0f;
+        const bool isMuted = muted[(size_t) stem];
+        const float dim = isMuted ? 0.4f : 1.0f;
         auto rf = col.toFloat();
         g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgPanel2));
         g.fillRoundedRectangle (rf, 3.0f);
 
-        // Label (always visible, in the stem colour).
-        g.setColour (stemColour[(size_t) stem].withMultipliedAlpha (dim));
-        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
-        g.drawText (stemLabel[(size_t) stem], col.removeFromTop (13), juce::Justification::centred);
+        // Header: a tap target, drawn as one. Lit in the stem colour while the
+        // stem plays, hollow + "OFF" while killed, ringed while soloed.
+        {
+            auto header = col.removeFromTop (kStemHeaderHeight).reduced (2, 2).toFloat();
+            const auto colour = stemColour[(size_t) stem];
+            // Soloed reads as a stronger tone step, not a ring.
+            g.setColour (isMuted ? stemdeck::tokens::c (stemdeck::tokens::bgControl)
+                                 : colour.withAlpha (soloed[(size_t) stem] ? 0.42f : 0.20f));
+            g.fillRoundedRectangle (header, 3.0f);
+            g.setColour (isMuted ? stemdeck::tokens::c (stemdeck::tokens::fgMuted) : colour);
+            g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+            g.drawText (isMuted ? stemLabel[(size_t) stem] + " off" : stemLabel[(size_t) stem],
+                        header, juce::Justification::centred);
+        }
 
         auto body = col.toFloat();
         const auto& peaks = stems[(size_t) stem];
@@ -723,6 +789,9 @@ private:
     std::array<std::vector<float>, kNumStems> clipPositions;
     std::array<juce::Colour, kNumStems> stemColour;
     std::array<juce::String, kNumStems> stemLabel;
+    std::array<bool, kNumStems> soloed {};
+    StemSource stemSource = StemSource::none;
+    int stemSourcePercent = 0;
     std::array<bool, kNumStems> muted { { false, false, false, false } };
     std::vector<StructureRegion> structure;
     std::vector<KeyBand> keyBands;

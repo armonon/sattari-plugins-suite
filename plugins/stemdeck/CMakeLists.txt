@@ -144,10 +144,40 @@ sattari_add_plugin(
         src/HostGraph.cpp
         src/MainPluginEditor.cpp
         src/MainPluginEditor_Arrangement.cpp
+        src/MainPluginEditor_ArrangementInput.cpp
+        src/MainPluginEditor_ArrangementState.cpp
+        src/MainPluginEditor_ArrangementEditing.cpp
+        src/MainPluginEditor_ArrangementPaint.cpp
         src/MainPluginEditor_DragDrop.cpp
         src/MainPluginEditor_Surfaces.cpp
+        src/MainPluginEditor_Session.cpp
+        src/MainPluginEditor_Blocks.cpp
+        src/MainPluginEditor_BlocksArrange.cpp
+        src/MainPluginEditor_MasterPages.cpp
+        src/MainPluginEditor_TrackTools.cpp
+        src/MainPluginEditor_SourcePage.cpp
+        src/MainPluginEditor_ArrangementStems.cpp
         src/MainPluginEditor_Workflows.cpp
+        src/MainPluginEditor_Channels.cpp
+        src/MainPluginEditor_Recording.cpp
+        src/MainPluginEditor_Project.cpp
+        src/MainPluginEditor_Plugins.cpp
+        src/MainPluginEditor_Browser.cpp
+        src/MainPluginEditor_Commands.cpp
+        src/MainPluginEditor_Paint.cpp
+        src/MainPluginEditor_Decks.cpp
+        src/MainPluginEditor_Layout.cpp
+        src/MainPluginEditor_Timer.cpp
+        src/MainPluginEditor_DeckTools.cpp
+        src/MainPluginEditor_Midi.cpp
         src/MainPluginProcessor.cpp
+        src/MainPluginProcessor_Session.cpp
+        src/MainPluginProcessor_Events.cpp
+        src/MainPluginProcessor_Loading.cpp
+        src/MainPluginProcessor_Transport.cpp
+        src/MainPluginProcessor_Recording.cpp
+        src/MainPluginProcessor_Analysis.cpp
+        src/MainPluginProcessor_State.cpp
         src/MasterRecorder.cpp
         src/MixerSection.cpp
         src/MusicLibraryView.cpp
@@ -160,6 +190,7 @@ sattari_add_plugin(
         src/SessionModel.cpp
         src/SessionCapture.cpp
         src/RealTimeStemSeparator.cpp
+        src/StemPrint.cpp
         src/NeuralBeatEngine.cpp
         src/NeuralStemEngine.cpp
         src/AppleStemEngine.cpp
@@ -418,6 +449,7 @@ add_executable(StemDeckArchitectureContract
         src/PluginSandboxClient.cpp
         src/PerformanceRecorder.cpp
         src/RealTimeStemSeparator.cpp
+        src/StemPrint.cpp
         src/NeuralBeatEngine.cpp
         src/NeuralStemEngine.cpp
         src/AppleStemEngine.cpp
@@ -657,6 +689,44 @@ target_link_libraries(StemDeckRendererTest
             juce::juce_recommended_warning_flags)
 stemdeck_link_tracktion(StemDeckRendererTest)
 
+# ── Tempo re-export (perform at 124, export at 128, key-locked offline stretch) ─
+add_executable(StemDeckTempoReexport
+    EXCLUDE_FROM_ALL
+        tests/stemdeck_tempo_reexport.cpp
+        src/SessionCapture.cpp
+        src/SessionModel.cpp)
+add_dependencies(StemDeckTempoReexport SattariStemDeck)
+target_include_directories(StemDeckTempoReexport PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckTempoReexport PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(StemDeckTempoReexport
+    PRIVATE juce::juce_audio_utils
+    PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
+            juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckTempoReexport)
+sattari_enable_rubberband(StemDeckTempoReexport SATTARI_STEMDECK_HAS_RUBBERBAND)
+
+# ── Tempo re-export through the app's export job (ArrangementMixdownJob) ───────
+add_executable(StemDeckTempoExportJob
+    EXCLUDE_FROM_ALL
+        tests/stemdeck_tempo_export_job.cpp
+        src/EQProcessor.cpp
+        src/FilterProcessor.cpp)
+add_dependencies(StemDeckTempoExportJob SattariStemDeck)
+target_include_directories(StemDeckTempoExportJob PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckTempoExportJob PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(StemDeckTempoExportJob
+    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
+            juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckTempoExportJob)
+sattari_enable_rubberband(StemDeckTempoExportJob SATTARI_STEMDECK_HAS_RUBBERBAND)
+
 # ── Session export (render -> WAV + tracklist + cue sheet) ─────────────────────
 add_executable(StemDeckExportTest
     EXCLUDE_FROM_ALL
@@ -816,6 +886,16 @@ target_link_libraries(StemDeckLayout
     PRIVATE juce::juce_gui_basics juce::juce_graphics
     PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS} juce::juce_recommended_warning_flags)
 
+# ── Blocks wording and rules (pure logic) ─────────────────────────────────────
+add_executable(StemDeckBlocks EXCLUDE_FROM_ALL tests/stemdeck_blocks.cpp)
+add_dependencies(StemDeckBlocks SattariStemDeck)
+target_include_directories(StemDeckBlocks PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckBlocks PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckBlocks
+    PRIVATE juce::juce_core
+    PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS} juce::juce_recommended_warning_flags)
+
 # ── Stem gain knob render (verify the 0/100/200 arc knob via PNG) ───────────────
 add_executable(StemDeckStemKnobRender EXCLUDE_FROM_ALL tests/stemdeck_stemknob_render.cpp)
 add_dependencies(StemDeckStemKnobRender SattariStemDeck)
@@ -834,14 +914,20 @@ add_executable(StemDeckStemFx EXCLUDE_FROM_ALL
     src/DeckPlayer.cpp
     src/EQProcessor.cpp
     src/FilterProcessor.cpp
+    src/HostGraph.cpp
+    src/PluginSandboxClient.cpp
     src/RealTimeStemSeparator.cpp
+    src/StemPrint.cpp
     src/TimePitchEngine.cpp
     src/TrackAnalysis.cpp
     src/WarpEngine.cpp)
 add_dependencies(StemDeckStemFx SattariStemDeck)
 target_include_directories(StemDeckStemFx PRIVATE
     src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
-target_compile_definitions(StemDeckStemFx PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_compile_definitions(StemDeckStemFx PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    # StemPrint renders hosted stem inserts through HostGraph (2026-12-12).
+    JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(StemDeckStemFx
     PRIVATE juce::juce_audio_utils
     PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
@@ -929,6 +1015,73 @@ stemdeck_link_tracktion(StemDeckArrangementEditing)
 sattari_enable_rubberband(StemDeckArrangementEditing SATTARI_STEMDECK_HAS_RUBBERBAND)
 stemdeck_enable_onnx(StemDeckArrangementEditing)
 
+# ── Stem prints: clean per-stem files from a performed take ───────────────────
+add_executable(StemDeckStemPrint EXCLUDE_FROM_ALL
+    tests/stemdeck_stem_print.cpp)
+target_include_directories(StemDeckStemPrint PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckStemPrint PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckStemPrint
+    PRIVATE SattariStemDeck
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckStemPrint)
+sattari_enable_rubberband(StemDeckStemPrint SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckStemPrint)
+
+# ── Sound check on real songs (needs a folder of them, so not a contract) ─────
+add_executable(StemDeckSoundCheck EXCLUDE_FROM_ALL
+    tests/stemdeck_sound_check.cpp)
+target_include_directories(StemDeckSoundCheck PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckSoundCheck PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckSoundCheck
+    PRIVATE SattariStemDeck
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckSoundCheck)
+sattari_enable_rubberband(StemDeckSoundCheck SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckSoundCheck)
+
+# rekordbox / Traktor / Serato import: every format built to its published layout.
+add_executable(StemDeckLibraryImport EXCLUDE_FROM_ALL
+    tests/stemdeck_library_import.cpp)
+target_include_directories(StemDeckLibraryImport PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckLibraryImport PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckLibraryImport
+    PRIVATE SattariStemDeck
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckLibraryImport)
+sattari_enable_rubberband(StemDeckLibraryImport SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckLibraryImport)
+add_test(NAME StemDeckLibraryImport COMMAND StemDeckLibraryImport)
+set_tests_properties(StemDeckLibraryImport PROPERTIES LABELS "stemdeck;contract" TIMEOUT 60)
+
+add_executable(StemDeckStretchCheck EXCLUDE_FROM_ALL
+    tests/stemdeck_stretch_check.cpp)
+target_include_directories(StemDeckStretchCheck PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckStretchCheck PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckStretchCheck
+    PRIVATE SattariStemDeck
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckStretchCheck)
+sattari_enable_rubberband(StemDeckStretchCheck SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckStretchCheck)
+
+# ── The built VST3, loaded from its file the way a host loads it ──────────────
+# Links no StemDeck code, so it can only see what a DAW would see.
+add_executable(StemDeckPluginCheck EXCLUDE_FROM_ALL tests/stemdeck_plugin_check.cpp)
+target_compile_definitions(StemDeckPluginCheck PRIVATE
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=0
+    JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckPluginCheck PRIVATE
+    juce::juce_audio_processors juce::juce_gui_basics
+    juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # ── A1 phase 5: THE GATE — replay must be sample-identical to the live pass ────
 add_executable(StemDeckReplayHash EXCLUDE_FROM_ALL tests/stemdeck_replayhash.cpp)
 target_include_directories(StemDeckReplayHash PRIVATE
@@ -942,6 +1095,36 @@ target_link_libraries(StemDeckReplayHash
 stemdeck_link_tracktion(StemDeckReplayHash)
 sattari_enable_rubberband(StemDeckReplayHash SATTARI_STEMDECK_HAS_RUBBERBAND)
 stemdeck_enable_onnx(StemDeckReplayHash)
+
+# Session clip grid: quantized launch timing, real-deck playback inside the clip,
+# phase lock to the project grid, and sample-identical capture/replay of launches.
+add_executable(StemDeckSessionClips EXCLUDE_FROM_ALL tests/stemdeck_session_clips.cpp)
+target_include_directories(StemDeckSessionClips PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckSessionClips PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckSessionClips
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckSessionClips)
+sattari_enable_rubberband(StemDeckSessionClips SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckSessionClips)
+
+# Mode-aware key matching: exhaustive maths, the render path, one-tap match +
+# capture on the real processor.
+add_executable(StemDeckKeyMatch EXCLUDE_FROM_ALL tests/stemdeck_key_match.cpp)
+target_include_directories(StemDeckKeyMatch PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckKeyMatch PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckKeyMatch
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckKeyMatch)
+sattari_enable_rubberband(StemDeckKeyMatch SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckKeyMatch)
 
 # The processor must publish its master clock into the dispatcher, so captured events
 # carry TIME and not just order. Drives the production record path only — deliberately
@@ -1187,20 +1370,55 @@ add_executable(StemDeckTrackDeckBody EXCLUDE_FROM_ALL
     src/DeckPlayer.cpp
     src/EQProcessor.cpp
     src/FilterProcessor.cpp
+    src/HostGraph.cpp
+    src/PluginSandboxClient.cpp
     src/RealTimeStemSeparator.cpp
+    src/StemPrint.cpp
     src/TimePitchEngine.cpp
     src/TrackAnalysis.cpp
     src/WarpEngine.cpp)
 add_dependencies(StemDeckTrackDeckBody SattariStemDeck)
 target_include_directories(StemDeckTrackDeckBody PRIVATE
     src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
-target_compile_definitions(StemDeckTrackDeckBody PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_compile_definitions(StemDeckTrackDeckBody PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    # StemPrint renders hosted stem inserts through HostGraph (2026-12-12).
+    JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(StemDeckTrackDeckBody
     PRIVATE juce::juce_audio_utils
     PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
             juce::juce_recommended_warning_flags)
 stemdeck_link_tracktion(StemDeckTrackDeckBody)
 sattari_enable_rubberband(StemDeckTrackDeckBody SATTARI_STEMDECK_HAS_RUBBERBAND)
+
+# ── Stem knob contract: instant live split, click-free glide, clean engage ─────
+add_executable(StemDeckStemKnobs EXCLUDE_FROM_ALL
+    tests/stemdeck_stem_knobs.cpp
+    src/BeatSyncEngine.cpp
+    src/ChunkedAudioFile.cpp
+    src/DeckPlayer.cpp
+    src/EQProcessor.cpp
+    src/FilterProcessor.cpp
+    src/HostGraph.cpp
+    src/PluginSandboxClient.cpp
+    src/RealTimeStemSeparator.cpp
+    src/StemPrint.cpp
+    src/TimePitchEngine.cpp
+    src/TrackAnalysis.cpp
+    src/WarpEngine.cpp)
+add_dependencies(StemDeckStemKnobs SattariStemDeck)
+target_include_directories(StemDeckStemKnobs PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckStemKnobs PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    # StemPrint renders hosted stem inserts through HostGraph (2026-12-12).
+    JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(StemDeckStemKnobs
+    PRIVATE juce::juce_audio_utils
+    PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
+            juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckStemKnobs)
+sattari_enable_rubberband(StemDeckStemKnobs SATTARI_STEMDECK_HAS_RUBBERBAND)
 
 # ── Channel-architecture scaffolding compile + smoke check (Step 1a) ───────────
 add_executable(StemDeckChannelCompile EXCLUDE_FROM_ALL tests/stemdeck_channel_compile.cpp)
@@ -1334,14 +1552,19 @@ if(BUILD_TESTING)
         StemDeckCaptureTest
         StemDeckRenderTest
         StemDeckRendererTest
+        StemDeckTempoReexport
+        StemDeckTempoExportJob
         StemDeckExportTest
         StemDeckLoudnessTest
         StemDeckStructureTest
         StemDeckLayout
         StemDeckArrangementEditing
+        StemDeckStemPrint
+        StemDeckBlocks
         StemDeckStemFx
         StemDeckKeyLockTest
         StemDeckReplayHash
+        StemDeckSessionClips
         StemDeckIntentClock
         StemDeckRecordingHealth
         StemDeckChannelIdentity
@@ -1355,6 +1578,8 @@ if(BUILD_TESTING)
         StemDeckPdc
         StemDeckChannelDropout
         StemDeckTrackDeckBody
+        StemDeckStemKnobs
+        StemDeckKeyMatch
         StemDeckChannelCompile
         StemDeckResamplerTest
         StemDeckNeuralBeatSmoke
@@ -1368,7 +1593,11 @@ if(BUILD_TESTING)
             # CPU-bound, four times (including a 30s waits-for-progress step) —
             # 120s is tight for that specific test even though it's generous for
             # every other zero-arg contract, so it alone gets more room.
-            if(_sd_test STREQUAL "StemDeckStemCancelSmoke"
+            # StemDeckStemPrint prints four takes, one through a real VST3 when one is
+            # installed: about 90 s on a quiet Mac, 181 s at load ~100 (2026-12-12).
+            if(_sd_test STREQUAL "StemDeckStemPrint")
+                set_tests_properties(${_sd_test} PROPERTIES LABELS "stemdeck;contract" TIMEOUT 600)
+            elseif(_sd_test STREQUAL "StemDeckStemCancelSmoke"
                OR _sd_test STREQUAL "StemDeckNeuralBeatSmoke")
                 set_tests_properties(${_sd_test} PROPERTIES LABELS "stemdeck;contract" TIMEOUT 300)
             else()
@@ -1401,6 +1630,49 @@ if(BUILD_TESTING)
             LABELS "stemdeck;contract" TIMEOUT 120 RUN_SERIAL TRUE)
     endif()
 
+    # The Arrange screen end to end: perform a take, let it split into stems, check it
+    # plays back as performed, then press the screen's own buttons. Run at the normal
+    # and the smallest window, because the small one is where controls collide.
+    if(TARGET StemDeckEditorRender)
+        add_test(NAME StemDeckBlocksArrange
+                 COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/blocks-arrange.png 1280 800 4 0 0 1 arranger 0 blocks-arrange)
+        add_test(NAME StemDeckBlocksArrangeSmall
+                 COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/blocks-arrange-small.png 1024 630 4 0 0 1 arranger 0 blocks-arrange)
+        # Perform, the channel page and the mixer, the same way: tempo, key, beat counter
+        # and crossfader against tracks with a known beat, at both window sizes.
+        foreach(screen IN ITEMS "performance blocks" "performance channel" "performance detail"
+                            "performance master-dock" "performance master-output" "mixer mixer")
+            separate_arguments(parts UNIX_COMMAND "${screen}")
+            list(GET parts 0 surface)
+            list(GET parts 1 scenario)
+            foreach(size IN ITEMS "1280 800" "1024 630")
+                separate_arguments(wh UNIX_COMMAND "${size}")
+                list(GET wh 0 w)
+                add_test(NAME StemDeckBlocks_${scenario}_${w}
+                         COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/blocks-${scenario}-${w}.png ${wh} 4 0 0 1 ${surface} 0 ${scenario})
+                set_tests_properties(StemDeckBlocks_${scenario}_${w} PROPERTIES
+                    LABELS "stemdeck;contract" TIMEOUT 240 RUN_SERIAL TRUE)
+            endforeach()
+        endforeach()
+        # Whole channels (no stems): the crossfader, mute and solo reach Arrange, and
+        # the fader is read as the fader.
+        add_test(NAME StemDeckChannelArrange
+                 COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/channel-arrange.png 1280 800 4 0 0 1 arranger 0 channel-arrange)
+        # Mic and MIDI channels open their Blocks page; controls are captured.
+        foreach(kind IN ITEMS input midi)
+            foreach(size IN ITEMS "1280 800" "1024 630")
+                separate_arguments(wh UNIX_COMMAND "${size}")
+                list(GET wh 0 w)
+                add_test(NAME StemDeckSource_${kind}_${w}
+                         COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/source-${kind}-${w}.png ${wh} 2 1 0 1 performance 0 source-${kind})
+                set_tests_properties(StemDeckSource_${kind}_${w} PROPERTIES LABELS "stemdeck;contract" TIMEOUT 240 RUN_SERIAL TRUE)
+            endforeach()
+        endforeach()
+        # 264 s alone for the 1024 arrange at load ~160 (2026-12-12); 480 timed out in a -j2 run.
+        set_tests_properties(StemDeckBlocksArrange StemDeckBlocksArrangeSmall StemDeckChannelArrange PROPERTIES
+            LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
+    endif()
+
     # The corpus gate itself needs private audio and stays opt-in, but its
     # generated-fixture DETECTOR carries a claim ("real music only") and must stay
     # falsifiable, so its self-test runs with the ordinary contracts. It caught a
@@ -1427,10 +1699,82 @@ if(BUILD_TESTING)
             list(APPEND STEMDECK_CONTRACT_SUITE_DEPS ${_sd_test})
         endif()
     endforeach()
+    if(TARGET StemDeckEditorRender)
+        list(APPEND STEMDECK_CONTRACT_SUITE_DEPS StemDeckEditorRender)
+    endif()
     if(TARGET StemDeckCorpusGate)
         list(APPEND STEMDECK_CONTRACT_SUITE_DEPS StemDeckCorpusGate)
+    endif()
+    list(APPEND STEMDECK_CONTRACT_SUITE_DEPS StemDeckLibraryImport)
+    # The plug-in file itself, loaded the way a DAW loads it.
+    if(TARGET SattariStemDeck_VST3)
+        add_test(NAME StemDeckPluginCheck COMMAND StemDeckPluginCheck
+                 "$<GENEX_EVAL:$<TARGET_PROPERTY:SattariStemDeck_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+        set_tests_properties(StemDeckPluginCheck PROPERTIES
+            LABELS "stemdeck;contract" TIMEOUT 240 RUN_SERIAL TRUE)
+        list(APPEND STEMDECK_CONTRACT_SUITE_DEPS StemDeckPluginCheck SattariStemDeck_VST3)
     endif()
     add_custom_target(StemDeckContractSuite
         DEPENDS ${STEMDECK_CONTRACT_SUITE_DEPS}
         COMMENT "Building the deterministic StemDeck contract suite")
+endif()
+
+# Neural refinement held back while a deck plays or a take is captured, applied at
+# the next stop, and pinned on replay (refineAnalysisAsync -> applyWaitingDeckAnalyses).
+add_executable(StemDeckAnalysisHold EXCLUDE_FROM_ALL tests/stemdeck_analysis_hold.cpp)
+target_include_directories(StemDeckAnalysisHold PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckAnalysisHold PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckAnalysisHold
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckAnalysisHold)
+sattari_enable_rubberband(StemDeckAnalysisHold SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckAnalysisHold)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckAnalysisHold COMMAND StemDeckAnalysisHold)
+    set_tests_properties(StemDeckAnalysisHold PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckAnalysisHold)
+    endif()
+endif()
+
+# Separation quality on real multitrack stems (MUSDB18-HQ layout). Manual tool,
+# not in ctest: it needs the songs and runs for hours. See the file header.
+add_executable(StemDeckSeparationCheck EXCLUDE_FROM_ALL
+    tests/stemdeck_separation_check.cpp)
+target_include_directories(StemDeckSeparationCheck PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckSeparationCheck PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckSeparationCheck
+    PRIVATE SattariStemDeck
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckSeparationCheck)
+sattari_enable_rubberband(StemDeckSeparationCheck SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckSeparationCheck)
+
+# Export loudness through the app's export job: aimed at a LUFS target, true peak
+# under the ceiling, not shifted by the limiter's lookahead. Generated material.
+add_executable(StemDeckExportLoudness EXCLUDE_FROM_ALL tests/stemdeck_export_loudness.cpp)
+target_include_directories(StemDeckExportLoudness PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckExportLoudness PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckExportLoudness
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckExportLoudness)
+sattari_enable_rubberband(StemDeckExportLoudness SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckExportLoudness)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckExportLoudness COMMAND StemDeckExportLoudness)
+    set_tests_properties(StemDeckExportLoudness PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckExportLoudness)
+    endif()
 endif()

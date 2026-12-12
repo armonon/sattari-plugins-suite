@@ -1,14 +1,15 @@
+#include "DesignTokens.h"
 #include "MixerSection.h"
 
 void MixerSection::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds().toFloat().reduced (2.0f);
-    g.setColour (juce::Colour (0xff0d1019));
+    g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgWell2));
     g.fillRoundedRectangle (area, 14.0f);
-    g.setColour (juce::Colour (0xff2d3448));
+    g.setColour (stemdeck::tokens::c (stemdeck::tokens::borderSubtle));
     g.drawRoundedRectangle (area, 14.0f, 1.0f);
 
-    g.setColour (juce::Colours::white.withAlpha (0.75f));
+    g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgTertiary));
     g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
     g.drawText ("SCOPE", getLocalBounds().removeFromTop (20), juce::Justification::centred);
 
@@ -17,7 +18,7 @@ void MixerSection::paint (juce::Graphics& g)
     if (scope.getHeight() > 8.0f && scope.getWidth() > 8.0f)
     {
         const float cy = scope.getCentreY();
-        const juce::Colour cyan (0xff26d9ff);
+        const auto cyan = stemdeck::tokens::c (stemdeck::tokens::signal);
 
         g.setColour (cyan.withAlpha (0.18f));
         g.drawLine (scope.getX(), cy, scope.getRight(), cy, 1.0f);
@@ -59,7 +60,7 @@ void MixerSection::paint (juce::Graphics& g)
 
         // Peak-hold headroom chip (dBFS) top-right of the scope.
         const float db = juce::Decibels::gainToDecibels (running, -60.0f);
-        g.setColour ((db > -0.5f ? juce::Colour (0xffff5f6a) : cyan).withAlpha (0.85f));
+        g.setColour ((db > -0.5f ? stemdeck::tokens::c (stemdeck::tokens::danger) : cyan).withAlpha (0.85f));
         g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
         const juce::String hdr = running > 0.0001f ? juce::String (db, 1) + " dB"
                                                     : juce::String (juce::CharPointer_UTF8 ("-\xe2\x88\x9e dB"));

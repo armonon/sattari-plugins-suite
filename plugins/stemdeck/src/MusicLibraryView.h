@@ -52,6 +52,14 @@ public:
     void addFiles (const juce::Array<juce::File>& files);
     void restorePersistedCrates();           // reload saved crates on launch
 
+    // Crates and playlists brought over from rekordbox, Traktor or Serato. Each is an
+    // ordered list of files, kept and restored like a folder crate. A crate with the
+    // same name is replaced, so importing again updates it. Returns how many of the
+    // files exist on this computer and were added to the library.
+    struct ImportedCrate { juce::String name; juce::StringArray paths; };
+    int addImportedCrates (const std::vector<ImportedCrate>& crates);
+    int getImportedCrateCount() const noexcept { return (int) playlistCrates.size(); }
+
     // The performance queue is intentionally owned by the library: it remains
     // available while moving between surfaces and feeds the normal guarded deck
     // loader instead of creating a second playback path.
@@ -211,6 +219,11 @@ private:
     std::vector<int>   view;            // filtered + sorted indices into entries
     std::vector<juce::File> playQueue;
     juce::StringArray  crateFolders;
+    std::vector<ImportedCrate> playlistCrates;   // selector ids from kPlaylistIdBase
+    static constexpr int kPlaylistIdBase = 1000;
+    juce::File playlistsFile() const;
+    void loadPlaylistCrates();
+    void savePlaylistCrates() const;
 
     juce::String filterText;
     int smartFilterId = 1;

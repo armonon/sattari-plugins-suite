@@ -1,4 +1,6 @@
 #include "StemProvider.h"
+#include <thread>
+#include <atomic>
 #include <limits>
 #include <algorithm>
 #include <cmath>
@@ -1383,7 +1385,17 @@ bool StemProvider::runSeparatorCommand (const juce::String& command,
         arguments.add (tempDirectory.getFullPathName());
     }
 
-    juce::ChildProcess process;
+    // The child and its captured output are shared with a reader thread, so a
+    // reader that outlives this function (see stopChild) never touches a dead
+    // stack frame.
+    struct ChildRun
+    {
+        juce::ChildProcess process;
+        juce::String output;
+        std::atomic<bool> readerDone { false };
+    };
+    auto run = std::make_shared<ChildRun>();
+    auto& process = run->process;
     if (arguments.isEmpty() || ! process.start (arguments))
     {
         message = "Could not start offline separator command.";
@@ -1391,32 +1403,60 @@ bool StemProvider::runSeparatorCommand (const juce::String& command,
         return false;
     }
 
-    juce::String output;
+    // Drain the child's output on its own thread. readAllProcessOutput() blocks
+    // in fread() until the pipe closes — i.e. until the child EXITS — so calling
+    // it from the loop below (as this code used to) meant the cancel and timeout
+    // checks were never reached while demucs ran, and teardown waited out the
+    // whole separation. StemDeckLoadLatency hung on exactly this whenever the
+    // on-device model was absent and the CLI fallback ran.
+    std::thread outputReader ([run]
+    {
+        run->output = run->process.readAllProcessOutput();
+        run->readerDone.store (true);
+    });
+
+    // Kill, then give the reader a bounded moment to see EOF. A configured
+    // command that forks (a wrapper without `exec`) can leave a grandchild
+    // holding the pipe open after the direct child dies; then the reader is
+    // detached — it owns `run` — rather than joined, so shutdown stays bounded.
+    auto stopChild = [&run, &outputReader]
+    {
+        run->process.kill();
+        for (int waited = 0; waited < 2000 && ! run->readerDone.load(); waited += 10)
+            juce::Thread::sleep (10);
+        if (run->readerDone.load()) outputReader.join();
+        else                        outputReader.detach();
+    };
+
     const uint32 startMs = juce::Time::getMillisecondCounter();
     constexpr uint32 timeoutMs = 45u * 60u * 1000u;
     while (process.isRunning())
     {
-        output += process.readAllProcessOutput();
-        // Shutdown must not wait on a separation. The only other exit from this
-        // loop is the 45-minute timeout, so without this a plugin being removed
-        // from a host would block its message thread for as long as demucs runs.
+        // Shutdown must not wait on a separation: a plugin being removed from a
+        // host would otherwise block its message thread for as long as demucs runs.
         if (shouldCancel && shouldCancel())
         {
-            process.kill();
+            stopChild();
             message = "Offline separator cancelled.";
             tempDirectory.deleteRecursively();
             return false;
         }
         if (juce::Time::getMillisecondCounter() - startMs > timeoutMs)
         {
-            process.kill();
+            stopChild();
             message = "Offline separator timed out.";
             tempDirectory.deleteRecursively();
             return false;
         }
-        juce::Thread::sleep (100);
+        juce::Thread::sleep (50);
     }
-    output += process.readAllProcessOutput();
+    // The direct child exited. Its pipe normally hits EOF at once; a lingering
+    // grandchild is bounded the same way as a cancel.
+    for (int waited = 0; waited < 2000 && ! run->readerDone.load(); waited += 10)
+        juce::Thread::sleep (10);
+    if (run->readerDone.load()) outputReader.join();
+    else                        outputReader.detach();
+    const juce::String output = run->readerDone.load() ? run->output : juce::String();
 
     const auto exitCode = process.getExitCode();
     if (exitCode != 0)

@@ -154,6 +154,93 @@ int main()
         check (pc.latestVersion ("no-such-hash") == 0, "latestVersion is 0 for unknown material");
     }
 
+    // ── Provenance survives the cache ────────────────────────────────────────
+    // beatSource / keySource / keyLowConfidence were never stored, so a cache
+    // hit (most loads) came back reading DSP and trusted even when the neural
+    // model won or the key sat under the trust floor.
+    dbFile.deleteFile();
+    juce::File (dbFile.getFullPathName() + "-wal").deleteFile();
+    juce::File (dbFile.getFullPathName() + "-shm").deleteFile();
+    {
+        AnalysisCache pc (dbFile);
+        auto disputed = makeAnalysis();
+        disputed.beatSource = TrackAnalysis::Source::neural;
+        disputed.keySource = TrackAnalysis::Source::dsp;
+        disputed.keyLowConfidence = true;
+        disputed.recordTempoCrossCheck (116.67f, 175.0f, 175.0f);
+        pc.store ("prov-disputed", disputed);
+
+        auto agreed = makeAnalysis();
+        agreed.keySource = TrackAnalysis::Source::neural;
+        agreed.recordTempoCrossCheck (127.6f, 128.0f, 128.0f);
+        pc.store ("prov-agreed", agreed);
+
+        TrackAnalysis d, a;
+        check (pc.lookup ("prov-disputed", d) && pc.lookup ("prov-agreed", a), "provenance rows hit");
+        check (d.beatSource == TrackAnalysis::Source::neural && d.keySource == TrackAnalysis::Source::dsp,
+               "provenance: per-field engine round-trips");
+        check (d.keyLowConfidence, "provenance: low-confidence key flag round-trips");
+        check (d.tempoCheck == TrackAnalysis::TempoCheck::disputed
+                   && std::abs (d.alternateBpm - 116.67f) < 1.0e-3f,
+               "provenance: disputed tempo and the losing engine's BPM round-trip");
+        check (a.tempoCheck == TrackAnalysis::TempoCheck::agreed && a.alternateBpm == 0.0f
+                   && a.keySource == TrackAnalysis::Source::neural && ! a.keyLowConfidence,
+               "provenance: agreed tempo round-trips with no alternate");
+    }
+
+    // The cross-check rule itself.
+    {
+        using TC = TrackAnalysis::TempoCheck;
+        check (TrackAnalysis::crossCheckTempo (127.0f, 128.0f) == TC::agreed, "cross-check: 0.8% apart agrees");
+        check (TrackAnalysis::crossCheckTempo (116.67f, 175.0f) == TC::disputed, "cross-check: 3:2 is disputed");
+        check (TrackAnalysis::crossCheckTempo (87.0f, 174.0f) == TC::disputed, "cross-check: half tempo is disputed");
+        check (TrackAnalysis::crossCheckTempo (0.0f, 128.0f) == TC::unchecked, "cross-check: one engine is unchecked");
+        TrackAnalysis dspWon;
+        dspWon.recordTempoCrossCheck (127.4f, 145.5f, 127.4f);
+        check (std::abs (dspWon.alternateBpm - 145.5f) < 1.0e-3f, "cross-check: alternate is the loser when DSP stood");
+    }
+
+    // Upgrade gate for provenance: a cache written before the prov/alt_bpm
+    // columns existed must keep its rows (captured sessions replay against
+    // them, §6.2) and report them as unchecked/DSP rather than fail or drop.
+    dbFile.deleteFile();
+    juce::File (dbFile.getFullPathName() + "-wal").deleteFile();
+    juce::File (dbFile.getFullPathName() + "-shm").deleteFile();
+    {
+        sqlite3* old = nullptr;
+        check (sqlite3_open (dbFile.getFullPathName().toRawUTF8(), &old) == SQLITE_OK,
+               "pre-provenance fixture opens");
+        if (old != nullptr)
+        {
+            sqlite3_exec (old,
+                "CREATE TABLE analysis (hash TEXT, avers INTEGER, version INTEGER, sr REAL, dur REAL, rms REAL, bpm REAL, "
+                "downbeat REAL, bpb INTEGER, key_pc INTEGER, key_min INTEGER, key_conf REAL, "
+                "grid BLOB, transients BLOB, tempo BLOB, created INTEGER, PRIMARY KEY (hash, avers));"
+                "INSERT INTO analysis (hash,avers,version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,created) "
+                "VALUES ('pinned', 2, 1, 44100.0, 180.0, -12.0, 126.0, 0.0, 4, 5, 1, 0.8, 0);",
+                nullptr, nullptr, nullptr);
+            sqlite3_close (old);
+        }
+        AnalysisCache upgraded (dbFile);
+        TrackAnalysis pinned;
+        check (upgraded.lookup ("pinned", pinned, 2), "pre-provenance row survives the upgrade");
+        check (std::abs (pinned.detectedBpm - 126.0f) < 1.0e-4f && pinned.analysisVersion == 2,
+               "pre-provenance row keeps its analysis");
+        check (pinned.tempoCheck == TrackAnalysis::TempoCheck::unchecked
+                   && pinned.beatSource == TrackAnalysis::Source::dsp,
+               "pre-provenance row reads as unchecked, not as a fabricated verdict");
+        auto fresh = makeAnalysis();
+        fresh.recordTempoCrossCheck (128.0f, 128.2f, 128.2f);
+        upgraded.store ("fresh", fresh);
+        TrackAnalysis freshOut;
+        check (upgraded.lookup ("fresh", freshOut)
+                   && freshOut.tempoCheck == TrackAnalysis::TempoCheck::agreed,
+               "upgraded cache stores provenance for new rows");
+    }
+    dbFile.deleteFile();
+    juce::File (dbFile.getFullPathName() + "-wal").deleteFile();
+    juce::File (dbFile.getFullPathName() + "-shm").deleteFile();
+
     // The 64-bit id used in the event stream must agree with the text key.
     {
         const auto a = AnalysisCache::hashToUint64 ("abc");

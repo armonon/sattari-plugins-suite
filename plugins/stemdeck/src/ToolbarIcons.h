@@ -60,18 +60,19 @@ inline void drawToolButton (juce::Graphics& g, juce::Rectangle<float> r, ToolIco
     const float radius = tokens::radiusControl;
     const bool transport = ic == ToolIcon::play || ic == ToolIcon::stop;
     const bool recording = ic == ToolIcon::rec && active;
-    const bool solid = transport || active;
+    const bool record = ic == ToolIcon::rec;   // the one red control: always solid, always findable
+    const bool solid = transport || active || record;
     if (transport) accent = tokens::c (tokens::selected);
     auto face = solid ? accent : tokens::c (hover ? tokens::bgControlHover : tokens::bgControl);
-    if (recording) face = tokens::c (tokens::recordFill);
+    if (record) face = tokens::c (tokens::recordFill);
+    if (record && hover) face = face.darker (0.08f);
     if (down) face = face.darker (0.15f);
     g.setColour (face);
     g.fillRoundedRectangle (r, radius);
     g.setColour (tokens::c (tokens::fgPrimary).withAlpha (hover ? 0.16f : 0.06f));
     g.drawRoundedRectangle (r.reduced (0.5f), radius, 0.5f);
 
-    const auto fg = recording ? tokens::c (tokens::fgPrimary)
-                             : solid ? tokens::c (tokens::bgApp) : accent;
+    const auto fg = solid ? tokens::c (tokens::bgApp) : accent;
     const auto font = tokens::ui (13.0f, true);
     const float labelWidth = juce::GlyphArrangement::getStringWidth (font, label);
     auto content = r.withSizeKeepingCentre (juce::jmin (r.getWidth() - 18.0f, labelWidth + 21.0f), r.getHeight());
@@ -79,7 +80,7 @@ inline void drawToolButton (juce::Graphics& g, juce::Rectangle<float> r, ToolIco
     drawToolIcon (g, recording ? ToolIcon::stop : ic, iconArea, fg);
 
     content.removeFromLeft (5.0f);
-    g.setColour (solid && ! recording ? tokens::c (tokens::bgApp) : tokens::c (tokens::fgPrimary));
+    g.setColour (solid ? tokens::c (tokens::bgApp) : tokens::c (tokens::fgPrimary));
     g.setFont (font);
     g.drawFittedText (label, content.toNearestInt(), juce::Justification::centredLeft, 1);
 }
@@ -121,20 +122,20 @@ private:
 class PlayIconLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    juce::Colour accent { 0xff4AD9C4 };
+    juce::Colour accent { tokens::c (tokens::deckA) };
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool over, bool down) override
     {
         auto r = b.getLocalBounds().toFloat().reduced (1.0f);
         const bool playing = b.getToggleState();
         g.setColour (playing ? accent.withAlpha (down ? 0.75f : 0.85f)
-                             : juce::Colour (0xff1C1C20).brighter (over ? 0.12f : 0.0f));
+                             : tokens::c (over ? tokens::bgControlHover : tokens::bgControl));
         g.fillRoundedRectangle (r, 5.0f);
-        g.setColour (playing ? accent.brighter (0.3f) : juce::Colour (0xff2A2A30));
+        g.setColour (playing ? accent.darker (0.2f) : tokens::c (tokens::borderFaint));
         g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.2f);
         const float s = juce::jmin (r.getWidth(), r.getHeight()) * 0.46f;
         auto ic = juce::Rectangle<float> (s, s).withCentre (r.getCentre());
         drawToolIcon (g, playing ? ToolIcon::stop : ToolIcon::play, ic,
-                      playing ? juce::Colour (0xff0B0B0D) : juce::Colour (0xffF2F2F5));
+                      playing ? tokens::c (tokens::bgApp) : tokens::c (tokens::fgPrimary));
     }
 };
 

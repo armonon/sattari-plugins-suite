@@ -100,7 +100,7 @@ Sources:
   plugins/stemdeck/mobile/CMakeLists.txt:73 (optional ONNX Runtime1.24.2 integration)
 
 7. BENCHMARK EVIDENCE — HISTORICAL, NOT NEW IPHONE RESULTS
-plugins/stemdeck/LIVE_STEMS_QUALIFICATION.md:46 records an end-to-end generated 30-second test on a heavily loaded M3/24-GB Mac:
+docs/notes/stemdeck/LIVE_STEMS_QUALIFICATION.md:46 records an end-to-end generated 30-second test on a heavily loaded M3/24-GB Mac:
   First published playable preview: 42,585.7 ms.
   Completion: 115,133 ms.
   Functional test passed; performance qualification explicitly failed.

@@ -32,7 +32,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     cache = new juce::DynamicObject();
 
     table.setColour (juce::TableListBox::backgroundColourId, tokens::c (tokens::bgWell));
-    table.setColour (juce::TableListBox::outlineColourId, tokens::c (tokens::borderSubtle));
+    table.setColour (juce::TableListBox::outlineColourId, juce::Colours::transparentBlack);
     table.setMultipleSelectionEnabled (true);
     table.setRowHeight (38);
     table.setHeaderHeight (34);
@@ -99,12 +99,12 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     addAndMakeVisible (buildSetButton);
 
     bpmKeyArrangeButton.setTooltip (
-        "Stage a four-deck proposal ordered by tempo and compatible Camelot keys");
+        "Suggest four tracks, one per channel, ordered by tempo and compatible Camelot keys");
     bpmKeyArrangeButton.onClick = [this] { arrangeByBpmAndKey(); };
     addAndMakeVisible (bpmKeyArrangeButton);
 
     loadSetButton.setEnabled (false);
-    loadSetButton.setTooltip ("Load the staged A-D proposal after deck-safety checks");
+    loadSetButton.setTooltip ("Load the suggestion onto channels A to D. Asks before replacing anything playing.");
     loadSetButton.onClick = [this] { loadProposedSet(); };
     addAndMakeVisible (loadSetButton);
 
@@ -159,12 +159,12 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     addAndMakeVisible (loadButton);
 
     queueButton.setEnabled (false);
-    queueButton.setTooltip ("Add the selected track to Up Next without changing a deck");
+    queueButton.setTooltip ("Add the selected track to Up Next without changing a channel");
     queueButton.onClick = [this] { enqueueSelected(); };
     addAndMakeVisible (queueButton);
 
     previewButton.setEnabled (false);
-    previewButton.setTooltip ("Audition the selected track without loading a deck");
+    previewButton.setTooltip ("Audition the selected track without loading it onto a channel");
     previewButton.onClick = [this] { toggleSelectedPreview(); };
     addAndMakeVisible (previewButton);
 
@@ -191,18 +191,18 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
 
     previewTitle.setText (u8 ("Select a track  \xe2\x80\xa2  Preview or double-click to audition"),
                           juce::dontSendNotification);
-    previewTitle.setFont (juce::FontOptions (10.0f));
+    previewTitle.setFont (tokens::ui (tokens::tSmall));
     previewTitle.setColour (juce::Label::textColourId, tokens::c (tokens::fgTertiary));
     previewTitle.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (previewTitle);
 
     previewTime.setText ("--:-- / --:--", juce::dontSendNotification);
-    previewTime.setFont (juce::FontOptions (9.5f));
+    previewTime.setFont (tokens::numeric (tokens::tSmall));
     previewTime.setColour (juce::Label::textColourId, tokens::c (tokens::fgMuted));
     previewTime.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (previewTime);
 
-    countLabel.setFont (juce::FontOptions (10.0f));
+    countLabel.setFont (tokens::ui (tokens::tSmall));
     countLabel.setColour (juce::Label::textColourId, tokens::c (tokens::fgTertiary));
     addAndMakeVisible (countLabel);
 
@@ -218,19 +218,24 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     addAndMakeVisible (ratingBox);
 
     tagsBox.setTextToShowWhenEmpty ("Tags / notes", tokens::c (tokens::fgMuted));
+    for (auto* box : { &searchBox, &promptBox, &tagsBox })
+    {
+        box->setJustification (juce::Justification::centredLeft);
+        box->setIndents (tokens::gap7, 0);
+    }
     tagsBox.setTooltip ("Searchable preparation tags, energy notes, or transition ideas");
     tagsBox.onReturnKey = [this] { saveSelectedPreparationMetadata(); };
     tagsBox.onFocusLost = [this] { saveSelectedPreparationMetadata(); };
     addAndMakeVisible (tagsBox);
 
-    queueTitle.setText ("UP NEXT", juce::dontSendNotification);
-    queueTitle.setFont (tokens::section (13.0f));
+    queueTitle.setText ("Up next", juce::dontSendNotification);
+    queueTitle.setFont (tokens::display (15.0f));
     queueTitle.setColour (juce::Label::textColourId, tokens::c (tokens::fgPrimary));
     queueTitle.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (queueTitle);
 
-    queueCount.setFont (tokens::technical (9.0f, true));
-    queueCount.setColour (juce::Label::textColourId, tokens::c (tokens::deckA));
+    queueCount.setFont (tokens::ui (tokens::tSmall));
+    queueCount.setColour (juce::Label::textColourId, tokens::c (tokens::fgMuted));
     queueCount.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (queueCount);
 
@@ -245,20 +250,20 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
 
     queueList.setRowHeight (38);
     queueList.setColour (juce::ListBox::backgroundColourId, tokens::c (tokens::bgWell));
-    queueList.setColour (juce::ListBox::outlineColourId, tokens::c (tokens::borderSubtle));
+    queueList.setColour (juce::ListBox::outlineColourId, juce::Colours::transparentBlack);
     queueList.setOutlineThickness (1);
     queueList.setMultipleSelectionEnabled (false);
     addAndMakeVisible (queueList);
 
-    queueEmptyLabel.setText ("DROP TRACKS HERE\nBuild the next few moves without leaving Sets",
+    queueEmptyLabel.setText ("Drop tracks here to line up what comes next",
                              juce::dontSendNotification);
-    queueEmptyLabel.setFont (tokens::technical (9.0f, true));
+    queueEmptyLabel.setFont (tokens::ui (tokens::tBody));
     queueEmptyLabel.setColour (juce::Label::textColourId, tokens::c (tokens::fgMuted));
     queueEmptyLabel.setJustificationType (juce::Justification::centred);
     queueEmptyLabel.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (queueEmptyLabel);
 
-    loadNextButton.setTooltip ("Load the first Up Next track using normal deck-safety checks");
+    loadNextButton.setTooltip ("Load the first Up Next track and ask before replacing anything playing");
     loadNextButton.onClick = [this] { loadNextQueued(); };
     addAndMakeVisible (loadNextButton);
     queuePreviewButton.setTooltip ("Audition the selected queued track");
@@ -282,18 +287,14 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     };
     queueClearButton.onClick = [this] { clearQueue(); };
 
-    static constexpr std::array<juce::uint32, 4> deckColours {
-        tokens::deckA, tokens::deckB, tokens::deckC, tokens::deckD
-    };
     for (int deck = 0; deck < 4; ++deck)
     {
         auto& button = deckLoadButtons[(size_t) deck];
         button.setButtonText (juce::String::charToString ((juce_wchar) ('A' + deck)));
-        button.setTooltip ("Load the selected track into Deck "
+        button.setTooltip ("Load the selected track into Channel "
                            + juce::String::charToString ((juce_wchar) ('A' + deck)));
-        button.getProperties().set ("padColour", (int) deckColours[(size_t) deck]);
         button.setColour (juce::TextButton::buttonOnColourId,
-                          tokens::c (deckColours[(size_t) deck]));
+                          tokens::c (tokens::blockInk));
         button.setEnabled (false);
         button.onClick = [this, deck]
         {
@@ -338,7 +339,7 @@ void MusicLibraryView::QueueListModel::paintListBoxItem (int row, juce::Graphics
 
     if (selected)
     {
-        g.setColour (tokens::c (tokens::selected).withAlpha (0.18f));
+        g.setColour (tokens::c (tokens::blockOff));
         g.fillRect (0, 0, width, height);
     }
     else if (row % 2 != 0)
@@ -349,8 +350,8 @@ void MusicLibraryView::QueueListModel::paintListBoxItem (int row, juce::Graphics
 
     auto area = juce::Rectangle<int> (0, 0, width, height).reduced (7, 3);
     auto number = area.removeFromLeft (26);
-    g.setColour (row == 0 ? tokens::c (tokens::deckA) : tokens::c (tokens::fgMuted));
-    g.setFont (tokens::technical (9.5f, true));
+    g.setColour (tokens::c (row == 0 ? tokens::fgPrimary : tokens::fgMuted));
+    g.setFont (tokens::display (13.0f));
     g.drawText (juce::String (row + 1), number, juce::Justification::centredLeft);
 
     juce::String detail;
@@ -365,11 +366,11 @@ void MusicLibraryView::QueueListModel::paintListBoxItem (int row, juce::Graphics
 
     g.setColour (file.existsAsFile() ? tokens::c (tokens::fgPrimary)
                                      : tokens::c (tokens::meterHot));
-    g.setFont (tokens::technical (10.0f, true));
+    g.setFont (tokens::ui (tokens::tBody, true));
     g.drawFittedText (file.getFileNameWithoutExtension(), area.removeFromTop (18),
                       juce::Justification::centredLeft, 1);
     g.setColour (tokens::c (tokens::fgMuted));
-    g.setFont (tokens::technical (8.5f));
+    g.setFont (tokens::ui (tokens::tSmall));
     g.drawText (file.existsAsFile() ? (detail.isNotEmpty() ? detail : "Ready to load") : "Missing file",
                 area, juce::Justification::centredLeft);
 }
@@ -515,9 +516,9 @@ void MusicLibraryView::refreshQueueControls()
     const int selected = queueList.getSelectedRow();
     const bool valid = juce::isPositiveAndBelow (selected, (int) playQueue.size());
     const bool canEdit = valid && ! queueLoadPending;
-    queueCount.setText (playQueue.empty() ? "QUEUE EMPTY"
-                                         : juce::String ((int) playQueue.size()) + " SONG"
-                                           + (playQueue.size() == 1 ? "" : "S"),
+    queueCount.setText (playQueue.empty() ? "Empty"
+                                         : juce::String ((int) playQueue.size()) + " song"
+                                           + (playQueue.size() == 1 ? "" : "s"),
                         juce::dontSendNotification);
     loadNextButton.setButtonText (queueLoadPending ? "Loading..." : "Load Next");
     loadNextButton.setEnabled (! playQueue.empty() && ! queueLoadPending);
@@ -600,6 +601,11 @@ void MusicLibraryView::addFolder (const juce::File& folder, bool persist)
 void MusicLibraryView::restorePersistedCrates()
 {
     loadCrateList();
+    loadPlaylistCrates();
+    for (const auto& crate : playlistCrates)
+        for (const auto& path : crate.paths)
+            if (juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile())
+                addAudioFile (juce::File (path));
     refreshCrateSelector();
     for (const auto& path : crateFolders)
     {
@@ -615,6 +621,9 @@ void MusicLibraryView::refreshCrateSelector()
         && juce::isPositiveAndBelow (crateSelector.getSelectedId() - 2, crateFolders.size())
             ? crateFolders[crateSelector.getSelectedId() - 2]
             : juce::String();
+    const int previousPlaylist = crateSelector.getSelectedId() - kPlaylistIdBase;
+    const auto previousPlaylistName = juce::isPositiveAndBelow (previousPlaylist, (int) playlistCrates.size())
+        ? playlistCrates[(size_t) previousPlaylist].name : juce::String();
 
     crateSelector.clear (juce::dontSendNotification);
     crateSelector.addItem ("All Libraries", 1);
@@ -625,16 +634,33 @@ void MusicLibraryView::refreshCrateSelector()
         if (name.isEmpty()) name = folder.getFullPathName();
         crateSelector.addItem (name, i + 2);
     }
+    for (int i = 0; i < (int) playlistCrates.size(); ++i)
+        crateSelector.addItem (playlistCrates[(size_t) i].name, kPlaylistIdBase + i);
 
     const int previousIndex = previousPath.isNotEmpty()
         ? crateFolders.indexOf (previousPath) : -1;
-    crateSelector.setSelectedId (previousIndex >= 0 ? previousIndex + 2 : 1,
+    int playlistIndex = -1;
+    for (int i = 0; i < (int) playlistCrates.size() && previousPlaylistName.isNotEmpty(); ++i)
+        if (playlistCrates[(size_t) i].name == previousPlaylistName) playlistIndex = i;
+    crateSelector.setSelectedId (previousIndex >= 0 ? previousIndex + 2
+                                 : playlistIndex >= 0 ? kPlaylistIdBase + playlistIndex : 1,
                                  juce::dontSendNotification);
     removeFolderButton.setEnabled (crateSelector.getSelectedId() > 1);
 }
 
 void MusicLibraryView::removeSelectedCrate()
 {
+    if (const int playlist = crateSelector.getSelectedId() - kPlaylistIdBase;
+        juce::isPositiveAndBelow (playlist, (int) playlistCrates.size()))
+    {
+        // Only the crate goes. Its tracks stay in the library, and no file is touched.
+        playlistCrates.erase (playlistCrates.begin() + playlist);
+        savePlaylistCrates();
+        refreshCrateSelector();
+        rebuildView();
+        countLabel.setText (u8 ("Crate removed  â¢  its tracks stay in the library"), juce::dontSendNotification);
+        return;
+    }
     const int index = crateSelector.getSelectedId() - 2;
     if (! juce::isPositiveAndBelow (index, crateFolders.size()))
         return;
@@ -727,7 +753,7 @@ void MusicLibraryView::addFiles (const juce::Array<juce::File>& files)
         rebuildView();
         countLabel.setText ("Imported " + juce::String (added)
                                 + (added == 1 ? " audio file" : " audio files")
-                                + u8 ("  \xe2\x80\xa2  drag a row to a deck or pad"),
+                                + u8 ("  \xe2\x80\xa2  drag a row to a channel or pad"),
                             juce::dontSendNotification);
     }
 }
@@ -910,12 +936,17 @@ void MusicLibraryView::rebuildView()
     const int crateIndex = crateSelector.getSelectedId() - 2;
     if (juce::isPositiveAndBelow (crateIndex, crateFolders.size()))
         selectedCrate = juce::File (crateFolders[crateIndex]);
+    const ImportedCrate* selectedPlaylist = nullptr;
+    if (const int p = crateSelector.getSelectedId() - kPlaylistIdBase; juce::isPositiveAndBelow (p, (int) playlistCrates.size()))
+        selectedPlaylist = &playlistCrates[(size_t) p];
 
     for (int i = 0; i < (int) entries.size(); ++i)
     {
         const auto& entry = entries[(size_t) i];
         if (selectedCrate.getFullPathName().isNotEmpty()
             && ! entry.file.isAChildOf (selectedCrate))
+            continue;
+        if (selectedPlaylist != nullptr && ! selectedPlaylist->paths.contains (entry.file.getFullPathName()))
             continue;
         bool smartMatch = true;
         switch (smartFilterId)
@@ -1283,7 +1314,7 @@ int MusicLibraryView::getNumRows() { return (int) view.size(); }
 void MusicLibraryView::paintRowBackground (juce::Graphics& g, int row, int, int, bool selected)
 {
     if (selected)
-        g.fillAll (stemdeck::tokens::c (stemdeck::tokens::selected).withAlpha (0.18f));
+        g.fillAll (stemdeck::tokens::c (stemdeck::tokens::blockDrm).withAlpha (0.45f));
     else if (row % 2)
         g.fillAll (stemdeck::tokens::c (stemdeck::tokens::bgPanel2).withAlpha (0.35f));
 }
@@ -1294,7 +1325,7 @@ void MusicLibraryView::paintCell (juce::Graphics& g, int row, int columnId, int 
     const auto& e = entries[(size_t) view[(size_t) row]];
 
     g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgPrimary));
-    g.setFont (stemdeck::tokens::technical (10.5f));
+    g.setFont (stemdeck::tokens::ui (stemdeck::tokens::tBody, columnId == colTitle));
     const auto area = juce::Rectangle<int> (4, 0, width - 8, height);
 
     switch (columnId)
@@ -1303,11 +1334,7 @@ void MusicLibraryView::paintCell (juce::Graphics& g, int row, int columnId, int 
         {
             if (setProposalActive && row < proposedSetSize)
             {
-                static constexpr std::array<juce::uint32, 4> deckTokens {
-                    stemdeck::tokens::deckA, stemdeck::tokens::deckB,
-                    stemdeck::tokens::deckC, stemdeck::tokens::deckD };
-                g.setColour (stemdeck::tokens::c (deckTokens[(size_t) row]));
-                g.setFont (stemdeck::tokens::technical (10.0f, true));
+                g.setFont (stemdeck::tokens::display (15.0f));
                 g.drawText (juce::String::charToString ((juce_wchar) ('A' + row)), area,
                             juce::Justification::centredLeft);
             }
@@ -1334,17 +1361,17 @@ void MusicLibraryView::paintCell (juce::Graphics& g, int row, int columnId, int 
             const auto code = camelotCode (e.keyPitchClass, e.keyMinor);
             if (code.isNotEmpty())
             {
-                const auto chip = juce::Rectangle<int> (4, height / 2 - 8, 26, 16);
+                const auto chip = juce::Rectangle<int> (4, height / 2 - 10, 36, 20);
                 g.setColour (camelotColour (e.keyPitchClass, e.keyMinor).withAlpha (0.85f));
                 g.fillRoundedRectangle (chip.toFloat(), 3.0f);
                 g.setColour (juce::Colours::black.withAlpha (0.85f));
-                g.setFont (stemdeck::tokens::technical (9.5f, true));
+                g.setFont (stemdeck::tokens::ui (stemdeck::tokens::tBody, true));
                 g.drawText (code, chip, juce::Justification::centred);
                 g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgMuted));
-                g.setFont (stemdeck::tokens::technical (10.0f));
+                g.setFont (stemdeck::tokens::ui (stemdeck::tokens::tBody));
                 g.drawText (e.keyPitchClass >= 0 ? TrackAnalyzer::pitchClassName (e.keyPitchClass) + (e.keyMinor ? "m" : "")
                                                  : juce::String(),
-                            juce::Rectangle<int> (34, 0, width - 38, height), juce::Justification::centredLeft);
+                            juce::Rectangle<int> (46, 0, width - 50, height), juce::Justification::centredLeft);
             }
             else
             {
@@ -1360,16 +1387,9 @@ void MusicLibraryView::paintCell (juce::Graphics& g, int row, int columnId, int 
         case colStatus:
         {
             const bool exists = e.file.existsAsFile();
-            const auto status = ! exists ? "MISSING" : e.analyzed ? "READY" : "ANALYZING";
-            const auto colour = ! exists ? stemdeck::tokens::c (stemdeck::tokens::meterHot)
-                              : e.analyzed ? stemdeck::tokens::c (stemdeck::tokens::signal)
-                                           : stemdeck::tokens::c (stemdeck::tokens::fgMuted);
-            auto chip = area.reduced (2, 4);
-            g.setColour (colour.withAlpha (0.13f));
-            g.fillRoundedRectangle (chip.toFloat(), 3.0f);
-            g.setColour (colour);
-            g.setFont (stemdeck::tokens::technical (8.0f, true));
-            g.drawText (status, chip, juce::Justification::centred);
+            const auto status = ! exists ? "Missing" : e.analyzed ? "Ready" : "Analyzing";
+            g.setColour (stemdeck::tokens::c (exists ? stemdeck::tokens::fgMuted : stemdeck::tokens::meterHot));
+            g.drawText (status, area, juce::Justification::centredLeft);
             break;
         }
         default: break;
@@ -1580,6 +1600,57 @@ juce::Colour MusicLibraryView::camelotColour (int pitchClass, bool minor)
 
 juce::File MusicLibraryView::cacheFile()  const { return appDataDir().getChildFile ("library-cache.json"); }
 juce::File MusicLibraryView::cratesFile() const { return appDataDir().getChildFile ("library-crates.json"); }
+juce::File MusicLibraryView::playlistsFile() const { return appDataDir().getChildFile ("library-imported-crates.json"); }
+
+void MusicLibraryView::loadPlaylistCrates()
+{
+    playlistCrates.clear();
+    const auto parsed = juce::JSON::parse (playlistsFile());
+    if (const auto* arr = parsed.getArray())
+        for (const auto& v : *arr)
+        {
+            ImportedCrate c; c.name = v.getProperty ("name", {}).toString();
+            if (const auto* paths = v.getProperty ("paths", {}).getArray())
+                for (const auto& p : *paths) c.paths.add (p.toString());
+            if (c.name.isNotEmpty()) playlistCrates.push_back (std::move (c));
+        }
+}
+
+void MusicLibraryView::savePlaylistCrates() const
+{
+    juce::Array<juce::var> arr;
+    for (const auto& c : playlistCrates)
+    {
+        auto* obj = new juce::DynamicObject();
+        obj->setProperty ("name", c.name);
+        juce::Array<juce::var> paths; for (const auto& p : c.paths) paths.add (p);
+        obj->setProperty ("paths", paths);
+        arr.add (juce::var (obj));
+    }
+    playlistsFile().getParentDirectory().createDirectory();
+    playlistsFile().replaceWithText (juce::JSON::toString (juce::var (arr), true));
+}
+
+int MusicLibraryView::addImportedCrates (const std::vector<ImportedCrate>& crates)
+{
+    int found = 0;
+    for (const auto& crate : crates)
+    {
+        if (crate.name.isEmpty()) continue;
+        auto existing = std::find_if (playlistCrates.begin(), playlistCrates.end(), [&] (const ImportedCrate& c) { return c.name == crate.name; });
+        if (existing != playlistCrates.end()) *existing = crate; else playlistCrates.push_back (crate);
+        for (const auto& path : crate.paths)
+            if (juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile())
+            {
+                addAudioFile (juce::File (path));
+                ++found;
+            }
+    }
+    savePlaylistCrates();
+    refreshCrateSelector();
+    rebuildView();
+    return found;
+}
 
 void MusicLibraryView::loadCache()
 {
@@ -1891,8 +1962,6 @@ void MusicLibraryView::paint (juce::Graphics& g)
     const auto panel = getLocalBounds().toFloat();
     g.setColour (tokens::c (tokens::bgPanel));
     g.fillRoundedRectangle (panel, tokens::radiusPanel);
-    g.setColour (tokens::c (tokens::borderSubtle));
-    g.drawRoundedRectangle (panel.reduced (0.5f), tokens::radiusPanel, 1.0f);
 
     if (! preparationBounds.isEmpty())
     {
@@ -1904,26 +1973,21 @@ void MusicLibraryView::paint (juce::Graphics& g)
             auto prep = preparationBounds.reduced (10);
             g.setColour (tokens::c (tokens::bgPanel2));
             g.fillRoundedRectangle (preparationBounds.toFloat(), tokens::radiusWell);
-            g.setColour (tokens::c (tokens::borderSubtle));
-            g.drawRoundedRectangle (preparationBounds.toFloat().reduced (0.5f),
-                                    tokens::radiusWell, 1.0f);
 
             auto heading = prep.removeFromTop (18);
             g.setColour (tokens::c (tokens::fgTertiary));
-            g.setFont (tokens::technical (8.5f, true));
-            g.drawText ("PREPARATION", heading, juce::Justification::centredLeft);
-            g.setColour (selected->analyzed ? tokens::c (tokens::signal)
-                                            : tokens::c (tokens::warn));
-            g.drawText (selected->analyzed ? "READY" : "ANALYZING",
+            g.setFont (tokens::ui (tokens::tSmall));
+            g.drawText ("Selected track", heading, juce::Justification::centredLeft);
+            g.drawText (selected->analyzed ? "Ready" : "Analyzing",
                         heading, juce::Justification::centredRight);
 
             prep.removeFromTop (6);
             g.setColour (tokens::c (tokens::fgPrimary));
-            g.setFont (tokens::section (15.0f));
+            g.setFont (tokens::display (17.0f));
             g.drawFittedText (selected->title, prep.removeFromTop (24),
                               juce::Justification::centredLeft, 1);
             g.setColour (tokens::c (tokens::fgMuted));
-            g.setFont (tokens::ui (9.0f));
+            g.setFont (tokens::ui (tokens::tSmall));
             g.drawFittedText (selected->file.getParentDirectory().getFileName(),
                               prep.removeFromTop (15), juce::Justification::centredLeft, 1);
 
@@ -1931,7 +1995,7 @@ void MusicLibraryView::paint (juce::Graphics& g)
             auto metrics = prep.removeFromTop (48);
             const int gap = tokens::gap3;
             const int metricWidth = (metrics.getWidth() - gap * 2) / 3;
-            const std::array<juce::String, 3> labels { "BPM", "KEY", "LENGTH" };
+            const std::array<juce::String, 3> labels { "BPM", "Key", "Length" };
             const std::array<juce::String, 3> values {
                 selected->bpm > 1.0f ? juce::String (selected->bpm, 1) : juce::String ("--"),
                 selected->keyPitchClass >= 0
@@ -1943,28 +2007,27 @@ void MusicLibraryView::paint (juce::Graphics& g)
             {
                 auto cell = metrics.removeFromLeft (metric == 2 ? metrics.getWidth() : metricWidth);
                 if (metric < 2) metrics.removeFromLeft (gap);
-                g.setColour (tokens::c (tokens::bgWell));
-                g.fillRoundedRectangle (cell.toFloat(), tokens::radiusInner);
+                g.setColour (tokens::c (tokens::blockOff));
+                g.fillRoundedRectangle (cell.toFloat(), tokens::radiusControl);
                 g.setColour (tokens::c (tokens::fgMuted));
-                g.setFont (tokens::technical (7.5f, true));
+                g.setFont (tokens::ui (tokens::tSmall));
                 g.drawText (labels[(size_t) metric], cell.removeFromTop (16),
                             juce::Justification::centred);
-                g.setColour (metric == 1 ? tokens::c (tokens::deckC)
-                                         : tokens::c (tokens::fgPrimary));
-                g.setFont (tokens::numeric (12.0f, true));
+                g.setColour (tokens::c (tokens::fgPrimary));
+                g.setFont (tokens::display (16.0f));
                 g.drawText (values[(size_t) metric], cell, juce::Justification::centred);
             }
 
             prep.removeFromTop (10);
             g.setColour (tokens::c (tokens::fgTertiary));
-            g.setFont (tokens::technical (8.0f, true));
-            g.drawText ("PERFORMANCE NOTES", prep.removeFromTop (14),
+            g.setFont (tokens::ui (tokens::tSmall, true));
+            g.drawText ("Notes", prep.removeFromTop (16),
                         juce::Justification::centredLeft);
             g.setColour (tokens::c (tokens::fgMuted));
-            g.setFont (tokens::ui (9.0f));
+            g.setFont (tokens::ui (tokens::tSmall));
             const auto notes = selected->tags.trim().isNotEmpty()
                              ? selected->tags
-                             : juce::String ("Add tags below; cues and beat-grid edits stay with the track.");
+                             : juce::String ("Add tags below. Cues and beat fixes stay with the track.");
             g.drawFittedText (notes, prep, juce::Justification::topLeft, 2);
         }
     }
@@ -1973,15 +2036,16 @@ void MusicLibraryView::paint (juce::Graphics& g)
     {
         g.setColour (tokens::c (tokens::bgPanel2));
         g.fillRoundedRectangle (queueBounds.toFloat(), tokens::radiusWell);
-        g.setColour (queueDragOver ? tokens::c (tokens::deckA)
-                                  : tokens::c (tokens::borderSubtle));
-        g.drawRoundedRectangle (queueBounds.toFloat().reduced (0.5f), tokens::radiusWell,
-                                queueDragOver ? 2.0f : 1.0f);
+        if (queueDragOver)
+        {
+            g.setColour (tokens::c (tokens::deckA).withAlpha (0.16f));
+            g.fillRoundedRectangle (queueBounds.toFloat(), tokens::radiusWell);
+        }
         if (playQueue.empty())
         {
             g.setColour (tokens::c (tokens::fgMuted));
-            g.setFont (tokens::technical (9.5f));
-            g.drawFittedText (queueDragOver ? "DROP TO ADD UP NEXT"
+            g.setFont (tokens::ui (tokens::tBody));
+            g.drawFittedText (queueDragOver ? "Drop to add it to Up next"
                                            : "Queue tracks here for your next move",
                               queueList.getBounds().reduced (14), juce::Justification::centred, 2);
         }
@@ -1990,69 +2054,60 @@ void MusicLibraryView::paint (juce::Graphics& g)
     if (! deckTargetsBounds.isEmpty())
     {
         g.setColour (tokens::c (tokens::fgTertiary));
-        g.setFont (tokens::technical (8.5f, true));
-        g.drawText ("LOAD OR DROP INTO LIVE DECK",
+        g.setFont (tokens::ui (tokens::tSmall));
+        g.drawText ("Load onto a channel, or drop here",
                     deckTargetsBounds.withHeight (18), juce::Justification::centredLeft);
         if (juce::isPositiveAndBelow (deckDragOver, 4))
         {
             const auto target = deckTargetBounds[(size_t) deckDragOver].toFloat().expanded (2.0f);
             const auto colour = tokens::deckAccent (deckDragOver);
-            g.setColour (colour.withAlpha (0.15f));
+            g.setColour (colour.withAlpha (0.24f));
             g.fillRoundedRectangle (target, tokens::radiusControl);
-            g.setColour (colour);
-            g.drawRoundedRectangle (target.reduced (0.5f), tokens::radiusControl, 2.0f);
         }
     }
 
     auto header = headerBounds;
-    auto rail = header.removeFromLeft (3).reduced (0, 4);
-    g.setColour (tokens::c (tokens::deckA));
-    g.fillRoundedRectangle (rail.toFloat(), 1.5f);
-    header.removeFromLeft (13);
     g.setColour (tokens::c (tokens::fgPrimary));
-    g.setFont (tokens::section (19.0f));
-    g.drawText ("MUSIC LIBRARY", header.removeFromTop (29), juce::Justification::centredLeft);
+    g.setFont (tokens::display (22.0f));
+    g.drawText ("Library", header.removeFromTop (29), juce::Justification::centredLeft);
     g.setColour (tokens::c (tokens::fgTertiary));
-    g.setFont (tokens::technical (9.5f));
-    g.drawFittedText ("Add folders, audition tracks, analyze keys and build compatible live sets",
+    g.setFont (tokens::ui (tokens::tBody));
+    g.drawFittedText ("Find a track, hear it, and send it to a channel",
                       header, juce::Justification::centredLeft, 1);
 
     if (entries.empty() && ! tableBounds.isEmpty())
     {
         auto empty = tableBounds.reduced (8).withSizeKeepingCentre (
-            juce::jmin (360, tableBounds.getWidth() - 16),
+            juce::jmin (440, tableBounds.getWidth() - 16),
             juce::jmin (190, tableBounds.getHeight() - 16));
         g.setColour (tokens::c (tokens::bgWell));
         g.fillRoundedRectangle (empty.toFloat(), tokens::radiusWell);
-        g.setColour (tokens::c (tokens::borderSubtle));
-        g.drawRoundedRectangle (empty.toFloat().reduced (0.5f), tokens::radiusWell, 1.0f);
 
         auto content = empty.reduced (24, 20);
         auto icon = content.removeFromTop (42).withSizeKeepingCentre (42, 42).toFloat();
-        g.setColour (tokens::activeFill (tokens::c (tokens::deckA)));
+        g.setColour (tokens::c (tokens::blockInk));
         g.fillEllipse (icon);
-        g.setColour (tokens::c (tokens::deckA));
+        g.setColour (tokens::c (tokens::barText));
         g.drawHorizontalLine ((int) icon.getCentreY(), icon.getX() + 12.0f, icon.getRight() - 12.0f);
         g.drawVerticalLine ((int) icon.getCentreX(), icon.getY() + 12.0f, icon.getBottom() - 12.0f);
         content.removeFromTop (12);
         g.setColour (tokens::c (tokens::fgPrimary));
-        g.setFont (tokens::section (15.0f));
-        g.drawText ("BUILD YOUR PERFORMANCE LIBRARY", content.removeFromTop (25),
+        g.setFont (tokens::display (20.0f));
+        g.drawText ("Add your music", content.removeFromTop (25),
                     juce::Justification::centred);
         g.setColour (tokens::c (tokens::fgTertiary));
-        g.setFont (tokens::technical (9.0f));
-        g.drawFittedText ("Add a Library folder. Songboard will analyze tempo and key in the background.",
-                          content, juce::Justification::centred, 2);
+        g.setFont (tokens::ui (tokens::tBody));
+        g.drawFittedText ("Choose a folder. Songboard finds each track's tempo and key while you work.",
+                          content, juce::Justification::centred, 2, 1.0f);
     }
 
     if (fileDragOver)
     {
         auto target = getLocalBounds().reduced (8).toFloat();
-        g.setColour (tokens::c (tokens::deckA).withAlpha (0.12f));
+        g.setColour (tokens::c (tokens::deckA).withAlpha (0.16f));
         g.fillRoundedRectangle (target, tokens::radiusPanel);
-        g.setColour (tokens::c (tokens::deckA));
-        g.drawRoundedRectangle (target.reduced (1.0f), tokens::radiusPanel, 2.0f);
-        g.setFont (tokens::section (15.0f));
-        g.drawText ("ADD TO MUSIC LIBRARY", target.toNearestInt(), juce::Justification::centred);
+        g.setColour (tokens::c (tokens::fgPrimary));
+        g.setFont (tokens::display (20.0f));
+        g.drawText ("Add to the library", target.toNearestInt(), juce::Justification::centred);
     }
 }

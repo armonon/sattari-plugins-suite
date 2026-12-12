@@ -1,0 +1,389 @@
+{
+  "dataIntegrityPassed": true,
+  "musicalQualityQualified": false,
+  "djayParityDemonstrated": false,
+  "hardwareDropoutsMeasured": false,
+  "productionEngineModified": false,
+  "sdkRevision": "a75155656556b38709fe77a706958dcbe1f13624",
+  "checksums": [
+    "584bcd6c2f20c48d4758ff35b6e06b3468cbc0e47ce8209b7031633c9e2ebb04  /tmp/stemdeck-rapidly-eval.PBIhR6/sdk/models/music-stem-separation-96ms.v1.1.rapidly",
+    "ce41ca29c2a7391c493d3e1546c91975c96ff3fc07f14d72a3b24fbb9f32d6b4  /tmp/stemdeck-rapidly-eval.PBIhR6/sdk/bin/macos/libRapidlyEngine.dylib",
+    "0f681675602825d00cdd70a79248ca7958fdaf8661dc67faedcc848cc8c188b1  /tmp/stemdeck-rapidly-run.rxLeoD/input.f32"
+  ],
+  "results": {
+    "single": {
+      "demo_watermarked": true,
+      "hardware_audio_test": false,
+      "decks": 1,
+      "sample_rate": 48000,
+      "block_frames": 256,
+      "paced": false,
+      "solo_bus": -1,
+      "source_seconds": 8,
+      "wall_ms": 1101.448167,
+      "process_cpu_seconds": 1.099255,
+      "cpu_percent_one_core": 99.800883,
+      "wall_rtf": 0.137681,
+      "feed_processing_rtf": 0.137675,
+      "peak_rss_mib": 24.453125,
+      "reported_model_latency_frames": 4608,
+      "reported_model_sample_rate": 48000,
+      "model_channels": 1,
+      "math_backend": "Apple vDSP",
+      "load_ms": [
+        5.167542
+      ],
+      "first_output_wall_ms": [
+        11.112
+      ],
+      "first_output_input_frames": [
+        4096
+      ],
+      "output_frames": [
+        379904
+      ],
+      "busses": [
+        "vocals",
+        "bass",
+        "guitar",
+        "drums",
+        "piano",
+        "residual"
+      ],
+      "parameter_readback_ok": true,
+      "block_budget_ms": 5.333333,
+      "feed_iterations_over_budget": 1,
+      "feed_iterations": 1500,
+      "feed_p50_ms": 0.135,
+      "feed_p95_ms": 2.991916,
+      "feed_p99_ms": 3.228709,
+      "feed_max_ms": 5.635042,
+      "reset_ms": -1,
+      "reset_first_output_wall_ms": -1,
+      "reset_first_output_input_ms": -1,
+      "nonfinite_samples": 0,
+      "samples_above_full_scale": 0,
+      "peak": 0.624357,
+      "rms": 0.085733
+    },
+    "dual-paced": {
+      "demo_watermarked": true,
+      "hardware_audio_test": false,
+      "decks": 2,
+      "sample_rate": 48000,
+      "block_frames": 256,
+      "paced": true,
+      "solo_bus": -1,
+      "source_seconds": 120,
+      "wall_ms": 119996.160208,
+      "process_cpu_seconds": 40.437383,
+      "cpu_percent_one_core": 33.698897,
+      "wall_rtf": 0.999968,
+      "feed_processing_rtf": 0.343535,
+      "peak_rss_mib": 36.953125,
+      "reported_model_latency_frames": 4608,
+      "reported_model_sample_rate": 48000,
+      "model_channels": 1,
+      "math_backend": "Apple vDSP",
+      "load_ms": [
+        1.139208,
+        0.98375
+      ],
+      "first_output_wall_ms": [
+        82.271833,
+        84.10975
+      ],
+      "first_output_input_frames": [
+        4096,
+        4096
+      ],
+      "output_frames": [
+        5752832,
+        5755904
+      ],
+      "busses": [
+        "vocals",
+        "bass",
+        "guitar",
+        "drums",
+        "piano",
+        "residual"
+      ],
+      "parameter_readback_ok": true,
+      "block_budget_ms": 5.333333,
+      "feed_iterations_over_budget": 3517,
+      "feed_iterations": 22500,
+      "feed_p50_ms": 0.31075,
+      "feed_p95_ms": 7.205584,
+      "feed_p99_ms": 8.602875,
+      "feed_max_ms": 168.117833,
+      "reset_ms": 0.088333,
+      "reset_first_output_wall_ms": 81.193041,
+      "reset_first_output_input_ms": 85.333333,
+      "nonfinite_samples": 0,
+      "samples_above_full_scale": 0,
+      "peak": 0.71896,
+      "rms": 0.080499
+    },
+    "mix": {
+      "demo_watermarked": true,
+      "hardware_audio_test": false,
+      "decks": 1,
+      "sample_rate": 48000,
+      "block_frames": 256,
+      "paced": false,
+      "solo_bus": -1,
+      "source_seconds": 8,
+      "wall_ms": 1182.137458,
+      "process_cpu_seconds": 1.152457,
+      "cpu_percent_one_core": 97.489255,
+      "wall_rtf": 0.147767,
+      "feed_processing_rtf": 0.147759,
+      "peak_rss_mib": 24.59375,
+      "reported_model_latency_frames": 4608,
+      "reported_model_sample_rate": 48000,
+      "model_channels": 1,
+      "math_backend": "Apple vDSP",
+      "load_ms": [
+        3.067875
+      ],
+      "first_output_wall_ms": [
+        8.058833
+      ],
+      "first_output_input_frames": [
+        4096
+      ],
+      "output_frames": [
+        384000
+      ],
+      "busses": [
+        "vocals",
+        "bass",
+        "guitar",
+        "drums",
+        "piano",
+        "residual"
+      ],
+      "parameter_readback_ok": true,
+      "block_budget_ms": 5.333333,
+      "feed_iterations_over_budget": 1,
+      "feed_iterations": 1512,
+      "feed_p50_ms": 0.13725,
+      "feed_p95_ms": 3.148,
+      "feed_p99_ms": 3.630625,
+      "feed_max_ms": 5.988875,
+      "reset_ms": -1,
+      "reset_first_output_wall_ms": -1,
+      "reset_first_output_input_ms": -1,
+      "nonfinite_samples": 0,
+      "samples_above_full_scale": 0,
+      "peak": 0.577387,
+      "rms": 0.08514
+    },
+    "no-drums": {
+      "demo_watermarked": true,
+      "hardware_audio_test": false,
+      "decks": 1,
+      "sample_rate": 48000,
+      "block_frames": 256,
+      "paced": false,
+      "solo_bus": -2,
+      "source_seconds": 8,
+      "wall_ms": 1172.751917,
+      "process_cpu_seconds": 1.143843,
+      "cpu_percent_one_core": 97.53495,
+      "wall_rtf": 0.146594,
+      "feed_processing_rtf": 0.146588,
+      "peak_rss_mib": 24.515625,
+      "reported_model_latency_frames": 4608,
+      "reported_model_sample_rate": 48000,
+      "model_channels": 1,
+      "math_backend": "Apple vDSP",
+      "load_ms": [
+        1.899958
+      ],
+      "first_output_wall_ms": [
+        8.072958
+      ],
+      "first_output_input_frames": [
+        4096
+      ],
+      "output_frames": [
+        384000
+      ],
+      "busses": [
+        "vocals",
+        "bass",
+        "guitar",
+        "drums",
+        "piano",
+        "residual"
+      ],
+      "parameter_readback_ok": true,
+      "block_budget_ms": 5.333333,
+      "feed_iterations_over_budget": 0,
+      "feed_iterations": 1512,
+      "feed_p50_ms": 0.135833,
+      "feed_p95_ms": 3.107,
+      "feed_p99_ms": 3.59625,
+      "feed_max_ms": 5.056916,
+      "reset_ms": -1,
+      "reset_first_output_wall_ms": -1,
+      "reset_first_output_input_ms": -1,
+      "nonfinite_samples": 0,
+      "samples_above_full_scale": 0,
+      "peak": 0.511514,
+      "rms": 0.071563
+    },
+    "drums": {
+      "demo_watermarked": true,
+      "hardware_audio_test": false,
+      "decks": 1,
+      "sample_rate": 48000,
+      "block_frames": 256,
+      "paced": false,
+      "solo_bus": 3,
+      "source_seconds": 8,
+      "wall_ms": 1464.322125,
+      "process_cpu_seconds": 1.211185,
+      "cpu_percent_one_core": 82.713016,
+      "wall_rtf": 0.18304,
+      "feed_processing_rtf": 0.183033,
+      "peak_rss_mib": 24.734375,
+      "reported_model_latency_frames": 4608,
+      "reported_model_sample_rate": 48000,
+      "model_channels": 1,
+      "math_backend": "Apple vDSP",
+      "load_ms": [
+        1.746042
+      ],
+      "first_output_wall_ms": [
+        7.410375
+      ],
+      "first_output_input_frames": [
+        4096
+      ],
+      "output_frames": [
+        384000
+      ],
+      "busses": [
+        "vocals",
+        "bass",
+        "guitar",
+        "drums",
+        "piano",
+        "residual"
+      ],
+      "parameter_readback_ok": true,
+      "block_budget_ms": 5.333333,
+      "feed_iterations_over_budget": 14,
+      "feed_iterations": 1512,
+      "feed_p50_ms": 0.135916,
+      "feed_p95_ms": 3.51875,
+      "feed_p99_ms": 5.187208,
+      "feed_max_ms": 46.277458,
+      "reset_ms": -1,
+      "reset_first_output_wall_ms": -1,
+      "reset_first_output_input_ms": -1,
+      "nonfinite_samples": 0,
+      "samples_above_full_scale": 0,
+      "peak": 0.579398,
+      "rms": 0.051656
+    },
+    "muted": {
+      "demo_watermarked": true,
+      "hardware_audio_test": false,
+      "decks": 1,
+      "sample_rate": 48000,
+      "block_frames": 256,
+      "paced": false,
+      "solo_bus": -3,
+      "source_seconds": 8,
+      "wall_ms": 1145.495875,
+      "process_cpu_seconds": 1.129729,
+      "cpu_percent_one_core": 98.623576,
+      "wall_rtf": 0.143187,
+      "feed_processing_rtf": 0.143182,
+      "peak_rss_mib": 24.375,
+      "reported_model_latency_frames": 4608,
+      "reported_model_sample_rate": 48000,
+      "model_channels": 1,
+      "math_backend": "Apple vDSP",
+      "load_ms": [
+        1.090583
+      ],
+      "first_output_wall_ms": [
+        7.094875
+      ],
+      "first_output_input_frames": [
+        4096
+      ],
+      "output_frames": [
+        384000
+      ],
+      "busses": [
+        "vocals",
+        "bass",
+        "guitar",
+        "drums",
+        "piano",
+        "residual"
+      ],
+      "parameter_readback_ok": true,
+      "block_budget_ms": 5.333333,
+      "feed_iterations_over_budget": 0,
+      "feed_iterations": 1512,
+      "feed_p50_ms": 0.134334,
+      "feed_p95_ms": 3.072042,
+      "feed_p99_ms": 3.449042,
+      "feed_max_ms": 3.795292,
+      "reset_ms": -1,
+      "reset_first_output_wall_ms": -1,
+      "reset_first_output_input_ms": -1,
+      "nonfinite_samples": 0,
+      "samples_above_full_scale": 0,
+      "peak": 0.35991,
+      "rms": 0.03829
+    }
+  },
+  "renderedAudio": {
+    "mix": {
+      "rms": 0.08514023601232738,
+      "peak": 0.5773870348930359
+    },
+    "no-drums": {
+      "rms": 0.07156265062012934,
+      "peak": 0.5115138292312622
+    },
+    "drums": {
+      "rms": 0.05165601771105816,
+      "peak": 0.5793976783752441
+    },
+    "muted": {
+      "rms": 0.03829033825390098,
+      "peak": 0.35991036891937256
+    }
+  },
+  "warnings": [
+    "All audio is deliberately watermarked. All-muted output need not be silent.",
+    "Eight-second fixture repeats in the stress test; this is not a representative music corpus.",
+    "Paced wall RTF includes sleeping. CPU and feed-processing RTF describe work.",
+    "Feed-budget overruns are not device XRUNs; SDK calls require a buffered worker design.",
+    "Seek recovery records first available output, not verified musical alignment or artifact-free seeking.",
+    "Public SDK interface returns a weighted stereo mix, not simultaneous separate PCM stem busses."
+  ],
+  "date": "2026-10-04",
+  "machine": {
+    "cpu": "Apple M3",
+    "model": "Mac15,13",
+    "ramGiB": 24,
+    "os": "Darwin 25.5.0",
+    "loadAveragesAtStart": [
+      5.26,
+      4.69,
+      11.22
+    ]
+  },
+  "artifactDirectory": "/tmp/stemdeck-rapidly-run.rxLeoD",
+  "sdkDirectory": "/tmp/stemdeck-rapidly-eval.PBIhR6/sdk"
+}

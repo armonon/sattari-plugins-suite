@@ -368,14 +368,14 @@ struct StemDeckArrangementTestAccess
         const auto beforeFuture = editor.arrangementView.toState().toXmlString();
         editor.restoreProjectState (juce::ValueTree ("UNRELATED_XML"), "wrong root fixture");
         check (editor.arrangementView.toState().toXmlString() == beforeFuture
-                   && editor.recordStatus.getText().containsIgnoreCase ("Invalid StemDeck"),
+                   && editor.recordStatus.getText().containsIgnoreCase ("Invalid Songboard"),
                "unrelated XML is rejected without erasing the open arrangement");
         juce::ValueTree futureProject ("STEMDECK_PROJECT");
         futureProject.setProperty ("projectVersion", 999, nullptr);
         futureProject.appendChild (juce::ValueTree ("ARRANGEMENT"), nullptr);
         editor.restoreProjectState (futureProject, "future migration fixture");
         check (editor.arrangementView.toState().toXmlString() == beforeFuture
-                   && editor.recordStatus.getText().containsIgnoreCase ("newer StemDeck"),
+                   && editor.recordStatus.getText().containsIgnoreCase ("newer Songboard"),
                "future project versions are rejected without mutating the open set");
 
         juce::ValueTree damagedProject ("STEMDECK_PROJECT");

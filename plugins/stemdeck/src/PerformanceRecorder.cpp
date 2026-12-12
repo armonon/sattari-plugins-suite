@@ -1,4 +1,5 @@
 #include "PerformanceRecorder.h"
+#include <algorithm>
 
 juce::File PerformanceRecorder::withSuffix (const juce::File& file, const juce::String& suffix, const juce::String& extension)
 {
@@ -102,6 +103,12 @@ juce::File PerformanceRecorder::finishAndWrite (int64_t endSample,
         const juce::ScopedLock lock (eventLock);
         snapshot = events;
     }
+    // Events drained from audio-thread rings on the message thread (Session clip
+    // fires, musical scene launches) are appended late. Builders walk events in
+    // order, so put them on the sample clock. Stable: same-sample events keep
+    // the order they were logged in, which the builders rely on.
+    std::stable_sort (snapshot.begin(), snapshot.end(),
+                      [] (const PerformanceEvent& a, const PerformanceEvent& b) { return a.sample < b.sample; });
 
     writeJsonFile (eventLogFile, arrangementBuilder.buildEventLogJson (snapshot, endSample, currentSampleRate,
                                                                        masterFile, micFile, sourceDeckFiles,

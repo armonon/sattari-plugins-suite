@@ -171,6 +171,15 @@ void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer,
     for (int offset = 0; offset < numSamples;)
     {
         auto* dst = popQueue (freeFifo, freeQueue);
+        // Offline only (see setOfflineCapture): the disk thread polls on its own
+        // and returns slots; wait for one, bounded so a dead writer cannot hang
+        // the render forever. Never taken on a realtime callback.
+        for (int waited = 0; dst == nullptr && offlineCapture.load (std::memory_order_relaxed)
+                             && recording.load() && waited < 30000; ++waited)
+        {
+            juce::Thread::sleep (1);
+            dst = popQueue (freeFifo, freeQueue);
+        }
         if (dst == nullptr)
         {
             droppedBlocks.fetch_add (1);

@@ -41,7 +41,7 @@ inline void drawStemGainKnob (juce::Graphics& g, juce::Rectangle<float> area,
                               juce::Colour stemLight = juce::Colour())
 {
     namespace T = stemdeck::tokens;
-    if (stemLight.isTransparent()) stemLight = stem.brighter (0.25f);
+    if (stemLight.isTransparent()) stemLight = T::emphasise (stem);
 
     const float startA = juce::degreesToRadians (-135.0f);
     const float endA   = juce::degreesToRadians ( 135.0f);
@@ -58,11 +58,9 @@ inline void drawStemGainKnob (juce::Graphics& g, juce::Rectangle<float> area,
     const float dotR   = juce::jmax (1.0f, half * 0.091f);
     const float arcW   = juce::jmax (1.5f, half * 0.114f);
 
-    // Face.
-    g.setColour (juce::Colour (0xff151519));
-    g.fillEllipse (cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f);
-    g.setColour (T::c (T::borderSubtle));
-    g.drawEllipse (cx - faceR, cy - faceR, faceR * 2.0f, faceR * 2.0f, 0.5f);
+    // Flat: no recessed face disc — the arc sits directly on the surface, the
+    // same construction as every other rotary in the app.
+    juce::ignoreUnused (faceR);
 
     // Full-sweep track.
     juce::Path track;
@@ -92,17 +90,16 @@ inline void drawStemGainKnob (juce::Graphics& g, juce::Rectangle<float> area,
 
     // Inner cap, ringed in the stem's own colour — the knob carries stem identity even
     // when the arc is neutral (at or below unity).
-    g.setColour (T::c (T::bgControl));
+    // Flat cap tinted with the stem colour — identity without a ring.
+    g.setColour (T::c (T::bgControl).interpolatedWith (stem, 0.10f * dim));
     g.fillEllipse (cx - innerR, cy - innerR, innerR * 2.0f, innerR * 2.0f);
-    g.setColour (stem.withAlpha (0.4f * dim));
-    g.drawEllipse (cx - innerR, cy - innerR, innerR * 2.0f, innerR * 2.0f, 0.5f);
 
     // Pointer from the centre out to the arc, plus the centre dot.
     const juce::Point<float> dir (std::sin (a), -std::cos (a));
     const juce::Point<float> centre (cx, cy);
     g.setColour (stemLight.withMultipliedAlpha (dim));
-    g.drawLine ({ centre, centre + dir * arcR }, juce::jmax (1.0f, half * 0.091f));
-    g.fillEllipse (cx - dotR, cy - dotR, dotR * 2.0f, dotR * 2.0f);
+    g.drawLine ({ centre + dir * (innerR * 0.25f), centre + dir * (innerR * 0.9f) }, juce::jmax (1.5f, half * 0.091f));
+    juce::ignoreUnused (dotR);
 }
 
 
@@ -126,7 +123,7 @@ public:
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);   // ns-resize (§3)
     }
 
-    void setStemColour (juce::Colour c) { stem = c; stemLight = c.brighter (0.25f); repaint(); }
+    void setStemColour (juce::Colour c) { stem = c; stemLight = tokens::emphasise (c); repaint(); }
     // The reference pairs every stem with a fixed lighter variant (--stem-*-light) for
     // the pointer and readout; brighter() only approximates it.
     void setStemColours (juce::Colour c, juce::Colour light) { stem = c; stemLight = light; repaint(); }
@@ -155,8 +152,8 @@ public:
     }
 
 private:
-    juce::Colour stem { 0xff4AD9C4 };
-    juce::Colour stemLight { 0xff5DCAA5 };
+    juce::Colour stem { stemdeck::tokens::deckA };
+    juce::Colour stemLight { stemdeck::tokens::deckA };
     bool muted = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StemGainKnob)
 };

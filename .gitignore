@@ -58,6 +58,9 @@ __pycache__/
 # Hosted download artifacts (deployed, not committed)
 apps/sattari-web/downloads/
 validation/giantsteps/
+validation/giantsteps-local/
+validation/giantsteps-full/
+validation/giantsteps-full-fetch.log
 # Key-detection training corpora (fetched via scripts/, multi-GB, not committed)
 validation/gtzan/
 validation/combined/
@@ -65,3 +68,11 @@ validation/combined/
 # Neural model weights (437MB). Reproducible from the documented export
 # pipeline; far too large for git and GitHub rejects >100MB outright.
 models/
+
+# FMAK real-music key corpus (scripts/fetch_fmak_corpus.py): third-party audio, never commit
+validation/fmak/
+
+# MUSDB18-HQ test stems (scripts/fetch_musdb18hq_test.py): non-commercial research
+# licence, internal grading only, never commit. Separated output is scratch too.
+validation/separation/musdb18hq-test/
+validation/separation/work/

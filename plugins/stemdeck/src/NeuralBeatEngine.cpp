@@ -274,8 +274,10 @@ NeuralBeatEngine::Result NeuralBeatEngine::detect (const juce::AudioBuffer<float
     const auto& beatFrames = decoded.frames;
     r.confidence = (float) decoded.confidence;
 
-    for (const int f : beatFrames)
-        r.beatGridSamples.push_back ((double) f * secPerFrame * sampleRate);
+    // Sub-frame positions, not the whole frames the path was decoded on: a
+    // frame is 20 ms, which is audible as flam once two decks are beat-matched.
+    for (const double position : decoded.positions)
+        r.beatGridSamples.push_back (position * secPerFrame * sampleRate);
     r.detectedBpm = (float) decoded.bpm;
 
     // ── Downbeat + meter ──────────────────────────────────────────────────────

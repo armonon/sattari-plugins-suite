@@ -4,6 +4,7 @@
 #include "PluginSandboxClient.h"
 #include "StemProvider.h"
 #include "WarpEngine.h"
+#include "TempoPanel.h"
 
 #include <cmath>
 #include <fstream>
@@ -51,6 +52,164 @@ juce::File makeTempDir()
     if (! dir.createDirectory())
         fail ("could not create temp directory: " + dir.getFullPathName().toStdString());
     return dir;
+}
+
+// Strict sync follows a song's slow drift when the neural beats are trusted. A
+// performance that drifts from 120 to 122 BPM over three minutes ends ~1.5 s
+// away from a straight 121 BPM line; Strict used to play the straight line, so
+// the beats slid off the project grid. It must now land each beat within 5 ms,
+// and stay a straight line for DSP beats (whose lists had whole sections at the
+// wrong tempo on real songs) and for a tempo the user typed in.
+void expectStrictSyncFollowsDrift()
+{
+    constexpr double sr = 44100.0, seconds = 180.0;
+    TrackAnalysis a;
+    a.sampleRate = sr; a.durationSeconds = seconds;
+    // Tempo rises linearly from 120 to 122 BPM: beat k at t(k).
+    double t = 0.5;
+    while (t < seconds - 0.5)
+    {
+        a.beatGridSamples.push_back (t * sr);
+        const double bpm = 120.0 + 2.0 * t / seconds;
+        t += 60.0 / bpm;
+    }
+    a.detectedBpm = (float) (60.0 * (double) (a.beatGridSamples.size() - 1)
+                             / ((a.beatGridSamples.back() - a.beatGridSamples.front()) / sr));
+    a.downbeatSample = a.beatGridSamples[4];
+    const double length = sr * seconds;
+
+    auto worstMs = [&] (TrackAnalysis an, float userBpm)
+    {
+        const auto grid = BeatSyncEngine::makeGrid (an, userBpm, 0.0f, 0.0f,
+            BeatSyncEngine::TempoInterpretation::normal, BeatSyncEngine::SyncMode::strict);
+        const double beatLength = sr * 60.0 / grid.effectiveSourceBpm();
+        const double downbeatProjectBeat = an.downbeatSample / beatLength;
+        double worst = 0.0;
+        for (int k = 0; k + 4 < (int) an.beatGridSamples.size(); k += 7)
+        {
+            TransportSync::Snapshot transport;
+            transport.bpm = 128.0; transport.hostPlaying = true;
+            transport.ppqPosition = downbeatProjectBeat + k;
+            const auto plan = BeatSyncEngine::makePlaybackPlan (transport, grid, sr, length, true, false);
+            if (! plan.hasLockedSourcePosition) fail ("strict sync did not lock a source position");
+            worst = std::max (worst, std::abs (plan.lockedSourcePositionSamples
+                                               - an.beatGridSamples[(size_t) k + 4]) / sr * 1000.0);
+        }
+        return worst;
+    };
+
+    auto neural = a; neural.beatSource = TrackAnalysis::Source::neural;
+    const double followed = worstMs (neural, neural.detectedBpm);
+    if (followed > 5.0)
+        fail ("strict sync with neural beats is " + std::to_string (followed) + " ms off a drifting song's beats");
+    auto dsp = a; dsp.beatSource = TrackAnalysis::Source::dsp;
+    const double straight = worstMs (dsp, dsp.detectedBpm);
+    if (straight < 100.0)
+        fail ("strict sync followed DSP beats (" + std::to_string (straight) + " ms); they are not trusted");
+    const double typed = worstMs (neural, neural.detectedBpm + 1.0f);
+    if (typed < 100.0)
+        fail ("strict sync followed the beats although the user set the tempo");
+    // The playback rate must match the map's local speed, or phase correction
+    // fights it: at the end the song is at ~122 BPM, not the average.
+    {
+        const auto grid = BeatSyncEngine::makeGrid (neural, neural.detectedBpm, 0.0f, 0.0f,
+            BeatSyncEngine::TempoInterpretation::normal, BeatSyncEngine::SyncMode::strict);
+        TransportSync::Snapshot transport; transport.bpm = 128.0; transport.hostPlaying = true;
+        transport.ppqPosition = (double) neural.beatGridSamples.size() - 20.0;
+        const auto plan = BeatSyncEngine::makePlaybackPlan (transport, grid, sr, length, true, false);
+        const double localBpm = 120.0 + 2.0 * ((double) neural.beatGridSamples.size() - 16.0) / (double) neural.beatGridSamples.size();
+        if (std::abs (plan.tempoRatio - 128.0 / localBpm) > 0.002)
+            fail ("strict sync plays at x" + std::to_string (plan.tempoRatio) + " near the end; the local tempo needs x"
+                  + std::to_string (128.0 / localBpm));
+    }
+    std::cout << "strict sync follows drift: " << followed << " ms with neural beats, "
+              << straight << " ms straight (DSP), " << typed << " ms with a typed tempo\n";
+}
+
+// A detected tempo that is a simple ratio of the truth (174 BPM read as 116,
+// 87, 348...) must be correctable by TempoInterpretation in EVERY sync mode.
+// Anchor and Groove used to map one analysed beat to one project beat no matter
+// what the interpretation said, so the correction silently did nothing there.
+void expectTempoInterpretationCorrectsTheGrid()
+{
+    using TI = BeatSyncEngine::TempoInterpretation;
+    constexpr double sr = 48000.0;
+
+    // Each case is a realistic misreading: the detected BPM stays inside the
+    // engine's 40-240 range (174 read as 116, 116 read as 174, 87 vs 174...).
+    struct Case { TI interpretation; double trueBpm; const char* name; };
+    const Case cases[] = {
+        { TI::threeHalves, 174.0, "x1.5 (174 read as 116)" },
+        { TI::twoThirds,   116.0, "x2/3 (116 read as 174)" },
+        { TI::doubleTime,  174.0, "double-time (174 read as 87)" },
+        { TI::halfTime,     87.0, "half-time (87 read as 174)" },
+    };
+
+    for (const auto& c : cases)
+    {
+        const double trueBpm = c.trueBpm;
+        const double trueBeat = sr * 60.0 / trueBpm;
+        for (const auto mode : { BeatSyncEngine::SyncMode::anchor, BeatSyncEngine::SyncMode::groove,
+                                 BeatSyncEngine::SyncMode::strict })
+        {
+            TrackAnalysis analysis;
+            analysis.sampleRate = sr;
+            analysis.durationSeconds = 60.0;
+            analysis.detectedBpm = (float) (trueBpm / BeatSyncEngine::interpretationFactor (c.interpretation));
+            const double analysedBeat = trueBeat * BeatSyncEngine::interpretationFactor (c.interpretation);
+            for (double s = analysedBeat; s < sr * 58.0; s += analysedBeat)
+                analysis.beatGridSamples.push_back (s);
+            analysis.downbeatSample = analysis.beatGridSamples[4];
+
+            const auto grid = BeatSyncEngine::makeGrid (analysis, analysis.detectedBpm, 0.0f, 0.0f,
+                                                        c.interpretation, mode);
+            if (std::abs (grid.effectiveSourceBpm() - trueBpm) > 0.05)
+                fail (std::string ("interpretation ") + c.name + " did not yield the true BPM");
+
+            const double beatLength = sr * 60.0 / grid.effectiveSourceBpm();
+            const double downbeatProjectBeat = analysis.downbeatSample / beatLength;
+            for (int k = 1; k <= 24; ++k)
+            {
+                const double want = analysis.downbeatSample + k * trueBeat;
+                const double got = BeatSyncEngine::sourceSampleForProjectBeat (
+                    grid, downbeatProjectBeat + k, beatLength, sr * 60.0);
+                // Strict follows the nominal grid and Groove clamps its push to
+                // 20% of a beat; both land on the true beat here because the
+                // corrected grid is uniform. Allow a sample of rounding.
+                if (std::abs (got - want) > 1.5)
+                    fail (std::string ("interpretation ") + c.name + " in sync mode "
+                          + std::to_string ((int) mode) + ": project beat +" + std::to_string (k)
+                          + " landed at " + std::to_string (got) + ", true beat is " + std::to_string (want));
+            }
+
+            // At a master tempo equal to the true tempo the track must play at
+            // its own speed: ratio 1, not 1.5 / 0.67 / 2 / 0.5.
+            const auto plan = BeatSyncEngine::makePlaybackPlan (
+                { trueBpm, true, downbeatProjectBeat + 8.3 }, grid, sr, sr * 60.0, true);
+            if (std::abs (plan.tempoRatio - 1.0f) > 0.002f)
+                fail (std::string ("interpretation ") + c.name + " in sync mode " + std::to_string ((int) mode)
+                      + ": tempo ratio at the true tempo is " + std::to_string (plan.tempoRatio));
+        }
+    }
+
+    // The tempo panel mirrors the choice indices without including this engine.
+    const TI expected[] = { TI::halfTime, TI::doubleTime, TI::threeHalves, TI::twoThirds };
+    for (int i = 0; i < stemdeck::kTempoCorrectionCount; ++i)
+        if (BeatSyncEngine::tempoInterpretationFromChoice (stemdeck::kTempoCorrectionChoice[i]) != expected[i])
+            fail ("TempoPanel correction choice " + std::to_string (i) + " does not match TempoInterpretation");
+
+    // NORMAL must be bit-for-bit what it was: captured sessions replay against it.
+    TrackAnalysis analysis;
+    analysis.sampleRate = sr;
+    analysis.durationSeconds = 16.0;
+    analysis.detectedBpm = 120.0f;
+    analysis.beatGridSamples = { 24000.0, 48000.0, 73000.0, 96000.0 };
+    analysis.downbeatSample = 48000.0;
+    const auto normal = BeatSyncEngine::makeGrid (analysis, 120.0f, 0.0f, 0.0f, TI::normal,
+                                                  BeatSyncEngine::SyncMode::anchor);
+    for (size_t i = 0; i < normal.warpMarkers.size(); ++i)
+        if (std::abs (normal.warpMarkers[i].projectBeat - (2.0 + (double) i - 1.0)) > 1.0e-9)
+            fail ("normal interpretation changed the anchor grid's project beats");
 }
 
 void expectWarpEngineContract()
@@ -448,6 +607,8 @@ void expectHostGraphNoPluginPassThroughIsSafe()
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    expectTempoInterpretationCorrectsTheGrid();
+    expectStrictSyncFollowsDrift();
     expectWarpEngineContract();
     expectPerformanceRecorderWritesEditableSourceArrangement();
     expectStemProviderOfflineCacheBoundary();

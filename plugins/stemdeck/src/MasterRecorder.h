@@ -27,6 +27,12 @@ public:
                        int validSamples = -1);
 
     bool isRecording() const noexcept { return recording.load(); }
+    // Offline (faster-than-realtime) render: when the pool is exhausted, the
+    // capture WAITS for the disk thread instead of dropping the block. Dropping
+    // is right in realtime — a late callback is worse than a padded hole — but
+    // an offline bounce has no deadline, and dropping there punched silent
+    // holes into every captured lane whenever rendering outran the disk.
+    void setOfflineCapture (bool shouldWait) noexcept { offlineCapture.store (shouldWait, std::memory_order_relaxed); }
     juce::File getTargetFile() const;
     // Capture drops plus disk write/flush faults. Never interpret this as a
     // sample count: missing audio is padded to preserve timeline alignment.
@@ -42,6 +48,7 @@ private:
     };
 
     std::atomic<bool> recording { false };
+    std::atomic<bool> offlineCapture { false };
     double currentSampleRate = 44100.0;
     int channels = 2;
     int poolBlockSize = 0;

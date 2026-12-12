@@ -81,9 +81,9 @@ int main()
     {
         EQProcessor eq;
         eq.prepare (sr, 2);
-        std::array<float, 4> state {};
-        std::array<float, 4> coeff {};
-        const float hz[] { 220.0f, 350.0f, 3200.0f, 6000.0f };
+        std::array<float, 2> state {};
+        std::array<float, 2> coeff {};
+        const float hz[] { 220.0f, 6000.0f };
         for (size_t i = 0; i < coeff.size(); ++i)
             coeff[i] = juce::jlimit (0.001f, 0.999f, 1.0f - std::exp (
                 -2.0f * juce::MathConstants<float>::pi * hz[i] / (float) sr));
@@ -98,15 +98,27 @@ int main()
             const float hiDb = i < 36000 ? 9.0f : 0.0f;
             const auto gain = [] (float db)
             { return juce::Decibels::decibelsToGain (juce::jlimit (-24.0f, 12.0f, db)); };
-            const float low = state[0], mid = state[2] - state[1], high = source - state[3];
+            const float low = state[0], mid = state[1] - state[0], high = source - state[1];
             const float reference = low * gain (loDb)
-                + (0.65f * mid + 0.35f * (source - low - high)) * gain (miDb)
+                + mid * gain (miDb)
                 + high * gain (hiDb);
             float left = source, right = source;
             eq.processSample (left, right, loDb, miDb, hiDb);
             worst = juce::jmax (worst, std::abs (left - reference), std::abs (right - reference));
         }
-        check (worst < 1.0e-6f, "cached EQ matches original DSP across automation and gain clamps");
+        check (worst < 1.0e-6f, "cached EQ matches its reference across automation and gain clamps");
+
+        // An EQ nobody has touched must not be in the sound at all.
+        eq.reset();
+        bool untouched = true;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float source = 0.3f * std::sin ((float) i * 0.19f) + 0.2f * std::sin ((float) i * 1.7f);
+            float left = source, right = -source;
+            eq.processSample (left, right, 0.0f, 0.0f, 0.0f);
+            untouched = untouched && left == source && right == -source;
+        }
+        check (untouched, "with every knob at zero the EQ passes audio bit for bit");
     }
 
     {

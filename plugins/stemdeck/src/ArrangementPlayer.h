@@ -8,6 +8,7 @@
 #include <vector>
 #include "ChunkedAudioFile.h"
 #include "EQProcessor.h"
+#include "Interpolation.h"
 #include "FilterProcessor.h"
 #include "DeckFX.h"
 
@@ -157,6 +158,8 @@ public:
         resetDspRequested.store (false, std::memory_order_relaxed);
         playing.store (true, std::memory_order_release);
     }
+    // The host is rendering offline: wait for the disk instead of printing silence.
+    void setOfflineReads (bool shouldWait) noexcept { offlineReads.store (shouldWait, std::memory_order_relaxed); }
     void stop()                        { playing.store (false, std::memory_order_release); }
     bool isPlaying() const noexcept    { return playing.load (std::memory_order_acquire); }
 
@@ -254,6 +257,8 @@ public:
                 const double firstSourcePos =
                     (double) clip.sourceStartSamples
                     + (double) (from - clip.timelineStartSamples) * ratio;
+                if (clip.streamed != nullptr && from < sourceEnd && offlineReads.load (std::memory_order_relaxed))
+                    clip.streamed->waitUntilReady (firstSourcePos);
                 const auto streamView = clip.streamed != nullptr
                                             && from < sourceEnd
                                             ? clip.streamed->acquireReadView (
@@ -534,10 +539,7 @@ private:
     {
         const int n = buf.getNumSamples();
         if (pos < 0.0 || pos >= (double) (n - 1)) return 0.0f;
-        const int i0 = (int) pos;
-        const float frac = (float) (pos - (double) i0);
-        const float* d = buf.getReadPointer (ch);
-        return d[i0] + frac * (d[i0 + 1] - d[i0]);
+        return stemdeck::readSinc (buf, ch, pos);
     }
 
     double sr = 44100.0;
@@ -550,6 +552,7 @@ private:
     std::vector<std::shared_ptr<const MasterAutomation>> retiredMasterAutomation;
     MasterState currentMasterState;
     std::atomic<bool>        playing { false };
+    std::atomic<bool> offlineReads { false };
     std::atomic<juce::int64> playhead { 0 };
     std::atomic<juce::int64> lengthSamples { 0 };
     std::atomic<bool>        loopEnabled { false };

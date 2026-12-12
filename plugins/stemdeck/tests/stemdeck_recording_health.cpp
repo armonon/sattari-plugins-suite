@@ -59,8 +59,11 @@ int main (int argc, char** argv)
     MainPluginProcessor processor;
     const auto constructorMs = juce::Time::getMillisecondCounterHiRes()
                              - constructorStart;
-    check (processor.getParameters().size() <= 330,
-           "host exposes only reachable A-H deck parameters (<=330 total)");
+    // 330 -> 339 on 2026-12-04: mode-aware key matching added one KeyMatch
+    // choice per host-exposed deck (A-H, 8) and the project key's mode (1).
+    // Raise this only for a control a performer reaches for, and say which.
+    check (processor.getParameters().size() <= 339,
+           "host exposes only reachable A-H deck parameters (<=339 total)");
     check (constructorMs < 1500.0,
            "processor construction remains below the 1.5s cold-start ceiling");
     std::cout << "  info  processor construction " << constructorMs << " ms, "
@@ -389,8 +392,10 @@ int main (int argc, char** argv)
         processor.processBlock (audio, midi);
     }
 
+    // The history is filled by the disk thread. 100 ms was too tight under a
+    // parallel ctest run (-j4); allow 1 s, still exiting as soon as it lands.
     for (int tries = 0;
-         tries < 50 && processor.getRetrospectiveSecondsAvailable() < 0.05;
+         tries < 500 && processor.getRetrospectiveSecondsAvailable() < 0.05;
          ++tries)
         juce::Thread::sleep (2);
     juce::String retrospectiveError;

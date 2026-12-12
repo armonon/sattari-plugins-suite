@@ -17,7 +17,9 @@ struct ProgressiveStemBuffer
         std::array<juce::AudioBuffer<float>, 4> stems;
         double publishedMs = 0.0;
     };
-    static constexpr size_t maxWindows = 4;
+    // About 31 s of separated audio. Was 4 windows of 7.8 s; streaming now uses
+    // separate()'s 25%-overlap grid, so windows are 5.85 s apart (2026-12-12).
+    static constexpr size_t maxWindows = 6;
     std::vector<std::shared_ptr<const Window>> windows;
     double sampleRate = 44100.0;
     // Native regions are finalized PCM, not dry-mix correction previews. Their
