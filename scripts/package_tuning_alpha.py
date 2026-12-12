@@ -5,7 +5,7 @@
         [--format dmg|pkg] [--app-identity ID] [--notary-profile NAME]
         [--installer-identity "Developer ID Installer: ..."]
 
-dmg (default): drag-to-install disk image. Only needs the Developer ID
+dmg (default): disk image with an "Install Auto Pitch + POLY" app. Only needs the Developer ID
 Application identity, so it can be notarized without an Installer certificate.
 pkg: one-click installer; needs an Installer certificate to be notarized.
 
@@ -16,6 +16,7 @@ is sent to Apple, and only a file that Apple accepted is written to --output.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -29,6 +30,7 @@ PREFIX = "com.sattari.tuning-alpha"
 SUPPORT = "/Library/Application Support/Sattari Audio/Tuning Alpha"
 INSTALLER = "Install Sattari Tuning Alpha.pkg"
 GUIDE = "Start Here.html"
+PACKAGING = ROOT / "packaging/tuning-alpha"
 
 
 def verify(candidate):
@@ -63,38 +65,67 @@ def distribution(version):
     return "\n".join(lines + ["</installer-gui-script>\n"])
 
 
-def notarize(path, profile):
+def notarize(path, profile, staple=True):
     result = subprocess.run(["xcrun", "notarytool", "submit", str(path), "--keychain-profile", profile,
                              "--wait", "--output-format", "json"], capture_output=True, text=True)
     status = json.loads(result.stdout).get("status") if result.stdout.strip().startswith("{") else None
     if result.returncode or status != "Accepted":
         raise ValueError(f"Apple did not accept the file ({status}): {result.stdout}{result.stderr}")
-    installers.run(["xcrun", "stapler", "staple", path])
-    installers.run(["xcrun", "stapler", "validate", path])
+    if staple:
+        installers.run(["xcrun", "stapler", "staple", path])
+        installers.run(["xcrun", "stapler", "validate", path])
 
 
 def build_dmg(candidate, manifest, support, work, output, args):
-    """Two folders of plugins, each beside a shortcut to where they belong."""
-    image = work / "image"
-    for kind, title, extension in (("AU", "1 Logic and GarageBand (Audio Units)", ".component"),
-                                   ("VST3", "2 Other DAWs (VST3)", ".vst3")):
-        folder = image / title
-        folder.mkdir(parents=True)
+    """A disk image with an "Install" app that copies the exact tested plugins
+    into the user's plug-in folders, plus the guide, licences and notices."""
+    if args.notary_profile and not args.app_identity:
+        raise ValueError("--notary-profile needs --app-identity for a disk image")
+    plugins = work / "plugins"
+    plugins.mkdir()
+    for kind, extension in (("AU", ".component"), ("VST3", ".vst3")):
         for product in manifest["products"]:
             bundle = candidate / kind / (product["name"] + extension)
             installers.require_signature(bundle, manifest["signature"] == "Developer ID")
-            installers.run(["ditto", bundle, folder / bundle.name])
-        (folder / "Drag the plugins here").symlink_to(installers.MAC_LOCATIONS[kind])
+            installers.run(["ditto", bundle, plugins / bundle.name])
+    if args.notary_profile:
+        # Ticket each plugin itself too, so it opens offline once copied out.
+        installers.run(["ditto", "-c", "-k", plugins, work / "plugins.zip"])
+        notarize(work / "plugins.zip", args.notary_profile, staple=False)
+        for bundle in sorted(plugins.iterdir()):
+            installers.run(["xcrun", "stapler", "staple", bundle])
+            installers.run(["xcrun", "stapler", "validate", bundle])
+
+    image = work / "image"
+    image.mkdir()
+    app = image / "Install Auto Pitch + POLY.app"
+    script = work / "installer.applescript"
+    script.write_text((PACKAGING / "installer.applescript").read_text().replace("@VERSION@", args.version))
+    installers.run(["osacompile", "-o", app, script])
+    plist = app / "Contents/Info.plist"
+    for key, value in (("CFBundleIdentifier", "com.Sattari.TuningAlphaInstaller"), ("CFBundleShortVersionString", args.version),
+                       ("CFBundleVersion", args.version), ("LSMinimumSystemVersion", "13.3")):
+        installers.run(["plutil", "-replace", key, "-string", value, plist])
+    for key in re.findall(r'"((?:NS[A-Za-z]+UsageDescription)|LSMinimumSystemVersionByArchitecture)"',
+                          subprocess.run(["plutil", "-convert", "json", "-o", "-", plist], capture_output=True, text=True, check=True).stdout):
+        installers.run(["plutil", "-remove", key, plist])
+    resources = app / "Contents/Resources"
+    shutil.copy2(PACKAGING / "install_payload.sh", resources / "install_payload.sh")
+    (resources / "install_payload.sh").chmod(0o755)
+    for bundle in sorted(plugins.iterdir()):
+        installers.run(["ditto", bundle, resources / bundle.name])
+    if args.app_identity:
+        installers.run(["codesign", "--force", "--options", "runtime", "--timestamp", "--sign", args.app_identity, app])
+        installers.run(["codesign", "--verify", "--deep", "--strict", app])
+
     shutil.copytree(support, image / "Licences and source", ignore=shutil.ignore_patterns(GUIDE, "*.command"))
     shutil.copy2(support / GUIDE, image / GUIDE)
     draft = work / "draft.dmg"
-    installers.run(["hdiutil", "create", "-quiet", "-volname", "Sattari Tuning Alpha", "-srcfolder", image,
+    installers.run(["hdiutil", "create", "-quiet", "-volname", "Auto Pitch + POLY " + args.version, "-srcfolder", image,
                     "-fs", "HFS+", "-format", "UDZO", draft])
     if args.app_identity:
         installers.run(["codesign", "--force", "--timestamp", "--sign", args.app_identity, draft])
     if args.notary_profile:
-        if not args.app_identity:
-            raise ValueError("--notary-profile needs --app-identity for a disk image")
         notarize(draft, args.notary_profile)
     shutil.copy2(draft, output)
 

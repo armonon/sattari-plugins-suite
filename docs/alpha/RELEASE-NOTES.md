@@ -1,6 +1,8 @@
-# Sattari Tuning Alpha 0.1.0-alpha.1 for Mac
+# Sattari Tuning Alpha 0.1.0-alpha.2 for Mac
 
 Free public alpha of two plugins. No account or payment needed.
+
+Alpha 2 adds an installer app. The plugins are the same as in alpha 1.
 
 - **Auto Pitch 0.5.4** tunes one voice or one melody line.
 - **POLY 0.1.4** (experimental) tunes chords from instruments such as guitar, piano and synth.
@@ -8,10 +10,9 @@ Free public alpha of two plugins. No account or payment needed.
 Works on Apple silicon and Intel Macs with macOS 13.3 or later. Audio Unit and VST3.
 
 ## Install
-1. Quit your DAW and open the disk image.
-2. Open folder 1 for Logic Pro or GarageBand, or folder 2 for other DAWs.
-3. Drag both plugins onto "Drag the plugins here".
-4. Open your DAW and rescan plugins if needed.
+1. Save your work and quit your DAW.
+2. Open the disk image, then open **Install Auto Pitch + POLY** and click **Install**.
+3. Open your DAW and rescan plugins if needed.
 
 Read **Start Here** on the disk image for a 15-minute test and the known issues.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the page: render.py OUTPUT [--mb SIZE --version 0.1.0-alpha.1]. Without --mb the download is marked as not open yet."""
 import argparse, pathlib
-a = argparse.ArgumentParser(); a.add_argument("output", type=pathlib.Path); a.add_argument("--mb", type=int); a.add_argument("--version", default="0.1.0-alpha.1")
+a = argparse.ArgumentParser(); a.add_argument("output", type=pathlib.Path); a.add_argument("--mb", type=int); a.add_argument("--version", default="0.1.0-alpha.2")
 a = a.parse_args()
 base, name = "https://github.com/armonon/studio-downloads/releases", f"Sattari-Tuning-Alpha-{a.version}-mac"
 specs = "Audio Unit and VST3, macOS 13.3 or newer, Apple silicon and Intel. You need a DAW such as Logic Pro or Ableton Live."
