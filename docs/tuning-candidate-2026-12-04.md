@@ -399,3 +399,11 @@ matched byte for byte.
 
 Not verified: listening, named DAWs, auval, VoiceOver, a clean-Mac install, a
 physical Intel Mac and the strict startup timing matrix.
+
+### Replaced by 0.1.0-alpha.2 (2026-12-11)
+
+Same frozen plugins in a disk image with an "Install Auto Pitch + POLY" app,
+which installs them for the current user. The app, the disk image and each
+plugin are notarized and stapled. The page download was fetched back and
+matched byte for byte. Release:
+https://github.com/armonon/studio-downloads/releases/tag/sattari-tuning-v0.1.0-alpha.2
