@@ -1,0 +1,14 @@
+Independent fractional-grain qualification
+
+The same frozen actual-header test ran unchanged against the preserved integer-rounding baseline, the proposed gather32 header, and the rejected signed-window scatter control.
+
+Baseline: 48 failures out of223 on each architecture; maximum tested boundary discontinuity0.299824111164.
+Gather32:223/223 passes on arm64 and x86_64; maximum tested boundary difference5.96046447754e-8; causal-edge DC error0; witness normalized L1 gain2.15213577729; no audited C++new calls.
+Rejected signed-window control:127 failures out of223 on each architecture; normalized witness gain1129.78203139 reproduces the concrete cancellation defect.
+Native ASan+UBSan:223/223 passes, no diagnostics. An initial invocation stopped before main because macOS does not support LeakSanitizer; both original error and supported sanitizer run are retained.
+
+The test covers integer output/weight bit identity with overlapping grains and destination clipping, epsilon continuity at integer and half-sample boundaries, retained-source endpoint clamping with opposite-boundary poison, nonnegative finite normalization, the adversarial cancellation witness, drain partitioning, reset/fresh equivalence, unchanged declared latency, and linked stereo polarity/scale.
+
+The4x witness gate applies only to the predeclared witness. It is not a universal4x or1x peak guarantee. Independent coefficient-grid and analytical bounds are separate evidence. The C++new counter is not a complete C allocator audit; final processor allocation contracts remain required. This run is functional correctness evidence, not a MainStage/device deadline or listening verdict.
+
+Manifest records exact commands, input/binary/log SHA256 values and exit codes. Shared source/build were untouched during these isolated runs. The subsequently approved exact patch/test integration is recorded separately in r8-fractional-integration-ready.json.

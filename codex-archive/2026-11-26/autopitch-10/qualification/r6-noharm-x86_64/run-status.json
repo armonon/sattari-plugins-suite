@@ -1,0 +1,94 @@
+{
+  "status": "superseded_by_r7",
+  "reason": "Parent explicitly stopped remaining R6 Rosetta work to prioritize final R7 validation",
+  "stopped_utc": "2026-12-04T18:18:32.301698+00:00",
+  "architecture": "x86_64",
+  "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "executable_sha256_before_stop": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+  "executable_sha256_after_stop": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+  "termination": {
+    "runner_pid": 55897,
+    "child_pid": 61051,
+    "signal_sent": "SIGTERM",
+    "runner_terminated_first_to_prevent_further_jobs": true,
+    "both_processes_observed_gone": true,
+    "child_exit_code": null,
+    "child_exit_code_note": "Runner was terminated first; child final exit code was not reaped by this recorder",
+    "observed_runner_shell_exit_code": 143
+  },
+  "checks": [
+    {
+      "name": "noharm-01",
+      "status": "pass",
+      "exit_code": 0,
+      "record": "results.json"
+    },
+    {
+      "name": "noharm-02",
+      "status": "pass",
+      "exit_code": 0,
+      "record": "results.json"
+    },
+    {
+      "name": "noharm-03",
+      "status": "pass",
+      "exit_code": 0,
+      "record": "results.json"
+    },
+    {
+      "name": "noharm-04",
+      "status": "pass",
+      "exit_code": 0,
+      "record": "results.json"
+    },
+    {
+      "name": "noharm-05",
+      "status": "pass",
+      "exit_code": 0,
+      "record": "results.json"
+    },
+    {
+      "name": "noharm-06",
+      "status": "pass",
+      "exit_code": 0,
+      "record": "results.json"
+    },
+    {
+      "name": "noharm-07",
+      "status": "pass",
+      "exit_code": 0,
+      "record": "results.json"
+    },
+    {
+      "name": "noharm-09",
+      "status": "interrupted_superseded",
+      "exit_code": null,
+      "log": "noharm-09.log"
+    },
+    {
+      "name": "noharm-10",
+      "status": "not_run_superseded",
+      "exit_code": null
+    },
+    {
+      "name": "noharm-11",
+      "status": "not_run_superseded",
+      "exit_code": null
+    },
+    {
+      "name": "noharm-12",
+      "status": "not_run_superseded",
+      "exit_code": null
+    }
+  ],
+  "preserved_artifacts": {
+    "noharm-01.log": "ca1d9796d83955219a468273b85efb6d8ae2a9619d1d6b779fe8925d66f98681",
+    "noharm-02.log": "3edeb1de7faf1ef192ebc6140904ec2ab2738a61d1892355dbb3c830613c3bd4",
+    "noharm-03.log": "1b7201334d84d6de816ed95d20ae0d6b7239ea33cf92d275f66d9b623ad1edfe",
+    "noharm-04.log": "b3ad6af0d38ed5d53dba04f471147ea31c7ba1396153eb430c145f4a399b5796",
+    "noharm-05.log": "15e97c216295fc75abcfb9ae5355bb9c60eac72a4f2bd557bea370b2ab7d3742",
+    "noharm-06.log": "c47dfc1a9488f23e6210e659adc1303b28c8d5ed729f1594987399cc4c90f8f6",
+    "noharm-07.log": "63dbfbda3da31d18b200b993b616c30771966da579b43de86f7d6e0b3232a3ac",
+    "noharm-09.log": "dfcffb3ac0693b6335030cccb0520a271ce0ca571d5b504371f172a14f215d6b"
+  }
+}

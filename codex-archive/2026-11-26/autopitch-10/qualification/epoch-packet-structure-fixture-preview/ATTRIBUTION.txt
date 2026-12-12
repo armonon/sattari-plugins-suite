@@ -1,0 +1,5 @@
+Bittner, Pasalo, Bosch, Meseguer-Brocal, Rubinstein (2021), vocadito
+CC-BY-4.0
+https://zenodo.org/records/5578807
+https://creativecommons.org/licenses/by/4.0/
+Changes: first up to20seconds, resampled to48kHz, common gain0.25, processed by Auto Pitch, raw and reported-PDC-trimmed variants.

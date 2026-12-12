@@ -1,0 +1,20 @@
+{
+  "reviewed_utc": "2026-12-04T19:20:38.377745+00:00",
+  "assembler_sha256": "33e0218733e4c73d1327c986b59555279ee9667f90a427714e7776c5db8f9afa",
+  "decision": "Prior provenance gaps and reserved-inventory collision addressed; no blocker found for current regular-file candidate format.",
+  "executed": false,
+  "modified": false,
+  "verified_logic": [
+    "Required/pinned expected candidate manifest digest.",
+    "Contained unique relative manifest names and exact candidate file set.",
+    "Actual plugin ZIP member hashes against pinned manifest; extracted file hashes and bundle signatures.",
+    "Evidence digest/size calculated from the exact stream written and compared with preflight.",
+    "Reserved generated evidence-inventory.json name rejected.",
+    "No overwrite of existing delivery; INCOMPLETE marker retained until final manifest.",
+    "Complete clean-commit git archive and extracted source_identity validation retained."
+  ],
+  "scope_notes": [
+    "Current R6/R7 candidate packages have no symlinks. Future symlink-file packages would fail current direct ZIP-member hash semantics rather than silently pass.",
+    "No full archive assembly was executed; final assembly still requires clean committed source and final report/evidence inputs."
+  ]
+}

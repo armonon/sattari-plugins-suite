@@ -1,0 +1,59 @@
+{
+  "reviewed_utc": "2026-12-04T21:44:16.854219+00:00",
+  "scope": "Independent read-only post-hoc classification/count review; no DSP, compiler, score changes or exclusions",
+  "diagnostic_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-voicing-boundary-diagnostic.json",
+  "diagnostic_sha256": "44872f2dd7827d9c186f2d5ceb86632e8d82d787be1af3196211accf945e2ede",
+  "script_sha256": "9523626ae5625b18161acca9216997f9864021b9628ccb2355fc6b8bceabba76",
+  "independent_method": "Nearest reference-voiced annotation distance obtained with forward/backward sweeps, not the original bisect search; causal prediction obtained by monotone trace pointer; explicit comparisons classify half-open bins. All160 per-clip bin counts and all4 aggregates match, including original primary unvoiced/false-voiced totals.",
+  "checked_clip_profile_pairs": 160,
+  "checked_profiles": 4,
+  "summary": {
+    "Studio": {
+      "all_reference_unvoiced": 47816,
+      "all_false_voiced": 11130,
+      "far_reference_unvoiced": 6879,
+      "far_false_voiced": 40,
+      "far_vfa_percent": 0.5814798662596308,
+      "false_voiced_within500ms_percent": 99.64061096136568,
+      "all_reference_unvoiced_within500ms_percent": 85.61360214154259
+    },
+    "Extreme": {
+      "all_reference_unvoiced": 47816,
+      "all_false_voiced": 21383,
+      "far_reference_unvoiced": 6879,
+      "far_false_voiced": 449,
+      "far_vfa_percent": 6.527111498764356,
+      "false_voiced_within500ms_percent": 97.90020109432727,
+      "all_reference_unvoiced_within500ms_percent": 85.61360214154259
+    },
+    "Ultra": {
+      "all_reference_unvoiced": 47816,
+      "all_false_voiced": 15965,
+      "far_reference_unvoiced": 6879,
+      "far_false_voiced": 124,
+      "far_vfa_percent": 1.8025875854048554,
+      "false_voiced_within500ms_percent": 99.22330097087378,
+      "all_reference_unvoiced_within500ms_percent": 85.61360214154259
+    },
+    "Range": {
+      "all_reference_unvoiced": 47816,
+      "all_false_voiced": 19185,
+      "far_reference_unvoiced": 6879,
+      "far_false_voiced": 187,
+      "far_vfa_percent": 2.718418374763774,
+      "false_voiced_within500ms_percent": 99.02528016679697,
+      "all_reference_unvoiced_within500ms_percent": 85.61360214154259
+    }
+  },
+  "exact_boundary_annotation_counts_across_profile_pairs": {},
+  "interpretation": [
+    "The far bin is distance >=500ms (not strictly greater) from any reference-voiced annotation; its denominator is6879 per profile.",
+    "False-voiced outputs are strongly concentrated near reference-voiced annotations, but this association does not prove acoustic boundary timing is the sole cause. Nearby reference-voiced timestamps also occupy most reference-unvoiced frames in this dataset.",
+    "Future labels classify a post-hoc diagnostic only; detector inputs and causal score timestamps are unchanged.",
+    "Pooled bin percentages differ from clip-macro headline scores. Every bin remains included in headline metrics.",
+    "Reference unvoiced does not establish silence or noise content, and false voicing does not alone establish an audible artifact.",
+    "Debug applied_cents counts were numerically reconciled only; no conclusion about actual correction, output pitch or audibility is drawn from them."
+  ],
+  "diagnostic_unchanged": true,
+  "passed": true
+}

@@ -1,0 +1,51 @@
+{
+  "name": "au-file-01",
+  "format": "au",
+  "mode": "file",
+  "architecture": "arm64",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+    "file",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-arm64/local-audio/au-file-01"
+  ],
+  "started_utc": "2026-12-04T20:51:39.954808+00:00",
+  "plugin_sha256_before": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+  "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+  "input_sha256": "de39c6d713155ce37129870543904438726da19d61cb126a611dc0f68ea1efa0",
+  "exit_code": 0,
+  "elapsed_seconds": 53.541586584062316,
+  "plugin_sha256_after": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "unchanged_plugin": true,
+  "unchanged_harness": true,
+  "summary_lines": [
+    "SUMMARY checks=12 failures=0"
+  ],
+  "checks": 12,
+  "failures": 0,
+  "input_sha256_after": "de39c6d713155ce37129870543904438726da19d61cb126a611dc0f68ea1efa0",
+  "unchanged_input": true,
+  "outputs": {
+    "local-audio/au-file-01-profile0.wav": {
+      "sha256": "1aaf4172e4fa83487e5db6b467c0b96d2386c53fdd3847ab4c761630145695a6",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-01-profile1.wav": {
+      "sha256": "246c183403afd2194b84803b1d3de33ecdaa04bdc90501b91c5b93447986b5a7",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-01-profile2.wav": {
+      "sha256": "5ecc683163503e39dcaf175212c385bcc3d722310f29e5d84137aa0e3bfeb3b7",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-01-profile3.wav": {
+      "sha256": "b4bf475af70192db14b0efc552178f318b6e2bb33760f7cb16ac2651a4a5045f",
+      "bytes": 7684096
+    }
+  },
+  "passed": true
+}

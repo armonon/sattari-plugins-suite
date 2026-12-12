@@ -1,0 +1,48 @@
+{
+  "created_utc": "2026-12-04T21:54:52.560409+00:00",
+  "status": "final v4 ready for root real-browser recheck; no new rendering",
+  "packet_id": "20cd3d2768a0ef8dcde264b6495685fdedcd21fba0a3fc2ccdd4bfd12105b793",
+  "index": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet-v4/index.html",
+  "manifest_sha256": "5def0a16b71cec74bc9ff004b108ff539ac3b5e8371848b4aafbc0d126f22b40",
+  "javascript_sha256": "bfe518b8112efece9576f9f94c4b52d0f88f97aa3a33391b7df7a79a0e1298fb",
+  "server_sha256": "e793357285a3ab7d3e24240a98263229c39a7d56fb138ab068b1a7d45d3bed28",
+  "builder_sha256": "d5565fc781c282bbf6686e9b779d7f569b563025cd87b59d42e19c259f09796a",
+  "validator_sha256": "04e3504fb1ca8778b94cfe0215c88874e54b2fec26e9f5a7c301d29469f30b13",
+  "test_sha256": "33ef7408bbd846db7f4bef5c437ca4fd5f89285f668f62011845d95e80bdac9f",
+  "file_and_shuffle_checks": 40,
+  "JS_checks": 36,
+  "old_versions": [
+    {
+      "packet": "r9-epoch-listening-packet",
+      "packet_id": "14965dbc3e4a977e3d973b5cd3b0d5f232cdaabb9e8f2c2c390883ed24e8a666",
+      "manifest_sha256": "d6012d7b647e12f89da5bd492fea9f3ca3eaaf218f1bebacaae12efb04dab26c",
+      "all_files_unchanged": true,
+      "identical_audio_files": 18,
+      "trial_and_shuffle_protocol_unchanged": true
+    },
+    {
+      "packet": "r9-epoch-listening-packet-v2",
+      "packet_id": "f3c0fd91dfa2d20ca41667082f9e6bf8bf07d3d38beda8176f0531e615136c60",
+      "manifest_sha256": "b4db8544394de83d16f22dd880a39fe3a78f9055a2ca176e371d2e4d068f90e6",
+      "all_files_unchanged": true,
+      "identical_audio_files": 18,
+      "trial_and_shuffle_protocol_unchanged": true
+    },
+    {
+      "packet": "r9-epoch-listening-packet-v3",
+      "packet_id": "8bde3da16bf87dbcbf26d8f15f822be2ab228206a064fb5492c95ecaf25cdc92",
+      "manifest_sha256": "5b63e176b4efba17e7047c460710f5c2a79416fcbbba1f2126f250dfb702da23",
+      "all_files_unchanged": true,
+      "identical_audio_files": 18,
+      "trial_and_shuffle_protocol_unchanged": true
+    }
+  ],
+  "browser_recheck": "pending root",
+  "serving_command": [
+    "python3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet-v4/serve.py",
+    "--port",
+    "8767"
+  ],
+  "limits": "Local interface/transport qualification only; no human listening vote or auditory-quality claim."
+}

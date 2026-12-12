@@ -1,0 +1,85 @@
+{
+  "started_utc": "2026-12-04T21:28:10.913985+00:00",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+    "listening-epoch",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r9/render",
+    "20"
+  ],
+  "source_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav",
+  "source_sha256": "915902bd69a20427fca76ab47610a32ea65d25687dd681b0a77cb35d9f7aa6c2",
+  "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "harness_sha256": "da7e9114b0143459f9640c423cd26c4ae4816b023cdd20b4e9d1efdc8383bec1",
+  "harness_source_sha256": "24b25fe4afbfabcde18ded938b66c003f831f3626501269555d0f5a0e11fdc9f",
+  "driver_sha256": "9c2d3a289426e7f9eff13913818f86011d81ba0ae9bd768e1e39dfba1a0224c0",
+  "renderer_manifest_sha256": "55110a39e3f40d549b17ff641b40782aaee1ab6951b4be20cb61158015b530d7",
+  "input_provenance": {
+    "url": "https://zenodo.org/records/5578807",
+    "download": "https://zenodo.org/records/5578807/files/vocadito.zip?download=1",
+    "md5": "dea40fd18f14d899643c4ba221b33a46",
+    "sha256": "e0d6b99d3f9c594afe5ae5c4d7bdacebe569e53b809e90b89d1c771c4f9990e3",
+    "license": "CC-BY-4.0",
+    "attribution": "Bittner, Pasalo, Bosch, Meseguer-Brocal, Rubinstein (2021), vocadito",
+    "scope": "Public annotated regression corpus. Earlier project history mentions vocadito for AutoKey; not an independently blind final holdout."
+  },
+  "canonical_input": {
+    "clip": 28,
+    "original": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_28.wav",
+    "original_sha256": "f50830862faff98314bb7b28de452754ef2d939e187a6d89e5fb1ad56749aeb6",
+    "canonical": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav",
+    "canonical_sha256": "915902bd69a20427fca76ab47610a32ea65d25687dd681b0a77cb35d9f7aa6c2",
+    "pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+    "frames": 619095,
+    "sample_rate": 48000,
+    "format": "IEEE754float32mono",
+    "decode_architecture": "arm64",
+    "decoder": "ExtAudioFile; first20 seconds, client48kfloat; exact archived wrapper readAudio body"
+  },
+  "canonical_manifest_sha256": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc",
+  "scope": "Known-boundary diagnostic material; not a blind holdout or listener verdict. Identical .25 linear input gain, no normalization, reported-PDC trim only.",
+  "exit_code": 0,
+  "elapsed_seconds": 1.3762600829359144,
+  "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "plugin_unchanged": true,
+  "details": [
+    "LISTENING_SOURCE frames=619095 rate=48000 original_peak=0.238565892 common_input_gain=.25 maximum_requested_seconds=20.000000 mono_expanded_to_dual_mono_if_needed=1",
+    "LISTENING_PARAMETERS preset=3 style_index=0 sound_source=Wide scale=Chromatic amount_plain=0.85 speed_plain=0.35 humanize_plain=0.35 preserve_vibrato_plain=0.50 do_no_harm=1 formant_preserve=1 neural=0 output_gain_db=0 reference_hz=440 midi_target=0 auto_key=0 song_follow=0 input_gain_linear=.25 offline=1 block=64",
+    "LISTENING_RENDER preset=natural-ultra profile=2 latency_samples=699 latency_ms=14.562500000 trim_leading_samples=699 aligned_frames=619095 raw_frames=667095 peak=0.0596526079",
+    "LISTENING_PARAMETERS preset=4 style_index=0 sound_source=Wide scale=Chromatic amount_plain=0.85 speed_plain=0.35 humanize_plain=0.35 preserve_vibrato_plain=0.50 do_no_harm=1 formant_preserve=1 neural=0 output_gain_db=0 reference_hz=440 midi_target=0 auto_key=0 song_follow=0 input_gain_linear=.25 offline=1 block=64",
+    "LISTENING_RENDER preset=natural-range profile=3 latency_samples=1165 latency_ms=24.270833333 trim_leading_samples=1165 aligned_frames=619095 raw_frames=667095 peak=0.0596596822",
+    "LISTENING_SCOPE evaluation_presets_not_a_claim_of_optimal_settings; frozen_common_input_gain_no_independent_loudness_normalization; float32WAV_no_output_clipping; aligned_outputs_trim_only_reported_PDC_after_one_second_zero_tail_flush; raw_outputs_retained; offline_renders_not_live_latency_demonstration; listener_judgment_required",
+    "SUMMARY checks=2 failures=0"
+  ],
+  "passed": true,
+  "outputs": {
+    "render-dry.wav": {
+      "sha256": "2b1ddd4d413a3514883ffec3a43c0ccbe0a13f239bfe75eb9eeab97f11dd66c0",
+      "frames": 619095,
+      "peak": 0.05964147299528122
+    },
+    "render-natural-range-raw.wav": {
+      "sha256": "c9c0d724ce16fd7c94b4eb2726fb24d16ae62d48d88d7609c59490ecf0cdff55",
+      "frames": 667095,
+      "peak": 0.0596596822142601
+    },
+    "render-natural-range.wav": {
+      "sha256": "68d811dce5a43e95a6e7daced1ab73bca2412c89b7179b33ac75e8ddb6364e1d",
+      "frames": 619095,
+      "peak": 0.0596596822142601
+    },
+    "render-natural-ultra-raw.wav": {
+      "sha256": "7c1786e5d48e2a2c9da3b54903a6eafc10e45b1333159f448ea1ec4d6ec253aa",
+      "frames": 667095,
+      "peak": 0.05965260788798332
+    },
+    "render-natural-ultra.wav": {
+      "sha256": "a85757b2821604f7a47f36b3ca225016394f3e914def78555a805accc376e57c",
+      "frames": 619095,
+      "peak": 0.05965260788798332
+    }
+  }
+}

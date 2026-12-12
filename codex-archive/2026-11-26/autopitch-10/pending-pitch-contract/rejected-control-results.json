@@ -1,0 +1,78 @@
+{
+  "scope": "Rejected A/B controls on same61 frozen checks; no source/gate changes. Both must reproduce previously observed gliss causal regressions.",
+  "source_sha256": "187182304d7f382a25da9ff710f890717a79ce657fe1ae79f4d0828af2bf89c9",
+  "runs": [
+    {
+      "name": "hold_prior",
+      "arch": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/hold_prior-contract"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=61 failures=2 audited_cpp_new_calls=0",
+      "failures": [
+        "FAIL unchanged maximum gliss causal error",
+        "FAIL unchanged maximum gliss causal error"
+      ],
+      "log_sha256": "7e8e3295f4294723144298ca500ccebfc8a67c1f4671506247cdb025fb041bd7",
+      "header_sha256": "249c4b1d3653d3d1a826ef3990803aafdc91a198994c4320cd437954fc577f08",
+      "binary_sha256": "070676c8b5ddcc8cd5bce976aab160805f4d63b227caf84d93d8ca3be81e3bb5"
+    },
+    {
+      "name": "hold_prior",
+      "arch": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/hold_prior-contract"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=61 failures=2 audited_cpp_new_calls=0",
+      "failures": [
+        "FAIL unchanged maximum gliss causal error",
+        "FAIL unchanged maximum gliss causal error"
+      ],
+      "log_sha256": "c714162ca2dafefa86b1cd7789c902cd5cd82f01531099d5901c83b27f405581",
+      "header_sha256": "249c4b1d3653d3d1a826ef3990803aafdc91a198994c4320cd437954fc577f08",
+      "binary_sha256": "070676c8b5ddcc8cd5bce976aab160805f4d63b227caf84d93d8ca3be81e3bb5"
+    },
+    {
+      "name": "supported_first",
+      "arch": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/supported_first-contract"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=61 failures=2 audited_cpp_new_calls=0",
+      "failures": [
+        "FAIL unchanged maximum gliss causal error",
+        "FAIL unchanged maximum gliss causal error"
+      ],
+      "log_sha256": "7e8e3295f4294723144298ca500ccebfc8a67c1f4671506247cdb025fb041bd7",
+      "header_sha256": "2028c26a3cfc967efae3ee096720791580c2953be2388b42ee49cefb5a3dcd5f",
+      "binary_sha256": "ccfcca31a7df6259d7dfb5496e97f8159df6ad1cd13c0630339f17a4169b5da0"
+    },
+    {
+      "name": "supported_first",
+      "arch": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/supported_first-contract"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=61 failures=2 audited_cpp_new_calls=0",
+      "failures": [
+        "FAIL unchanged maximum gliss causal error",
+        "FAIL unchanged maximum gliss causal error"
+      ],
+      "log_sha256": "c714162ca2dafefa86b1cd7789c902cd5cd82f01531099d5901c83b27f405581",
+      "header_sha256": "2028c26a3cfc967efae3ee096720791580c2953be2388b42ee49cefb5a3dcd5f",
+      "binary_sha256": "ccfcca31a7df6259d7dfb5496e97f8159df6ad1cd13c0630339f17a4169b5da0"
+    }
+  ]
+}

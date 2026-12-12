@@ -1,0 +1,10 @@
+{
+  "utc": "2026-12-04T21:49:22.569942+00:00",
+  "origin": "http://127.0.0.1:8767/",
+  "new_packet_id_observed": "f3c0fd91dfa2d20ca41667082f9e6bf8bf07d3d38beda8176f0531e615136c60",
+  "workflow": "Stop v1 server, start v2 on same origin, reload existing IAB tab",
+  "observed": "New packet ID appeared; Play and Pause worked, but status still said Playing after Pause. V2 packet.js on disk contains transportStatus(), while server request output had GET /200 and audio304 with no packet.js request during reload.",
+  "assessment": "Browser reused prior unversioned JS asset. Actual same-origin upgrade check failed; packet assets need content-versioned URLs.",
+  "scope": "Listening-tool browser cache; audio/DSP candidate unchanged",
+  "human_rating": false
+}

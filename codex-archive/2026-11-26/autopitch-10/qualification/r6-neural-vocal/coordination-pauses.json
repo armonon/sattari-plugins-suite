@@ -1,0 +1,10 @@
+[
+  {
+    "pid": 59909,
+    "command": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-neural-vocal/evaluation /Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus /Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-neural-vocal/traces",
+    "paused_utc": "2026-12-04T19:33:58.124106+00:00",
+    "purpose": "Short paired fractional-grain CPU diagnostic; user MainStage session remains open, ordinary OS background uncontrolled.",
+    "resumed_utc": "2026-12-04T19:36:32.046658+00:00",
+    "duration_seconds": 153.922552
+  }
+]

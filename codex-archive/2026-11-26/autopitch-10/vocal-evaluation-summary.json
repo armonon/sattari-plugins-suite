@@ -1,0 +1,266 @@
+{
+  "scope": "actualprocessor debug F0; public vocadito v3 regression, not an unseen holdout or listening assessment",
+  "completeness": {
+    "clips": 40,
+    "profiles": 4,
+    "renders": 160,
+    "all_finite": true,
+    "all_nonzero": true,
+    "dataset_seconds": 817.1285260770976,
+    "processed_audio_seconds": 3268.5141043083904
+  },
+  "primary": "all-reference causal_as_of, latest published estimate at each annotation time, no lag fitting",
+  "timing_correction": "Raw schema1 nominal-window centres corrected by exactly minus one source sample, documented before scoring; rawCSV unchanged. Causal timestamps untouched.",
+  "neural_pitch": false,
+  "source_control": "unchanged default Alto/Tenor (Studio90..850Hz), Live fixed profile ranges",
+  "profile_results": {
+    "Studio": {
+      "causal_as_of": {
+        "macro": {
+          "voicing_recall": 0.9664083659155143,
+          "voicing_false_alarm": 0.2680001708593228,
+          "voicing_precision": 0.8798761346294862,
+          "rpa20": 0.5350331673367948,
+          "rpa50": 0.7940294335938034,
+          "rca50": 0.8112675932307113,
+          "pitch_accuracy50_when_both_voiced": 0.8210409207103504,
+          "gross_error200_when_both_voiced": 0.029128573567371252,
+          "octave_error_when_both_voiced": 0.017776495605813507,
+          "median_abs_cents": 18.091828031234378
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.803153841189252,
+          "rpa20": 0.5511907579114945,
+          "voicing_recall": 0.9692683346599832,
+          "voicing_false_alarm": 0.24251296637108918,
+          "gross_error200_when_both_voiced": 0.030363226758703347,
+          "octave_error_when_both_voiced": 0.01914348178317371
+        }
+      },
+      "nominal_window_center": {
+        "macro": {
+          "voicing_recall": 0.9870065498937821,
+          "voicing_false_alarm": 0.23042012038539114,
+          "voicing_precision": 0.8981925791850254,
+          "rpa20": 0.900055089046368,
+          "rpa50": 0.9517858641065304,
+          "rca50": 0.9711603535988402,
+          "pitch_accuracy50_when_both_voiced": 0.9642022813481633,
+          "gross_error200_when_both_voiced": 0.022406169408157248,
+          "octave_error_when_both_voiced": 0.01954623315522332,
+          "median_abs_cents": 3.3129577516711377
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.9533377794032227,
+          "rpa20": 0.9055891401157412,
+          "voicing_recall": 0.9880924208850548,
+          "voicing_false_alarm": 0.20624895432491216,
+          "gross_error200_when_both_voiced": 0.024211019061823012,
+          "octave_error_when_both_voiced": 0.020966916687531978
+        }
+      }
+    },
+    "Extreme": {
+      "causal_as_of": {
+        "macro": {
+          "voicing_recall": 0.9690560588223361,
+          "voicing_false_alarm": 0.48425767928218877,
+          "voicing_precision": 0.7984378570695925,
+          "rpa20": 0.48662905639818516,
+          "rpa50": 0.7170865094309719,
+          "rca50": 0.7965751757198928,
+          "pitch_accuracy50_when_both_voiced": 0.7406869965413275,
+          "gross_error200_when_both_voiced": 0.11811339406874925,
+          "octave_error_when_both_voiced": 0.08114719935662666,
+          "median_abs_cents": 77.30254676778006
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.7148634984833164,
+          "rpa20": 0.49249187875137146,
+          "voicing_recall": 0.9719467332142934,
+          "voicing_false_alarm": 0.44865735318721767,
+          "gross_error200_when_both_voiced": 0.13333628455698443,
+          "octave_error_when_both_voiced": 0.09609553110958631
+        }
+      },
+      "nominal_fast_window_center": {
+        "macro": {
+          "voicing_recall": 0.9848519806925514,
+          "voicing_false_alarm": 0.44780127673898507,
+          "voicing_precision": 0.8140984526112099,
+          "rpa20": 0.7309873560535234,
+          "rpa50": 0.8408765162795812,
+          "rca50": 0.9325177809377573,
+          "pitch_accuracy50_when_both_voiced": 0.8541955639891416,
+          "gross_error200_when_both_voiced": 0.10815316887658914,
+          "octave_error_when_both_voiced": 0.09264558851268047,
+          "median_abs_cents": 66.4578248668073
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.8319708280446615,
+          "rpa20": 0.7281156551857668,
+          "voicing_recall": 0.986296065228148,
+          "voicing_false_alarm": 0.4127279571691484,
+          "gross_error200_when_both_voiced": 0.12378397242943769,
+          "octave_error_when_both_voiced": 0.10768660297517776
+        }
+      },
+      "nominal_window_center": {
+        "macro": {
+          "voicing_recall": 0.9987317294634579,
+          "voicing_false_alarm": 0.43236815366316106,
+          "voicing_precision": 0.8219597253334706,
+          "rpa20": 0.7698958360764896,
+          "rpa50": 0.865737702023929,
+          "rca50": 0.9610824517390373,
+          "pitch_accuracy50_when_both_voiced": 0.8667979001964061,
+          "gross_error200_when_both_voiced": 0.10588536971968536,
+          "octave_error_when_both_voiced": 0.09548968423318552,
+          "median_abs_cents": 65.61856682607923
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.8538282813071445,
+          "rpa20": 0.7646881655659058,
+          "voicing_recall": 0.9987952584815954,
+          "voicing_false_alarm": 0.39748201438848924,
+          "gross_error200_when_both_voiced": 0.12124410364658496,
+          "octave_error_when_both_voiced": 0.11037758201046804
+        }
+      }
+    },
+    "Ultra": {
+      "causal_as_of": {
+        "macro": {
+          "voicing_recall": 0.9018501550070617,
+          "voicing_false_alarm": 0.35633985831016024,
+          "voicing_precision": 0.8319700522006814,
+          "rpa20": 0.4763021575727997,
+          "rpa50": 0.679395681650179,
+          "rca50": 0.7411866897417211,
+          "pitch_accuracy50_when_both_voiced": 0.7489625640252483,
+          "gross_error200_when_both_voiced": 0.10400647226179342,
+          "octave_error_when_both_voiced": 0.06625587780547225,
+          "median_abs_cents": 25.798463561793604
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.6881225394230148,
+          "rpa20": 0.48903900350665835,
+          "voicing_recall": 0.9103758363272594,
+          "voicing_false_alarm": 0.33472059561653006,
+          "gross_error200_when_both_voiced": 0.11348866885648794,
+          "octave_error_when_both_voiced": 0.0779946593567597
+        }
+      },
+      "nominal_window_center": {
+        "macro": {
+          "voicing_recall": 0.9170637639011787,
+          "voicing_false_alarm": 0.3287770184085255,
+          "voicing_precision": 0.8459499131803133,
+          "rpa20": 0.651957420587422,
+          "rpa50": 0.7691681239498825,
+          "rca50": 0.8382296636946831,
+          "pitch_accuracy50_when_both_voiced": 0.8338955671737688,
+          "gross_error200_when_both_voiced": 0.09833913433940628,
+          "octave_error_when_both_voiced": 0.07310502608660611,
+          "median_abs_cents": 13.94217865329467
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.7748961986102446,
+          "rpa20": 0.6617257922251145,
+          "voicing_recall": 0.9243379299959125,
+          "voicing_false_alarm": 0.3078676593608834,
+          "gross_error200_when_both_voiced": 0.1081320113578178,
+          "octave_error_when_both_voiced": 0.08513708513708514
+        }
+      }
+    },
+    "Range": {
+      "causal_as_of": {
+        "macro": {
+          "voicing_recall": 0.95316086580267,
+          "voicing_false_alarm": 0.4363841967500791,
+          "voicing_precision": 0.8123333410503697,
+          "rpa20": 0.38770937370598735,
+          "rpa50": 0.6402336717934386,
+          "rca50": 0.7156572492583445,
+          "pitch_accuracy50_when_both_voiced": 0.6725069956952503,
+          "gross_error200_when_both_voiced": 0.11951875524398384,
+          "octave_error_when_both_voiced": 0.078061648234024,
+          "median_abs_cents": 57.19194957010352
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.6434610502764452,
+          "rpa20": 0.396585848589807,
+          "voicing_recall": 0.9574683217520383,
+          "voicing_false_alarm": 0.4026058223188891,
+          "gross_error200_when_both_voiced": 0.1317799847211612,
+          "octave_error_when_both_voiced": 0.08997663236417562
+        }
+      },
+      "nominal_window_center": {
+        "macro": {
+          "voicing_recall": 0.9846970448172986,
+          "voicing_false_alarm": 0.3799157157755526,
+          "voicing_precision": 0.8385711930605544,
+          "rpa20": 0.6691000199546625,
+          "rpa50": 0.8350879350752967,
+          "rca50": 0.9280968557024434,
+          "pitch_accuracy50_when_both_voiced": 0.848383852358127,
+          "gross_error200_when_both_voiced": 0.10339699471148059,
+          "octave_error_when_both_voiced": 0.09411890022717935,
+          "median_abs_cents": 40.44278877735294
+        },
+        "micro": {
+          "frames": 140782,
+          "ref_voiced": 92966,
+          "ref_unvoiced": 47816,
+          "rpa50": 0.8280339048684465,
+          "rpa20": 0.6697825011294452,
+          "voicing_recall": 0.9861454725383474,
+          "voicing_false_alarm": 0.34751965869165136,
+          "gross_error200_when_both_voiced": 0.11574205370972317,
+          "octave_error_when_both_voiced": 0.10601234756430114
+        }
+      }
+    }
+  },
+  "interpretation": [
+    "Causal RPA includes acquisition/window/hysteresis delay and is not a perceptual score.",
+    "Fixed-window-centre diagnostics separate part of this delay; they are not zero-latency performance claims.",
+    "Voicing false-alarm rates and Live octave/gross-error rates remain material quality gaps.",
+    "Ultra has an explicit128Hz floor; global results include lowernotes, with range exclusions reported only as a secondary view.",
+    "F0 labels identify sung pitch, not intended target notes; no correction-accuracy claim follows from these metrics.",
+    "The fixed production candidate was not retuned against this corpus."
+  ],
+  "artifacts": {
+    "metrics": "vocal-metrics.json",
+    "run_provenance": "vocal-run-provenance.json",
+    "registered_plan": "vocal-evaluation-plan.json",
+    "traces": "vocal-traces",
+    "scoring_controls": "vocal-scoring-control/summary.json"
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "repairs": [
+    "Wrap phase-lock relative angle before noninteger beta scaling",
+    "Seed firstframe/reset/previouslyzeromagnitude bin phase from input",
+    "Reduce expectedadvance on integer FFT lattice before temporalphase wrapping",
+    "Seed newlyappearing spectralpeak before usingit asneighbour phase-lock anchor"
+  ],
+  "before_control": {
+    "baseline": "frozen R4 815bf2a linkedarchive",
+    "audio_cases": 38,
+    "failed": 38,
+    "peak_residual": 0.160924323,
+    "log": "polarity-baseline.log"
+  },
+  "final_suites": [
+    {
+      "arch": "arm64",
+      "test": "polarity",
+      "exit": 0,
+      "seconds": 4.048912249971181,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/polarity-final-arm64.log"
+    },
+    {
+      "arch": "arm64",
+      "test": "alignment",
+      "exit": 0,
+      "seconds": 6.529997791978531,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/alignment-final-arm64.log"
+    },
+    {
+      "arch": "arm64",
+      "test": "phase-carry",
+      "exit": 0,
+      "seconds": 2.880220332997851,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/phase-carry-final-arm64.log"
+    },
+    {
+      "arch": "arm64",
+      "test": "continuity",
+      "exit": 0,
+      "seconds": 0.2980636249994859,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/continuity-final-arm64.log"
+    },
+    {
+      "arch": "x86_64",
+      "test": "polarity",
+      "exit": 0,
+      "seconds": 10.55274912493769,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/polarity-final-x86_64.log"
+    },
+    {
+      "arch": "x86_64",
+      "test": "alignment",
+      "exit": 0,
+      "seconds": 13.66683500004001,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/alignment-final-x86_64.log"
+    },
+    {
+      "arch": "x86_64",
+      "test": "phase-carry",
+      "exit": 0,
+      "seconds": 17.153878792072646,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/phase-carry-final-x86_64.log"
+    },
+    {
+      "arch": "x86_64",
+      "test": "continuity",
+      "exit": 0,
+      "seconds": 0.3577381669310853,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/continuity-final-x86_64.log"
+    }
+  ],
+  "final_polarity": {
+    "arm64": {
+      "checks": 39,
+      "failed": 0,
+      "max_output_residual": 1.86264515e-09,
+      "max_endpoint_phase_radians": 1.03028697e-13,
+      "log": "polarity-endpoints-arm64.log",
+      "sha256": "5ebdecb642bbe4242c5125a58810b20312002827cdec4b893aa89f38bf4469c6"
+    },
+    "x86_64": {
+      "checks": 39,
+      "failed": 0,
+      "max_output_residual": 3.79700214e-06,
+      "max_endpoint_phase_radians": 1.24344979e-13,
+      "log": "polarity-endpoints-x86_64.log",
+      "sha256": "f5173838c54b0f4ec2b6e0760c9943e15d58f7dc07b88e702ec36fa275abb455"
+    }
+  },
+  "scope": [
+    "Independent mono R3 engines, no stereo output projection",
+    "Short/fullwindow44.1/48/96k shiftedstartup+automation+noiseattacks+silence+reset",
+    "Direct spectral-hole/DC/Nyquist phase gates, odd/even inputhops",
+    "No audio-thread allocations or engine latency/window changes introduced",
+    "Original64tone perarch controls were run before extraemergingpeak repair; final38broadcases+directgate andvendorregressions cover finalsource"
+  ],
+  "files": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/rubberband/src/finer/PhaseAdvance.h": "8da6bbd2959824035259dc1cbfe2c0eb99447821c1e49c6f725b53019633c40d",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tests/rubberband_polarity_contract.cpp": "292f04c68231efd305833a7022a8e60e228aa942c8f052d1ae07ef40ed308a39",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/rb-universal-final.o": "13dc5da54749ae5645790e9deea24b2c9d09c7a8b00565dc11253b4b6e8b3236",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/polarity-final": "475aa81b2210fc78624fa52da949d19b03d56b96f5422e4edda33fd10d5cac7f"
+  }
+}

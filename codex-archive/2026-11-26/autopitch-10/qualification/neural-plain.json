@@ -1,0 +1,20 @@
+{
+  "command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-pthread",
+    "-DSATTARI_HAS_ONNX=0",
+    "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/core/include",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural_handoff_contract.cpp",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural-handoff-contract"
+  ],
+  "run": [
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural-handoff-contract"
+  ],
+  "returncode": 0,
+  "test_source_sha256": "2343be67fcace9e225b0e899fdc4e6b724af014552cb66495ef491e6b5d15121",
+  "tracker_source_sha256": "707c1974adfb066cec63498ee793eeac613a2034f030ef4a74173c5d1ae3f984",
+  "binary_sha256": "5b563098168b4c78bee68f9ac29bdcb95665b38cc3c4589c2d1f2b6e56ce09b3"
+}

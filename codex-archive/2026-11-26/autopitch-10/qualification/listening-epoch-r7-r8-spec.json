@@ -1,0 +1,24 @@
+{
+  "title": "Auto Pitch \u00b7 Ultra and Range boundary diagnostics",
+  "prototype": false,
+  "seed": "autopitch-known-boundary-listening-20261204-r7-r8-v1",
+  "selection_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-selection.json",
+  "candidates": [
+    {
+      "label": "R7",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/manifest.json",
+      "render_manifests": {
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r7/manifest.json",
+        "28": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r7/manifest.json"
+      }
+    },
+    {
+      "label": "R8",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/manifest.json",
+      "render_manifests": {
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r8/manifest.json",
+        "28": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r8/manifest.json"
+      }
+    }
+  ]
+}

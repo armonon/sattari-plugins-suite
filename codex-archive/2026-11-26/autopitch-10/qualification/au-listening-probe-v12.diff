@@ -1,0 +1,58 @@
+--- au-listening-probe-v11.mm
++++ au-listening-probe-v12.mm
+@@ -157,18 +157,19 @@
+     u.set("Neural Pitch",c.neural);
+     if(c.listeningPreset>=0) {
+         const int p=c.listeningPreset;
+-        if(p>2)throw std::runtime_error("unknown listening preset");
++        if(p>4)throw std::runtime_error("unknown listening preset");
++        const bool natural = p==0 || p>=3;
+         u.set("Enable Correction",1);u.set("Style",p==2?2:p==1?1:0);
+         u.set("Sound Source",0);u.set("Transpose to Key",0);
+         u.set("Target Notes from MIDI",0);u.set("Neural Pitch",0);
+         u.set("Do No Harm",p==2?0:1);u.set("Formant Preserve",1);
+-        u.setPlain("Amount",p==0?.85f:1.f);
+-        u.setPlain("Speed",p==0?.35f:p==1?.85f:1.f);
+-        u.setPlain("Humanize",p==0?.35f:0.f);
+-        u.setPlain("Preserve Vibrato",p==0?.5f:0.f);
++        u.setPlain("Amount",natural?.85f:1.f);
++        u.setPlain("Speed",natural?.35f:p==1?.85f:1.f);
++        u.setPlain("Humanize",natural?.35f:0.f);
++        u.setPlain("Preserve Vibrato",natural?.5f:0.f);
+         u.setPlain("Output Gain",0);u.setPlain("Reference Detune",0);
+         u.set("Follow Song Reference",0);
+-        std::printf("LISTENING_PARAMETERS preset=%d style_index=%d sound_source=Wide scale=Chromatic amount_plain=%.2f speed_plain=%.2f humanize_plain=%.2f preserve_vibrato_plain=%.2f do_no_harm=%d formant_preserve=1 neural=0 output_gain_db=0 reference_hz=440 midi_target=0 auto_key=0 song_follow=0 input_gain_linear=.25 offline=%d block=%d\n",p,p==2?2:p==1?1:0,p==0?.85:1.,p==0?.35:p==1?.85:1.,p==0?.35:0.,p==0?.5:0.,p==2?0:1,c.offline,c.block);
++        std::printf("LISTENING_PARAMETERS preset=%d style_index=%d sound_source=Wide scale=Chromatic amount_plain=%.2f speed_plain=%.2f humanize_plain=%.2f preserve_vibrato_plain=%.2f do_no_harm=%d formant_preserve=1 neural=0 output_gain_db=0 reference_hz=440 midi_target=0 auto_key=0 song_follow=0 input_gain_linear=.25 offline=%d block=%d\n",p,p==2?2:p==1?1:0,natural?.85:1.,natural?.35:p==1?.85:1.,natural?.35:0.,natural?.5:0.,p==2?0:1,c.offline,c.block);
+     }
+ }
+ Audio fixture(double rate,double seconds,bool tone=false,bool independent=false) {
+@@ -360,7 +361,7 @@
+     if(std::ifstream(path).good())throw std::runtime_error("refusing existing output file: "+path);
+     writeAudio(path,source,rate);
+ }
+-void listening(const char* input,const std::string& prefix,double seconds) {
++void listening(const char* input,const std::string& prefix,double seconds,bool epochOnly=false) {
+     if(!std::isfinite(seconds)||seconds<=0||seconds>120)throw std::runtime_error("listening duration must be0..120seconds");
+     constexpr double rate=48000;
+     Audio source=readAudio(input,rate,seconds);const size_t inputFrames=source.l.size();
+@@ -370,9 +371,9 @@
+     writeNewAudio(prefix+"-dry.wav",source,rate);
+     std::printf("LISTENING_SOURCE frames=%zu rate=48000 original_peak=%.9g common_input_gain=.25 maximum_requested_seconds=%.6f mono_expanded_to_dual_mono_if_needed=1\n",inputFrames,sourcePeak,seconds);
+     source.l.resize(inputFrames+size_t(rate),0);source.r.resize(source.l.size(),0);
+-    const char* names[]={"natural-studio","live-extreme","hard-studio"};
+-    for(int preset=0;preset<3;++preset) {
+-        Config c;c.listeningPreset=preset;c.profile=preset==1?1:0;c.block=preset==1?64:512;c.offline=true;
++    const char* names[]={"natural-studio","live-extreme","hard-studio","natural-ultra","natural-range"};
++    for(int preset=epochOnly?3:0;preset<(epochOnly?5:3);++preset) {
++        Config c;c.listeningPreset=preset;c.profile=preset>=3?preset-1:preset==1?1:0;c.block=c.profile>0?64:512;c.offline=true;
+         const Result result=render(source,c);
+         if(result.latency<0||size_t(result.latency)+inputFrames>result.audio.l.size())throw std::runtime_error("latency exceeds flushed listening tail");
+         Audio aligned;aligned.l.assign(result.audio.l.begin()+result.latency,result.audio.l.begin()+result.latency+inputFrames);aligned.r.assign(result.audio.r.begin()+result.latency,result.audio.r.begin()+result.latency+inputFrames);
+@@ -455,6 +456,7 @@
+             const std::string session="autopitch-au-qualification-"+std::to_string(getpid());setenv("SATTARI_SESSION_ID",session.c_str(),1);
+             configureHostQos();load(argv[1]);const std::string mode=argc==3?argv[2]:"quick";
+             const std::string requested=argc>=3?argv[2]:"quick";
++            if(requested=="listening-epoch"){if(argc!=5&&argc!=6)throw std::runtime_error("listening-epoch requires input WAV output-prefix [maximum-seconds]");listening(argv[3],argv[4],argc==6?std::stod(argv[5]):20.,true);std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
+             if(requested=="listening"){if(argc!=5&&argc!=6)throw std::runtime_error("listening requires input WAV output-prefix [maximum-seconds]");listening(argv[3],argv[4],argc==6?std::stod(argv[5]):20.);std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
+             if(requested=="stereo-edge"){if(argc!=3)throw std::runtime_error("stereo-edge accepts no extra arguments");stereoEdges();std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}
+             if(requested=="switch") {if(argc!=3)throw std::runtime_error("switch mode accepts no extra arguments");modeSwitch();std::printf("SUMMARY checks=%d failures=%d\n",checks,failures);return failures?1:0;}

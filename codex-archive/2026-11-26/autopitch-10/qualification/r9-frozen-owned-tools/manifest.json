@@ -1,0 +1,198 @@
+{
+  "status": "Frozen only; NoHarm/popup DSP/UI held until root release after quiet pilots. Canonical wrappers separately authorized.",
+  "frozen_utc": "2026-12-04T21:10:53.018813+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "source_clean": true,
+  "readiness": "Full universal build completed; exact-target no-op and all34 tracked binary files unchanged.",
+  "build_provenance": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/build-r9-provenance.json",
+  "build_provenance_sha256": "9591f3c0c17337eedeeef8d08b27bcbe61aea8a8054f1712b92110980e483c08",
+  "files": {
+    "AutoPitchNoHarm": {
+      "original": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "sha256": "0cf6945f5596e22129c34b2308b9175966a683e3178d000f014ec7621a09db99",
+      "bytes": 18453536,
+      "architectures": "x86_64 arm64",
+      "verified_against_root34file_manifest": true,
+      "dependency_listing_sha256": "fb4546e7784357da1d22147a0e0243a6cefda4cc761f52281cd15d853236d39f",
+      "rpaths": [
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib"
+      ]
+    },
+    "AutoPitchPopupControlsContract": {
+      "original": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchPopupControlsContract",
+      "sha256": "4fe315d4bbc2994dde2431d6e35f58f26a3c398459d036e2394e7b7c53b48b08",
+      "bytes": 17933856,
+      "architectures": "x86_64 arm64",
+      "verified_against_root34file_manifest": true,
+      "dependency_listing_sha256": "334597daf993ea0fa43db6655bf38d723ff05605320875997d850cfbbd2352f9",
+      "rpaths": [
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib"
+      ]
+    },
+    "libSattariAllocationAudit.dylib": {
+      "original": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib",
+      "sha256": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488",
+      "bytes": 109616,
+      "architectures": "x86_64 arm64",
+      "verified_against_root34file_manifest": false,
+      "dependency_listing_sha256": "1c034854ed3e961e2491d5fde1da988359d09033c9de763973ae60fde6265d7c",
+      "rpaths": []
+    }
+  },
+  "selected_production_sources": {
+    "plugins/auto-pitch/tools/auto_pitch_noharm.cpp": {
+      "sha256": "fcba393e508a9887858cae852350d6fbdea18b2dbb67288215da8d92b4312c90",
+      "bytes": 94793,
+      "copy": "source-identities/plugins/auto-pitch/tools/auto_pitch_noharm.cpp"
+    },
+    "plugins/auto-pitch/tests/popup_controls_contract.cpp": {
+      "sha256": "b1fd5a047965c8c93675367761f9a3ba7739098a5592660e1788c69b607d85ea",
+      "bytes": 11368,
+      "copy": "source-identities/plugins/auto-pitch/tests/popup_controls_contract.cpp"
+    },
+    "plugins/auto-pitch/tests/allocation_interposer.cpp": {
+      "sha256": "8881413fdeac6509a9d34b9df3ffb17b35420d2beed37853592e8444a11f6e3b",
+      "bytes": 9025,
+      "copy": "source-identities/plugins/auto-pitch/tests/allocation_interposer.cpp"
+    },
+    "plugins/auto-pitch/src/PluginProcessor.cpp": {
+      "sha256": "a9dc839315597ee9c4ff5dd82dde3c0a238cf4b05ec42f6c8d6fe59194ffe0d4",
+      "bytes": 385062,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginProcessor.cpp"
+    },
+    "plugins/auto-pitch/src/PluginProcessor.h": {
+      "sha256": "ef38623349a4e9ac960863fac8fdf4ee39699df50e720eef984caf6a31f4f550",
+      "bytes": 71410,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginProcessor.h"
+    },
+    "plugins/auto-pitch/src/PluginEditor.cpp": {
+      "sha256": "d70d95ebaef2404dfb7720f30da47ed555115bd317889f6950b867b1bef5de33",
+      "bytes": 143065,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginEditor.cpp"
+    },
+    "plugins/auto-pitch/src/PluginEditor.h": {
+      "sha256": "00f247d0f23d711876e8b566ae5f18bab7b064d14722155cd5602c481190b8a7",
+      "bytes": 22349,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginEditor.h"
+    },
+    "plugins/auto-pitch/CMakeLists.txt": {
+      "sha256": "72c7f5a6cd6fee0df2390c694336ea6d41e0bc0da87a3159f64fd74c6a83a9ab",
+      "bytes": 30241,
+      "copy": "source-identities/plugins/auto-pitch/CMakeLists.txt"
+    },
+    "core/include/sattari_audio_core/SattariLivePitchEngine.h": {
+      "sha256": "9745f78b29857f075cdd39e931187904c8d93f8707e332a87336814b4f55d5c1",
+      "bytes": 91024,
+      "copy": "source-identities/core/include/sattari_audio_core/SattariLivePitchEngine.h"
+    },
+    "core/include/sattari_audio_core/SattariCrepePitch.h": {
+      "sha256": "707c1974adfb066cec63498ee793eeac613a2034f030ef4a74173c5d1ae3f984",
+      "bytes": 18239,
+      "copy": "source-identities/core/include/sattari_audio_core/SattariCrepePitch.h"
+    },
+    "core/include/sattari_audio_core/SattariPitchFusion.h": {
+      "sha256": "4a5cfe08404f07280b9c06fbab8aca04b9428d7f261a922b9355e682b1980a9f",
+      "bytes": 4389,
+      "copy": "source-identities/core/include/sattari_audio_core/SattariPitchFusion.h"
+    },
+    "scripts/qualify_autopitch_recovery.py": {
+      "sha256": "3359405e9342f1595f612e0d90500956dac8338c40ee36f3fb14d4c79ce32e8d",
+      "bytes": 5390,
+      "copy": "source-identities/scripts/qualify_autopitch_recovery.py"
+    },
+    "scripts/build_autopitch_recovery.sh": {
+      "sha256": "128a891e39e4d25b0b00ac70a7953d6ca9fd59beb4de4b2291f7803a762e175c",
+      "bytes": 2089,
+      "copy": "source-identities/scripts/build_autopitch_recovery.sh"
+    },
+    "plugins/auto-pitch/tools/auto_pitch_live_yin_contract.cpp": {
+      "sha256": "5aab060c1f1dd65a31843d6d6899c89a97e623d3cbc8efceef4aafa68105c271",
+      "bytes": 14284,
+      "copy": "source-identities/plugins/auto-pitch/tools/auto_pitch_live_yin_contract.cpp"
+    }
+  },
+  "supporting_evidence": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/build-r9-provenance.json": {
+      "sha256": "9591f3c0c17337eedeeef8d08b27bcbe61aea8a8054f1712b92110980e483c08",
+      "copy": "supporting-evidence/build-r9-provenance.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9-handoff.json": {
+      "sha256": "3a2907ad0b29e6d0aebfa560c02579d55dfcf62e2cbf42019eb8201aa8d8aa36",
+      "copy": "supporting-evidence/candidate-r9-handoff.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/harness-manifest-v12-listening-epoch.json": {
+      "sha256": "55110a39e3f40d549b17ff641b40782aaee1ab6951b4be20cb61158015b530d7",
+      "copy": "supporting-evidence/harness-manifest-v12-listening-epoch.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12.mm": {
+      "sha256": "24b25fe4afbfabcde18ded938b66c003f831f3626501269555d0f5a0e11fdc9f",
+      "copy": "supporting-evidence/au-listening-probe-v12.mm"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_epoch_v12.py": {
+      "sha256": "9c2d3a289426e7f9eff13913818f86011d81ba0ae9bd768e1e39dfba1a0224c0",
+      "copy": "supporting-evidence/run_listening_epoch_v12.py"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-owned-qualification-plan.json": {
+      "sha256": "b6a0050aa8a583aec5fda3fa36cfdfffecc9459df93d12270cc8f273cb9bfb43",
+      "copy": "supporting-evidence/r9-owned-qualification-plan.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-comparison-plan.json": {
+      "sha256": "f77a6a9306b55a37d3ea093299f52bb6c934bb0ee8cfea31c06467be14e0548c",
+      "copy": "supporting-evidence/r9-canonical-comparison-plan.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py": {
+      "sha256": "cbeb7c282181111f6fd58e6edf99b5d5356e4f2e8e3f9fbe3f2209f61820f298",
+      "copy": "supporting-evidence/run_final_wrappers.py"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/compare_r8_r9_canonical_pcm.py": {
+      "sha256": "94a694e459f20f8109aa877231a40854bb1f5f89ae3d0d595aa4089573edc3cb",
+      "copy": "supporting-evidence/compare_r8_r9_canonical_pcm.py"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-comparer-controls.json": {
+      "sha256": "9e7667797c9aa7601ce1e3ee4853ad3c43bd426eb4a05b0548bab7e22dbfb366",
+      "copy": "supporting-evidence/r8-r9-canonical-comparer-controls.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r9-plan.json": {
+      "sha256": "3d1f994cc39ac5183af7c4ecdf409b4cff84dbcf3ca8536ea1f2854bc9ac033e",
+      "copy": "supporting-evidence/listening-epoch-r7-r9-plan.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r9-selection.json": {
+      "sha256": "2901c44015ce5a9e07de4221ce52054909ed8485bbf580e3917f84c6bd4d6b70",
+      "copy": "supporting-evidence/listening-epoch-r7-r9-selection.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r9-spec.json": {
+      "sha256": "27b85a6b7b7ebb1971c1c239ffec608d26ce4d631edb1fad78618c31a13fb626",
+      "copy": "supporting-evidence/listening-epoch-r7-r9-spec.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-input-manifest.json": {
+      "sha256": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc",
+      "copy": "supporting-evidence/canonical-input-manifest.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-reread-verification.json": {
+      "sha256": "9197471585dcf51512146fd1f21a0c807e11e9ae08faed38e3b5ecca9f35cf1e",
+      "copy": "supporting-evidence/canonical-reread-verification.json"
+    }
+  },
+  "runtime_dependencies": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib": {
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "bytes": 70926144,
+      "status": "Existing explicit RPATH dependency, unchanged."
+    }
+  },
+  "external_harnesses": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12": {
+      "sha256": "da7e9114b0143459f9640c423cd26c4ae4816b023cdd20b4e9d1efdc8383bec1",
+      "architectures": "x86_64 arm64"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8": {
+      "sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "architectures": "x86_64 arm64"
+    }
+  },
+  "notes": [
+    "Allocation audit dylib is a transitive dependency, outside root34 tracked files; its own universal hash is recorded before and after copying.",
+    "NoHarm check12 C++new audit is separate from the full allocator contract.",
+    "Existing ONNX RPATH dependency is recorded without changing executable load commands."
+  ]
+}

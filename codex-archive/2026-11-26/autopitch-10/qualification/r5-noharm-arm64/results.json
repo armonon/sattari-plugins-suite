@@ -1,0 +1,128 @@
+[
+  {
+    "name": "noharm-01",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "1"
+    ],
+    "executable_sha256": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "started_utc": "2026-12-04T16:36:37.139407+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 344.640543708927,
+    "executable_sha256_after": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-02",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "2"
+    ],
+    "executable_sha256": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "started_utc": "2026-12-04T16:42:21.850287+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 372.871877708938,
+    "executable_sha256_after": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-03",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "3"
+    ],
+    "executable_sha256": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "started_utc": "2026-12-04T16:48:34.984468+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 178.04207366600167,
+    "executable_sha256_after": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-04",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "4"
+    ],
+    "executable_sha256": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "started_utc": "2026-12-04T16:51:33.076891+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 489.06117629096843,
+    "executable_sha256_after": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-05",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "5"
+    ],
+    "executable_sha256": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "started_utc": "2026-12-04T16:59:42.163908+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 16.940454790950753,
+    "executable_sha256_after": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-06",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "6"
+    ],
+    "executable_sha256": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "started_utc": "2026-12-04T16:59:59.124391+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 11.07830508297775,
+    "executable_sha256_after": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-07",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "--check",
+      "7"
+    ],
+    "executable_sha256": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "started_utc": "2026-12-04T17:00:10.221012+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 7.392773082945496,
+    "executable_sha256_after": "31e317406e0de2efcc9f43e865d5e108ffaeaa6a7af24f5e75019b33d839746f",
+    "executable_unchanged": true
+  }
+]

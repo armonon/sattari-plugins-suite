@@ -1,0 +1,39 @@
+{
+  "updated_utc": "2026-12-04T22:01:32.379097+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "package_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "artifacts": {
+    "popup": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-execution-summary.json",
+      "status": "passed106checks; all8captures visually inspected; actual MainStage validation separate",
+      "sha256": "402dfb8ec0c5042528134457215f79f7a111f97ab8a7f8c2352a950af96ca01c"
+    },
+    "canonical_same_architecture": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-parity-summary.json",
+      "status": "passed48wrapper checks and16exact R8toR9PCM/latency comparisons",
+      "sha256": "a845235e5a312fc1d9826bce665898d29082b54c48df37c6e2a578a291c4b2f1"
+    },
+    "canonical_cross_architecture": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-r9-canonical-repair-comparison.json",
+      "status": "numeric diagnostic complete, repaired large outliers; small remaining/increased differences preserved; no perceptual claim",
+      "sha256": "a12540052230e135aa48f0817e436b90c626c91f03a4e354aa4a6e1c3087e822"
+    },
+    "known_boundary_listening": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet-v4-summary.json",
+      "status": "Final4trial v4:40file/shuffle/cache-server controls,36JSchecks and actual browser transport/cache recheck pass. No human preference or physical-device claim.",
+      "sha256": "51a5242bced4340faeaf41abb2ae3b5d8d88fd3ef36d313475420a73c926218d"
+    },
+    "noharm": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-summary.json",
+      "status": "Both11section suites complete;22/22passed0failures;08held and notrun",
+      "sha256": "95952e98364e83f3d8c429d61fbc4cfb22a78e8aec22aba25233a4e5240f120e"
+    },
+    "frozen_tools": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/manifest.json",
+      "status": "verified final universal tools and relevant source/dependency identities",
+      "sha256": "0e4b21a7337745d2a6aa8bac8814fac18353890bed26236672f8907bb71dea4f"
+    }
+  },
+  "noharm08": "HELD, not run; one native44.1k120audio-minute run requires explicit parent release after neural study and heavy jobs.",
+  "live_processes": "No owned DSP/GUI/render/monitor processes remain. Section08awaits explicit root release."
+}

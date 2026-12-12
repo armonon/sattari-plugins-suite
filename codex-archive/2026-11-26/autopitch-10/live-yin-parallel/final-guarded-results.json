@@ -1,0 +1,25 @@
+{
+  "utc": "2026-12-04T20:47:19.429349+00:00",
+  "runs": [
+    {
+      "name": "final-baseline-arm64",
+      "exit": 0
+    },
+    {
+      "name": "final-candidate-arm64",
+      "exit": 0
+    },
+    {
+      "name": "final-baseline-x86_64",
+      "exit": 0
+    },
+    {
+      "name": "final-candidate-x86_64",
+      "exit": 0
+    },
+    {
+      "name": "final-sanitizer-memory",
+      "exit": 0
+    }
+  ]
+}

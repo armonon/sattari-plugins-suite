@@ -1,0 +1,123 @@
+{
+  "client_date": "2026-12-04",
+  "registered_before_observing_scores": true,
+  "dataset": "vocadito v3 DOI10.5281/zenodo.5578807",
+  "clips": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+  ],
+  "profiles": [
+    "Studio",
+    "Extreme",
+    "Ultra",
+    "Range"
+  ],
+  "neural_pitch": false,
+  "sample_rate_policy": "native WAV rate, no resampling/normalization",
+  "processor_quantum_samples": 128,
+  "source_selector": "default Alto/Tenor(index4), unchanged for everyclip",
+  "declared_ranges_hz": {
+    "Studio": [
+      90,
+      850
+    ],
+    "Extreme": [
+      70,
+      1100
+    ],
+    "Ultra": [
+      128,
+      1100
+    ],
+    "Range": [
+      70,
+      1100
+    ]
+  },
+  "primary_scope": "all reference F0 frames within actual recording duration; includesonsets/silence/dropouts/out-of-range vocalnotes",
+  "primary_time_basis": "causal_as_of: latest publishedprediction available at reference timestamp; no fittedlag",
+  "secondary_time_basis": "predetermined nominaltrackerwindow centers; Extreme bothlong/fastview, not selected from scores",
+  "secondary_scope": "explicitlyexclude referencevoicedframes outside declaredrange; retain unvoicedframes andreport excludedcount",
+  "metrics": [
+    "macroandmicroRPA50",
+    "RPA20",
+    "RCA50",
+    "voicingrecall",
+    "voicingfalsealarm",
+    "grosspitcherrors>200c",
+    "octaveerrors",
+    "perclipbreakdown"
+  ],
+  "not_claimed": [
+    "blindedholdout",
+    "intendednotecorrectionaccuracy",
+    "perceptualquality",
+    "physicalDAW/devicevalidation"
+  ],
+  "controls": "syntheticscoring exact/octave/voicing/delay/duplicatetimestamps validated beforecorpus",
+  "production_checkpoint": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "registered_utc": "2026-12-04T18:08:03.602590+00:00",
+  "run_status": "Prepared only. No DSP until explicit root quiet-pilot/smoke release.",
+  "raw_trace_center_schema": 2,
+  "secondary_center_adjustment_samples": 0,
+  "baseline_metrics_sha256": "780313d3a3e9b8f477e3abf7e2fdf253cc105c1e24e95d0e875a4bac1a14d367",
+  "known_synthetic_risks": "Unresolved Studio4/264 and severe harmonic/noise213/576 remain visible; no retuning.",
+  "outputs": [
+    "vocal-traces-r8",
+    "vocal-metrics-r8.json",
+    "vocal-run-provenance-r8.json",
+    "vocal-r7-r8-comparison.json"
+  ],
+  "build_checkpoint": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "expectation": "Allow actual R8 detector/control differences; retain every per-clip result and decline. No automatic quality pass from completion.",
+  "runner_sha256": "751fe8dcb5d4498055d33f4a92af01e09468f26349dc90e284c8ea8557462107",
+  "comparison_sha256": "4a51169f5e378cb8b7878867db9022f4be2fafaca7ad9a5503fe711acaf5c3c2",
+  "command": [
+    "python3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/run_vocal_r8.py",
+    "--cpu-window-released",
+    "--expected-executable-sha256",
+    "90a6b412a64049ecae33dd2db2b431f84374d76d109738134fd02e5a0b6d7d55",
+    "--expected-commit",
+    "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24"
+  ],
+  "input_identity": "Hash all40 WAVs and40 F0 annotation CSVs before/after; fail if any changes."
+}

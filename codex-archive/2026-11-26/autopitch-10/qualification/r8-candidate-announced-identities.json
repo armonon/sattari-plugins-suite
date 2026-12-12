@@ -1,0 +1,10 @@
+{
+  "announced_utc": "2026-12-04T20:14:17.225831+00:00",
+  "package": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8",
+  "package_manifest_sha256": "0a76e05c145800bf3a83da192e028c3f5ef704732bb34a45016b9bed40ad665c",
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "au_binary_sha256": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "vst3_binary_sha256": "cdd09f4d333cf3b06c73f71e5e7df6475b40f692f4b2315ee1e7cae6d4d4f8f9",
+  "runtime_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+  "scope": "Exact parent-announced identities saved. Manifest bytes and source commit independently matched. Full package member validation occurs before listening; no installation or render performed."
+}

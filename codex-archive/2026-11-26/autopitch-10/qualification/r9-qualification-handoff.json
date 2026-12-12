@@ -1,0 +1,80 @@
+{
+  "completed_utc": "2026-12-04T21:48:24.386034+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "package_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "all_owned_dsp_gui_compile_and_server_jobs_idle": true,
+  "contracts": {
+    "jobs": 64,
+    "per_architecture": 32,
+    "passed": true,
+    "ledger": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contract-ledger.json"
+  },
+  "main_vocal": {
+    "renders": 160,
+    "finite": true,
+    "provenance_postflight_passed": true,
+    "trace_manifest_sha256": "1ea5e85b408c298a1afc238ac9d0ef8ec569d6744bc5c169b8080ee0c0cf8e62",
+    "metrics_sha256": "93dce5b3213f0cc33cb867dbe2233196c822c278745bac7b59c98826d14d3fdb",
+    "scope": "Fixed public regression, not intended-note or perceptual qualification. Primary30 profile/clip RPA50 declines retained; averages near-flat versusR7."
+  },
+  "main_listening": {
+    "clips": 5,
+    "preset_renders": 15,
+    "wav_files": 35,
+    "maximum_abs_sample": 0.24621275067329407,
+    "shared_input_gain": 0.25,
+    "independent_normalization": false,
+    "packet": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-packet-preview/index.html",
+    "packet_id": "5bc6d80061fa6554852d24ae3639aafab67039303fd5c0d7b736933e76b2f5e8",
+    "integrity_shuffle_checks": 102,
+    "transport_js_checks": 34,
+    "http_restart_and_busy_port_checks_passed": true,
+    "browser_and_human_listening_verdict": "Pending root browser verification; no human verdict supplied."
+  },
+  "status_fix": {
+    "scope": "Shared main/epoch UI status only. Originals preserved; both original packets fail the new paused-state assertion, both fixed scripts pass. No audio/generator/DSP changes.",
+    "proof": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-status-fix/regression-results.json"
+  },
+  "final_identity": {
+    "utc": "2026-12-04T21:48:24.106582+00:00",
+    "checks": {
+      "source_commit": true,
+      "source_clean": true,
+      "qualifier": true,
+      "build_provenance": true,
+      "handoff": true,
+      "package_manifest": true,
+      "package_members": true,
+      "all_build_files": true
+    },
+    "passed": true
+  },
+  "evidence_sha256": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contract-ledger.json": "38300bfe91005fca6a38f5fe3d1b8ab6a9fd79bcdbfc47937efecc529a21f52d",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contract-postflight.json": "2ee30a1d9b472db60cd28519114cb6a93558680d8b2d349cf6ff7a30e41ae42b",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-main-vocal-summary.json": "585570f886e30bbc9b5a2ddb8ffe43a55ad11b580b68ea9ee34108d47d4f5d07",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-run-provenance-r9.json": "84cb908ba5fba4bcf9cca0ed5327bc535fad6a50a8770b6d91f8a32cd2d8d9a1",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-metrics-r9.json": "93dce5b3213f0cc33cb867dbe2233196c822c278745bac7b59c98826d14d3fdb",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-r7-r9-comparison.json": "a2f210ad3b43a201f3f7f6124980124071e9429d4ac98f33720de6cbea6c7e2f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-retained-neural-evidence.json": "63b456761421d84f5659b49111204ff702471d44330601ee3a354d6f020a69ef",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-batch-results.json": "a005c23398449be031f7d61466156f1edd640f7a1e6f6553683816c225c58604",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-preflight.json": "eaeb610ae039469ae630c197893d054c11aa9b9baf310a4d2a0470bec808147b",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-packet-validation.json": "3f10279f83c6fbfc8d50471d87ff8fa33ea505c60d1db0de575139d2e9c5b18f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-packet-js-validation.json": "4ca787d0fcc906976c08d8688aac5365e55b107fbfd7c3c549a1b1cd274707b5",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-packet-preview/packet-manifest.json": "6b7e3a0ce4359d8f9d8e379965a9c37c438f39658ba13dd1f54d949b2ba11b73",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-status-fix/change-manifest.json": "7208112361b1699110fb81c2e246b4b085e22e1add443916953c11a5d88b3910",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-status-fix/regression-results.json": "f3602d3085d70baad4b63a325e98efb5e767ca960cc177ab9f62ec6a1d2824e0"
+  },
+  "remaining_outside_this_handoff": [
+    "Root endurance and paced neural studies",
+    "Root actual package wrapper/validator aggregation",
+    "Root MainStage verification, currently blocked by locked Mac",
+    "Root actual browser verification and human listening feedback"
+  ],
+  "limits": [
+    "No10/10 claim.",
+    "Contended functional durations are not quiet CPU evidence.",
+    "Studio4/264 and severe harmonic/noise213/576 unresolved diagnostic failures remain visible.",
+    "Earlier neural handoff TSan results are retained hash-identical evidence, not a fresh R9 sanitizer run."
+  ]
+}

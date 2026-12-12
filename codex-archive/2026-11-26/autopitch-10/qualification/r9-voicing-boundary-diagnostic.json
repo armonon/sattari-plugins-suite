@@ -1,0 +1,5155 @@
+{
+  "created_utc": "2026-12-04T21:42:51.113413+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "classification": "Post-hoc diagnostic of existing public regression data; no new qualification gate or fitted score",
+  "method": "All original reference-unvoiced timestamps retained. Latest debug prediction with end_seconds <= annotation timestamp, exactly as primary scoring. Group by distance to the nearest reference-voiced annotation in either direction; half-open bins [0,.05), [.05,.1), [.1,.2), [.2,.5), [.5,infinity). No voiced reference gives infinite distance.",
+  "limitations": [
+    "Annotation distance is not a measured acoustic onset or offset.",
+    "Future annotation labels are used only to classify diagnostic bins, never as detector inputs.",
+    "Bins use pooled frame counts; they are not the original unweighted clip macro metric.",
+    "False voicing does not by itself prove an audible artifact. Applied cents are debug controls, not a measurement of output pitch.",
+    "All bins remain in original headline metrics; no exclusions or threshold tuning were made."
+  ],
+  "original_denominator_and_false_count_reconciliation": "passed for all160 clip/profile pairs and all4 aggregate profiles",
+  "controls": "Nearest-reference before/between/after/empty and exact bin-edge checks passed",
+  "inputs": {
+    "metrics_sha256": "93dce5b3213f0cc33cb867dbe2233196c822c278745bac7b59c98826d14d3fdb",
+    "manifest_sha256": "1ea5e85b408c298a1afc238ac9d0ef8ec569d6744bc5c169b8080ee0c0cf8e62",
+    "script_sha256": "9523626ae5625b18161acca9216997f9864021b9628ccb2355fc6b8bceabba76",
+    "annotation_sha256": {
+      "vocadito_1_f0.csv": "dd10beba57b94d37b1d3263f5deca3b780adc7ec90f1d43bb00099b02c2878e5",
+      "vocadito_2_f0.csv": "4d515029c036312e8d04545470c3d5dc5db3132dec54813624faee7d84cd6363",
+      "vocadito_3_f0.csv": "18f48fc77df7dd43c1e4bc588a79482b1d330768d63b76b90e82998573582b6a",
+      "vocadito_4_f0.csv": "fb0a5b73a66edc0bac5aaec64f82eccd95d5a54781b354ab9020056803cf3d08",
+      "vocadito_5_f0.csv": "561eb6ac03530a3219cf1a8eab9f0c14b1c4571185f0e059b61643325e4642ca",
+      "vocadito_6_f0.csv": "443e7f37172ef683f687fba39ab87710f22af2227e8fdb9031b2faa3002eb002",
+      "vocadito_7_f0.csv": "9dfd339c44bd32a8891288ea3625fcda703932fe76c4ce8f073c005874f63393",
+      "vocadito_8_f0.csv": "d4865ca325062a0985f8c8cf099844d9430ad445668bbd8d6bc3f786a346b457",
+      "vocadito_9_f0.csv": "b5936116058e717ec4fda99ddc323d471059debd9fb599809c59a41888c48126",
+      "vocadito_10_f0.csv": "b62573c234fe091acdc7f7ac75259df12d5a8b2bd89f5b803bfc0f433c085e96",
+      "vocadito_11_f0.csv": "3649b1c134df2c7630e37f614adf05b67b186f3f494a8cc6551a12b3d8a593d1",
+      "vocadito_12_f0.csv": "c58207b659b08a3ba35baeda01d3ac31231a4c8e5c3b3906ccdc37799e6d0b34",
+      "vocadito_13_f0.csv": "db131bc7ac4413649c4c20a9938fc7af66a731367c769fcc91480a9f27d95847",
+      "vocadito_14_f0.csv": "4d765f594d38e18ab514ab1afba93147ac6564be4cfc62f9c268de0e9949f88c",
+      "vocadito_15_f0.csv": "740a77c865d6dcdae2af05328230d88c97cc2d95a54a4ef44d1cde49a53afafa",
+      "vocadito_16_f0.csv": "fb06556c007943d6d2793af5dd6ba0ac43a1ab5e1180777bfc795564028ea8cf",
+      "vocadito_17_f0.csv": "d865f0cd526a030f19ba674ebf6c8956fdd8d8b4a0732a539fdb5a35ee86dc29",
+      "vocadito_18_f0.csv": "83ad770e3afd14cad289bf4f7b2ec3a745c12d0fd047d031da70d8de24fda34b",
+      "vocadito_19_f0.csv": "12b8692cdc1d08d9813ce6c5d93105a43321155f78eeb331afd4a04df3cd58ce",
+      "vocadito_20_f0.csv": "e09cff1461c2d3ebedcd46093297c44bb00bc705d630d11a6b6e0b8323a047d9",
+      "vocadito_21_f0.csv": "683af807f48f0a04718e02a45128fc2ee848307cd9b7eb0ac06de2218645791c",
+      "vocadito_22_f0.csv": "f6fbca9e262fe338f3ca8f99be5d08d8a4080a5b09337f4ba7f8366b0b159464",
+      "vocadito_23_f0.csv": "1bbb29db223ac10d5bf7219145deefe4336c3f46692bf8f5d3963077543f6930",
+      "vocadito_24_f0.csv": "e0b877b9679fcf7ee5eae7e41c8b1fd44328f681d2c9f2e2008f76559e0f54d4",
+      "vocadito_25_f0.csv": "bde7f5aca8cb7baacaed37d2e74178ba93b3c838280504dd488e47e2ab958e20",
+      "vocadito_26_f0.csv": "4ab0aef2a982eb729e24bca42941e5e453376c1aa5c802f0136c07ea45397d6b",
+      "vocadito_27_f0.csv": "71d3640f13e4360837c9e77dfa611fcd599dd76c47aeb454cc51699c6261fc01",
+      "vocadito_28_f0.csv": "9bc2f3a1ececf51f4cde93010cfa75d2362ce971b27e91c2ca04d9161abbe346",
+      "vocadito_29_f0.csv": "f6c3f413e03265fdfbeb9b370ee4d2cabb1edfb0eec4eba7e41f6faaaf1b73fc",
+      "vocadito_30_f0.csv": "6f584e8d0aaf514efbb7986a049c01b0887491bf40bc43ec03a566c3a24f0924",
+      "vocadito_31_f0.csv": "33b5787525e86b1ef7851d8f4df257ece0c709315dd3ae18b83e7e05a42f3934",
+      "vocadito_32_f0.csv": "63ea4ef4788a54dc3ec9e3abb3a1b68bd5f47392d2d3359f36e5b131dc42f2fe",
+      "vocadito_33_f0.csv": "cf553bfb06c17445e36d24c9a1c13c6501d0ac0687aebc19c0e242b45d809dd4",
+      "vocadito_34_f0.csv": "74e80a72860ff758162a015a213026939723ec4190635b17c9261d6b079d2740",
+      "vocadito_35_f0.csv": "a2327fff128c5355ea4e6e9ca6f6fca04a8d04f5b4085cf082bd86952cebc1dc",
+      "vocadito_36_f0.csv": "b9e8b5721a596f4f6272337072b976e0d8d92f9b5501f876a8f5afb6f46e8296",
+      "vocadito_37_f0.csv": "9d28fa1df8baf180fd35f5049c4cdd7a675b0a2c81857fa7893a04a39cbdfeb7",
+      "vocadito_38_f0.csv": "59d2f8a9c8772e76021eeb61d69bee7f368f653ea323e7f6a4117cdd527463b0",
+      "vocadito_39_f0.csv": "96c7462f7edcd3af715647b609a24559c60efabf0d6a77d6273062479991a6a6",
+      "vocadito_40_f0.csv": "4ba1a1c1a8e8b068cee17affee35df893270900964b4974b8457fefc4ce93e8e"
+    },
+    "all160_trace_hashes_match_frozen_metrics": true
+  },
+  "summary": {
+    "Studio": {
+      "under50ms": {
+        "reference_unvoiced": 16273,
+        "false_voiced": 8773,
+        "abs_applied_cents_ge50": 47,
+        "false_alarm_fraction": 0.5391138695999509
+      },
+      "50to100ms": {
+        "reference_unvoiced": 9656,
+        "false_voiced": 1802,
+        "abs_applied_cents_ge50": 6,
+        "false_alarm_fraction": 0.18661971830985916
+      },
+      "100to200ms": {
+        "reference_unvoiced": 7712,
+        "false_voiced": 327,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.04240145228215768
+      },
+      "200to500ms": {
+        "reference_unvoiced": 7296,
+        "false_voiced": 188,
+        "abs_applied_cents_ge50": 3,
+        "false_alarm_fraction": 0.025767543859649123
+      },
+      "atLeast500ms": {
+        "reference_unvoiced": 6879,
+        "false_voiced": 40,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.005814798662596307
+      }
+    },
+    "Extreme": {
+      "under50ms": {
+        "reference_unvoiced": 16273,
+        "false_voiced": 12375,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.7604621151600811
+      },
+      "50to100ms": {
+        "reference_unvoiced": 9656,
+        "false_voiced": 5706,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.5909279204639603
+      },
+      "100to200ms": {
+        "reference_unvoiced": 7712,
+        "false_voiced": 2054,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.2663381742738589
+      },
+      "200to500ms": {
+        "reference_unvoiced": 7296,
+        "false_voiced": 799,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.10951206140350878
+      },
+      "atLeast500ms": {
+        "reference_unvoiced": 6879,
+        "false_voiced": 449,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.06527111498764356
+      }
+    },
+    "Ultra": {
+      "under50ms": {
+        "reference_unvoiced": 16273,
+        "false_voiced": 10384,
+        "abs_applied_cents_ge50": 4,
+        "false_alarm_fraction": 0.6381122104098814
+      },
+      "50to100ms": {
+        "reference_unvoiced": 9656,
+        "false_voiced": 3903,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.4042046396023198
+      },
+      "100to200ms": {
+        "reference_unvoiced": 7712,
+        "false_voiced": 1190,
+        "abs_applied_cents_ge50": 8,
+        "false_alarm_fraction": 0.15430497925311204
+      },
+      "200to500ms": {
+        "reference_unvoiced": 7296,
+        "false_voiced": 364,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.049890350877192985
+      },
+      "atLeast500ms": {
+        "reference_unvoiced": 6879,
+        "false_voiced": 124,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.018025875854048554
+      }
+    },
+    "Range": {
+      "under50ms": {
+        "reference_unvoiced": 16273,
+        "false_voiced": 11814,
+        "abs_applied_cents_ge50": 6,
+        "false_alarm_fraction": 0.7259878326061574
+      },
+      "50to100ms": {
+        "reference_unvoiced": 9656,
+        "false_voiced": 5087,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.5268227009113504
+      },
+      "100to200ms": {
+        "reference_unvoiced": 7712,
+        "false_voiced": 1568,
+        "abs_applied_cents_ge50": 3,
+        "false_alarm_fraction": 0.2033195020746888
+      },
+      "200to500ms": {
+        "reference_unvoiced": 7296,
+        "false_voiced": 529,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.07250548245614036
+      },
+      "atLeast500ms": {
+        "reference_unvoiced": 6879,
+        "false_voiced": 187,
+        "abs_applied_cents_ge50": 0,
+        "false_alarm_fraction": 0.027184183747637737
+      }
+    }
+  },
+  "per_clip": [
+    {
+      "clip": "vocadito_1",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 585,
+          "false_voiced": 173,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 356,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 395,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 522,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 222,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_1",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 585,
+          "false_voiced": 404,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 356,
+          "false_voiced": 126,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 395,
+          "false_voiced": 39,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 522,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 222,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_1",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 585,
+          "false_voiced": 310,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 356,
+          "false_voiced": 75,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 395,
+          "false_voiced": 24,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 522,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 222,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_1",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 585,
+          "false_voiced": 385,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 356,
+          "false_voiced": 99,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 395,
+          "false_voiced": 30,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 522,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 222,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_2",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 134,
+          "false_voiced": 58,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 136,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 219,
+          "false_voiced": 26,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 527,
+          "false_voiced": 55,
+          "abs_applied_cents_ge50": 3
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 480,
+          "false_voiced": 7,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_2",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 134,
+          "false_voiced": 97,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 136,
+          "false_voiced": 97,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 219,
+          "false_voiced": 129,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 527,
+          "false_voiced": 154,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 480,
+          "false_voiced": 35,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_2",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 134,
+          "false_voiced": 99,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 136,
+          "false_voiced": 75,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 219,
+          "false_voiced": 109,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 527,
+          "false_voiced": 108,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 480,
+          "false_voiced": 18,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_2",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 134,
+          "false_voiced": 93,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 136,
+          "false_voiced": 75,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 219,
+          "false_voiced": 103,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 527,
+          "false_voiced": 130,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 480,
+          "false_voiced": 17,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_3",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 457,
+          "false_voiced": 125,
+          "abs_applied_cents_ge50": 3
+        },
+        "50to100ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 265,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_3",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 457,
+          "false_voiced": 313,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 80,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 13,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 265,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_3",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 457,
+          "false_voiced": 232,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 43,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 13,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 265,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_3",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 457,
+          "false_voiced": 287,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 62,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 265,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_4",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 374,
+          "false_voiced": 204,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 152,
+          "false_voiced": 39,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 159,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 32,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_4",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 374,
+          "false_voiced": 303,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 152,
+          "false_voiced": 87,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 159,
+          "false_voiced": 17,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 32,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_4",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 374,
+          "false_voiced": 143,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 152,
+          "false_voiced": 28,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 159,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 32,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_4",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 374,
+          "false_voiced": 297,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 152,
+          "false_voiced": 78,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 159,
+          "false_voiced": 11,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 32,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_5",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 568,
+          "false_voiced": 401,
+          "abs_applied_cents_ge50": 1
+        },
+        "50to100ms": {
+          "reference_unvoiced": 256,
+          "false_voiced": 74,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 33,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_5",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 568,
+          "false_voiced": 452,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 256,
+          "false_voiced": 149,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 33,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 33,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_5",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 568,
+          "false_voiced": 433,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 256,
+          "false_voiced": 120,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 33,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_5",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 568,
+          "false_voiced": 442,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 256,
+          "false_voiced": 139,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 27,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 33,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_6",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 173,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 337,
+          "false_voiced": 27,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 322,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 94,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_6",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 240,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 337,
+          "false_voiced": 96,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 322,
+          "false_voiced": 24,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 94,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_6",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 181,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 337,
+          "false_voiced": 32,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 322,
+          "false_voiced": 14,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 94,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_6",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 222,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 337,
+          "false_voiced": 62,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 322,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 94,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_7",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 488,
+          "false_voiced": 235,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 328,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 269,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 148,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_7",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 488,
+          "false_voiced": 419,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 328,
+          "false_voiced": 234,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 269,
+          "false_voiced": 47,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 148,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_7",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 488,
+          "false_voiced": 403,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 328,
+          "false_voiced": 204,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 269,
+          "false_voiced": 49,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 148,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_7",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 488,
+          "false_voiced": 407,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 328,
+          "false_voiced": 220,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 269,
+          "false_voiced": 30,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 148,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_8",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 138,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 238,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 270,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 177,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_8",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 255,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 238,
+          "false_voiced": 102,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 270,
+          "false_voiced": 38,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 177,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_8",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 182,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 238,
+          "false_voiced": 60,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 270,
+          "false_voiced": 25,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 177,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_8",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 239,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 238,
+          "false_voiced": 80,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 270,
+          "false_voiced": 21,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 177,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_9",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 473,
+          "false_voiced": 214,
+          "abs_applied_cents_ge50": 6
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 202,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 207,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 345,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_9",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 473,
+          "false_voiced": 385,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 114,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 202,
+          "false_voiced": 25,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 207,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 345,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_9",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 473,
+          "false_voiced": 360,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 85,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 202,
+          "false_voiced": 21,
+          "abs_applied_cents_ge50": 8
+        },
+        "200to500ms": {
+          "reference_unvoiced": 207,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 345,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_9",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 473,
+          "false_voiced": 378,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 106,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 202,
+          "false_voiced": 23,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 207,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 345,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_10",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 231,
+          "false_voiced": 182,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 61,
+          "false_voiced": 21,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_10",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 231,
+          "false_voiced": 201,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 61,
+          "false_voiced": 39,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 22,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_10",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 231,
+          "false_voiced": 152,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 61,
+          "false_voiced": 21,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 17,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_10",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 231,
+          "false_voiced": 193,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 61,
+          "false_voiced": 34,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 19,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_11",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 206,
+          "false_voiced": 123,
+          "abs_applied_cents_ge50": 5
+        },
+        "50to100ms": {
+          "reference_unvoiced": 68,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 67,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_11",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 206,
+          "false_voiced": 177,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 68,
+          "false_voiced": 38,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 7,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 67,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_11",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 206,
+          "false_voiced": 164,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 68,
+          "false_voiced": 32,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 67,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_11",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 206,
+          "false_voiced": 174,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 68,
+          "false_voiced": 34,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 67,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 125,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_12",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 234,
+          "false_voiced": 139,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 119,
+          "false_voiced": 28,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 120,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 95,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_12",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 234,
+          "false_voiced": 195,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 119,
+          "false_voiced": 85,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 27,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 120,
+          "false_voiced": 17,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 95,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_12",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 234,
+          "false_voiced": 189,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 119,
+          "false_voiced": 79,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 21,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 120,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 95,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_12",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 234,
+          "false_voiced": 183,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 119,
+          "false_voiced": 83,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 23,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 120,
+          "false_voiced": 7,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 95,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_13",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 351,
+          "false_voiced": 214,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 277,
+          "false_voiced": 85,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 189,
+          "false_voiced": 15,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 116,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_13",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 351,
+          "false_voiced": 261,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 277,
+          "false_voiced": 155,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 189,
+          "false_voiced": 25,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 116,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_13",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 351,
+          "false_voiced": 212,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 277,
+          "false_voiced": 113,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 189,
+          "false_voiced": 18,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 116,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_13",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 351,
+          "false_voiced": 236,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 277,
+          "false_voiced": 137,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 189,
+          "false_voiced": 24,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 116,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_14",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 316,
+          "false_voiced": 166,
+          "abs_applied_cents_ge50": 2
+        },
+        "50to100ms": {
+          "reference_unvoiced": 135,
+          "false_voiced": 43,
+          "abs_applied_cents_ge50": 5
+        },
+        "100to200ms": {
+          "reference_unvoiced": 115,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_14",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 316,
+          "false_voiced": 263,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 135,
+          "false_voiced": 91,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 115,
+          "false_voiced": 22,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_14",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 316,
+          "false_voiced": 243,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 135,
+          "false_voiced": 85,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 115,
+          "false_voiced": 16,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_14",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 316,
+          "false_voiced": 254,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 135,
+          "false_voiced": 89,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 115,
+          "false_voiced": 20,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_15",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 168,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 197,
+          "false_voiced": 29,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 204,
+          "false_voiced": 11,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 365,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 127,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_15",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 243,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 197,
+          "false_voiced": 149,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 204,
+          "false_voiced": 92,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 365,
+          "false_voiced": 115,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 127,
+          "false_voiced": 37,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_15",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 234,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 197,
+          "false_voiced": 134,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 204,
+          "false_voiced": 83,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 365,
+          "false_voiced": 86,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 127,
+          "false_voiced": 36,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_15",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 287,
+          "false_voiced": 231,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 197,
+          "false_voiced": 135,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 204,
+          "false_voiced": 84,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 365,
+          "false_voiced": 97,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 127,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_16",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 177,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 220,
+          "false_voiced": 17,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 176,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 36,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_16",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 338,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 220,
+          "false_voiced": 123,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 77,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 176,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 36,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_16",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 321,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 220,
+          "false_voiced": 110,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 62,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 176,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 36,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_16",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 417,
+          "false_voiced": 325,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 220,
+          "false_voiced": 117,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 251,
+          "false_voiced": 70,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 176,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 36,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_17",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 99,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 200,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_17",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 99,
+          "false_voiced": 70,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 56,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 200,
+          "false_voiced": 52,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_17",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 99,
+          "false_voiced": 62,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 47,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 200,
+          "false_voiced": 26,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_17",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 99,
+          "false_voiced": 61,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 52,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 200,
+          "false_voiced": 32,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_18",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 368,
+          "false_voiced": 186,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 40,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 205,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 360,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 1599,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_18",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 368,
+          "false_voiced": 238,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 100,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 205,
+          "false_voiced": 20,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 360,
+          "false_voiced": 13,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 1599,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_18",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 368,
+          "false_voiced": 206,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 65,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 205,
+          "false_voiced": 13,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 360,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 1599,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_18",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 368,
+          "false_voiced": 230,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 247,
+          "false_voiced": 88,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 205,
+          "false_voiced": 18,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 360,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 1599,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_19",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 700,
+          "false_voiced": 400,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 340,
+          "false_voiced": 79,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 280,
+          "false_voiced": 17,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 271,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 310,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_19",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 700,
+          "false_voiced": 549,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 340,
+          "false_voiced": 240,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 280,
+          "false_voiced": 114,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 271,
+          "false_voiced": 53,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 310,
+          "false_voiced": 22,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_19",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 700,
+          "false_voiced": 504,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 340,
+          "false_voiced": 179,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 280,
+          "false_voiced": 57,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 271,
+          "false_voiced": 44,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 310,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_19",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 700,
+          "false_voiced": 516,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 340,
+          "false_voiced": 219,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 280,
+          "false_voiced": 89,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 271,
+          "false_voiced": 45,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 310,
+          "false_voiced": 15,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_20",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 237,
+          "false_voiced": 112,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 156,
+          "false_voiced": 30,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 29,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_20",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 237,
+          "false_voiced": 159,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 156,
+          "false_voiced": 74,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 29,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 13,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_20",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 237,
+          "false_voiced": 137,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 156,
+          "false_voiced": 50,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 29,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_20",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 237,
+          "false_voiced": 150,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 156,
+          "false_voiced": 64,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 29,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_21",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 468,
+          "false_voiced": 314,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 82,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 126,
+          "false_voiced": 25,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_21",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 468,
+          "false_voiced": 389,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 150,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 126,
+          "false_voiced": 74,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_21",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 468,
+          "false_voiced": 364,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 133,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 126,
+          "false_voiced": 61,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 18,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_21",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 468,
+          "false_voiced": 379,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 129,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 126,
+          "false_voiced": 69,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 40,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_22",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 391,
+          "false_voiced": 167,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 13,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 235,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 352,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_22",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 391,
+          "false_voiced": 253,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 152,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 63,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 235,
+          "false_voiced": 31,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 352,
+          "false_voiced": 49,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_22",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 391,
+          "false_voiced": 233,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 120,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 36,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 235,
+          "false_voiced": 20,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 352,
+          "false_voiced": 27,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_22",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 391,
+          "false_voiced": 238,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 135,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 40,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 235,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 352,
+          "false_voiced": 7,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_23",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 153,
+          "abs_applied_cents_ge50": 7
+        },
+        "50to100ms": {
+          "reference_unvoiced": 250,
+          "false_voiced": 31,
+          "abs_applied_cents_ge50": 1
+        },
+        "100to200ms": {
+          "reference_unvoiced": 201,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 144,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 169,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_23",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 286,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 250,
+          "false_voiced": 134,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 201,
+          "false_voiced": 68,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 144,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 169,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_23",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 219,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 250,
+          "false_voiced": 80,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 201,
+          "false_voiced": 50,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 144,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 169,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_23",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 378,
+          "false_voiced": 274,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 250,
+          "false_voiced": 125,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 201,
+          "false_voiced": 53,
+          "abs_applied_cents_ge50": 3
+        },
+        "200to500ms": {
+          "reference_unvoiced": 144,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 169,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_24",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 420,
+          "false_voiced": 270,
+          "abs_applied_cents_ge50": 4
+        },
+        "50to100ms": {
+          "reference_unvoiced": 259,
+          "false_voiced": 129,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_24",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 420,
+          "false_voiced": 346,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 259,
+          "false_voiced": 193,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 51,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_24",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 420,
+          "false_voiced": 324,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 259,
+          "false_voiced": 182,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 25,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_24",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 420,
+          "false_voiced": 333,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 259,
+          "false_voiced": 188,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 48,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_25",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 245,
+          "false_voiced": 153,
+          "abs_applied_cents_ge50": 2
+        },
+        "50to100ms": {
+          "reference_unvoiced": 188,
+          "false_voiced": 43,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 106,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 54,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_25",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 245,
+          "false_voiced": 181,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 188,
+          "false_voiced": 109,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 75,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 106,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 54,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_25",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 245,
+          "false_voiced": 170,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 188,
+          "false_voiced": 100,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 50,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 106,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 54,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_25",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 245,
+          "false_voiced": 170,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 188,
+          "false_voiced": 104,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 229,
+          "false_voiced": 71,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 106,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 54,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_26",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 244,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 123,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 104,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_26",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 336,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 123,
+          "false_voiced": 83,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 11,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 104,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_26",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 213,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 123,
+          "false_voiced": 32,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 104,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_26",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 314,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 123,
+          "false_voiced": 73,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 77,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 104,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 56,
+          "false_voiced": 7,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_27",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 344,
+          "false_voiced": 166,
+          "abs_applied_cents_ge50": 5
+        },
+        "50to100ms": {
+          "reference_unvoiced": 290,
+          "false_voiced": 54,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 107,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_27",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 344,
+          "false_voiced": 221,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 290,
+          "false_voiced": 191,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 51,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 20,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 107,
+          "false_voiced": 16,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_27",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 344,
+          "false_voiced": 208,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 290,
+          "false_voiced": 153,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 26,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 107,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_27",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 344,
+          "false_voiced": 215,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 290,
+          "false_voiced": 163,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 129,
+          "false_voiced": 22,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 90,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 107,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_28",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 120,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 213,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 146,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 30,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_28",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 174,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 213,
+          "false_voiced": 108,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 146,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 30,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_28",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 118,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 213,
+          "false_voiced": 37,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 146,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 30,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_28",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 167,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 213,
+          "false_voiced": 95,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 146,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 52,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 30,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_29",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 385,
+          "false_voiced": 244,
+          "abs_applied_cents_ge50": 6
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 82,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 110,
+          "false_voiced": 74,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 39,
+          "false_voiced": 39,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_29",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 385,
+          "false_voiced": 317,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 173,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 110,
+          "false_voiced": 103,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 39,
+          "false_voiced": 39,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_29",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 385,
+          "false_voiced": 223,
+          "abs_applied_cents_ge50": 4
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 27,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 110,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 39,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_29",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 385,
+          "false_voiced": 299,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 212,
+          "false_voiced": 153,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 110,
+          "false_voiced": 101,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 39,
+          "false_voiced": 39,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_30",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 451,
+          "false_voiced": 276,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 86,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 198,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 83,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_30",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 451,
+          "false_voiced": 331,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 207,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 198,
+          "false_voiced": 95,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 83,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_30",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 451,
+          "false_voiced": 307,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 171,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 198,
+          "false_voiced": 69,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 83,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_30",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 451,
+          "false_voiced": 310,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 289,
+          "false_voiced": 175,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 198,
+          "false_voiced": 62,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 83,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_31",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 449,
+          "false_voiced": 257,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 326,
+          "false_voiced": 90,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 186,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 53,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_31",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 449,
+          "false_voiced": 348,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 326,
+          "false_voiced": 250,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 186,
+          "false_voiced": 104,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 53,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_31",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 449,
+          "false_voiced": 319,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 326,
+          "false_voiced": 226,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 186,
+          "false_voiced": 82,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 53,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_31",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 449,
+          "false_voiced": 331,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 326,
+          "false_voiced": 227,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 186,
+          "false_voiced": 49,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 53,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 0,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_32",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 535,
+          "false_voiced": 360,
+          "abs_applied_cents_ge50": 2
+        },
+        "50to100ms": {
+          "reference_unvoiced": 394,
+          "false_voiced": 177,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 309,
+          "false_voiced": 9,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 138,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_32",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 535,
+          "false_voiced": 402,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 394,
+          "false_voiced": 242,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 309,
+          "false_voiced": 69,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 138,
+          "false_voiced": 11,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 13,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_32",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 535,
+          "false_voiced": 388,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 394,
+          "false_voiced": 226,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 309,
+          "false_voiced": 39,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 138,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_32",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 535,
+          "false_voiced": 393,
+          "abs_applied_cents_ge50": 1
+        },
+        "50to100ms": {
+          "reference_unvoiced": 394,
+          "false_voiced": 231,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 309,
+          "false_voiced": 52,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 138,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 283,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_33",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 739,
+          "false_voiced": 460,
+          "abs_applied_cents_ge50": 2
+        },
+        "50to100ms": {
+          "reference_unvoiced": 278,
+          "false_voiced": 61,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_33",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 739,
+          "false_voiced": 590,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 278,
+          "false_voiced": 166,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 19,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 35,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_33",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 739,
+          "false_voiced": 473,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 278,
+          "false_voiced": 92,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 14,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_33",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 739,
+          "false_voiced": 561,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 278,
+          "false_voiced": 143,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 267,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 390,
+          "false_voiced": 28,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 12,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_34",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 618,
+          "false_voiced": 404,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 86,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 29,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 48,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 23,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_34",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 618,
+          "false_voiced": 579,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 228,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 71,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 93,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 35,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_34",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 618,
+          "false_voiced": 342,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 55,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_34",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 618,
+          "false_voiced": 555,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 219,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 108,
+          "false_voiced": 58,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 102,
+          "false_voiced": 81,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 64,
+          "false_voiced": 29,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_35",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 243,
+          "false_voiced": 121,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 161,
+          "false_voiced": 25,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 20,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 133,
+          "false_voiced": 15,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 66,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_35",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 243,
+          "false_voiced": 158,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 161,
+          "false_voiced": 88,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 71,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 133,
+          "false_voiced": 55,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 66,
+          "false_voiced": 44,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_35",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 243,
+          "false_voiced": 77,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 161,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 10,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 133,
+          "false_voiced": 5,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 66,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_35",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 243,
+          "false_voiced": 144,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 161,
+          "false_voiced": 75,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 121,
+          "false_voiced": 59,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 133,
+          "false_voiced": 27,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 66,
+          "false_voiced": 37,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_36",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 598,
+          "false_voiced": 327,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 63,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 52,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 24,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 11,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_36",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 598,
+          "false_voiced": 402,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 215,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 104,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 70,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 11,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_36",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 598,
+          "false_voiced": 265,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 63,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 19,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 7,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 11,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_36",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 598,
+          "false_voiced": 385,
+          "abs_applied_cents_ge50": 3
+        },
+        "50to100ms": {
+          "reference_unvoiced": 392,
+          "false_voiced": 177,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 145,
+          "false_voiced": 86,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 252,
+          "false_voiced": 38,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 11,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_37",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 380,
+          "false_voiced": 203,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 248,
+          "false_voiced": 32,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 241,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 364,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 334,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_37",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 380,
+          "false_voiced": 293,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 248,
+          "false_voiced": 130,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 241,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 364,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 334,
+          "false_voiced": 48,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_37",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 380,
+          "false_voiced": 256,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 248,
+          "false_voiced": 76,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 241,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 364,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 334,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_37",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 380,
+          "false_voiced": 277,
+          "abs_applied_cents_ge50": 2
+        },
+        "50to100ms": {
+          "reference_unvoiced": 248,
+          "false_voiced": 119,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 241,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 364,
+          "false_voiced": 2,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 334,
+          "false_voiced": 30,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_38",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 777,
+          "false_voiced": 417,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 611,
+          "false_voiced": 99,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 437,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 1,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 324,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_38",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 777,
+          "false_voiced": 519,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 611,
+          "false_voiced": 294,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 437,
+          "false_voiced": 115,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 15,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 324,
+          "false_voiced": 24,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_38",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 777,
+          "false_voiced": 470,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 611,
+          "false_voiced": 186,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 437,
+          "false_voiced": 68,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 324,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_38",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 777,
+          "false_voiced": 495,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 611,
+          "false_voiced": 247,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 437,
+          "false_voiced": 72,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 184,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 324,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_39",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 504,
+          "false_voiced": 309,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 240,
+          "false_voiced": 33,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 192,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 264,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 307,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_39",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 504,
+          "false_voiced": 371,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 240,
+          "false_voiced": 132,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 192,
+          "false_voiced": 20,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 264,
+          "false_voiced": 3,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 307,
+          "false_voiced": 34,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_39",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 504,
+          "false_voiced": 337,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 240,
+          "false_voiced": 86,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 192,
+          "false_voiced": 14,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 264,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 307,
+          "false_voiced": 8,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_39",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 504,
+          "false_voiced": 360,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 240,
+          "false_voiced": 117,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 192,
+          "false_voiced": 6,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 264,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 307,
+          "false_voiced": 4,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_40",
+      "profile": "Studio",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 371,
+          "false_voiced": 208,
+          "abs_applied_cents_ge50": 2
+        },
+        "50to100ms": {
+          "reference_unvoiced": 268,
+          "false_voiced": 55,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 163,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 195,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_40",
+      "profile": "Extreme",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 371,
+          "false_voiced": 317,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 268,
+          "false_voiced": 226,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 163,
+          "false_voiced": 52,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 195,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_40",
+      "profile": "Ultra",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 371,
+          "false_voiced": 311,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 268,
+          "false_voiced": 213,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 163,
+          "false_voiced": 43,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 195,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_40",
+      "profile": "Range",
+      "bins": {
+        "under50ms": {
+          "reference_unvoiced": 371,
+          "false_voiced": 311,
+          "abs_applied_cents_ge50": 0
+        },
+        "50to100ms": {
+          "reference_unvoiced": 268,
+          "false_voiced": 219,
+          "abs_applied_cents_ge50": 0
+        },
+        "100to200ms": {
+          "reference_unvoiced": 163,
+          "false_voiced": 48,
+          "abs_applied_cents_ge50": 0
+        },
+        "200to500ms": {
+          "reference_unvoiced": 162,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        },
+        "atLeast500ms": {
+          "reference_unvoiced": 195,
+          "false_voiced": 0,
+          "abs_applied_cents_ge50": 0
+        }
+      }
+    }
+  ]
+}

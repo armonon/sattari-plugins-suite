@@ -1,0 +1,11 @@
+--- run_performance_plan.py
++++ run_performance_plan_v13.py
+@@ -32,7 +32,7 @@
+     output = args.out.resolve()
+     if output.exists():
+         parser.error('output must be a new directory')
+-    runner = Path(__file__).resolve().parent / 'run_performance_v10.py'
++    runner = Path(__file__).resolve().parent / 'run_performance_v13.py'
+     binary = args.bundle.resolve() / 'Contents/MacOS/Sattari Auto Pitch'
+     names = [job['name'] for job in plan['jobs']]
+     if len(names) != len(set(names)) or any(Path(name).name != name for name in names):

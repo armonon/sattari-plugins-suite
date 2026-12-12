@@ -1,0 +1,207 @@
+{
+  "utc": "2026-12-04T19:41:05.939693+00:00",
+  "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional_grain_contract.cpp",
+  "source_sha256": "54cf96559a3131d885f99016587d2ce93c2158afdfc3d7d0fcefce56309e33f7",
+  "controls": {
+    "baseline": {
+      "header": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/r8-baseline/sattari_audio_core/SattariLivePitchEngine.h",
+      "header_sha256": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5",
+      "compile_command": [
+        "/usr/bin/c++",
+        "-std=c++17",
+        "-O2",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-mmacosx-version-min=14.0",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/r8-baseline",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional_grain_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/baseline"
+      ],
+      "compile_exit": 0,
+      "compile_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/baseline-compile.log",
+      "binary_sha256": "0fce9c11380e362881784271ed15c21b349479a3328ea23538c78cd485d01689"
+    },
+    "candidate": {
+      "header": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/gather32-frozen/sattari_audio_core/SattariLivePitchEngine.h",
+      "header_sha256": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+      "compile_command": [
+        "/usr/bin/c++",
+        "-std=c++17",
+        "-O2",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-mmacosx-version-min=14.0",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/gather32-frozen",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional_grain_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate"
+      ],
+      "compile_exit": 0,
+      "compile_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-compile.log",
+      "binary_sha256": "896c99010c5b704c07bdcf59ee94a757949f29a14e683df0568c215a6da95897"
+    },
+    "rejected-signed": {
+      "header": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/lanczos32/sattari_audio_core/SattariLivePitchEngine.h",
+      "header_sha256": "33897bc770bda27553f38d4dc4b7559340530fdbdf1df4ac194f1287d8035f6b",
+      "compile_command": [
+        "/usr/bin/c++",
+        "-std=c++17",
+        "-O2",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-mmacosx-version-min=14.0",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/lanczos32",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional_grain_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/rejected-signed"
+      ],
+      "compile_exit": 0,
+      "compile_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/rejected-signed-compile.log",
+      "binary_sha256": "ec8b8379ac261fdd22741437ff1d36ae0da7457a758851e2a36d0ed377c12a35"
+    }
+  },
+  "runs": [
+    {
+      "name": "baseline",
+      "arch": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/baseline"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=223 failures=48 maximum_boundary_difference=0.299824111164 edge_dc_error=0 witness_L1=1 new_calls=0",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/baseline-arm64.log",
+      "log_sha256": "940f43d5b5deb0760bfd372e82d99442366f43dc6f818f9f8f2ac4d2afdaa40a"
+    },
+    {
+      "name": "baseline",
+      "arch": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/baseline"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=223 failures=48 maximum_boundary_difference=0.299824111164 edge_dc_error=0 witness_L1=1 new_calls=0",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/baseline-x86_64.log",
+      "log_sha256": "940f43d5b5deb0760bfd372e82d99442366f43dc6f818f9f8f2ac4d2afdaa40a"
+    },
+    {
+      "name": "candidate",
+      "arch": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate"
+      ],
+      "exit": 0,
+      "summary": "SUMMARY checks=223 failures=0 maximum_boundary_difference=5.96046447754e-08 edge_dc_error=0 witness_L1=2.15213577729 new_calls=0",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-arm64.log",
+      "log_sha256": "6d6e92975adb1817a4a333019c86843ce3d117f95ba5b23d17b36c956cfa2e7d"
+    },
+    {
+      "name": "candidate",
+      "arch": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate"
+      ],
+      "exit": 0,
+      "summary": "SUMMARY checks=223 failures=0 maximum_boundary_difference=5.96046447754e-08 edge_dc_error=0 witness_L1=2.15213577729 new_calls=0",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-x86_64.log",
+      "log_sha256": "6d6e92975adb1817a4a333019c86843ce3d117f95ba5b23d17b36c956cfa2e7d"
+    },
+    {
+      "name": "rejected-signed",
+      "arch": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/rejected-signed"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=223 failures=127 maximum_boundary_difference=1.19209289551e-07 edge_dc_error=0 witness_L1=1129.78203139 new_calls=0",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/rejected-signed-arm64.log",
+      "log_sha256": "8d96641868a7dae304ef80c7c9ee84c2977f51aa3ce90838a0fad1d9066aca1c"
+    },
+    {
+      "name": "rejected-signed",
+      "arch": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/rejected-signed"
+      ],
+      "exit": 1,
+      "summary": "SUMMARY checks=223 failures=127 maximum_boundary_difference=1.19209289551e-07 edge_dc_error=0 witness_L1=1129.78203139 new_calls=0",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/rejected-signed-x86_64.log",
+      "log_sha256": "c337b3f06a82da0cc3550eb4aebf84fd50efbf1aa5bc3cd882b2ab3015ea7381"
+    }
+  ],
+  "scope": "Isolated actual-header contract. No production source/shared-build mutations. C++ new counter only; not full C allocator audit.",
+  "sanitizer": {
+    "compile_command": [
+      "/usr/bin/c++",
+      "-std=c++17",
+      "-O1",
+      "-g",
+      "-arch",
+      "arm64",
+      "-mmacosx-version-min=14.0",
+      "-fsanitize=address,undefined",
+      "-fno-omit-frame-pointer",
+      "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/gather32-frozen",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional_grain_contract.cpp",
+      "-o",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-asan-ubsan"
+    ],
+    "compile_exit": 0,
+    "compile_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-sanitizer-compile.log",
+    "binary_sha256": "12f8d6db0eb97c9640c84200f761fc2c305d6b8b136436fdf35f10bef47ac2e4",
+    "exit": 0,
+    "summary": "SUMMARY checks=223 failures=0 maximum_boundary_difference=5.96046447754e-08 edge_dc_error=0 witness_L1=2.15213577729 new_calls=0",
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-asan-ubsan-arm64-supported.log",
+    "log_sha256": "6d6e92975adb1817a4a333019c86843ce3d117f95ba5b23d17b36c956cfa2e7d",
+    "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+    "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+    "unsupported_leak_detection_attempt": {
+      "compile_command": [
+        "/usr/bin/c++",
+        "-std=c++17",
+        "-O1",
+        "-g",
+        "-arch",
+        "arm64",
+        "-mmacosx-version-min=14.0",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/gather32-frozen",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional_grain_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-asan-ubsan"
+      ],
+      "compile_exit": 0,
+      "compile_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-sanitizer-compile.log",
+      "binary_sha256": "12f8d6db0eb97c9640c84200f761fc2c305d6b8b136436fdf35f10bef47ac2e4",
+      "exit": -6,
+      "summary": null,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/candidate-asan-ubsan-arm64.log",
+      "log_sha256": "0b6ffec7886ea5607e085312150446662733d1819e47b237800848ea5971b7e0",
+      "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
+      "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+    },
+    "limitation": "LeakSanitizer unsupported on this macOS platform; address and undefined-behavior sanitizers enabled. Leak/free audit separately covered by actual processor tests."
+  },
+  "source_unchanged": true,
+  "headers_unchanged": true,
+  "result": "pass"
+}

@@ -1,0 +1,17 @@
+{
+  "utc": "2026-12-04T21:23:18.423612+00:00",
+  "R8_passed_settings": 11,
+  "R9_passed_settings": 15,
+  "settings": 15,
+  "R9_complete": true,
+  "R9_overall_passed": true,
+  "R8_summary_sha256": "39b84b5de66b2de9b3e0b7e97d12d736a7ad1ac272e1e66f7f8c92a7112c7e6f",
+  "R9_summary_sha256": "e0f167e75e299a156c95ed6728e25d6e4a8be009a5a29f45ae595d03535915b7",
+  "closed_failed_operating_points": [
+    "live-p1-48000-64",
+    "live-p1-96000-128",
+    "live-p3-48000-64",
+    "live-p3-96000-128"
+  ],
+  "scope": "Unchanged15 settings and CPU gates, native M4 defaultQoS direct AU host. No blanket device or subjective sound-quality claim. Wall overruns retained separately. Exact same-architecture canonical R8/R9 audio/latency parity is in separate evidence."
+}

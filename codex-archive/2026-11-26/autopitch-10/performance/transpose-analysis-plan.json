@@ -1,0 +1,16 @@
+{
+  "created_utc": "2026-12-04T17:16:44.766083+00:00",
+  "stage": "before implementation/test results",
+  "reason": "96kHz1024 sample Transpose R5 still misses CPU budget; full monophonic YIN is not used by fixed-ratio whole-mix transpose",
+  "elision_conditions": "xposeMode on; polyphonic, AutoKey, NeuralPitch, CapturePitchEdits, UsePitchEdits, GraphTimeCorrection all off",
+  "intentional_behavior_change": "Whole-mix fixed Transpose does not publish a singular detected vocal note or train a hidden monophonic AutoKey histogram while AutoKey is disabled. Enabling dependent features restores analysis from continuously fed current input.",
+  "retained": "input ring and exact hop schedule; host/sidechain/map processing; transpose DSP, character, harmony incompatible guard, graph time path and output chain",
+  "correctness_gates": [
+    "exact PCM equality against full analysis forced by UsePitchEdits with empty edits for identical Transpose parameters",
+    "dependent features resume real voiced analysis and actual note capture/object gain/neural consumption",
+    "changed current note acquired after returning to Studio, including short skip intervals and reset",
+    "all existing NoHarm transpose/stereo/partition/allocation/wrapper gates unchanged"
+  ],
+  "performance_gate": "existing acceptance.json zero CPU callback deadline failures; no loosening; all calls including first/partial; final quiet condition must be separately established",
+  "not_claimed": "retaining monophonic UI/history during elision; timing before measurement; musical10/10 from automated tests"
+}

@@ -1,0 +1,14 @@
+{
+  "utc": "2026-12-04T21:33:16.728678+00:00",
+  "checks": {
+    "source_commit": true,
+    "source_clean": true,
+    "qualifier": true,
+    "build_provenance": true,
+    "handoff": true,
+    "package_manifest": true,
+    "package_members": true,
+    "all_build_files": true
+  },
+  "passed": true
+}

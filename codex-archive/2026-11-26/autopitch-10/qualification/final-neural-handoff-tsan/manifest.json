@@ -1,0 +1,48 @@
+{
+  "started_utc": "2026-12-04T16:26:13.950730+00:00",
+  "architecture": "arm64",
+  "thread_sanitizer": true,
+  "scope": "Actual pinned model; SPSC ownership and timestamp contracts, not DAW or singer-quality acceptance.",
+  "compile_command": [
+    "/usr/bin/clang++",
+    "-g",
+    "-fsanitize=thread",
+    "-O1",
+    "-std=c++17",
+    "-pthread",
+    "-arch",
+    "arm64",
+    "-DSATTARI_HAS_ONNX=1",
+    "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/core/include",
+    "-isystem",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/include",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/tests/neural_handoff_contract.cpp",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+    "-Wl,-rpath,/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/final-neural-handoff-tsan/neural-handoff-contract"
+  ],
+  "input_sha256": {
+    "plugins/auto-pitch/tests/neural_handoff_contract.cpp": "aa739e1c5f4539b1293dd884ea4d40a1f34c64e2809d3d5e0f65c40f4d48c8b4",
+    "core/include/sattari_audio_core/SattariCrepePitch.h": "707c1974adfb066cec63498ee793eeac613a2034f030ef4a74173c5d1ae3f984",
+    "plugins/auto-pitch/models/crepe.onnx": "027006c98e649e4bd9c795fb84cb4df6f23d8a7a54255f38789c68e85b56bd60",
+    "plugins/auto-pitch/models/model-release.json": "d09788184980e8c1c7461299f47a42af70570cede7dc52b7eeb582f29413ee6b",
+    "third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0"
+  },
+  "build_exit_code": 0,
+  "binary_sha256": "05c7fd274fbbf4b2983a4786ecc45182cb452c1f94366c16aa1f63c8f4986906",
+  "run_command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/final-neural-handoff-tsan/neural-handoff-contract",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/models/crepe.onnx"
+  ],
+  "test_exit_code": 0,
+  "binary_sha256_after": "05c7fd274fbbf4b2983a4786ecc45182cb452c1f94366c16aa1f63c8f4986906",
+  "summary": [
+    "SUMMARY checks=54 failures=0"
+  ],
+  "sanitizer_reports": 0,
+  "passed": true,
+  "elapsed_seconds": 4.991792209097184
+}

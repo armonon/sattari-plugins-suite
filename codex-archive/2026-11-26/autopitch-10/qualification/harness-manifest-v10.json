@@ -1,0 +1,35 @@
+{
+  "version": "v10",
+  "base_source_sha256": "ed61cb53861a6434c4b53922709fadd0b0f4950d9069b857b2f38fc5c2ef062b",
+  "source_sha256": "8f5ac52fecc90c3c527cb60ff53772f5c9e7c2e3e0024e9d61d6650a8577d563",
+  "binary_sha256": "3d017c516fb09ddf62fb64bc3b0afc553fc43674704f34aeb07e826648cdc779",
+  "build_command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-fobjc-arc",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "work/autopitch-10/qualification/au-performance-probe-v10.mm",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "AudioToolbox",
+    "-o",
+    "work/autopitch-10/qualification/au-performance-probe-v10"
+  ],
+  "self_tests": [
+    {
+      "arch": "arm64",
+      "exit_code": 0,
+      "summary": "SUMMARY checks=6 failures=0"
+    },
+    {
+      "arch": "x86_64",
+      "exit_code": 0,
+      "summary": "SUMMARY checks=6 failures=0"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "original_cpp_sha256": "3d7876c2077dafadb327f359cd406da38e1c5aaab48d8aa896924e91a46cb484",
+  "proposed_cpp_sha256": "6d3b2bf1c079e731f9e94a76fe82e44fe3a2a8e2f447e6ec908a6b3a59b85dda",
+  "scope": "Scratch patch only; production source unchanged. Constructor/copy capacity and initialization only; reset/history untouched.",
+  "capacity_rule": "max(2*rounded_reference_rate,rational_max+2), for RatioOftenChanging; prepared/touched phase count rational_max+2",
+  "supported_ratio_scope": [
+    0.5,
+    2
+  ]
+}

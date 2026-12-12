@@ -1,0 +1,978 @@
+{
+  "raw_trace_center_schema": 2,
+  "secondary_center_adjustment_samples": 0,
+  "timestamp_correction": "Schema1 raw nominal centre used end-(N-1)/2; subtract one source sample for end-(N+1)/2. Raw traces preserved. Schema2 is already corrected and receives no subtraction. Causal availability timestamps are unchanged.",
+  "dataset": "vocadito v3 DOI10.5281/zenodo.5578807; public annotated regression material, not an unseen or blinded holdout",
+  "detector": "actual Auto Pitch getDebugFrame() sampled every128source frames; neuralPitch=off; source-rate audio; fixed profile settings; Sound Source remains default Alto/Tenor(index4), Studio90..850Hz; Live profile ranges fixed in engine preparation",
+  "method": "score once per F0 annotation timestamp; latest prediction with time<=reference time; no interpolation across unvoiced gaps; no fitted lag; no exclusion of attacks, consonants or silence",
+  "timing": "causal_as_of includes window/acquisition/hysteresis delay. nominal_window_center subtracts predetermined analysiswindowhalf-length and hop clock. Extreme full/fast centre views are sensitivity observations because active tracker/onset-trim selection is not publicly exposed.",
+  "metrics": "RPA20/50 denominator=allreferencevoicedframes, including detector dropouts. RCA50 folds octaves. Gross error>200c reported conditionalonbothvoiced and perreferencevoiced. Voicing false alarm denominator=referenceunvoiced. Median/mean absolute cents are conditional on both reference and prediction being voiced. Macro is unweighted clip average.",
+  "limitations": [
+    "F0 labels describe actual sungpitch, not intended correctionnotes.",
+    "No perceptual/audio-quality or release-readiness score follows from these detector metrics.",
+    "No corpus tuning or best-lag search was performed."
+  ],
+  "scoring_self_test": "PASS exact+octaveerror+voicingerror+causaldelay+duplicate-timestamp controls",
+  "complete_40_clips_4_profiles": false,
+  "missing": [
+    [
+      "vocadito_1",
+      "Extreme"
+    ],
+    [
+      "vocadito_1",
+      "Range"
+    ],
+    [
+      "vocadito_1",
+      "Ultra"
+    ],
+    [
+      "vocadito_10",
+      "Extreme"
+    ],
+    [
+      "vocadito_10",
+      "Range"
+    ],
+    [
+      "vocadito_10",
+      "Studio"
+    ],
+    [
+      "vocadito_10",
+      "Ultra"
+    ],
+    [
+      "vocadito_11",
+      "Extreme"
+    ],
+    [
+      "vocadito_11",
+      "Range"
+    ],
+    [
+      "vocadito_11",
+      "Studio"
+    ],
+    [
+      "vocadito_11",
+      "Ultra"
+    ],
+    [
+      "vocadito_12",
+      "Extreme"
+    ],
+    [
+      "vocadito_12",
+      "Range"
+    ],
+    [
+      "vocadito_12",
+      "Studio"
+    ],
+    [
+      "vocadito_12",
+      "Ultra"
+    ],
+    [
+      "vocadito_13",
+      "Extreme"
+    ],
+    [
+      "vocadito_13",
+      "Range"
+    ],
+    [
+      "vocadito_13",
+      "Studio"
+    ],
+    [
+      "vocadito_13",
+      "Ultra"
+    ],
+    [
+      "vocadito_14",
+      "Extreme"
+    ],
+    [
+      "vocadito_14",
+      "Range"
+    ],
+    [
+      "vocadito_14",
+      "Studio"
+    ],
+    [
+      "vocadito_14",
+      "Ultra"
+    ],
+    [
+      "vocadito_15",
+      "Extreme"
+    ],
+    [
+      "vocadito_15",
+      "Range"
+    ],
+    [
+      "vocadito_15",
+      "Studio"
+    ],
+    [
+      "vocadito_15",
+      "Ultra"
+    ],
+    [
+      "vocadito_16",
+      "Extreme"
+    ],
+    [
+      "vocadito_16",
+      "Range"
+    ],
+    [
+      "vocadito_16",
+      "Studio"
+    ],
+    [
+      "vocadito_16",
+      "Ultra"
+    ],
+    [
+      "vocadito_17",
+      "Extreme"
+    ],
+    [
+      "vocadito_17",
+      "Range"
+    ],
+    [
+      "vocadito_17",
+      "Studio"
+    ],
+    [
+      "vocadito_17",
+      "Ultra"
+    ],
+    [
+      "vocadito_18",
+      "Extreme"
+    ],
+    [
+      "vocadito_18",
+      "Range"
+    ],
+    [
+      "vocadito_18",
+      "Studio"
+    ],
+    [
+      "vocadito_18",
+      "Ultra"
+    ],
+    [
+      "vocadito_19",
+      "Extreme"
+    ],
+    [
+      "vocadito_19",
+      "Range"
+    ],
+    [
+      "vocadito_19",
+      "Studio"
+    ],
+    [
+      "vocadito_19",
+      "Ultra"
+    ],
+    [
+      "vocadito_2",
+      "Extreme"
+    ],
+    [
+      "vocadito_2",
+      "Range"
+    ],
+    [
+      "vocadito_2",
+      "Studio"
+    ],
+    [
+      "vocadito_2",
+      "Ultra"
+    ],
+    [
+      "vocadito_20",
+      "Extreme"
+    ],
+    [
+      "vocadito_20",
+      "Range"
+    ],
+    [
+      "vocadito_20",
+      "Studio"
+    ],
+    [
+      "vocadito_20",
+      "Ultra"
+    ],
+    [
+      "vocadito_21",
+      "Extreme"
+    ],
+    [
+      "vocadito_21",
+      "Range"
+    ],
+    [
+      "vocadito_21",
+      "Studio"
+    ],
+    [
+      "vocadito_21",
+      "Ultra"
+    ],
+    [
+      "vocadito_22",
+      "Extreme"
+    ],
+    [
+      "vocadito_22",
+      "Range"
+    ],
+    [
+      "vocadito_22",
+      "Studio"
+    ],
+    [
+      "vocadito_22",
+      "Ultra"
+    ],
+    [
+      "vocadito_23",
+      "Extreme"
+    ],
+    [
+      "vocadito_23",
+      "Range"
+    ],
+    [
+      "vocadito_23",
+      "Studio"
+    ],
+    [
+      "vocadito_23",
+      "Ultra"
+    ],
+    [
+      "vocadito_24",
+      "Extreme"
+    ],
+    [
+      "vocadito_24",
+      "Range"
+    ],
+    [
+      "vocadito_24",
+      "Studio"
+    ],
+    [
+      "vocadito_24",
+      "Ultra"
+    ],
+    [
+      "vocadito_25",
+      "Extreme"
+    ],
+    [
+      "vocadito_25",
+      "Range"
+    ],
+    [
+      "vocadito_25",
+      "Studio"
+    ],
+    [
+      "vocadito_25",
+      "Ultra"
+    ],
+    [
+      "vocadito_26",
+      "Extreme"
+    ],
+    [
+      "vocadito_26",
+      "Range"
+    ],
+    [
+      "vocadito_26",
+      "Studio"
+    ],
+    [
+      "vocadito_26",
+      "Ultra"
+    ],
+    [
+      "vocadito_27",
+      "Extreme"
+    ],
+    [
+      "vocadito_27",
+      "Range"
+    ],
+    [
+      "vocadito_27",
+      "Studio"
+    ],
+    [
+      "vocadito_27",
+      "Ultra"
+    ],
+    [
+      "vocadito_28",
+      "Extreme"
+    ],
+    [
+      "vocadito_28",
+      "Range"
+    ],
+    [
+      "vocadito_28",
+      "Studio"
+    ],
+    [
+      "vocadito_28",
+      "Ultra"
+    ],
+    [
+      "vocadito_29",
+      "Extreme"
+    ],
+    [
+      "vocadito_29",
+      "Range"
+    ],
+    [
+      "vocadito_29",
+      "Studio"
+    ],
+    [
+      "vocadito_29",
+      "Ultra"
+    ],
+    [
+      "vocadito_3",
+      "Extreme"
+    ],
+    [
+      "vocadito_3",
+      "Range"
+    ],
+    [
+      "vocadito_3",
+      "Studio"
+    ],
+    [
+      "vocadito_3",
+      "Ultra"
+    ],
+    [
+      "vocadito_30",
+      "Extreme"
+    ],
+    [
+      "vocadito_30",
+      "Range"
+    ],
+    [
+      "vocadito_30",
+      "Studio"
+    ],
+    [
+      "vocadito_30",
+      "Ultra"
+    ],
+    [
+      "vocadito_31",
+      "Extreme"
+    ],
+    [
+      "vocadito_31",
+      "Range"
+    ],
+    [
+      "vocadito_31",
+      "Studio"
+    ],
+    [
+      "vocadito_31",
+      "Ultra"
+    ],
+    [
+      "vocadito_32",
+      "Extreme"
+    ],
+    [
+      "vocadito_32",
+      "Range"
+    ],
+    [
+      "vocadito_32",
+      "Studio"
+    ],
+    [
+      "vocadito_32",
+      "Ultra"
+    ],
+    [
+      "vocadito_33",
+      "Extreme"
+    ],
+    [
+      "vocadito_33",
+      "Range"
+    ],
+    [
+      "vocadito_33",
+      "Studio"
+    ],
+    [
+      "vocadito_33",
+      "Ultra"
+    ],
+    [
+      "vocadito_34",
+      "Extreme"
+    ],
+    [
+      "vocadito_34",
+      "Range"
+    ],
+    [
+      "vocadito_34",
+      "Studio"
+    ],
+    [
+      "vocadito_34",
+      "Ultra"
+    ],
+    [
+      "vocadito_35",
+      "Extreme"
+    ],
+    [
+      "vocadito_35",
+      "Range"
+    ],
+    [
+      "vocadito_35",
+      "Studio"
+    ],
+    [
+      "vocadito_35",
+      "Ultra"
+    ],
+    [
+      "vocadito_36",
+      "Extreme"
+    ],
+    [
+      "vocadito_36",
+      "Range"
+    ],
+    [
+      "vocadito_36",
+      "Studio"
+    ],
+    [
+      "vocadito_36",
+      "Ultra"
+    ],
+    [
+      "vocadito_37",
+      "Extreme"
+    ],
+    [
+      "vocadito_37",
+      "Range"
+    ],
+    [
+      "vocadito_37",
+      "Studio"
+    ],
+    [
+      "vocadito_37",
+      "Ultra"
+    ],
+    [
+      "vocadito_38",
+      "Extreme"
+    ],
+    [
+      "vocadito_38",
+      "Range"
+    ],
+    [
+      "vocadito_38",
+      "Studio"
+    ],
+    [
+      "vocadito_38",
+      "Ultra"
+    ],
+    [
+      "vocadito_39",
+      "Extreme"
+    ],
+    [
+      "vocadito_39",
+      "Range"
+    ],
+    [
+      "vocadito_39",
+      "Studio"
+    ],
+    [
+      "vocadito_39",
+      "Ultra"
+    ],
+    [
+      "vocadito_4",
+      "Extreme"
+    ],
+    [
+      "vocadito_4",
+      "Range"
+    ],
+    [
+      "vocadito_4",
+      "Studio"
+    ],
+    [
+      "vocadito_4",
+      "Ultra"
+    ],
+    [
+      "vocadito_40",
+      "Extreme"
+    ],
+    [
+      "vocadito_40",
+      "Range"
+    ],
+    [
+      "vocadito_40",
+      "Studio"
+    ],
+    [
+      "vocadito_40",
+      "Ultra"
+    ],
+    [
+      "vocadito_5",
+      "Extreme"
+    ],
+    [
+      "vocadito_5",
+      "Range"
+    ],
+    [
+      "vocadito_5",
+      "Studio"
+    ],
+    [
+      "vocadito_5",
+      "Ultra"
+    ],
+    [
+      "vocadito_6",
+      "Extreme"
+    ],
+    [
+      "vocadito_6",
+      "Range"
+    ],
+    [
+      "vocadito_6",
+      "Studio"
+    ],
+    [
+      "vocadito_6",
+      "Ultra"
+    ],
+    [
+      "vocadito_7",
+      "Extreme"
+    ],
+    [
+      "vocadito_7",
+      "Range"
+    ],
+    [
+      "vocadito_7",
+      "Studio"
+    ],
+    [
+      "vocadito_7",
+      "Ultra"
+    ],
+    [
+      "vocadito_8",
+      "Extreme"
+    ],
+    [
+      "vocadito_8",
+      "Range"
+    ],
+    [
+      "vocadito_8",
+      "Studio"
+    ],
+    [
+      "vocadito_8",
+      "Ultra"
+    ],
+    [
+      "vocadito_9",
+      "Extreme"
+    ],
+    [
+      "vocadito_9",
+      "Range"
+    ],
+    [
+      "vocadito_9",
+      "Studio"
+    ],
+    [
+      "vocadito_9",
+      "Ultra"
+    ]
+  ],
+  "summary": [
+    {
+      "profile": "Studio",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "clips": 1,
+      "micro": {
+        "frames": 3,
+        "ref_voiced": 1,
+        "ref_unvoiced": 2,
+        "pred_voiced": 1,
+        "true_voiced": 1,
+        "false_voiced": 0,
+        "correct20": 1,
+        "correct50": 1,
+        "correct_chroma50": 1,
+        "gross200": 0,
+        "octave_error": 0,
+        "excluded_outside_range": 0,
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "gross_error200_per_reference_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0,
+        "mean_abs_cents": 0.0
+      },
+      "macro": {
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0
+      }
+    },
+    {
+      "profile": "Studio",
+      "time_basis": "causal_as_of",
+      "scope": "declared_pitch_range",
+      "clips": 1,
+      "micro": {
+        "frames": 3,
+        "ref_voiced": 1,
+        "ref_unvoiced": 2,
+        "pred_voiced": 1,
+        "true_voiced": 1,
+        "false_voiced": 0,
+        "correct20": 1,
+        "correct50": 1,
+        "correct_chroma50": 1,
+        "gross200": 0,
+        "octave_error": 0,
+        "excluded_outside_range": 0,
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "gross_error200_per_reference_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0,
+        "mean_abs_cents": 0.0
+      },
+      "macro": {
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0
+      }
+    },
+    {
+      "profile": "Studio",
+      "time_basis": "nominal_window_center",
+      "scope": "all_reference",
+      "clips": 1,
+      "micro": {
+        "frames": 3,
+        "ref_voiced": 1,
+        "ref_unvoiced": 2,
+        "pred_voiced": 1,
+        "true_voiced": 1,
+        "false_voiced": 0,
+        "correct20": 1,
+        "correct50": 1,
+        "correct_chroma50": 1,
+        "gross200": 0,
+        "octave_error": 0,
+        "excluded_outside_range": 0,
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "gross_error200_per_reference_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0,
+        "mean_abs_cents": 0.0
+      },
+      "macro": {
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0
+      }
+    },
+    {
+      "profile": "Studio",
+      "time_basis": "nominal_window_center",
+      "scope": "declared_pitch_range",
+      "clips": 1,
+      "micro": {
+        "frames": 3,
+        "ref_voiced": 1,
+        "ref_unvoiced": 2,
+        "pred_voiced": 1,
+        "true_voiced": 1,
+        "false_voiced": 0,
+        "correct20": 1,
+        "correct50": 1,
+        "correct_chroma50": 1,
+        "gross200": 0,
+        "octave_error": 0,
+        "excluded_outside_range": 0,
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "gross_error200_per_reference_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0,
+        "mean_abs_cents": 0.0
+      },
+      "macro": {
+        "voicing_recall": 1.0,
+        "voicing_false_alarm": 0.0,
+        "voicing_precision": 1.0,
+        "rpa20": 1.0,
+        "rpa50": 1.0,
+        "rca50": 1.0,
+        "pitch_accuracy50_when_both_voiced": 1.0,
+        "gross_error200_when_both_voiced": 0.0,
+        "octave_error_when_both_voiced": 0.0,
+        "median_abs_cents": 0.0
+      }
+    }
+  ],
+  "per_clip": [
+    {
+      "frames": 3,
+      "ref_voiced": 1,
+      "ref_unvoiced": 2,
+      "pred_voiced": 1,
+      "true_voiced": 1,
+      "false_voiced": 0,
+      "correct20": 1,
+      "correct50": 1,
+      "correct_chroma50": 1,
+      "gross200": 0,
+      "octave_error": 0,
+      "excluded_outside_range": 0,
+      "voicing_recall": 1.0,
+      "voicing_false_alarm": 0.0,
+      "voicing_precision": 1.0,
+      "rpa20": 1.0,
+      "rpa50": 1.0,
+      "rca50": 1.0,
+      "pitch_accuracy50_when_both_voiced": 1.0,
+      "gross_error200_when_both_voiced": 0.0,
+      "gross_error200_per_reference_voiced": 0.0,
+      "octave_error_when_both_voiced": 0.0,
+      "median_abs_cents": 0.0,
+      "mean_abs_cents": 0.0,
+      "clip": "vocadito_1",
+      "profile": "Studio",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "sample_rate": 44100.0,
+      "duration_seconds": 0.022675736961451247,
+      "nominal_window_samples": 2048,
+      "nominal_fast_window_samples": 1024,
+      "output_peak": 0.1
+    },
+    {
+      "frames": 3,
+      "ref_voiced": 1,
+      "ref_unvoiced": 2,
+      "pred_voiced": 1,
+      "true_voiced": 1,
+      "false_voiced": 0,
+      "correct20": 1,
+      "correct50": 1,
+      "correct_chroma50": 1,
+      "gross200": 0,
+      "octave_error": 0,
+      "excluded_outside_range": 0,
+      "voicing_recall": 1.0,
+      "voicing_false_alarm": 0.0,
+      "voicing_precision": 1.0,
+      "rpa20": 1.0,
+      "rpa50": 1.0,
+      "rca50": 1.0,
+      "pitch_accuracy50_when_both_voiced": 1.0,
+      "gross_error200_when_both_voiced": 0.0,
+      "gross_error200_per_reference_voiced": 0.0,
+      "octave_error_when_both_voiced": 0.0,
+      "median_abs_cents": 0.0,
+      "mean_abs_cents": 0.0,
+      "clip": "vocadito_1",
+      "profile": "Studio",
+      "time_basis": "causal_as_of",
+      "scope": "declared_pitch_range",
+      "sample_rate": 44100.0,
+      "duration_seconds": 0.022675736961451247,
+      "nominal_window_samples": 2048,
+      "nominal_fast_window_samples": 1024,
+      "output_peak": 0.1
+    },
+    {
+      "frames": 3,
+      "ref_voiced": 1,
+      "ref_unvoiced": 2,
+      "pred_voiced": 1,
+      "true_voiced": 1,
+      "false_voiced": 0,
+      "correct20": 1,
+      "correct50": 1,
+      "correct_chroma50": 1,
+      "gross200": 0,
+      "octave_error": 0,
+      "excluded_outside_range": 0,
+      "voicing_recall": 1.0,
+      "voicing_false_alarm": 0.0,
+      "voicing_precision": 1.0,
+      "rpa20": 1.0,
+      "rpa50": 1.0,
+      "rca50": 1.0,
+      "pitch_accuracy50_when_both_voiced": 1.0,
+      "gross_error200_when_both_voiced": 0.0,
+      "gross_error200_per_reference_voiced": 0.0,
+      "octave_error_when_both_voiced": 0.0,
+      "median_abs_cents": 0.0,
+      "mean_abs_cents": 0.0,
+      "clip": "vocadito_1",
+      "profile": "Studio",
+      "time_basis": "nominal_window_center",
+      "scope": "all_reference",
+      "sample_rate": 44100.0,
+      "duration_seconds": 0.022675736961451247,
+      "nominal_window_samples": 2048,
+      "nominal_fast_window_samples": 1024,
+      "output_peak": 0.1
+    },
+    {
+      "frames": 3,
+      "ref_voiced": 1,
+      "ref_unvoiced": 2,
+      "pred_voiced": 1,
+      "true_voiced": 1,
+      "false_voiced": 0,
+      "correct20": 1,
+      "correct50": 1,
+      "correct_chroma50": 1,
+      "gross200": 0,
+      "octave_error": 0,
+      "excluded_outside_range": 0,
+      "voicing_recall": 1.0,
+      "voicing_false_alarm": 0.0,
+      "voicing_precision": 1.0,
+      "rpa20": 1.0,
+      "rpa50": 1.0,
+      "rca50": 1.0,
+      "pitch_accuracy50_when_both_voiced": 1.0,
+      "gross_error200_when_both_voiced": 0.0,
+      "gross_error200_per_reference_voiced": 0.0,
+      "octave_error_when_both_voiced": 0.0,
+      "median_abs_cents": 0.0,
+      "mean_abs_cents": 0.0,
+      "clip": "vocadito_1",
+      "profile": "Studio",
+      "time_basis": "nominal_window_center",
+      "scope": "declared_pitch_range",
+      "sample_rate": 44100.0,
+      "duration_seconds": 0.022675736961451247,
+      "nominal_window_samples": 2048,
+      "nominal_fast_window_samples": 1024,
+      "output_peak": 0.1
+    }
+  ],
+  "trace_sha256": {
+    "vocadito_1-Studio.csv": "f299e033eec9d83c6ee19b7633fe342e96369d0242471a3a5101c40e7779eb83"
+  }
+}

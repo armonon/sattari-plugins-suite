@@ -1,0 +1,27 @@
+{
+  "name": "au-neural",
+  "format": "au",
+  "mode": "neural",
+  "architecture": "arm64",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+    "neural"
+  ],
+  "started_utc": "2026-12-04T21:26:33.419889+00:00",
+  "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+  "exit_code": 0,
+  "elapsed_seconds": 39.85097866691649,
+  "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "unchanged_plugin": true,
+  "unchanged_harness": true,
+  "summary_lines": [
+    "SUMMARY checks=8 failures=0"
+  ],
+  "checks": 8,
+  "failures": 0,
+  "passed": true
+}

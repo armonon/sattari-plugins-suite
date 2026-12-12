@@ -1,0 +1,39 @@
+{
+  "arm64": {
+    "summary": "Linked Live stereo: 202 checks, 0 failures",
+    "strict_structure_threshold": 1e-05,
+    "maximum_linked_residual": 4.56616282e-08,
+    "legacy_positive_controls": [
+      "PASS legacy independent epoch positive-control 44100 floor128 residual=0.0112477716",
+      "PASS legacy independent epoch positive-control 48000 floor70 residual=0.0102361874",
+      "PASS legacy independent epoch positive-control 96000 floor128 residual=0.00496070522",
+      "PASS legacy independent epoch positive-control 96000 floor70 residual=0.0049607034"
+    ],
+    "failures": []
+  },
+  "x86_64": {
+    "summary": "Linked Live stereo: 202 checks, 0 failures",
+    "strict_structure_threshold": 1e-05,
+    "maximum_linked_residual": 4.56616283e-08,
+    "legacy_positive_controls": [
+      "PASS legacy independent epoch positive-control 44100 floor128 residual=0.0112477716",
+      "PASS legacy independent epoch positive-control 48000 floor70 residual=0.0102361874",
+      "PASS legacy independent epoch positive-control 96000 floor128 residual=0.00496070894",
+      "PASS legacy independent epoch positive-control 96000 floor70 residual=0.0049607034"
+    ],
+    "failures": []
+  },
+  "sanitizers": {
+    "ASan": true,
+    "UBSan": true,
+    "summary": "Linked Live stereo: 202 checks, 0 failures",
+    "exit_code": 0,
+    "stderr_bytes": 0
+  },
+  "artifacts": {
+    "linked-arm64.log": "c97c5829bbe7c0cd00fe430c8c2971c723ef77ced8e5a2620bcacac9e1360e7c",
+    "linked-sanitized.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "linked-sanitized.log": "c97c5829bbe7c0cd00fe430c8c2971c723ef77ced8e5a2620bcacac9e1360e7c",
+    "linked-x86_64.log": "e78b62b1ca376114f33f97a89570daa0e51c2419356a2c618cd3908263ba2d69"
+  }
+}

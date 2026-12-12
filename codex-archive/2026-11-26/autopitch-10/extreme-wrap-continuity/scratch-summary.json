@@ -1,0 +1,203 @@
+{
+  "frozen_utc": "2026-12-04T18:42:04.303308+00:00",
+  "scope": "Scratch-only fix and regression evidence. No production source, package, shared build, or R7 frozen executable was changed.",
+  "patch": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/extreme-wrap-continuity/extreme-wrap-continuity.patch",
+  "source_manifest": {
+    "baseline_source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+    "baseline_sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+    "candidate_sha256": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5",
+    "scope": "Scratch-only candidate; production source remains immutable"
+  },
+  "change": "Preserve a fractional outgoing-cycle tail offset across phase wrap, replay it in linked render state, clear it on first acquisition and reset, and stop reading the tail when its crossfade weight reaches zero.",
+  "results": {
+    "focused_continuity": [
+      {
+        "variant": "baseline",
+        "arch": "arm64",
+        "exit_code": 1,
+        "elapsed": 1.1329687089892104,
+        "summary": "SUMMARY checks=217 failures=124 max_phase_difference=0.0788264265284 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+      },
+      {
+        "variant": "baseline",
+        "arch": "x86_64",
+        "exit_code": 1,
+        "elapsed": 1.5376121660228819,
+        "summary": "SUMMARY checks=217 failures=124 max_phase_difference=0.0788264265284 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+      },
+      {
+        "variant": "candidate",
+        "arch": "arm64",
+        "exit_code": 0,
+        "elapsed": 0.8905145419994369,
+        "summary": "SUMMARY checks=217 failures=0 max_phase_difference=1.02445483208e-08 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+      },
+      {
+        "variant": "candidate",
+        "arch": "x86_64",
+        "exit_code": 0,
+        "elapsed": 1.2527982080355287,
+        "summary": "SUMMARY checks=217 failures=0 max_phase_difference=1.02445483208e-08 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+      }
+    ],
+    "existing_contracts": [
+      {
+        "name": "extreme-contract-baseline",
+        "architecture": "arm64",
+        "exit_code": 0,
+        "elapsed": 6.619495542021468,
+        "tail": "extreme live pitch contract ok"
+      },
+      {
+        "name": "extreme-contract-baseline",
+        "architecture": "x86_64",
+        "exit_code": 0,
+        "elapsed": 8.47887462505605,
+        "tail": "extreme live pitch contract ok"
+      },
+      {
+        "name": "extreme-contract-candidate",
+        "architecture": "arm64",
+        "exit_code": 0,
+        "elapsed": 6.2807107920525596,
+        "tail": "extreme live pitch contract ok"
+      },
+      {
+        "name": "extreme-contract-candidate",
+        "architecture": "x86_64",
+        "exit_code": 0,
+        "elapsed": 8.314128583064303,
+        "tail": "extreme live pitch contract ok"
+      },
+      {
+        "name": "linked-contract-candidate",
+        "architecture": "arm64",
+        "exit_code": 0,
+        "elapsed": 91.26379179093055,
+        "tail": "Linked Live stereo: 202 checks, 0 failures"
+      },
+      {
+        "name": "linked-contract-candidate",
+        "architecture": "x86_64",
+        "exit_code": 0,
+        "elapsed": 103.38712504098658,
+        "tail": "Linked Live stereo: 202 checks, 0 failures"
+      }
+    ],
+    "sanitizers": {
+      "asan_ubsan_exit_code": 0,
+      "summary": "SUMMARY checks=217 failures=0 max_phase_difference=1.02445483208e-08 active_taps=523208 future_taps=0 expired_taps=0 allocations=0",
+      "stderr_bytes": 0
+    },
+    "alias": {
+      "checks_per_architecture": 18,
+      "failures": 0,
+      "worst_rms_delta_db": -0.0010469072449334356,
+      "scope": "No-regression upper bound on aliased output plus cycle sidebands for known high-frequency tones; not a claim of alias-free processing."
+    },
+    "canonical_phase_perturbation": [
+      {
+        "variant": "baseline",
+        "arch": "arm64",
+        "max_phase_perturbation_difference": 0.028818678110837936,
+        "engine_frame": 915866,
+        "samples_above_1e_6": 1,
+        "boundary_frame915866_values": [
+          0.07526686787605286,
+          0.04644818976521492
+        ]
+      },
+      {
+        "variant": "baseline",
+        "arch": "x86_64",
+        "max_phase_perturbation_difference": 0.028818678110837936,
+        "engine_frame": 915866,
+        "samples_above_1e_6": 1,
+        "boundary_frame915866_values": [
+          0.07526686787605286,
+          0.04644818976521492
+        ]
+      },
+      {
+        "variant": "candidate",
+        "arch": "arm64",
+        "max_phase_perturbation_difference": 2.9802322387695312e-08,
+        "engine_frame": 917247,
+        "samples_above_1e_6": 0,
+        "boundary_frame915866_values": [
+          0.07526686787605286,
+          0.07526686787605286
+        ]
+      },
+      {
+        "variant": "candidate",
+        "arch": "x86_64",
+        "max_phase_perturbation_difference": 2.9802322387695312e-08,
+        "engine_frame": 916905,
+        "samples_above_1e_6": 0,
+        "boundary_frame915866_values": [
+          0.07526686787605286,
+          0.07526686787605286
+        ]
+      }
+    ],
+    "unchanged_ultra_range_code": {
+      "Tracker": {
+        "unchanged": true,
+        "sha256": "2c5cf33b40f1fe50b97b8b13a1e0ca1a5387ca2684cbcf439418f0169696c965"
+      },
+      "PSOLA": {
+        "unchanged": true,
+        "sha256": "00ef528ed8db72cac23e27444145a1500f8f2482b45607e1a243c3f379d605ac"
+      },
+      "Planner": {
+        "unchanged": true,
+        "sha256": "6f05d04e822844e4d4db044974ea1fa4c2e5d69935fa1004823f7dbdb310ebe6"
+      },
+      "LiveEngine": {
+        "unchanged": true,
+        "sha256": "34d533e46fe69cfb536cce89338ebd293632b00a8edd2a84fa0e46ecd0c2e6ce"
+      }
+    }
+  },
+  "risks_and_limits": [
+    "Full actual-processor and AU/VST3 regression must run after any future integration; these are standalone copies of the exact engine header.",
+    "The repair changes nonperiodic cycle handovers intentionally. Listening and representative real-vocal comparisons remain necessary.",
+    "Existing onset test maximum changes from 16.0 ms to 16.5 ms; mean improves from 14.2 ms to 14.1 ms. Both pass unchanged gates. Fixed latency remains 96 samples at 48 kHz.",
+    "Allocation audit intercepts C++ new/new[] while rendering and resetting this standard-library-only header; full processor malloc/realloc auditing remains separate.",
+    "Causal active-read bounds were tested under rapid period/ratio changes using the production period-smoothing envelope; this is not a proof for arbitrary externally forced internal state.",
+    "Ultra and Range use separate integer-grain PSOLA scheduling, not this cyclic phase wrap. Their numerical outliers remain unresolved and unaffected by this patch.",
+    "No floating-point threshold snapping or tolerance relaxation was introduced."
+  ],
+  "file_hashes": {
+    "unchanged-other-live-paths.json": "64ec8e5991d89e7492aa1a235890ff4576976afc825862d9bb27e700aee93eff",
+    "source-manifest.json": "89e7a8d86d816b7dee12f041705de06e639f759dff1031749809956383b05034",
+    "alias-plan.json": "5960425dcd1939322c0c8e514b4ebc4477cb95b0cde07492e67e1ad008c79106",
+    "wrap-baseline-x86_64.log": "b6172b9cdce734d2c412ad199272243be1535bb63b5de868d6f4b9202e0029d4",
+    "extreme-contract-baseline-arm64.log": "745cfc6dfda6cf7c7b93a14c9a03a4fc4659eeb7b88a4fea100aae2c0e0c2ca6",
+    "alias-results.json": "5b1eae4f1b78e58ce52f3f2217abf1e7e83b513988bc08b89f9ba249ded8dc9a",
+    "extreme-contract-candidate-arm64.log": "ff7d8b4fd44ec40fd1e44bb1cafae8b9bc98f25fd1ec2fab83ab35e77ef9dbbe",
+    "wrap-candidate-x86_64.log": "82bf65a4025d0f558bf245e075c8ddd8300c57c437407efc435451cc75d6f000",
+    "alias-candidate-x86_64.csv": "d0798b21c9eeb448f14cbf10b0811cbac34d4475e9a93c1ebd5ca60bed4c0be9",
+    "wrap-baseline-arm64.log": "b6172b9cdce734d2c412ad199272243be1535bb63b5de868d6f4b9202e0029d4",
+    "alias_probe.cpp": "96ac08e1ca3894d3371a75657ed1563b9d9e3428d66ac7ca8b3c786bbe0749e7",
+    "wrap-candidate-arm64.log": "82bf65a4025d0f558bf245e075c8ddd8300c57c437407efc435451cc75d6f000",
+    "existing-contract-results.json": "3f7afb5462cddf1914fd7eda4f60084c54c570948745f118be28a6aabc6ba64b",
+    "wrap-sanitized.log": "82bf65a4025d0f558bf245e075c8ddd8300c57c437407efc435451cc75d6f000",
+    "extreme-contract-baseline-x86_64.log": "745cfc6dfda6cf7c7b93a14c9a03a4fc4659eeb7b88a4fea100aae2c0e0c2ca6",
+    "wrap_contract.cpp": "bcce04528bd9df2a9a034d4661519ecb5a4f14313ecac9ac4da935216ba26def",
+    "canonical_probe.cpp": "26bafbe8a1a55abe47d7156de739770600519e06453ceea70fbb6e8c504ee778",
+    "wrap-sanitized.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "extreme-contract-candidate-x86_64.log": "ff7d8b4fd44ec40fd1e44bb1cafae8b9bc98f25fd1ec2fab83ab35e77ef9dbbe",
+    "extreme-wrap-continuity.patch": "485cdca29e199fcd9e17df362b32feb2cb9d15e9d681a5a7d8c6a152d143bda0",
+    "linked-contract-candidate-arm64.log": "38307315910ffb41d1189e29f8bccc7efe6ecd320ec25f59876b4b0236c5594c",
+    "linked-contract-candidate-x86_64.log": "0010cb405ab6b1a00831422afb2460013232ebd92206dc17eea9effc3b0c3c74",
+    "alias-baseline-x86_64.csv": "660de60f675267866bb402339c45d5c61a432765c94c028d49293df7f352b54a",
+    "canonical-phase-results.json": "83918b68de613af69d2861d592cba0a34fce3c675c3de99c7dcb79a2e81cd16a",
+    "wrap-results.json": "69fb9ba9973e2d00831886ac988f2a8d6c72534010f6d0f236d30bbe686ab67a",
+    "alias-candidate-arm64.csv": "d0798b21c9eeb448f14cbf10b0811cbac34d4475e9a93c1ebd5ca60bed4c0be9",
+    "alias-baseline-arm64.csv": "660de60f675267866bb402339c45d5c61a432765c94c028d49293df7f352b54a",
+    "baseline/sattari_audio_core/SattariLivePitchEngine.h": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+    "candidate/sattari_audio_core/SattariLivePitchEngine.h": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5"
+  }
+}

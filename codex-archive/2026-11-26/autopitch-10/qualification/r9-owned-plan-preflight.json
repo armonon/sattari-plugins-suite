@@ -1,0 +1,15 @@
+{
+  "prepared_utc": "2026-12-04T20:54:20.622572+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "status": "Prepared only, no R9 DSP or UI execution. Waiting exact final build/package hashes and root scheduling release.",
+  "files": {
+    "r9-owned-qualification-plan.json": "b6a0050aa8a583aec5fda3fa36cfdfffecc9459df93d12270cc8f273cb9bfb43",
+    "r9-canonical-comparison-plan.json": "f77a6a9306b55a37d3ea093299f52bb6c934bb0ee8cfea31c06467be14e0548c",
+    "listening-epoch-r7-r9-selection.json": "2901c44015ce5a9e07de4221ce52054909ed8485bbf580e3917f84c6bd4d6b70",
+    "listening-epoch-r7-r9-spec.json": "27b85a6b7b7ebb1971c1c239ffec608d26ce4d631edb1fad78618c31a13fb626",
+    "listening-epoch-r7-r9-plan.json": "3d1f994cc39ac5183af7c4ecdf409b4cff84dbcf3ca8536ea1f2854bc9ac033e",
+    "compare_r8_r9_canonical_pcm.py": "94a694e459f20f8109aa877231a40854bb1f5f89ae3d0d595aa4089573edc3cb"
+  },
+  "original_R8_plan_status": "Preserved unchanged; only R8 canonical baseline authorized and executing. R8 owned NoHarm/popup/listening plans have not executed.",
+  "review_addendum": "Before R9 execution: exact output path set and packaged AU identity checks added following independent review; 3 provenance controls pass alongside7 PCM/latency controls."
+}

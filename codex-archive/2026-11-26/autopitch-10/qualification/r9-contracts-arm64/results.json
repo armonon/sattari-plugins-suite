@@ -1,0 +1,341 @@
+[
+  {
+    "name": "yin-difference",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchYinDifferenceContract"
+    ],
+    "executable_sha256": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+    "started_utc": "2026-12-04T21:28:30.482871+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.31891766702756286,
+    "executable_sha256_after": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+    "executable_unchanged": true
+  },
+  {
+    "name": "rubberband-polarity",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandPolarityContract"
+    ],
+    "executable_sha256": "350dd58a502c79cde01bcda7b281ad68378e42042a95567125607a2fa6314161",
+    "started_utc": "2026-12-04T21:28:30.803850+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 9.172231832984835,
+    "executable_sha256_after": "350dd58a502c79cde01bcda7b281ad68378e42042a95567125607a2fa6314161",
+    "executable_unchanged": true
+  },
+  {
+    "name": "linked-stereo",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveLinkedStereoContract"
+    ],
+    "executable_sha256": "1bc97ab4994369f7ab39a40d421e20a3736bf733cdfa08aeb9300de0874de1a2",
+    "started_utc": "2026-12-04T21:28:39.978882+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 36.80329199996777,
+    "executable_sha256_after": "1bc97ab4994369f7ab39a40d421e20a3736bf733cdfa08aeb9300de0874de1a2",
+    "executable_unchanged": true
+  },
+  {
+    "name": "neural-consumption",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNeuralConsumptionContract"
+    ],
+    "executable_sha256": "0d7d19d0b7bbc629badaccd69e1a29d7ec8a72f8ae24987d012ef3d375cd0ab1",
+    "started_utc": "2026-12-04T21:29:16.800558+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 21.613264541956596,
+    "executable_sha256_after": "0d7d19d0b7bbc629badaccd69e1a29d7ec8a72f8ae24987d012ef3d375cd0ab1",
+    "executable_unchanged": true
+  },
+  {
+    "name": "formant-controls",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFormantControlsContract"
+    ],
+    "executable_sha256": "2b54265bbc3630586067a926f32dbcb37427bab50c5d0dfaebddfd8021e5e793",
+    "started_utc": "2026-12-04T21:29:38.448791+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 1.2856386250350624,
+    "executable_sha256_after": "2b54265bbc3630586067a926f32dbcb37427bab50c5d0dfaebddfd8021e5e793",
+    "executable_unchanged": true
+  },
+  {
+    "name": "pitch-reacquisition",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLivePitchReacquisitionContract"
+    ],
+    "executable_sha256": "6c59a16c111e9e6e0d657d5bbf800817d02c572bafad87e2ff442643756b9184",
+    "started_utc": "2026-12-04T21:29:39.749702+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 5.937272334005684,
+    "executable_sha256_after": "6c59a16c111e9e6e0d657d5bbf800817d02c572bafad87e2ff442643756b9184",
+    "executable_unchanged": true
+  },
+  {
+    "name": "phase-carry",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract"
+    ],
+    "executable_sha256": "079fe98c2ad0d2b4c623fbf674a77bf987d4a00912f5b270f4415697ccf8a06b",
+    "started_utc": "2026-12-04T21:29:45.688918+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 7.063543208059855,
+    "executable_sha256_after": "079fe98c2ad0d2b4c623fbf674a77bf987d4a00912f5b270f4415697ccf8a06b",
+    "executable_unchanged": true
+  },
+  {
+    "name": "resampler-reset",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerContinuityContract"
+    ],
+    "executable_sha256": "1896a1ac41890563d33feb02bb4cf8d113dea4a09a5371642a77c618e2925a4a",
+    "started_utc": "2026-12-04T21:29:52.755629+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.43366020801477134,
+    "executable_sha256_after": "1896a1ac41890563d33feb02bb4cf8d113dea4a09a5371642a77c618e2925a4a",
+    "executable_unchanged": true
+  },
+  {
+    "name": "classifier-reset",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract"
+    ],
+    "executable_sha256": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+    "started_utc": "2026-12-04T21:29:53.191638+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.7530057500116527,
+    "executable_sha256_after": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+    "executable_unchanged": true
+  },
+  {
+    "name": "source-alignment",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract"
+    ],
+    "executable_sha256": "b818739ba10022c481c806db0d1ea96b9fb40f6f1d5cac078689f1170d28efb5",
+    "started_utc": "2026-12-04T21:29:53.946961+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 14.178699083044194,
+    "executable_sha256_after": "b818739ba10022c481c806db0d1ea96b9fb40f6f1d5cac078689f1170d28efb5",
+    "executable_unchanged": true
+  },
+  {
+    "name": "allocations",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract"
+    ],
+    "executable_sha256": "f5821be72775e3a9d1cc97d8cf0a7d6bb2bd9004fb97c22178ee0a2705255aff",
+    "started_utc": "2026-12-04T21:30:08.148236+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 6.9509007500018924,
+    "executable_sha256_after": "f5821be72775e3a9d1cc97d8cf0a7d6bb2bd9004fb97c22178ee0a2705255aff",
+    "executable_unchanged": true
+  },
+  {
+    "name": "guided-stereo",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveGuidedStereoContract"
+    ],
+    "executable_sha256": "4a2767617390225fdec3cfa1feb4ad26f2624f9feec73305a01318e8d21ca7cb",
+    "started_utc": "2026-12-04T21:30:15.123077+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.41353041701950133,
+    "executable_sha256_after": "4a2767617390225fdec3cfa1feb4ad26f2624f9feec73305a01318e8d21ca7cb",
+    "executable_unchanged": true
+  },
+  {
+    "name": "stereo-guidance",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStereoGuidanceContract"
+    ],
+    "executable_sha256": "4f6dfdfd1ea19df99734a4860a7c48095fc852b44649c36c8971157fa3311ace",
+    "started_utc": "2026-12-04T21:30:15.561716+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 85.21994445903692,
+    "executable_sha256_after": "4f6dfdfd1ea19df99734a4860a7c48095fc852b44649c36c8971157fa3311ace",
+    "executable_unchanged": true
+  },
+  {
+    "name": "state-recall",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRecoveryStateContract"
+    ],
+    "executable_sha256": "48f7dfba0140050d44d5f504369a3fa1e3161558eefa74068418f9352c857832",
+    "started_utc": "2026-12-04T21:31:40.819703+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.7893516670446843,
+    "executable_sha256_after": "48f7dfba0140050d44d5f504369a3fa1e3161558eefa74068418f9352c857832",
+    "executable_unchanged": true
+  },
+  {
+    "name": "callback-schedule",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCallbackScheduleContract"
+    ],
+    "executable_sha256": "ba3b5badc1ea97921ae20cbbc57892d09cf2278ef9a06e59ba31c75835ee6038",
+    "started_utc": "2026-12-04T21:31:41.645300+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 12.667784458957613,
+    "executable_sha256_after": "ba3b5badc1ea97921ae20cbbc57892d09cf2278ef9a06e59ba31c75835ee6038",
+    "executable_unchanged": true
+  },
+  {
+    "name": "live-target-stereo",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveTargetStereoContract"
+    ],
+    "executable_sha256": "3c6d91d8ad27bc80369477f9416fa0edc12bb539563921d71c9119fd6cd8aee0",
+    "started_utc": "2026-12-04T21:31:54.349878+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 9.750273084035143,
+    "executable_sha256_after": "3c6d91d8ad27bc80369477f9416fa0edc12bb539563921d71c9119fd6cd8aee0",
+    "executable_unchanged": true
+  },
+  {
+    "name": "ara",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchARAContract"
+    ],
+    "executable_sha256": "180b1b6da156269eedd703f6e7c0f74905ceab66e067a89c6ab20164e8211e18",
+    "started_utc": "2026-12-04T21:32:04.138317+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 1.9512050830526277,
+    "executable_sha256_after": "180b1b6da156269eedd703f6e7c0f74905ceab66e067a89c6ab20164e8211e18",
+    "executable_unchanged": true
+  },
+  {
+    "name": "core",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract"
+    ],
+    "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "started_utc": "2026-12-04T21:32:06.127680+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 49.68145166605245,
+    "executable_sha256_after": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "executable_unchanged": true
+  },
+  {
+    "name": "autokey-regression",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "--autokey-evidence"
+    ],
+    "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "started_utc": "2026-12-04T21:32:55.838874+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 16.677743250038475,
+    "executable_sha256_after": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "executable_unchanged": true
+  },
+  {
+    "name": "source-match",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "--source-match-smoke"
+    ],
+    "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "started_utc": "2026-12-04T21:33:12.549006+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 2.8667851249920204,
+    "executable_sha256_after": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "executable_unchanged": true
+  },
+  {
+    "name": "clip",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "--clip-smoke"
+    ],
+    "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "started_utc": "2026-12-04T21:33:15.448656+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.22024641593452543,
+    "executable_sha256_after": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+    "executable_unchanged": true
+  }
+]

@@ -1,0 +1,16 @@
+[
+  "/usr/bin/c++",
+  "-O3",
+  "-DNDEBUG",
+  "-std=gnu++17",
+  "-arch",
+  "arm64",
+  "-mmacosx-version-min=13.3",
+  "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-reset-scratch/rubberband",
+  "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-reset-scratch/rubberband/single/RubberBandSingle.cpp",
+  "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-direct-rubberband-reset/reset_diagnostic.cpp",
+  "-framework",
+  "Accelerate",
+  "-o",
+  "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-reset-scratch/diagnostic"
+]

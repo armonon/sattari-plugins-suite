@@ -1,0 +1,7 @@
+{
+  "created_utc": "2026-12-04T18:26:34.641728+00:00",
+  "original_artifact": "r6-wrapper-crossarch-pcm.json",
+  "original_sha256": "645fc867aeead7db2613f1ce0e53d5bb96dd81bd395f6f0179c385ce5e93b5f6",
+  "correction": "The original scope text overstates canonical PCM identity. au-file-01 through05 use the same44.1k source-file bytes but ExtAudioFile decodes/resamples independently under each architecture. Their rendered differences can include decoder/resampler differences as well as plugin differences. Only au-file-06 was supplied as a previously canonical48kfloat fixture. Raw measurements and same-architecture functional assertions remain unchanged. No isolated plugin-arithmetic or perceptual-equivalence conclusion follows for the first five fixtures.",
+  "followup": "Focused canonical48kfloat input decoding/readback verification and R7 rerender for public clips2and28, before attributing differences to the Live engine."
+}

@@ -1,0 +1,593 @@
+{
+  "plan_sha256": "98dafbddea07497517d9b46f7ff809f1d9f2d68039bca780d0637bbfc18e0efb",
+  "runner_sha256": "b167965276fa302f4313e4b22c17f624ac29a112b958e426d0bf2f3b5d0599ec",
+  "plugin_sha256_before": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "started_utc": "2026-12-04T20:15:57.714053+00:00",
+  "coordination_note": "No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots.",
+  "scope": "Caller-thread CPU and wall timing in the direct AU harness; no DAW/device claim.",
+  "completed": true,
+  "jobs": [
+    {
+      "name": "transpose-96000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "transpose-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/transpose-96000-512"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 33.10041579103563,
+      "workload_before": [
+        " 6838     1 S     24.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     8.7 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     26.0 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "b2826463a0644e7dcb456023bfde61379a86d2e0826229161ad96a2459cbe59e",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "transpose-96000-1024",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "transpose-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "1024",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/transpose-96000-1024"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.97516170889139,
+      "workload_before": [
+        " 6838     1 S     26.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 R     20.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "6009840a1898ce3aa794026477133a15765efe09761dd8a23a56292bb144dd63",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p1-48000-64",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "64",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p1-48000-64",
+        "--profile",
+        "1"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.7031528750667349,
+      "workload_before": [
+        " 6838     1 R     26.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     2.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     18.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "8b7dc9ef6d919ba4d1ef9a9edd1bd8bfab2536f4c833fa195e21725ebbf31dfb",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p1-48000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p1-48000-128",
+        "--profile",
+        "1"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.6801090419758111,
+      "workload_before": [
+        " 6838     1 S     17.2 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.6 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     27.0 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "254bb3846fb079ffa0eee2b2ac09c01208875b71aecd107bfbafafa579ec4473",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p1-96000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p1-96000-128",
+        "--profile",
+        "1"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.49713149992749095,
+      "workload_before": [
+        " 6838     1 R     27.0 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.9 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     22.2 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.6 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "111158be508dae3d5df3350c1a782980092426768c22489e4843925447e1eb81",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p2-48000-64",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "64",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p2-48000-64",
+        "--profile",
+        "2"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.5148537919158116,
+      "workload_before": [
+        " 6838     1 S     16.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.9 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 R     23.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.7 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "9a4c55114720b151fa49ced9a13a9c36ffcfcc4f47d611448627820997ec803b",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p2-48000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p2-48000-128",
+        "--profile",
+        "2"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.5471983749885112,
+      "workload_before": [
+        " 6838     1 R     23.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.9 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     22.8 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.6 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "2c579b24dd89afcbea2730dc54f79673b6811a86bdff2d3d3566acaedaefda0c",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p2-96000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p2-96000-128",
+        "--profile",
+        "2"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.7170245829038322,
+      "workload_before": [
+        " 6838     1 S     22.3 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.6 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     23.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.1 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "95dd73591657ceab8e9b5bfc1b89b5f9899b3cf65c8f055f6f7c838518f81d3d",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p3-48000-64",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "64",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p3-48000-64",
+        "--profile",
+        "3"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.5691223749890924,
+      "workload_before": [
+        " 6838     1 S     23.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     1.9 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     24.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.4 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "de78d91bb3002b14556212b86857ba338dd73666e2d21ab7f2658751a06d403a",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p3-48000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p3-48000-128",
+        "--profile",
+        "3"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.5959982919739559,
+      "workload_before": [
+        " 6838     1 S     25.5 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.7 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 R     23.0 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "2fc3281524d75cf3c9ce4d71f9b59cea32299d55a0edd06f8c4e8cd249c4c7f2",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "live-p3-96000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/live-p3-96000-128",
+        "--profile",
+        "3"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.5573021250311285,
+      "workload_before": [
+        " 6838     1 S     23.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     23.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.4 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "149213e804bf5b03a3246999076b0de2a1c0d5c13816811572279fecc6fbb1e9",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "studio-48000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/studio-48000-512",
+        "--profile",
+        "0"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.6933822080027312,
+      "workload_before": [
+        " 6838     1 S     23.0 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.4 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     22.8 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.2 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "f4bfa49134927350ff8095a59975e077fb3a4b1bf68e43ab0c7bd2b8b987236a",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "studio-96000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/studio-96000-512",
+        "--profile",
+        "0"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.5730312920641154,
+      "workload_before": [
+        " 6838     1 S     23.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.7 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     24.7 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.7 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "a9a1deceb3a0de4796582a55810990b84b90057dc25e596ee2a73f1a210a4880",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "studio-96000-1024",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "1024",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/studio-96000-1024",
+        "--profile",
+        "0"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 0.5822635000804439,
+      "workload_before": [
+        " 6838     1 S     24.7 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.7 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     22.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "0eac095e8cfb1586171fcd63bf43883861b4213f43e8afdc0f1b73b908ffccbb",
+      "passed": false,
+      "cpu_budget_pass": null,
+      "wall_budget_pass": null
+    },
+    {
+      "name": "four-profile-48000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots/four-profile-48000-512"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.443840708001517,
+      "workload_before": [
+        " 6838     1 S     22.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "workload_after": [
+        " 6838     1 S     23.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "21951 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan.py --plan work/autopitch-10/performance/r8-plan.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots --coordination-note No concurrent team DSP, compiler, or GUI tests. All agents reported idle and root GUI actions are held. R6 neural run completed; MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-coordination.json and per-job process snapshots."
+      ],
+      "result_sha256": "63363d3c467c4e9edb423c7343397eae84df5f3250ccba5db92cd2a816c4a188",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    }
+  ],
+  "plugin_sha256_after": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "passed": false,
+  "ended_utc": "2026-12-04T20:17:42.982703+00:00"
+}

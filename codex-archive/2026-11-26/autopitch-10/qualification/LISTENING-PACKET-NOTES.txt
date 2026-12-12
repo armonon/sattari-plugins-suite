@@ -1,0 +1,59 @@
+LOCAL A/B LISTENING PACKET — v1
+
+Generator:
+  work/autopitch-10/qualification/make_listening_packet.py
+Assets:
+  work/autopitch-10/qualification/listening-packet-assets/
+Input schema example (all manifests explicit):
+  work/autopitch-10/qualification/listening-packet-prototype-spec.json
+Verified prototype (R4/R5 only; R5 is superseded):
+  work/autopitch-10/qualification/listening-packet-prototype-r4-r5-v4/index.html
+  work/autopitch-10/qualification/listening-packet-prototype-validation.json
+
+Run generator from repository root:
+  python3 work/autopitch-10/qualification/make_listening_packet.py --spec PATH/TO/explicit-spec.json --out outputs/auto-pitch-listening-20261204
+The output directory must not already exist. The final output path above has NOT been created.
+Set prototype=false for a final-candidate packet, but this never implies listener acceptance.
+Keep the registered selection_manifest unchanged. Change the candidate label, package_manifest,
+and each of the five render_manifest paths explicitly after R6 renders are complete.
+The generator requires both candidates to have exactly the selected five clips, frozen v11
+harness hash, exact source SHA from registration, matching parameter lines, identical dry
+reference, correct plugin/package SHA, successful render status, all seven WAV hashes, and
+exact raw[reported latency : reported latency + aligned length] sample bytes.
+Package files are re-hashed against the candidate manifest; original assets are only read.
+
+In the packet, double-click start-server.command and open the printed loopback URL.
+No installation, upload, publishing or telemetry. Stop the local server with Control-C.
+The local server is bound to127.0.0.1:8766 and serves the generated packet only.
+Stable port preserves the browser localStorage origin across restarts. Busy port fails clearly;
+stop the previous server and retry. Changing --port changes the autosave origin.
+Opening index.html directly as file:// is not sufficient for WebAudio fetch in many browsers.
+
+A/B per clip/use is SHA256(seed + NUL + trial id) modulo2, independent across all15trials.
+No identity is shown before its own Reveal button; identities are present in local evidence,
+so this is UI blinding, not cryptographic or examiner-controlled double blinding.
+One master playback gain applies to A/B and dry; default0dB. All renders already used common
+input gain0.25. No per-file normalization, limiter, cross-correlation shift or further DSP.
+The common gain upper bound is at most+12dB and keeps largest stored sample peak below0.95.
+That is a sample-peak ceiling, not a true-peak measurement. Browser/device may resample.
+Switch A/B/dry preserves file time; short4ms transport envelopes avoid switch clicks.
+Raw has reported delay and1sec flush tail; aligned strips only reported PDC. Dry has no tail.
+Switching from raw tail to dry stops at dry end rather than restarting the source.
+
+Feedback JSON contains per-trial preference, confidence, notes, save/reveal/edit timestamps,
+a pre-reveal snapshot, an edited-after-reveal flag, source/gain/seek event log and identities.
+Notes autosave locally where browser storage permits, with export required for portable evidence.
+No human ratings have been supplied by the generator or automated test.
+Attribution/source andCC-BY4.0 link retained; rendered changes disclosed in ATTRIBUTION.txt.
+This public vocadito regression material was already known in project history: not a new blind corpus.
+Offline renders cannot establish MainStage live/device round-trip latency, callback reliability,
+subjective singer preference, or score10/10.
+
+Verification:
+  node work/autopitch-10/qualification/test_listening_packet.js PATH/TO/packet
+27transport/feedback assertions execute actual packet.js with DOM/WebAudio test doubles.
+100additional prototype checks rehashed all84assets, checked15seededorders, and verified an
+existing packet is rejected rather than overwritten. Packet ID binds data and interface hashes.
+This session has no browser surface (iab unavailable; browser inventory empty).
+Actual browser display, float WAV decoding, sound playback and JSON download require a browser
+smoke once available. The automated code tests do not substitute for that browser smoke or listening.

@@ -1,0 +1,152 @@
+{
+  "status": "Prepared only; do not launch until parent announces final R7 build-ready and frozen source.",
+  "root": "/Users/lillypad/Documents/Codex/2026-11-26/i-w",
+  "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source",
+  "build": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+  "jobs": [
+    [
+      "yin-difference",
+      "AutoPitchYinDifferenceContract",
+      []
+    ],
+    [
+      "rubberband-polarity",
+      "AutoPitchRubberBandPolarityContract",
+      []
+    ],
+    [
+      "linked-stereo",
+      "AutoPitchLiveLinkedStereoContract",
+      []
+    ],
+    [
+      "neural-consumption",
+      "AutoPitchNeuralConsumptionContract",
+      []
+    ],
+    [
+      "formant-controls",
+      "AutoPitchFormantControlsContract",
+      []
+    ],
+    [
+      "popup-controls",
+      "AutoPitchPopupControlsContract",
+      []
+    ],
+    [
+      "pitch-reacquisition",
+      "AutoPitchLivePitchReacquisitionContract",
+      []
+    ],
+    [
+      "studio-reacquisition",
+      "AutoPitchStudioReacquisitionContract",
+      []
+    ],
+    [
+      "transpose-analysis",
+      "AutoPitchTransposeAnalysisContract",
+      []
+    ],
+    [
+      "phase-carry",
+      "AutoPitchResamplerPhaseContract",
+      []
+    ],
+    [
+      "resampler-reset",
+      "AutoPitchResamplerContinuityContract",
+      []
+    ],
+    [
+      "classifier-reset",
+      "AutoPitchClassifierResetContract",
+      []
+    ],
+    [
+      "guidance-reset",
+      "AutoPitchRubberBandGuidanceResetContract",
+      []
+    ],
+    [
+      "resampler-capacity",
+      "AutoPitchResamplerCapacityContract",
+      []
+    ],
+    [
+      "source-alignment",
+      "AutoPitchRubberBandSourceAlignmentContract",
+      []
+    ],
+    [
+      "allocations",
+      "AutoPitchAllocationContract",
+      []
+    ],
+    [
+      "guided-stereo",
+      "AutoPitchLiveGuidedStereoContract",
+      []
+    ],
+    [
+      "stereo-guidance",
+      "AutoPitchStereoGuidanceContract",
+      []
+    ],
+    [
+      "state-recall",
+      "AutoPitchRecoveryStateContract",
+      []
+    ],
+    [
+      "callback-schedule",
+      "AutoPitchCallbackScheduleContract",
+      []
+    ],
+    [
+      "live-target-stereo",
+      "AutoPitchLiveTargetStereoContract",
+      []
+    ],
+    [
+      "ara",
+      "AutoPitchARAContract",
+      []
+    ],
+    [
+      "core",
+      "AutoPitchCoreContract",
+      []
+    ],
+    [
+      "autokey-regression",
+      "AutoPitchCoreContract",
+      [
+        "--autokey-evidence"
+      ]
+    ],
+    [
+      "source-match",
+      "AutoPitchCoreContract",
+      [
+        "--source-match-smoke"
+      ]
+    ],
+    [
+      "clip",
+      "AutoPitchCoreContract",
+      [
+        "--clip-smoke"
+      ]
+    ]
+  ],
+  "native_selector": "yin-difference,rubberband-polarity,linked-stereo,neural-consumption,formant-controls,pitch-reacquisition,studio-reacquisition,transpose-analysis,phase-carry,resampler-reset,classifier-reset,guidance-reset,resampler-capacity,source-alignment,allocations,guided-stereo,stereo-guidance,state-recall,callback-schedule,live-target-stereo,ara,core,autokey-regression,source-match,clip",
+  "rosetta_selector": "yin-difference,rubberband-polarity,linked-stereo,neural-consumption,formant-controls,popup-controls,pitch-reacquisition,studio-reacquisition,transpose-analysis,phase-carry,resampler-reset,classifier-reset,guidance-reset,resampler-capacity,source-alignment,allocations,guided-stereo,stereo-guidance,state-recall,callback-schedule,live-target-stereo,ara,core,autokey-regression,source-match,clip",
+  "native_captured_popup": "Run once separately with fresh r7-popup-captures as argv[1], preserve PNG/log/binary hashes; omit from native main selector only.",
+  "execution": "Native captured popup +25 jobs, then Rosetta26 jobs. Freeze all executable/qualifier/source identities before; verify afterward. Functional checks may be contended; no CPU qualification claim.",
+  "new_tests": {
+    "guidance-reset": 2016,
+    "resampler-capacity": 54
+  }
+}

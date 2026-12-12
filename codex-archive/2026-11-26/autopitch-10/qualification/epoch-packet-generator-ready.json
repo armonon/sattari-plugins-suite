@@ -1,0 +1,103 @@
+{
+  "utc": "2026-12-04T19:54:00.168593+00:00",
+  "status": "Separate generator ready; real v12 renders and final-candidate packet are pending. No DSP performed.",
+  "main_protocol_unchanged": true,
+  "files": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/make_epoch_listening_packet.py": "97abee34ffde05d3b14451e570b5fab74033ff4a44ba25a3bb54ddadcc99a545",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/validate_epoch_listening_packet.py": "dd4ee225a9ee1368160d06d84f0e5b5781001b5f32fa1cf3b6227b5568f9f97d",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/test_epoch_listening_packet.js": "5422ebb56fe75afef6326cdc60cb78e62b3f75f172407b4d5bc3aa9ff37e9798",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-packet-assets/index.html": "f81eee248f298dc82e1e6c6f9ff7115e48384a00c1f2404169128dcab8232629",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-packet-assets/packet.css": "c744e0d6cc2a7e5425569c6a0927495e53b993a5926104102edec7173dd05aa1",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-packet-assets/packet.js": "88e44647f67db791645dc34a8dc810a34c8d1ba8f624665edeb9203ef9c35cc3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-packet-assets/serve.py": "cc9867914c75c7b475f3973c24952a4d1225abd85f8cda3f08ede6bf77ec78a8"
+  },
+  "fixed_harness_binary": "da7e9114b0143459f9640c423cd26c4ae4816b023cdd20b4e9d1efdc8383bec1",
+  "fixed_harness_source": "24b25fe4afbfabcde18ded938b66c003f831f3626501269555d0f5a0e11fdc9f",
+  "fixed_driver": "9c2d3a289426e7f9eff13913818f86011d81ba0ae9bd768e1e39dfba1a0224c0",
+  "normal_selection": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-selection.json",
+  "normal_spec": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-spec.json",
+  "normal_command": [
+    "python3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/make_epoch_listening_packet.py",
+    "--spec",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-spec.json",
+    "--out",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-epoch-listening-packet-preview"
+  ],
+  "prototype": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-packet-structure-fixture-preview-v2/index.html",
+  "prototype_scope": "Explicit v11 Studio/Extreme structure fixtures from preserved R4/R7 material. No Ultra/Range render claim or ratings.",
+  "prototype_results": {
+    "integrity_shuffle_checks": 39,
+    "javascript_transport_checks": 28,
+    "local_http": "exact bytes, restart with stable origin, busy-port rejection",
+    "browser_audio_playback_verified": false
+  },
+  "negative_checks": [
+    {
+      "name": "implicit-fixture",
+      "expected_rejection": true,
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/make_epoch_listening_packet.py",
+        "--spec",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-packet-structure-fixture-spec.json",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-rejected-implicit-fixture"
+      ],
+      "exit": 1,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-generator-negative-implicit-fixture.log",
+      "log_sha256": "bb9125db0dd4a47c9719aee78703bffabb2568b498eed44a7346cde15aff7f34"
+    },
+    {
+      "name": "overwrite",
+      "expected_rejection": true,
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/make_epoch_listening_packet.py",
+        "--spec",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-packet-structure-fixture-spec.json",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-packet-structure-fixture-preview-v2",
+        "--structure-fixture"
+      ],
+      "exit": 1,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-generator-negative-overwrite.log",
+      "log_sha256": "9dc3188c68c926bc9a9c2838cb1c13f9bc1d752b0054b808d8c65fd884083124"
+    },
+    {
+      "name": "input-identity",
+      "expected_rejection": true,
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/make_epoch_listening_packet.py",
+        "--spec",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-generator-negative-input-spec.json",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-rejected-input-identity",
+        "--structure-fixture"
+      ],
+      "exit": 1,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-generator-negative-input-identity.log",
+      "log_sha256": "9488aa4f559519d4e8a7f2dd550d7059c4ba4a89defb5438438e16282844fabf"
+    },
+    {
+      "name": "pending-real-renders",
+      "expected_rejection": true,
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/make_epoch_listening_packet.py",
+        "--spec",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-spec.json",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-rejected-pending-real-renders"
+      ],
+      "exit": 1,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-generator-negative-pending-real-renders.log",
+      "log_sha256": "71f7dcb53c00170e454216299cab701f561d6eeafcad3da248bb4618cc997739"
+    }
+  ],
+  "limitations": [
+    "Real two-preset audio/settings/PDC validation will run only after frozen candidate v12 renders exist.",
+    "No human listening verdict, browser audio output verification, final delivery or rating."
+  ]
+}

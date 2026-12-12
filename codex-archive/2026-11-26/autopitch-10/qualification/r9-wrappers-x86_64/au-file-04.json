@@ -1,0 +1,51 @@
+{
+  "name": "au-file-04",
+  "format": "au",
+  "mode": "file",
+  "architecture": "x86_64",
+  "command": [
+    "/usr/bin/arch",
+    "-x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+    "file",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_17.wav",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrappers-x86_64/local-audio/au-file-04"
+  ],
+  "started_utc": "2026-12-04T21:34:02.446197+00:00",
+  "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+  "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_17.wav",
+  "input_sha256": "4b144cdbbcdb318f19c0aa5ac1e2675dbe8d6cb8941286d251959f25e4c96998",
+  "exit_code": 0,
+  "elapsed_seconds": 25.030868708039634,
+  "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "unchanged_plugin": true,
+  "unchanged_harness": true,
+  "summary_lines": [
+    "SUMMARY checks=12 failures=0"
+  ],
+  "checks": 12,
+  "failures": 0,
+  "input_sha256_after": "4b144cdbbcdb318f19c0aa5ac1e2675dbe8d6cb8941286d251959f25e4c96998",
+  "unchanged_input": true,
+  "outputs": {
+    "local-audio/au-file-04-profile0.wav": {
+      "sha256": "3ad08ef02c19679530b4585d55d3eebacb4ad928799d7d97364f516203d32912",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-04-profile1.wav": {
+      "sha256": "41da6069df7158d8ae1f015ff4eb8976c909ee5e8aa429be262175f226e4f808",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-04-profile2.wav": {
+      "sha256": "2929e4788b81616cc6c185b55159a8aca1fcbf33911778097714bc181eb24a20",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-04-profile3.wav": {
+      "sha256": "7a3305dfa008e207477e2923eb6f45fe57566a14bac470aa33ee4c87aa6195ec",
+      "bytes": 7684096
+    }
+  },
+  "passed": true
+}

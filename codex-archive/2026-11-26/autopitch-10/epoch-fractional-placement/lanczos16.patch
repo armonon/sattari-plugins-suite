@@ -1,0 +1,63 @@
+--- a/core/include/sattari_audio_core/SattariLivePitchEngine.h
++++ b/core/include/sattari_audio_core/SattariLivePitchEngine.h
+@@ -758,23 +758,53 @@
+     void placeGrain (const Epoch& analysis, double synthesisPosition) noexcept
+     {
+         const int half = std::max (4, (int) std::floor (analysis.period));
+-        const int64_t synthesis = (int64_t) std::llround (synthesisPosition);
++        const int64_t synthesis = (int64_t) std::floor (synthesisPosition);
++        const double fraction = synthesisPosition - (double) synthesis;
++        constexpr int firstOffset = -7;
++        constexpr int tapCount = 16;
++        constexpr double pi = 3.1415926535897932384626433832795;
++        std::array<double, tapCount> coefficients {};
++        if (fraction == 0.0)
++            coefficients[(size_t) -firstOffset] = 1.0;
++        else
++        {
++            double total = 0.0;
++            for (int tap = 0; tap < tapCount; ++tap)
++            {
++                const double distance = (double) (firstOffset + tap) - fraction;
++                const double x = pi * distance;
++                const double windowX = x / 8.0;
++                const double value = std::abs (distance) < 8.0
++                    ? (std::sin (x) / x) * (std::sin (windowX) / windowX) : 0.0;
++                coefficients[(size_t) tap] = value;
++                total += value;
++            }
++            for (auto& value : coefficients)
++                value /= total;
++        }
+         for (int k = -half; k <= half; ++k)
+         {
+             const int64_t source = analysis.position + k;
+-            const int64_t destination = synthesis + k;
+             if (source < writePosition - (int64_t) inputRing.size() || source >= writePosition)
+-                continue;
+-            if (destination < readPosition)
+                 continue;
+             const double unitPosition = (double) (k + half) / (2.0 * (double) half);
+             const int windowIndex = std::clamp (
+                 (int) std::llround (unitPosition * (double) (hannTable.size() - 1)),
+                 0, (int) hannTable.size() - 1);
+             const float window = hannTable[(size_t) windowIndex];
+-            const size_t outIndex = (size_t) (destination & mask);
+-            outputRing[outIndex] += window * inputAt (source);
+-            normalisationRing[outIndex] += window;
++            const float sample = inputAt (source);
++            for (int tap = 0; tap < (int) coefficients.size(); ++tap)
++            {
++                if (coefficients[(size_t) tap] == 0.0)
++                    continue;
++                const int64_t destination = synthesis + k + firstOffset + tap;
++                if (destination < readPosition)
++                    continue;
++                const float weight = (float) ((double) window * coefficients[(size_t) tap]);
++                const size_t outIndex = (size_t) (destination & mask);
++                outputRing[outIndex] += weight * sample;
++                normalisationRing[outIndex] += weight;
++            }
+         }
+     }
+ 

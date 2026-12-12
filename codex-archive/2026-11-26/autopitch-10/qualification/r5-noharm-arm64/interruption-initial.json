@@ -1,0 +1,41 @@
+{
+  "status": "interrupted-for-new-candidate",
+  "candidate": "R5",
+  "reason": "R6 Live octave reacquisition and UI repairs supersede R5; parent directed retaining completed evidence and stopping remaining old-candidate qualification.",
+  "stopped_utc": "2026-12-04T17:00:50.962400+00:00",
+  "completed_checks": [
+    "noharm-01",
+    "noharm-02",
+    "noharm-03",
+    "noharm-04",
+    "noharm-05",
+    "noharm-06",
+    "noharm-07"
+  ],
+  "completed_result_codes": {
+    "noharm-01": 0,
+    "noharm-02": 0,
+    "noharm-03": 0,
+    "noharm-04": 0,
+    "noharm-05": 0,
+    "noharm-06": 0,
+    "noharm-07": 0
+  },
+  "terminated_after_boundary": [
+    {
+      "pid": 49661,
+      "command": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm --check 9"
+    }
+  ],
+  "remaining_checks_not_qualified": [
+    "noharm-05",
+    "noharm-06",
+    "noharm-07",
+    "noharm-09",
+    "noharm-10",
+    "noharm-11",
+    "noharm-12"
+  ],
+  "rosetta_noharm_started": false,
+  "wrappers_started": false
+}

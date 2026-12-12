@@ -1,0 +1,26 @@
+{
+  "compile_command": [
+    "c++",
+    "-std=c++17",
+    "-O1",
+    "-g",
+    "-arch",
+    "arm64",
+    "-mmacosx-version-min=14.0",
+    "-fsanitize=address,undefined",
+    "-fno-omit-frame-pointer",
+    "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate/core/include",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/live_supported_pitch_contract.cpp",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate-sanitizer"
+  ],
+  "binary_sha256": "d81f96f997b79dac3470640a68f5443c2953923458924f3ec5aab3cc280ceeec",
+  "exit": 0,
+  "summary": "SUMMARY checks=61 failures=0 audited_cpp_new_calls=0",
+  "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate-sanitizer.log",
+  "log_sha256": "197473356333931f466f11a4c18060cbd438ac6c47e499f53faf092cb6a10a3d",
+  "source_unchanged": true,
+  "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+  "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+  "scope": "Native AddressSanitizer+UndefinedBehaviorSanitizer; leak sanitizer unsupported on this Darwin host. C++ new audit is not a full C allocator audit."
+}

@@ -1,0 +1,22 @@
+{
+  "utc": "2026-12-04T21:35:33.122160+00:00",
+  "scope": "Pinned pluginval1.0.4 strictness10, independent source/wrapper/host tests remain separate; strictness is not quality score.",
+  "records": [
+    {
+      "arch": "arm64",
+      "result_passed": true,
+      "log_success": true,
+      "started_test_sections": 25,
+      "completed_test_sections": 25,
+      "run_log_sha256": "9ff6d17e403ae66b23abbd6f5f73ab72d2d666528140ef22f1b09c171d30cbce"
+    },
+    {
+      "arch": "x86_64",
+      "result_passed": true,
+      "log_success": true,
+      "started_test_sections": 25,
+      "completed_test_sections": 25,
+      "run_log_sha256": "68ad891461eeaf481136ae18f723ab62d6b00efa80d7885b61b981745ce933bf"
+    }
+  ]
+}

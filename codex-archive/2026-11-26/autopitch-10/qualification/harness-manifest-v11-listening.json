@@ -1,0 +1,23 @@
+{
+  "version": "v11-listening",
+  "base_source_sha256": "ed61cb53861a6434c4b53922709fadd0b0f4950d9069b857b2f38fc5c2ef062b",
+  "source_sha256": "62d4f07f772fea9334b230e044e01d314f968a2dbf3505ff2967a4173107a5f2",
+  "binary_sha256": "e8f415f5a78c5a54fc34d1ba9b66a633c1df1bc36c2cb7b73b47536d4446b114",
+  "build_command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-fobjc-arc",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "work/autopitch-10/qualification/au-listening-probe-v11.mm",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "AudioToolbox",
+    "-o",
+    "work/autopitch-10/qualification/au-listening-probe-v11"
+  ]
+}

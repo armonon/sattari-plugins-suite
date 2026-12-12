@@ -1,0 +1,42 @@
+Listening renderer v11 — frozen independently of performance harness v10
+
+Input is a supplied local WAV decoded by Core Audio to48k stereo (mono duplicates
+to bothchannels). Fixed0.25linear input gain supplies identical headroom to every
+candidate and preset; there is no independent per-candidate normalization.
+The exact settings are printed in LISTENING_PARAMETERS. Chromatic tuning uses
+all12notes; no guessed song key, AutoKey or shared session state is enabled.
+Presets are evaluation examples, not a claim of optimal settings for a singer:
+
+natural-studio: Studio, Natural style, amount.85,speed.35,humanize.35,
+PreserveVibrato.50,DoNoHarm on,FormantPreserve on.
+live-extreme: Extreme Live, Classic style, amount1,speed.85,humanize0,
+PreserveVibrato0,DoNoHarm on,FormantPreserve on,64sample callbacks.
+hard-studio: Studio, ModernRap style, amount1,speed1,humanize0,
+PreserveVibrato0,DoNoHarm off,FormantPreserve on.
+All: SoundSource Wide, Neural off, reference440Hz, gain0dB, no MIDI target,
+no song-follow, offline render mode. Studio uses512sample callbacks.
+
+One second of zeros is appended to flush the declared latency. For each preset,
+raw float32WAV retains the latency and flush tail; aligned float32WAV removes
+exactly the reported PDC samples and retains the original input frame count.
+Both are saved, along with a dry file using the same input gain. The runner
+independently checks that aligned samples equal the appropriate raw slice.
+Every output is finite (inherited render check), nonzero and below.999peak.
+The harness does not hard-clip audio. Float32 preserves rendered sample values.
+These file renders cannot demonstrate physical live latency; the report prints
+algorithmic latency and the separate MainStage/device workflow must qualify it.
+
+run_listening_v11.py requires a new output directory, hashes input, exactplugin,
+harness and everyWAV; --provenance copies supplied license/attribution metadata
+into the manifest. Default first20seconds, --seconds up to120. Existingfiles
+are refused. No source or rendered audio is uploaded anywhere by these tools.
+The vocadito input has CC-BY4.0 attribution recorded in corpus/provenance.json.
+History mentions vocadito earlier; do not call these clips a blind singerholdout.
+
+Example:
+python3 work/autopitch-10/qualification/run_listening_v11.py --bundle "$CANDIDATE/bundles/AU/Sattari Auto Pitch.component" --input work/autopitch-10/corpus/Audio/vocadito_1.wav --provenance work/autopitch-10/corpus/provenance.json --seconds 20 --out work/autopitch-10/qualification/listening-final-vocadito1
+Render R4 and final using identical input/duration, then randomize A/B labels
+locally for the user's comparison. Preserve mapping and exact file hashes.
+These tools do not fabricate listener votes or qualityscores. Low-levelsource
+clips may sound quiet at fixedinputgain; any playbackgain must be common to the
+paired files and declared, with headroom rechecked after gain.

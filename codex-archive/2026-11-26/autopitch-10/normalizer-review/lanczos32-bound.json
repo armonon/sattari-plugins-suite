@@ -1,0 +1,446 @@
+{
+  "method": "Read-only single-grain weight analysis using same Hann lookup, normalized Lanczos32 coefficients, float32 weights/additions. For any destination with normalizer>1e-5, sum(abs(weights))/normalizer bounds gain and is attained by choosing source signs to match contributing weights. This is a mathematical adversarial fixture, not a representative vocal waveform.",
+  "results": [
+    {
+      "half": 43,
+      "fraction": 0.75,
+      "maximum_l1_over_positive_normalizer": 1129.7820766526866,
+      "destination_offset": -43,
+      "normalizer": 1.0287549230270088e-05,
+      "sum_abs_weights": 0.011622688733041286,
+      "adversarial_input_bound_for_peak_0125": 141.22275958158582
+    },
+    {
+      "half": 43,
+      "fraction": 0.25,
+      "maximum_l1_over_positive_normalizer": 1129.778789940548,
+      "destination_offset": 44,
+      "normalizer": 1.0287578334100544e-05,
+      "sum_abs_weights": 0.011622687801718712,
+      "adversarial_input_bound_for_peak_0125": 141.2223487425685
+    },
+    {
+      "half": 43,
+      "fraction": 0.5,
+      "maximum_l1_over_positive_normalizer": 1097.8004502480883,
+      "destination_offset": -44,
+      "normalizer": 1.1596333933994174e-05,
+      "sum_abs_weights": 0.012730460613965988,
+      "adversarial_input_bound_for_peak_0125": 137.22505628101104
+    },
+    {
+      "half": 40,
+      "fraction": 0.5,
+      "maximum_l1_over_positive_normalizer": 751.7033146318076,
+      "destination_offset": -41,
+      "normalizer": 1.9471000996418297e-05,
+      "sum_abs_weights": 0.014636415988206863,
+      "adversarial_input_bound_for_peak_0125": 93.96291432897596
+    },
+    {
+      "half": 40,
+      "fraction": 0.1,
+      "maximum_l1_over_positive_normalizer": 411.1777484913943,
+      "destination_offset": 41,
+      "normalizer": 1.347657962469384e-05,
+      "sum_abs_weights": 0.005541269667446613,
+      "adversarial_input_bound_for_peak_0125": 51.39721856142429
+    },
+    {
+      "half": 40,
+      "fraction": 0.9,
+      "maximum_l1_over_positive_normalizer": 411.17763069051597,
+      "destination_offset": -40,
+      "normalizer": 1.3476582353177946e-05,
+      "sum_abs_weights": 0.005541269201785326,
+      "adversarial_input_bound_for_peak_0125": 51.397203836314496
+    },
+    {
+      "half": 43,
+      "fraction": 0.9,
+      "maximum_l1_over_positive_normalizer": 348.634408352508,
+      "destination_offset": -43,
+      "normalizer": 1.382844402542105e-05,
+      "sum_abs_weights": 0.0048210714012384415,
+      "adversarial_input_bound_for_peak_0125": 43.5793010440635
+    },
+    {
+      "half": 43,
+      "fraction": 0.1,
+      "maximum_l1_over_positive_normalizer": 348.63420198593263,
+      "destination_offset": 44,
+      "normalizer": 1.3828452210873365e-05,
+      "sum_abs_weights": 0.0048210714012384415,
+      "adversarial_input_bound_for_peak_0125": 43.57927524824158
+    },
+    {
+      "half": 40,
+      "fraction": 0.25,
+      "maximum_l1_over_positive_normalizer": 312.3385667500789,
+      "destination_offset": 43,
+      "normalizer": 2.1359461243264377e-05,
+      "sum_abs_weights": 0.006671383511275053,
+      "adversarial_input_bound_for_peak_0125": 39.04232084375986
+    },
+    {
+      "half": 40,
+      "fraction": 0.75,
+      "maximum_l1_over_positive_normalizer": 312.3383225613494,
+      "destination_offset": -42,
+      "normalizer": 2.1359479433158413e-05,
+      "sum_abs_weights": 0.00667138397693634,
+      "adversarial_input_bound_for_peak_0125": 39.042290320168675
+    },
+    {
+      "half": 87,
+      "fraction": 0.5,
+      "maximum_l1_over_positive_normalizer": 209.46942476644003,
+      "destination_offset": 89,
+      "normalizer": 1.5181351045612246e-05,
+      "sum_abs_weights": 0.00318002887070179,
+      "adversarial_input_bound_for_peak_0125": 26.183678095805003
+    },
+    {
+      "half": 100,
+      "fraction": 0.25,
+      "maximum_l1_over_positive_normalizer": 194.7061013796685,
+      "destination_offset": 101,
+      "normalizer": 1.1295605872874148e-05,
+      "sum_abs_weights": 0.002199323382228613,
+      "adversarial_input_bound_for_peak_0125": 24.338262672458562
+    },
+    {
+      "half": 100,
+      "fraction": 0.75,
+      "maximum_l1_over_positive_normalizer": 194.70602299339234,
+      "destination_offset": -100,
+      "normalizer": 1.1295610420347657e-05,
+      "sum_abs_weights": 0.002199323382228613,
+      "adversarial_input_bound_for_peak_0125": 24.338252874174042
+    },
+    {
+      "half": 87,
+      "fraction": 0.25,
+      "maximum_l1_over_positive_normalizer": 122.43451004948794,
+      "destination_offset": 89,
+      "normalizer": 1.682478978182189e-05,
+      "sum_abs_weights": 0.0020599348936229944,
+      "adversarial_input_bound_for_peak_0125": 15.304313756185993
+    },
+    {
+      "half": 87,
+      "fraction": 0.75,
+      "maximum_l1_over_positive_normalizer": 122.43451004948794,
+      "destination_offset": -88,
+      "normalizer": 1.682478978182189e-05,
+      "sum_abs_weights": 0.0020599348936229944,
+      "adversarial_input_bound_for_peak_0125": 15.304313756185993
+    },
+    {
+      "half": 100,
+      "fraction": 0.5,
+      "maximum_l1_over_positive_normalizer": 105.18171063941652,
+      "destination_offset": -99,
+      "normalizer": 4.6166431275196373e-05,
+      "sum_abs_weights": 0.004855864215642214,
+      "adversarial_input_bound_for_peak_0125": 13.147713829927065
+    },
+    {
+      "half": 87,
+      "fraction": 0.1,
+      "maximum_l1_over_positive_normalizer": 75.91705172770607,
+      "destination_offset": 87,
+      "normalizer": 2.2483396605821326e-05,
+      "sum_abs_weights": 0.0017068731831386685,
+      "adversarial_input_bound_for_peak_0125": 9.489631465963258
+    },
+    {
+      "half": 87,
+      "fraction": 0.9,
+      "maximum_l1_over_positive_normalizer": 75.91702908810247,
+      "destination_offset": -86,
+      "normalizer": 2.2483400243800133e-05,
+      "sum_abs_weights": 0.0017068729503080249,
+      "adversarial_input_bound_for_peak_0125": 9.489628636012808
+    },
+    {
+      "half": 685,
+      "fraction": 0.5,
+      "maximum_l1_over_positive_normalizer": 12.998350339321945,
+      "destination_offset": 684,
+      "normalizer": 1.1855634511448443e-05,
+      "sum_abs_weights": 0.00015410369087476283,
+      "adversarial_input_bound_for_peak_0125": 1.6247937924152431
+    },
+    {
+      "half": 373,
+      "fraction": 0.5,
+      "maximum_l1_over_positive_normalizer": 11.480592747991576,
+      "destination_offset": -371,
+      "normalizer": 4.4365631765685976e-05,
+      "sum_abs_weights": 0.0005093437503091991,
+      "adversarial_input_bound_for_peak_0125": 1.435074093498947
+    },
+    {
+      "half": 373,
+      "fraction": 0.75,
+      "maximum_l1_over_positive_normalizer": 11.120577434518639,
+      "destination_offset": -371,
+      "normalizer": 2.9570324841188267e-05,
+      "sum_abs_weights": 0.0003288390871603042,
+      "adversarial_input_bound_for_peak_0125": 1.3900721793148298
+    },
+    {
+      "half": 373,
+      "fraction": 0.25,
+      "maximum_l1_over_positive_normalizer": 11.120575682457844,
+      "destination_offset": 372,
+      "normalizer": 2.957033211714588e-05,
+      "sum_abs_weights": 0.00032883911626413465,
+      "adversarial_input_bound_for_peak_0125": 1.3900719603072305
+    },
+    {
+      "half": 100,
+      "fraction": 0.9,
+      "maximum_l1_over_positive_normalizer": 10.665988567654123,
+      "destination_offset": 100,
+      "normalizer": 0.0001788894587662071,
+      "sum_abs_weights": 0.0019080329220741987,
+      "adversarial_input_bound_for_peak_0125": 1.3332485709567654
+    },
+    {
+      "half": 100,
+      "fraction": 0.1,
+      "maximum_l1_over_positive_normalizer": 10.665988133754391,
+      "destination_offset": -99,
+      "normalizer": 0.00017888944421429187,
+      "sum_abs_weights": 0.001908032689243555,
+      "adversarial_input_bound_for_peak_0125": 1.333248516719299
+    },
+    {
+      "half": 685,
+      "fraction": 0.75,
+      "maximum_l1_over_positive_normalizer": 7.9369308359511335,
+      "destination_offset": 684,
+      "normalizer": 1.599785900907591e-05,
+      "sum_abs_weights": 0.00012697390047833323,
+      "adversarial_input_bound_for_peak_0125": 0.9921163544938917
+    },
+    {
+      "half": 685,
+      "fraction": 0.25,
+      "maximum_l1_over_positive_normalizer": 7.936929926334714,
+      "destination_offset": -683,
+      "normalizer": 1.599785900907591e-05,
+      "sum_abs_weights": 0.000126973885926418,
+      "adversarial_input_bound_for_peak_0125": 0.9921162407918392
+    },
+    {
+      "half": 373,
+      "fraction": 0.1,
+      "maximum_l1_over_positive_normalizer": 7.032167525552854,
+      "destination_offset": 372,
+      "normalizer": 2.0510640752036124e-05,
+      "sum_abs_weights": 0.0001442342618247494,
+      "adversarial_input_bound_for_peak_0125": 0.8790209406941067
+    },
+    {
+      "half": 373,
+      "fraction": 0.9,
+      "maximum_l1_over_positive_normalizer": 7.032167525552854,
+      "destination_offset": -371,
+      "normalizer": 2.0510640752036124e-05,
+      "sum_abs_weights": 0.0001442342618247494,
+      "adversarial_input_bound_for_peak_0125": 0.8790209406941067
+    },
+    {
+      "half": 1371,
+      "fraction": 0.5,
+      "maximum_l1_over_positive_normalizer": 4.6033752953339055,
+      "destination_offset": -1366,
+      "normalizer": 2.2553063899977133e-05,
+      "sum_abs_weights": 0.00010382021719124168,
+      "adversarial_input_bound_for_peak_0125": 0.5754219119167382
+    },
+    {
+      "half": 1371,
+      "fraction": 0.25,
+      "maximum_l1_over_positive_normalizer": 3.8672853483837475,
+      "destination_offset": 1368,
+      "normalizer": 1.3256542843009811e-05,
+      "sum_abs_weights": 5.126683390699327e-05,
+      "adversarial_input_bound_for_peak_0125": 0.48341066854796844
+    },
+    {
+      "half": 1371,
+      "fraction": 0.75,
+      "maximum_l1_over_positive_normalizer": 3.8672853483837475,
+      "destination_offset": -1367,
+      "normalizer": 1.3256542843009811e-05,
+      "sum_abs_weights": 5.126683390699327e-05,
+      "adversarial_input_bound_for_peak_0125": 0.48341066854796844
+    },
+    {
+      "half": 685,
+      "fraction": 0.9,
+      "maximum_l1_over_positive_normalizer": 3.7210942103509366,
+      "destination_offset": 684,
+      "normalizer": 1.8969376469613053e-05,
+      "sum_abs_weights": 7.058683695504442e-05,
+      "adversarial_input_bound_for_peak_0125": 0.46513677629386707
+    },
+    {
+      "half": 685,
+      "fraction": 0.1,
+      "maximum_l1_over_positive_normalizer": 3.721093853532129,
+      "destination_offset": -683,
+      "normalizer": 1.8969378288602456e-05,
+      "sum_abs_weights": 7.058683695504442e-05,
+      "adversarial_input_bound_for_peak_0125": 0.46513673169151615
+    },
+    {
+      "half": 1371,
+      "fraction": 0.1,
+      "maximum_l1_over_positive_normalizer": 2.4544963054301263,
+      "destination_offset": 1368,
+      "normalizer": 1.0899329026869964e-05,
+      "sum_abs_weights": 2.6752362828119658e-05,
+      "adversarial_input_bound_for_peak_0125": 0.3068120381787658
+    },
+    {
+      "half": 1371,
+      "fraction": 0.9,
+      "maximum_l1_over_positive_normalizer": 2.4544962675046773,
+      "destination_offset": -1367,
+      "normalizer": 1.0899329936364666e-05,
+      "sum_abs_weights": 2.675236464710906e-05,
+      "adversarial_input_bound_for_peak_0125": 0.30681203343808466
+    },
+    {
+      "half": 373,
+      "fraction": 0.99,
+      "maximum_l1_over_positive_normalizer": 1.9325566230201034,
+      "destination_offset": 373,
+      "normalizer": 1.414797588950023e-05,
+      "sum_abs_weights": 2.734176450758241e-05,
+      "adversarial_input_bound_for_peak_0125": 0.24156957787751293
+    },
+    {
+      "half": 373,
+      "fraction": 0.01,
+      "maximum_l1_over_positive_normalizer": 1.932556370217921,
+      "destination_offset": -372,
+      "normalizer": 1.4147976798994932e-05,
+      "sum_abs_weights": 2.7341762688593008e-05,
+      "adversarial_input_bound_for_peak_0125": 0.24156954627724012
+    },
+    {
+      "half": 100,
+      "fraction": 0.99,
+      "maximum_l1_over_positive_normalizer": 1.7946918852184486,
+      "destination_offset": 100,
+      "normalizer": 0.0002292310236953199,
+      "sum_abs_weights": 0.0004113990580663085,
+      "adversarial_input_bound_for_peak_0125": 0.22433648565230607
+    },
+    {
+      "half": 100,
+      "fraction": 0.01,
+      "maximum_l1_over_positive_normalizer": 1.7946914164667902,
+      "destination_offset": -99,
+      "normalizer": 0.00022923106735106558,
+      "sum_abs_weights": 0.00041139902896247804,
+      "adversarial_input_bound_for_peak_0125": 0.22433642705834878
+    },
+    {
+      "half": 40,
+      "fraction": 0.01,
+      "maximum_l1_over_positive_normalizer": 1.7330972011096606,
+      "destination_offset": -39,
+      "normalizer": 0.0014964467845857143,
+      "sum_abs_weights": 0.002593487733975053,
+      "adversarial_input_bound_for_peak_0125": 0.21663715013870757
+    },
+    {
+      "half": 40,
+      "fraction": 0.99,
+      "maximum_l1_over_positive_normalizer": 1.7330972011096606,
+      "destination_offset": 40,
+      "normalizer": 0.0014964467845857143,
+      "sum_abs_weights": 0.002593487733975053,
+      "adversarial_input_bound_for_peak_0125": 0.21663715013870757
+    },
+    {
+      "half": 43,
+      "fraction": 0.01,
+      "maximum_l1_over_positive_normalizer": 1.7209010325333824,
+      "destination_offset": -42,
+      "normalizer": 0.0013254794757813215,
+      "sum_abs_weights": 0.0022810189984738827,
+      "adversarial_input_bound_for_peak_0125": 0.2151126290666728
+    },
+    {
+      "half": 43,
+      "fraction": 0.99,
+      "maximum_l1_over_positive_normalizer": 1.7209010325333824,
+      "destination_offset": 43,
+      "normalizer": 0.0013254794757813215,
+      "sum_abs_weights": 0.0022810189984738827,
+      "adversarial_input_bound_for_peak_0125": 0.2151126290666728
+    },
+    {
+      "half": 87,
+      "fraction": 0.01,
+      "maximum_l1_over_positive_normalizer": 1.7193991537801545,
+      "destination_offset": -86,
+      "normalizer": 0.00033228902611881495,
+      "sum_abs_weights": 0.0005713374703191221,
+      "adversarial_input_bound_for_peak_0125": 0.2149248942225193
+    },
+    {
+      "half": 87,
+      "fraction": 0.99,
+      "maximum_l1_over_positive_normalizer": 1.7193988771666882,
+      "destination_offset": 87,
+      "normalizer": 0.0003322891134303063,
+      "sum_abs_weights": 0.000571337528526783,
+      "adversarial_input_bound_for_peak_0125": 0.21492485964583602
+    },
+    {
+      "half": 685,
+      "fraction": 0.01,
+      "maximum_l1_over_positive_normalizer": 1.2604761110058536,
+      "destination_offset": -683,
+      "normalizer": 2.0948802557541057e-05,
+      "sum_abs_weights": 2.640546517795883e-05,
+      "adversarial_input_bound_for_peak_0125": 0.1575595138757317
+    },
+    {
+      "half": 685,
+      "fraction": 0.99,
+      "maximum_l1_over_positive_normalizer": 1.2604761110058536,
+      "destination_offset": 684,
+      "normalizer": 2.0948802557541057e-05,
+      "sum_abs_weights": 2.640546517795883e-05,
+      "adversarial_input_bound_for_peak_0125": 0.1575595138757317
+    },
+    {
+      "half": 1371,
+      "fraction": 0.99,
+      "maximum_l1_over_positive_normalizer": 1.1097693317277737,
+      "destination_offset": 1367,
+      "normalizer": 2.86223876173608e-05,
+      "sum_abs_weights": 3.17642479785718e-05,
+      "adversarial_input_bound_for_peak_0125": 0.1387211664659717
+    },
+    {
+      "half": 1371,
+      "fraction": 0.01,
+      "maximum_l1_over_positive_normalizer": 1.109769190673266,
+      "destination_offset": -1366,
+      "normalizer": 2.8622391255339608e-05,
+      "sum_abs_weights": 3.17642479785718e-05,
+      "adversarial_input_bound_for_peak_0125": 0.13872114883415826
+    }
+  ]
+}

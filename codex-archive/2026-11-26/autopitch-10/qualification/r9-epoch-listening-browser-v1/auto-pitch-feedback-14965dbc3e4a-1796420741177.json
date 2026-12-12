@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "packet_id": "14965dbc3e4a977e3d973b5cd3b0d5f232cdaabb9e8f2c2c390883ed24e8a666",
+  "started_utc": "2026-12-04T21:43:48.304Z",
+  "listener_entries": {
+    "clip-02-natural-ultra": {
+      "trial_id": "clip-02-natural-ultra",
+      "preference": "",
+      "confidence": "",
+      "notes": "AUTOMATION SMOKE TEST: edit after identity reveal; no listening judgment.",
+      "revealed_at": "2026-12-04T21:45:22.344Z",
+      "pre_reveal_snapshot": {
+        "preference": "",
+        "confidence": "",
+        "notes": "AUTOMATION SMOKE TEST: transport and save/export only; no listening judgment.",
+        "saved_at": "2026-12-04T21:45:14.259Z"
+      },
+      "edited_after_reveal": true,
+      "updated_at": "2026-12-04T21:45:40.810Z",
+      "saved_at": "2026-12-04T21:45:40.861Z"
+    }
+  },
+  "events": [
+    {
+      "at": "2026-12-04T21:43:56.551Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "shared_gain",
+      "db": -24
+    },
+    {
+      "at": "2026-12-04T21:43:57.086Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:44:01.229Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "switch",
+      "source": "B",
+      "view": "aligned",
+      "position": 4.031333333333333,
+      "was_playing": true
+    },
+    {
+      "at": "2026-12-04T21:44:01.229Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "play",
+      "source": "B",
+      "view": "aligned",
+      "position": 4.031333333333333,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:44:03.969Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "switch",
+      "source": "dry",
+      "view": "aligned",
+      "position": 6.766666666666667,
+      "was_playing": true
+    },
+    {
+      "at": "2026-12-04T21:44:03.969Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "play",
+      "source": "dry",
+      "view": "aligned",
+      "position": 6.766666666666667,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:44:04.034Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "pause",
+      "source": "dry",
+      "view": "aligned",
+      "position": 6.8246666666666655
+    },
+    {
+      "at": "2026-12-04T21:44:50.351Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "view",
+      "view": "raw",
+      "position": 6.8246666666666655
+    },
+    {
+      "at": "2026-12-04T21:44:55.846Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "switch",
+      "source": "B",
+      "view": "raw",
+      "position": 6.8246666666666655,
+      "was_playing": false
+    },
+    {
+      "at": "2026-12-04T21:44:56.125Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "play",
+      "source": "B",
+      "view": "raw",
+      "position": 6.8246666666666655,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:45:03.124Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "play",
+      "source": "B",
+      "view": "raw",
+      "position": 20.9,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:45:03.124Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "seek",
+      "position": 20.9
+    },
+    {
+      "at": "2026-12-04T21:45:03.228Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "ended",
+      "source": "B",
+      "view": "raw",
+      "position": 21
+    },
+    {
+      "at": "2026-12-04T21:45:14.259Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "save",
+      "after_reveal": false
+    },
+    {
+      "at": "2026-12-04T21:45:22.344Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "reveal"
+    },
+    {
+      "at": "2026-12-04T21:45:40.861Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "save",
+      "after_reveal": true
+    },
+    {
+      "at": "2026-12-04T21:45:41.176Z",
+      "trial_id": "clip-02-natural-ultra",
+      "type": "export"
+    }
+  ],
+  "exported_utc": "2026-12-04T21:45:41.176Z",
+  "scope": "Human feedback on offline known-boundary Ultra/Range renders; no automatic verdict or live-host qualification.",
+  "shared_gain_db_at_export": 0,
+  "packet_seed": "autopitch-known-boundary-listening-20261204-r7-r9-v1",
+  "identities": [
+    {
+      "trial_id": "clip-02-natural-ultra",
+      "A": "R7",
+      "B": "R9",
+      "plugin_sha256_A": "aae00ac5175cb47458cee407527b9f0bcdd3c0681b280fa0c01178dc840a911d",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-02-natural-range",
+      "A": "R9",
+      "B": "R7",
+      "plugin_sha256_A": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "plugin_sha256_B": "aae00ac5175cb47458cee407527b9f0bcdd3c0681b280fa0c01178dc840a911d"
+    },
+    {
+      "trial_id": "clip-28-natural-ultra",
+      "A": "R9",
+      "B": "R7",
+      "plugin_sha256_A": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "plugin_sha256_B": "aae00ac5175cb47458cee407527b9f0bcdd3c0681b280fa0c01178dc840a911d"
+    },
+    {
+      "trial_id": "clip-28-natural-range",
+      "A": "R7",
+      "B": "R9",
+      "plugin_sha256_A": "aae00ac5175cb47458cee407527b9f0bcdd3c0681b280fa0c01178dc840a911d",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    }
+  ]
+}

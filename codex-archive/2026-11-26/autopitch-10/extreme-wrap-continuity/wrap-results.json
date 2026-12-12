@@ -1,0 +1,30 @@
+[
+  {
+    "variant": "baseline",
+    "arch": "arm64",
+    "exit_code": 1,
+    "elapsed": 1.1329687089892104,
+    "summary": "SUMMARY checks=217 failures=124 max_phase_difference=0.0788264265284 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+  },
+  {
+    "variant": "baseline",
+    "arch": "x86_64",
+    "exit_code": 1,
+    "elapsed": 1.5376121660228819,
+    "summary": "SUMMARY checks=217 failures=124 max_phase_difference=0.0788264265284 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+  },
+  {
+    "variant": "candidate",
+    "arch": "arm64",
+    "exit_code": 0,
+    "elapsed": 0.8905145419994369,
+    "summary": "SUMMARY checks=217 failures=0 max_phase_difference=1.02445483208e-08 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+  },
+  {
+    "variant": "candidate",
+    "arch": "x86_64",
+    "exit_code": 0,
+    "elapsed": 1.2527982080355287,
+    "summary": "SUMMARY checks=217 failures=0 max_phase_difference=1.02445483208e-08 active_taps=523208 future_taps=0 expired_taps=0 allocations=0"
+  }
+]

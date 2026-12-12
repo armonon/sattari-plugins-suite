@@ -1,0 +1,222 @@
+{
+  "frozen_utc": "2026-12-04T17:22:32.181066+00:00",
+  "files": {
+    "header": {
+      "path": "work/autopitch-recovery/source/core/include/sattari_audio_core/SattariLivePitchEngine.h",
+      "sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d"
+    },
+    "test": {
+      "path": "work/autopitch-recovery/source/plugins/auto-pitch/tests/live_pitch_reacquisition_contract.cpp",
+      "sha256": "b96a0aec82d2bead642b454d52591de4078dbc757d32a67becb2b82afa4709f9"
+    },
+    "binary": {
+      "path": "work/autopitch-10/vocal-diagnostics/reacquisition_candidate08",
+      "sha256": "0876264a2178f03da0c64344e97a14f96dcbfb195fb7b8a1b631c68fc4683d36"
+    }
+  },
+  "development_contract": {
+    "arm64_passed": 289,
+    "arm64_total": 289,
+    "x86_64_passed": 289,
+    "x86_64_total": 289,
+    "zero_process_allocations": true,
+    "scope": "Synthetic development regressions, settled before subsequent corpus evaluation. Generalization runs separately once without retuning."
+  },
+  "max_clean_reacquisition_by_configuration": {
+    "44100/Range": {
+      "case": "octave-up-pure",
+      "reacquired_by_ms": 87.61898866213151,
+      "contract_deadline_ms": 110.295
+    },
+    "44100/Ultra": {
+      "case": "octave-up-pure",
+      "reacquired_by_ms": 41.17898866213152,
+      "contract_deadline_ms": 63.855
+    },
+    "44100/Extreme-long": {
+      "case": "upper-edge-octave",
+      "reacquired_by_ms": 90.52149433106575,
+      "contract_deadline_ms": 101.587
+    },
+    "44100/Extreme-fast": {
+      "case": "octave-down-pure",
+      "reacquired_by_ms": 44.08149433106576,
+      "contract_deadline_ms": 55.147
+    },
+    "48000/Range": {
+      "case": "octave-up-pure",
+      "reacquired_by_ms": 80.00033333333333,
+      "contract_deadline_ms": 101.333
+    },
+    "48000/Ultra": {
+      "case": "octave-up-pure",
+      "reacquired_by_ms": 37.333333333333336,
+      "contract_deadline_ms": 58.667
+    },
+    "48000/Extreme-long": {
+      "case": "upper-edge-octave",
+      "reacquired_by_ms": 82.66666666666667,
+      "contract_deadline_ms": 93.333
+    },
+    "48000/Extreme-fast": {
+      "case": "octave-down-pure",
+      "reacquired_by_ms": 39.99966666666666,
+      "contract_deadline_ms": 50.667
+    },
+    "96000/Range": {
+      "case": "upper-edge-octave",
+      "reacquired_by_ms": 82.66666666666667,
+      "contract_deadline_ms": 93.333
+    },
+    "96000/Ultra": {
+      "case": "upper-edge-octave",
+      "reacquired_by_ms": 39.99966666666666,
+      "contract_deadline_ms": 50.667
+    },
+    "96000/Extreme-long": {
+      "case": "upper-edge-octave",
+      "reacquired_by_ms": 84.00033333333333,
+      "contract_deadline_ms": 89.333
+    },
+    "96000/Extreme-fast": {
+      "case": "upper-edge-octave",
+      "reacquired_by_ms": 41.333333333333336,
+      "contract_deadline_ms": 46.667
+    }
+  },
+  "ordinary_fifth_vs_r5": [
+    {
+      "rate": "44100",
+      "profile": "Range",
+      "r5_last_wrong_ms": 41.179,
+      "r6_last_wrong_ms": 41.179
+    },
+    {
+      "rate": "44100",
+      "profile": "Ultra",
+      "r5_last_wrong_ms": 23.764,
+      "r6_last_wrong_ms": 23.764
+    },
+    {
+      "rate": "44100",
+      "profile": "Extreme-long",
+      "r5_last_wrong_ms": 38.277,
+      "r6_last_wrong_ms": 38.277
+    },
+    {
+      "rate": "44100",
+      "profile": "Extreme-fast",
+      "r5_last_wrong_ms": 20.862,
+      "r6_last_wrong_ms": 20.862
+    },
+    {
+      "rate": "48000",
+      "profile": "Range",
+      "r5_last_wrong_ms": 37.333,
+      "r6_last_wrong_ms": 37.333
+    },
+    {
+      "rate": "48000",
+      "profile": "Ultra",
+      "r5_last_wrong_ms": 21.333,
+      "r6_last_wrong_ms": 21.333
+    },
+    {
+      "rate": "48000",
+      "profile": "Extreme-long",
+      "r5_last_wrong_ms": 37.333,
+      "r6_last_wrong_ms": 37.333
+    },
+    {
+      "rate": "48000",
+      "profile": "Extreme-fast",
+      "r5_last_wrong_ms": 18.667,
+      "r6_last_wrong_ms": 18.667
+    },
+    {
+      "rate": "96000",
+      "profile": "Range",
+      "r5_last_wrong_ms": 37.333,
+      "r6_last_wrong_ms": 37.333
+    },
+    {
+      "rate": "96000",
+      "profile": "Ultra",
+      "r5_last_wrong_ms": 18.667,
+      "r6_last_wrong_ms": 18.667
+    },
+    {
+      "rate": "96000",
+      "profile": "Extreme-long",
+      "r5_last_wrong_ms": 36.0,
+      "r6_last_wrong_ms": 36.0
+    },
+    {
+      "rate": "96000",
+      "profile": "Extreme-fast",
+      "r5_last_wrong_ms": 18.667,
+      "r6_last_wrong_ms": 18.667
+    }
+  ],
+  "known_inherited_transient": {
+    "signal": "220Hz\u2192440Hz for2 hops\u2192220Hz",
+    "excursion_hz": 149.8,
+    "duration_hops": 1,
+    "configurations": [
+      "48000 Extreme-long",
+      "96000 Range"
+    ],
+    "status": "Unchanged from R5. Explicit no-regression allowance; not perfect transient quality. No broader600-cent confirmation policy."
+  },
+  "test_history": [
+    {
+      "version": "01",
+      "result": "215/216",
+      "issue": "Flat100c instantaneous gliss gate conflated causal lag and accuracy."
+    },
+    {
+      "version": "02",
+      "result": "261/264",
+      "issue": "Added true strong-second octaves and transient checks; two inherited blips disclosed. Initial causal bound omitted older YIN pair-centre."
+    },
+    {
+      "version": "03",
+      "result": "276/288 both architectures",
+      "issue": "Added strict heavy-noise and closer range edges; exposed minLag interpolation and fallback subharmonics."
+    },
+    {
+      "version": "04",
+      "result": "280/288",
+      "issue": "Fixed minLag interpolation; noisy fallback remained."
+    },
+    {
+      "version": "05",
+      "result": "285/288",
+      "issue": "Shortest near-equivalent fallback removes gross noisy subharmonics; small noisy period bias remained."
+    },
+    {
+      "version": "06",
+      "result": "287/288",
+      "issue": "Connected first-basin minimum avoids noisy shoulder ripples."
+    },
+    {
+      "version": "07",
+      "result": "288/288 both architectures",
+      "issue": "Deepest neighbouring minimum within first period neighbourhood, before2T."
+    },
+    {
+      "version": "08",
+      "result": "289/289 both architectures",
+      "issue": "Parent review: positive-curvature/local-minimum/\u00b10.5 interpolation guard, direct boundary fixture and rising boundary basin skip."
+    }
+  ],
+  "gates": "Pitch/noise-accuracy/finite/allocation gates unchanged. Gliss timing corrected analytically after failures, retaining independent causal bound. Inherited transient explicitly compared to R5, not silently excluded.",
+  "no_corpus_tuning": true,
+  "synthetic_profile_label_mapping": {
+    "Range": "70Hz floor,256-sample hop,onset acceleration off; matches actual Range and actual Extreme full tracker.",
+    "Ultra": "128Hz floor,256-sample hop,onset acceleration off; matches actual Ultra tracker.",
+    "Extreme-fast": "100Hz floor,128-sample hop,onset acceleration on; matches actual Extreme fast tracker.",
+    "Extreme-long": "Legacy test label only:70Hz floor,128-sample hop,onset acceleration on. Additional accelerated low-range diagnostic; NOT actual Extreme full tracker."
+  },
+  "label_correction_note": "Discovered after frozen run during actual-engine source review. Raw logs and numbers unchanged. Actual Extreme full tracker is covered by the Range configuration; the extra accelerated70Hz configuration was misleadingly named Extreme-long."
+}

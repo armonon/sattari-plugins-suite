@@ -1,0 +1,93 @@
+{
+  "status": "Prepared only; do not run until root confirms full R8 build/package and quiet-pilot release.",
+  "created_utc": "2026-12-04T19:50:27.577697+00:00",
+  "scope": "Separate regression-focused listening diagnostic: public canonical clips already examined for known boundary behavior. Not an independent holdout or an auditory verdict. It does not replace or alter the main 15-trial R4/R8 protocol.",
+  "compile_command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-fobjc-arc",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12.mm",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "AudioToolbox",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12"
+  ],
+  "preflight": [
+    "Verify v11 remains byte-identical and v12 source/driver identities. Compile universal renderer; freeze binary hash in v12 manifest.",
+    "Require full R8 build/package identity, parent timing release, and new output directories.",
+    "Verify every package file and canonical input hash, retaining the prior canonical PCM verification.",
+    "Use exact same architecture/settings/input/gain for both versions; no output-based clipping or selection."
+  ],
+  "render_commands": [
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_epoch_v12.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r7",
+      "--arch",
+      "arm64"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_epoch_v12.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r7",
+      "--arch",
+      "arm64"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_epoch_v12.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r8",
+      "--arch",
+      "arm64"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_epoch_v12.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r8",
+      "--arch",
+      "arm64"
+    ]
+  ],
+  "expected_render_invocations": 4,
+  "expected_processed_renders": 8,
+  "expected_trials": 4,
+  "postflight": [
+    "Each invocation must pass two headroom/nonzero gates and emit exactly five float32 stereo WAVs, two declared profiles, finite samples, and exact reported-PDC trim.",
+    "Verify identical dry PCM and settings across R7/R8; preserve plugin/harness/source hashes before/after.",
+    "Build a distinct four-trial packet with deterministic A/B order and explicit known-boundary scope. Retain original main15-trial protocol unchanged.",
+    "No auditory quality claim until a listener records judgments. Offline rendering does not establish actual host/device deadline reliability."
+  ],
+  "predeclared_review_focus": [
+    "Intermittent clicks or roughness, especially near phrase transitions and previously studied material.",
+    "Timbre, high-frequency detail, transient consonants, and any new ringing/overshoot.",
+    "Pitch behavior and naturalness over complete excerpts; do not attribute all R7/R8 differences to fractional placement because other R8 fixes are included."
+  ],
+  "timing_note": "Prior offending sample locations were measured under different wrapper control settings. These Natural-setting clips are broader focused regression listening, not a guarantee of hitting identical grain events."
+}

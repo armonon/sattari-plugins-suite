@@ -1,0 +1,117 @@
+{
+  "updated_utc": "2026-12-04T22:00:41.422705+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "executable_sha256": "0cf6945f5596e22129c34b2308b9175966a683e3178d000f014ec7621a09db99",
+  "selected_checks": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    12
+  ],
+  "scope": [
+    "Functional regressions concurrent with other qualification; no quiet timing claim.",
+    "NoHarm08 120-audio-minute run is held and not covered by this summary.",
+    "Check12 after-warmup C++new audit is separate from full allocator qualification."
+  ],
+  "architectures": {
+    "arm64": {
+      "complete": true,
+      "completed": 11,
+      "passed_completed": 11,
+      "failed_completed": [],
+      "raw_failure_lines": [],
+      "completed_sections": [
+        "noharm-01",
+        "noharm-02",
+        "noharm-03",
+        "noharm-04",
+        "noharm-05",
+        "noharm-06",
+        "noharm-07",
+        "noharm-09",
+        "noharm-10",
+        "noharm-11",
+        "noharm-12"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_sections_seconds": 1328.4682150818408,
+      "records": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-arm64/results.json",
+      "logs_sha256": {
+        "noharm-01.log": "3a80d999235fbc325f1edbe80d8aa60e31f714acc361310497ef8b97a72ccaa7",
+        "noharm-02.log": "2f6d1a719c0e8ac5a6aedaa63c41bebce23b0d2bf133851e65ba302c8fb6888e",
+        "noharm-03.log": "36ff1532da2a77ab8c6971a69265a002d7b5d37fcb2e9c83c678fe71f158743f",
+        "noharm-04.log": "df767830782f32cc675d22acd5d7ead7975af68cf7697c1940bb497003de84c0",
+        "noharm-05.log": "483737bd2aae156bdf869291d15a22e3f29ad9e7306afa28d13e1b2fea2ea133",
+        "noharm-06.log": "1c78167612e8d45ff4b02954c9cdaa911330e4e1720ca6f150d70d1251745ced",
+        "noharm-07.log": "972331053410bc636026212255f5498358c94572feac2db15eb76ef0e15e1376",
+        "noharm-09.log": "739104031e54fab422694a71a6bdf9aac92ccaeeb2827b90bd6937c88f9f3343",
+        "noharm-10.log": "7b40cb4f1bf143e9e58e4989a25ee49aac9e4969eb57efcb731b50f70b8bc8e5",
+        "noharm-11.log": "6fb461d2456ed67a9a1bb9342b494e1069769471f08411207fd2b92a02cb8d6f",
+        "noharm-12.log": "bc6a9aabc915f87eb3e3d4b5488340994642f84b7255a40a9d7f47d0079061a0"
+      }
+    },
+    "x86_64": {
+      "complete": true,
+      "completed": 11,
+      "passed_completed": 11,
+      "failed_completed": [],
+      "raw_failure_lines": [],
+      "completed_sections": [
+        "noharm-01",
+        "noharm-02",
+        "noharm-03",
+        "noharm-04",
+        "noharm-05",
+        "noharm-06",
+        "noharm-07",
+        "noharm-09",
+        "noharm-10",
+        "noharm-11",
+        "noharm-12"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_sections_seconds": 1992.7719537062803,
+      "records": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-x86_64/results.json",
+      "logs_sha256": {
+        "noharm-01.log": "ca3adbbb917fac4488a389d66a7107ef9ceb1c3a34093a4fc67f8e34fdd6ace0",
+        "noharm-02.log": "1387e22bc3d2fa91326fc87460a7e18851ddd70fa5ea2d3da7798a60dc1e4e7f",
+        "noharm-03.log": "9a9086e559a73f315d8af5e89e2da8301fe703952286a15a85161d9b03d717fb",
+        "noharm-04.log": "72cae0c97a1b48886cf6762de9e2881afb0da9609f2f05eb576e304fb6978e3a",
+        "noharm-05.log": "f349c1eb23d8a1e2101803614fc60278db7d78c278dd4c2141fd4f3bd9ad4f01",
+        "noharm-06.log": "63e2875dfb980bd66834364f9b346e2227084381e497a921f610f9f0b78e7cb8",
+        "noharm-07.log": "d4c4a4de0aafe28ca64b5655c07c27d43e4758475ed8d0a42cc69aadb8214539",
+        "noharm-09.log": "74fa011ebe6942fde26074cce84c8a4cf16427fd87b8628538f56d75660cce95",
+        "noharm-10.log": "f444fee9ae8028fc8cb437164b64ec397c0bfe3fc2e9ff8b4fac9c1699ebe909",
+        "noharm-11.log": "5b3b6bf4dfc62b29d45b06d34b55853a6c1d1f50f7dbbd2e141f925f91c719bc",
+        "noharm-12.log": "b0cd5fa64b1e84ef843ec82cf9f7a3f06a826af10ce303ef4029a6a4f9d9d9b5"
+      }
+    }
+  },
+  "complete": true,
+  "passed": true,
+  "postflight": {
+    "arm64": {
+      "exact_selected_order_and_flags_verified": true,
+      "one_matching_PASS_section_per_log": true,
+      "results_sha256": "62cf04761159182f8185a4a6f504546679b3688a47000c33eb2ce257d2f619b3",
+      "elapsed_sections_seconds": 1328.4682150818408
+    },
+    "x86_64": {
+      "exact_selected_order_and_flags_verified": true,
+      "one_matching_PASS_section_per_log": true,
+      "results_sha256": "defbeba2103ebf590e6eb2e1dfa64557eef8b6a755aeee1cc9c451ac8dd28442",
+      "elapsed_sections_seconds": 1992.7719537062803
+    }
+  },
+  "completed_section_count": 22,
+  "failed_section_count": 0,
+  "status": "Both11section suites complete, all22sections passed; source/executable/selection verified. NoHarm08held and notrun.",
+  "postflight_utc": "2026-12-04T22:01:32.378572+00:00"
+}

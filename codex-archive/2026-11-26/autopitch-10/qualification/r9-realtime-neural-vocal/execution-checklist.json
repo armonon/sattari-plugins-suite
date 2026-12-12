@@ -1,0 +1,22 @@
+{
+  "status": "held awaiting root explicit release after finite functional jobs",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "frozen_binary_sha256": "908b03358b8448441c652e7c6b788f284649f9ce3fded88945455e84d13568df",
+  "expected_background": "Root scheduled two-hour five-instance direct AU endurance, 4 serial profiles plus separate Transpose; record actual process/start/output identities at release. User MainStage/OS background uncontrolled.",
+  "pre_run_checks": [
+    "Root explicit release received",
+    "Finite functional runs completed or any exception recorded",
+    "Frozen binary, inputs, plan and identity hashes rechecked by runner",
+    "Traces and run-provenance absent",
+    "Capture workload and endurance metadata without altering logical timing or DSP settings"
+  ],
+  "execution_command": "python3 work/autopitch-10/qualification/r9-realtime-neural-vocal/run_evaluation.py --cpu-window-released",
+  "post_run_checks": [
+    "Full 80 pairs per condition and model/inference consumption contracts",
+    "Corpus WAV/F0 hashes, binary and runtime identities unchanged",
+    "Causal metrics retain identical reference denominators and every per-clip decline",
+    "Compare all 80 neural-OFF common trace columns exactly with final R9 main160",
+    "Report wake/callback lateness and known endurance contention separately from logical F0 accuracy; no DAW deadline claim"
+  ],
+  "comparison_command": "python3 work/autopitch-10/qualification/r9-realtime-neural-vocal/compare_realtime.py --reference-traces work/autopitch-10/vocal-traces-r9 --reference-metrics work/autopitch-10/vocal-metrics-r9.json --reference-provenance work/autopitch-10/vocal-run-provenance-r9.json"
+}

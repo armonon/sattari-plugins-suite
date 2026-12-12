@@ -1,0 +1,128 @@
+[
+  {
+    "name": "noharm-01",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "1"
+    ],
+    "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "started_utc": "2026-12-04T17:37:29.296131+00:00",
+    "architecture": "x86_64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 157.85802449996118,
+    "executable_sha256_after": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-02",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "2"
+    ],
+    "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "started_utc": "2026-12-04T17:40:07.190240+00:00",
+    "architecture": "x86_64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 303.60162379208487,
+    "executable_sha256_after": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-03",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "3"
+    ],
+    "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "started_utc": "2026-12-04T17:45:10.778067+00:00",
+    "architecture": "x86_64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 177.00756529101636,
+    "executable_sha256_after": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-04",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "4"
+    ],
+    "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "started_utc": "2026-12-04T17:48:07.816359+00:00",
+    "architecture": "x86_64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 978.6992075409507,
+    "executable_sha256_after": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-05",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "5"
+    ],
+    "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "started_utc": "2026-12-04T18:04:26.547328+00:00",
+    "architecture": "x86_64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 59.95309249998536,
+    "executable_sha256_after": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-06",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "6"
+    ],
+    "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "started_utc": "2026-12-04T18:05:26.529770+00:00",
+    "architecture": "x86_64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 34.66395274992101,
+    "executable_sha256_after": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-07",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "7"
+    ],
+    "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "started_utc": "2026-12-04T18:06:01.219994+00:00",
+    "architecture": "x86_64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 32.641828041058034,
+    "executable_sha256_after": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "executable_unchanged": true
+  }
+]

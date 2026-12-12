@@ -1,0 +1,200 @@
+[
+  {
+    "name": "noharm-01",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "1"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:20:29.135784+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 139.8854785419535,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-02",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "2"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:22:49.057074+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 191.94853504095227,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-03",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "3"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:26:01.043582+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 115.79568687500432,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-04",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "4"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:27:56.876549+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 640.1465673750499,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-05",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "5"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:38:37.077409+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 50.84398641705047,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-06",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "6"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:39:27.962475+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 27.680716415983625,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-07",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "7"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:39:55.681525+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 19.610937166959047,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-09",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "9"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:40:15.330218+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 632.6669590420788,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-10",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "10"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:50:48.025467+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 41.99463841703255,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-11",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "11"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:51:30.055335+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 341.2782419170253,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  },
+  {
+    "name": "noharm-12",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchNoHarm",
+      "--check",
+      "12"
+    ],
+    "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "started_utc": "2026-12-04T18:57:11.365348+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 6.100442375056446,
+    "executable_sha256_after": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "executable_unchanged": true
+  }
+]

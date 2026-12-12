@@ -1,0 +1,39 @@
+{
+  "observed_utc": "2026-12-04T16:39:50.540809+00:00",
+  "host": "MainStage Creator Studio 4.0 (5155)",
+  "os": "macOS 26.0.1",
+  "concert": "Auto Pitch R5 Qualification.concert",
+  "original_concert": "Untitled Concert left open; not modified by test work",
+  "template": "Lead Vocal & One Backing Track",
+  "input_strip": "Natural Vocal muted; Playback loaded vocadito_1.wav (33.212 seconds, mono 44.1kHz 16bit)",
+  "settings_observed": {
+    "output": "System Setting",
+    "input": "System Setting",
+    "sample_rate": 48000,
+    "io_buffer": 128,
+    "io_safety_buffer": true,
+    "reported_roundtrip_ms": 11.4,
+    "reported_output_ms": 7.6,
+    "processing_cores": 4,
+    "display_engine_overload_message": false
+  },
+  "candidate_loaded": true,
+  "file_picker_delay": "CUA timed out; sample captured Apple file-open/accessibility wait before any Auto Pitch insertion; recovered and sample loaded.",
+  "candidate_binary_sha256": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d",
+  "initial_plugin_readout": "68.8 ms STUDIO",
+  "insertion": "Stereo AU insert on Playback; custom editor opened with named controls",
+  "host_studio_latency_observed_ms": 68.8,
+  "playback": "33s vocadito_1 looping Playback instrument observed at4s and signal peak -19.5dB; stopped by toolbar Stop",
+  "mainstage_audio_output": "MacBook Air Speakers, master remained at minus infinity; no listening claim",
+  "settings_tested": {
+    "scale_mode": "chromatic",
+    "legacy_scale": "chromatic",
+    "style": "Natural",
+    "speed": 0.35,
+    "amount": 0.85,
+    "humanize": 0.35,
+    "formant_preserve": true
+  },
+  "save_status": "Checkpoint save attempted after tests but Mac locked before action; initial sample-only concert previously saved",
+  "blocker": "Mac locked; user asked to unlock; test AU remains temporarily installed with original backup"
+}

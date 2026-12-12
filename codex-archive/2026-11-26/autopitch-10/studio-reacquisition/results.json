@@ -1,0 +1,34 @@
+{
+  "scope": "Exact frozen analyseCurrentPitchFrame body with buffer/range stubs; NOT actual integrated processor qualification",
+  "candidate_function_sha256": "e1c08629745c4b1a123122929ca686f5042cdb8f211e5d605b9d83970e54e4cf",
+  "baseline_function_sha256": "00f5344d1001f134f0cde26c777b8be7fccf28f9ad0e957d2376f735c51ff448",
+  "original": {
+    "candidate_pass": 66,
+    "r5_pass": 39,
+    "total": 66
+  },
+  "independent": {
+    "candidate_pass": 260,
+    "r5_pass": 160,
+    "total": 264,
+    "old_pass_new_fail": [],
+    "failed_gates": [
+      {
+        "old": "FAIL rate=96000 case=down-second correct=0/83 voiced=83 worst=1206.270 glitch=0",
+        "new": "FAIL rate=96000 case=down-second correct=18/83 voiced=83 worst=1206.446 glitch=0"
+      },
+      {
+        "old": "FAIL rate=96000 case=stationary-second correct=0/83 voiced=83 worst=1206.060 glitch=0",
+        "new": "FAIL rate=96000 case=stationary-second correct=40/83 voiced=83 worst=1206.236 glitch=0"
+      },
+      {
+        "old": "FAIL rate=96000 case=stationary-noise035 correct=5/83 voiced=83 worst=86.046 glitch=0",
+        "new": "FAIL rate=96000 case=stationary-noise035 correct=77/83 voiced=83 worst=56.778 glitch=0"
+      },
+      {
+        "old": "FAIL rate=96000 case=down-noise035 correct=4/83 voiced=83 worst=85.760 glitch=0",
+        "new": "FAIL rate=96000 case=down-noise035 correct=77/83 voiced=83 worst=55.980 glitch=0"
+      }
+    ]
+  }
+}

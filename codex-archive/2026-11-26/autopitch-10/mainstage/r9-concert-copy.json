@@ -1,0 +1,66 @@
+{
+  "utc": "2026-12-04T21:25:59.646568+00:00",
+  "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/Auto Pitch R5 Qualification.concert",
+  "target": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/Auto Pitch R9 Qualification.concert",
+  "source_and_copy_inventory": {
+    "Concert.patch/1.1s Vocal Plate.cst": {
+      "bytes": 12709,
+      "sha256": "deacfd9181152da19c8f68734852add517a822bbb574d5f517dcd9d933514ae4"
+    },
+    "Concert.patch/Main.cst": {
+      "bytes": 1849,
+      "sha256": "dc824e3285922d562de6a9835c845e88f3ce865570725f891c77d78f629e090c"
+    },
+    "Concert.patch/Master.cst": {
+      "bytes": 10787,
+      "sha256": "3e5223136688c3a43fd294d135e26f56705d212dfd71d5d06d7675309bfcd020"
+    },
+    "Concert.patch/Metronome.cst": {
+      "bytes": 3069,
+      "sha256": "dff31d340b6c4203ad9a8ce7722a757fc9cd53ba74e9a48ac5fd496ce4bdea2f"
+    },
+    "Concert.patch/My Song.patch/Natural Vocal.patch/Natural Vocal.cst": {
+      "bytes": 10000,
+      "sha256": "06149f0d756ef56ef941c9c7cf3fd57a58cc41f87b62669bad04ae85de9f61c0"
+    },
+    "Concert.patch/My Song.patch/Natural Vocal.patch/data.plist": {
+      "bytes": 22049,
+      "sha256": "c6651ba0f5a5d2cb3ff0ff75115596a32793137d7a006998f03701aac8ca6380"
+    },
+    "Concert.patch/My Song.patch/Playback.cst": {
+      "bytes": 30305,
+      "sha256": "77c402df2cb17024c497e33ceffe4b81d9a343365b641bbf5ccd1785bdb044a7"
+    },
+    "Concert.patch/My Song.patch/data.plist": {
+      "bytes": 36790,
+      "sha256": "c4f58577ecd1a8017a2d97b95c11041a34007727f94e21c0ae0f877ef6c47db8"
+    },
+    "Concert.patch/data.plist": {
+      "bytes": 46990,
+      "sha256": "d7837564aa7117c910eb4990e89404a19d3bc6e0331039f42afc209b18154a13"
+    },
+    "Playback/vocadito_1.wav": {
+      "bytes": 2943260,
+      "sha256": "2dea9602d47febb7c002c09455ff184e44a4c20eba65d38207f8bbbaadc40c1e"
+    },
+    "base.plistZ": {
+      "bytes": 357,
+      "sha256": "d6db7676c0a2883fbb019b4280bda0752a9aa59c4c84a4d8f7e4e05ee7bddd51"
+    },
+    "data.plist": {
+      "bytes": 862,
+      "sha256": "6749b2fcf74439b9c7257fec162a7e0fbe92b3cd9f57c590794e31f391b4f232"
+    },
+    "workspace.layout/layoutPreview.jpg": {
+      "bytes": 50080,
+      "sha256": "3b650cbd7c8293e5a15c87f39575b7171baf7acbfb8286ef9e87b41813c60ecb"
+    },
+    "workspace.layout/setupZ.layout": {
+      "bytes": 26936,
+      "sha256": "5030f851bbf24c721feb8696e3ffa16e8550f018022af34484acc8100df71400"
+    }
+  },
+  "scope": "Copy of own saved qualification concert only; no original user concert touched, no GUI open yet.",
+  "hosts_before": [],
+  "matches_saved_r5_checkpoint": true
+}

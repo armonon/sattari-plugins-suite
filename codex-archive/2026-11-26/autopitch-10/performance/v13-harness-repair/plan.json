@@ -1,0 +1,37 @@
+{
+  "registered_utc": "2026-12-04T20:23:47.075846+00:00",
+  "scope": "Harness-only repair: iterate selected initialized profiles during gain automation. Original v10/runners/pilot failures preserved. Production R8 unchanged. Diagnostic runs are not quiet timing qualification.",
+  "cause": "v10 soak allocates4voices but only selected instances; pos0automation dereferences all4 including null Units. Crash report matches Unit::id/setPlain/soak at address0x10.",
+  "expected_diff": "One line in .mm; version/path substitutions only in three runner clones.",
+  "originals": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v10.mm": "8f5ac52fecc90c3c527cb60ff53772f5c9e7c2e3e0024e9d61d6650a8577d563",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v10": "3d017c516fb09ddf62fb64bc3b0afc553fc43674704f34aeb07e826648cdc779",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py": "b167965276fa302f4313e4b22c17f624ac29a112b958e426d0bf2f3b5d0599ec",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_sustained_v10.py": "a968b8ca6aafd91c7d38b5ffe298d541c82377424cf8a9d6fa3eccdca7bcfe6e",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_plan.py": "fe601d1b0d0d4c6b41e5c0654baeb9368b7771ea6ee4c7f409f5209645ad48cc"
+  },
+  "source_sha256": "825133a615f573db12e2054ca27c18db65e3b09da47345cc0afaa68de04acfd1",
+  "runners": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py": {
+      "sha256": "ec7f224f9083aec77825d0655f677c88c5621e3b944ae4db6a69147128f7bd92",
+      "base": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+      "base_sha256": "b167965276fa302f4313e4b22c17f624ac29a112b958e426d0bf2f3b5d0599ec"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_sustained_v13.py": {
+      "sha256": "d968b120489efc0a0bd905682390f46a4d55a82aa8f543fe1c2f0caca8f6182b",
+      "base": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_sustained_v10.py",
+      "base_sha256": "a968b8ca6aafd91c7d38b5ffe298d541c82377424cf8a9d6fa3eccdca7bcfe6e"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_plan_v13.py": {
+      "sha256": "b6bf448f33a127c8504a5d54ff79d86986be474c110ef19fa1a9b36a5f7ae1f4",
+      "base": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_plan.py",
+      "base_sha256": "fe601d1b0d0d4c6b41e5c0654baeb9368b7771ea6ee4c7f409f5209645ad48cc"
+    }
+  },
+  "tests": [
+    "All4 single-profile accelerated6.013s tests on botharchitectures, actual R8 AU, profiles0..3",
+    "Four-profile and Transpose accelerated6.013s on botharchitectures; compare deterministic audio/health summary fields to originalv10 while timing remains diagnostic",
+    "Original budget-self-test6checks botharchitectures",
+    "Separate include-of-actual-v13 finishTiming positive/negative controls: preserved final partial callback and enforcedCPU gate returns0/1 respectively."
+  ]
+}

@@ -1,0 +1,597 @@
+{
+  "created_utc": "2026-12-04T20:34:57.160988+00:00",
+  "candidate": "R8 source44c6810",
+  "au_sha256": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "run_summary_sha256": "39b84b5de66b2de9b3e0b7e97d12d736a7ad1ac272e1e66f7f8c92a7112c7e6f",
+  "completed": true,
+  "passed_settings": 11,
+  "total_settings": 15,
+  "harness_repair": "v10 selected-profile automation dereferenced uninitialized slots; v13 changes only selected-profile iteration. Prior12crashes are harness failures, retained separately.",
+  "interpretation": "Direct AU caller-thread CPU gate with actual frame durations and unchanged thresholds. Normal OS/MainStage background uncontrolled. Wall overruns are preserved separately and preclude an audio-device deadline claim. Four failed settings require investigation; no blanket pass or10/10.",
+  "settings": [
+    {
+      "name": "transpose-96000-512",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 96000,
+      "block": 512,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 4.0,
+          "callbacks": 5625.0,
+          "first_frames": 512.0,
+          "first_wall_ms": 1.143334,
+          "first_cpu_ms": 1.128833,
+          "last_frames": 512.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 2.643417,
+          "last_cpu_ms": 2.644542,
+          "minimum_frames": 512.0,
+          "maximum_frames": 512.0,
+          "late_wall": 2.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 1.640539125,
+          "max_cpu_budget_ratio": 0.943921875
+        }
+      ],
+      "summary_lines": [
+        "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=0 cpu_p99_ms=4.262541 cpu_p999_ms=4.823958 cpu_max_ms=5.034250 max_wall_minus_cpu_ms=7.313834",
+        "CALLBACK_TIMING profile=4 callbacks=5625 first_frames=512 first_wall_ms=1.143334000 first_cpu_ms=1.128833000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.643417000 last_cpu_ms=2.644542000 minimum_frames=512 maximum_frames=512 late_wall=2 late_cpu=0 max_wall_budget_ratio=1.640539125 max_cpu_budget_ratio=0.943921875",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=10 failures=0"
+      ]
+    },
+    {
+      "name": "transpose-96000-1024",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": true,
+      "rate": 96000,
+      "block": 1024,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 4.0,
+          "callbacks": 2813.0,
+          "first_frames": 1024.0,
+          "first_wall_ms": 0.395,
+          "first_cpu_ms": 0.395167,
+          "last_frames": 512.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 2.732625,
+          "last_cpu_ms": 2.734209,
+          "minimum_frames": 512.0,
+          "maximum_frames": 1024.0,
+          "late_wall": 0.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 0.699246094,
+          "max_cpu_budget_ratio": 0.684691406
+        }
+      ],
+      "summary_lines": [
+        "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=0 cpu_p99_ms=5.689500 cpu_p999_ms=6.323000 cpu_max_ms=7.303375 max_wall_minus_cpu_ms=3.937542",
+        "CALLBACK_TIMING profile=4 callbacks=2813 first_frames=1024 first_wall_ms=0.395000000 first_cpu_ms=0.395167000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.732625000 last_cpu_ms=2.734209000 minimum_frames=512 maximum_frames=1024 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.699246094 max_cpu_budget_ratio=0.684691406",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=10 failures=0"
+      ]
+    },
+    {
+      "name": "live-p1-48000-64",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 1.0,
+          "callbacks": 22500.0,
+          "first_frames": 64.0,
+          "first_wall_ms": 0.432834,
+          "first_cpu_ms": 0.433083,
+          "last_frames": 64.0,
+          "last_budget_ms": 1.333333333,
+          "last_wall_ms": 0.639333,
+          "last_cpu_ms": 0.640583,
+          "minimum_frames": 64.0,
+          "maximum_frames": 64.0,
+          "late_wall": 1953.0,
+          "late_cpu": 1856.0,
+          "max_wall_budget_ratio": 18.273,
+          "max_cpu_budget_ratio": 1.3633125
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=1 late_cpu_callbacks=1856 cpu_p99_ms=1.496209 cpu_p999_ms=1.569459 cpu_max_ms=1.817750 max_wall_minus_cpu_ms=24.162459",
+        "CALLBACK_TIMING profile=-1 callbacks=22500 first_frames=64 first_wall_ms=0.432834000 first_cpu_ms=0.433083000 last_frames=64 last_budget_ms=1.333333333 last_wall_ms=0.639333000 last_cpu_ms=0.640583000 minimum_frames=64 maximum_frames=64 late_wall=1953 late_cpu=1856 max_wall_budget_ratio=18.273000000 max_cpu_budget_ratio=1.363312500",
+        "CALLBACK_TIMING profile=1 callbacks=22500 first_frames=64 first_wall_ms=0.432834000 first_cpu_ms=0.433083000 last_frames=64 last_budget_ms=1.333333333 last_wall_ms=0.639333000 last_cpu_ms=0.640583000 minimum_frames=64 maximum_frames=64 late_wall=1953 late_cpu=1856 max_wall_budget_ratio=18.273000000 max_cpu_budget_ratio=1.363312500",
+        "CPU_QUALIFICATION individual_callback_budget_pass=0 late_cpu_callbacks=1856 serial_batch_budget_pass=0 late_cpu_batches=1856 gate_enforced=1",
+        "FAIL render-cpu-budget ",
+        "SUMMARY checks=3 failures=1"
+      ]
+    },
+    {
+      "name": "live-p1-48000-128",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 1.0,
+          "callbacks": 11250.0,
+          "first_frames": 128.0,
+          "first_wall_ms": 0.33775,
+          "first_cpu_ms": 0.338167,
+          "last_frames": 128.0,
+          "last_budget_ms": 2.666666667,
+          "last_wall_ms": 0.312,
+          "last_cpu_ms": 0.312375,
+          "minimum_frames": 128.0,
+          "maximum_frames": 128.0,
+          "late_wall": 43.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 6.89701575,
+          "max_cpu_budget_ratio": 0.632468625
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=1 late_cpu_callbacks=0 cpu_p99_ms=1.541542 cpu_p999_ms=1.613250 cpu_max_ms=1.686583 max_wall_minus_cpu_ms=18.138417",
+        "CALLBACK_TIMING profile=-1 callbacks=11250 first_frames=128 first_wall_ms=0.337750000 first_cpu_ms=0.338167000 last_frames=128 last_budget_ms=2.666666667 last_wall_ms=0.312000000 last_cpu_ms=0.312375000 minimum_frames=128 maximum_frames=128 late_wall=43 late_cpu=0 max_wall_budget_ratio=6.897015750 max_cpu_budget_ratio=0.632468625",
+        "CALLBACK_TIMING profile=1 callbacks=11250 first_frames=128 first_wall_ms=0.337750000 first_cpu_ms=0.338167000 last_frames=128 last_budget_ms=2.666666667 last_wall_ms=0.312000000 last_cpu_ms=0.312375000 minimum_frames=128 maximum_frames=128 late_wall=43 late_cpu=0 max_wall_budget_ratio=6.897015750 max_cpu_budget_ratio=0.632468625",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "live-p1-96000-128",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 1.0,
+          "callbacks": 22500.0,
+          "first_frames": 128.0,
+          "first_wall_ms": 0.507083,
+          "first_cpu_ms": 0.50725,
+          "last_frames": 128.0,
+          "last_budget_ms": 1.333333333,
+          "last_wall_ms": 0.951958,
+          "last_cpu_ms": 0.953792,
+          "minimum_frames": 128.0,
+          "maximum_frames": 128.0,
+          "late_wall": 2695.0,
+          "late_cpu": 2586.0,
+          "max_wall_budget_ratio": 3.5662185,
+          "max_cpu_budget_ratio": 1.28790675
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=1 late_cpu_callbacks=2586 cpu_p99_ms=1.553083 cpu_p999_ms=1.632125 cpu_max_ms=1.717209 max_wall_minus_cpu_ms=4.086208",
+        "CALLBACK_TIMING profile=-1 callbacks=22500 first_frames=128 first_wall_ms=0.507083000 first_cpu_ms=0.507250000 last_frames=128 last_budget_ms=1.333333333 last_wall_ms=0.951958000 last_cpu_ms=0.953792000 minimum_frames=128 maximum_frames=128 late_wall=2695 late_cpu=2586 max_wall_budget_ratio=3.566218500 max_cpu_budget_ratio=1.287906750",
+        "CALLBACK_TIMING profile=1 callbacks=22500 first_frames=128 first_wall_ms=0.507083000 first_cpu_ms=0.507250000 last_frames=128 last_budget_ms=1.333333333 last_wall_ms=0.951958000 last_cpu_ms=0.953792000 minimum_frames=128 maximum_frames=128 late_wall=2695 late_cpu=2586 max_wall_budget_ratio=3.566218500 max_cpu_budget_ratio=1.287906750",
+        "CPU_QUALIFICATION individual_callback_budget_pass=0 late_cpu_callbacks=2586 serial_batch_budget_pass=0 late_cpu_batches=2586 gate_enforced=1",
+        "FAIL render-cpu-budget ",
+        "SUMMARY checks=3 failures=1"
+      ]
+    },
+    {
+      "name": "live-p2-48000-64",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 2.0,
+          "callbacks": 22500.0,
+          "first_frames": 64.0,
+          "first_wall_ms": 0.319833,
+          "first_cpu_ms": 0.320041,
+          "last_frames": 64.0,
+          "last_budget_ms": 1.333333333,
+          "last_wall_ms": 0.114,
+          "last_cpu_ms": 0.114333,
+          "minimum_frames": 64.0,
+          "maximum_frames": 64.0,
+          "late_wall": 12.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 3.5771565,
+          "max_cpu_budget_ratio": 0.463875
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=2 late_cpu_callbacks=0 cpu_p99_ms=0.490666 cpu_p999_ms=0.548583 cpu_max_ms=0.618500 max_wall_minus_cpu_ms=4.654334",
+        "CALLBACK_TIMING profile=-1 callbacks=22500 first_frames=64 first_wall_ms=0.319833000 first_cpu_ms=0.320041000 last_frames=64 last_budget_ms=1.333333333 last_wall_ms=0.114000000 last_cpu_ms=0.114333000 minimum_frames=64 maximum_frames=64 late_wall=12 late_cpu=0 max_wall_budget_ratio=3.577156500 max_cpu_budget_ratio=0.463875000",
+        "CALLBACK_TIMING profile=2 callbacks=22500 first_frames=64 first_wall_ms=0.319833000 first_cpu_ms=0.320041000 last_frames=64 last_budget_ms=1.333333333 last_wall_ms=0.114000000 last_cpu_ms=0.114333000 minimum_frames=64 maximum_frames=64 late_wall=12 late_cpu=0 max_wall_budget_ratio=3.577156500 max_cpu_budget_ratio=0.463875000",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "live-p2-48000-128",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 2.0,
+          "callbacks": 11250.0,
+          "first_frames": 128.0,
+          "first_wall_ms": 0.863875,
+          "first_cpu_ms": 0.851125,
+          "last_frames": 128.0,
+          "last_budget_ms": 2.666666667,
+          "last_wall_ms": 0.4075,
+          "last_cpu_ms": 0.408542,
+          "minimum_frames": 128.0,
+          "maximum_frames": 128.0,
+          "late_wall": 9.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 3.7396095,
+          "max_cpu_budget_ratio": 0.319171875
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=2 late_cpu_callbacks=0 cpu_p99_ms=0.508583 cpu_p999_ms=0.559458 cpu_max_ms=0.851125 max_wall_minus_cpu_ms=9.901834",
+        "CALLBACK_TIMING profile=-1 callbacks=11250 first_frames=128 first_wall_ms=0.863875000 first_cpu_ms=0.851125000 last_frames=128 last_budget_ms=2.666666667 last_wall_ms=0.407500000 last_cpu_ms=0.408542000 minimum_frames=128 maximum_frames=128 late_wall=9 late_cpu=0 max_wall_budget_ratio=3.739609500 max_cpu_budget_ratio=0.319171875",
+        "CALLBACK_TIMING profile=2 callbacks=11250 first_frames=128 first_wall_ms=0.863875000 first_cpu_ms=0.851125000 last_frames=128 last_budget_ms=2.666666667 last_wall_ms=0.407500000 last_cpu_ms=0.408542000 minimum_frames=128 maximum_frames=128 late_wall=9 late_cpu=0 max_wall_budget_ratio=3.739609500 max_cpu_budget_ratio=0.319171875",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "live-p2-96000-128",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 2.0,
+          "callbacks": 22500.0,
+          "first_frames": 128.0,
+          "first_wall_ms": 0.318875,
+          "first_cpu_ms": 0.319083,
+          "last_frames": 128.0,
+          "last_budget_ms": 1.333333333,
+          "last_wall_ms": 0.315667,
+          "last_cpu_ms": 0.317,
+          "minimum_frames": 128.0,
+          "maximum_frames": 128.0,
+          "late_wall": 29.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 4.632375,
+          "max_cpu_budget_ratio": 0.45946875
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=2 late_cpu_callbacks=0 cpu_p99_ms=0.496000 cpu_p999_ms=0.548333 cpu_max_ms=0.612625 max_wall_minus_cpu_ms=5.907125",
+        "CALLBACK_TIMING profile=-1 callbacks=22500 first_frames=128 first_wall_ms=0.318875000 first_cpu_ms=0.319083000 last_frames=128 last_budget_ms=1.333333333 last_wall_ms=0.315667000 last_cpu_ms=0.317000000 minimum_frames=128 maximum_frames=128 late_wall=29 late_cpu=0 max_wall_budget_ratio=4.632375000 max_cpu_budget_ratio=0.459468750",
+        "CALLBACK_TIMING profile=2 callbacks=22500 first_frames=128 first_wall_ms=0.318875000 first_cpu_ms=0.319083000 last_frames=128 last_budget_ms=1.333333333 last_wall_ms=0.315667000 last_cpu_ms=0.317000000 minimum_frames=128 maximum_frames=128 late_wall=29 late_cpu=0 max_wall_budget_ratio=4.632375000 max_cpu_budget_ratio=0.459468750",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "live-p3-48000-64",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 3.0,
+          "callbacks": 22500.0,
+          "first_frames": 64.0,
+          "first_wall_ms": 0.607958,
+          "first_cpu_ms": 0.5525,
+          "last_frames": 64.0,
+          "last_budget_ms": 1.333333333,
+          "last_wall_ms": 1.173416,
+          "last_cpu_ms": 1.175084,
+          "minimum_frames": 64.0,
+          "maximum_frames": 64.0,
+          "late_wall": 174.0,
+          "late_cpu": 32.0,
+          "max_wall_budget_ratio": 45.46421925,
+          "max_cpu_budget_ratio": 1.08853125
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=3 late_cpu_callbacks=32 cpu_p99_ms=1.268042 cpu_p999_ms=1.342375 cpu_max_ms=1.451375 max_wall_minus_cpu_ms=59.905168",
+        "CALLBACK_TIMING profile=-1 callbacks=22500 first_frames=64 first_wall_ms=0.607958000 first_cpu_ms=0.552500000 last_frames=64 last_budget_ms=1.333333333 last_wall_ms=1.173416000 last_cpu_ms=1.175084000 minimum_frames=64 maximum_frames=64 late_wall=174 late_cpu=32 max_wall_budget_ratio=45.464219250 max_cpu_budget_ratio=1.088531250",
+        "CALLBACK_TIMING profile=3 callbacks=22500 first_frames=64 first_wall_ms=0.607958000 first_cpu_ms=0.552500000 last_frames=64 last_budget_ms=1.333333333 last_wall_ms=1.173416000 last_cpu_ms=1.175084000 minimum_frames=64 maximum_frames=64 late_wall=174 late_cpu=32 max_wall_budget_ratio=45.464219250 max_cpu_budget_ratio=1.088531250",
+        "CPU_QUALIFICATION individual_callback_budget_pass=0 late_cpu_callbacks=32 serial_batch_budget_pass=0 late_cpu_batches=32 gate_enforced=1",
+        "FAIL render-cpu-budget ",
+        "SUMMARY checks=3 failures=1"
+      ]
+    },
+    {
+      "name": "live-p3-48000-128",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 3.0,
+          "callbacks": 11250.0,
+          "first_frames": 128.0,
+          "first_wall_ms": 0.309625,
+          "first_cpu_ms": 0.309917,
+          "last_frames": 128.0,
+          "last_budget_ms": 2.666666667,
+          "last_wall_ms": 1.190416,
+          "last_cpu_ms": 1.192416,
+          "minimum_frames": 128.0,
+          "maximum_frames": 128.0,
+          "late_wall": 4.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 2.033984625,
+          "max_cpu_budget_ratio": 0.543640875
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=3 late_cpu_callbacks=0 cpu_p99_ms=1.314208 cpu_p999_ms=1.383167 cpu_max_ms=1.449709 max_wall_minus_cpu_ms=4.451959",
+        "CALLBACK_TIMING profile=-1 callbacks=11250 first_frames=128 first_wall_ms=0.309625000 first_cpu_ms=0.309917000 last_frames=128 last_budget_ms=2.666666667 last_wall_ms=1.190416000 last_cpu_ms=1.192416000 minimum_frames=128 maximum_frames=128 late_wall=4 late_cpu=0 max_wall_budget_ratio=2.033984625 max_cpu_budget_ratio=0.543640875",
+        "CALLBACK_TIMING profile=3 callbacks=11250 first_frames=128 first_wall_ms=0.309625000 first_cpu_ms=0.309917000 last_frames=128 last_budget_ms=2.666666667 last_wall_ms=1.190416000 last_cpu_ms=1.192416000 minimum_frames=128 maximum_frames=128 late_wall=4 late_cpu=0 max_wall_budget_ratio=2.033984625 max_cpu_budget_ratio=0.543640875",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "live-p3-96000-128",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 3.0,
+          "callbacks": 22500.0,
+          "first_frames": 128.0,
+          "first_wall_ms": 0.809416,
+          "first_cpu_ms": 0.809708,
+          "last_frames": 128.0,
+          "last_budget_ms": 1.333333333,
+          "last_wall_ms": 1.181375,
+          "last_cpu_ms": 1.159125,
+          "minimum_frames": 128.0,
+          "maximum_frames": 128.0,
+          "late_wall": 438.0,
+          "late_cpu": 93.0,
+          "max_wall_budget_ratio": 2.98828125,
+          "max_cpu_budget_ratio": 1.16874975
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=3 late_cpu_callbacks=93 cpu_p99_ms=1.303458 cpu_p999_ms=1.371625 cpu_max_ms=1.558333 max_wall_minus_cpu_ms=3.154625",
+        "CALLBACK_TIMING profile=-1 callbacks=22500 first_frames=128 first_wall_ms=0.809416000 first_cpu_ms=0.809708000 last_frames=128 last_budget_ms=1.333333333 last_wall_ms=1.181375000 last_cpu_ms=1.159125000 minimum_frames=128 maximum_frames=128 late_wall=438 late_cpu=93 max_wall_budget_ratio=2.988281250 max_cpu_budget_ratio=1.168749750",
+        "CALLBACK_TIMING profile=3 callbacks=22500 first_frames=128 first_wall_ms=0.809416000 first_cpu_ms=0.809708000 last_frames=128 last_budget_ms=1.333333333 last_wall_ms=1.181375000 last_cpu_ms=1.159125000 minimum_frames=128 maximum_frames=128 late_wall=438 late_cpu=93 max_wall_budget_ratio=2.988281250 max_cpu_budget_ratio=1.168749750",
+        "CPU_QUALIFICATION individual_callback_budget_pass=0 late_cpu_callbacks=93 serial_batch_budget_pass=0 late_cpu_batches=93 gate_enforced=1",
+        "FAIL render-cpu-budget ",
+        "SUMMARY checks=3 failures=1"
+      ]
+    },
+    {
+      "name": "studio-48000-512",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": true,
+      "rate": 48000,
+      "block": 512,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 0.0,
+          "callbacks": 2813.0,
+          "first_frames": 512.0,
+          "first_wall_ms": 0.879042,
+          "first_cpu_ms": 0.879292,
+          "last_frames": 256.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 1.499833,
+          "last_cpu_ms": 1.501667,
+          "minimum_frames": 256.0,
+          "maximum_frames": 512.0,
+          "late_wall": 0.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 0.689277281,
+          "max_cpu_budget_ratio": 0.501054656
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=0 late_cpu_callbacks=0 cpu_p99_ms=4.822458 cpu_p999_ms=5.155875 cpu_max_ms=5.344583 max_wall_minus_cpu_ms=4.186582",
+        "CALLBACK_TIMING profile=-1 callbacks=2813 first_frames=512 first_wall_ms=0.879042000 first_cpu_ms=0.879292000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=1.499833000 last_cpu_ms=1.501667000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.689277281 max_cpu_budget_ratio=0.501054656",
+        "CALLBACK_TIMING profile=0 callbacks=2813 first_frames=512 first_wall_ms=0.879042000 first_cpu_ms=0.879292000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=1.499833000 last_cpu_ms=1.501667000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.689277281 max_cpu_budget_ratio=0.501054656",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "studio-96000-512",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 96000,
+      "block": 512,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 0.0,
+          "callbacks": 5625.0,
+          "first_frames": 512.0,
+          "first_wall_ms": 1.372542,
+          "first_cpu_ms": 1.372833,
+          "last_frames": 512.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 2.411834,
+          "last_cpu_ms": 2.412375,
+          "minimum_frames": 512.0,
+          "maximum_frames": 512.0,
+          "late_wall": 1.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 1.0052265,
+          "max_cpu_budget_ratio": 0.802101562
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=0 late_cpu_callbacks=0 cpu_p99_ms=3.663500 cpu_p999_ms=3.996250 cpu_max_ms=4.277875 max_wall_minus_cpu_ms=2.666625",
+        "CALLBACK_TIMING profile=-1 callbacks=5625 first_frames=512 first_wall_ms=1.372542000 first_cpu_ms=1.372833000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.411834000 last_cpu_ms=2.412375000 minimum_frames=512 maximum_frames=512 late_wall=1 late_cpu=0 max_wall_budget_ratio=1.005226500 max_cpu_budget_ratio=0.802101562",
+        "CALLBACK_TIMING profile=0 callbacks=5625 first_frames=512 first_wall_ms=1.372542000 first_cpu_ms=1.372833000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.411834000 last_cpu_ms=2.412375000 minimum_frames=512 maximum_frames=512 late_wall=1 late_cpu=0 max_wall_budget_ratio=1.005226500 max_cpu_budget_ratio=0.802101562",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "studio-96000-1024",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false,
+      "rate": 96000,
+      "block": 1024,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 0.0,
+          "callbacks": 2813.0,
+          "first_frames": 1024.0,
+          "first_wall_ms": 2.9945,
+          "first_cpu_ms": 2.989875,
+          "last_frames": 512.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 2.14475,
+          "last_cpu_ms": 2.145375,
+          "minimum_frames": 512.0,
+          "maximum_frames": 1024.0,
+          "late_wall": 1.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 1.347253875,
+          "max_cpu_budget_ratio": 0.613183594
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=0 late_cpu_callbacks=0 cpu_p99_ms=5.240334 cpu_p999_ms=5.756958 cpu_max_ms=6.540625 max_wall_minus_cpu_ms=9.410291",
+        "CALLBACK_TIMING profile=-1 callbacks=2813 first_frames=1024 first_wall_ms=2.994500000 first_cpu_ms=2.989875000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.144750000 last_cpu_ms=2.145375000 minimum_frames=512 maximum_frames=1024 late_wall=1 late_cpu=0 max_wall_budget_ratio=1.347253875 max_cpu_budget_ratio=0.613183594",
+        "CALLBACK_TIMING profile=0 callbacks=2813 first_frames=1024 first_wall_ms=2.994500000 first_cpu_ms=2.989875000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.144750000 last_cpu_ms=2.145375000 minimum_frames=512 maximum_frames=1024 late_wall=1 late_cpu=0 max_wall_budget_ratio=1.347253875 max_cpu_budget_ratio=0.613183594",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=3 failures=0"
+      ]
+    },
+    {
+      "name": "four-profile-48000-512",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": true,
+      "rate": 48000,
+      "block": 512,
+      "seconds": 30.0,
+      "callback_timing": [
+        {
+          "profile": 0.0,
+          "callbacks": 2813.0,
+          "first_frames": 512.0,
+          "first_wall_ms": 0.950417,
+          "first_cpu_ms": 0.940375,
+          "last_frames": 256.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 0.437583,
+          "last_cpu_ms": 0.437916,
+          "minimum_frames": 256.0,
+          "maximum_frames": 512.0,
+          "late_wall": 0.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 0.270683625,
+          "max_cpu_budget_ratio": 0.247441406
+        },
+        {
+          "profile": 1.0,
+          "callbacks": 2813.0,
+          "first_frames": 512.0,
+          "first_wall_ms": 1.256084,
+          "first_cpu_ms": 1.256334,
+          "last_frames": 256.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 0.458166,
+          "last_cpu_ms": 0.458417,
+          "minimum_frames": 256.0,
+          "maximum_frames": 512.0,
+          "late_wall": 0.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 0.195917906,
+          "max_cpu_budget_ratio": 0.1604805
+        },
+        {
+          "profile": 2.0,
+          "callbacks": 2813.0,
+          "first_frames": 512.0,
+          "first_wall_ms": 0.784875,
+          "first_cpu_ms": 0.785042,
+          "last_frames": 256.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 0.16425,
+          "last_cpu_ms": 0.1645,
+          "minimum_frames": 256.0,
+          "maximum_frames": 512.0,
+          "late_wall": 0.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 0.077793,
+          "max_cpu_budget_ratio": 0.073597687
+        },
+        {
+          "profile": 3.0,
+          "callbacks": 2813.0,
+          "first_frames": 512.0,
+          "first_wall_ms": 0.653625,
+          "first_cpu_ms": 0.653834,
+          "last_frames": 256.0,
+          "last_budget_ms": 5.333333333,
+          "last_wall_ms": 0.376166,
+          "last_cpu_ms": 0.376417,
+          "minimum_frames": 256.0,
+          "maximum_frames": 512.0,
+          "late_wall": 0.0,
+          "late_cpu": 0.0,
+          "max_wall_budget_ratio": 0.335308594,
+          "max_cpu_budget_ratio": 0.116992125
+        }
+      ],
+      "summary_lines": [
+        "SOAK_CPU profile=0 late_cpu_callbacks=0 cpu_p99_ms=2.201792 cpu_p999_ms=2.446833 cpu_max_ms=2.639375 max_wall_minus_cpu_ms=1.024166",
+        "SOAK_CPU profile=1 late_cpu_callbacks=0 cpu_p99_ms=1.465292 cpu_p999_ms=1.605625 cpu_max_ms=1.711792 max_wall_minus_cpu_ms=0.813041",
+        "SOAK_CPU profile=2 late_cpu_callbacks=0 cpu_p99_ms=0.408125 cpu_p999_ms=0.502542 cpu_max_ms=0.785042 max_wall_minus_cpu_ms=0.459875",
+        "SOAK_CPU profile=3 late_cpu_callbacks=0 cpu_p99_ms=1.094541 cpu_p999_ms=1.153458 cpu_max_ms=1.247916 max_wall_minus_cpu_ms=2.580458",
+        "CALLBACK_TIMING profile=-1 callbacks=2813 first_frames=512 first_wall_ms=3.645001000 first_cpu_ms=3.635585000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=1.436165000 last_cpu_ms=1.437250000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.597425812 max_cpu_budget_ratio=0.501238219",
+        "CALLBACK_TIMING profile=0 callbacks=2813 first_frames=512 first_wall_ms=0.950417000 first_cpu_ms=0.940375000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.437583000 last_cpu_ms=0.437916000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.270683625 max_cpu_budget_ratio=0.247441406",
+        "CALLBACK_TIMING profile=1 callbacks=2813 first_frames=512 first_wall_ms=1.256084000 first_cpu_ms=1.256334000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.458166000 last_cpu_ms=0.458417000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.195917906 max_cpu_budget_ratio=0.160480500",
+        "CALLBACK_TIMING profile=2 callbacks=2813 first_frames=512 first_wall_ms=0.784875000 first_cpu_ms=0.785042000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.164250000 last_cpu_ms=0.164500000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.077793000 max_cpu_budget_ratio=0.073597687",
+        "CALLBACK_TIMING profile=3 callbacks=2813 first_frames=512 first_wall_ms=0.653625000 first_cpu_ms=0.653834000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.376166000 last_cpu_ms=0.376417000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.335308594 max_cpu_budget_ratio=0.116992125",
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+        "SUMMARY checks=6 failures=0"
+      ]
+    }
+  ]
+}

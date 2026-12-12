@@ -1,0 +1,56 @@
+--- a/plugins/auto-pitch/src/PluginProcessor.cpp
++++ b/plugins/auto-pitch/src/PluginProcessor.cpp
+@@ -4231,12 +4231,16 @@
+ {
+     const auto scaleName = scaleChoices[juce::jlimit (0, scaleChoices.size() - 1, origin.scale)];
+     int targetMidi = nearestScaleMidi (sourceMidi, origin.root, scaleName);
++    double targetAnchorMidi = sourceMidi;
+ 
+     if (apvts.getRawParameterValue ("midiTarget")->load() > 0.5f)
+     {
+         const int held = midiTargetNote.load (std::memory_order_relaxed);
+         if (held >= 0)
++        {
+             targetMidi = held;
++            targetAnchorMidi = (double) held;
++        }
+     }
+ 
+     // Edit Notes mask: bit-N of `enabledNotes` enables pitch-class N. If the
+@@ -4250,19 +4254,24 @@
+         if (! pcEnabled (targetMidi))
+         {
+             int searchTarget = targetMidi;
+-            for (int radius = 1; radius <= 12 && ! pcEnabled (searchTarget); ++radius)
++            double bestDistance = std::numeric_limits<double>::max();
++            const int centre = (int) std::round (targetAnchorMidi);
++            // Search the periodic scale/mask intersection by distance to the
++            // fractional source. Explicit MIDI targets retain their own anchor.
++            // Ascending candidates preserve the lower-note tie break; with no
++            // eligible intersection, retain the original unmasked target.
++            for (int candidate = centre - 12; candidate <= centre + 12; ++candidate)
+             {
+-                const int down = targetMidi - radius;
+-                const int up   = targetMidi + radius;
+-                // Honour scale: candidate must be in-scale AND enabled. Chromatic
+-                // mode passes the in-scale check trivially.
+-                auto inScale = [&] (int m) {
+-                    if (scaleName == "chromatic") return true;
+-                    const int deg = ((m - origin.root) % 12 + 12) % 12;
+-                    return scaleAllowsDegree (deg, scaleName);
+-                };
+-                if (inScale (down) && pcEnabled (down)) { searchTarget = down; break; }
+-                if (inScale (up)   && pcEnabled (up))   { searchTarget = up;   break; }
++                const int degree = ((candidate - origin.root) % 12 + 12) % 12;
++                if (! pcEnabled (candidate)
++                    || ! scaleAllowsDegree (degree, scaleName))
++                    continue;
++                const double distance = std::abs ((double) candidate - targetAnchorMidi);
++                if (distance < bestDistance)
++                {
++                    bestDistance = distance;
++                    searchTarget = candidate;
++                }
+             }
+             targetMidi = searchTarget;
+         }

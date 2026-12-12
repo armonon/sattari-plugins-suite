@@ -1,0 +1,47 @@
+{
+  "status": "Identity inputs prepared; NOT completed preflight. Package hash and focused9/popup evidence still pending.",
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/manifest.json",
+  "package_manifest_sha256": null,
+  "harness_sha256": "e8f415f5a78c5a54fc34d1ba9b66a633c1df1bc36c2cb7b73b47536d4446b114",
+  "harness_source_sha256": "62d4f07f772fea9334b230e044e01d314f968a2dbf3505ff2967a4173107a5f2",
+  "selection_manifest_sha256": "9e34f1491260bc0ca41a8d059c24bbb53c798eaf12cfab968608325cd16a86ef",
+  "input_selection": [
+    {
+      "track_id": 4,
+      "singer_id": "S3",
+      "average_pitch": 47,
+      "language": "Catalan/Valencian",
+      "input_sha256": "fc07b202eb609c975d1549be5320db116a49be1bd1fc6904e70e31cd7e44ec23"
+    },
+    {
+      "track_id": 2,
+      "singer_id": "S2",
+      "average_pitch": 65,
+      "language": "Spanish",
+      "input_sha256": "8dcc99c3b08a9a5800b793e3d65cccfb4464961f15cf8ccde25bd4c8b853d519"
+    },
+    {
+      "track_id": 20,
+      "singer_id": "S15",
+      "average_pitch": 58,
+      "language": "English",
+      "input_sha256": "feb3c31e77b7779bdfb302c7819644535804f22a90a8e21f63c393d667ec5181"
+    },
+    {
+      "track_id": 29,
+      "singer_id": "S23",
+      "average_pitch": 58,
+      "language": "French",
+      "input_sha256": "46a831ed09f60728c6bfb051e27582d2d47021805ea8c4500bf4b2d6396a71cb"
+    },
+    {
+      "track_id": 16,
+      "singer_id": "S6",
+      "average_pitch": 59,
+      "language": "Tagalog",
+      "input_sha256": "595e80b5382812702e64d5b6a8f453d9744391166d47c7020cc1d6e71e310e25"
+    }
+  ],
+  "scope": "Same15 main trials, same common0.25 gain and20second cap; no normalization, altered presets, or listener verdict."
+}

@@ -1,0 +1,107 @@
+{
+  "utc": "2026-12-04T19:47:03.766183+00:00",
+  "status": "Ready for parent review; no commit or full build. Exact approved gather32 header and frozen223-check test integrated.",
+  "target": "AutoPitchFractionalGrainContract",
+  "selector": "fractional-grain",
+  "qualifier_job_count": 30,
+  "files": {
+    "core/include/sattari_audio_core/SattariLivePitchEngine.h": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+    "plugins/auto-pitch/CMakeLists.txt": "ab15e231c5aab60a3cb7e64f63cca901895c218075ec2a579b6976852ea802b7",
+    "plugins/auto-pitch/tests/fractional_grain_contract.cpp": "54cf96559a3131d885f99016587d2ce93c2158afdfc3d7d0fcefce56309e33f7",
+    "scripts/build_autopitch_recovery.sh": "c2fb61a855341fedfe85f775293165d66328f793deea78b6b29cc7343e8b18ae",
+    "scripts/qualify_autopitch_recovery.py": "8151dd756487a66e02e439b09870383792914e34ece977e77bff2e23fbd0de83"
+  },
+  "validation": [
+    {
+      "name": "diff-check",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-fractional-diff-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "shell-syntax",
+      "command": [
+        "bash",
+        "-n",
+        "scripts/build_autopitch_recovery.sh"
+      ],
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-fractional-shell-syntax.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "test-syntax",
+      "command": [
+        "/usr/bin/c++",
+        "-std=c++17",
+        "-fsyntax-only",
+        "-Icore/include",
+        "plugins/auto-pitch/tests/fractional_grain_contract.cpp"
+      ],
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-fractional-test-syntax.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "cmake-configure",
+      "command": [
+        "cmake",
+        "-S",
+        "plugins/auto-pitch",
+        "-B",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+        "-G",
+        "Ninja"
+      ],
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-fractional-cmake-configure.log",
+      "sha256": "3c4bc9f3eca968e199fd187d772b588aaef742cd0730eb0095be017394e5e5d4"
+    },
+    {
+      "name": "target-graph",
+      "command": [
+        "ninja",
+        "-C",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+        "-t",
+        "commands",
+        "AutoPitchFractionalGrainContract"
+      ],
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-fractional-target-graph.log",
+      "sha256": "b2e087012be5061df6b79182bc03b6e3c238d514350987d3f9c1ff8c0aa3b9fd"
+    }
+  ],
+  "old_executables_unchanged": true,
+  "old_executable_hashes": {
+    "AutoPitchYinDifferenceContract": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+    "AutoPitchRubberBandPolarityContract": "eb8dc92e3e02ec553f3ba5b987d9e62ec474318cbe3957beaf684d6fd3328233",
+    "AutoPitchLiveLinkedStereoContract": "7ddbfe26320ddfcfc9118e5fb55c63477234a13f13ee37f33abef6294eaa9627",
+    "AutoPitchNeuralConsumptionContract": "2eb7cdabdd364c8682f7da87f47866ef0c39f43093c0ed22046a0c712160fc55",
+    "AutoPitchFormantControlsContract": "019161bfaf35aacd1a2f58264cb70ab1740a39b3d642c5f14a955fff8803ad12",
+    "AutoPitchPopupControlsContract": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "AutoPitchLivePitchReacquisitionContract": "3335378c597ece4afece92791e2bf42aab1a19c3ded700b74de8cf031ab1bd05",
+    "AutoPitchStudioReacquisitionContract": "8b3060e923c9f2f8805c2ec0e34abc5dafbb910b472ddd9b039a39dd78b1e23d",
+    "AutoPitchTransposeAnalysisContract": "02b54f698deb93d05fccdd68ee5f6319d01785f6ed930bb30c188ed159335e46",
+    "AutoPitchResamplerPhaseContract": "072403463196e6385c924ec8ab8f257434fa4051e386bc302cc7fb74856bd525",
+    "AutoPitchResamplerContinuityContract": "dc48400f1cb91bc776626acbd96c6251bf823f25e4b385e11d7159d544eff0c1",
+    "AutoPitchClassifierResetContract": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+    "AutoPitchRubberBandGuidanceResetContract": "d46f99f9d1d96751a6ffbd8860354b1e216cc90e491d8a82ac6c12d5d81ac8cc",
+    "AutoPitchResamplerCapacityContract": "37d5449a5c1b90e3a40c78baa8a8a469c8246c9069a894c592136fc0192c49f9",
+    "AutoPitchRubberBandSourceAlignmentContract": "83b1156f1dab57fd277fa44fe31f450a3486f0fd688980a544ecdcffe8b9a340",
+    "AutoPitchAllocationContract": "09179f5235628f2cf1bf0aee6d457e2243e295424b6f3cc678fee23d97689c62",
+    "AutoPitchLiveGuidedStereoContract": "40105d4a74f5b784c118daba08df75e5fa14a268fa6ca58775922f5705923b64",
+    "AutoPitchStereoGuidanceContract": "a19f1010c729bb649c98aad11f7b52bf006978130bd6d7848ec37a751d445b28",
+    "AutoPitchRecoveryStateContract": "fa274b84816647b4f74f864aa9d8ce7caae1ce4b2933434956fae1d37993b42b",
+    "AutoPitchCallbackScheduleContract": "8367130e1cf3b9888edb72562fc1c20d90bce9826b794a02fb72eaf4b9a70d0c",
+    "AutoPitchLiveTargetStereoContract": "a1c47d91e5833cd6e9af99dbc21ab9c407158da92407180011e891054a32b2f8",
+    "AutoPitchARAContract": "82474790b29b9747d2cb29c451fedfbf290533d49a3540d048b9fbd9b4d02b10",
+    "AutoPitchCoreContract": "ff0e6372509b62f2dfcb0cd4f39272c846b6f7e406807f1e5f7f029f86c7cd88"
+  },
+  "independent_results": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/manifest.json"
+}

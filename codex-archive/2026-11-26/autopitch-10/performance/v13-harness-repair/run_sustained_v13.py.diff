@@ -1,0 +1,11 @@
+--- run_sustained_v10.py
++++ run_sustained_v13.py
+@@ -22,7 +22,7 @@
+   for name,mode in [('four-profile','soak'),('transpose','transpose-soak')]:
+    childout=out/name
+    env=os.environ.copy();env['AUTOPITCH_READY_FILE']=str(out/(name+'.ready'));env['AUTOPITCH_START_FILE']=str(startfile)
+-   command=[sys.executable,str(q/'run_performance_v10.py'),'--bundle',str(a.bundle.resolve()),'--mode',mode,'--seconds',str(a.seconds),'--rate','48000','--block','512','--arch','arm64','--out',str(childout)]
++   command=[sys.executable,str(q/'run_performance_v13.py'),'--bundle',str(a.bundle.resolve()),'--mode',mode,'--seconds',str(a.seconds),'--rate','48000','--block','512','--arch','arm64','--out',str(childout)]
+    if a.observe_only:command.append('--observe-only')
+    f=(out/(name+'-runner.log')).open('w')
+    process=subprocess.Popen(command,stdout=f,stderr=subprocess.STDOUT,env=env,start_new_session=True)

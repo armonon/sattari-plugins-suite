@@ -1,0 +1,39 @@
+{
+  "created_utc": "2026-12-04T18:31:12.519390+00:00",
+  "source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "production_source_changed": false,
+  "scope": "Read-only production review and scratch-only diagnostics. Frozen R7 AU wrapper tested on canonical equal input samples; not a perceptual equivalence assessment.",
+  "source_header_sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+  "findings": [
+    "Original44.1k input file equality does not imply equal48k decoded PCM. ExtAudioFile clip2 arm64 vsRosetta decoded maxdifference4.172325134277344e-7.",
+    "Canonical48kfloat mono fixtures forclips2/28 reread byte-identically under both architectures using archived wrapper readAudio body.",
+    "Actual frozenR7 AU on canonical input passes24/24 robustness/parity gates ineacharchitecture, but numerical differences persist inLive renderers.",
+    "Extreme clip2 one-sample difference0.0288290121 atwrapperframe915994 persists withidentical input.",
+    "Scratchheadertrace placescorrespondingengineframe915866 within2.2e-6ofphase1. Controlledphase\u00b11e-12 reproducesone-sample0.028818678 differencewithidenticalneighbors.",
+    "Structuralphase-wrap discontinuity: immediatelybeforewrap renderedcurrentcycleend; immediatelyafterwrap old-cyclehandover readscurrentcyclestart, whichdoesnotexactlymatchendforrealnonperiodicaudio.",
+    "Exactphasevaluesinsidethefrozenproductionbinarywerenotinstrumented. Controlledexperiment supportsboundarymechanism, not anassertionofbit-identicalinternalstate.",
+    "Ultra/Rangeoutliersremainseparateunresolvedepoch/synthesisroundingdiagnostics; donotattributealltoExtremephasewrap."
+  ],
+  "proposed_followup": [
+    "Scratchcandidate shouldpreservetheoutgoingreadtrajectorythroughthecycleboundaryandcrossfadeintonewchosenepoch; do not hide byphaseepsilonorsnapping.",
+    "Freezeindependentsyntheticphase-boundaryfixturebeforecandidatework, varyingperiodfraction, ratio0.5..2, chirps, irregularwaveforms, localimpulses, samplerates, callbackpartitions, leaderhandover, reset, silence.",
+    "Gatecontinuity/sensitivityalongsidepitchcorrectness,onsetlatency,spectralaliasing,independentstereo,noallocationandexistingNoHarm; reruncanonicalarchitecturecomparisonwithoutchangingthresholds.",
+    "Verifycausalavailabilityofoutgoingreadtailforrapidperiodchanges; keepoldtailindependentofnewcyclealignmentandsharedbetweencoherentstereofollowers."
+  ],
+  "wrapper_results": {
+    "arm64": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-canonical-wrappers-arm64/summary.json",
+    "x86_64": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-canonical-wrappers-x86_64/summary.json"
+  },
+  "artifacts": {
+    "compare_canonical.py": "cfa84d09e429ee5fab8b5acfd6a84f3d5b397bb479a2e2129fecacadd2aaf3d8",
+    "canonical-reread-verification.json": "9197471585dcf51512146fd1f21a0c807e11e9ae08faed38e3b5ecca9f35cf1e",
+    "r7-canonical-crossarch-pcm.json": "ed817d70d56f51d94454511f7a8b45a375b020f45bbcf37f194bfd43a59dcdbf",
+    "PhaseSensitivityLivePitchEngine.h": "ce94e89feb85f1efedd03dde4c17b857d118607b0def33bff3d51179eb9f512e",
+    "r7-canonical-clip2-interim.json": "233c02b3175831aa067d92effc9cc44b71676d7299d529ac5d8ac2b8ff32935a",
+    "boundary_probe.mm": "51cf724a544dcd3963de1e2867c2f2f539d2a2c0c45ff2fe58e2889ec28af91e",
+    "phase_sensitivity.mm": "c14504d362180c385784c2f6abe39268ea0a8aa616c028e8296a52cfda1019db",
+    "InstrumentedLivePitchEngine.h": "4691ca2625da98069abd4e9532d719e679fd79bc763d8e3b05f3f2d8fc89e497",
+    "phase-boundary-sensitivity.json": "dc848c9917cce563beca1d450b266a14dd83f0d6f816cc06c42eccd55c21eaad",
+    "canonical-input-manifest.json": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc"
+  }
+}

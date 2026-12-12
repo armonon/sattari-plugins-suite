@@ -1,0 +1,362 @@
+[
+  {
+    "arch": "arm64",
+    "rate": 44100.0,
+    "input_fraction": 0.37,
+    "ratio": 1.5,
+    "baseline_rms": 0.0665777490841,
+    "candidate_rms": 0.0664714946757,
+    "rms_delta_db": -0.013873273309107557,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 44100.0,
+    "input_fraction": 0.37,
+    "ratio": 2.0,
+    "baseline_rms": 0.0468025401192,
+    "candidate_rms": 0.0467418955171,
+    "rms_delta_db": -0.011262078630291451,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 44100.0,
+    "input_fraction": 0.41,
+    "ratio": 1.5,
+    "baseline_rms": 0.0600183233593,
+    "candidate_rms": 0.0596272424109,
+    "rms_delta_db": -0.05678268196868472,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 44100.0,
+    "input_fraction": 0.41,
+    "ratio": 2.0,
+    "baseline_rms": 0.0417063105452,
+    "candidate_rms": 0.0413435560252,
+    "rms_delta_db": -0.07587888806432697,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 44100.0,
+    "input_fraction": 0.46,
+    "ratio": 1.5,
+    "baseline_rms": 0.0546742762295,
+    "candidate_rms": 0.0546676867552,
+    "rms_delta_db": -0.0010469072449334356,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 44100.0,
+    "input_fraction": 0.46,
+    "ratio": 2.0,
+    "baseline_rms": 0.0373484023844,
+    "candidate_rms": 0.0373296979661,
+    "rms_delta_db": -0.004351061843641952,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 48000.0,
+    "input_fraction": 0.37,
+    "ratio": 1.5,
+    "baseline_rms": 0.0665632881569,
+    "candidate_rms": 0.0664603633835,
+    "rms_delta_db": -0.013441119542623423,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 48000.0,
+    "input_fraction": 0.37,
+    "ratio": 2.0,
+    "baseline_rms": 0.0468924902173,
+    "candidate_rms": 0.0468351833125,
+    "rms_delta_db": -0.010621441755091929,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 48000.0,
+    "input_fraction": 0.41,
+    "ratio": 1.5,
+    "baseline_rms": 0.0600101035471,
+    "candidate_rms": 0.0596031200127,
+    "rms_delta_db": -0.05910764045634663,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 48000.0,
+    "input_fraction": 0.41,
+    "ratio": 2.0,
+    "baseline_rms": 0.0416247485273,
+    "candidate_rms": 0.0412513785542,
+    "rms_delta_db": -0.07826312439491781,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 48000.0,
+    "input_fraction": 0.46,
+    "ratio": 1.5,
+    "baseline_rms": 0.0546758844486,
+    "candidate_rms": 0.0546679910468,
+    "rms_delta_db": -0.001254047686021166,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 48000.0,
+    "input_fraction": 0.46,
+    "ratio": 2.0,
+    "baseline_rms": 0.037289542536,
+    "candidate_rms": 0.0372696525426,
+    "rms_delta_db": -0.004634231672977796,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 96000.0,
+    "input_fraction": 0.37,
+    "ratio": 1.5,
+    "baseline_rms": 0.0665742909634,
+    "candidate_rms": 0.0664683824082,
+    "rms_delta_db": -0.01382879933476633,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 96000.0,
+    "input_fraction": 0.37,
+    "ratio": 2.0,
+    "baseline_rms": 0.0469619763032,
+    "candidate_rms": 0.0468874008169,
+    "rms_delta_db": -0.013804131682545793,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 96000.0,
+    "input_fraction": 0.41,
+    "ratio": 1.5,
+    "baseline_rms": 0.0599932453705,
+    "candidate_rms": 0.0596023823823,
+    "rms_delta_db": -0.056774732161502084,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 96000.0,
+    "input_fraction": 0.41,
+    "ratio": 2.0,
+    "baseline_rms": 0.0415993841451,
+    "candidate_rms": 0.0413134057144,
+    "rms_delta_db": -0.0599180643303695,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 96000.0,
+    "input_fraction": 0.46,
+    "ratio": 1.5,
+    "baseline_rms": 0.0547121738042,
+    "candidate_rms": 0.0546617251081,
+    "rms_delta_db": -0.008012731412922561,
+    "passed": true
+  },
+  {
+    "arch": "arm64",
+    "rate": 96000.0,
+    "input_fraction": 0.46,
+    "ratio": 2.0,
+    "baseline_rms": 0.0374718496072,
+    "candidate_rms": 0.0374649066602,
+    "rms_delta_db": -0.0016095084597026717,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 44100.0,
+    "input_fraction": 0.37,
+    "ratio": 1.5,
+    "baseline_rms": 0.0665777490841,
+    "candidate_rms": 0.0664714946757,
+    "rms_delta_db": -0.013873273309107557,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 44100.0,
+    "input_fraction": 0.37,
+    "ratio": 2.0,
+    "baseline_rms": 0.0468025401192,
+    "candidate_rms": 0.0467418955171,
+    "rms_delta_db": -0.011262078630291451,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 44100.0,
+    "input_fraction": 0.41,
+    "ratio": 1.5,
+    "baseline_rms": 0.0600183233593,
+    "candidate_rms": 0.0596272424109,
+    "rms_delta_db": -0.05678268196868472,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 44100.0,
+    "input_fraction": 0.41,
+    "ratio": 2.0,
+    "baseline_rms": 0.0417063105452,
+    "candidate_rms": 0.0413435560252,
+    "rms_delta_db": -0.07587888806432697,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 44100.0,
+    "input_fraction": 0.46,
+    "ratio": 1.5,
+    "baseline_rms": 0.0546742762295,
+    "candidate_rms": 0.0546676867552,
+    "rms_delta_db": -0.0010469072449334356,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 44100.0,
+    "input_fraction": 0.46,
+    "ratio": 2.0,
+    "baseline_rms": 0.0373484023844,
+    "candidate_rms": 0.0373296979661,
+    "rms_delta_db": -0.004351061843641952,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 48000.0,
+    "input_fraction": 0.37,
+    "ratio": 1.5,
+    "baseline_rms": 0.0665632881569,
+    "candidate_rms": 0.0664603633835,
+    "rms_delta_db": -0.013441119542623423,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 48000.0,
+    "input_fraction": 0.37,
+    "ratio": 2.0,
+    "baseline_rms": 0.0468924902173,
+    "candidate_rms": 0.0468351833125,
+    "rms_delta_db": -0.010621441755091929,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 48000.0,
+    "input_fraction": 0.41,
+    "ratio": 1.5,
+    "baseline_rms": 0.0600101035471,
+    "candidate_rms": 0.0596031200127,
+    "rms_delta_db": -0.05910764045634663,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 48000.0,
+    "input_fraction": 0.41,
+    "ratio": 2.0,
+    "baseline_rms": 0.0416247485273,
+    "candidate_rms": 0.0412513785542,
+    "rms_delta_db": -0.07826312439491781,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 48000.0,
+    "input_fraction": 0.46,
+    "ratio": 1.5,
+    "baseline_rms": 0.0546758844486,
+    "candidate_rms": 0.0546679910468,
+    "rms_delta_db": -0.001254047686021166,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 48000.0,
+    "input_fraction": 0.46,
+    "ratio": 2.0,
+    "baseline_rms": 0.037289542536,
+    "candidate_rms": 0.0372696525426,
+    "rms_delta_db": -0.004634231672977796,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 96000.0,
+    "input_fraction": 0.37,
+    "ratio": 1.5,
+    "baseline_rms": 0.0665742909634,
+    "candidate_rms": 0.0664683824082,
+    "rms_delta_db": -0.01382879933476633,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 96000.0,
+    "input_fraction": 0.37,
+    "ratio": 2.0,
+    "baseline_rms": 0.0469619763032,
+    "candidate_rms": 0.0468874008169,
+    "rms_delta_db": -0.013804131682545793,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 96000.0,
+    "input_fraction": 0.41,
+    "ratio": 1.5,
+    "baseline_rms": 0.0599932453705,
+    "candidate_rms": 0.0596023823823,
+    "rms_delta_db": -0.056774732161502084,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 96000.0,
+    "input_fraction": 0.41,
+    "ratio": 2.0,
+    "baseline_rms": 0.0415993841451,
+    "candidate_rms": 0.0413134057144,
+    "rms_delta_db": -0.0599180643303695,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 96000.0,
+    "input_fraction": 0.46,
+    "ratio": 1.5,
+    "baseline_rms": 0.0547121738042,
+    "candidate_rms": 0.0546617251081,
+    "rms_delta_db": -0.008012731412922561,
+    "passed": true
+  },
+  {
+    "arch": "x86_64",
+    "rate": 96000.0,
+    "input_fraction": 0.46,
+    "ratio": 2.0,
+    "baseline_rms": 0.0374718496072,
+    "candidate_rms": 0.0374649066602,
+    "rms_delta_db": -0.0016095084597026717,
+    "passed": true
+  }
+]

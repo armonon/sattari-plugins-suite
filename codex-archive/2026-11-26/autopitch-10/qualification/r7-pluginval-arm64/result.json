@@ -1,0 +1,27 @@
+{
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Applications/pluginval.app/Contents/MacOS/pluginval",
+    "--strictness-level",
+    "10",
+    "--random-seed",
+    "20261126",
+    "--timeout-ms",
+    "180000",
+    "--output-dir",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-pluginval-arm64",
+    "--validate",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/VST3/Sattari Auto Pitch.vst3"
+  ],
+  "started_utc": "2026-12-04T18:13:14.073524+00:00",
+  "source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "validator_sha256": "32ec60efb9f8161f0b840103f9bd98fa455cd86ec59eb2803133b4382fa4425c",
+  "validator_version": "pluginval 1.0.4",
+  "plugin_sha256": "85a78992f2fb7a6f58332952a7f8d86a54cd493d1a47177593a39628c96751ba",
+  "scope": "VST3 strictness10; functional validation under contention, not CPU or DAW qualification",
+  "exit_code": 0,
+  "elapsed_seconds": 22.824095042073168,
+  "plugin_sha256_after": "85a78992f2fb7a6f58332952a7f8d86a54cd493d1a47177593a39628c96751ba",
+  "passed": true
+}

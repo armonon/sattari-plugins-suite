@@ -1,0 +1,21 @@
+Independent review: batched Farey rational search, V4
+
+Decision: no correctness blocker found after the strict exact-integer guard. The proposed function preserves the scalar algorithm for the supported finite resampler ratio/bound domain. No production or shared-build source was modified by this review.
+
+Monotone-prefix argument: during lower-endpoint updates, the candidate mediant is (a+n*c)/(b+n*d), which increases with n because b*c-a*d is positive. During upper-endpoint updates the analogous fraction decreases. The denominator stays positive. With exact integer numerator/denominator construction, correctly rounded division preserves this ordering, including plateaus. The original epsilon test plus direction comparison therefore remains a true prefix: an update can stop matching when it reaches the epsilon region or crosses the target, but cannot become matching again later. Testing n=2 before binary search and using an upper midpoint preserves a known-true lower bound.
+
+Limit computation: the positive quotient uses integer numerator and denominator no larger than INT_MAX. A nonintegral quotient is at least1/stepDen away from the next integer, while double division rounding error is at most approximately2^-22/stepDen in this range. It therefore cannot round across an integer before the int64 truncation; exact integral quotients are representable.
+
+Epsilon behavior: the implementation uses the original fabs(ratio-mediant)<1e-9 predicate, including its strict inequality. It batches only updates for which that predicate is false. When epsilon or direction first stops matching, the next outer iteration evaluates the same mediant and follows the original early-return path, including the b+d overflow/endpoint choice.
+
+Termination/history: floor((max_denom-baseDen)/stepDen)+1 includes exactly the last scalar update that crosses the denominator bound. If all updates match through that index, the loop exits with the same endpoints. The updated side's pa/pb or pc/pd is set to the endpoint immediately before the last batched update; the opposite side's history is untouched. This preserves the unusual final nearest-previous-endpoint rule and its strict-comparison tie behavior.
+
+Integer safety: while the loop is active, baseDen<=max_denom and stepDen>0 for the batched path. V2's int64 count/limit handles max_denom=INT_MAX and a possible limit of2147483648. The strict V4 numerator/denominator guard rejects the rounding boundary where an exact2^53+1 can round down to2^53. Accepted nonnegative endpoint arithmetic is therefore below2^53 and integer-exact; all earlier candidates are bounded by the accepted last one. The guard deliberately rejects even a potentially safe exact2^53 endpoint, which only reduces optimization coverage. stepDen=0 retains the original single-step path.
+
+Edge behavior: zero/negative denominator bounds skip the loop as before. Zero, negative ratios, NaN and negative infinity retain their old outputs for the tested bounded cases. Positive infinity and sufficiently huge positive ratios already have problematic legacy nontermination or integer-output behavior; this change does not claim to repair or newly support those inputs. The supported audio domain lies far inside the exact-integer range.
+
+Independent evidence: 532,384 exact numerator/denominator comparisons passed separately on native arm64 and Rosetta x86_64, with zero mismatches. These add every small denominator bound1..64, dense rational targets0..3 and nextafter neighbours around both epsilon edges, bounded degenerate inputs, and benign INT_MAX denominator cases. The compiled function bodies were checked against the preserved original and current V4 proposed source snapshots. The manifest also records the2^53+1 rounding example and rejection by the strict guard. This is correctness evidence; no realtime or benchmark speed claim is made here.
+
+Artifacts: review_probe.cpp, functions.inc, original-mathmisc.cpp, proposed-mathmisc.cpp, universal review_probe, arm64.log, x86_64.log, compile.log and manifest.json in this directory.
+
+Reviewed proposed source SHA256: ec8a062d4a9cc6ace16392dfeaaaa8ee4b824ecc4551c9361e942ff31ce90a48

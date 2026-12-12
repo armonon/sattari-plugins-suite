@@ -1,0 +1,111 @@
+{
+  "client_date": "2026-12-04",
+  "registered_before_observing_scores": true,
+  "dataset": "vocadito v3 DOI10.5281/zenodo.5578807",
+  "clips": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40
+  ],
+  "profiles": [
+    "Studio",
+    "Extreme",
+    "Ultra",
+    "Range"
+  ],
+  "neural_pitch": false,
+  "sample_rate_policy": "native WAV rate, no resampling/normalization",
+  "processor_quantum_samples": 128,
+  "source_selector": "default Alto/Tenor(index4), unchanged for everyclip",
+  "declared_ranges_hz": {
+    "Studio": [
+      90,
+      850
+    ],
+    "Extreme": [
+      70,
+      1100
+    ],
+    "Ultra": [
+      128,
+      1100
+    ],
+    "Range": [
+      70,
+      1100
+    ]
+  },
+  "primary_scope": "all reference F0 frames within actual recording duration; includesonsets/silence/dropouts/out-of-range vocalnotes",
+  "primary_time_basis": "causal_as_of: latest publishedprediction available at reference timestamp; no fittedlag",
+  "secondary_time_basis": "predetermined nominaltrackerwindow centers; Extreme bothlong/fastview, not selected from scores",
+  "secondary_scope": "explicitlyexclude referencevoicedframes outside declaredrange; retain unvoicedframes andreport excludedcount",
+  "metrics": [
+    "macroandmicroRPA50",
+    "RPA20",
+    "RCA50",
+    "voicingrecall",
+    "voicingfalsealarm",
+    "grosspitcherrors>200c",
+    "octaveerrors",
+    "perclipbreakdown"
+  ],
+  "not_claimed": [
+    "blindedholdout",
+    "intendednotecorrectionaccuracy",
+    "perceptualquality",
+    "physicalDAW/devicevalidation"
+  ],
+  "controls": "syntheticscoring exact/octave/voicing/delay/duplicatetimestamps validated beforecorpus",
+  "production_checkpoint": "13ad94c",
+  "registered_utc": "2026-12-04T18:08:03.602590+00:00",
+  "run_status": "Prepared only; awaiting explicit R7 build-ready signal and executable SHA256",
+  "raw_trace_center_schema": 2,
+  "secondary_center_adjustment_samples": 0,
+  "baseline_metrics_sha256": "780313d3a3e9b8f477e3abf7e2fdf253cc105c1e24e95d0e875a4bac1a14d367",
+  "known_synthetic_risks": "Two new96k Extreme-fast heavy-noise generalization failures; see vocal-diagnostics/generalization-r5-r6-comparison.json. No retuning.",
+  "outputs": [
+    "vocal-traces-r7",
+    "vocal-metrics-r7.json",
+    "vocal-run-provenance-r7.json",
+    "vocal-r6-r7-comparison.json"
+  ],
+  "build_checkpoint": "aa6afb0",
+  "expectation": "All160 raw pitch/control telemetry traces byte-identical to R6 because detection path unchanged. Vendor reset can change processed audio. Preserve every difference and all inherited R6 failures; no corpus tuning."
+}

@@ -1,0 +1,1136 @@
+{
+  "completed_utc": "2026-12-04T21:46:19.128406+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "package_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "build_provenance_sha256": "9591f3c0c17337eedeeef8d08b27bcbe61aea8a8054f1712b92110980e483c08",
+  "preflight_sha256": "7db291457eda9689ea9f8c022757541a74558a50cdd18efe83b6a8aa2c951906",
+  "passed": true,
+  "total_jobs": 64,
+  "architectures": {
+    "arm64": {
+      "expected_jobs": 32,
+      "completed_jobs": 32,
+      "passed_jobs": 32,
+      "failed_jobs": 0,
+      "jobs": [
+        {
+          "name": "allocations",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchAllocationContract",
+          "executable_sha256": "f5821be72775e3a9d1cc97d8cf0a7d6bb2bd9004fb97c22178ee0a2705255aff",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/allocations.log",
+          "log_sha256": "85b7a80489175b4c1d86303e569afae3fe5169d0ffe9944f344a2d63b08f2fd9",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract"
+          ]
+        },
+        {
+          "name": "ara",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchARAContract",
+          "executable_sha256": "180b1b6da156269eedd703f6e7c0f74905ceab66e067a89c6ab20164e8211e18",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/ara.log",
+          "log_sha256": "16f211536a9df0b20349142c9e7733c8a52f828cd1e046f596ab2a6af4a54230",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchARAContract"
+          ]
+        },
+        {
+          "name": "autokey-regression",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/autokey-regression.log",
+          "log_sha256": "d459a9062da2f2950c0f9210d281641207ce30d8421d48fe5ab5ef882a4aee7f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+            "--autokey-evidence"
+          ]
+        },
+        {
+          "name": "callback-schedule",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCallbackScheduleContract",
+          "executable_sha256": "ba3b5badc1ea97921ae20cbbc57892d09cf2278ef9a06e59ba31c75835ee6038",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/callback-schedule.log",
+          "log_sha256": "af670ff89caeab8cce2d3df55c2ff841b3bf15f2deb1d52bb8f63e66120b358e",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCallbackScheduleContract"
+          ]
+        },
+        {
+          "name": "classifier-reset",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchClassifierResetContract",
+          "executable_sha256": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/classifier-reset.log",
+          "log_sha256": "86a0e6a0d5256ea671e50b1c8a94b2f5badfa06c5c0fc784419605b2d6543f3f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract"
+          ]
+        },
+        {
+          "name": "clip",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/clip.log",
+          "log_sha256": "d25d0210e449590878a72c04de3c2e73aec4cc831ca74cd8e80eaf0744b94799",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+            "--clip-smoke"
+          ]
+        },
+        {
+          "name": "core",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/core.log",
+          "log_sha256": "bf1079b9203ef1e95515bcca58e39c1ee524a436328ec8710e3813c006998173",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract"
+          ]
+        },
+        {
+          "name": "extreme-wrap",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchExtremeWrapContinuityContract",
+          "executable_sha256": "ed18333b72bff0ea1bf6813e295df19bd4e658ba98ea573eb96b4a4738b88596",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/extreme-wrap.log",
+          "log_sha256": "57137ea30b4740f7a5309eb2bdd674387a760a647bff23bca348219479ef86ec",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchExtremeWrapContinuityContract"
+          ]
+        },
+        {
+          "name": "formant-controls",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchFormantControlsContract",
+          "executable_sha256": "2b54265bbc3630586067a926f32dbcb37427bab50c5d0dfaebddfd8021e5e793",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/formant-controls.log",
+          "log_sha256": "e051a1dc0e193d0ec0f9100f59310e30ef63651159ef50bcd51d5fd5d049048c",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFormantControlsContract"
+          ]
+        },
+        {
+          "name": "fractional-grain",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchFractionalGrainContract",
+          "executable_sha256": "a3f861c5945a86cb077166208e2087a0ccd1c6dbba6826364ec06cbb102d3f10",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/fractional-grain.log",
+          "log_sha256": "6d6e92975adb1817a4a333019c86843ce3d117f95ba5b23d17b36c956cfa2e7d",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFractionalGrainContract"
+          ]
+        },
+        {
+          "name": "guidance-reset",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRubberBandGuidanceResetContract",
+          "executable_sha256": "a51cc2edfd7eb17fbf1d3e6d7aa5c7b27fc3b6d0d50176cb7089773dc5353fec",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/guidance-reset.log",
+          "log_sha256": "ff12d0ab43481f213650654d4ac56101e92ade5e41a736f8350e3e37ae88c45c",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandGuidanceResetContract"
+          ]
+        },
+        {
+          "name": "guided-stereo",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveGuidedStereoContract",
+          "executable_sha256": "4a2767617390225fdec3cfa1feb4ad26f2624f9feec73305a01318e8d21ca7cb",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/guided-stereo.log",
+          "log_sha256": "02649ce798dacbe261c5820a02528d358b56003f10d4e8630ad9b4e9ea4b5d16",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveGuidedStereoContract"
+          ]
+        },
+        {
+          "name": "linked-stereo",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveLinkedStereoContract",
+          "executable_sha256": "1bc97ab4994369f7ab39a40d421e20a3736bf733cdfa08aeb9300de0874de1a2",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/linked-stereo.log",
+          "log_sha256": "b50cb30210e23c8883b4495c58a2c36a82f92eb59ba422f67e631f5f983eeb04",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveLinkedStereoContract"
+          ]
+        },
+        {
+          "name": "live-target-stereo",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveTargetStereoContract",
+          "executable_sha256": "3c6d91d8ad27bc80369477f9416fa0edc12bb539563921d71c9119fd6cd8aee0",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/live-target-stereo.log",
+          "log_sha256": "1c4820c80297afdcf04225d93190044e46351c02f8d8bbede10710583b7f3910",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveTargetStereoContract"
+          ]
+        },
+        {
+          "name": "live-yin",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveYinContract",
+          "executable_sha256": "a9f17d47c7361640b53397954959f1f64aff733fc5208dfb3d1c38b66193d15c",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/live-yin.log",
+          "log_sha256": "28335b5ccdb1f778d7bac49a372f8eeb0f02e278c3c13178c74e885964937d95",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveYinContract"
+          ]
+        },
+        {
+          "name": "nearest-enabled",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchNearestEnabledContract",
+          "executable_sha256": "75710b892d78575f7f03c466425df586fea6cbade66a7176ef9d0a703cfec41d",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/nearest-enabled.log",
+          "log_sha256": "323f7e83da869b01573c38db9a3c457a5c1f76547e561ed84debea325eba0c0f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNearestEnabledContract"
+          ]
+        },
+        {
+          "name": "neural-consumption",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchNeuralConsumptionContract",
+          "executable_sha256": "0d7d19d0b7bbc629badaccd69e1a29d7ec8a72f8ae24987d012ef3d375cd0ab1",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/neural-consumption.log",
+          "log_sha256": "d73c7281a01fec5335cb734b4907d28d9108f663bcf49954e00a7cec7f51094b",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNeuralConsumptionContract"
+          ]
+        },
+        {
+          "name": "phase-carry",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchResamplerPhaseContract",
+          "executable_sha256": "079fe98c2ad0d2b4c623fbf674a77bf987d4a00912f5b270f4415697ccf8a06b",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/phase-carry.log",
+          "log_sha256": "2fdb3fa9feacada7fb98fc7318f467b0bc8c77f385fbfa6aec1ace177817cce2",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract"
+          ]
+        },
+        {
+          "name": "pitch-reacquisition",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLivePitchReacquisitionContract",
+          "executable_sha256": "6c59a16c111e9e6e0d657d5bbf800817d02c572bafad87e2ff442643756b9184",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/pitch-reacquisition.log",
+          "log_sha256": "ea93fbc2ed146b346d77b78bddf8618b883e0e065984fee8b8548b004b75c2b1",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLivePitchReacquisitionContract"
+          ]
+        },
+        {
+          "name": "popup-controls",
+          "passed": true,
+          "exit_code": 0,
+          "checks": 53,
+          "executable": "AutoPitchPopupControlsContract",
+          "executable_sha256": "4fe315d4bbc2994dde2431d6e35f58f26a3c398459d036e2394e7b7c53b48b08",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/run.log",
+          "log_sha256": "2d3ea59a0d143efa094a5780c4a1771c45d319f1e33c855249ba02e44a4d96c1",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/manifest.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/AutoPitchPopupControlsContract",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/captures"
+          ],
+          "visual_inspection": {
+            "completed_utc": "2026-12-04T21:26:50.290260+00:00",
+            "images_inspected": [
+              "readout-scales.png",
+              "set-key-min.png",
+              "set-key.png",
+              "source-combo.png"
+            ],
+            "findings": [
+              "All12note labels are readable in SET KEY at minimum and normal editor sizes.",
+              "Manual readout root/scale submenu shows complete scale names, including Major/Minor Pentatonic, within the editor.",
+              "Sound-source visible rows are readable; top scroll affordance is present for earlier items.",
+              "No clipped dot-only labels or invisible menus observed."
+            ],
+            "limits": [
+              "Native source-combo screenshot still shows previous A minor readout while Rosetta shows C chromatic; both parameter keyboard assertions pass. Immediate capture timing does not establish persistent host UI timing.",
+              "Standalone native-peer render is separate from actual MainStage host verification."
+            ]
+          }
+        },
+        {
+          "name": "rational-search",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRationalSearchContract",
+          "executable_sha256": "37a9b7845ac44145eda6ebe73ac91f5b304b741ac1cd9a7689c3bc460134ebfd",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/rational-search.log",
+          "log_sha256": "149c959f06915365d7fe09238be354db832e79da671935cf42d342699de21346",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRationalSearchContract"
+          ]
+        },
+        {
+          "name": "resampler-capacity",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchResamplerCapacityContract",
+          "executable_sha256": "1374f7fccba95c77151684c3fc6710eabe936938e478d9898d46961b94858c8e",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/resampler-capacity.log",
+          "log_sha256": "e6466c2efbbc89f14fef2809f09e77ea36cd46be3d0362d55554eb7b1d1d831a",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerCapacityContract"
+          ]
+        },
+        {
+          "name": "resampler-reset",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchResamplerContinuityContract",
+          "executable_sha256": "1896a1ac41890563d33feb02bb4cf8d113dea4a09a5371642a77c618e2925a4a",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/resampler-reset.log",
+          "log_sha256": "9d07ac2d13cd63ee754b3ea989697ea29081863f72eb415753a1dcbe081fc109",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerContinuityContract"
+          ]
+        },
+        {
+          "name": "rubberband-polarity",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRubberBandPolarityContract",
+          "executable_sha256": "350dd58a502c79cde01bcda7b281ad68378e42042a95567125607a2fa6314161",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/rubberband-polarity.log",
+          "log_sha256": "23a8c48b44b03167e2d5ecbe2384f02ab1f2e63182da49f1a109bef546546f28",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandPolarityContract"
+          ]
+        },
+        {
+          "name": "source-alignment",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRubberBandSourceAlignmentContract",
+          "executable_sha256": "b818739ba10022c481c806db0d1ea96b9fb40f6f1d5cac078689f1170d28efb5",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/source-alignment.log",
+          "log_sha256": "80dc78ed7470d5b887a4736593cb5473e6d5d524a7f355ee25284fbac4edca33",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract"
+          ]
+        },
+        {
+          "name": "source-match",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/source-match.log",
+          "log_sha256": "4e805cafbb468b8f5ee720580772f4fc70b571adeac7761356e9e577cacf0b03",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+            "--source-match-smoke"
+          ]
+        },
+        {
+          "name": "state-recall",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRecoveryStateContract",
+          "executable_sha256": "48f7dfba0140050d44d5f504369a3fa1e3161558eefa74068418f9352c857832",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/state-recall.log",
+          "log_sha256": "cb57a1aa09b1864e65a50c75de2f403e1366bf3008d1dbd2110c9208fac24012",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRecoveryStateContract"
+          ]
+        },
+        {
+          "name": "stereo-guidance",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchStereoGuidanceContract",
+          "executable_sha256": "4f6dfdfd1ea19df99734a4860a7c48095fc852b44649c36c8971157fa3311ace",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/stereo-guidance.log",
+          "log_sha256": "7a5eb439dcb3195486818c4d53f857806a80c90f6bbfd670101908b83e3bb79b",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStereoGuidanceContract"
+          ]
+        },
+        {
+          "name": "studio-reacquisition",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchStudioReacquisitionContract",
+          "executable_sha256": "aaae7f5d50fb7a300043172ca6ca67a4b3c0a89a2ac26570c8bc642bcfed1476",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/studio-reacquisition.log",
+          "log_sha256": "2eec80be40a91607bf4ad495a0d92b27a59f106f08a3a371996494cb8e01e332",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStudioReacquisitionContract"
+          ]
+        },
+        {
+          "name": "supported-pitch",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchSupportedPitchContract",
+          "executable_sha256": "3f7422ff9bd4ae5b53b3ab2cd11f02bdfa983db56c072502622ee96bd7922845",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/supported-pitch.log",
+          "log_sha256": "4c72ee7abef7c6a4516dfb5a735ba87e46607a20cdb069fb9888f28343dc3cb0",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchSupportedPitchContract"
+          ]
+        },
+        {
+          "name": "transpose-analysis",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchTransposeAnalysisContract",
+          "executable_sha256": "fa6a91fc04ae21b918b8e3cf22ee774f87197b3a8a32675ba197b012f73b2d8a",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/transpose-analysis.log",
+          "log_sha256": "64dfab6cba2faa417e590cf4bae44c42537a7404187f6e03af802d53538340df",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchTransposeAnalysisContract"
+          ]
+        },
+        {
+          "name": "yin-difference",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchYinDifferenceContract",
+          "executable_sha256": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/yin-difference.log",
+          "log_sha256": "2c1e30ef1652465e11f61c25fd13a559c02b96ff7a7ff70df911b7643af5340f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-arm64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchYinDifferenceContract"
+          ]
+        }
+      ]
+    },
+    "x86_64": {
+      "expected_jobs": 32,
+      "completed_jobs": 32,
+      "passed_jobs": 32,
+      "failed_jobs": 0,
+      "jobs": [
+        {
+          "name": "allocations",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchAllocationContract",
+          "executable_sha256": "f5821be72775e3a9d1cc97d8cf0a7d6bb2bd9004fb97c22178ee0a2705255aff",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/allocations.log",
+          "log_sha256": "85b7a80489175b4c1d86303e569afae3fe5169d0ffe9944f344a2d63b08f2fd9",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract"
+          ]
+        },
+        {
+          "name": "ara",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchARAContract",
+          "executable_sha256": "180b1b6da156269eedd703f6e7c0f74905ceab66e067a89c6ab20164e8211e18",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/ara.log",
+          "log_sha256": "16f211536a9df0b20349142c9e7733c8a52f828cd1e046f596ab2a6af4a54230",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchARAContract"
+          ]
+        },
+        {
+          "name": "autokey-regression",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/autokey-regression.log",
+          "log_sha256": "d459a9062da2f2950c0f9210d281641207ce30d8421d48fe5ab5ef882a4aee7f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+            "--autokey-evidence"
+          ]
+        },
+        {
+          "name": "callback-schedule",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCallbackScheduleContract",
+          "executable_sha256": "ba3b5badc1ea97921ae20cbbc57892d09cf2278ef9a06e59ba31c75835ee6038",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/callback-schedule.log",
+          "log_sha256": "af670ff89caeab8cce2d3df55c2ff841b3bf15f2deb1d52bb8f63e66120b358e",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCallbackScheduleContract"
+          ]
+        },
+        {
+          "name": "classifier-reset",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchClassifierResetContract",
+          "executable_sha256": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/classifier-reset.log",
+          "log_sha256": "86a0e6a0d5256ea671e50b1c8a94b2f5badfa06c5c0fc784419605b2d6543f3f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract"
+          ]
+        },
+        {
+          "name": "clip",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/clip.log",
+          "log_sha256": "d25d0210e449590878a72c04de3c2e73aec4cc831ca74cd8e80eaf0744b94799",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+            "--clip-smoke"
+          ]
+        },
+        {
+          "name": "core",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/core.log",
+          "log_sha256": "530ed42ba6c1f6660749c8e91729bfc48e7e4dd9a08f7aa185a41b11612b6d04",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract"
+          ]
+        },
+        {
+          "name": "extreme-wrap",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchExtremeWrapContinuityContract",
+          "executable_sha256": "ed18333b72bff0ea1bf6813e295df19bd4e658ba98ea573eb96b4a4738b88596",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/extreme-wrap.log",
+          "log_sha256": "57137ea30b4740f7a5309eb2bdd674387a760a647bff23bca348219479ef86ec",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchExtremeWrapContinuityContract"
+          ]
+        },
+        {
+          "name": "formant-controls",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchFormantControlsContract",
+          "executable_sha256": "2b54265bbc3630586067a926f32dbcb37427bab50c5d0dfaebddfd8021e5e793",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/formant-controls.log",
+          "log_sha256": "6c6ad537733659b6d114d7a9fee9bd1568d6d3790d238cf1d4552221bb5e43a3",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFormantControlsContract"
+          ]
+        },
+        {
+          "name": "fractional-grain",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchFractionalGrainContract",
+          "executable_sha256": "a3f861c5945a86cb077166208e2087a0ccd1c6dbba6826364ec06cbb102d3f10",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/fractional-grain.log",
+          "log_sha256": "6d6e92975adb1817a4a333019c86843ce3d117f95ba5b23d17b36c956cfa2e7d",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFractionalGrainContract"
+          ]
+        },
+        {
+          "name": "guidance-reset",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRubberBandGuidanceResetContract",
+          "executable_sha256": "a51cc2edfd7eb17fbf1d3e6d7aa5c7b27fc3b6d0d50176cb7089773dc5353fec",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/guidance-reset.log",
+          "log_sha256": "ff12d0ab43481f213650654d4ac56101e92ade5e41a736f8350e3e37ae88c45c",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandGuidanceResetContract"
+          ]
+        },
+        {
+          "name": "guided-stereo",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveGuidedStereoContract",
+          "executable_sha256": "4a2767617390225fdec3cfa1feb4ad26f2624f9feec73305a01318e8d21ca7cb",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/guided-stereo.log",
+          "log_sha256": "02649ce798dacbe261c5820a02528d358b56003f10d4e8630ad9b4e9ea4b5d16",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveGuidedStereoContract"
+          ]
+        },
+        {
+          "name": "linked-stereo",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveLinkedStereoContract",
+          "executable_sha256": "1bc97ab4994369f7ab39a40d421e20a3736bf733cdfa08aeb9300de0874de1a2",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/linked-stereo.log",
+          "log_sha256": "c4a96fb1e656077e0f50243e531005dff04867a33c15886545bf7c9675daea13",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveLinkedStereoContract"
+          ]
+        },
+        {
+          "name": "live-target-stereo",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveTargetStereoContract",
+          "executable_sha256": "3c6d91d8ad27bc80369477f9416fa0edc12bb539563921d71c9119fd6cd8aee0",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/live-target-stereo.log",
+          "log_sha256": "b21b648c8cdab9fec13951fc818e7da82ad8de5201e79966c480899b0b2b62c3",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveTargetStereoContract"
+          ]
+        },
+        {
+          "name": "live-yin",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLiveYinContract",
+          "executable_sha256": "a9f17d47c7361640b53397954959f1f64aff733fc5208dfb3d1c38b66193d15c",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/live-yin.log",
+          "log_sha256": "b42bbdb582e723dbe5191b7f70ce7027a48aef43247943f671fb1bad7451244f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveYinContract"
+          ]
+        },
+        {
+          "name": "nearest-enabled",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchNearestEnabledContract",
+          "executable_sha256": "75710b892d78575f7f03c466425df586fea6cbade66a7176ef9d0a703cfec41d",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/nearest-enabled.log",
+          "log_sha256": "323f7e83da869b01573c38db9a3c457a5c1f76547e561ed84debea325eba0c0f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNearestEnabledContract"
+          ]
+        },
+        {
+          "name": "neural-consumption",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchNeuralConsumptionContract",
+          "executable_sha256": "0d7d19d0b7bbc629badaccd69e1a29d7ec8a72f8ae24987d012ef3d375cd0ab1",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/neural-consumption.log",
+          "log_sha256": "aeb39726f0d808d1890b8af906c94bdcd977d4cefc346483f2600b9be3d60fb9",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNeuralConsumptionContract"
+          ]
+        },
+        {
+          "name": "phase-carry",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchResamplerPhaseContract",
+          "executable_sha256": "079fe98c2ad0d2b4c623fbf674a77bf987d4a00912f5b270f4415697ccf8a06b",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/phase-carry.log",
+          "log_sha256": "2fdb3fa9feacada7fb98fc7318f467b0bc8c77f385fbfa6aec1ace177817cce2",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract"
+          ]
+        },
+        {
+          "name": "pitch-reacquisition",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchLivePitchReacquisitionContract",
+          "executable_sha256": "6c59a16c111e9e6e0d657d5bbf800817d02c572bafad87e2ff442643756b9184",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/pitch-reacquisition.log",
+          "log_sha256": "ea93fbc2ed146b346d77b78bddf8618b883e0e065984fee8b8548b004b75c2b1",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLivePitchReacquisitionContract"
+          ]
+        },
+        {
+          "name": "popup-controls",
+          "passed": true,
+          "exit_code": 0,
+          "checks": 53,
+          "executable": "AutoPitchPopupControlsContract",
+          "executable_sha256": "4fe315d4bbc2994dde2431d6e35f58f26a3c398459d036e2394e7b7c53b48b08",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/run.log",
+          "log_sha256": "2d3ea59a0d143efa094a5780c4a1771c45d319f1e33c855249ba02e44a4d96c1",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/manifest.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/AutoPitchPopupControlsContract",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/captures"
+          ],
+          "visual_inspection": {
+            "completed_utc": "2026-12-04T21:26:50.290727+00:00",
+            "images_inspected": [
+              "readout-scales.png",
+              "set-key-min.png",
+              "set-key.png",
+              "source-combo.png"
+            ],
+            "findings": [
+              "All12note labels are readable in SET KEY at minimum and normal editor sizes.",
+              "Manual readout root/scale submenu shows complete scale names, including Major/Minor Pentatonic, within the editor.",
+              "Sound-source visible rows are readable; top scroll affordance is present for earlier items.",
+              "No clipped dot-only labels or invisible menus observed."
+            ],
+            "limits": [
+              "Native source-combo screenshot still shows previous A minor readout while Rosetta shows C chromatic; both parameter keyboard assertions pass. Immediate capture timing does not establish persistent host UI timing.",
+              "Standalone native-peer render is separate from actual MainStage host verification."
+            ]
+          }
+        },
+        {
+          "name": "rational-search",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRationalSearchContract",
+          "executable_sha256": "37a9b7845ac44145eda6ebe73ac91f5b304b741ac1cd9a7689c3bc460134ebfd",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/rational-search.log",
+          "log_sha256": "409c7ce01b0e69bcf9aa02bb5b5696e836eac3be3692aef731844b0c585c853e",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRationalSearchContract"
+          ]
+        },
+        {
+          "name": "resampler-capacity",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchResamplerCapacityContract",
+          "executable_sha256": "1374f7fccba95c77151684c3fc6710eabe936938e478d9898d46961b94858c8e",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/resampler-capacity.log",
+          "log_sha256": "e6466c2efbbc89f14fef2809f09e77ea36cd46be3d0362d55554eb7b1d1d831a",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerCapacityContract"
+          ]
+        },
+        {
+          "name": "resampler-reset",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchResamplerContinuityContract",
+          "executable_sha256": "1896a1ac41890563d33feb02bb4cf8d113dea4a09a5371642a77c618e2925a4a",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/resampler-reset.log",
+          "log_sha256": "9d07ac2d13cd63ee754b3ea989697ea29081863f72eb415753a1dcbe081fc109",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerContinuityContract"
+          ]
+        },
+        {
+          "name": "rubberband-polarity",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRubberBandPolarityContract",
+          "executable_sha256": "350dd58a502c79cde01bcda7b281ad68378e42042a95567125607a2fa6314161",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/rubberband-polarity.log",
+          "log_sha256": "5594b926a5d43a72075db123ea4816b4a2200dc5e47f1be2c82e06a9084be251",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandPolarityContract"
+          ]
+        },
+        {
+          "name": "source-alignment",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRubberBandSourceAlignmentContract",
+          "executable_sha256": "b818739ba10022c481c806db0d1ea96b9fb40f6f1d5cac078689f1170d28efb5",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/source-alignment.log",
+          "log_sha256": "80dc78ed7470d5b887a4736593cb5473e6d5d524a7f355ee25284fbac4edca33",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract"
+          ]
+        },
+        {
+          "name": "source-match",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchCoreContract",
+          "executable_sha256": "ded4257d4c84f5b68721f0fda32d586199e2e61887275dfb0ca9ecc0b677e5dc",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/source-match.log",
+          "log_sha256": "4e805cafbb468b8f5ee720580772f4fc70b571adeac7761356e9e577cacf0b03",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+            "--source-match-smoke"
+          ]
+        },
+        {
+          "name": "state-recall",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchRecoveryStateContract",
+          "executable_sha256": "48f7dfba0140050d44d5f504369a3fa1e3161558eefa74068418f9352c857832",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/state-recall.log",
+          "log_sha256": "cb57a1aa09b1864e65a50c75de2f403e1366bf3008d1dbd2110c9208fac24012",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRecoveryStateContract"
+          ]
+        },
+        {
+          "name": "stereo-guidance",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchStereoGuidanceContract",
+          "executable_sha256": "4f6dfdfd1ea19df99734a4860a7c48095fc852b44649c36c8971157fa3311ace",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/stereo-guidance.log",
+          "log_sha256": "441dac5cc1b46795796433e1447f1c8ab14d9a620b8302cc53b9fc8467253a9c",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStereoGuidanceContract"
+          ]
+        },
+        {
+          "name": "studio-reacquisition",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchStudioReacquisitionContract",
+          "executable_sha256": "aaae7f5d50fb7a300043172ca6ca67a4b3c0a89a2ac26570c8bc642bcfed1476",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/studio-reacquisition.log",
+          "log_sha256": "8691c3d098160a63cddf567a03589a6aeb4739fc076cfdcb826f8aa896adf213",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStudioReacquisitionContract"
+          ]
+        },
+        {
+          "name": "supported-pitch",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchSupportedPitchContract",
+          "executable_sha256": "3f7422ff9bd4ae5b53b3ab2cd11f02bdfa983db56c072502622ee96bd7922845",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/supported-pitch.log",
+          "log_sha256": "45b859daf914e65367493e0515d996c3d62c9af8439840bc0cce635031435dc0",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchSupportedPitchContract"
+          ]
+        },
+        {
+          "name": "transpose-analysis",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchTransposeAnalysisContract",
+          "executable_sha256": "fa6a91fc04ae21b918b8e3cf22ee774f87197b3a8a32675ba197b012f73b2d8a",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/transpose-analysis.log",
+          "log_sha256": "64dfab6cba2faa417e590cf4bae44c42537a7404187f6e03af802d53538340df",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchTransposeAnalysisContract"
+          ]
+        },
+        {
+          "name": "yin-difference",
+          "passed": true,
+          "exit_code": 0,
+          "executable": "AutoPitchYinDifferenceContract",
+          "executable_sha256": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+          "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/yin-difference.log",
+          "log_sha256": "2c1e30ef1652465e11f61c25fd13a559c02b96ff7a7ff70df911b7643af5340f",
+          "checkpoint": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json",
+          "command": [
+            "/usr/bin/arch",
+            "-x86_64",
+            "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchYinDifferenceContract"
+          ]
+        }
+      ]
+    }
+  },
+  "final_identity": {
+    "utc": "2026-12-04T21:46:19.127832+00:00",
+    "checks": {
+      "source_commit": true,
+      "source_clean": true,
+      "qualifier": true,
+      "build_provenance": true,
+      "handoff": true,
+      "package_manifest": true,
+      "package_members": true,
+      "all_build_files": true
+    },
+    "passed": true
+  },
+  "evidence_sha256": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json": "2f3c3b6b9e9a3637de8b475b29971a699a2be73517f7a8585685c770d808dc73",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/extreme-wrap.log": "57137ea30b4740f7a5309eb2bdd674387a760a647bff23bca348219479ef86ec",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/fractional-grain.log": "6d6e92975adb1817a4a333019c86843ce3d117f95ba5b23d17b36c956cfa2e7d",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/guidance-reset.log": "ff12d0ab43481f213650654d4ac56101e92ade5e41a736f8350e3e37ae88c45c",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/live-yin.log": "28335b5ccdb1f778d7bac49a372f8eeb0f02e278c3c13178c74e885964937d95",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/nearest-enabled.log": "323f7e83da869b01573c38db9a3c457a5c1f76547e561ed84debea325eba0c0f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/rational-search.log": "149c959f06915365d7fe09238be354db832e79da671935cf42d342699de21346",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/resampler-capacity.log": "e6466c2efbbc89f14fef2809f09e77ea36cd46be3d0362d55554eb7b1d1d831a",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/results.json": "88f3be1a26101249a1eeca6978ec1054697554141001a15e2a4e80c6d0231a1c",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/studio-reacquisition.log": "2eec80be40a91607bf4ad495a0d92b27a59f106f08a3a371996494cb8e01e332",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/supported-pitch.log": "4c72ee7abef7c6a4516dfb5a735ba87e46607a20cdb069fb9888f28343dc3cb0",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused/transpose-analysis.log": "64dfab6cba2faa417e590cf4bae44c42537a7404187f6e03af802d53538340df",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json": "9143d80dd73e387334d163ec1c57ee141f851eaf186524fe396f14b9e26918bf",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/allocations.log": "85b7a80489175b4c1d86303e569afae3fe5169d0ffe9944f344a2d63b08f2fd9",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/ara.log": "16f211536a9df0b20349142c9e7733c8a52f828cd1e046f596ab2a6af4a54230",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/autokey-regression.log": "d459a9062da2f2950c0f9210d281641207ce30d8421d48fe5ab5ef882a4aee7f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/callback-schedule.log": "af670ff89caeab8cce2d3df55c2ff841b3bf15f2deb1d52bb8f63e66120b358e",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/classifier-reset.log": "86a0e6a0d5256ea671e50b1c8a94b2f5badfa06c5c0fc784419605b2d6543f3f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/clip.log": "d25d0210e449590878a72c04de3c2e73aec4cc831ca74cd8e80eaf0744b94799",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/core.log": "bf1079b9203ef1e95515bcca58e39c1ee524a436328ec8710e3813c006998173",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/formant-controls.log": "e051a1dc0e193d0ec0f9100f59310e30ef63651159ef50bcd51d5fd5d049048c",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/guided-stereo.log": "02649ce798dacbe261c5820a02528d358b56003f10d4e8630ad9b4e9ea4b5d16",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/linked-stereo.log": "b50cb30210e23c8883b4495c58a2c36a82f92eb59ba422f67e631f5f983eeb04",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/live-target-stereo.log": "1c4820c80297afdcf04225d93190044e46351c02f8d8bbede10710583b7f3910",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/neural-consumption.log": "d73c7281a01fec5335cb734b4907d28d9108f663bcf49954e00a7cec7f51094b",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/phase-carry.log": "2fdb3fa9feacada7fb98fc7318f467b0bc8c77f385fbfa6aec1ace177817cce2",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/pitch-reacquisition.log": "ea93fbc2ed146b346d77b78bddf8618b883e0e065984fee8b8548b004b75c2b1",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/resampler-reset.log": "9d07ac2d13cd63ee754b3ea989697ea29081863f72eb415753a1dcbe081fc109",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/results.json": "7acbb5da3254637e266a88da939d1ef132d079becc0711f2d5137b39eca82472",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/rubberband-polarity.log": "23a8c48b44b03167e2d5ecbe2384f02ab1f2e63182da49f1a109bef546546f28",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/source-alignment.log": "80dc78ed7470d5b887a4736593cb5473e6d5d524a7f355ee25284fbac4edca33",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/source-match.log": "4e805cafbb468b8f5ee720580772f4fc70b571adeac7761356e9e577cacf0b03",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/state-recall.log": "cb57a1aa09b1864e65a50c75de2f403e1366bf3008d1dbd2110c9208fac24012",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/stereo-guidance.log": "7a5eb439dcb3195486818c4d53f857806a80c90f6bbfd670101908b83e3bb79b",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64/yin-difference.log": "2c1e30ef1652465e11f61c25fd13a559c02b96ff7a7ff70df911b7643af5340f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/captures/readout-scales.png": "b6b206ebc136a15791b007271c6d03c008207042f4ecf204a460f37cdd05eabd",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/captures/set-key-min.png": "aaf9cd05bb726c9f9725bdfe02887fb4ea51d388187ebea383b8804370ec0f24",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/captures/set-key.png": "1887827a6238009a11237b0267787871f328c97238db1cd28ad5707c39114664",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/captures/source-combo.png": "5bd74c6ec62dc992e13705285d437d342e27c90c808ba44f988437483fcb0385",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/manifest.json": "65a8f8d11d683cf2284b389881ca2df0ac71629db391c8aa8cd9a67a1ed70a06",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/run.log": "2d3ea59a0d143efa094a5780c4a1771c45d319f1e33c855249ba02e44a4d96c1",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-rosetta-checkpoint.json": "77959f765bfcc582339f43d2219082ab6c445cd805c86f23e443b2af75e2d7e2",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/allocations.log": "85b7a80489175b4c1d86303e569afae3fe5169d0ffe9944f344a2d63b08f2fd9",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/ara.log": "16f211536a9df0b20349142c9e7733c8a52f828cd1e046f596ab2a6af4a54230",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/autokey-regression.log": "d459a9062da2f2950c0f9210d281641207ce30d8421d48fe5ab5ef882a4aee7f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/callback-schedule.log": "af670ff89caeab8cce2d3df55c2ff841b3bf15f2deb1d52bb8f63e66120b358e",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/classifier-reset.log": "86a0e6a0d5256ea671e50b1c8a94b2f5badfa06c5c0fc784419605b2d6543f3f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/clip.log": "d25d0210e449590878a72c04de3c2e73aec4cc831ca74cd8e80eaf0744b94799",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/core.log": "530ed42ba6c1f6660749c8e91729bfc48e7e4dd9a08f7aa185a41b11612b6d04",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/extreme-wrap.log": "57137ea30b4740f7a5309eb2bdd674387a760a647bff23bca348219479ef86ec",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/formant-controls.log": "6c6ad537733659b6d114d7a9fee9bd1568d6d3790d238cf1d4552221bb5e43a3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/fractional-grain.log": "6d6e92975adb1817a4a333019c86843ce3d117f95ba5b23d17b36c956cfa2e7d",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/guidance-reset.log": "ff12d0ab43481f213650654d4ac56101e92ade5e41a736f8350e3e37ae88c45c",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/guided-stereo.log": "02649ce798dacbe261c5820a02528d358b56003f10d4e8630ad9b4e9ea4b5d16",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/linked-stereo.log": "c4a96fb1e656077e0f50243e531005dff04867a33c15886545bf7c9675daea13",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/live-target-stereo.log": "b21b648c8cdab9fec13951fc818e7da82ad8de5201e79966c480899b0b2b62c3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/live-yin.log": "b42bbdb582e723dbe5191b7f70ce7027a48aef43247943f671fb1bad7451244f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/nearest-enabled.log": "323f7e83da869b01573c38db9a3c457a5c1f76547e561ed84debea325eba0c0f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/neural-consumption.log": "aeb39726f0d808d1890b8af906c94bdcd977d4cefc346483f2600b9be3d60fb9",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/phase-carry.log": "2fdb3fa9feacada7fb98fc7318f467b0bc8c77f385fbfa6aec1ace177817cce2",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/pitch-reacquisition.log": "ea93fbc2ed146b346d77b78bddf8618b883e0e065984fee8b8548b004b75c2b1",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/rational-search.log": "409c7ce01b0e69bcf9aa02bb5b5696e836eac3be3692aef731844b0c585c853e",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/resampler-capacity.log": "e6466c2efbbc89f14fef2809f09e77ea36cd46be3d0362d55554eb7b1d1d831a",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/resampler-reset.log": "9d07ac2d13cd63ee754b3ea989697ea29081863f72eb415753a1dcbe081fc109",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/results.json": "f5f8dfdc5f6307ad369fabf10e8002277a96e01ff8a67f1bd907b233c9480adf",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/rubberband-polarity.log": "5594b926a5d43a72075db123ea4816b4a2200dc5e47f1be2c82e06a9084be251",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/source-alignment.log": "80dc78ed7470d5b887a4736593cb5473e6d5d524a7f355ee25284fbac4edca33",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/source-match.log": "4e805cafbb468b8f5ee720580772f4fc70b571adeac7761356e9e577cacf0b03",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/state-recall.log": "cb57a1aa09b1864e65a50c75de2f403e1366bf3008d1dbd2110c9208fac24012",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/stereo-guidance.log": "441dac5cc1b46795796433e1447f1c8ab14d9a620b8302cc53b9fc8467253a9c",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/studio-reacquisition.log": "8691c3d098160a63cddf567a03589a6aeb4739fc076cfdcb826f8aa896adf213",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/supported-pitch.log": "45b859daf914e65367493e0515d996c3d62c9af8439840bc0cce635031435dc0",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/transpose-analysis.log": "64dfab6cba2faa417e590cf4bae44c42537a7404187f6e03af802d53538340df",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64/yin-difference.log": "2c1e30ef1652465e11f61c25fd13a559c02b96ff7a7ff70df911b7643af5340f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/captures/readout-scales.png": "331b244cbbed392be6c9744c7fc4e6532958560fa45ac27a68a20772736dc7ae",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/captures/set-key-min.png": "83df7582a2f5ae945bc5e0a23b533d07cab625582c2bf0279d9bc64c47fe32e5",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/captures/set-key.png": "16a3b9cb4fcb8bc1247a2df4a24143d63ae921548e839200132d347d2c590abc",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/captures/source-combo.png": "89ab31b4d00292b8cd62563c49ff06902060c00e0e5544c195d7c37639e0902f",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/manifest.json": "1d3a19f4511f959edce78bfc550115e63ece5059d8de8b6645cf1e3d47a1a6b8",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/run.log": "2d3ea59a0d143efa094a5780c4a1771c45d319f1e33c855249ba02e44a4d96c1"
+  },
+  "scope": "32 exact contract jobs per architecture: native focused10 plus remaining21 plus captured popup; Rosetta31 plus captured popup. No duplicate popup execution. NoHarm, package wrappers, CPU, corpus, listening and MainStage are separate evidence.",
+  "limits": [
+    "Contended functional runs; elapsed times are not deadline qualification.",
+    "Passing regression suites do not imply all pitch or perceptual cases are solved."
+  ]
+}

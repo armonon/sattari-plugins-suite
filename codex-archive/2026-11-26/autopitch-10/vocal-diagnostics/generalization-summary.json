@@ -1,0 +1,132 @@
+{
+  "scope": "One native arm64 generalization run; frequencies/seeds registered before run, after development. No retuning or repeated scoring.",
+  "passed": 1398,
+  "total": 1404,
+  "by_configuration": {
+    "Range": {
+      "passed": 351,
+      "total": 351
+    },
+    "Ultra": {
+      "passed": 351,
+      "total": 351
+    },
+    "Extreme-long": {
+      "passed": 351,
+      "total": 351
+    },
+    "Extreme-fast": {
+      "passed": 345,
+      "total": 351
+    }
+  },
+  "process_allocations": 0,
+  "header_unchanged": true,
+  "header_sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+  "failures": [
+    {
+      "rate": "44100",
+      "profile": "Extreme-fast",
+      "frequency": "311.127000",
+      "seed": "3735928559",
+      "case": "stationary-noise060",
+      "correct": "113/121",
+      "worst_cents": "705.206552",
+      "worst_causal_cents": "705.206552",
+      "causal_limit": "1000000000.000000",
+      "glitch_large_excursions": "0",
+      "known_r5_allowance": "0",
+      "allocations": "0",
+      "deadline_ms": "55.147",
+      "last_wrong_ms": "340.136"
+    },
+    {
+      "rate": "44100",
+      "profile": "Extreme-fast",
+      "frequency": "311.127000",
+      "seed": "1940699185",
+      "case": "stationary-noise060",
+      "correct": "109/121",
+      "worst_cents": "704.881548",
+      "worst_causal_cents": "704.881548",
+      "causal_limit": "1000000000.000000",
+      "glitch_large_excursions": "0",
+      "known_r5_allowance": "0",
+      "allocations": "0",
+      "deadline_ms": "55.147",
+      "last_wrong_ms": "383.673"
+    },
+    {
+      "rate": "44100",
+      "profile": "Extreme-fast",
+      "frequency": "311.127000",
+      "seed": "430445108",
+      "case": "stationary-noise060",
+      "correct": "113/121",
+      "worst_cents": "697.795394",
+      "worst_causal_cents": "697.795394",
+      "causal_limit": "1000000000.000000",
+      "glitch_large_excursions": "0",
+      "known_r5_allowance": "0",
+      "allocations": "0",
+      "deadline_ms": "55.147",
+      "last_wrong_ms": "380.771"
+    },
+    {
+      "rate": "48000",
+      "profile": "Extreme-fast",
+      "frequency": "311.127000",
+      "seed": "430445108",
+      "case": "stationary-noise060",
+      "correct": "110/132",
+      "worst_cents": "1216.066171",
+      "worst_causal_cents": "1216.066171",
+      "causal_limit": "1000000000.000000",
+      "glitch_large_excursions": "0",
+      "known_r5_allowance": "0",
+      "allocations": "0",
+      "deadline_ms": "50.667",
+      "last_wrong_ms": "400.000"
+    },
+    {
+      "rate": "96000",
+      "profile": "Extreme-fast",
+      "frequency": "311.127000",
+      "seed": "1940699185",
+      "case": "stationary-noise060",
+      "correct": "243/263",
+      "worst_cents": "1219.151414",
+      "worst_causal_cents": "1219.151414",
+      "causal_limit": "1000000000.000000",
+      "glitch_large_excursions": "0",
+      "known_r5_allowance": "0",
+      "allocations": "0",
+      "deadline_ms": "46.667",
+      "last_wrong_ms": "348.000"
+    },
+    {
+      "rate": "96000",
+      "profile": "Extreme-fast",
+      "frequency": "311.127000",
+      "seed": "430445108",
+      "case": "stationary-noise060",
+      "correct": "245/263",
+      "worst_cents": "706.483785",
+      "worst_causal_cents": "706.483785",
+      "causal_limit": "1000000000.000000",
+      "glitch_large_excursions": "0",
+      "known_r5_allowance": "0",
+      "allocations": "0",
+      "deadline_ms": "46.667",
+      "last_wrong_ms": "300.000"
+    }
+  ],
+  "status": "Six visible strict noise-accuracy failures; candidate remains frozen, not a universal10/10 result.",
+  "synthetic_profile_label_mapping": {
+    "Range": "70Hz floor,256-sample hop,onset acceleration off; matches actual Range and actual Extreme full tracker.",
+    "Ultra": "128Hz floor,256-sample hop,onset acceleration off; matches actual Ultra tracker.",
+    "Extreme-fast": "100Hz floor,128-sample hop,onset acceleration on; matches actual Extreme fast tracker.",
+    "Extreme-long": "Legacy test label only:70Hz floor,128-sample hop,onset acceleration on. Additional accelerated low-range diagnostic; NOT actual Extreme full tracker."
+  },
+  "label_correction_note": "Discovered after frozen run during actual-engine source review. Raw logs and numbers unchanged. Actual Extreme full tracker is covered by the Range configuration; the extra accelerated70Hz configuration was misleadingly named Extreme-long."
+}

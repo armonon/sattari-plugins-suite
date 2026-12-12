@@ -1,0 +1,11 @@
+{
+  "registered_utc": "2026-12-04T19:50:58.145734+00:00",
+  "policy": "supported_fold",
+  "version": "C, explicitly designed after A/B introduced noisy-gliss causal-bound failures. Previous files/results preserved.",
+  "scope": "Scratch-only general publication rule. No detector/evidence/confirmation thresholds changed and no corpus tuning.",
+  "rule": "While confirmation remains pending, preserve the existing folded estimate only when its actual period neighborhood contains a bounded local minimum passing the existing confidence gate. Publish that support confidence. Otherwise use accepted first YIN candidate within the unchanged continuity band, else previous estimate. Completed release and stronger-prior rejection are unchanged.",
+  "relative_evidence": "Observed noisy-gliss folded periods are strongly voiced local minima but about0.018\u20130.028 higher cost than raw octave candidates, outside the existing10% comparison margin. C does not call them equivalent; it permits a currently supported alternative only for the existing bounded confirmation interval. Unsupported2F0/3 candidates have no local minimum/usable confidence.",
+  "header_sha256": "63ace21acbcd3cfcf0f03ecead7da70ccb8fcb15859836efb9f31a99c8e4714a",
+  "tests": "Unchanged289,1404,576 and actual-engine diagnostic on both architectures; preserve every failure and transition delay. No corpus run until assessment/authorization.",
+  "source_headers": "FrozenR6 f683c2f, not shared production mutation."
+}

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "evaluator_sha256": "1bb6df5a9a910f11b11f7d095da8bfb345953c3fc1e28a9dcdf94af59f84c46d",
+  "secondary_center_adjustment_samples": -1,
+  "raw_formula": "end_sample_count-(window_samples-1)/2",
+  "corrected_formula": "end_sample_count-(window_samples+1)/2",
+  "causal_timestamps_changed": false,
+  "declaration": "Explicit legacy schema recorded before first corpus scoring; raw trace CSVs remain immutable. Future evaluator schema2 manifest receives zero adjustment."
+}

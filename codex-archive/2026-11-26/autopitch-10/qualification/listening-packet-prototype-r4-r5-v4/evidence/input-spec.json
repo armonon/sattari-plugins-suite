@@ -1,0 +1,30 @@
+{
+  "title": "Auto Pitch \u00b7 three listening uses",
+  "prototype": true,
+  "seed": "autopitch-listening-20261204-r4-r5-prototype-v1",
+  "selection_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/selection-plan.json",
+  "candidates": [
+    {
+      "label": "R4",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/manifest.json",
+      "render_manifests": {
+        "4": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r4/manifest.json",
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-02-r4/manifest.json",
+        "20": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-20-r4/manifest.json",
+        "29": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-29-r4/manifest.json",
+        "16": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-16-r4/manifest.json"
+      }
+    },
+    {
+      "label": "R5",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r5/manifest.json",
+      "render_manifests": {
+        "4": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r5/manifest.json",
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-02-r5/manifest.json",
+        "20": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-20-r5/manifest.json",
+        "29": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-29-r5/manifest.json",
+        "16": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-16-r5/manifest.json"
+      }
+    }
+  ]
+}

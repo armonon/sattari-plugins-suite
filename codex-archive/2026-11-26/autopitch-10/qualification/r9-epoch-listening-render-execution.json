@@ -1,0 +1,49 @@
+{
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "plan_sha256": "3d1f994cc39ac5183af7c4ecdf409b4cff84dbcf3ca8536ea1f2854bc9ac033e",
+  "scope": "Separate regression-focused listening diagnostic: public canonical clips already examined for known boundary behavior. Not an independent holdout or an auditory verdict. It does not replace or alter the main 15-trial R4/R9 protocol.",
+  "status": "complete",
+  "started_utc": "2026-12-04T21:27:58.136498+00:00",
+  "packages": {
+    "r7": {
+      "manifest_sha256": "e5f5c0983889eacf48f6e6c69ef40fe567aa46925902919ce9910a619d38fd27",
+      "package": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7"
+    },
+    "r9": {
+      "manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+      "package": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9"
+    }
+  },
+  "runs": [
+    {
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r7",
+      "exit": 0,
+      "started_utc": "2026-12-04T21:27:58.137234+00:00",
+      "finished_utc": "2026-12-04T21:28:03.395109+00:00",
+      "driver_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/vocadito-02-r7-driver.log"
+    },
+    {
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r7",
+      "exit": 0,
+      "started_utc": "2026-12-04T21:28:03.395610+00:00",
+      "finished_utc": "2026-12-04T21:28:06.759140+00:00",
+      "driver_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/vocadito-28-r7-driver.log"
+    },
+    {
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r9",
+      "exit": 0,
+      "started_utc": "2026-12-04T21:28:06.759498+00:00",
+      "finished_utc": "2026-12-04T21:28:10.826314+00:00",
+      "driver_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/vocadito-02-r9-driver.log"
+    },
+    {
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r9",
+      "exit": 0,
+      "started_utc": "2026-12-04T21:28:10.826709+00:00",
+      "finished_utc": "2026-12-04T21:28:13.707249+00:00",
+      "driver_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/vocadito-28-r9-driver.log"
+    }
+  ],
+  "finished_utc": "2026-12-04T21:28:14.096351+00:00",
+  "passed": true
+}

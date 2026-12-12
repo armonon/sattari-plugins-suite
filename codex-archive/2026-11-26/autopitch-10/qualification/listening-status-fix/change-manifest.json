@@ -1,0 +1,16 @@
+{
+  "utc": "2026-12-04T21:46:06.861277+00:00",
+  "scope": "Listening UI status only; no audio, DSP, settings, generator or shuffled trial changes.",
+  "before_sha256": {
+    "listening-packet-assets/packet.js": "63f872e3b28956aa4a22abe9f58f1610db3141c29634acd8ae40d15635931fbf",
+    "listening-epoch-packet-assets/packet.js": "88e44647f67db791645dc34a8dc810a34c8d1ba8f624665edeb9203ef9c35cc3",
+    "test_listening_packet.js": "b51b2aa76e07a1fb1e706d9b027764fa68494f78f22d77be149e74394708dd1a",
+    "test_epoch_listening_packet.js": "5422ebb56fe75afef6326cdc60cb78e62b3f75f172407b4d5bc3aa9ff37e9798"
+  },
+  "after_sha256": {
+    "listening-packet-assets/packet.js": "69cae6d79501cb945a58a40d929a737d5501b79432c337712ace8f9dff4a41de",
+    "listening-epoch-packet-assets/packet.js": "961dd0b6b8b11ff1824d28d0be11d772e8fe7b617371a082603f539f265e2191",
+    "test_listening_packet.js": "469275e249bc3087f0ecfa5a31b8ae128a72f62d900852d59018fae2e3b768b1",
+    "test_epoch_listening_packet.js": "83031c55dfdb6ea1e7206b6523bcf093beed6db7697364f211c15fdd656f56ac"
+  }
+}

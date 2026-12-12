@@ -1,0 +1,138 @@
+{
+  "vocadito_1-Extreme": [
+    {
+      "interval": [
+        0.1,
+        0.35
+      ],
+      "median_hz": 220.0094215397956,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        0.8,
+        1.15
+      ],
+      "median_hz": 220.04261201010814,
+      "voiced_count": 121
+    },
+    {
+      "interval": [
+        1.6,
+        1.85
+      ],
+      "median_hz": 440.08572983590943,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        2.2,
+        2.65
+      ],
+      "median_hz": 440.01898848138734,
+      "voiced_count": 156
+    }
+  ],
+  "vocadito_1-Studio": [
+    {
+      "interval": [
+        0.1,
+        0.35
+      ],
+      "median_hz": 220.00093530336252,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        0.8,
+        1.15
+      ],
+      "median_hz": 220.00097084194846,
+      "voiced_count": 121
+    },
+    {
+      "interval": [
+        1.6,
+        1.85
+      ],
+      "median_hz": 440.01793906465747,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        2.2,
+        2.65
+      ],
+      "median_hz": 220.000939797056,
+      "voiced_count": 156
+    }
+  ],
+  "vocadito_1-Range": [
+    {
+      "interval": [
+        0.1,
+        0.35
+      ],
+      "median_hz": 220.00943305818407,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        0.8,
+        1.15
+      ],
+      "median_hz": 220.0429221149276,
+      "voiced_count": 121
+    },
+    {
+      "interval": [
+        1.6,
+        1.85
+      ],
+      "median_hz": 440.08531184947014,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        2.2,
+        2.65
+      ],
+      "median_hz": 440.0189585312705,
+      "voiced_count": 156
+    }
+  ],
+  "vocadito_1-Ultra": [
+    {
+      "interval": [
+        0.1,
+        0.35
+      ],
+      "median_hz": 220.0094378547756,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        0.8,
+        1.15
+      ],
+      "median_hz": 220.0433165886809,
+      "voiced_count": 121
+    },
+    {
+      "interval": [
+        1.6,
+        1.85
+      ],
+      "median_hz": 440.0866879927521,
+      "voiced_count": 86
+    },
+    {
+      "interval": [
+        2.2,
+        2.65
+      ],
+      "median_hz": 440.01883977317516,
+      "voiced_count": 156
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+This packet tests generator/transport structure with unchanged v11 Studio and Extreme recordings. It contains NO Ultra/Range renders and NO listener verdict. Source manifests, audio preset names, and displayed settings retain their original identities.

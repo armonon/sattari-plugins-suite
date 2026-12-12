@@ -1,0 +1,12 @@
+{
+  "frozen_utc": "2026-12-04T19:32:53.478256+00:00",
+  "status": "Source frozen; syntax passed; no DSP execution or shared build. Await root quiet-window scheduling.",
+  "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional_grain_contract.cpp",
+  "source_sha256": "54cf96559a3131d885f99016587d2ce93c2158afdfc3d7d0fcefce56309e33f7",
+  "expected_checks": 223,
+  "candidate_header": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/gather32-frozen/sattari_audio_core/SattariLivePitchEngine.h",
+  "candidate_header_sha256": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+  "baseline_header": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/r8-baseline/sattari_audio_core/SattariLivePitchEngine.h",
+  "baseline_header_sha256": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5",
+  "scope": "Actual header/private access. No copied candidate renderer. Exact integer overlap oracle only. C++ new accounting is not a full C allocator audit; final actual-processor allocation contract remains required."
+}

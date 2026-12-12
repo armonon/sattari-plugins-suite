@@ -1,0 +1,19 @@
+Prepared, not launched. Parent must authorize after final R6 packaging. No quiet timing here.
+Run from /Users/lillypad/Documents/Codex/2026-11-26/i-w.
+
+One architecture at a time. The sixth clip is the exact prior canonical frame801263 fixture.
+First confirm candidate-r6 is the actual final candidate name (otherwise pass its explicit absolute path).
+
+python3 work/autopitch-10/qualification/run_final_wrappers.py --candidate work/autopitch-10/candidate-r6 --arch arm64 --out work/autopitch-10/qualification/r6-wrappers-arm64 --audio work/autopitch-10/corpus/Audio/vocadito_1.wav --audio work/autopitch-10/corpus/Audio/vocadito_2.wav --audio work/autopitch-10/corpus/Audio/vocadito_8.wav --audio work/autopitch-10/corpus/Audio/vocadito_17.wav --audio work/autopitch-10/corpus/Audio/vocadito_28.wav --audio work/autopitch-recovery/qualification/local-audio/decoded/arm64-vocal-02.wav
+
+python3 work/autopitch-10/qualification/run_final_wrappers.py --candidate work/autopitch-10/candidate-r6 --arch x86_64 --out work/autopitch-10/qualification/r6-wrappers-x86_64 --audio work/autopitch-10/corpus/Audio/vocadito_1.wav --audio work/autopitch-10/corpus/Audio/vocadito_2.wav --audio work/autopitch-10/corpus/Audio/vocadito_8.wav --audio work/autopitch-10/corpus/Audio/vocadito_17.wav --audio work/autopitch-10/corpus/Audio/vocadito_28.wav --audio work/autopitch-recovery/qualification/local-audio/decoded/arm64-vocal-02.wav
+
+python3 work/autopitch-10/qualification/compare_wrapper_pcm.py --arm64 work/autopitch-10/qualification/r6-wrappers-arm64 --x86_64 work/autopitch-10/qualification/r6-wrappers-x86_64 --out work/autopitch-10/qualification/r6-wrapper-crossarch-pcm.json
+
+Each run includes frozen AU full + VST3 full + stereo-edge + switch + explicit neural +6filejobs.
+Frozen harness hashes and candidate package hashes verified before/after. Fixture input hashes
+verified before/after and rendered output SHA stored. Comparison requires matching package/input,
+correct architectures, completed filejobs, unchanged output hashes and finite PCM.
+No .01audio-delta claim: reports numerical diagnostics and explicit prior frame801263 only.
+Different plugin identities or input hashes cannot be conflated into a cross-architecture result.
+The public corpus is regression material, not an independent blind final holdout.

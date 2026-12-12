@@ -1,0 +1,22 @@
+{
+  "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/SattariAutoPitch_artefacts/Release/libSattari Auto Pitch_SharedCode.a": {
+    "sha256": "3131f0c10d9d9a616cf7d390c340cdf4ef18d54d27c5309023ca8d930e454b22",
+    "mtime_ns": 1796405185993657000
+  },
+  "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libsattari_rubberband.a": {
+    "sha256": "ffaa6818a323db0e57c2e4d3e96c0ccf6cc614d656738cf10bcd38f068dd3bfa",
+    "mtime_ns": 1796401494735076000
+  },
+  "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-capacity/patched-RubberBandSingle.o": {
+    "sha256": "b49ae4f1d4b27d6dfc8c8e6e3ff4876c45cf10013a0b69776ecbf7b7341dda66",
+    "mtime_ns": 1796407389659178448
+  },
+  "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-capacity/preparation_probe.o": {
+    "sha256": "b5c63862b4cf489e6e71109e3648ea34e252281ca81a6c9ccf3b5607cd3d9185",
+    "mtime_ns": 1796407383464452031
+  },
+  "linked_binaries": {
+    "work/autopitch-10/resampler-capacity/preparation-original": "920716129a77690ac5379d23671eb47756ec1aa01483ba781b67ea4e0abba601",
+    "work/autopitch-10/resampler-capacity/preparation-patched": "9af850d0b133a8070455397e320ec59e2b16f8a02cd1022264be7f6cce2d4a28"
+  }
+}

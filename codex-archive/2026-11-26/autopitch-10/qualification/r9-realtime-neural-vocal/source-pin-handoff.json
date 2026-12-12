@@ -1,0 +1,25 @@
+{
+  "updated_utc": "2026-12-04T20:51:37.007817+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "source_authority": "Root final clean source handoff; universal build running session79562",
+  "identity_pins_sha256": "9e06679e9ed312c04b97a421d6f9be07d59e6ab6e3b1814c3ea82b22e881d420",
+  "plan_sha256": "dd225f6c148a22b18a678504b0d4f5a0c3a13fae5bb71e59f7bfe2d9184189a9",
+  "remaining_identities": [
+    "shared_code_sha256",
+    "rubberband_sha256",
+    "main_evaluator_sha256",
+    "runtime_sha256",
+    "package_manifest_sha256",
+    "au_binary_sha256"
+  ],
+  "build_directory": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+  "reference_expected_paths": {
+    "traces": "work/autopitch-10/vocal-traces-r9",
+    "metrics": "work/autopitch-10/vocal-metrics-r9.json",
+    "provenance": "work/autopitch-10/vocal-run-provenance-r9.json"
+  },
+  "run_started": false,
+  "compile_started": false,
+  "installation_performed": false,
+  "r8_preserved": true
+}

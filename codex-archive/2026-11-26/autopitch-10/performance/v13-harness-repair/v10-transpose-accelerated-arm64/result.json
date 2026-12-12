@@ -1,0 +1,133 @@
+{
+  "started_utc": "2026-12-04T20:24:53.702625+00:00",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v10",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+    "transpose-accelerated",
+    "6.013",
+    "48000"
+  ],
+  "plugin_sha256_before": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "harness_sha256": "3d017c516fb09ddf62fb64bc3b0afc553fc43674704f34aeb07e826648cdc779",
+  "harness_source_sha256": "8f5ac52fecc90c3c527cb60ff53772f5c9e7c2e3e0024e9d61d6650a8577d563",
+  "rate": 48000,
+  "block": 128,
+  "requested_seconds": 6.013,
+  "profile": null,
+  "mode": "transpose-accelerated",
+  "arch": "arm64",
+  "qos_request": "default",
+  "cpu_gate_enforced": false,
+  "quiet_run_status": "not established by this runner; coordinate other workloads",
+  "scope": "Direct AU host API, includes first and partial callbacks; maximum frames per slice configured2048. CPU is caller thread only. Host analysis/automation/pacing/deviceIO excluded; no DAW or audio-device claim.",
+  "exit_code": 0,
+  "elapsed_seconds": 1.3121592089300975,
+  "plugin_sha256_after": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "plugin_unchanged": true,
+  "summary": [
+    "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=0 cpu_p99_ms=0.952208 cpu_p999_ms=1.088709 cpu_max_ms=1.284875 max_wall_minus_cpu_ms=2.951625",
+    "CALLBACK_TIMING profile=4 callbacks=2255 first_frames=128 first_wall_ms=0.603291000 first_cpu_ms=0.519792000 last_frames=112 last_budget_ms=2.333333333 last_wall_ms=0.005958000 last_cpu_ms=0.006208000 minimum_frames=112 maximum_frames=128 late_wall=7 late_cpu=0 max_wall_budget_ratio=1.402047000 max_cpu_budget_ratio=0.481828125",
+    "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+    "SUMMARY checks=7 failures=0"
+  ],
+  "callback_groups": {
+    "4": {
+      "callbacks": 2255,
+      "frames": 288624,
+      "wall_overruns": 7,
+      "cpu_overruns": 0,
+      "minimum_callback_frames": 112,
+      "maximum_callback_frames": 128,
+      "first": {
+        "profile": "4",
+        "frame": "0",
+        "frames": "128",
+        "rate": "48000",
+        "budget_ms": "2.6666666666666665",
+        "wall_ms": "0.60329100000000002",
+        "cpu_ms": "0.51979200000002379",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      },
+      "last": {
+        "profile": "4",
+        "frame": "288512",
+        "frames": "112",
+        "rate": "48000",
+        "budget_ms": "2.3333333333333335",
+        "wall_ms": "0.0059579999999999998",
+        "cpu_ms": "0.0062080000000150903",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      }
+    }
+  },
+  "cpu_budget_pass": true,
+  "wall_budget_pass": false,
+  "callbacks_sha256": "dad5dac080378c7ef676ec183c01504c0fa2a7c0fb3b679e68f72dffc57903dd",
+  "resources": [
+    {
+      "stage": "initial",
+      "audio_seconds": 0.0,
+      "resident_bytes": 100859904,
+      "physical_footprint_bytes": 64553728,
+      "virtual_bytes": 445987176448,
+      "timing_capacity_bytes": 490200,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 0.002667,
+      "resident_bytes": 101023744,
+      "physical_footprint_bytes": 64602880,
+      "virtual_bytes": 445987176448,
+      "timing_capacity_bytes": 490200,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "final",
+      "audio_seconds": 6.013,
+      "resident_bytes": 102514688,
+      "physical_footprint_bytes": 66061056,
+      "virtual_bytes": 445987176448,
+      "timing_capacity_bytes": 490200,
+      "scope": "whole_harness_plus_plugin_process"
+    }
+  ],
+  "resource_observation": {
+    "resident_bytes": {
+      "initial": 100859904,
+      "final": 102514688,
+      "maximum": 102514688,
+      "final_minus_initial": 1654784
+    },
+    "physical_footprint_bytes": {
+      "initial": 64553728,
+      "final": 66061056,
+      "maximum": 66061056,
+      "final_minus_initial": 1507328
+    }
+  },
+  "latency_observations": [],
+  "host_run_times": [
+    {
+      "kind": "transpose",
+      "unix_seconds": 1796415894.216435,
+      "audio_seconds": 6.013,
+      "paced": 0,
+      "instances": 1,
+      "rate": 48000,
+      "block": 128,
+      "fixed_ratio": 0
+    },
+    {
+      "kind": "transpose",
+      "unix_seconds": 1796415894.993594,
+      "elapsed_seconds": 0.777035,
+      "audio_seconds": 6.013
+    }
+  ],
+  "passed": true
+}

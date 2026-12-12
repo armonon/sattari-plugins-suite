@@ -1,0 +1,49 @@
+{
+  "scope": "R7 versus phase-table elision plus removal of unused OftenChanging preparation storage. Exact rational selector unchanged. Extended hash includes pending output-frame timing after every call.",
+  "results": [
+    {
+      "arch": "arm64",
+      "suite": "capacity",
+      "cases": 54,
+      "output_hash_and_frame_counts_identical": true,
+      "dynamic_allocations": 0,
+      "dynamic_frees": 0,
+      "all_finite": true
+    },
+    {
+      "arch": "arm64",
+      "suite": "extended",
+      "cases": 288,
+      "output_hash_and_frame_counts_identical": true,
+      "dynamic_allocations": 0,
+      "dynamic_frees": 0,
+      "all_finite": true
+    },
+    {
+      "arch": "x86_64",
+      "suite": "capacity",
+      "cases": 54,
+      "output_hash_and_frame_counts_identical": true,
+      "dynamic_allocations": 0,
+      "dynamic_frees": 0,
+      "all_finite": true
+    },
+    {
+      "arch": "x86_64",
+      "suite": "extended",
+      "cases": 288,
+      "output_hash_and_frame_counts_identical": true,
+      "dynamic_allocations": 0,
+      "dynamic_frees": 0,
+      "all_finite": true
+    }
+  ],
+  "phase_storage": "All OftenChanging phase_info capacities are0 before/after processing/copy; input buffer capacities remain prepared. MostlyFixed filter/phase cache still present.",
+  "files_sha256": {
+    "original-BQResampler.cpp": "6d3b2bf1c079e731f9e94a76fe82e44fe3a2a8e2f447e6ec908a6b3a59b85dda",
+    "patched-BQResampler.cpp": "57d660cf8b7f360d1148fcaf1e860c2409451d064e45386c43404a810fabbdc7",
+    "phase-table-elision.patch": "f5ef40968407afa91d99a6a9d6bafc042d290c7f3db7761baaa7635bcd48686c",
+    "extended_probe.cpp": "722e15c798aa3bc20973407fab1c4591c90b19ded1060509d812eb0a08b78bb4",
+    "timing_probe.cpp": "59ea8d1bde652afd8238c12f14ba6c5dc2320fdc00aed030194885cb0d05fd30"
+  }
+}

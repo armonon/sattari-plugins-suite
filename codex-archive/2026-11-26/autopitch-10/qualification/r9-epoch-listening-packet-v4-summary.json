@@ -1,0 +1,47 @@
+{
+  "status": "Final v4 validated in real browser after same-origin cache-preserving reload; ready for listener, no human rating recorded.",
+  "created_utc": "2026-12-04T21:55:21.140951+00:00",
+  "packet_id": "20cd3d2768a0ef8dcde264b6495685fdedcd21fba0a3fc2ccdd4bfd12105b793",
+  "index": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet-v4/index.html",
+  "trial_count": 4,
+  "render_invocations": 4,
+  "file_and_shuffle_checks": 40,
+  "javascript_checks": 36,
+  "local_HTTP_controls": [
+    "exact index bytes on stable origin, start 1",
+    "busy port fails clearly",
+    "exact index bytes on stable origin, start 2"
+  ],
+  "browser_playback_verified": true,
+  "listener_judgment_recorded": false,
+  "scope": "Separate known-boundary R7/R9 Natural Ultra/Range diagnostic. Exact declared canonical clips2/28, same .25input gain, no normalization, reported-PDC trim only; not a blind holdout and not the main15-trial packet.",
+  "evidence_sha256": {
+    "r9-epoch-listening-v4-refresh-proof.json": "5bcfc54e2339c3e365849759fd0d8294b09928b472eebe0d289a0835fcd2671b",
+    "r9-epoch-listening-packet-v4-validation.json": "e8f1073dd22fd49d1aa4bf44fdae8e32e804ea276e06d3fabf0aaf08cb7df2fd",
+    "r9-epoch-listening-packet-v4-js-validation.json": "ce45875c939f9d55cb11985f86e3d2566af31caad476902a1f137d254b422c40",
+    "r9-epoch-listening-packet-v4/packet-manifest.json": "5def0a16b71cec74bc9ff004b108ff539ac3b5e8371848b4aafbc0d126f22b40",
+    "r9-epoch-listening-browser-v4/review.json": "0458418aa68c95ce3db76ea8863809ac11298e70e30f8b571ec803cf16827454"
+  },
+  "supersedes": {
+    "packet_ids": [
+      "14965dbc3e4a977e3d973b5cd3b0d5f232cdaabb9e8f2c2c390883ed24e8a666",
+      "f3c0fd91dfa2d20ca41667082f9e6bf8bf07d3d38beda8176f0531e615136c60",
+      "8bde3da16bf87dbcbf26d8f15f822be2ab228206a064fb5492c95ecaf25cdc92"
+    ],
+    "reason": "Status correction plus content-versioned interface URLs/no-cache server and explicit no-store audio fetch. All18audio files and trial/shuffle data unchanged."
+  },
+  "audio_and_trial_protocol_unchanged": true,
+  "browser_verification_scope": "Actual browser transport/cache regression check, not human preference or physical audio-device qualification",
+  "browser_observed_passes": [
+    "New final packet ID appeared",
+    "Play loaded audio at browser48000Hz and position advanced",
+    "Pause now says Paused A and button Play; position frozen",
+    "Paused switch to B then raw view immediately says Paused B \u00b7 raw",
+    "Paused Restart resets position to0 and displays raw21s duration",
+    "No browser warning/error logs",
+    "Screenshot inspected: controls and corrected status readable"
+  ],
+  "browser_review": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-browser-v4/review.json",
+  "human_ratings_supplied": false,
+  "updated_utc": "2026-12-04T21:59:52.255815+00:00"
+}

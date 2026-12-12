@@ -1,0 +1,54 @@
+{
+  "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchPopupControlsContract",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-popup-captures"
+  ],
+  "architecture": "arm64",
+  "binary_sha256_before": "a6d104bed4646ff99ff068c8a9b2bd4a020ccfa0d93e07bdfde50dd245f6e221",
+  "started_utc": "2026-12-04T17:38:45.934999+00:00",
+  "exit_code": 1,
+  "elapsed_seconds": 7.270567916915752,
+  "binary_sha256_after": "a6d104bed4646ff99ff068c8a9b2bd4a020ccfa0d93e07bdfde50dd245f6e221",
+  "unchanged": true,
+  "captures": {
+    "readout-scales.png": {
+      "bytes": 191096,
+      "sha256": "e08c1ad5d3b51286a2922cafc8ef4eb81b57c730301cea8b84493ae8add79a11"
+    },
+    "set-key-min.png": {
+      "bytes": 184265,
+      "sha256": "bbe29d994facc01225972b68ff69e9b6a3e2428c4d3f160657f4dca384371e34"
+    },
+    "set-key.png": {
+      "bytes": 190317,
+      "sha256": "1851071d16d3e1b9b9400bb5832a8dcc4877e4c5d50cc292db683299d601eb1c"
+    },
+    "source-combo.png": {
+      "bytes": 198937,
+      "sha256": "0f209b7051851200c854edc4a9016b2a7f234fe7b7034e9aefc97415988e8eb3"
+    }
+  },
+  "summary": [
+    "FAIL menu item accepts accessible focus",
+    "FAIL SET KEY opens a distinct scale submenu",
+    "FAIL menu item accepts accessible focus",
+    "FAIL SET KEY keyboard chooses C chromatic",
+    "FAIL menu item accepts accessible focus",
+    "FAIL SET KEY opens a distinct scale submenu",
+    "FAIL menu item accepts accessible focus",
+    "FAIL SET KEY keyboard chooses C chromatic",
+    "FAIL menu item accepts accessible focus",
+    "FAIL readout opens roots",
+    "FAIL menu item accepts accessible focus",
+    "FAIL readout opens scales",
+    "FAIL menu item accepts accessible focus",
+    "FAIL readout keyboard chooses C chromatic",
+    "FAIL menu item accepts accessible focus",
+    "FAIL menu item accepts accessible focus",
+    "Popup controls: 39 checks, 16 failures"
+  ],
+  "passed": false
+}

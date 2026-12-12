@@ -1,0 +1,70 @@
+{
+  "created_utc": "2026-12-04T18:02:04.826984+00:00",
+  "status": "Native scratch differential qualification passed; final shared-library build and both-architecture combined contract rerun still required.",
+  "patch_header_sha256": "6ba3d35f698ced1b19b0095bbe8835600552ca586833feec05e2dbe3ac960818",
+  "baseline_source_sha256": "be3dbb70914fcf450162da863597f5558b05d77faa8300fa116407aaaa040924",
+  "extension_source_sha256": "07764c24d7bcbe249bbb5b5c3668262708a396170794bc2fe90ab450db16da4c",
+  "combined_source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/rubberband_guidance_reset_contract.cpp",
+  "combined_source_sha256": "86e70a111975672cd7b7a41631af905401bcc01e1d354b5ad89135f29807904d",
+  "cases": "4 rate/cap pairs \u00d7 mono/stereo \u00d7 standard/rate-consistent/short \u00d7 harmonic/transient/silence/mixture \u00d7 \u221212/\u22127/0/+12 semitones; repeat, changed-ratio/programme, silence-history, fresh-instance, constructor finite. Unity also explicitly follows both \u221212 and +12.",
+  "experiments": [
+    {
+      "directory": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-guidance-reset-expanded",
+      "manifest_sha256": "af85c0cf2fc59187259ec7e7219e048f4d00c3fb658b4a71b1bcc8833e4d89b9",
+      "runs": {
+        "baseline": {
+          "checks": 1152,
+          "failures": 177,
+          "run_exit": 1,
+          "worst_failed_peak": 0.05418538022786379,
+          "binary_sha256": "1cbce6945664005cd99aa0a796e78644942d305d4827112035e944bd5425942c",
+          "log_sha256": "cc7cecec1aa86508a2ab2ad847e7139b6c6f2117dbadbdb9dc9e7dbfc243cd3d"
+        },
+        "patched": {
+          "checks": 1152,
+          "failures": 0,
+          "run_exit": 0,
+          "worst_failed_peak": 0,
+          "binary_sha256": "ca8972c4e6482dc3e15d313317c45e335902c9c242846ed866e8e291e57caf9c",
+          "log_sha256": "ff4bac4e58bc38ca1b94f4f770b1742703fa960a3ebd65d394648ff7e281de82"
+        }
+      },
+      "fresh_records": 576,
+      "fresh_before_after_bit_exact": true,
+      "frozen_archive_unchanged": true,
+      "frozen_header_unchanged": true
+    },
+    {
+      "directory": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-guidance-reset-extension",
+      "manifest_sha256": "de9f5ebf0890da0b8aa5a10ffa9749fd63250d6b1fa81b2baa29d6001e5dbcce",
+      "runs": {
+        "baseline": {
+          "checks": 864,
+          "failures": 6,
+          "run_exit": 1,
+          "worst_failed_peak": 2.842170943040401e-14,
+          "binary_sha256": "fcd4a094fcea37c208c9d776ec55af36c3e6318745be09a11fbff5e574ad0313",
+          "log_sha256": "319c091def29d735cdab11678162e98f351a6d415342233519eb7f70935a8019"
+        },
+        "patched": {
+          "checks": 864,
+          "failures": 0,
+          "run_exit": 0,
+          "worst_failed_peak": 0,
+          "binary_sha256": "f46332b312c999bd6c2df8b17ceb90c0335fc1932fad703f9786736a628ca4ef",
+          "log_sha256": "261126c53e166c06d7a4fab72774b3d03c8220928078143e16c4a50d0aa2be6c"
+        }
+      },
+      "fresh_records": 192,
+      "fresh_before_after_bit_exact": true,
+      "frozen_archive_unchanged": true,
+      "frozen_header_unchanged": true
+    }
+  ],
+  "total_checks": 2016,
+  "baseline_failures": 183,
+  "patched_failures": 0,
+  "first_output_records": 768,
+  "all_fresh_before_after_bit_exact": true,
+  "scope": "Contended direct-vendor functional evidence, not host/device CPU qualification or a perceptual listening verdict. Exact equality gates remain unchanged; the 6 unity extension discrepancies in the baseline are extremely small (\u22642.85e\u221214)."
+}

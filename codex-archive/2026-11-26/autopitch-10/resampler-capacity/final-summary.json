@@ -1,0 +1,70 @@
+{
+  "status": "Scratch capacity fix verified and independently reviewed; parent merged production patch after testing. No reset/history change in this patch.",
+  "cause": "OftenChanging phase numerator is quality-dependent. FastestTolerable M=96000 can select numerator96001 just above unity, exceeding constructor reserve88200 at44100Hz and96000 at48000Hz; both alternating states allocate in the callback.",
+  "bound": {
+    "scope": [
+      0.5,
+      2.0
+    ],
+    "rule": "max(2*round(referenceSampleRate),M+2)",
+    "proof": "For r<=1, denominator D=M and upper/lower Farey numerators are at most ceil(rD)<=M. For1<r<=2, D=ceil(M/r); numerator<=ceil(rD)<=M+2. Farey upper adjacency bounds numerator-r*denominator<1; the1e-9 exact-mediant tolerance times D is also below1. The gcd reduction cannot increase either. Ratios outside this supported Auto Pitch interval retain dynamic fallback and are not covered by the realtime capacity guarantee.",
+    "numerical_sweep": "72015 cases across qualities48000/96000/192000; largest observed numerator M+1; no violation."
+  },
+  "allocation_and_identity": {
+    "cases": 54,
+    "baseline_allocations": 228,
+    "baseline_frees": 120,
+    "patched_allocations": 0,
+    "patched_frees": 0,
+    "identical_hash_and_count": true,
+    "all_finite": true
+  },
+  "copy_semantics": "Copy retains phase_info and buffer capacities while preserving all live elements and sizes, including cold and warm copies; m_proto_length is initialized to0.",
+  "stereo_processor_memory": {
+    "persistent_resamplers": 4,
+    "states_each": 2,
+    "extra_reserved_bytes_at44100": 998656,
+    "extra_reserved_bytes_at48000": 256,
+    "extra_reserved_bytes_at96000": 0,
+    "preparation_touch_residency_note": "Most measured RSS increase comes from pre-touching previously reserved pages rather than new capacity. Vector resize/clear produces a measured residency increase in this build; no universal no-page-fault guarantee is claimed.",
+    "rates": [
+      {
+        "rate": 44100,
+        "baseline_prepare_ms_median": 41.099333,
+        "patched_prepare_ms_median": 42.951458,
+        "paired_prepare_delta_ms_median": 0.6671259999999961,
+        "resident_prepare_delta_increase_MiB": 11.828125,
+        "footprint_prepare_delta_increase_MiB": 11.828125
+      },
+      {
+        "rate": 48000,
+        "baseline_prepare_ms_median": 37.019334,
+        "patched_prepare_ms_median": 38.186459,
+        "paired_prepare_delta_ms_median": 2.636876000000001,
+        "resident_prepare_delta_increase_MiB": 11.65625,
+        "footprint_prepare_delta_increase_MiB": 11.65625
+      },
+      {
+        "rate": 96000,
+        "baseline_prepare_ms_median": 43.333709,
+        "patched_prepare_ms_median": 44.664792,
+        "paired_prepare_delta_ms_median": 0.7149180000000044,
+        "resident_prepare_delta_increase_MiB": 11.6875,
+        "footprint_prepare_delta_increase_MiB": 11.703147888183594
+      }
+    ]
+  },
+  "performance_scope": "Five fresh-process trials per rate and candidate, alternating order; actual frozen R6 stereo processor with only capacity patch substituted. Contended diagnostic, not quiet timing or realtime deadline qualification.",
+  "independent_review": "live_stereo_10: no output-semantic defect; bound/copy/pre-touch reviewed, with page-fault claim limited.",
+  "artifacts_sha256": {
+    "capacity-only.patch": "9a12fb9db8a4a8f014dbc88e3bf0e2aab6a8f8b1ed306b30349b1bd96bf27761",
+    "original-BQResampler.cpp": "3d7876c2077dafadb327f359cd406da38e1c5aaab48d8aa896924e91a46cb484",
+    "patched-BQResampler.cpp": "6d3b2bf1c079e731f9e94a76fe82e44fe3a2a8e2f447e6ec908a6b3a59b85dda",
+    "capacity_probe.cpp": "db164b1e3f143c4dd0aa5274b930bd91ef4e7208e3d665afb239c967e15ed428",
+    "original.log": "ab0ec1f21f360639430e7ffcfaf25569cd0ca7ebcc27bf1ebcf16d9ac6428f13",
+    "patched.log": "439e55693e41443a906a6533c0b32dc48821da4126666a16de7a335e26ed4a4b",
+    "bound_probe.cpp": "f177338f2b2a33c70e7ab38c2c05e72341acb74eed4f4e75d760b21e02225f9f",
+    "bound.log": "52aad460296660aa08aaabfc2b6516f4e8a30224dfd3bbd8577760b9d1606ebd",
+    "preparation-results.json": "95dae50cc3a9ebfb6a627221feb4869ce0fccc79367e3eaee6ce76b4788a8748"
+  }
+}

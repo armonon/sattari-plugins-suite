@@ -1,0 +1,288 @@
+{
+  "started_utc": "2026-12-04T16:27:19.844942+00:00",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v10",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+    "soak",
+    "6.0",
+    "48000"
+  ],
+  "plugin_sha256_before": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+  "harness_sha256": "3d017c516fb09ddf62fb64bc3b0afc553fc43674704f34aeb07e826648cdc779",
+  "harness_source_sha256": "8f5ac52fecc90c3c527cb60ff53772f5c9e7c2e3e0024e9d61d6650a8577d563",
+  "rate": 48000,
+  "block": 512,
+  "requested_seconds": 6.0,
+  "profile": null,
+  "mode": "soak",
+  "arch": "arm64",
+  "qos_request": "default",
+  "cpu_gate_enforced": false,
+  "quiet_run_status": "not established by this runner; coordinate other workloads",
+  "scope": "Direct AU host API, includes first and partial callbacks; maximum frames per slice configured2048. CPU is caller thread only. Host analysis/automation/pacing/deviceIO excluded; no DAW or audio-device claim.",
+  "exit_code": 0,
+  "elapsed_seconds": 8.38351687497925,
+  "plugin_sha256_after": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+  "plugin_unchanged": true,
+  "summary": [
+    "SOAK_CPU profile=0 late_cpu_callbacks=0 cpu_p99_ms=3.882208 cpu_p999_ms=4.101167 cpu_max_ms=4.257083 max_wall_minus_cpu_ms=114.127209",
+    "SOAK_CPU profile=1 late_cpu_callbacks=0 cpu_p99_ms=1.587292 cpu_p999_ms=1.634083 cpu_max_ms=1.642417 max_wall_minus_cpu_ms=3.706208",
+    "SOAK_CPU profile=2 late_cpu_callbacks=0 cpu_p99_ms=0.413291 cpu_p999_ms=0.461250 cpu_max_ms=0.465416 max_wall_minus_cpu_ms=1.141542",
+    "SOAK_CPU profile=3 late_cpu_callbacks=0 cpu_p99_ms=1.026958 cpu_p999_ms=1.073875 cpu_max_ms=1.118375 max_wall_minus_cpu_ms=3.251583",
+    "CALLBACK_TIMING profile=-1 callbacks=563 first_frames=512 first_wall_ms=3.454541000 first_cpu_ms=3.436584000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=1.846623000 last_cpu_ms=1.807666000 minimum_frames=256 maximum_frames=512 late_wall=4 late_cpu=0 max_wall_budget_ratio=11.572535250 max_cpu_budget_ratio=0.641714719",
+    "CALLBACK_TIMING profile=0 callbacks=563 first_frames=512 first_wall_ms=2.205458000 first_cpu_ms=2.191834000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.950375000 last_cpu_ms=0.924583000 minimum_frames=256 maximum_frames=512 late_wall=3 late_cpu=0 max_wall_budget_ratio=10.906156313 max_cpu_budget_ratio=0.399101531",
+    "CALLBACK_TIMING profile=1 callbacks=563 first_frames=512 first_wall_ms=0.471625000 first_cpu_ms=0.471958000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.485791000 last_cpu_ms=0.472125000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.473206969 max_cpu_budget_ratio=0.153976594",
+    "CALLBACK_TIMING profile=2 callbacks=563 first_frames=512 first_wall_ms=0.314208000 first_cpu_ms=0.314417000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.105791000 last_cpu_ms=0.106042000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.129152344 max_cpu_budget_ratio=0.043632750",
+    "CALLBACK_TIMING profile=3 callbacks=563 first_frames=512 first_wall_ms=0.463250000 first_cpu_ms=0.458375000 last_frames=256 last_budget_ms=5.333333333 last_wall_ms=0.304666000 last_cpu_ms=0.304916000 minimum_frames=256 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.388136719 max_cpu_budget_ratio=0.104847656",
+    "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+    "SUMMARY checks=5 failures=0"
+  ],
+  "callback_groups": {
+    "0": {
+      "callbacks": 563,
+      "frames": 288000,
+      "wall_overruns": 3,
+      "cpu_overruns": 0,
+      "minimum_callback_frames": 256,
+      "maximum_callback_frames": 512,
+      "first": {
+        "profile": "0",
+        "frame": "0",
+        "frames": "512",
+        "rate": "48000",
+        "budget_ms": "10.666666666666666",
+        "wall_ms": "2.2054580000000001",
+        "cpu_ms": "2.1918340000000001",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      },
+      "last": {
+        "profile": "0",
+        "frame": "287744",
+        "frames": "256",
+        "rate": "48000",
+        "budget_ms": "5.333333333333333",
+        "wall_ms": "0.95037499999999997",
+        "cpu_ms": "0.92458299999998417",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      }
+    },
+    "1": {
+      "callbacks": 563,
+      "frames": 288000,
+      "wall_overruns": 0,
+      "cpu_overruns": 0,
+      "minimum_callback_frames": 256,
+      "maximum_callback_frames": 512,
+      "first": {
+        "profile": "1",
+        "frame": "0",
+        "frames": "512",
+        "rate": "48000",
+        "budget_ms": "10.666666666666666",
+        "wall_ms": "0.47162500000000002",
+        "cpu_ms": "0.47195800000000077",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      },
+      "last": {
+        "profile": "1",
+        "frame": "287744",
+        "frames": "256",
+        "rate": "48000",
+        "budget_ms": "5.333333333333333",
+        "wall_ms": "0.48579099999999997",
+        "cpu_ms": "0.47212500000023283",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      }
+    },
+    "2": {
+      "callbacks": 563,
+      "frames": 288000,
+      "wall_overruns": 0,
+      "cpu_overruns": 0,
+      "minimum_callback_frames": 256,
+      "maximum_callback_frames": 512,
+      "first": {
+        "profile": "2",
+        "frame": "0",
+        "frames": "512",
+        "rate": "48000",
+        "budget_ms": "10.666666666666666",
+        "wall_ms": "0.31420799999999999",
+        "cpu_ms": "0.31441699999999173",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      },
+      "last": {
+        "profile": "2",
+        "frame": "287744",
+        "frames": "256",
+        "rate": "48000",
+        "budget_ms": "5.333333333333333",
+        "wall_ms": "0.105791",
+        "cpu_ms": "0.1060419999998885",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      }
+    },
+    "3": {
+      "callbacks": 563,
+      "frames": 288000,
+      "wall_overruns": 0,
+      "cpu_overruns": 0,
+      "minimum_callback_frames": 256,
+      "maximum_callback_frames": 512,
+      "first": {
+        "profile": "3",
+        "frame": "0",
+        "frames": "512",
+        "rate": "48000",
+        "budget_ms": "10.666666666666666",
+        "wall_ms": "0.46325",
+        "cpu_ms": "0.45837499999998954",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      },
+      "last": {
+        "profile": "3",
+        "frame": "287744",
+        "frames": "256",
+        "rate": "48000",
+        "budget_ms": "5.333333333333333",
+        "wall_ms": "0.30466599999999999",
+        "cpu_ms": "0.30491600000004837",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      }
+    },
+    "-1": {
+      "callbacks": 563,
+      "frames": 288000,
+      "wall_overruns": 4,
+      "cpu_overruns": 0,
+      "minimum_callback_frames": 256,
+      "maximum_callback_frames": 512,
+      "first": {
+        "profile": "-1",
+        "frame": "0",
+        "frames": "512",
+        "rate": "48000",
+        "budget_ms": "10.666666666666666",
+        "wall_ms": "3.4545409999999999",
+        "cpu_ms": "3.4365839999999821",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      },
+      "last": {
+        "profile": "-1",
+        "frame": "287744",
+        "frames": "256",
+        "rate": "48000",
+        "budget_ms": "5.333333333333333",
+        "wall_ms": "1.8466230000000001",
+        "cpu_ms": "1.8076660000001539",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      }
+    }
+  },
+  "cpu_budget_pass": true,
+  "wall_budget_pass": false,
+  "callbacks_sha256": "b691ceb4149d3281a462b0ef1a0d138ff2d9354d7e1e24da142c925c98c186df",
+  "resources": [
+    {
+      "stage": "initial",
+      "audio_seconds": 0.0,
+      "resident_bytes": 224460800,
+      "physical_footprint_bytes": 188220376,
+      "virtual_bytes": 446108532736,
+      "timing_capacity_bytes": 2112600,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 0.0,
+      "resident_bytes": 224804864,
+      "physical_footprint_bytes": 188466136,
+      "virtual_bytes": 446108532736,
+      "timing_capacity_bytes": 2112600,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "final",
+      "audio_seconds": 6.0,
+      "resident_bytes": 230326272,
+      "physical_footprint_bytes": 193971160,
+      "virtual_bytes": 446108532736,
+      "timing_capacity_bytes": 2112600,
+      "scope": "whole_harness_plus_plugin_process"
+    }
+  ],
+  "resource_observation": {
+    "resident_bytes": {
+      "initial": 224460800,
+      "final": 230326272,
+      "maximum": 230326272,
+      "final_minus_initial": 5865472
+    },
+    "physical_footprint_bytes": {
+      "initial": 188220376,
+      "final": 193971160,
+      "maximum": 193971160,
+      "final_minus_initial": 5750784
+    }
+  },
+  "latency_observations": [
+    {
+      "profile": 0,
+      "audio_seconds": 0.0,
+      "declared_samples": 3301,
+      "observed_samples": 3301,
+      "changes": 0
+    },
+    {
+      "profile": 1,
+      "audio_seconds": 0.0,
+      "declared_samples": 224,
+      "observed_samples": 224,
+      "changes": 0
+    },
+    {
+      "profile": 2,
+      "audio_seconds": 0.0,
+      "declared_samples": 699,
+      "observed_samples": 699,
+      "changes": 0
+    },
+    {
+      "profile": 3,
+      "audio_seconds": 0.0,
+      "declared_samples": 1165,
+      "observed_samples": 1165,
+      "changes": 0
+    }
+  ],
+  "host_run_times": [
+    {
+      "kind": "four-profile",
+      "unix_seconds": 1796401642.204746,
+      "audio_seconds": 6.0,
+      "paced": 1,
+      "instances": 4,
+      "rate": 48000,
+      "block": 512
+    },
+    {
+      "kind": "four-profile",
+      "unix_seconds": 1796401648.205216,
+      "elapsed_seconds": 6.000378,
+      "audio_seconds": 6.0
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,2216 @@
+{
+  "completed_utc": "2026-12-04T21:30:02.950174+00:00",
+  "status": "160 renders and scoring completed; not a perceptual quality pass",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "evaluator_sha256": "daafcfdefeafe1937cc61bbd0240d916cde01dec212e218053bde79665c88ff6",
+  "raw_manifest_sha256": "1ea5e85b408c298a1afc238ac9d0ef8ec569d6744bc5c169b8080ee0c0cf8e62",
+  "metrics_sha256": "93dce5b3213f0cc33cb867dbe2233196c822c278745bac7b59c98826d14d3fdb",
+  "input_and_provenance_postflight_passed": true,
+  "primary_scope": "Causal-as-of, all reference frames, macro and micro reported without fitted lag or selected exclusions",
+  "primary_comparison": [
+    {
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "macro": {
+        "rpa50": {
+          "r7": 0.7852690606800902,
+          "r9": 0.7858663120423846,
+          "delta_percentage_points": 0.0597251362294382
+        },
+        "rpa20": {
+          "r7": 0.5375485320876526,
+          "r9": 0.5379296721563261,
+          "delta_percentage_points": 0.038114006867351335
+        },
+        "rca50": {
+          "r7": 0.8036405427930756,
+          "r9": 0.8030549535829847,
+          "delta_percentage_points": -0.05855892100908866
+        },
+        "voicing_recall": {
+          "r7": 0.968948902888157,
+          "r9": 0.968948902888157,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4828094258072152,
+          "r9": 0.4828094258072152,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7988519108728298,
+          "r9": 0.7988519108728298,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8102671590523622,
+          "r9": 0.8109094061671229,
+          "delta_percentage_points": 0.06422471147606856
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.04129543885778293,
+          "r9": 0.03987191066216704,
+          "delta_percentage_points": -0.14235281956158918
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.018910868190595165,
+          "r9": 0.017678904412481936,
+          "delta_percentage_points": -0.12319637781132292
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 44.75591723505003,
+          "r9": 44.6468336356413
+        }
+      },
+      "micro": {
+        "rpa50": {
+          "r7": 0.7945377880085193,
+          "r9": 0.7948712432502205,
+          "delta_percentage_points": 0.03334552417012526
+        },
+        "rpa20": {
+          "r7": 0.5532882989480025,
+          "r9": 0.5534711614999032,
+          "delta_percentage_points": 0.018286255190069767
+        },
+        "rca50": {
+          "r7": 0.8151367166490975,
+          "r9": 0.8144160230621947,
+          "delta_percentage_points": -0.07206935869027431
+        },
+        "voicing_recall": {
+          "r7": 0.971849923627993,
+          "r9": 0.971849923627993,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4471934080642463,
+          "r9": 0.4471934080642463,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8086224179286149,
+          "r9": 0.8086224179286149,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8175519374868565,
+          "r9": 0.8178950514117478,
+          "delta_percentage_points": 0.03431139248912807
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.04323235453629813,
+          "r9": 0.0421255354237457,
+          "delta_percentage_points": -0.11068191125524346
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.02119558600537914,
+          "r9": 0.020110903275077755,
+          "delta_percentage_points": -0.10846827303013853
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 16.013168140394473,
+          "r9": 16.01240763536428
+        }
+      }
+    },
+    {
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "macro": {
+        "rpa50": {
+          "r7": 0.7023236025120465,
+          "r9": 0.7031999567476006,
+          "delta_percentage_points": 0.08763542355540999
+        },
+        "rpa20": {
+          "r7": 0.42901175533982594,
+          "r9": 0.4296322748336288,
+          "delta_percentage_points": 0.06205194938028735
+        },
+        "rca50": {
+          "r7": 0.7181208184365528,
+          "r9": 0.7176567693422812,
+          "delta_percentage_points": -0.046404909427166796
+        },
+        "voicing_recall": {
+          "r7": 0.9529597202521316,
+          "r9": 0.9529597202521316,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.43507257471900196,
+          "r9": 0.43507257471900196,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8127196715420844,
+          "r9": 0.8127196715420844,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7367593311023594,
+          "r9": 0.7376791369839241,
+          "delta_percentage_points": 0.09198058815647059
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.043805374787992735,
+          "r9": 0.04174162988920767,
+          "delta_percentage_points": -0.20637448987850665
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.016534043890826657,
+          "r9": 0.015145576846766415,
+          "delta_percentage_points": -0.13884670440602426
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 40.96191525131244,
+          "r9": 26.491872863899953
+        }
+      },
+      "micro": {
+        "rpa50": {
+          "r7": 0.7138954026203128,
+          "r9": 0.7148634984833164,
+          "delta_percentage_points": 0.09680958630036152
+        },
+        "rpa20": {
+          "r7": 0.44467869973968976,
+          "r9": 0.4452918271195921,
+          "delta_percentage_points": 0.06131273799023229
+        },
+        "rca50": {
+          "r7": 0.7320740916033819,
+          "r9": 0.731331884775079,
+          "delta_percentage_points": -0.07422068283028382
+        },
+        "voicing_recall": {
+          "r7": 0.9572531893380376,
+          "r9": 0.9572531893380376,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.40122553120294463,
+          "r9": 0.40122553120294463,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8226517651626502,
+          "r9": 0.8226517651626502,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7457749011147069,
+          "r9": 0.7467862279755484,
+          "delta_percentage_points": 0.10113268608414883
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.04613897878460985,
+          "r9": 0.04388034879539734,
+          "delta_percentage_points": -0.22586299892125156
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.01899047105357785,
+          "r9": 0.017203793599424668,
+          "delta_percentage_points": -0.17866774541531807
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 22.37604132063518,
+          "r9": 22.32470848458533
+        }
+      }
+    },
+    {
+      "profile": "Studio",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "macro": {
+        "rpa50": {
+          "r7": 0.8005850676938813,
+          "r9": 0.8005850676938813,
+          "delta_percentage_points": 0.0
+        },
+        "rpa20": {
+          "r7": 0.5401863689796811,
+          "r9": 0.5401863689796811,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.8135281566578103,
+          "r9": 0.8135281566578103,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_recall": {
+          "r7": 0.9639727084374956,
+          "r9": 0.9639727084374956,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.25690400515913425,
+          "r9": 0.25690400515913425,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8835382385833606,
+          "r9": 0.8835382385833606,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8298115626785305,
+          "r9": 0.8298115626785305,
+          "delta_percentage_points": 0.0
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.022256862118888283,
+          "r9": 0.022256862118888283,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.013502614183057357,
+          "r9": 0.013502614183057357,
+          "delta_percentage_points": 0.0
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 17.87425707732108,
+          "r9": 17.87425707732108
+        }
+      },
+      "micro": {
+        "rpa50": {
+          "r7": 0.808682744229073,
+          "r9": 0.808682744229073,
+          "delta_percentage_points": 0.0
+        },
+        "rpa20": {
+          "r7": 0.5555471892950111,
+          "r9": 0.5555471892950111,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.8236129337607297,
+          "r9": 0.8236129337607297,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_recall": {
+          "r7": 0.9668050685196738,
+          "r9": 0.9668050685196738,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.23276727455245105,
+          "r9": 0.23276727455245105,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8898128898128899,
+          "r9": 0.8898128898128899,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8364485981308412,
+          "r9": 0.8364485981308412,
+          "delta_percentage_points": 0.0
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.02400979083222074,
+          "r9": 0.02400979083222074,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.015442812639074321,
+          "r9": 0.015442812639074321,
+          "delta_percentage_points": 0.0
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 15.938506497825745,
+          "r9": 15.938506497825745
+        }
+      }
+    },
+    {
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "macro": {
+        "rpa50": {
+          "r7": 0.7351435620065602,
+          "r9": 0.7350662809212879,
+          "delta_percentage_points": -0.007728108527227384
+        },
+        "rpa20": {
+          "r7": 0.5170798904831294,
+          "r9": 0.5169969010891725,
+          "delta_percentage_points": -0.008298939395690041
+        },
+        "rca50": {
+          "r7": 0.7466719146505831,
+          "r9": 0.7459294190445279,
+          "delta_percentage_points": -0.07424956060552157
+        },
+        "voicing_recall": {
+          "r7": 0.9016598366910415,
+          "r9": 0.9016598366910415,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.3554965236910889,
+          "r9": 0.3554965236910889,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8322535482137472,
+          "r9": 0.8322535482137472,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8086424032629298,
+          "r9": 0.8085635125574511,
+          "delta_percentage_points": -0.007889070547872912
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.038925732018568984,
+          "r9": 0.03858283547713033,
+          "delta_percentage_points": -0.03428965414386531
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.013019842380857424,
+          "r9": 0.012295089497906253,
+          "delta_percentage_points": -0.0724752882951171
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 18.668830217659288,
+          "r9": 18.67233323746737
+        }
+      },
+      "micro": {
+        "rpa50": {
+          "r7": 0.7547705612804682,
+          "r9": 0.7546629950734677,
+          "delta_percentage_points": -0.01075662070004757
+        },
+        "rpa20": {
+          "r7": 0.5392293956930491,
+          "r9": 0.5391325861067487,
+          "delta_percentage_points": -0.00968095863003171
+        },
+        "rca50": {
+          "r7": 0.7652797797044081,
+          "r9": 0.7643977368070047,
+          "delta_percentage_points": -0.08820428974033456
+        },
+        "voicing_recall": {
+          "r7": 0.9102252436374588,
+          "r9": 0.9102252436374588,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.33388405554626066,
+          "r9": 0.33388405554626066,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8412785206541731,
+          "r9": 0.8412785206541731,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8292129520207988,
+          "r9": 0.8290947766485465,
+          "delta_percentage_points": -0.01181753722523382
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.03352635310801229,
+          "r9": 0.033219097140155994,
+          "delta_percentage_points": -0.030725596785629444
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.011545733869061688,
+          "r9": 0.010694871188844246,
+          "delta_percentage_points": -0.08508626802174422
+        },
+        "median_abs_cents_when_both_voiced": {
+          "r7": 14.71805445295481,
+          "r9": 14.722457669140159
+        }
+      }
+    }
+  ],
+  "primary_decline_counts_by_profile": {
+    "Extreme": 7,
+    "Range": 13,
+    "Ultra": 10
+  },
+  "primary_declines": [
+    {
+      "clip": "vocadito_29",
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1820,
+        "ref_unvoiced": 746,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.798901098901099,
+          "r9": 0.7906593406593406,
+          "delta_percentage_points": -0.8241758241758323
+        },
+        "rpa20": {
+          "r7": 0.6884615384615385,
+          "r9": 0.682967032967033,
+          "delta_percentage_points": -0.5494505494505475
+        },
+        "rca50": {
+          "r7": 0.8945054945054945,
+          "r9": 0.8928571428571429,
+          "delta_percentage_points": -0.16483516483516425
+        },
+        "voicing_recall": {
+          "r7": 0.9769230769230769,
+          "r9": 0.9769230769230769,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.8471849865951743,
+          "r9": 0.8471849865951743,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7377593360995851,
+          "r9": 0.7377593360995851,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8177727784026997,
+          "r9": 0.8093363329583803,
+          "delta_percentage_points": -0.8436445444319429
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.1361079865016873,
+          "r9": 0.14510686164229472,
+          "delta_percentage_points": 0.8998875140607432
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.09786276715410573,
+          "r9": 0.1046119235095613,
+          "delta_percentage_points": 0.6749156355455574
+        }
+      }
+    },
+    {
+      "clip": "vocadito_14",
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1428,
+        "ref_unvoiced": 674,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7787114845938375,
+          "r9": 0.7752100840336135,
+          "delta_percentage_points": -0.3501400560224077
+        },
+        "rpa20": {
+          "r7": 0.49299719887955185,
+          "r9": 0.49299719887955185,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.7787114845938375,
+          "r9": 0.7752100840336135,
+          "delta_percentage_points": -0.3501400560224077
+        },
+        "voicing_recall": {
+          "r7": 0.9670868347338936,
+          "r9": 0.9670868347338936,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.56973293768546,
+          "r9": 0.56973293768546,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7824362606232295,
+          "r9": 0.7824362606232295,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8052136133236785,
+          "r9": 0.8015930485155685,
+          "delta_percentage_points": -0.3620564808110016
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.013034033309196235,
+          "r9": 0.010137581462708182,
+          "delta_percentage_points": -0.2896451846488053
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0,
+          "r9": 0.0,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_14",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1428,
+        "ref_unvoiced": 674,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.6491596638655462,
+          "r9": 0.6456582633053222,
+          "delta_percentage_points": -0.3501400560224077
+        },
+        "rpa20": {
+          "r7": 0.36554621848739494,
+          "r9": 0.36554621848739494,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.6491596638655462,
+          "r9": 0.6456582633053222,
+          "delta_percentage_points": -0.3501400560224077
+        },
+        "voicing_recall": {
+          "r7": 0.9551820728291317,
+          "r9": 0.9551820728291317,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.5385756676557863,
+          "r9": 0.5385756676557863,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7898089171974523,
+          "r9": 0.7898089171974523,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.6796187683284457,
+          "r9": 0.6759530791788856,
+          "delta_percentage_points": -0.3665689149560114
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.011730205278592375,
+          "r9": 0.011730205278592375,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0,
+          "r9": 0.0,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_14",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1428,
+        "ref_unvoiced": 674,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7955182072829131,
+          "r9": 0.792016806722689,
+          "delta_percentage_points": -0.3501400560224077
+        },
+        "rpa20": {
+          "r7": 0.5063025210084033,
+          "r9": 0.5063025210084033,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.7955182072829131,
+          "r9": 0.792016806722689,
+          "delta_percentage_points": -0.3501400560224077
+        },
+        "voicing_recall": {
+          "r7": 0.9663865546218487,
+          "r9": 0.9663865546218487,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.5103857566765578,
+          "r9": 0.5103857566765578,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8004640371229699,
+          "r9": 0.8004640371229699,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8231884057971014,
+          "r9": 0.8195652173913044,
+          "delta_percentage_points": -0.36231884057970065
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.010869565217391304,
+          "r9": 0.008695652173913044,
+          "delta_percentage_points": -0.21739130434782605
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0,
+          "r9": 0.0,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_9",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2071,
+        "ref_unvoiced": 1439,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.6634476098503138,
+          "r9": 0.6615161757605021,
+          "delta_percentage_points": -0.19314340898116678
+        },
+        "rpa20": {
+          "r7": 0.3785610816030903,
+          "r9": 0.37711250603573154,
+          "delta_percentage_points": -0.14485755673587786
+        },
+        "rca50": {
+          "r7": 0.668759053597296,
+          "r9": 0.6668276195074843,
+          "delta_percentage_points": -0.19314340898117788
+        },
+        "voicing_recall": {
+          "r7": 0.9541284403669725,
+          "r9": 0.9541284403669725,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.3558026407227241,
+          "r9": 0.3558026407227241,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7942122186495176,
+          "r9": 0.7942122186495176,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.6953441295546559,
+          "r9": 0.6933198380566802,
+          "delta_percentage_points": -0.2024291497975672
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.03896761133603239,
+          "r9": 0.038461538461538464,
+          "delta_percentage_points": -0.050607287449392496
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.005566801619433198,
+          "r9": 0.005566801619433198,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_27",
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1455,
+        "ref_unvoiced": 960,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8371134020618557,
+          "r9": 0.8357388316151203,
+          "delta_percentage_points": -0.13745704467353903
+        },
+        "rpa20": {
+          "r7": 0.6446735395189004,
+          "r9": 0.643298969072165,
+          "delta_percentage_points": -0.13745704467353903
+        },
+        "rca50": {
+          "r7": 0.8405498281786942,
+          "r9": 0.8391752577319588,
+          "delta_percentage_points": -0.13745704467353903
+        },
+        "voicing_recall": {
+          "r7": 0.9567010309278351,
+          "r9": 0.9567010309278351,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.5197916666666667,
+          "r9": 0.5197916666666667,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.736118455843469,
+          "r9": 0.736118455843469,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.875,
+          "r9": 0.8735632183908046,
+          "delta_percentage_points": -0.1436781609195359
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.010057471264367816,
+          "r9": 0.010775862068965518,
+          "delta_percentage_points": 0.0718390804597702
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0035919540229885057,
+          "r9": 0.0035919540229885057,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_8",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1545,
+        "ref_unvoiced": 1391,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7935275080906149,
+          "r9": 0.7922330097087379,
+          "delta_percentage_points": -0.12944983818770073
+        },
+        "rpa20": {
+          "r7": 0.6200647249190938,
+          "r9": 0.6194174757281553,
+          "delta_percentage_points": -0.06472491909385036
+        },
+        "rca50": {
+          "r7": 0.7948220064724919,
+          "r9": 0.7935275080906149,
+          "delta_percentage_points": -0.12944983818770073
+        },
+        "voicing_recall": {
+          "r7": 0.8996763754045307,
+          "r9": 0.8996763754045307,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.24442846872753415,
+          "r9": 0.24442846872753415,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8034682080924855,
+          "r9": 0.8034682080924855,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8820143884892087,
+          "r9": 0.8805755395683453,
+          "delta_percentage_points": -0.14388489208633226
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.002158273381294964,
+          "r9": 0.002158273381294964,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0014388489208633094,
+          "r9": 0.0014388489208633094,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_38",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2463,
+        "ref_unvoiced": 2333,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8152659358505887,
+          "r9": 0.8140479090539992,
+          "delta_percentage_points": -0.12180267965895553
+        },
+        "rpa20": {
+          "r7": 0.511977263499797,
+          "r9": 0.5123832724319936,
+          "delta_percentage_points": 0.04060089321965554
+        },
+        "rca50": {
+          "r7": 0.8193260251725538,
+          "r9": 0.8164839626471783,
+          "delta_percentage_points": -0.2842062525375555
+        },
+        "voicing_recall": {
+          "r7": 0.926512383272432,
+          "r9": 0.926512383272432,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.3129018431204458,
+          "r9": 0.3129018431204458,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7576361221779548,
+          "r9": 0.7576361221779548,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8799298860648553,
+          "r9": 0.878615249780894,
+          "delta_percentage_points": -0.13146362839613346
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.014022787028921999,
+          "r9": 0.015775635407537247,
+          "delta_percentage_points": 0.17528483786152482
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0043821209465381246,
+          "r9": 0.0026292725679228747,
+          "delta_percentage_points": -0.175284837861525
+        }
+      }
+    },
+    {
+      "clip": "vocadito_39",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 3951,
+        "ref_unvoiced": 1507,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7722095671981777,
+          "r9": 0.771197165274614,
+          "delta_percentage_points": -0.10124019235636661
+        },
+        "rpa20": {
+          "r7": 0.45355606175651736,
+          "r9": 0.4530498607947355,
+          "delta_percentage_points": -0.050620096178183305
+        },
+        "rca50": {
+          "r7": 0.7780308782586687,
+          "r9": 0.7739812705644141,
+          "delta_percentage_points": -0.40496076942545534
+        },
+        "voicing_recall": {
+          "r7": 0.9729182485446722,
+          "r9": 0.9729182485446722,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.3231585932315859,
+          "r9": 0.3231585932315859,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8875548372200416,
+          "r9": 0.8875548372200416,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7937044745057232,
+          "r9": 0.7926638917793964,
+          "delta_percentage_points": -0.10405827263267886
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.014568158168574402,
+          "r9": 0.01404786680541103,
+          "delta_percentage_points": -0.052029136316337175
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.005983350676378772,
+          "r9": 0.0028616024973985433,
+          "delta_percentage_points": -0.3121748178980228
+        }
+      }
+    },
+    {
+      "clip": "vocadito_33",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 3373,
+        "ref_unvoiced": 1795,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.5908686629113549,
+          "r9": 0.5899792469611622,
+          "delta_percentage_points": -0.08894159501926513
+        },
+        "rpa20": {
+          "r7": 0.29261784761340054,
+          "r9": 0.2914319596798103,
+          "delta_percentage_points": -0.11858879335902572
+        },
+        "rca50": {
+          "r7": 0.6012451823302698,
+          "r9": 0.5988734064630893,
+          "delta_percentage_points": -0.23717758671805145
+        },
+        "voicing_recall": {
+          "r7": 0.9516750667061963,
+          "r9": 0.9516750667061963,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4211699164345404,
+          "r9": 0.4211699164345404,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8093797276853253,
+          "r9": 0.8093797276853253,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.6208722741433021,
+          "r9": 0.6199376947040498,
+          "delta_percentage_points": -0.09345794392523477
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.05420560747663551,
+          "r9": 0.05358255451713396,
+          "delta_percentage_points": -0.062305295950155354
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.010903426791277258,
+          "r9": 0.009345794392523364,
+          "delta_percentage_points": -0.15576323987538943
+        }
+      }
+    },
+    {
+      "clip": "vocadito_39",
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 3951,
+        "ref_unvoiced": 1507,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8694001518602885,
+          "r9": 0.8686408504176157,
+          "delta_percentage_points": -0.07593014426727773
+        },
+        "rpa20": {
+          "r7": 0.6023791445203746,
+          "r9": 0.6018729435585928,
+          "delta_percentage_points": -0.050620096178177754
+        },
+        "rca50": {
+          "r7": 0.8840799797519615,
+          "r9": 0.8810427739812705,
+          "delta_percentage_points": -0.30372057706909983
+        },
+        "voicing_recall": {
+          "r7": 0.9802581624905087,
+          "r9": 0.9802581624905087,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.37159920371599203,
+          "r9": 0.37159920371599203,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8736747123843898,
+          "r9": 0.8736747123843898,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8869093725793958,
+          "r9": 0.8861347792408986,
+          "delta_percentage_points": -0.07745933384972759
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.019364833462432222,
+          "r9": 0.019106635682933127,
+          "delta_percentage_points": -0.025819777949909542
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.014975471210947586,
+          "r9": 0.012651691195455719,
+          "delta_percentage_points": -0.23237800154918675
+        }
+      }
+    },
+    {
+      "clip": "vocadito_6",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2813,
+        "ref_unvoiced": 1293,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7543547813722005,
+          "r9": 0.7536437966583719,
+          "delta_percentage_points": -0.07109847138285774
+        },
+        "rpa20": {
+          "r7": 0.5211517952364024,
+          "r9": 0.5200853181656594,
+          "delta_percentage_points": -0.10664770707430327
+        },
+        "rca50": {
+          "r7": 0.7607536437966583,
+          "r9": 0.7600426590828298,
+          "delta_percentage_points": -0.07109847138285774
+        },
+        "voicing_recall": {
+          "r7": 0.9715606114468539,
+          "r9": 0.9715606114468539,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.17556071152358854,
+          "r9": 0.17556071152358854,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.9233108108108108,
+          "r9": 0.9233108108108108,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7764361507500914,
+          "r9": 0.7757043541895353,
+          "delta_percentage_points": -0.07317965605561083
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.011342846688620564,
+          "r9": 0.011342846688620564,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.006586169045005488,
+          "r9": 0.006586169045005488,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_5",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2895,
+        "ref_unvoiced": 1108,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.6832469775474956,
+          "r9": 0.6825561312607945,
+          "delta_percentage_points": -0.069084628670113
+        },
+        "rpa20": {
+          "r7": 0.3920552677029361,
+          "r9": 0.3913644214162349,
+          "delta_percentage_points": -0.06908462867011855
+        },
+        "rca50": {
+          "r7": 0.6922279792746114,
+          "r9": 0.6915371329879102,
+          "delta_percentage_points": -0.0690846286701241
+        },
+        "voicing_recall": {
+          "r7": 0.9678756476683937,
+          "r9": 0.9678756476683937,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.5487364620938628,
+          "r9": 0.5487364620938628,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8217008797653959,
+          "r9": 0.8217008797653959,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7059243397573162,
+          "r9": 0.7052105638829408,
+          "delta_percentage_points": -0.07137758743753775
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.019271948608137045,
+          "r9": 0.019271948608137045,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.009279086366880799,
+          "r9": 0.009279086366880799,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_24",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1642,
+        "ref_unvoiced": 901,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8745432399512789,
+          "r9": 0.8739342265529841,
+          "delta_percentage_points": -0.06090133982947776
+        },
+        "rpa20": {
+          "r7": 0.7021924482338612,
+          "r9": 0.7015834348355664,
+          "delta_percentage_points": -0.06090133982947776
+        },
+        "rca50": {
+          "r7": 0.8751522533495737,
+          "r9": 0.8739342265529841,
+          "delta_percentage_points": -0.12180267965895553
+        },
+        "voicing_recall": {
+          "r7": 0.9604141291108405,
+          "r9": 0.9604141291108405,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.5893451720310766,
+          "r9": 0.5893451720310766,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7481024667931688,
+          "r9": 0.7481024667931688,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.9105897273303741,
+          "r9": 0.9099556119213696,
+          "delta_percentage_points": -0.06341154090044876
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.007609384908053266,
+          "r9": 0.007609384908053266,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0006341154090044388,
+          "r9": 0.0,
+          "delta_percentage_points": -0.06341154090044387
+        }
+      }
+    },
+    {
+      "clip": "vocadito_19",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 3352,
+        "ref_unvoiced": 1901,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.6297732696897375,
+          "r9": 0.6291766109785203,
+          "delta_percentage_points": -0.05966587112171684
+        },
+        "rpa20": {
+          "r7": 0.30399761336515513,
+          "r9": 0.30340095465393796,
+          "delta_percentage_points": -0.05966587112171684
+        },
+        "rca50": {
+          "r7": 0.630071599045346,
+          "r9": 0.6291766109785203,
+          "delta_percentage_points": -0.08949880668257526
+        },
+        "voicing_recall": {
+          "r7": 0.9492840095465394,
+          "r9": 0.9492840095465394,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4650184113624408,
+          "r9": 0.4650184113624408,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7825873093949828,
+          "r9": 0.7825873093949828,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.6634192331866751,
+          "r9": 0.6627906976744186,
+          "delta_percentage_points": -0.06285355122565006
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.03236957888120679,
+          "r9": 0.03236957888120679,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.00031426775612822125,
+          "r9": 0.0,
+          "delta_percentage_points": -0.03142677561282212
+        }
+      }
+    },
+    {
+      "clip": "vocadito_25",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1704,
+        "ref_unvoiced": 822,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7488262910798122,
+          "r9": 0.7482394366197183,
+          "delta_percentage_points": -0.058685446009398845
+        },
+        "rpa20": {
+          "r7": 0.4665492957746479,
+          "r9": 0.4665492957746479,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.7546948356807511,
+          "r9": 0.7541079812206573,
+          "delta_percentage_points": -0.05868544600938774
+        },
+        "voicing_recall": {
+          "r7": 0.9806338028169014,
+          "r9": 0.9806338028169014,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4221411192214112,
+          "r9": 0.4221411192214112,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8280475718533201,
+          "r9": 0.8280475718533201,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7636146020347098,
+          "r9": 0.7630161579892281,
+          "delta_percentage_points": -0.05984440454817053
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.03052064631956912,
+          "r9": 0.03052064631956912,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.005984440454817474,
+          "r9": 0.005984440454817474,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_25",
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1704,
+        "ref_unvoiced": 822,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8509389671361502,
+          "r9": 0.8503521126760564,
+          "delta_percentage_points": -0.05868544600938774
+        },
+        "rpa20": {
+          "r7": 0.5757042253521126,
+          "r9": 0.5751173708920188,
+          "delta_percentage_points": -0.05868544600938774
+        },
+        "rca50": {
+          "r7": 0.8609154929577465,
+          "r9": 0.8603286384976526,
+          "delta_percentage_points": -0.05868544600938774
+        },
+        "voicing_recall": {
+          "r7": 0.988849765258216,
+          "r9": 0.988849765258216,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4489051094890511,
+          "r9": 0.4489051094890511,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8203505355404089,
+          "r9": 0.8203505355404089,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8605341246290801,
+          "r9": 0.8599406528189911,
+          "delta_percentage_points": -0.059347181008895245
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.026112759643916916,
+          "r9": 0.027893175074183978,
+          "delta_percentage_points": 0.17804154302670622
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.010089020771513354,
+          "r9": 0.010089020771513354,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_25",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1704,
+        "ref_unvoiced": 822,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.875,
+          "r9": 0.8744131455399061,
+          "delta_percentage_points": -0.05868544600938774
+        },
+        "rpa20": {
+          "r7": 0.5997652582159625,
+          "r9": 0.5991784037558685,
+          "delta_percentage_points": -0.058685446009398845
+        },
+        "rca50": {
+          "r7": 0.8820422535211268,
+          "r9": 0.8814553990610329,
+          "delta_percentage_points": -0.05868544600938774
+        },
+        "voicing_recall": {
+          "r7": 0.9876760563380281,
+          "r9": 0.9876760563380281,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.39172749391727496,
+          "r9": 0.39172749391727496,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8394014962593517,
+          "r9": 0.8394014962593517,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8859180035650623,
+          "r9": 0.8853238265002971,
+          "delta_percentage_points": -0.059417706476527776
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.013071895424836602,
+          "r9": 0.013666072489601902,
+          "delta_percentage_points": 0.05941770647653003
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0071301247771836,
+          "r9": 0.0071301247771836,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_7",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 1996,
+        "ref_unvoiced": 1358,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8562124248496994,
+          "r9": 0.8557114228456913,
+          "delta_percentage_points": -0.05010020040080443
+        },
+        "rpa20": {
+          "r7": 0.5546092184368737,
+          "r9": 0.5546092184368737,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.8587174348697395,
+          "r9": 0.8582164328657315,
+          "delta_percentage_points": -0.05010020040080443
+        },
+        "voicing_recall": {
+          "r7": 0.9614228456913828,
+          "r9": 0.9614228456913828,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4845360824742268,
+          "r9": 0.4845360824742268,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7446643383779589,
+          "r9": 0.7446643383779589,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.890568004168838,
+          "r9": 0.8900468994267848,
+          "delta_percentage_points": -0.05211047420531356
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.01615424700364773,
+          "r9": 0.015112037519541427,
+          "delta_percentage_points": -0.10422094841063043
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0026055237102657635,
+          "r9": 0.0026055237102657635,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_40",
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2042,
+        "ref_unvoiced": 1159,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8344760039177277,
+          "r9": 0.8339862879529872,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "rpa20": {
+          "r7": 0.6175318315377081,
+          "r9": 0.6175318315377081,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.8476983349657199,
+          "r9": 0.8472086190009794,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "voicing_recall": {
+          "r7": 0.9764936336924583,
+          "r9": 0.9764936336924583,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.5133735979292493,
+          "r9": 0.5133735979292493,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7701815372730784,
+          "r9": 0.7701815372730784,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8545636910732196,
+          "r9": 0.854062186559679,
+          "delta_percentage_points": -0.05015045135405849
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.025075225677031094,
+          "r9": 0.025075225677031094,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.01354062186559679,
+          "r9": 0.01354062186559679,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_40",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2042,
+        "ref_unvoiced": 1159,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7683643486777669,
+          "r9": 0.7678746327130265,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "rpa20": {
+          "r7": 0.4764936336924584,
+          "r9": 0.47600391772771794,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "rca50": {
+          "r7": 0.7766895200783546,
+          "r9": 0.7761998041136141,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "voicing_recall": {
+          "r7": 0.965230166503428,
+          "r9": 0.965230166503428,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4987057808455565,
+          "r9": 0.4987057808455565,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7732444095723813,
+          "r9": 0.7732444095723813,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7960426179604262,
+          "r9": 0.7955352612886859,
+          "delta_percentage_points": -0.05073566717402889
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.0289193302891933,
+          "r9": 0.029934043632673768,
+          "delta_percentage_points": 0.10147133434804667
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.008625063419583967,
+          "r9": 0.008625063419583967,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_40",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2042,
+        "ref_unvoiced": 1159,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8496571988246817,
+          "r9": 0.8491674828599413,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "rpa20": {
+          "r7": 0.6425073457394711,
+          "r9": 0.6420176297747306,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "rca50": {
+          "r7": 0.8496571988246817,
+          "r9": 0.8491674828599413,
+          "delta_percentage_points": -0.04897159647404559
+        },
+        "voicing_recall": {
+          "r7": 0.9755142017629774,
+          "r9": 0.9755142017629774,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.48921484037963764,
+          "r9": 0.48921484037963764,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.7784290738569754,
+          "r9": 0.7784290738569754,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8709839357429718,
+          "r9": 0.8704819277108434,
+          "delta_percentage_points": -0.05020080321284093
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.01104417670682731,
+          "r9": 0.01104417670682731,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0,
+          "r9": 0.0,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_2",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 4570,
+        "ref_unvoiced": 1496,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.8728665207877462,
+          "r9": 0.8724288840262582,
+          "delta_percentage_points": -0.04376367614880028
+        },
+        "rpa20": {
+          "r7": 0.687089715536105,
+          "r9": 0.6868708971553611,
+          "delta_percentage_points": -0.021881838074389037
+        },
+        "rca50": {
+          "r7": 0.8763676148796499,
+          "r9": 0.8743982494529541,
+          "delta_percentage_points": -0.19693654266957905
+        },
+        "voicing_recall": {
+          "r7": 0.9919037199124726,
+          "r9": 0.9919037199124726,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.27941176470588236,
+          "r9": 0.27941176470588236,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.9155726115936175,
+          "r9": 0.9155726115936175,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.8799911758217516,
+          "r9": 0.8795499669093315,
+          "delta_percentage_points": -0.04412089124200547
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.007941760423560556,
+          "r9": 0.007941760423560556,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.003529671299360247,
+          "r9": 0.001985440105890139,
+          "delta_percentage_points": -0.1544231193470108
+        }
+      }
+    },
+    {
+      "clip": "vocadito_2",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 4570,
+        "ref_unvoiced": 1496,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.9286652078774617,
+          "r9": 0.9282275711159738,
+          "delta_percentage_points": -0.04376367614878918
+        },
+        "rpa20": {
+          "r7": 0.7807439824945296,
+          "r9": 0.7805251641137856,
+          "delta_percentage_points": -0.02188183807440014
+        },
+        "rca50": {
+          "r7": 0.9321663019693655,
+          "r9": 0.9310722100656456,
+          "delta_percentage_points": -0.1094091903719896
+        },
+        "voicing_recall": {
+          "r7": 0.9947483588621444,
+          "r9": 0.9947483588621444,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.2733957219251337,
+          "r9": 0.2733957219251337,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.9174571140262361,
+          "r9": 0.9174571140262361,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.9335679718433788,
+          "r9": 0.9331280246370436,
+          "delta_percentage_points": -0.04399472063352228
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.005939287285525737,
+          "r9": 0.005939287285525737,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0035195776506819184,
+          "r9": 0.0028596568411790586,
+          "delta_percentage_points": -0.06599208095028597
+        }
+      }
+    },
+    {
+      "clip": "vocadito_15",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2314,
+        "ref_unvoiced": 1180,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7065687121866897,
+          "r9": 0.7061365600691444,
+          "delta_percentage_points": -0.04321521175453258
+        },
+        "rpa20": {
+          "r7": 0.43820224719101125,
+          "r9": 0.43777009507346587,
+          "delta_percentage_points": -0.04321521175453813
+        },
+        "rca50": {
+          "r7": 0.7234226447709594,
+          "r9": 0.7156439066551427,
+          "delta_percentage_points": -0.7778738115816752
+        },
+        "voicing_recall": {
+          "r7": 0.9809853068280034,
+          "r9": 0.9809853068280034,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.4669491525423729,
+          "r9": 0.4669491525423729,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8046791917759659,
+          "r9": 0.8046791917759659,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7202643171806168,
+          "r9": 0.7198237885462555,
+          "delta_percentage_points": -0.04405286343612813
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.06519823788546256,
+          "r9": 0.06519823788546256,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.017180616740088105,
+          "r9": 0.009691629955947136,
+          "delta_percentage_points": -0.7488986784140969
+        }
+      }
+    },
+    {
+      "clip": "vocadito_13",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2527,
+        "ref_unvoiced": 1325,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.5821131776810448,
+          "r9": 0.5817174515235457,
+          "delta_percentage_points": -0.03957261574990545
+        },
+        "rpa20": {
+          "r7": 0.29125445191927185,
+          "r9": 0.29125445191927185,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.5840918084685398,
+          "r9": 0.5817174515235457,
+          "delta_percentage_points": -0.2374356944994105
+        },
+        "voicing_recall": {
+          "r7": 0.9703205381875742,
+          "r9": 0.9703205381875742,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.29962264150943396,
+          "r9": 0.29962264150943396,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8606528606528606,
+          "r9": 0.8606528606528606,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.5999184339314845,
+          "r9": 0.5995106035889071,
+          "delta_percentage_points": -0.04078303425774088
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.03099510603588907,
+          "r9": 0.031402936378466556,
+          "delta_percentage_points": 0.04078303425774851
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0020391517128874386,
+          "r9": 0.0,
+          "delta_percentage_points": -0.20391517128874387
+        }
+      }
+    },
+    {
+      "clip": "vocadito_21",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 2972,
+        "ref_unvoiced": 818,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.6049798115746972,
+          "r9": 0.6046433378196501,
+          "delta_percentage_points": -0.03364737550470842
+        },
+        "rpa20": {
+          "r7": 0.398721399730821,
+          "r9": 0.398721399730821,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.6453566621803499,
+          "r9": 0.6416554508748318,
+          "delta_percentage_points": -0.37012113055181484
+        },
+        "voicing_recall": {
+          "r7": 0.8896366083445492,
+          "r9": 0.8896366083445492,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.7041564792176039,
+          "r9": 0.7041564792176039,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8211180124223603,
+          "r9": 0.8211180124223603,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.6800302571860817,
+          "r9": 0.6796520423600605,
+          "delta_percentage_points": -0.03782148260211837
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.1705748865355522,
+          "r9": 0.16603630862329805,
+          "delta_percentage_points": -0.4538577912254149
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0453857791225416,
+          "r9": 0.0416036308623298,
+          "delta_percentage_points": -0.3782148260211803
+        }
+      }
+    },
+    {
+      "clip": "vocadito_17",
+      "profile": "Range",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 3303,
+        "ref_unvoiced": 757,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.7650620647895853,
+          "r9": 0.7647593097184378,
+          "delta_percentage_points": -0.03027550711475202
+        },
+        "rpa20": {
+          "r7": 0.5392067817135937,
+          "r9": 0.5389040266424463,
+          "delta_percentage_points": -0.03027550711474092
+        },
+        "rca50": {
+          "r7": 0.7668785952164698,
+          "r9": 0.7656675749318801,
+          "delta_percentage_points": -0.12110202845897478
+        },
+        "voicing_recall": {
+          "r7": 0.9951559188616409,
+          "r9": 0.9951559188616409,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.19154557463672392,
+          "r9": 0.19154557463672392,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.9577505827505828,
+          "r9": 0.9577505827505828,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.7687861271676301,
+          "r9": 0.7684818983875875,
+          "delta_percentage_points": -0.030422878004254805
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.02585944630362032,
+          "r9": 0.026467903863705507,
+          "delta_percentage_points": 0.06084575600851863
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0018253726802555522,
+          "r9": 0.0009126863401277761,
+          "delta_percentage_points": -0.09126863401277761
+        }
+      }
+    },
+    {
+      "clip": "vocadito_2",
+      "profile": "Extreme",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 4570,
+        "ref_unvoiced": 1496,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.9185995623632385,
+          "r9": 0.9183807439824945,
+          "delta_percentage_points": -0.02188183807440014
+        },
+        "rpa20": {
+          "r7": 0.7700218818380744,
+          "r9": 0.7698030634573304,
+          "delta_percentage_points": -0.02188183807440014
+        },
+        "rca50": {
+          "r7": 0.9223194748358862,
+          "r9": 0.9221006564551423,
+          "delta_percentage_points": -0.021881838074389037
+        },
+        "voicing_recall": {
+          "r7": 0.9943107221006564,
+          "r9": 0.9943107221006564,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.3422459893048128,
+          "r9": 0.3422459893048128,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.8987341772151899,
+          "r9": 0.8987341772151899,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.9238556338028169,
+          "r9": 0.9236355633802817,
+          "delta_percentage_points": -0.022007042253513465
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.007042253521126761,
+          "r9": 0.007042253521126761,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.0037411971830985913,
+          "r9": 0.0037411971830985913,
+          "delta_percentage_points": 0.0
+        }
+      }
+    },
+    {
+      "clip": "vocadito_37",
+      "profile": "Ultra",
+      "time_basis": "causal_as_of",
+      "scope": "all_reference",
+      "denominators": {
+        "ref_voiced": 5106,
+        "ref_unvoiced": 1567,
+        "excluded_outside_range": 0
+      },
+      "metrics": {
+        "rpa50": {
+          "r7": 0.954563258911085,
+          "r9": 0.95436741088915,
+          "delta_percentage_points": -0.019584802193495232
+        },
+        "rpa20": {
+          "r7": 0.8401880141010576,
+          "r9": 0.8401880141010576,
+          "delta_percentage_points": 0.0
+        },
+        "rca50": {
+          "r7": 0.9627888758323541,
+          "r9": 0.9620054837446141,
+          "delta_percentage_points": -0.07833920877399203
+        },
+        "voicing_recall": {
+          "r7": 0.9919702311006658,
+          "r9": 0.9919702311006658,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_false_alarm": {
+          "r7": 0.21186981493299298,
+          "r9": 0.21186981493299298,
+          "delta_percentage_points": 0.0
+        },
+        "voicing_precision": {
+          "r7": 0.9384843431536039,
+          "r9": 0.9384843431536039,
+          "delta_percentage_points": 0.0
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "r7": 0.9622902270483712,
+          "r9": 0.9620927936821323,
+          "delta_percentage_points": -0.019743336623889718
+        },
+        "gross_error200_when_both_voiced": {
+          "r7": 0.013622902270483711,
+          "r9": 0.013622902270483711,
+          "delta_percentage_points": 0.0
+        },
+        "octave_error_when_both_voiced": {
+          "r7": 0.008292201382033564,
+          "r9": 0.007699901283316881,
+          "delta_percentage_points": -0.059230009871668286
+        }
+      }
+    }
+  ],
+  "all_scope_timing_declines_count": 134,
+  "comparison_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-r7-r9-comparison.json",
+  "comparison_sha256": "a2f210ad3b43a201f3f7f6124980124071e9429d4ac98f33720de6cbea6c7e2f",
+  "limitations": [
+    "Public regression corpus, not a blind holdout.",
+    "F0 accuracy is not intended-note correction accuracy or audible quality.",
+    "Known Studio4/264 and severe harmonic/noise213/576 diagnostic failures remain separate unresolved evidence.",
+    "R8 main160 was never run; R9-to-R8 exactness has separate kernel/history and canonical AU proofs."
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "runs": [
+    {
+      "name": "baseline-arm64-kernels",
+      "started_utc": "2026-12-04T20:40:36.762114+00:00",
+      "exit": 0,
+      "log": "baseline-arm64-kernels.log"
+    },
+    {
+      "name": "baseline-arm64-history",
+      "started_utc": "2026-12-04T20:40:40.109869+00:00",
+      "exit": 0,
+      "log": "baseline-arm64-history.log"
+    },
+    {
+      "name": "candidate-arm64-kernels",
+      "started_utc": "2026-12-04T20:40:41.377375+00:00",
+      "exit": 1,
+      "log": "candidate-arm64-kernels.log"
+    },
+    {
+      "name": "candidate-arm64-history",
+      "started_utc": "2026-12-04T20:40:43.926284+00:00",
+      "exit": 0,
+      "log": "candidate-arm64-history.log"
+    },
+    {
+      "name": "baseline-x86_64-kernels",
+      "started_utc": "2026-12-04T20:40:44.978387+00:00",
+      "exit": 0,
+      "log": "baseline-x86_64-kernels.log"
+    },
+    {
+      "name": "baseline-x86_64-history",
+      "started_utc": "2026-12-04T20:40:49.085938+00:00",
+      "exit": 0,
+      "log": "baseline-x86_64-history.log"
+    },
+    {
+      "name": "candidate-x86_64-kernels",
+      "started_utc": "2026-12-04T20:40:50.560391+00:00",
+      "exit": 0,
+      "log": "candidate-x86_64-kernels.log"
+    },
+    {
+      "name": "candidate-x86_64-history",
+      "started_utc": "2026-12-04T20:40:53.394730+00:00",
+      "exit": 0,
+      "log": "candidate-x86_64-history.log"
+    }
+  ],
+  "binaries": {
+    "baseline": "c57670fd1663775d59b9a5d1521c6e4f2e7392bd57aab962398de4f3f7aa7e81",
+    "candidate": "2ff54e064ed75b69749382e83aea7ac272dbc0516fd4b248521e34b59a8babd7"
+  }
+}

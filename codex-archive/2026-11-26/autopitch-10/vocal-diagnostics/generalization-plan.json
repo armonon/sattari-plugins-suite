@@ -1,0 +1,42 @@
+{
+  "registered_utc": "2026-12-04T17:20:56.781875+00:00",
+  "scope": "Separate synthetic generalization check, selected after development but before first run; no retuning if it fails. Not an unseen human-vocal holdout.",
+  "frequencies_hz": [
+    137.3,
+    261.626,
+    311.127
+  ],
+  "noise_seeds": [
+    3735928559,
+    1940699185,
+    430445108
+  ],
+  "rates": [
+    44100,
+    48000,
+    96000
+  ],
+  "profile_floor_hz": [
+    70,
+    100,
+    128
+  ],
+  "cases": [
+    "up_pure",
+    "down_pure",
+    "up_rich",
+    "down_rich",
+    "up_dominant_second",
+    "down_dominant_second",
+    "up_missing_fundamental",
+    "down_missing_fundamental",
+    "fifth",
+    "seventh",
+    "stationary_noise035",
+    "stationary_noise060",
+    "vibrato_noise012"
+  ],
+  "header_sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+  "development_test_sha256": "b96a0aec82d2bead642b454d52591de4078dbc757d32a67becb2b82afa4709f9",
+  "rules": "Same fixed development gates: one full analysis-window candidate confirmation; recovery by2windows+3hops; pitch50c,95% on noise,100% clean. Vibrato100c. No corpus tuning or fitted lag."
+}

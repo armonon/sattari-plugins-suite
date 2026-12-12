@@ -1,0 +1,10 @@
+{
+  "utc": "2026-12-04T21:14:09.081688+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "plan_jobs_and_gates_unchanged": true,
+  "workload": [
+    " 6838     1 S      8.3 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio"
+  ],
+  "thermal": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded\n",
+  "coordination": "All agents report their builds/DSP/UI stopped after focused10, exact canonical parity and RT harness link. Root GUI actions held; only MainStage user concert and ordinary OS/user background remain uncontrolled. No R9 installation or MainStage test AU running."
+}

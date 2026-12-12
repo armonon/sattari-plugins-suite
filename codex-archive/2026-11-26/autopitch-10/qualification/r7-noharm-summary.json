@@ -1,0 +1,72 @@
+{
+  "updated_utc": "2026-12-04T19:20:49.107025+00:00",
+  "source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "executable_sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+  "selected_checks": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    12
+  ],
+  "scope": [
+    "Functional regressions run concurrently with other qualification; durations are not quiet CPU performance evidence.",
+    "Check08 long120-minute soak is not started.",
+    "Check12 audits after-warm-up callback/reset safety; full cold-allocation qualification remains separate."
+  ],
+  "architectures": {
+    "arm64": {
+      "complete": true,
+      "completed": 11,
+      "passed_completed": 11,
+      "failed_completed": 0,
+      "runner_exit_code": 0,
+      "all_completed_verified": true,
+      "elapsed_sections_seconds": 2207.9521895841463,
+      "records": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-noharm-arm64/results.json",
+      "logs_sha256": {
+        "noharm-05.log": "8d581b64482e1517f9b549e441ad4786240e5380eba1492cb160e19599aa93a0",
+        "noharm-11.log": "ee1a5ae3fa2177b21104a7a5c765ab7b857f57ae71be17062dd72af5f1e1dff4",
+        "noharm-10.log": "4a6be639c596d8dcd4632b50fd0510a7754d3870cf58c6ef781f7ed70c988cbc",
+        "noharm-04.log": "ebe89d3bf93381a9bc80830b903c909dbb9da696f50e9e345ec5c7f7df6e0e35",
+        "noharm-12.log": "671c78272a631f264d7fcc35c5c0d807a06905cecbf89f19b12c8c1d3f252a29",
+        "noharm-06.log": "f3cee05b843a25aa241d22e32ff9938aa42497bfafae5fc20fafb223776a509c",
+        "noharm-07.log": "17357411b8b935210ed2323cf25e4d2fe72d81e8db4f57b7c86adfb13d19155f",
+        "noharm-03.log": "965c4a41eb68d24fe4e98dbb433cf646250f8eb72990119d2d8d7c3e6e562b3f",
+        "noharm-02.log": "8b022e903de568e609be93aae29da583551d9d0fdfba4c91bc730dad9dba242b",
+        "noharm-01.log": "76409ab4be39f3bce195121ce658727e956ade4731aa77e73f96b2a8204cfcff",
+        "noharm-09.log": "82e4b31c4e62b37d33c14de81eb37f6a5d8d4c1262d42b66454ac3b554e25f32"
+      }
+    },
+    "x86_64": {
+      "complete": true,
+      "completed": 11,
+      "passed_completed": 11,
+      "failed_completed": 0,
+      "runner_exit_code": 0,
+      "all_completed_verified": true,
+      "elapsed_sections_seconds": 3440.957691626041,
+      "records": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-noharm-x86_64/results.json",
+      "logs_sha256": {
+        "noharm-05.log": "7b9a5faffe9d7ef3532623f36fa848ebe6e710f6f0a7f828526f62de2286e57a",
+        "noharm-11.log": "759a3daa8c49cffc3f686c0dc56be7afa0ad0c205ce632b86d6d98aab43d3cd6",
+        "noharm-10.log": "3287b44fe9ac3467d0180afabb83a74b7b194b6a895c1f5070dee0251d5347b4",
+        "noharm-04.log": "cd4bfd191569b75571a465e0433c547db3990659cc3c93769839a6271c6563fb",
+        "noharm-12.log": "e9c44b15423214b8d1bef20ee73daef43e7b3307474fb9df4b92f9efc5a27463",
+        "noharm-06.log": "96df0b33da270e0672eb14c2cec371306d93dd4319ade3d5dc0c0982006b8248",
+        "noharm-07.log": "f84cae66a81bcf8ec7d1eb3a2a81204ca82ae39eae4d540bd80472fac1ecf265",
+        "noharm-03.log": "ddb305b3c415ab981c8878e46307a7cacc5c268e63803ac4fc99dc6a7fc254ce",
+        "noharm-02.log": "0c25fb9eae92ffb4900ac9dc2e37bd1cbb75da0b6838326f4f43e6335d891a9b",
+        "noharm-01.log": "b0efe59f48e5f818146ffcc7294ccd11d65bd9bb464b8199a41ec859f30ccc49",
+        "noharm-09.log": "6ae41beb1335a1e12d3e30362ac9c997db793d80881dd820813ab3e3235ecd9f"
+      }
+    }
+  },
+  "complete": true
+}

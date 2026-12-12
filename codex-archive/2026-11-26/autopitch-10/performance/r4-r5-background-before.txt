@@ -1,0 +1,18 @@
+  PID  %CPU STAT COMM
+ 6838  22.7 S    /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio
+46368  12.6 R    /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+68899  11.8 S    /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+  761  11.4 S    /Applications/Modly.app/Contents/Frameworks/Modly Helper.app/Contents/MacOS/Modly Helper
+  176  11.0 Rs   /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  183  10.2 Ss   /usr/sbin/coreaudiod
+ 3249   6.3 S    /Applications/Modly.app/Contents/Frameworks/Modly Helper (Renderer).app/Contents/MacOS/Modly Helper (Renderer)
+  376   2.6 Ss   /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
+43357   1.9 S    /Users/lillypad/Library/Application Support/Claude/claude-code/2.1.331/5cdc5c10ac5c/claude.app/Contents/MacOS/claude
+42042   1.6 S    /Applications/Claude.app/Contents/MacOS/Claude
+61590   1.3 S    /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex
+ 4087   1.3 S    /Applications/Discord.app/Contents/Frameworks/Discord Helper (Renderer).app/Contents/MacOS/Discord Helper (Renderer)
+42093   1.1 S    /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+ 4161   1.0 S    /Applications/Utilities/Adobe Creative Cloud Experience/CCXProcess/CCXProcess.app/Contents/MacOS/Creative Cloud Content Manager.node
+68886   0.9 S    /Users/lillypad/.nvm/versions/node/v24.14.1/bin/node
+42731   0.7 S    node
+  587   0.6 S    /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder

@@ -1,0 +1,71 @@
+{
+  "observed_utc": "2026-12-04T17:27:26.455375+00:00",
+  "status": "completed",
+  "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "source_clean_at_observation": true,
+  "command": [
+    "bash",
+    "scripts/build_autopitch_recovery.sh",
+    "../build",
+    "3"
+  ],
+  "script_sha256": "f75628599d3a901bdb46b7dc267ff53702dafda1b1d5f980add43f26359af339",
+  "build_log": "build-r6.log",
+  "session_id": 29244,
+  "known_development_limits": [
+    "Live independent generalization1398/1404 with2R5passingcasesregressed in96kExtreme-fast heavy noise; no retuning from this set",
+    "Studio independent generalization260/264 with no R5passingcase regressed;4remainingfailures",
+    "Source commit is a test candidate, not release qualification"
+  ],
+  "attempts": [
+    {
+      "source_commit": "d2a2e9f0312c7a19cee835680b3c05d5935be25b",
+      "log": "build-r6.log",
+      "exit_code": 1,
+      "reason": "PopupControls test CoreFoundation include order caused ambiguous Point type",
+      "production_binaries_not_yet_linked": true
+    },
+    {
+      "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+      "log": "build-r6-final.log",
+      "session_id": 90979,
+      "status": "completed",
+      "exit_code": 0
+    }
+  ],
+  "final_candidate_manifest": "candidate-r6/manifest.json",
+  "manifest_sha256": "71dfd0cd1e291f949506439cc98e4f9602287d5dec684d266cae5b73efb54bf7",
+  "updated_utc": "2026-12-04T17:32:38.731792+00:00",
+  "source_clean": true,
+  "completed_observed_utc": "2026-12-04T17:38:30.012597+00:00",
+  "exit_code": 0,
+  "final_log_sha256": "f2f3d3989688d770910ca01b6049cdca3e28edf6df3827ff1a9da5599a698d07",
+  "cmake_cache_sha256": "045e3fd5051fbccb9c8e343023f7ec4d834e8b77d2b7b58a0c08fedb49282ea5",
+  "dry_run_exit_code": 0,
+  "dry_run_output": "ninja: Entering directory `/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build'\n[0/2] Re-checking globbed directories...\n[1/2] Re-running CMake...",
+  "test_executables": {
+    "AutoPitchCoreContract": "a01ea90b292bdd8f7a721dcdabb38397caf1ca00e49b5c34a09d9d5298bdd72c",
+    "AutoPitchNoHarm": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "AutoPitchARAContract": "b9f8ab458d3c06de7181687b94fb9fe1ff5c7de8582d0053584a309aa61dcbfb",
+    "AutoPitchCallbackScheduleContract": "7ca91078ad9f3f32306d3059ae04c8e438b2959a69131280f10d3094c8da233c",
+    "AutoPitchResamplerPhaseContract": "58cc07ba415b1342431587fe3454223bf67266ae95cde369c2382fc57228ef78",
+    "AutoPitchResamplerContinuityContract": "feee4f0942b82d7319992e52b4463fadc91a4861abe13408b93735d063be7d0f",
+    "AutoPitchLiveTargetStereoContract": "5ec34a6e6dc502303990608be7ed9c04ecb31f4d36ff12820620db9f209b5c2f",
+    "AutoPitchLiveGuidedStereoContract": "40105d4a74f5b784c118daba08df75e5fa14a268fa6ca58775922f5705923b64",
+    "AutoPitchStereoGuidanceContract": "16b60d88e8b5af885406b0b1fc7808222764508f2ee915c5385908367a726625",
+    "AutoPitchRecoveryStateContract": "dd8c90be644e6841c46e26f43e237f00239a65d7089aedd46bcdaedb9c854274",
+    "AutoPitchAllocationContract": "a69bffb3e60149c8a6f3b356ff0933e3d0869a8f446a908471c7ee0c41aef3f8",
+    "AutoPitchClassifierResetContract": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+    "AutoPitchRubberBandSourceAlignmentContract": "22194f34a1af78e447c575ec48c4b03c5c01a3da10148290afab599cd212c7f1",
+    "AutoPitchRubberBandPolarityContract": "39d8ab2db679fc1f66491defd0c17d99a8dfe875bb01f502fa4c01810d1046cd",
+    "AutoPitchLiveLinkedStereoContract": "7ddbfe26320ddfcfc9118e5fb55c63477234a13f13ee37f33abef6294eaa9627",
+    "AutoPitchYinDifferenceContract": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+    "AutoPitchNeuralConsumptionContract": "ee295e119ee57a143a1d03eba7010f3ad32a49b70a49f1ce06bea968555b5cdb",
+    "AutoPitchFormantControlsContract": "8aace7db9d84376013fbcb4ee7e777994479792d98a49793a033f66c9e48fc0b",
+    "AutoPitchPopupControlsContract": "a6d104bed4646ff99ff068c8a9b2bd4a020ccfa0d93e07bdfde50dd245f6e221",
+    "AutoPitchLivePitchReacquisitionContract": "3335378c597ece4afece92791e2bf42aab1a19c3ded700b74de8cf031ab1bd05",
+    "AutoPitchStudioReacquisitionContract": "8468adbf40bb0610d184c863fb8f5ff0b92ce0a311f83467dc6e6d9577de4ddc",
+    "AutoPitchTransposeAnalysisContract": "266855adb397052e2909843ef5fa920433f12390a49d84389a614854981896d8",
+    "AutoPitchVocalEvaluation": "f926565cf9b55c039212771690ee5fb985857bad1ae65ca0f678f36061202f06"
+  }
+}

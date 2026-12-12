@@ -1,0 +1,22 @@
+{
+  "registered_utc": "2026-12-04T17:46:00.317855+00:00",
+  "scope": "Diagnostic of two already-observed generalization regressions, after frozen real-vocal evaluation. Not a holdout; no tuning. Actual Extreme engine runs at unity and exports both internal tracker states, current selection and publicly latched pitch.",
+  "rate": 96000,
+  "frequency_hz": 311.127,
+  "noise_amplitude": 0.6,
+  "seeds": [
+    1940699185,
+    430445108
+  ],
+  "phase_and_noise_generator": "Exact generalization source;0.4s pure tone then sameF0 rich spectrum; fixed existing scoring interval.",
+  "actual_full_tracker": "70Hz floor,256 hop,no onset acceleration",
+  "actual_fast_tracker": "100Hz floor,128 hop,onset acceleration",
+  "r6_header_sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+  "r5_header_sha256": "bdd1bac2f57b6aa19e47a244706b22f443ff5c0651cf69219f831cdeae2c0985",
+  "execution_started_utc": "2026-12-04T19:21:58.997420+00:00",
+  "clarified_phase_and_noise_generator": "The first0.4seconds uses a sinusoidal tonal component PLUS the same0.60 noise; it is not noise-free. Then tonal envelope becomes0.65fundamental+0.25second+0.10third, with unchanged frequency/noise. This exactly matches the registered generalization source.",
+  "binary_sha256_before": {
+    "r5": "b5bfb8499ad4b6ba08bd192aee91f393ca3b69616ac39f1e20c3325567f6cfae",
+    "r6": "abde0bd92985cbc01fec9e3c9f31a486c83e2eca3827f5ce7bc1731d172c10a7"
+  }
+}

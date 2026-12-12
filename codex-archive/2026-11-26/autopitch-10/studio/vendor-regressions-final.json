@@ -1,0 +1,58 @@
+[
+  {
+    "arch": "arm64",
+    "test": "polarity",
+    "exit": 0,
+    "seconds": 4.048912249971181,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/polarity-final-arm64.log"
+  },
+  {
+    "arch": "arm64",
+    "test": "alignment",
+    "exit": 0,
+    "seconds": 6.529997791978531,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/alignment-final-arm64.log"
+  },
+  {
+    "arch": "arm64",
+    "test": "phase-carry",
+    "exit": 0,
+    "seconds": 2.880220332997851,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/phase-carry-final-arm64.log"
+  },
+  {
+    "arch": "arm64",
+    "test": "continuity",
+    "exit": 0,
+    "seconds": 0.2980636249994859,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/continuity-final-arm64.log"
+  },
+  {
+    "arch": "x86_64",
+    "test": "polarity",
+    "exit": 0,
+    "seconds": 10.55274912493769,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/polarity-final-x86_64.log"
+  },
+  {
+    "arch": "x86_64",
+    "test": "alignment",
+    "exit": 0,
+    "seconds": 13.66683500004001,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/alignment-final-x86_64.log"
+  },
+  {
+    "arch": "x86_64",
+    "test": "phase-carry",
+    "exit": 0,
+    "seconds": 17.153878792072646,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/phase-carry-final-x86_64.log"
+  },
+  {
+    "arch": "x86_64",
+    "test": "continuity",
+    "exit": 0,
+    "seconds": 0.3577381669310853,
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio/continuity-final-x86_64.log"
+  }
+]

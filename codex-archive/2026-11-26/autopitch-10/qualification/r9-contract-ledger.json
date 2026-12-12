@@ -1,0 +1,27 @@
+{
+  "completed_utc": "2026-12-04T21:46:19.128406+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "passed": true,
+  "total_jobs": 64,
+  "per_architecture": {
+    "arm64": {
+      "expected_jobs": 32,
+      "completed_jobs": 32,
+      "passed_jobs": 32,
+      "failed_jobs": 0
+    },
+    "x86_64": {
+      "expected_jobs": 32,
+      "completed_jobs": 32,
+      "passed_jobs": 32,
+      "failed_jobs": 0
+    }
+  },
+  "postflight_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contract-postflight.json",
+  "postflight_sha256": "2ee30a1d9b472db60cd28519114cb6a93558680d8b2d349cf6ff7a30e41ae42b",
+  "scope": "32 exact contract jobs per architecture: native focused10 plus remaining21 plus captured popup; Rosetta31 plus captured popup. No duplicate popup execution. NoHarm, package wrappers, CPU, corpus, listening and MainStage are separate evidence.",
+  "limits": [
+    "Contended functional runs; elapsed times are not deadline qualification.",
+    "Passing regression suites do not imply all pitch or perceptual cases are solved."
+  ]
+}

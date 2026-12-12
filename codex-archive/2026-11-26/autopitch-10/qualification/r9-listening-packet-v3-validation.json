@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "file_and_shuffle_checks": 104,
+  "server_checks": [
+    "exact index bytes on stable origin, start 1",
+    "fresh exact index.html under stale conditional headers, start 1",
+    "fresh exact packet.js under stale conditional headers, start 1",
+    "fresh exact packet.css under stale conditional headers, start 1",
+    "busy port fails clearly",
+    "exact index bytes on stable origin, start 2",
+    "fresh exact index.html under stale conditional headers, start 2",
+    "fresh exact packet.js under stale conditional headers, start 2",
+    "fresh exact packet.css under stale conditional headers, start 2"
+  ],
+  "packet_id": "375d99d20471c0462213be6ad0c7f5d594ab153ff6872cfbd77209c7f52e2bf9",
+  "versioned_asset_urls": {
+    "packet.js": "packet.js?v=db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+    "packet.css": "packet.css?v=c744e0d6cc2a7e5425569c6a0927495e53b993a5926104102edec7173dd05aa1"
+  },
+  "browser_playback_verified": false,
+  "scope": "File integrity, deterministic A/B order and local HTTP only; no audible or perceptual verdict."
+}

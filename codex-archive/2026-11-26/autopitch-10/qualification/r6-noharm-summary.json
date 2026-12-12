@@ -1,0 +1,28 @@
+{
+  "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "executable_sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+  "scope": "Functional contended execution; not quiet CPU performance qualification. No120-minute check08 run. R6 is superseded by R7.",
+  "native": {
+    "completed": 11,
+    "passed": 11,
+    "failed": [],
+    "all_executable_hashes_unchanged": true,
+    "results": "r6-noharm-arm64/results.json"
+  },
+  "rosetta": {
+    "completed": 7,
+    "passed": 7,
+    "failed": [],
+    "all_executable_hashes_unchanged": true,
+    "interrupted": [
+      "noharm-09"
+    ],
+    "not_run": [
+      "noharm-10",
+      "noharm-11",
+      "noharm-12"
+    ],
+    "results": "r6-noharm-x86_64/results.json",
+    "termination": "r6-noharm-x86_64/run-status.json"
+  }
+}

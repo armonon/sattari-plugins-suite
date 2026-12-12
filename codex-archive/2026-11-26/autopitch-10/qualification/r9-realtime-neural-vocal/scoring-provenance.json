@@ -1,0 +1,6 @@
+{
+  "source": "Frozen R6 causal evaluator, metadata/expected-coverage adapted toR9RT OFF/ON Ultra/Range only; score/aggregate/selftests unchanged.",
+  "scoring_functions_sha256": "5e195d917a60c7bf6959689b403808ff1351f71f3d9bd5d7cceeb37ed849d3ab",
+  "new_scorer_sha256": "baee97643e10156f42300c5c15c4fad60b0027bde6e9502186423772b70c38a2",
+  "r8_scorer_sha256": "df70cb2b0797fac801f9c1056daac98c887304a26643e5b927cc330285806712"
+}

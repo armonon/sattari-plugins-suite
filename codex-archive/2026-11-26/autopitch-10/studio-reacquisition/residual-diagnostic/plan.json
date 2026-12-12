@@ -1,0 +1,7 @@
+{
+  "scope": "Read-only exact frozen Studio function with field-only trace assignments. Four observed173Hz96k residuals; no production edits/threshold changes.",
+  "created_utc": "2026-12-04T19:44:18.807012+00:00",
+  "original_probe_sha256": "b13c0cf2a63be7aeee1da61e57760dd2eb167e6c773cc0cc211f1f181ebb2769",
+  "candidate_function_sha256": "e1c08629745c4b1a123122929ca686f5042cdb8f211e5d605b9d83970e54e4cf",
+  "generator": "Exact variant0 phase0.41 seed0xabcdef01, rate96000, four cases copied unchanged. Compare uninstrumented and instrumented original-output columns."
+}

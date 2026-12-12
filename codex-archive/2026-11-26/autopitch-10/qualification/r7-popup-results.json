@@ -1,0 +1,32 @@
+[
+  {
+    "architecture": "arm64",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchPopupControlsContract",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-popup-arm64/captures"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 1.9111556659918278,
+    "executable_sha256_before": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "executable_sha256_after": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "completed_utc": "2026-12-04T18:19:58.564458+00:00",
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-popup-arm64/run.log"
+  },
+  {
+    "architecture": "x86_64",
+    "command": [
+      "/usr/bin/arch",
+      "-x86_64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchPopupControlsContract",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-popup-x86_64/captures"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 3.126161874970421,
+    "executable_sha256_before": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "executable_sha256_after": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "completed_utc": "2026-12-04T18:20:01.707835+00:00",
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-popup-x86_64/run.log"
+  }
+]

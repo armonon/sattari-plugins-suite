@@ -1,0 +1,16 @@
+{
+  "AutoPitchPopupControlsContract": {
+    "sha256": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "architectures": "x86_64 arm64",
+    "source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+    "frozen_utc": "2026-12-04T18:19:45.254036+00:00",
+    "readiness": "Target-specific linked executable; full build still linking other targets at freeze"
+  },
+  "AutoPitchNoHarm": {
+    "sha256": "0e51e66839e85d457149af05c8dcbc8cfed146f3fd97101f6e8c8755b2c27290",
+    "architectures": "x86_64 arm64",
+    "source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+    "frozen_utc": "2026-12-04T18:19:45.313691+00:00",
+    "readiness": "Target-specific linked executable; full build still linking other targets at freeze"
+  }
+}

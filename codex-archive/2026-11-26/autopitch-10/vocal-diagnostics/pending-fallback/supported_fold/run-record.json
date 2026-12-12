@@ -1,0 +1,176 @@
+{
+  "started_utc": "2026-12-04T19:51:16.240657+00:00",
+  "plan_sha256": "2b74caacfd7d41464a7605fb9e276511982bdd1c631cb21e04c91b787039ebff",
+  "scope": "Functional contended scratch checks, not callback performance. No source or gate changes after registration.",
+  "runs": [
+    {
+      "test": "actual",
+      "architecture": "arm64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 0.5619666250422597,
+      "binary_sha256": "242acf74b8883c1ab9c2c942c021666a0cd532d78c759834ac312eb40d332a0d",
+      "source_sha256": "1890ff6cca3a8f894fe66356a9a6909a02d451dc59611e35362a903edafc3aab",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/actual_engine_diagnostic.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/actual"
+      ]
+    },
+    {
+      "test": "actual",
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 1.2425987500464544,
+      "binary_sha256": "242acf74b8883c1ab9c2c942c021666a0cd532d78c759834ac312eb40d332a0d",
+      "source_sha256": "1890ff6cca3a8f894fe66356a9a6909a02d451dc59611e35362a903edafc3aab",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/actual_engine_diagnostic.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/actual"
+      ]
+    },
+    {
+      "test": "development",
+      "architecture": "arm64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 12.068547291914001,
+      "binary_sha256": "d4166dcff8c9939d60442030743afde7963c5132dc55d76cee3d0e6cdaea1113",
+      "source_sha256": "b96a0aec82d2bead642b454d52591de4078dbc757d32a67becb2b82afa4709f9",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/development_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/development"
+      ]
+    },
+    {
+      "test": "development",
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 14.25057358306367,
+      "binary_sha256": "d4166dcff8c9939d60442030743afde7963c5132dc55d76cee3d0e6cdaea1113",
+      "source_sha256": "b96a0aec82d2bead642b454d52591de4078dbc757d32a67becb2b82afa4709f9",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/development_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/development"
+      ]
+    },
+    {
+      "test": "generalization",
+      "architecture": "arm64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 45.222783167031594,
+      "binary_sha256": "7ca184acc700697ae88aa43b5e6c90b617fd5867a41a4c49fcc0054b820337d7",
+      "source_sha256": "90efadbe427f572a0f85638a3323120576c34fc8ce7c09cbb22349e2c7c47727",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/generalization.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/generalization"
+      ]
+    },
+    {
+      "test": "generalization",
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 57.78541354194749,
+      "binary_sha256": "7ca184acc700697ae88aa43b5e6c90b617fd5867a41a4c49fcc0054b820337d7",
+      "source_sha256": "90efadbe427f572a0f85638a3323120576c34fc8ce7c09cbb22349e2c7c47727",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/generalization.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/generalization"
+      ]
+    },
+    {
+      "test": "continuous",
+      "architecture": "arm64",
+      "exit_code": 1,
+      "elapsed_seconds_functional_contended": 16.594006957951933,
+      "binary_sha256": "3b20fdd7cd4bba6ee5d3469a59dc2f209a05bdc99f9bb96ae97b28e60b2e9e16",
+      "source_sha256": "1ef863288dbcd7c4ea0497c265cee4765aae8014c4c59de675522721c41a2075",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/continuous_diagnostic.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/continuous"
+      ]
+    },
+    {
+      "test": "continuous",
+      "architecture": "x86_64",
+      "exit_code": 1,
+      "elapsed_seconds_functional_contended": 23.14918604202103,
+      "binary_sha256": "3b20fdd7cd4bba6ee5d3469a59dc2f209a05bdc99f9bb96ae97b28e60b2e9e16",
+      "source_sha256": "1ef863288dbcd7c4ea0497c265cee4765aae8014c4c59de675522721c41a2075",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/continuous_diagnostic.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_fold/continuous"
+      ]
+    }
+  ],
+  "completed_utc": "2026-12-04T19:54:12.679086+00:00"
+}

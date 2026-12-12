@@ -1,0 +1,12 @@
+{
+  "AutoPitchNoHarm": {
+    "sha256": "f725c23c918c3d9eb68894b4d7b4a21b67cc265243bb08f49ef33605162f6921",
+    "architectures": "x86_64 arm64",
+    "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7"
+  },
+  "AutoPitchVocalEvaluation": {
+    "sha256": "f926565cf9b55c039212771690ee5fb985857bad1ae65ca0f678f36061202f06",
+    "architectures": "x86_64 arm64",
+    "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7"
+  }
+}

@@ -1,0 +1,4 @@
+end_sample,end_seconds,nominal_center_seconds,nominal_fast_center_seconds,voiced,frequency_hz,confidence,target_midi,applied_cents
+0,0.0,2.2675736961451248e-05,0.0,0,0.0,1,69,0
+220,0.005,0.005022675736961451,0.005,1,440.0,1,69,0
+441,0.01,0.010022675736961452,0.01,0,0.0,1,69,0

@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-04T20:53:22.751118+00:00",
+  "status": "MainStage automation connection unavailable during prequalification check; final host test still pending",
+  "observations": [
+    "MainStage4.0 PID6838 remains running.",
+    "CUA getApp using bundle ID and exact application path repeatedly times out.",
+    "Finder accessibility and screenshots work, so the Mac is accessible; no new unlock request made.",
+    "Opening the observed MainStage application through Finder did not restore the MainStage automation connection.",
+    "Read-only process sample shows the main thread servicing its event loop; this does not establish an application crash or hang.",
+    "Finder was returned to its original folder. No concert was saved, closed, discarded or modified in this check.",
+    "R8 and R9 have not been installed; previous R5 test installation was already restored to the original."
+  ],
+  "next": "After final candidate ready, try opening own saved qualification concert as a new document. Do not force-quit or discard the user concert.",
+  "sample_sha256": "6a5c5ee9704b6e5c2a57c9530bc24ee1b18588006a33d4c9ec255bdb23cff351"
+}

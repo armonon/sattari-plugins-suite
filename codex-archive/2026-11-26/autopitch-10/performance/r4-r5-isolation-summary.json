@@ -1,0 +1,57 @@
+[
+  {
+    "candidate": "r4",
+    "block": 512,
+    "exit": 1,
+    "cpu_pass": false,
+    "wall_pass": false,
+    "summary": [
+      "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=56 cpu_p99_ms=5.155375 cpu_p999_ms=5.831458 cpu_max_ms=5.894334 max_wall_minus_cpu_ms=1.792041",
+      "CALLBACK_TIMING profile=4 callbacks=5625 first_frames=512 first_wall_ms=2.050167000 first_cpu_ms=2.041375000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.104958000 last_cpu_ms=2.105083000 minimum_frames=512 maximum_frames=512 late_wall=57 late_cpu=56 max_wall_budget_ratio=1.111539000 max_cpu_budget_ratio=1.105187625",
+      "CPU_QUALIFICATION individual_callback_budget_pass=0 late_cpu_callbacks=56 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+      "FAIL render-cpu-budget ",
+      "SUMMARY checks=10 failures=1"
+    ]
+  },
+  {
+    "candidate": "r5",
+    "block": 512,
+    "exit": 0,
+    "cpu_pass": true,
+    "wall_pass": true,
+    "summary": [
+      "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=0 cpu_p99_ms=4.237792 cpu_p999_ms=5.112417 cpu_max_ms=5.151375 max_wall_minus_cpu_ms=0.164624",
+      "CALLBACK_TIMING profile=4 callbacks=5625 first_frames=512 first_wall_ms=1.154875000 first_cpu_ms=1.155042000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=1.384708000 last_cpu_ms=1.361084000 minimum_frames=512 maximum_frames=512 late_wall=0 late_cpu=0 max_wall_budget_ratio=0.969859313 max_cpu_budget_ratio=0.965882812",
+      "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+      "SUMMARY checks=10 failures=0"
+    ]
+  },
+  {
+    "candidate": "r4",
+    "block": 1024,
+    "exit": 1,
+    "cpu_pass": false,
+    "wall_pass": false,
+    "summary": [
+      "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=14 cpu_p99_ms=10.595958 cpu_p999_ms=11.685417 cpu_max_ms=11.758542 max_wall_minus_cpu_ms=2.498749",
+      "CALLBACK_TIMING profile=4 callbacks=2813 first_frames=1024 first_wall_ms=3.738042000 first_cpu_ms=3.714166000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=2.327791000 last_cpu_ms=2.312209000 minimum_frames=512 maximum_frames=1024 late_wall=27 late_cpu=14 max_wall_budget_ratio=1.107082031 max_cpu_budget_ratio=1.102363313",
+      "CPU_QUALIFICATION individual_callback_budget_pass=0 late_cpu_callbacks=14 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+      "FAIL render-cpu-budget ",
+      "SUMMARY checks=10 failures=1"
+    ]
+  },
+  {
+    "candidate": "r5",
+    "block": 1024,
+    "exit": 1,
+    "cpu_pass": false,
+    "wall_pass": false,
+    "summary": [
+      "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=24 cpu_p99_ms=10.335291 cpu_p999_ms=12.742291 cpu_max_ms=15.529292 max_wall_minus_cpu_ms=37.102667",
+      "CALLBACK_TIMING profile=4 callbacks=2813 first_frames=1024 first_wall_ms=2.268041000 first_cpu_ms=2.244125000 last_frames=512 last_budget_ms=5.333333333 last_wall_ms=1.501667000 last_cpu_ms=1.501875000 minimum_frames=512 maximum_frames=1024 late_wall=37 late_cpu=24 max_wall_budget_ratio=3.878101594 max_cpu_budget_ratio=1.455871125",
+      "CPU_QUALIFICATION individual_callback_budget_pass=0 late_cpu_callbacks=24 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+      "FAIL render-cpu-budget ",
+      "SUMMARY checks=10 failures=1"
+    ]
+  }
+]

@@ -1,0 +1,21 @@
+{
+  "reviewed_utc": "2026-12-04T20:28:52.555717+00:00",
+  "assembler_sha256": "33e0218733e4c73d1327c986b59555279ee9667f90a427714e7776c5db8f9afa",
+  "decision": "No new provenance/no-overwrite blocker in the unchanged assembler for the current regular-file R8 package.",
+  "executed": false,
+  "modified": false,
+  "r8_candidate_has_symlinks": false,
+  "verified_logic": [
+    "Required exact manifestSHA and pinned manifest bytes; exact unique candidate member set.",
+    "Actual ZIP members hashed; extracted files checked and plugin signatures verified.",
+    "Clean committed complete source archived and extracted source inventory validated.",
+    "Evidence hash comes from same chunks written; mismatch against prehash/size aborts.",
+    "Existing output forbidden; INCOMPLETE marker remains until final manifest; reserved inventory member rejected."
+  ],
+  "remaining_semantic_review": [
+    "Final report/README must accurately distinguish currentR8, retained earlier candidates, pending work and unresolved findings.",
+    "Evidence list must explicitly name raw results/logs for claimed passes and preserved counterexamples; do not archive a changing log.",
+    "Do not treat successful packaging or inheritedR7 results as anR8 score."
+  ],
+  "draft_ledger": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-evidence-ledger-draft.json"
+}

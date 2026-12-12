@@ -1,0 +1,100 @@
+{
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "status": "Prepared only. R8 baseline currently authorized/running; R9 execution waits for final packaged hashes and root release.",
+  "runner": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py",
+  "runner_sha256": "cbeb7c282181111f6fd58e6edf99b5d5356e4f2e8e3f9fbe3f2209f61820f298",
+  "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+  "canonical_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-input-manifest.json",
+  "canonical_manifest_sha256": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc",
+  "reread_verification": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-reread-verification.json",
+  "commands": [
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py",
+      "--candidate",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9",
+      "--arch",
+      "arm64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-arm64",
+      "--select",
+      "au-file-01,au-file-02",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py",
+      "--candidate",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9",
+      "--arch",
+      "x86_64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-x86_64",
+      "--select",
+      "au-file-01,au-file-02",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav"
+    ]
+  ],
+  "expected_wrapper_checks_per_arch": 24,
+  "comparison": "All4profiles\u00d72clips\u00d72channels; report max/RMS crossarch difference, counts above1e-6/.001/.01, maximum neighborhood, exact PCM hashes. Compare R7 metrics without requiring bit equality or fitting shifts.",
+  "known_cases": "Canonical clip2 earlier Extreme one-sample wrap jump and Ultra/Range rounded-placement differences; clip28 companion previously studied. Same frozen v8 renderer preserves those controls; v12 listening has different Natural settings and is separate.",
+  "limits": [
+    "Numeric crossarch diagnostic, not an auditory equivalence test; .01 is a descriptive flag, not a perceptual gate.",
+    "AllinputPCM identity must be checked through canonical hashes and prior both-architecture reread evidence; original44.1k file hash alone is insufficient.",
+    "R8 to R9 is solely the reviewed Live YIN optimization; samearchitecture exact output and reported latency equality is required. Crossarchitecture numeric differences remain descriptive and are not a perceptual gate."
+  ],
+  "supersedes": {
+    "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-comparison-plan.json",
+    "sha256": "09fc785ddd54b16410f0d8ff7219dc508ebbfc76fc5e37ea7c950d81ece64e67",
+    "status": "Preserved R8-only plan; R8 baseline execution separately recorded."
+  },
+  "same_architecture_exact_parity": {
+    "baseline_source": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+    "candidate_source": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+    "baseline_dirs": [
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-x86_64"
+    ],
+    "candidate_dirs": [
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-x86_64"
+    ],
+    "gate": "Every output PCM payload, frame count, format and reported latency must be exactly identical within each architecture across all4profiles and both canonical clips. No tolerance, shift, normalization, or selected windows. Preserve any difference as failed parity.",
+    "comparisons_per_architecture": 8,
+    "comparer": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/compare_r8_r9_canonical_pcm.py",
+    "comparer_sha256": "94a694e459f20f8109aa877231a40854bb1f5f89ae3d0d595aa4089573edc3cb",
+    "controls": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-comparer-controls.json",
+    "commands": [
+      [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/compare_r8_r9_canonical_pcm.py",
+        "--baseline",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-arm64",
+        "--candidate",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-arm64",
+        "--canonical-manifest",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-input-manifest.json",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-exact-arm64.json"
+      ],
+      [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/compare_r8_r9_canonical_pcm.py",
+        "--baseline",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-x86_64",
+        "--candidate",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-x86_64",
+        "--canonical-manifest",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-input-manifest.json",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-exact-x86_64.json"
+      ]
+    ]
+  }
+}

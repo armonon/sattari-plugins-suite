@@ -1,0 +1,59 @@
+{
+  "started_utc": "2026-12-04T20:17:08.547271+00:00",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v10",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+    "profile-soak",
+    "30.0",
+    "3",
+    "48000"
+  ],
+  "plugin_sha256_before": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "harness_sha256": "3d017c516fb09ddf62fb64bc3b0afc553fc43674704f34aeb07e826648cdc779",
+  "harness_source_sha256": "8f5ac52fecc90c3c527cb60ff53772f5c9e7c2e3e0024e9d61d6650a8577d563",
+  "rate": 48000,
+  "block": 128,
+  "requested_seconds": 30.0,
+  "profile": 3,
+  "mode": "profile-soak",
+  "arch": "arm64",
+  "qos_request": "default",
+  "cpu_gate_enforced": true,
+  "quiet_run_status": "not established by this runner; coordinate other workloads",
+  "scope": "Direct AU host API, includes first and partial callbacks; maximum frames per slice configured2048. CPU is caller thread only. Host analysis/automation/pacing/deviceIO excluded; no DAW or audio-device claim.",
+  "exit_code": -11,
+  "elapsed_seconds": 0.4672732079634443,
+  "plugin_sha256_after": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "plugin_unchanged": true,
+  "summary": [],
+  "resources": [
+    {
+      "stage": "initial",
+      "audio_seconds": 0.0,
+      "resident_bytes": 96567296,
+      "physical_footprint_bytes": 60244712,
+      "virtual_bytes": 445976592384,
+      "timing_capacity_bytes": 1700000,
+      "scope": "whole_harness_plus_plugin_process"
+    }
+  ],
+  "resource_observation": {
+    "resident_bytes": {
+      "initial": 96567296,
+      "final": 96567296,
+      "maximum": 96567296,
+      "final_minus_initial": 0
+    },
+    "physical_footprint_bytes": {
+      "initial": 60244712,
+      "final": 60244712,
+      "maximum": 60244712,
+      "final_minus_initial": 0
+    }
+  },
+  "latency_observations": [],
+  "host_run_times": [],
+  "passed": false
+}

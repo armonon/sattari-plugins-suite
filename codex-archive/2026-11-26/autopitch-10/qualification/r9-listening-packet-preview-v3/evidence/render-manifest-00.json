@@ -1,0 +1,81 @@
+{
+  "started_utc": "2026-12-04T16:50:57.075798+00:00",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v11",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+    "listening",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_4.wav",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r4/render",
+    "20.0"
+  ],
+  "source_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_4.wav",
+  "source_sha256": "fc07b202eb609c975d1549be5320db116a49be1bd1fc6904e70e31cd7e44ec23",
+  "plugin_sha256_before": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+  "harness_sha256": "e8f415f5a78c5a54fc34d1ba9b66a633c1df1bc36c2cb7b73b47536d4446b114",
+  "harness_source_sha256": "62d4f07f772fea9334b230e044e01d314f968a2dbf3505ff2967a4173107a5f2",
+  "scope": "Fixed evaluation presets; not a blinded listener verdict or preferred settings claim. Same0.25linear input gain for every candidate/preset; no individual loudness normalization.",
+  "input_provenance": {
+    "url": "https://zenodo.org/records/5578807",
+    "download": "https://zenodo.org/records/5578807/files/vocadito.zip?download=1",
+    "md5": "dea40fd18f14d899643c4ba221b33a46",
+    "sha256": "e0d6b99d3f9c594afe5ae5c4d7bdacebe569e53b809e90b89d1c771c4f9990e3",
+    "license": "CC-BY-4.0",
+    "attribution": "Bittner, Pasalo, Bosch, Meseguer-Brocal, Rubinstein (2021), vocadito",
+    "scope": "Public annotated regression corpus. Earlier project history mentions vocadito for AutoKey; not an independently blind final holdout."
+  },
+  "exit_code": 0,
+  "elapsed_seconds": 32.232822332996875,
+  "plugin_sha256_after": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+  "plugin_unchanged": true,
+  "details": [
+    "LISTENING_SOURCE frames=885888 rate=48000 original_peak=0.910249829 common_input_gain=.25 maximum_requested_seconds=20.000000 mono_expanded_to_dual_mono_if_needed=1",
+    "LISTENING_PARAMETERS preset=0 style_index=0 sound_source=Wide scale=Chromatic amount_plain=0.85 speed_plain=0.35 humanize_plain=0.35 preserve_vibrato_plain=0.50 do_no_harm=1 formant_preserve=1 neural=0 output_gain_db=0 reference_hz=440 midi_target=0 auto_key=0 song_follow=0 input_gain_linear=.25 offline=1 block=512",
+    "LISTENING_RENDER preset=natural-studio profile=0 latency_samples=3301 latency_ms=68.770833333 trim_leading_samples=3301 aligned_frames=885888 raw_frames=933888 peak=0.206270784",
+    "LISTENING_PARAMETERS preset=1 style_index=1 sound_source=Wide scale=Chromatic amount_plain=1.00 speed_plain=0.85 humanize_plain=0.00 preserve_vibrato_plain=0.00 do_no_harm=1 formant_preserve=1 neural=0 output_gain_db=0 reference_hz=440 midi_target=0 auto_key=0 song_follow=0 input_gain_linear=.25 offline=1 block=64",
+    "LISTENING_RENDER preset=live-extreme profile=1 latency_samples=224 latency_ms=4.666666667 trim_leading_samples=224 aligned_frames=885888 raw_frames=933888 peak=0.227276668",
+    "LISTENING_PARAMETERS preset=2 style_index=2 sound_source=Wide scale=Chromatic amount_plain=1.00 speed_plain=1.00 humanize_plain=0.00 preserve_vibrato_plain=0.00 do_no_harm=0 formant_preserve=1 neural=0 output_gain_db=0 reference_hz=440 midi_target=0 auto_key=0 song_follow=0 input_gain_linear=.25 offline=1 block=512",
+    "LISTENING_RENDER preset=hard-studio profile=0 latency_samples=3301 latency_ms=68.770833333 trim_leading_samples=3301 aligned_frames=885888 raw_frames=933888 peak=0.227428362",
+    "LISTENING_SCOPE evaluation_presets_not_a_claim_of_optimal_settings; frozen_common_input_gain_no_independent_loudness_normalization; float32WAV_no_output_clipping; aligned_outputs_trim_only_reported_PDC_after_one_second_zero_tail_flush; raw_outputs_retained; offline_renders_not_live_latency_demonstration; listener_judgment_required",
+    "SUMMARY checks=3 failures=0"
+  ],
+  "outputs": {
+    "render-dry.wav": {
+      "sha256": "a2c8c3fee8abbf2f88e670e5b815965e4bb39f8216377807854682cad050bebd",
+      "frames": 885888,
+      "peak": 0.22756245732307434
+    },
+    "render-hard-studio-raw.wav": {
+      "sha256": "72d4f06cc86bd85bea4ac8608bad7e8aa6e54e960e1a40c9011b1eb83d6b0921",
+      "frames": 933888,
+      "peak": 0.2274283617734909
+    },
+    "render-hard-studio.wav": {
+      "sha256": "406d65729f76fedf1163596ab9b47255943ddaac0ea85d0863a41c22856659d8",
+      "frames": 885888,
+      "peak": 0.2274283617734909
+    },
+    "render-live-extreme-raw.wav": {
+      "sha256": "2991bcb614a234ddb0cd7e3fd4e8cbe5c595f5cbbc97ca453e0e09c4efe6529d",
+      "frames": 933888,
+      "peak": 0.22727666795253754
+    },
+    "render-live-extreme.wav": {
+      "sha256": "e0ceffa318dafe8d0eabbfc3692b5340191d8ce0314435c67d56cd38571662f1",
+      "frames": 885888,
+      "peak": 0.22727666795253754
+    },
+    "render-natural-studio-raw.wav": {
+      "sha256": "db7f0f132816252f9b49c91088a9bc720d73f2a54c991d5d306c72404b728b54",
+      "frames": 933888,
+      "peak": 0.20627078413963318
+    },
+    "render-natural-studio.wav": {
+      "sha256": "7bea6b437496b60f73b85a611fc1660079bb4f9641786a43b4c9d25ede8750b2",
+      "frames": 885888,
+      "peak": 0.20627078413963318
+    }
+  },
+  "passed": true
+}

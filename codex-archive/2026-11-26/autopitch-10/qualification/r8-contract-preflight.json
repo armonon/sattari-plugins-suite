@@ -1,0 +1,350 @@
+{
+  "created_utc": "2026-12-04T20:13:14.237136+00:00",
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "source_clean": true,
+  "qualifier_sha256": "aca9aeb155d0a875ac339d09b9b6e16d157893101ac5a097bef2d904512c39de",
+  "build_provenance_sha256": "9c07c82d92e158bd1e6e1e4d3d9628d3034f67a2491cfd02f7773c1229e6da51",
+  "binaries": {
+    "AutoPitchARAContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchARAContract",
+      "sha256": "e44d4bb8888688ce6a84cfb05317c1d011b3d0acf98a6c628ca8b57c492dd94d",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchAllocationContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract",
+      "sha256": "d4bc4429330b988151bc75e4349f36fc962e3eedb2770698fcf93e4bc54ca38d",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchCallbackScheduleContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCallbackScheduleContract",
+      "sha256": "105c74b1595c9a02eda37d55bb96b1d7449abb040ba9922888cdd727251a142a",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchClassifierResetContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract",
+      "sha256": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchCoreContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "sha256": "94e4efd4d4bbd7d54e6da3926b945317783513ecce41b9c25d1dea183c12479a",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchExtremeWrapContinuityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchExtremeWrapContinuityContract",
+      "sha256": "ed18333b72bff0ea1bf6813e295df19bd4e658ba98ea573eb96b4a4738b88596",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchFormantControlsContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFormantControlsContract",
+      "sha256": "30e6e67aa52161e23a0ed63000a94a120997f91ecc163b2f672733706024d212",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchFractionalGrainContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFractionalGrainContract",
+      "sha256": "a3f861c5945a86cb077166208e2087a0ccd1c6dbba6826364ec06cbb102d3f10",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLiveGuidedStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveGuidedStereoContract",
+      "sha256": "f81e67cc2ec5628ac857830a38013607f5a2447a80575fff89f58e0734f9b21c",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLiveLinkedStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveLinkedStereoContract",
+      "sha256": "71385a41c5945d951c3ff79b8c80a6622eaf475520c4f16b9ebf408035063e84",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLivePitchReacquisitionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLivePitchReacquisitionContract",
+      "sha256": "70d455ad17e26c07c1f21bb0a279db324d331a7a25907d832c31e044b792ccf7",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLiveTargetStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveTargetStereoContract",
+      "sha256": "49de8174a8f646213193bbbf93b5ef6b5f1a7448c5e987625cca2a275f4f2ba1",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchNearestEnabledContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNearestEnabledContract",
+      "sha256": "38b90e468d005de3bc735f64f021dbf4f53859e44d225d1f25da0419bc9c936b",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchNeuralConsumptionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNeuralConsumptionContract",
+      "sha256": "aab2e28962c97c1afb9ea1c66aa30198c0877ddcc715eeb110cc10795d2003f9",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchPopupControlsContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchPopupControlsContract",
+      "sha256": "7eac7097ef1454cea831c7a27efce42a97cfc765ca034a8b106f4f06ba57646d",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRationalSearchContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRationalSearchContract",
+      "sha256": "37a9b7845ac44145eda6ebe73ac91f5b304b741ac1cd9a7689c3bc460134ebfd",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRecoveryStateContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRecoveryStateContract",
+      "sha256": "d2de870d925351da55a3c452cb2ee2f77e4c1dc81f873ce19109c42cbee57bb5",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchResamplerCapacityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerCapacityContract",
+      "sha256": "1374f7fccba95c77151684c3fc6710eabe936938e478d9898d46961b94858c8e",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchResamplerContinuityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerContinuityContract",
+      "sha256": "1896a1ac41890563d33feb02bb4cf8d113dea4a09a5371642a77c618e2925a4a",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchResamplerPhaseContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract",
+      "sha256": "079fe98c2ad0d2b4c623fbf674a77bf987d4a00912f5b270f4415697ccf8a06b",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRubberBandGuidanceResetContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandGuidanceResetContract",
+      "sha256": "a51cc2edfd7eb17fbf1d3e6d7aa5c7b27fc3b6d0d50176cb7089773dc5353fec",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRubberBandPolarityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandPolarityContract",
+      "sha256": "350dd58a502c79cde01bcda7b281ad68378e42042a95567125607a2fa6314161",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRubberBandSourceAlignmentContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract",
+      "sha256": "b818739ba10022c481c806db0d1ea96b9fb40f6f1d5cac078689f1170d28efb5",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchStereoGuidanceContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStereoGuidanceContract",
+      "sha256": "73883165abe33767a3cdcaa278a266340c368990df6a00d09603895fbd99b916",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchStudioReacquisitionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStudioReacquisitionContract",
+      "sha256": "09a7d24546a5059e138def0ed3a2c6eafdb0fa4ff97a50972ea24e989e129549",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchSupportedPitchContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchSupportedPitchContract",
+      "sha256": "961d420167c3b4bed6e737ad9693ea578dc4277361ae13fb12993bc6520fbdfd",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchTransposeAnalysisContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchTransposeAnalysisContract",
+      "sha256": "bd62e7f673ded5cc4146475ea2e97e656653e1d3168af74cbcccfde3149a4f8e",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchYinDifferenceContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchYinDifferenceContract",
+      "sha256": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+      "architectures": "x86_64 arm64"
+    }
+  },
+  "jobs": [
+    [
+      "yin-difference",
+      "AutoPitchYinDifferenceContract",
+      []
+    ],
+    [
+      "rubberband-polarity",
+      "AutoPitchRubberBandPolarityContract",
+      []
+    ],
+    [
+      "linked-stereo",
+      "AutoPitchLiveLinkedStereoContract",
+      []
+    ],
+    [
+      "extreme-wrap",
+      "AutoPitchExtremeWrapContinuityContract",
+      []
+    ],
+    [
+      "fractional-grain",
+      "AutoPitchFractionalGrainContract",
+      []
+    ],
+    [
+      "supported-pitch",
+      "AutoPitchSupportedPitchContract",
+      []
+    ],
+    [
+      "neural-consumption",
+      "AutoPitchNeuralConsumptionContract",
+      []
+    ],
+    [
+      "formant-controls",
+      "AutoPitchFormantControlsContract",
+      []
+    ],
+    [
+      "popup-controls",
+      "AutoPitchPopupControlsContract",
+      []
+    ],
+    [
+      "pitch-reacquisition",
+      "AutoPitchLivePitchReacquisitionContract",
+      []
+    ],
+    [
+      "studio-reacquisition",
+      "AutoPitchStudioReacquisitionContract",
+      []
+    ],
+    [
+      "nearest-enabled",
+      "AutoPitchNearestEnabledContract",
+      []
+    ],
+    [
+      "transpose-analysis",
+      "AutoPitchTransposeAnalysisContract",
+      []
+    ],
+    [
+      "phase-carry",
+      "AutoPitchResamplerPhaseContract",
+      []
+    ],
+    [
+      "resampler-reset",
+      "AutoPitchResamplerContinuityContract",
+      []
+    ],
+    [
+      "classifier-reset",
+      "AutoPitchClassifierResetContract",
+      []
+    ],
+    [
+      "guidance-reset",
+      "AutoPitchRubberBandGuidanceResetContract",
+      []
+    ],
+    [
+      "resampler-capacity",
+      "AutoPitchResamplerCapacityContract",
+      []
+    ],
+    [
+      "rational-search",
+      "AutoPitchRationalSearchContract",
+      []
+    ],
+    [
+      "source-alignment",
+      "AutoPitchRubberBandSourceAlignmentContract",
+      []
+    ],
+    [
+      "allocations",
+      "AutoPitchAllocationContract",
+      []
+    ],
+    [
+      "guided-stereo",
+      "AutoPitchLiveGuidedStereoContract",
+      []
+    ],
+    [
+      "stereo-guidance",
+      "AutoPitchStereoGuidanceContract",
+      []
+    ],
+    [
+      "state-recall",
+      "AutoPitchRecoveryStateContract",
+      []
+    ],
+    [
+      "callback-schedule",
+      "AutoPitchCallbackScheduleContract",
+      []
+    ],
+    [
+      "live-target-stereo",
+      "AutoPitchLiveTargetStereoContract",
+      []
+    ],
+    [
+      "ara",
+      "AutoPitchARAContract",
+      []
+    ],
+    [
+      "core",
+      "AutoPitchCoreContract",
+      []
+    ],
+    [
+      "autokey-regression",
+      "AutoPitchCoreContract",
+      [
+        "--autokey-evidence"
+      ]
+    ],
+    [
+      "source-match",
+      "AutoPitchCoreContract",
+      [
+        "--source-match-smoke"
+      ]
+    ],
+    [
+      "clip",
+      "AutoPitchCoreContract",
+      [
+        "--clip-smoke"
+      ]
+    ]
+  ],
+  "native_groups": {
+    "focused": [
+      "extreme-wrap",
+      "fractional-grain",
+      "supported-pitch",
+      "nearest-enabled",
+      "rational-search",
+      "studio-reacquisition",
+      "transpose-analysis",
+      "guidance-reset",
+      "resampler-capacity"
+    ],
+    "remaining": [
+      "yin-difference",
+      "rubberband-polarity",
+      "linked-stereo",
+      "neural-consumption",
+      "formant-controls",
+      "pitch-reacquisition",
+      "phase-carry",
+      "resampler-reset",
+      "classifier-reset",
+      "source-alignment",
+      "allocations",
+      "guided-stereo",
+      "stereo-guidance",
+      "state-recall",
+      "callback-schedule",
+      "live-target-stereo",
+      "ara",
+      "core",
+      "autokey-regression",
+      "source-match",
+      "clip"
+    ]
+  },
+  "release": "Native focused9 only; all other DSP and listening held until root releases quiet CPU window.",
+  "scope": "Contended functional correctness, not CPU/device timing qualification."
+}

@@ -1,0 +1,9 @@
+{
+  "url": "https://zenodo.org/records/5578807",
+  "download": "https://zenodo.org/records/5578807/files/vocadito.zip?download=1",
+  "md5": "dea40fd18f14d899643c4ba221b33a46",
+  "sha256": "e0d6b99d3f9c594afe5ae5c4d7bdacebe569e53b809e90b89d1c771c4f9990e3",
+  "license": "CC-BY-4.0",
+  "attribution": "Bittner, Pasalo, Bosch, Meseguer-Brocal, Rubinstein (2021), vocadito",
+  "scope": "Public annotated regression corpus. Earlier project history mentions vocadito for AutoKey; not an independently blind final holdout."
+}

@@ -1,0 +1,93 @@
+{
+  "scope": "Read-only analysis of completed corrected-v13 quiet pilots. Timing-phase correlation plus source operation counts identifies a strong YIN burst hypothesis, not a sampled CPU profile.",
+  "observations": [
+    {
+      "job": "live-p1-48000-64",
+      "csv_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p1-48000-64/callbacks.csv",
+      "csv_sha256": "db8241e4a5731b13b8ed591788f01a448f43446c902aa588ddd7767d7f89bb65",
+      "groups": [
+        {
+          "frame_mod256": 0,
+          "callbacks": 5625,
+          "cpu_overruns": 0,
+          "mean_cpu_ms": 0.005886679999997356,
+          "p99_cpu_ms": 0.020750000000134605,
+          "max_cpu_ms": 0.43308300000000344
+        },
+        {
+          "frame_mod256": 64,
+          "callbacks": 5625,
+          "cpu_overruns": 0,
+          "mean_cpu_ms": 0.29817520711111206,
+          "p99_cpu_ms": 0.46849999999994907,
+          "max_cpu_ms": 0.6148749999999836
+        },
+        {
+          "frame_mod256": 128,
+          "callbacks": 5625,
+          "cpu_overruns": 0,
+          "mean_cpu_ms": 0.007850519466661151,
+          "p99_cpu_ms": 0.027375000000120053,
+          "max_cpu_ms": 0.06300000000010186
+        },
+        {
+          "frame_mod256": 192,
+          "callbacks": 5625,
+          "cpu_overruns": 1856,
+          "mean_cpu_ms": 0.9860654481777809,
+          "p99_cpu_ms": 1.5464590000001408,
+          "max_cpu_ms": 1.8177499999997053
+        }
+      ]
+    },
+    {
+      "job": "live-p3-48000-64",
+      "csv_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p3-48000-64/callbacks.csv",
+      "csv_sha256": "3c36caf38f1c7e1ff74a298801d4e9eee6e458f37a658c22f9587cf421b1931e",
+      "groups": [
+        {
+          "frame_mod256": 0,
+          "callbacks": 5625,
+          "cpu_overruns": 0,
+          "mean_cpu_ms": 0.0063069312000012204,
+          "p99_cpu_ms": 0.02204200000005585,
+          "max_cpu_ms": 0.5524999999999949
+        },
+        {
+          "frame_mod256": 64,
+          "callbacks": 5625,
+          "cpu_overruns": 0,
+          "mean_cpu_ms": 0.12301073066667106,
+          "p99_cpu_ms": 0.23266700000021956,
+          "max_cpu_ms": 0.2967500000004293
+        },
+        {
+          "frame_mod256": 128,
+          "callbacks": 5625,
+          "cpu_overruns": 0,
+          "mean_cpu_ms": 0.008758550044450024,
+          "p99_cpu_ms": 0.029082999999900494,
+          "max_cpu_ms": 0.053167000000030384
+        },
+        {
+          "frame_mod256": 192,
+          "callbacks": 5625,
+          "cpu_overruns": 32,
+          "mean_cpu_ms": 0.8916229884444425,
+          "p99_cpu_ms": 1.3137910000000375,
+          "max_cpu_ms": 1.4513749999996435
+        }
+      ]
+    }
+  ],
+  "source_cause": {
+    "scheduler_quantum": 128,
+    "full_tracker_hop_original_samples": 256,
+    "fast_tracker_hop_original_samples": 128,
+    "full_diff_terms_per_channel": 233240,
+    "fast_diff_terms_per_channel": 65040,
+    "extreme_full_plus_fast_stereo_terms": 596560,
+    "range_full_stereo_terms": 466480,
+    "range_additional_work": "Gather32 grain interpolation remains additional variable work; do not attribute its entire callback cost to YIN without profiling."
+  }
+}

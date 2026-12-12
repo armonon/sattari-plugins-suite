@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "checks": 27,
+  "scope": "actual packet JavaScript with test-double DOM/WebAudio; browser/audio output unverified",
+  "packet_id": "fcccfce3900fd16264a6e8e526da5578d079fdb4f937870bc2dac6fc3cdb3e46"
+}

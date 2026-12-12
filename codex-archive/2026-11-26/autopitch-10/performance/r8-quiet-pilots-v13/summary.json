@@ -1,0 +1,595 @@
+{
+  "plan_sha256": "a4c3e0bfb39af6448bac8412998f7ffb698467b2ea424bb3cb70004ea0974803",
+  "runner_sha256": "ec7f224f9083aec77825d0655f677c88c5621e3b944ae4db6a69147128f7bd92",
+  "plugin_sha256_before": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "started_utc": "2026-12-04T20:26:50.876494+00:00",
+  "coordination_note": "All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json.",
+  "scope": "Caller-thread CPU and wall timing in the direct AU harness; no DAW/device claim.",
+  "completed": true,
+  "jobs": [
+    {
+      "name": "transpose-96000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "transpose-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/transpose-96000-512"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.323578124982305,
+      "workload_before": [
+        " 6838     1 S     10.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     11.3 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "f1615c99cd6830cb2b5d5eef0ec10418ddab726f8abf917f4d6ce5f81769fa72",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "transpose-96000-1024",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "transpose-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "1024",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/transpose-96000-1024"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.218091125017963,
+      "workload_before": [
+        " 6838     1 S     11.3 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 R     14.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "5e444a50b18b570844e0757b652024c6239e9a0485a72dff857130b78c837e09",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": true
+    },
+    {
+      "name": "live-p1-48000-64",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "64",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p1-48000-64",
+        "--profile",
+        "1"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 30.486472958000377,
+      "workload_before": [
+        " 6838     1 S     14.6 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     13.5 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "fe87e22cfd49a9c24a117c0381b54fd3b8986a4d8bac61c9332b5c0d46cd2d63",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p1-48000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p1-48000-128",
+        "--profile",
+        "1"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.375114833004773,
+      "workload_before": [
+        " 6838     1 S     15.1 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.6 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S      8.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "3957864534784f4a2eee63660ae1d490217948bd6ab9293bb6e0bb9b21feb107",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p1-96000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p1-96000-128",
+        "--profile",
+        "1"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 30.37135720893275,
+      "workload_before": [
+        " 6838     1 S     10.8 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.2 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     12.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "2c16f247ab97de517a4e9290dd9ce9810a3ce775afa7bd8ac65566c09fd2c8e7",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p2-48000-64",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "64",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p2-48000-64",
+        "--profile",
+        "2"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.467805917025544,
+      "workload_before": [
+        " 6838     1 S     12.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     12.1 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "27a63528d3cda048bdb5f34651128cadaa6ba2e225564c022b1c35d98c3b8252",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p2-48000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p2-48000-128",
+        "--profile",
+        "2"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.38212195900269,
+      "workload_before": [
+        " 6838     1 S     13.7 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     1.8 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     15.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "29c10ba1cd236b2adc8d3b78598643835dc8f4167978ec2679540fac4c0f9ad4",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p2-96000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p2-96000-128",
+        "--profile",
+        "2"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.607032165979035,
+      "workload_before": [
+        " 6838     1 S     15.9 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     14.8 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "1a8a00219de54809becff78a99558dc640427cb924f132881d57b25ecf0654af",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p3-48000-64",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "64",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p3-48000-64",
+        "--profile",
+        "3"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 30.498380874982104,
+      "workload_before": [
+        " 6838     1 S     14.1 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.3 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     15.7 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json.",
+        "26232 61590 Rs     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/mainstage/test_qualify_install_r8.py"
+      ],
+      "result_sha256": "c52ba952b4240efb00f10b11bb678bf04b846438d6b60b0dbed9ca680e218cdf",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p3-48000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p3-48000-128",
+        "--profile",
+        "3"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.28209724999033,
+      "workload_before": [
+        " 6838     1 S     15.7 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json.",
+        "26232 61590 Rs     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/mainstage/test_qualify_install_r8.py"
+      ],
+      "workload_after": [
+        " 6838     1 S     15.5 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "c0b1ebec1f79c6cab25dd94a5452d12901cd5d23fae54b855cbf6902a5d723aa",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "live-p3-96000-128",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "128",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/live-p3-96000-128",
+        "--profile",
+        "3"
+      ],
+      "runner_exit_code": 1,
+      "elapsed_seconds": 30.354159417096525,
+      "workload_before": [
+        " 6838     1 S     15.5 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     10.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "fd0403917cc7e62fd1f38272f15ddf135fc29dd8c9e7a9379dec97ca9c233597",
+      "passed": false,
+      "cpu_budget_pass": false,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "studio-48000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/studio-48000-512",
+        "--profile",
+        "0"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.201382542029023,
+      "workload_before": [
+        " 6838     1 S     10.4 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     13.1 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "c47d56b1c54c3883332f10a9f7af9b3be00c25cbb7f7fa737752cfbd3ba551ef",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": true
+    },
+    {
+      "name": "studio-96000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/studio-96000-512",
+        "--profile",
+        "0"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.241892333026044,
+      "workload_before": [
+        " 6838     1 S     13.1 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     18.8 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "cdfc205d8de3f5f7d5fdf930af4e515acd644152ece3b6c6af48a2c9355d948c",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "studio-96000-1024",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "profile-soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "96000",
+        "--block",
+        "1024",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/studio-96000-1024",
+        "--profile",
+        "0"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.217221374972723,
+      "workload_before": [
+        " 6838     1 R     18.8 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     18.3 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "c6af08a8b1d4d99a28cfff06679ec32fff1409745dcf666ee91ee4171c87413d",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": false
+    },
+    {
+      "name": "four-profile-48000-512",
+      "command": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+        "--mode",
+        "soak",
+        "--seconds",
+        "30",
+        "--rate",
+        "48000",
+        "--block",
+        "512",
+        "--arch",
+        "arm64",
+        "--qos",
+        "default",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-quiet-pilots-v13/four-profile-48000-512"
+      ],
+      "runner_exit_code": 0,
+      "elapsed_seconds": 30.348693958949298,
+      "workload_before": [
+        " 6838     1 S     16.3 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.4 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "workload_after": [
+        " 6838     1 S     12.3 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio",
+        "25366 61590 Ss     0.0 /opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python work/autopitch-10/qualification/run_performance_plan_v13.py --plan work/autopitch-10/performance/r8-plan-v13.json --bundle work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component --out work/autopitch-10/performance/r8-quiet-pilots-v13 --coordination-note All team DSP, compiler and GUI jobs are held. Root independently verified one-line harness repair, unchanged plan jobs and CPU gates. MainStage user concert and ordinary OS background remain uncontrolled. See r8-quiet-v13-coordination.json."
+      ],
+      "result_sha256": "eae78b1fb555ddffaf3bc5483031881f6e9db1eb6c949ec9019740fe5fd28499",
+      "passed": true,
+      "cpu_budget_pass": true,
+      "wall_budget_pass": true
+    }
+  ],
+  "plugin_sha256_after": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "passed": false,
+  "ended_utc": "2026-12-04T20:34:27.595606+00:00"
+}

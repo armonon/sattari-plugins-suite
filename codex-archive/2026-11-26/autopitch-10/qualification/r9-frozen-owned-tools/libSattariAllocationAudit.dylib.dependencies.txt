@@ -1,0 +1,8 @@
+/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/libSattariAllocationAudit.dylib (architecture x86_64):
+	@rpath/libSattariAllocationAudit.dylib (compatibility version 0.0.0, current version 0.0.0)
+	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2000.67.0)
+	/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)
+/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/libSattariAllocationAudit.dylib (architecture arm64):
+	@rpath/libSattariAllocationAudit.dylib (compatibility version 0.0.0, current version 0.0.0)
+	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2000.67.0)
+	/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)

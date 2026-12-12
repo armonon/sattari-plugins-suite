@@ -1,0 +1,185 @@
+{
+  "started_utc": "2026-12-04T20:24:35.135650+00:00",
+  "scope": "Diagnostic harness smoke, observe-only CPU timing; not quiet timing qualification. No health gate is disabled.",
+  "r8_plugin_sha256": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "runs": [
+    {
+      "name": "v13-profile0-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "471dbf3b2bab6510925787941c52834fc671dfbcab3a05de0bbd967a760c064a",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v13-profile1-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "a6d506de8b56f20d642dddc5af4e694fa6e2eee01759356e7926489b0d47f0ea",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v13-profile2-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "9ef74802e087f1aa45842db84a70e2f4f946be6cc817283a5c0bdc7248ad387c",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v13-profile3-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "a27bb6a1e45323334a1f1774cf4bfd984265e2964c0f786941c6f0e174c890f6",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v10-accelerated-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "5430518597867a6c9166d07e3da91aa8f293ca3e55458f66fea62f07bc408952",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=0 late_cpu_batches=346 gate_enforced=0",
+        "SUMMARY checks=5 failures=0"
+      ]
+    },
+    {
+      "name": "v13-accelerated-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "87a51487d355fde916e31991b13d98a375e534638c7d2993069d70208a98189d",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=0 late_cpu_batches=338 gate_enforced=0",
+        "SUMMARY checks=5 failures=0"
+      ]
+    },
+    {
+      "name": "v10-transpose-accelerated-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "a8485cfe50101dfce3f8a6699262e94c5a9883bdc5c896f16fa37ad726cac8c1",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=7 failures=0"
+      ]
+    },
+    {
+      "name": "v13-transpose-accelerated-arm64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "74df0a686f03af5283c35311b2264a908cd82fc82e7ef282022185fd91c356fd",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=7 failures=0"
+      ]
+    },
+    {
+      "name": "v13-profile0-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "5ac813acd4f33bffc0eb09d7c79ecca837997b6c92531212cd34d240f1137c0b",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v13-profile1-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "5e6288e28ded7e4ae6542d3681e91d2fb3890b354229309d3f9810c45d68a246",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v13-profile2-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "d1bb5e68e2430a81b12086eca1bb4ab3c96a68448d00737e7db9f05f638d436d",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v13-profile3-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "acd4e94391d2fd8e1a48e82bd49d4be6c2ca67bf5a17efab7acf32c80afb3f2e",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=2 failures=0"
+      ]
+    },
+    {
+      "name": "v10-accelerated-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "58c8b6ebb3b7660a52d28f6fde86b0d3dc61885040a02cd506b0997015e9ca53",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=5 failures=0"
+      ]
+    },
+    {
+      "name": "v13-accelerated-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "e26f049126e4cae7b52a3a76f91bb8b5e69b77369bd61a9a71a5b8df7bf316c0",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=5 failures=0"
+      ]
+    },
+    {
+      "name": "v10-transpose-accelerated-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "31f8f3bc7f59fb8828839fe323b8dbc65ef999a4e00fde3bf73de3af2c610c29",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=7 failures=0"
+      ]
+    },
+    {
+      "name": "v13-transpose-accelerated-x86_64",
+      "runner_exit": 0,
+      "harness_exit": 0,
+      "passed": true,
+      "result_sha256": "06b36424c9976860f2bfa312f877291426bcd21f72b3565a921ff7cea188201a",
+      "summary": [
+        "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=0",
+        "SUMMARY checks=7 failures=0"
+      ]
+    }
+  ],
+  "finished_utc": "2026-12-04T20:26:03.042026+00:00",
+  "plugin_unchanged": true
+}

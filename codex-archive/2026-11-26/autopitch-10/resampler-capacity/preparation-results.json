@@ -1,0 +1,634 @@
+{
+  "created_utc": "2026-12-04T18:05:19.516800+00:00",
+  "method": "Actual frozen R6 stereo processor, 128-sample prepareToPlay, fresh process per trial; five trials per rate/candidate with alternating order. GUI initialized and constructor excluded from preparation delta. Native arm64. Patched binary substitutes only scratch capacity/pre-touch BQ changes in an otherwise frozen R6 RubberBand translation unit. This is a contended preparation diagnostic, not realtime callback or quiet timing qualification.",
+  "binaries_sha256": {
+    "original": "920716129a77690ac5379d23671eb47756ec1aa01483ba781b67ea4e0abba601",
+    "patched": "9af850d0b133a8070455397e320ec59e2b16f8a02cd1022264be7f6cce2d4a28"
+  },
+  "binary_hashes_unchanged": true,
+  "summary": [
+    {
+      "rate": 44100,
+      "original": {
+        "prepare_ms": {
+          "median": 41.099333,
+          "min": 35.259625,
+          "max": 44.992083
+        },
+        "resident_prepare_delta": {
+          "median": 53198848.0,
+          "min": 52903936.0,
+          "max": 53379072.0
+        },
+        "footprint_prepare_delta": {
+          "median": 42827848.0,
+          "min": 42532936.0,
+          "max": 43008072.0
+        },
+        "resident_prepared": {
+          "median": 68141056.0,
+          "min": 67796992.0,
+          "max": 68190208.0
+        },
+        "footprint_prepared": {
+          "median": 48071280.0,
+          "min": 47694400.0,
+          "max": 48087640.0
+        }
+      },
+      "patched": {
+        "prepare_ms": {
+          "median": 42.951458,
+          "min": 39.847416,
+          "max": 45.659209
+        },
+        "resident_prepare_delta": {
+          "median": 65601536.0,
+          "min": 65323008.0,
+          "max": 65765376.0
+        },
+        "footprint_prepare_delta": {
+          "median": 55230536.0,
+          "min": 54935600.0,
+          "max": 55394376.0
+        },
+        "resident_prepared": {
+          "median": 80576512.0,
+          "min": 80248832.0,
+          "max": 80691200.0
+        },
+        "footprint_prepared": {
+          "median": 60506688.0,
+          "min": 60179008.0,
+          "max": 60637784.0
+        }
+      }
+    },
+    {
+      "rate": 48000,
+      "original": {
+        "prepare_ms": {
+          "median": 37.019334,
+          "min": 32.782875,
+          "max": 40.427459
+        },
+        "resident_prepare_delta": {
+          "median": 55754752.0,
+          "min": 55672832.0,
+          "max": 56016896.0
+        },
+        "footprint_prepare_delta": {
+          "median": 45367344.0,
+          "min": 45285424.0,
+          "max": 45629488.0
+        },
+        "resident_prepared": {
+          "median": 70762496.0,
+          "min": 70664192.0,
+          "max": 70926336.0
+        },
+        "footprint_prepared": {
+          "median": 50659904.0,
+          "min": 50561600.0,
+          "max": 50807336.0
+        }
+      },
+      "patched": {
+        "prepare_ms": {
+          "median": 38.186459,
+          "min": 36.899625,
+          "max": 42.264084
+        },
+        "resident_prepare_delta": {
+          "median": 67977216.0,
+          "min": 67944448.0,
+          "max": 68763648.0
+        },
+        "footprint_prepare_delta": {
+          "median": 57589808.0,
+          "min": 57557040.0,
+          "max": 58376240.0
+        },
+        "resident_prepared": {
+          "median": 82870272.0,
+          "min": 82821120.0,
+          "max": 83853312.0
+        },
+        "footprint_prepared": {
+          "median": 62784040.0,
+          "min": 62734888.0,
+          "max": 63767080.0
+        }
+      }
+    },
+    {
+      "rate": 96000,
+      "original": {
+        "prepare_ms": {
+          "median": 43.333709,
+          "min": 42.705959,
+          "max": 46.579041
+        },
+        "resident_prepare_delta": {
+          "median": 82345984.0,
+          "min": 82264064.0,
+          "max": 82984960.0
+        },
+        "footprint_prepare_delta": {
+          "median": 71958576.0,
+          "min": 71876656.0,
+          "max": 72597552.0
+        },
+        "resident_prepared": {
+          "median": 97435648.0,
+          "min": 97222656.0,
+          "max": 97861632.0
+        },
+        "footprint_prepared": {
+          "median": 77300240.0,
+          "min": 77103656.0,
+          "max": 77742632.0
+        }
+      },
+      "patched": {
+        "prepare_ms": {
+          "median": 44.664792,
+          "min": 42.820375,
+          "max": 47.293959
+        },
+        "resident_prepare_delta": {
+          "median": 94601216.0,
+          "min": 94470144.0,
+          "max": 95453184.0
+        },
+        "footprint_prepare_delta": {
+          "median": 84230216.0,
+          "min": 84099144.0,
+          "max": 85082184.0
+        },
+        "resident_prepared": {
+          "median": 109608960.0,
+          "min": 109494272.0,
+          "max": 110379008.0
+        },
+        "footprint_prepared": {
+          "median": 89539136.0,
+          "min": 89424448.0,
+          "max": 90309184.0
+        }
+      }
+    }
+  ],
+  "raw": [
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.948166,
+      "prepare_ms": 39.512292,
+      "resident_before": 11730944.0,
+      "resident_constructed": 14778368.0,
+      "resident_prepared": 68157440.0,
+      "footprint_before": 2359800.0,
+      "footprint_constructed": 5079568.0,
+      "footprint_prepared": 48087640.0,
+      "kind": "original",
+      "trial": 0,
+      "resident_prepare_delta": 53379072.0,
+      "footprint_prepare_delta": 43008072.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.308,
+      "prepare_ms": 39.847416,
+      "resident_before": 11845632.0,
+      "resident_constructed": 14958592.0,
+      "resident_prepared": 80576512.0,
+      "footprint_before": 2458080.0,
+      "footprint_constructed": 5259768.0,
+      "footprint_prepared": 60506688.0,
+      "kind": "patched",
+      "trial": 0,
+      "resident_prepare_delta": 65617920.0,
+      "footprint_prepare_delta": 55246920.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 3.904292,
+      "prepare_ms": 32.782875,
+      "resident_before": 11829248.0,
+      "resident_constructed": 14909440.0,
+      "resident_prepared": 70926336.0,
+      "footprint_before": 2425312.0,
+      "footprint_constructed": 5177848.0,
+      "footprint_prepared": 50807336.0,
+      "kind": "original",
+      "trial": 0,
+      "resident_prepare_delta": 56016896.0,
+      "footprint_prepare_delta": 45629488.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.199834,
+      "prepare_ms": 37.440916,
+      "resident_before": 11812864.0,
+      "resident_constructed": 14925824.0,
+      "resident_prepared": 82870272.0,
+      "footprint_before": 2425312.0,
+      "footprint_constructed": 5227000.0,
+      "footprint_prepared": 62784040.0,
+      "kind": "patched",
+      "trial": 0,
+      "resident_prepare_delta": 67944448.0,
+      "footprint_prepare_delta": 57557040.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.683541,
+      "prepare_ms": 43.333709,
+      "resident_before": 11845632.0,
+      "resident_constructed": 14925824.0,
+      "resident_prepared": 97271808.0,
+      "footprint_before": 2441696.0,
+      "footprint_constructed": 5194232.0,
+      "footprint_prepared": 77152808.0,
+      "kind": "original",
+      "trial": 0,
+      "resident_prepare_delta": 82345984.0,
+      "footprint_prepare_delta": 71958576.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.559541,
+      "prepare_ms": 44.449167,
+      "resident_before": 11812864.0,
+      "resident_constructed": 14925824.0,
+      "resident_prepared": 110379008.0,
+      "footprint_before": 2425312.0,
+      "footprint_constructed": 5227000.0,
+      "footprint_prepared": 90309184.0,
+      "kind": "patched",
+      "trial": 0,
+      "resident_prepare_delta": 95453184.0,
+      "footprint_prepare_delta": 85082184.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 3.854417,
+      "prepare_ms": 42.951458,
+      "resident_before": 11796480.0,
+      "resident_constructed": 14925824.0,
+      "resident_prepared": 80691200.0,
+      "footprint_before": 2425336.0,
+      "footprint_constructed": 5243408.0,
+      "footprint_prepared": 60637784.0,
+      "kind": "patched",
+      "trial": 1,
+      "resident_prepare_delta": 65765376.0,
+      "footprint_prepare_delta": 55394376.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.655417,
+      "prepare_ms": 41.099333,
+      "resident_before": 11845632.0,
+      "resident_constructed": 14909440.0,
+      "resident_prepared": 68009984.0,
+      "footprint_before": 2441696.0,
+      "footprint_constructed": 5177848.0,
+      "footprint_prepared": 47907392.0,
+      "kind": "original",
+      "trial": 1,
+      "resident_prepare_delta": 53100544.0,
+      "footprint_prepare_delta": 42729544.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.006875,
+      "prepare_ms": 38.186459,
+      "resident_before": 11796480.0,
+      "resident_constructed": 14909440.0,
+      "resident_prepared": 82853888.0,
+      "footprint_before": 2408928.0,
+      "footprint_constructed": 5210616.0,
+      "footprint_prepared": 62767656.0,
+      "kind": "patched",
+      "trial": 1,
+      "resident_prepare_delta": 67944448.0,
+      "footprint_prepare_delta": 57557040.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.095875,
+      "prepare_ms": 35.549583,
+      "resident_before": 11730944.0,
+      "resident_constructed": 14974976.0,
+      "resident_prepared": 70664192.0,
+      "footprint_before": 2343416.0,
+      "footprint_constructed": 5259792.0,
+      "footprint_prepared": 50561600.0,
+      "kind": "original",
+      "trial": 1,
+      "resident_prepare_delta": 55689216.0,
+      "footprint_prepare_delta": 45301808.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.11425,
+      "prepare_ms": 44.664792,
+      "resident_before": 11845632.0,
+      "resident_constructed": 14925824.0,
+      "resident_prepared": 109494272.0,
+      "footprint_before": 2474488.0,
+      "footprint_constructed": 5243408.0,
+      "footprint_prepared": 89440856.0,
+      "kind": "patched",
+      "trial": 1,
+      "resident_prepare_delta": 94568448.0,
+      "footprint_prepare_delta": 84197448.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.429,
+      "prepare_ms": 42.779875,
+      "resident_before": 11812864.0,
+      "resident_constructed": 14958592.0,
+      "resident_prepared": 97222656.0,
+      "footprint_before": 2408928.0,
+      "footprint_constructed": 5227000.0,
+      "footprint_prepared": 77103656.0,
+      "kind": "original",
+      "trial": 1,
+      "resident_prepare_delta": 82264064.0,
+      "footprint_prepare_delta": 71876656.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.499208,
+      "prepare_ms": 43.182167,
+      "resident_before": 11894784.0,
+      "resident_constructed": 14942208.0,
+      "resident_prepared": 68141056.0,
+      "footprint_before": 2523664.0,
+      "footprint_constructed": 5243432.0,
+      "footprint_prepared": 48071280.0,
+      "kind": "original",
+      "trial": 2,
+      "resident_prepare_delta": 53198848.0,
+      "footprint_prepare_delta": 42827848.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.664708,
+      "prepare_ms": 41.947875,
+      "resident_before": 11845632.0,
+      "resident_constructed": 14909440.0,
+      "resident_prepared": 80248832.0,
+      "footprint_before": 2458080.0,
+      "footprint_constructed": 5210616.0,
+      "footprint_prepared": 60179008.0,
+      "kind": "patched",
+      "trial": 2,
+      "resident_prepare_delta": 65339392.0,
+      "footprint_prepare_delta": 54968392.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.751041,
+      "prepare_ms": 37.019334,
+      "resident_before": 11845632.0,
+      "resident_constructed": 15089664.0,
+      "resident_prepared": 70762496.0,
+      "footprint_before": 2441696.0,
+      "footprint_constructed": 5358072.0,
+      "footprint_prepared": 50643496.0,
+      "kind": "original",
+      "trial": 2,
+      "resident_prepare_delta": 55672832.0,
+      "footprint_prepare_delta": 45285424.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 3.980916,
+      "prepare_ms": 42.264084,
+      "resident_before": 11829248.0,
+      "resident_constructed": 14925824.0,
+      "resident_prepared": 83083264.0,
+      "footprint_before": 2441696.0,
+      "footprint_constructed": 5227000.0,
+      "footprint_prepared": 62997032.0,
+      "kind": "patched",
+      "trial": 2,
+      "resident_prepare_delta": 68157440.0,
+      "footprint_prepare_delta": 57770032.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 3.910791,
+      "prepare_ms": 42.705959,
+      "resident_before": 11796480.0,
+      "resident_constructed": 14876672.0,
+      "resident_prepared": 97861632.0,
+      "footprint_before": 2392544.0,
+      "footprint_constructed": 5145080.0,
+      "footprint_prepared": 77742632.0,
+      "kind": "original",
+      "trial": 2,
+      "resident_prepare_delta": 82984960.0,
+      "footprint_prepare_delta": 72597552.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.96375,
+      "prepare_ms": 42.820375,
+      "resident_before": 11845632.0,
+      "resident_constructed": 15007744.0,
+      "resident_prepared": 109608960.0,
+      "footprint_before": 2458080.0,
+      "footprint_constructed": 5308920.0,
+      "footprint_prepared": 89539136.0,
+      "kind": "patched",
+      "trial": 2,
+      "resident_prepare_delta": 94601216.0,
+      "footprint_prepare_delta": 84230216.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.659,
+      "prepare_ms": 43.06825,
+      "resident_before": 11845632.0,
+      "resident_constructed": 15106048.0,
+      "resident_prepared": 80429056.0,
+      "footprint_before": 2458080.0,
+      "footprint_constructed": 5407224.0,
+      "footprint_prepared": 60342824.0,
+      "kind": "patched",
+      "trial": 3,
+      "resident_prepare_delta": 65323008.0,
+      "footprint_prepare_delta": 54935600.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 3.809834,
+      "prepare_ms": 35.259625,
+      "resident_before": 11747328.0,
+      "resident_constructed": 14893056.0,
+      "resident_prepared": 67796992.0,
+      "footprint_before": 2343392.0,
+      "footprint_constructed": 5161464.0,
+      "footprint_prepared": 47694400.0,
+      "kind": "original",
+      "trial": 3,
+      "resident_prepare_delta": 52903936.0,
+      "footprint_prepare_delta": 42532936.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.284958,
+      "prepare_ms": 36.899625,
+      "resident_before": 11796480.0,
+      "resident_constructed": 14843904.0,
+      "resident_prepared": 82821120.0,
+      "footprint_before": 2408928.0,
+      "footprint_constructed": 5145080.0,
+      "footprint_prepared": 62734888.0,
+      "kind": "patched",
+      "trial": 3,
+      "resident_prepare_delta": 67977216.0,
+      "footprint_prepare_delta": 57589808.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.456625,
+      "prepare_ms": 38.792375,
+      "resident_before": 11796480.0,
+      "resident_constructed": 15024128.0,
+      "resident_prepared": 70844416.0,
+      "footprint_before": 2408952.0,
+      "footprint_constructed": 5308944.0,
+      "footprint_prepared": 50741824.0,
+      "kind": "original",
+      "trial": 3,
+      "resident_prepare_delta": 55820288.0,
+      "footprint_prepare_delta": 45432880.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.494708,
+      "prepare_ms": 45.485125,
+      "resident_before": 11829248.0,
+      "resident_constructed": 15024128.0,
+      "resident_prepared": 109494272.0,
+      "footprint_before": 2441696.0,
+      "footprint_constructed": 5325304.0,
+      "footprint_prepared": 89424448.0,
+      "kind": "patched",
+      "trial": 3,
+      "resident_prepare_delta": 94470144.0,
+      "footprint_prepare_delta": 84099144.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.649167,
+      "prepare_ms": 45.375083,
+      "resident_before": 11812864.0,
+      "resident_constructed": 15024128.0,
+      "resident_prepared": 97452032.0,
+      "footprint_before": 2408928.0,
+      "footprint_constructed": 5292536.0,
+      "footprint_prepared": 77333032.0,
+      "kind": "original",
+      "trial": 3,
+      "resident_prepare_delta": 82427904.0,
+      "footprint_prepare_delta": 72040496.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.534,
+      "prepare_ms": 44.992083,
+      "resident_before": 11845632.0,
+      "resident_constructed": 14974976.0,
+      "resident_prepared": 68190208.0,
+      "footprint_before": 2441696.0,
+      "footprint_constructed": 5243384.0,
+      "footprint_prepared": 48087616.0,
+      "kind": "original",
+      "trial": 4,
+      "resident_prepare_delta": 53215232.0,
+      "footprint_prepare_delta": 42844232.0
+    },
+    {
+      "rate": 44100.0,
+      "constructor_ms": 4.5675,
+      "prepare_ms": 45.659209,
+      "resident_before": 11862016.0,
+      "resident_constructed": 15073280.0,
+      "resident_prepared": 80674816.0,
+      "footprint_before": 2474464.0,
+      "footprint_constructed": 5374456.0,
+      "footprint_prepared": 60604992.0,
+      "kind": "patched",
+      "trial": 4,
+      "resident_prepare_delta": 65601536.0,
+      "footprint_prepare_delta": 55230536.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.890458,
+      "prepare_ms": 40.427459,
+      "resident_before": 11927552.0,
+      "resident_constructed": 15007744.0,
+      "resident_prepared": 70762496.0,
+      "footprint_before": 2540024.0,
+      "footprint_constructed": 5292560.0,
+      "footprint_prepared": 50659904.0,
+      "kind": "original",
+      "trial": 4,
+      "resident_prepare_delta": 55754752.0,
+      "footprint_prepare_delta": 45367344.0
+    },
+    {
+      "rate": 48000.0,
+      "constructor_ms": 4.911583,
+      "prepare_ms": 41.389292,
+      "resident_before": 11812864.0,
+      "resident_constructed": 15089664.0,
+      "resident_prepared": 83853312.0,
+      "footprint_before": 2425312.0,
+      "footprint_constructed": 5390840.0,
+      "footprint_prepared": 63767080.0,
+      "kind": "patched",
+      "trial": 4,
+      "resident_prepare_delta": 68763648.0,
+      "footprint_prepare_delta": 58376240.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.78025,
+      "prepare_ms": 46.579041,
+      "resident_before": 11780096.0,
+      "resident_constructed": 15106048.0,
+      "resident_prepared": 97435648.0,
+      "footprint_before": 2359752.0,
+      "footprint_constructed": 5358048.0,
+      "footprint_prepared": 77300240.0,
+      "kind": "original",
+      "trial": 4,
+      "resident_prepare_delta": 82329600.0,
+      "footprint_prepare_delta": 71942192.0
+    },
+    {
+      "rate": 96000.0,
+      "constructor_ms": 4.718583,
+      "prepare_ms": 47.293959,
+      "resident_before": 11796480.0,
+      "resident_constructed": 15073280.0,
+      "resident_prepared": 110034944.0,
+      "footprint_before": 2408928.0,
+      "footprint_constructed": 5374456.0,
+      "footprint_prepared": 89965120.0,
+      "kind": "patched",
+      "trial": 4,
+      "resident_prepare_delta": 94961664.0,
+      "footprint_prepare_delta": 84590664.0
+    }
+  ]
+}

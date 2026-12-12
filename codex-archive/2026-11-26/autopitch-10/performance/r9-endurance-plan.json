@@ -1,0 +1,24 @@
+{
+  "registered_utc": "2026-12-04T21:21:00.983865+00:00",
+  "status": "Prepared; only30s smoke may run after quiet15, and full7200s run waits for functional gates.",
+  "candidate_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "runner": "qualification/run_sustained_v13.py",
+  "runner_sha256": "d968b120489efc0a0bd905682390f46a4d55a82aa8f543fe1c2f0caca8f6182b",
+  "performance_runner_sha256": "ec7f224f9083aec77825d0655f677c88c5621e3b944ae4db6a69147128f7bd92",
+  "harness_sha256": "89890a00c7d5bd6e71689039945862d19947288d77cb68a934f11f15764ff9e5",
+  "smoke_seconds": 30,
+  "sustained_seconds": 7200,
+  "rate": 48000,
+  "block": 512,
+  "topology": "Four profiles serial on one render thread plus Transpose on a second render thread;5AUinstances in2processes, common start barrier and measured overlap.",
+  "gates": "Unchanged v13 CPU and audio health gates, including actual callback duration, serial4profile sum, finite/nonzero output, linked stereo, stable declared latency and frequency drift. Transpose marker/PDC/correlation gates unchanged. Measured overlap at least7199.9s. All failures retained.",
+  "memory_scope": "Record per-process RSS and physical footprint; direct AU harness does not impose an undocumented memory threshold. Separate accelerated Studio NoHarm08 has its existing50MB RSS-growth and1.5first/last block-time-ratio gates.",
+  "workload_policy": [
+    "Quiet15 pilots and30s smoke have no other team DSP/compiler/UI workload. Ordinary OS/user background remains uncontrolled.",
+    "Full2h run may overlap the preregistered paced Neural OFF/ON comparison and MainStage/listening checks after functional gates; record these as additional workload, never call this interval quiet.",
+    "Run single120-audio-minute44.1kHz native Studio NoHarm08 after the paired neural study finishes; if the5AUhosts remain active, record that constant background. Do not launch additional compiler jobs during endurance.",
+    "Keep a workload timeline and sample process inventory during fullrun. Temporarily prevent system idle sleep only for the bounded run; leave display locking unchanged."
+  ],
+  "scope": "Direct AU render/CPU/health endurance, not a physical audio-device/MainStage dropout test or a human sound-quality verdict."
+}

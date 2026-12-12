@@ -1,0 +1,648 @@
+{
+  "schema_version": 1,
+  "title": "Auto Pitch R9 evidence outline",
+  "as_of_utc": "2026-12-04T21:42:19.450039+00:00",
+  "status": "Interim dated outline; pending fields must be updated from final evidence before any final qualification claim.",
+  "assessment": "R9 is a materially repaired and extensively tested candidate. The evidence does not support a 10/10 claim: real-vocal false alarms and absolute-pitch errors, retained difficult synthetic failures, and incomplete realtime neural, endurance, host and perceptual validation remain.",
+  "identity": {
+    "utc": "2026-12-04T21:09:21.167457+00:00",
+    "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+    "manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+    "bundle_hashes": {
+      "AU": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "VST3": "2c577b4d8776d853060fdee71ca0ab6faa7bfa89fae01b0fcfae271492e9d410"
+    },
+    "runtime_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+    "shared_code_sha256": "d10507062fe24b92c32a118fe66284ae7754199325704ce9547a09871674748b",
+    "rubberband_sha256": "9e4410d1ed0df9f76d1bcdb7bc722ede13354d6c2e487d4e2d4ac5e437929f4f",
+    "vocal_evaluator_sha256": "daafcfdefeafe1937cc61bbd0240d916cde01dec212e218053bde79665c88ff6",
+    "status": "Built and packaged; qualification pending; no installation performed"
+  },
+  "completed": {
+    "build": {
+      "result": "Universal build passed; exact target recheck reported no work and all recorded files stayed unchanged; source clean. Build success is separate from qualification.",
+      "evidence": {
+        "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/build-r9-provenance.json",
+        "sha256": "9591f3c0c17337eedeeef8d08b27bcbe61aea8a8054f1712b92110980e483c08"
+      }
+    },
+    "native_contracts": {
+      "result": "32 native jobs complete: focused10 + remaining21 + popup job. Broader final 64-job native/Rosetta aggregate remains pending.",
+      "evidence": [
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native-focused-checkpoint.json",
+          "sha256": "2f3c3b6b9e9a3637de8b475b29971a699a2be73517f7a8585685c770d808dc73"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-native_remaining-checkpoint.json",
+          "sha256": "9143d80dd73e387334d163ec1c57ee141f851eaf186524fe396f14b9e26918bf"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-execution-summary.json",
+          "sha256": "402dfb8ec0c5042528134457215f79f7a111f97ab8a7f8c2352a950af96ca01c"
+        }
+      ]
+    },
+    "wrapper_functional": {
+      "checks_per_architecture": 354,
+      "architectures": [
+        "arm64",
+        "x86_64 via Rosetta"
+      ],
+      "jobs_per_architecture": 11,
+      "failures": 0,
+      "scope": "Actual AU/VST3 host API; not physical Intel, device I/O or MainStage qualification.",
+      "evidence": {
+        "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrapper-completion-summary.json",
+        "sha256": "5b04ddbae9d55a629da6db84936875c93d42f49f93f96c99b7889cc7f86f6a0c"
+      }
+    },
+    "canonical_r8_r9_preservation": {
+      "same_architecture_comparisons": 16,
+      "identical_stereo_frames": 12632760,
+      "identical_float32_samples": 25265520,
+      "reported_latency_unchanged": true,
+      "independent_review": "WAV format/data chunks rehashed and directly compared; no gain, fitted lag, tolerance or excerpt selection.",
+      "scope": "The canonical outputs on each architecture; no universal or cross-architecture bit-equality claim.",
+      "evidence": [
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-parity-summary.json",
+          "sha256": "a845235e5a312fc1d9826bce665898d29082b54c48df37c6e2a578a291c4b2f1"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-realtime-neural-vocal/pre-execution-evidence-review.json",
+          "sha256": "b3a871816cbd1938cd330cd9fd1109789fb13abc1f5b6bdeea53f48941f64b9b"
+        }
+      ]
+    },
+    "public_vocal_neural_off": {
+      "renders": 160,
+      "coverage": "All40 public vocadito v3 recordings \u00d7 Studio/Extreme/Ultra/Range; factory Alto/Tenor source, fixed controls, 128-sample logical cadence; neural off.",
+      "input_and_binary_hashes_unchanged": true,
+      "primary_time_basis": "causal_as_of: latest detector output available by logical source-end; no fitted lag",
+      "metrics_definition": {
+        "rpa50": "Reference-voiced frames with voiced estimate within50 cents; unvoiced/dropout estimates remain failures.",
+        "rpa20": "Same within20 cents.",
+        "rca50": "Pitch-class accuracy within50 cents, ignoring octave.",
+        "voicing_false_alarm": "Predicted-voiced fraction of reference-unvoiced frames; this is not a wrong-note fraction.",
+        "macro": "Equal mean of per-clip scores; micro pools annotation frames.",
+        "conditional_errors": "Median/gross/octave error fields when both voiced exclude unvoiced/dropout frames and cannot replace all-reference accuracy."
+      },
+      "primary": [
+        {
+          "profile": "Studio",
+          "clips": 40,
+          "reference_voiced_frames": 92966,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 0,
+          "macro_percent": {
+            "rpa50": 80.05850676938813,
+            "rpa20": 54.01863689796811,
+            "rca50": 81.35281566578104,
+            "voicing_recall": 96.39727084374957,
+            "voicing_false_alarm": 25.690400515913424
+          },
+          "micro_percent": {
+            "rpa50": 80.8682744229073,
+            "voicing_false_alarm": 23.276727455245105
+          }
+        },
+        {
+          "profile": "Extreme",
+          "clips": 40,
+          "reference_voiced_frames": 92966,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 0,
+          "macro_percent": {
+            "rpa50": 78.58663120423846,
+            "rpa20": 53.792967215632615,
+            "rca50": 80.30549535829847,
+            "voicing_recall": 96.8948902888157,
+            "voicing_false_alarm": 48.28094258072152
+          },
+          "micro_percent": {
+            "rpa50": 79.48712432502205,
+            "voicing_false_alarm": 44.719340806424626
+          }
+        },
+        {
+          "profile": "Ultra",
+          "clips": 40,
+          "reference_voiced_frames": 92966,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 0,
+          "macro_percent": {
+            "rpa50": 73.50662809212879,
+            "rpa20": 51.69969010891725,
+            "rca50": 74.59294190445279,
+            "voicing_recall": 90.16598366910415,
+            "voicing_false_alarm": 35.54965236910889
+          },
+          "micro_percent": {
+            "rpa50": 75.46629950734676,
+            "voicing_false_alarm": 33.38840555462607
+          }
+        },
+        {
+          "profile": "Range",
+          "clips": 40,
+          "reference_voiced_frames": 92966,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 0,
+          "macro_percent": {
+            "rpa50": 70.31999567476007,
+            "rpa20": 42.96322748336288,
+            "rca50": 71.76567693422811,
+            "voicing_recall": 95.29597202521316,
+            "voicing_false_alarm": 43.507257471900196
+          },
+          "micro_percent": {
+            "rpa50": 71.48634984833164,
+            "voicing_false_alarm": 40.12255312029446
+          }
+        }
+      ],
+      "secondary_declared_range": [
+        {
+          "profile": "Extreme",
+          "clips": 40,
+          "reference_voiced_frames": 92960,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 6,
+          "macro_percent": {
+            "rpa50": 78.58976580248354,
+            "rpa20": 53.79631468584808,
+            "rca50": 80.30862995654357,
+            "voicing_recall": 96.89625992110862,
+            "voicing_false_alarm": 48.28094258072152
+          },
+          "micro_percent": {
+            "rpa50": 79.49010327022376,
+            "voicing_false_alarm": 44.719340806424626
+          }
+        },
+        {
+          "profile": "Range",
+          "clips": 40,
+          "reference_voiced_frames": 92960,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 6,
+          "macro_percent": {
+            "rpa50": 70.32038516028828,
+            "rpa20": 42.96570475167748,
+            "rca50": 71.76606641975634,
+            "voicing_recall": 95.29706796497275,
+            "voicing_false_alarm": 43.507257471900196
+          },
+          "micro_percent": {
+            "rpa50": 71.48773666092943,
+            "voicing_false_alarm": 40.12255312029446
+          }
+        },
+        {
+          "profile": "Studio",
+          "clips": 40,
+          "reference_voiced_frames": 92406,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 560,
+          "macro_percent": {
+            "rpa50": 80.53154059125397,
+            "rpa20": 54.315522384437266,
+            "rca50": 81.82586936049482,
+            "voicing_recall": 96.9048159663208,
+            "voicing_false_alarm": 25.690400515913424
+          },
+          "micro_percent": {
+            "rpa50": 81.2696145271952,
+            "voicing_false_alarm": 23.276727455245105
+          }
+        },
+        {
+          "profile": "Ultra",
+          "clips": 40,
+          "reference_voiced_frames": 82279,
+          "reference_unvoiced_frames": 47816,
+          "excluded_outside_range": 10687,
+          "macro_percent": {
+            "rpa50": 82.9604227773839,
+            "rpa20": 58.176353484731926,
+            "rca50": 83.3409336353477,
+            "voicing_recall": 96.39941928525253,
+            "voicing_false_alarm": 35.54965236910889
+          },
+          "micro_percent": {
+            "rpa50": 84.05911593480718,
+            "voicing_false_alarm": 33.38840555462607
+          }
+        }
+      ],
+      "secondary_window_center_rpa50": [
+        {
+          "profile": "Extreme",
+          "macro_rpa50_percent": 94.76774095033718
+        },
+        {
+          "profile": "Range",
+          "macro_rpa50_percent": 91.18219521504827
+        },
+        {
+          "profile": "Studio",
+          "macro_rpa50_percent": 95.99191974057229
+        },
+        {
+          "profile": "Ultra",
+          "macro_rpa50_percent": 83.10343138698833
+        }
+      ],
+      "secondary_warning": "Declared-range exclusions and fixed nominal centre diagnostics are explicit secondary views. Centre timestamps move estimates back to their analysis support and are not zero-latency accuracy. The primary causal results include all reference frames.",
+      "evidence": [
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-run-provenance-r9.json",
+          "sha256": "84cb908ba5fba4bcf9cca0ed5327bc535fad6a50a8770b6d91f8a32cd2d8d9a1"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-metrics-r9.json",
+          "sha256": "93dce5b3213f0cc33cb867dbe2233196c822c278745bac7b59c98826d14d3fdb"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-main-vocal-summary.json",
+          "sha256": "585570f886e30bbc9b5a2ddb8ffe43a55ad11b580b68ea9ee34108d47d4f5d07"
+        }
+      ]
+    },
+    "cpu_pilots": {
+      "settings": 15,
+      "seconds_per_setting": 30,
+      "cpu_passes": 15,
+      "cpu_overruns": 0,
+      "wall_passes": 5,
+      "wall_fail_settings": 10,
+      "wall_overruns_nonduplicated_groups": 213,
+      "highest_cpu_budget_ratio": 0.9299609999999348,
+      "highest_ratio_setting": "Transpose96k/512",
+      "measured_margin_at_that_worst_callback_percent": 7.003900000006524,
+      "scope": "Caller-thread CPU against actual first/full/partial callback duration, including serial batch. Team DSP/compiler/UI jobs held; MainStage/OS/user background remained uncontrolled. Wall overruns are retained; no physical-device or DAW deadline pass.",
+      "evidence": [
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r9-quiet-pilots-v13/summary.json",
+          "sha256": "e0f167e75e299a156c95ed6728e25d6e4a8be009a5a29f45ae595d03535915b7"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-realtime-neural-vocal/pre-execution-evidence-review.json",
+          "sha256": "b3a871816cbd1938cd330cd9fd1109789fb13abc1f5b6bdeea53f48941f64b9b"
+        }
+      ]
+    },
+    "five_instance_smoke": {
+      "seconds": 30,
+      "measured_overlap_seconds": 30.000583171844482,
+      "start_skew_seconds": 0.0006728172302246094,
+      "cpu_and_wall_pass": true,
+      "topology": "Studio/Extreme/Ultra/Range serial on one thread plus Transpose on another process,48k/512",
+      "scope": "Direct AU smoke only; not two-hour endurance or MainStage/device qualification.",
+      "evidence": {
+        "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r9-five-instance-smoke-v13/coordination.json",
+        "sha256": "9e084ada53ab7e4f908cb57bbdd061387561af62de5687e6513b877b13c20f78"
+      }
+    },
+    "installer_preflight": {
+      "result": "Pinned R9 package passed no-mutation preflight; installed original and transaction-path states unchanged.18 synthetic interrupted-transition/recovery controls passed. No installation performed by this preparation.",
+      "evidence": [
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/installer-preflight-r9.json",
+          "sha256": "358004348ac17310148ae1ad131071ec10939b396bc01b0ba323e3f76870f16e"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/installer-recovery-controls-r9.json",
+          "sha256": "c00ef5b715e4e09741ec767cf41d626a45fdb37247b8b6021c1e48551cc80865"
+        }
+      ]
+    }
+  },
+  "retained_limitations": {
+    "r7_to_r9_corpus_declines": {
+      "primary_declines": 30,
+      "profile_clip_comparisons": 160,
+      "counts_by_profile": {
+        "Extreme": 7,
+        "Range": 13,
+        "Ultra": 10
+      },
+      "largest_rpa50_decline_percentage_points": -0.8241758241758323,
+      "macro_changes": [
+        {
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": 0.0597251362294382,
+          "rca50_delta_percentage_points": -0.05855892100908866,
+          "vfa_delta_percentage_points": 0.0
+        },
+        {
+          "profile": "Range",
+          "rpa50_delta_percentage_points": 0.08763542355540999,
+          "rca50_delta_percentage_points": -0.046404909427166796,
+          "vfa_delta_percentage_points": 0.0
+        },
+        {
+          "profile": "Studio",
+          "rpa50_delta_percentage_points": 0.0,
+          "rca50_delta_percentage_points": 0.0,
+          "vfa_delta_percentage_points": 0.0
+        },
+        {
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.007728108527227384,
+          "rca50_delta_percentage_points": -0.07424956060552157,
+          "vfa_delta_percentage_points": 0.0
+        }
+      ],
+      "all_primary_declines": [
+        {
+          "clip": "vocadito_29",
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": -0.8241758241758323,
+          "rca50_delta_percentage_points": -0.16483516483516425
+        },
+        {
+          "clip": "vocadito_14",
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": -0.3501400560224077,
+          "rca50_delta_percentage_points": -0.3501400560224077
+        },
+        {
+          "clip": "vocadito_14",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.3501400560224077,
+          "rca50_delta_percentage_points": -0.3501400560224077
+        },
+        {
+          "clip": "vocadito_14",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.3501400560224077,
+          "rca50_delta_percentage_points": -0.3501400560224077
+        },
+        {
+          "clip": "vocadito_9",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.19314340898116678,
+          "rca50_delta_percentage_points": -0.19314340898117788
+        },
+        {
+          "clip": "vocadito_27",
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": -0.13745704467353903,
+          "rca50_delta_percentage_points": -0.13745704467353903
+        },
+        {
+          "clip": "vocadito_8",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.12944983818770073,
+          "rca50_delta_percentage_points": -0.12944983818770073
+        },
+        {
+          "clip": "vocadito_38",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.12180267965895553,
+          "rca50_delta_percentage_points": -0.2842062525375555
+        },
+        {
+          "clip": "vocadito_39",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.10124019235636661,
+          "rca50_delta_percentage_points": -0.40496076942545534
+        },
+        {
+          "clip": "vocadito_33",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.08894159501926513,
+          "rca50_delta_percentage_points": -0.23717758671805145
+        },
+        {
+          "clip": "vocadito_39",
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": -0.07593014426727773,
+          "rca50_delta_percentage_points": -0.30372057706909983
+        },
+        {
+          "clip": "vocadito_6",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.07109847138285774,
+          "rca50_delta_percentage_points": -0.07109847138285774
+        },
+        {
+          "clip": "vocadito_5",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.069084628670113,
+          "rca50_delta_percentage_points": -0.0690846286701241
+        },
+        {
+          "clip": "vocadito_24",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.06090133982947776,
+          "rca50_delta_percentage_points": -0.12180267965895553
+        },
+        {
+          "clip": "vocadito_19",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.05966587112171684,
+          "rca50_delta_percentage_points": -0.08949880668257526
+        },
+        {
+          "clip": "vocadito_25",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.058685446009398845,
+          "rca50_delta_percentage_points": -0.05868544600938774
+        },
+        {
+          "clip": "vocadito_25",
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": -0.05868544600938774,
+          "rca50_delta_percentage_points": -0.05868544600938774
+        },
+        {
+          "clip": "vocadito_25",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.05868544600938774,
+          "rca50_delta_percentage_points": -0.05868544600938774
+        },
+        {
+          "clip": "vocadito_7",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.05010020040080443,
+          "rca50_delta_percentage_points": -0.05010020040080443
+        },
+        {
+          "clip": "vocadito_40",
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": -0.04897159647404559,
+          "rca50_delta_percentage_points": -0.04897159647404559
+        },
+        {
+          "clip": "vocadito_40",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.04897159647404559,
+          "rca50_delta_percentage_points": -0.04897159647404559
+        },
+        {
+          "clip": "vocadito_40",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.04897159647404559,
+          "rca50_delta_percentage_points": -0.04897159647404559
+        },
+        {
+          "clip": "vocadito_2",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.04376367614880028,
+          "rca50_delta_percentage_points": -0.19693654266957905
+        },
+        {
+          "clip": "vocadito_2",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.04376367614878918,
+          "rca50_delta_percentage_points": -0.1094091903719896
+        },
+        {
+          "clip": "vocadito_15",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.04321521175453258,
+          "rca50_delta_percentage_points": -0.7778738115816752
+        },
+        {
+          "clip": "vocadito_13",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.03957261574990545,
+          "rca50_delta_percentage_points": -0.2374356944994105
+        },
+        {
+          "clip": "vocadito_21",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.03364737550470842,
+          "rca50_delta_percentage_points": -0.37012113055181484
+        },
+        {
+          "clip": "vocadito_17",
+          "profile": "Range",
+          "rpa50_delta_percentage_points": -0.03027550711475202,
+          "rca50_delta_percentage_points": -0.12110202845897478
+        },
+        {
+          "clip": "vocadito_2",
+          "profile": "Extreme",
+          "rpa50_delta_percentage_points": -0.02188183807440014,
+          "rca50_delta_percentage_points": -0.021881838074389037
+        },
+        {
+          "clip": "vocadito_37",
+          "profile": "Ultra",
+          "rpa50_delta_percentage_points": -0.019584802193495232,
+          "rca50_delta_percentage_points": -0.07833920877399203
+        }
+      ],
+      "interpretation": "All declines remain visible; R7\u2192R9 includes prior detector/control repairs, so they are not attributed to the exact-arithmetic R8\u2192R9 CPU optimization. Absolute F0 or octave errors can leave chromatic correction unchanged; RCA and target/control evidence matter, and only listening can establish audible harm.",
+      "evidence": {
+        "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-r7-r9-comparison.json",
+        "sha256": "a2f210ad3b43a201f3f7f6124980124071e9429d4ac98f33720de6cbea6c7e2f"
+      }
+    },
+    "severe_harmonic_noise_ambiguity": {
+      "passed": 363,
+      "failed": 213,
+      "total": 576,
+      "baseline_passed": 362,
+      "previously_passing_cases_newly_failed": 0,
+      "already_failing_accuracy_declines": 3,
+      "scope": "Registered higher-harmonic/vibrato/noise/gliss synthetic diagnostic with unchanged strict gates. Reused during policy review, not an unseen holdout.213 cases fail at least one strict fixture gate; not a claim about213 real songs.",
+      "status": "Known retained limitation; final R9 full-corpus averages do not erase it.",
+      "evidence": {
+        "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/continuous-comparison-with-c.json",
+        "sha256": "580e4de80a597bd40aa879ddc74deae2033ff9e4e6a3ac4f28442ccc35c5b063"
+      }
+    },
+    "studio_residuals": {
+      "passed": 260,
+      "failed": 4,
+      "total": 264,
+      "configuration": "173Hz/96k: dominant-second stationary/down octave mistakes; noise0.35 stationary/down each77/83 within50 cents, worst56.78/55.98 cents.",
+      "root_cause_diagnostic": "Dominant-second refined half-period can make the bounded2T neighborhood miss the actual full-period minimum; noise residual is first-dip frequency bias. These are distinct from the repaired unsupported pending-fold hypothesis in Live.",
+      "scope": "Frozen exact-function probe and output-preserving instrumentation; not an integrated R9 test pass. No previous-pass\u2192new-fail in this264-case comparison.",
+      "evidence": [
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio-reacquisition/results.json",
+          "sha256": "b9926d0b58147eb55eea69739de0d4c439d17a3896a3348249c770cd0d1c15fc"
+        },
+        {
+          "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/studio-reacquisition/residual-diagnostic/summary.json",
+          "sha256": "6c19da5f321ad3ff4b2bdeb646209095efcc217b2b7d935d01dc22cbe8a58191"
+        }
+      ]
+    },
+    "corpus_and_perception": "vocadito is a public annotated regression set used in prior work, not a blind/unseen holdout. Labels describe sung F0, not the artist's intended target note or perceptual quality. Accuracy on this corpus cannot certify correct musical intention, transparent timbre, or10/10 sound.",
+    "operating_envelope": "Timing covers declared settings on this Mac/native architecture. Rosetta functional tests do not replace a physical Intel system. Neural-on worker CPU, DAW/device scheduling and long-run stability require separate evidence."
+  },
+  "historical_evidence": [
+    {
+      "revision": "R6",
+      "status": "Retained synchronous offline Neural Pitch feature evidence,160/160 complete",
+      "inference_scope": "Actual inference/consumption recorded; NeuralON also enables StudioYIN fusion. Improvements are complete-feature effects, not isolated CNN attribution.",
+      "key_result": "Ultra/Range macroRPA50 improved materially, but VFA increased in every profile and Ultra34 RPA50 fell from79.09% to55.29% while RCA stayed near81.3%.",
+      "promotion_rule": "Do not present these as R9 asynchronous or realtime results.",
+      "evidence": {
+        "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-neural-vocal/independent-completion-review.json",
+        "sha256": "5b0d0fb0e82493b252965f00b6a69013a4b54ab08b47f930ec71427fff61c664"
+      }
+    },
+    {
+      "revision": "R4/R5/R7/R8",
+      "status": "Frozen artifacts, unsuccessful candidates, original harness crashes, and prior performance failures retained.",
+      "promotion_rule": "Keep historical failures and superseded tests identified; do not mix selected old passes into a current complete matrix."
+    }
+  ],
+  "pending": {
+    "full_native_rosetta_contracts": {
+      "status": "Native32 complete; final64-job aggregate pending remaining Rosetta. Wait for owner postflight checkpoint.",
+      "expected_evidence": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contract-postflight.json"
+    },
+    "noharm": {
+      "status": "Functional sections still running; incomplete summary passed=false is not by itself a reported completed-test failure.",
+      "expected_evidence": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-summary.json"
+    },
+    "realtime_neural": {
+      "status": "Frozen/linked, entirely unstarted; held until explicit root release after other finite DSP jobs finish.",
+      "planned_coverage": "All40 clips \u00d7 Ultra/Range, pairedOFF/ON actualR9 processors in one true-paced stream, offlineflagfalse,128samples; about27.5minutes source time.",
+      "known_background": "Planned concurrent two-hour five-instance endurance; record actual overlap/load as contention. No quiet/DAW performance claim.",
+      "required_checks": [
+        "All80pairs/160traces and actual inferred/consumed/fused/stale counts",
+        "OFF exact logical equality with finalR9main traces",
+        "Same causal reference denominators; all per-clip declines and VFA retained",
+        "Before/after corpus, binary/runtime/input hashes; measured wake and callback lateness"
+      ],
+      "scope": "Complete Neural Pitch feature path, including extraStudioYIN and asynchronous fusion; no isolated-model attribution.",
+      "expected_evidence": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-realtime-neural-vocal/comparison.json"
+    },
+    "two_hour_endurance": {
+      "status": "Not complete;30s smoke cannot substitute.",
+      "planned": "7200s shared-start five-instance directAU workload,48k/512; measure actual overlap,CPU/wall failures,finite/peak/latency/memory. Neural study background must be recorded."
+    },
+    "mainstage": {
+      "status": "R9 device/host validation pending; installer preflight is complete.",
+      "required": "Record actual pinned installed AU, fresh host instance, transport/state/UI/audio route and source-restoration evidence; no assumed result from generic wrapper tests."
+    },
+    "listening": {
+      "status": "Main15 R4/R9 trials not yet rendered/scored. Separate epoch4 packet generated and file/shuffle/HTTP checks passed; no human ratings or perceptual verdict.",
+      "required": "Preserve randomized trial identities, listener ratings and failures; do not convert successful WAV rendering or packet validation into a sound-quality pass.",
+      "epoch_packet_evidence": {
+        "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet-validation.json",
+        "sha256": "db2117427d02294d6a1b91045c6740c9c510ddd32b798a49c81907bc623290ee"
+      }
+    }
+  },
+  "finalization_rule": "Replace pending fields only with exact final revision evidence and retain this dated snapshot. Report material failures and practical limits; no10/10 label until the intended accuracy/perception/host criteria are actually met.",
+  "delivery": {
+    "status": "Source checkout inventory verified; final source archive creation and archive hash belong to the release handoff.",
+    "tracked_entries": 5919,
+    "gitlinks": 0,
+    "description": "Complete tracked repaired checkout with vendored build inputs. Some dependencies are binary SDKs; this is not a claim that all third-party source code is included.",
+    "build_entry_point": "build_autopitch_recovery.sh",
+    "tracked_dependencies_note": "Pinned ONNX Runtime1.22 headers/runtime and CREPE model are tracked, as reported in root delivery audit.",
+    "historical_notice": "NOTICE-RECOVERY.md preserves the historical October notice copy. Its original source-only/open-work wording is not the final R9 qualification record. The dated final R9 report and package/source identity handoff should govern current qualification claims without rewriting frozen source history."
+  }
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "name": "extreme-contract-baseline",
+    "architecture": "arm64",
+    "exit_code": 0,
+    "elapsed": 6.619495542021468,
+    "tail": "extreme live pitch contract ok"
+  },
+  {
+    "name": "extreme-contract-baseline",
+    "architecture": "x86_64",
+    "exit_code": 0,
+    "elapsed": 8.47887462505605,
+    "tail": "extreme live pitch contract ok"
+  },
+  {
+    "name": "extreme-contract-candidate",
+    "architecture": "arm64",
+    "exit_code": 0,
+    "elapsed": 6.2807107920525596,
+    "tail": "extreme live pitch contract ok"
+  },
+  {
+    "name": "extreme-contract-candidate",
+    "architecture": "x86_64",
+    "exit_code": 0,
+    "elapsed": 8.314128583064303,
+    "tail": "extreme live pitch contract ok"
+  },
+  {
+    "name": "linked-contract-candidate",
+    "architecture": "arm64",
+    "exit_code": 0,
+    "elapsed": 91.26379179093055,
+    "tail": "Linked Live stereo: 202 checks, 0 failures"
+  },
+  {
+    "name": "linked-contract-candidate",
+    "architecture": "x86_64",
+    "exit_code": 0,
+    "elapsed": 103.38712504098658,
+    "tail": "Linked Live stereo: 202 checks, 0 failures"
+  }
+]

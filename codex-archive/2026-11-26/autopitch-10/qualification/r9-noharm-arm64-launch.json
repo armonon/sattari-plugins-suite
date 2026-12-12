@@ -1,0 +1,25 @@
+{
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "architecture": "arm64",
+  "started_utc": "2026-12-04T21:27:19.685891+00:00",
+  "command": [
+    "python3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/source-identities/scripts/qualify_autopitch_recovery.py",
+    "--build",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools",
+    "--out",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-arm64",
+    "--arch",
+    "arm64",
+    "--select",
+    "noharm-01,noharm-02,noharm-03,noharm-04,noharm-05,noharm-06,noharm-07,noharm-09,noharm-10,noharm-11,noharm-12"
+  ],
+  "runner_sha256": "3359405e9342f1595f612e0d90500956dac8338c40ee36f3fb14d4c79ce32e8d",
+  "executable_sha256": "0cf6945f5596e22129c34b2308b9175966a683e3178d000f014ec7621a09db99",
+  "scope": "All11unchanged selected NoHarm sections01-07,09-12. Functional run concurrent with other qualification; elapsed/CPU observations are not quiet performance acceptance. Section08notauthorized/notrun.",
+  "status": "complete",
+  "exit": 0,
+  "finished_utc": "2026-12-04T21:49:28.550491+00:00",
+  "executable_unchanged": true,
+  "runner_unchanged": true
+}

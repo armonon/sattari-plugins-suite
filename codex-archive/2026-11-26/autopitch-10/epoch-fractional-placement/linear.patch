@@ -1,0 +1,43 @@
+--- a/core/include/sattari_audio_core/SattariLivePitchEngine.h
++++ b/core/include/sattari_audio_core/SattariLivePitchEngine.h
+@@ -758,23 +758,33 @@
+     void placeGrain (const Epoch& analysis, double synthesisPosition) noexcept
+     {
+         const int half = std::max (4, (int) std::floor (analysis.period));
+-        const int64_t synthesis = (int64_t) std::llround (synthesisPosition);
++        const int64_t synthesis = (int64_t) std::floor (synthesisPosition);
++        const double fraction = synthesisPosition - (double) synthesis;
++        const std::array<double, 2> coefficients { 1.0 - fraction, fraction };
++        constexpr int firstOffset = 0;
+         for (int k = -half; k <= half; ++k)
+         {
+             const int64_t source = analysis.position + k;
+-            const int64_t destination = synthesis + k;
+             if (source < writePosition - (int64_t) inputRing.size() || source >= writePosition)
+-                continue;
+-            if (destination < readPosition)
+                 continue;
+             const double unitPosition = (double) (k + half) / (2.0 * (double) half);
+             const int windowIndex = std::clamp (
+                 (int) std::llround (unitPosition * (double) (hannTable.size() - 1)),
+                 0, (int) hannTable.size() - 1);
+             const float window = hannTable[(size_t) windowIndex];
+-            const size_t outIndex = (size_t) (destination & mask);
+-            outputRing[outIndex] += window * inputAt (source);
+-            normalisationRing[outIndex] += window;
++            const float sample = inputAt (source);
++            for (int tap = 0; tap < (int) coefficients.size(); ++tap)
++            {
++                if (coefficients[(size_t) tap] == 0.0)
++                    continue;
++                const int64_t destination = synthesis + k + firstOffset + tap;
++                if (destination < readPosition)
++                    continue;
++                const float weight = (float) ((double) window * coefficients[(size_t) tap]);
++                const size_t outIndex = (size_t) (destination & mask);
++                outputRing[outIndex] += weight * sample;
++                normalisationRing[outIndex] += weight;
++            }
+         }
+     }
+ 

@@ -1,0 +1,56 @@
+{
+  "created_utc": "2026-12-04T18:48:52.908856+00:00",
+  "inputs": {
+    "original-mathmisc.cpp": "f9b216ca785ab59cb306687decc74deb5c1f9cd1da75b46854c4cd583c3953e4",
+    "proposed-mathmisc.cpp": "ec8a062d4a9cc6ace16392dfeaaaa8ee4b824ecc4551c9361e942ff31ce90a48",
+    "functions.inc": "284e414b85e640c5a70806b8536dfd21580f37a9b2af10233cb11f8ac681bdc9",
+    "review_probe.cpp": "257bbd085a56be1831d631dd3993bfae4099ff216d5daae7898cf3ed88f0bad8"
+  },
+  "compiled_bodies_match_preserved_sources": true,
+  "compile_command": [
+    "/usr/bin/c++",
+    "-std=c++17",
+    "-O3",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/rational-search-review-v4/review_probe.cpp",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/rational-search-review-v4/review_probe"
+  ],
+  "runs": [
+    {
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/rational-search-review-v4/review_probe"
+      ],
+      "exit_code": 0,
+      "summary": "SUMMARY independent_rational_review checks=532384 failures=0",
+      "log_sha256": "0c7fa3f31199f410a22cc571c2fd5ae31590841194e3d7b0ba713015d7986366"
+    },
+    {
+      "architecture": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/rational-search-review-v4/review_probe"
+      ],
+      "exit_code": 0,
+      "summary": "SUMMARY independent_rational_review checks=532384 failures=0",
+      "log_sha256": "0c7fa3f31199f410a22cc571c2fd5ae31590841194e3d7b0ba713015d7986366"
+    }
+  ],
+  "scope": "Independent exact-output correctness only. No production/shared-build mutation and no timing claim.",
+  "compile_exit": 0,
+  "binary_sha256": "2c00ca24e24d0fa645510f1ef0eb4dfd043cde5dcd98befc7ff83b0a22dd3140",
+  "strict_guard_boundary": {
+    "exact_integer": 9007199254740993,
+    "rounded_double": 9007199254740992.0,
+    "accepted_by_old_le_guard": true,
+    "accepted_by_v4_lt_guard": false
+  },
+  "scratch_inputs_unchanged_during_review": true
+}

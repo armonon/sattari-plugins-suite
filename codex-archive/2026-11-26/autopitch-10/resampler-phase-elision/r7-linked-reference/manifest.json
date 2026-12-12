@@ -1,0 +1,8 @@
+{
+  "source_commit": "aa6afb0",
+  "purpose": "Immutable actual R7 linked baseline including Apple vDSP; direct-CPP baseline used generic dot products for MostlyFixed and must not be mixed with archive-linked results.",
+  "sha256": {
+    "libsattari_rubberband.a": "0ba43af60a9ff3211266a42739e8d021431991207352263d0bcc0633b3ea9aea",
+    "libSattariAllocationAudit.dylib": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488"
+  }
+}

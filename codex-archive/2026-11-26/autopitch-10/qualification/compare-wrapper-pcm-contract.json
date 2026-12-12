@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "checks": [
+    "exact equality in7channels",
+    "known0.125delta atprofile1channel1frame6",
+    "stale output rejected",
+    "nonfinite PCM rejected"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "created_utc": "2026-12-04T18:38:19.286051+00:00",
+  "status": "scratch prototype only",
+  "intent": "Preserve every exact legacy rational choice and epsilon/endpoint rule while batching same-direction Farey updates. No retuning of ratio, quality, thresholds, or audio math. Baseline oracle is untouched source function.",
+  "coverage": "Supported0.5\u20132 and broader positive finite ratios, quality denominator bounds and smallbounds; exact rational values, nextafter and eps neighborhoods, near-unity adversarial values, seeded randoms; exact numerator/denominator equality. Timing and sanitizer checks after equality."
+}

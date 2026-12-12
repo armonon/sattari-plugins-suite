@@ -1,0 +1,8 @@
+{
+  "base_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "path": "third_party/rubberband/src/finer/R3Stretcher.h",
+  "before_sha256": "7498d25f546975af714097eccc94291e5431ab261bade2a7cf1daa753df1ee0c",
+  "after_sha256": "6ba3d35f698ced1b19b0095bbe8835600552ca586833feec05e2dbe3ac960818",
+  "reason": "R3 per-channel guidance retains adaptive FFT band boundaries and phaseReset between resets; direct vendor probe23/48 baseline failures become48/48 bit-exact passes when cleared. Constructor value initialization aligns explicit fresh state.",
+  "status": "prepared scratch only; final processor and expanded vendor checks pending"
+}

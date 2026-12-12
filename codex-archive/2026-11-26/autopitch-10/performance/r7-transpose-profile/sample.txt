@@ -1,0 +1,1268 @@
+Analysis of sampling au-performance-probe-v10 (pid 65604) every 1 millisecond
+Process:         au-performance-probe-v10 [65604]
+Path:            /Users/USER/Documents/*/au-performance-probe-v10
+Load Address:    0x104c60000
+Identifier:      au-performance-probe-v10
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  Python [65602]
+Target Type:     live task
+
+Date/Time:       2026-12-04 10:34:47.857 -0800
+Launch Time:     2026-12-04 10:34:44.462 -0800
+OS Version:      macOS 26.0.1 (25A362)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         74.8M
+Physical footprint (peak):  74.9M
+Idle exit:                  untracked
+----
+
+Call graph:
+    10235 Thread_17647812: Main Thread
+    + 10235 start  (in dyld) + 7184  [0x1852f9d54]
+    +   10235 main  (in au-performance-probe-v10) + 12680  [0x104c63b9c]
+    +     7954 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 5760  [0x104c6bbd4]
+    +     ! 7937 std::this_thread::sleep_for(std::chrono::duration<long long, std::ratio<1l, 1000000000l>> const&)  (in libc++.1.dylib) + 84  [0x1855eb400]
+    +     ! : 7918 nanosleep  (in libsystem_c.dylib) + 220  [0x185552d6c]
+    +     ! : | 7899 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1856792f4]
+    +     ! : | 19 __semwait_signal  (in libsystem_kernel.dylib) + 28  [0x185679308]
+    +     ! : |   19 cerror  (in libsystem_kernel.dylib) + 44  [0x1856775ec]
+    +     ! : |     19 _pthread_exit_if_canceled  (in libsystem_pthread.dylib) + 0,44  [0x1856b2908,0x1856b2934]
+    +     ! : 14 nanosleep  (in libsystem_c.dylib) + 116  [0x185552d04]
+    +     ! : | 14 clock_get_time  (in libsystem_kernel.dylib) + 116  [0x18567b574]
+    +     ! : |   13 mach_msg2_internal  (in libsystem_kernel.dylib) + 76  [0x185688028]
+    +     ! : |   + 13 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x185675c34]
+    +     ! : |   1 mach_msg2_internal  (in libsystem_kernel.dylib) + 0  [0x185687fdc]
+    +     ! : 3 nanosleep  (in libsystem_c.dylib) + 220  [0x185552d6c]
+    +     ! : 2 nanosleep  (in libsystem_c.dylib) + 228  [0x185552d74]
+    +     ! :   2 __error  (in libsystem_kernel.dylib) + 0  [0x185676608]
+    +     ! 9 std::this_thread::sleep_for(std::chrono::duration<long long, std::ratio<1l, 1000000000l>> const&)  (in libc++.1.dylib) + 0,84  [0x1855eb3ac,0x1855eb400]
+    +     ! 8 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 5760,4480  [0x104c6bbd4,0x104c6b6d4]
+    +     2231 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4780  [0x104c6b800]
+    +     ! 2197 AudioUnitRender  (in AudioToolboxCore) + 436  [0x188497a2c]
+    +     ! : 2179 ausdk::AUMethodRender(void*, unsigned int*, AudioTimeStamp const*, unsigned int, unsigned int, AudioBufferList*)  (in Sattari Auto Pitch) + 1352  [0x112b6317c]
+    +     ! : | 2164 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 3840  [0x112b52140]
+    +     ! : | + 2156 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 3980  [0x112b80194]
+    +     ! : | + ! 2108 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 28968  [0x112b87690]
+    +     ! : | + ! : 2096 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 1468  [0x112b8ee00]
+    +     ! : | + ! : | 2094 RubberBand::R3Stretcher::process(float const* const*, unsigned long, bool)  (in Sattari Auto Pitch) + 1632  [0x112b277f0]
+    +     ! : | + ! : | + 589 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 1848  [0x112b2817c]
+    +     ! : | + ! : | + ! 318 RubberBand::BQResampler::resampleInterleaved(float*, int, float const*, int, double, bool)  (in Sattari Auto Pitch) + 772  [0x112b111fc]
+    +     ! : | + ! : | + ! : 289 RubberBand::BQResampler::reconstruct_one(RubberBand::BQResampler::state*) const  (in Sattari Auto Pitch) + 336,252,...  [0x112b12e30,0x112b12ddc,...]
+    +     ! : | + ! : | + ! : 14 RubberBand::BQResampler::reconstruct_one(RubberBand::BQResampler::state*) const  (in Sattari Auto Pitch) + 668  [0x112b12f7c]
+    +     ! : | + ! : | + ! : | 13 _platform_memmove  (in libsystem_platform.dylib) + 372,0,...  [0x1856c24d4,0x1856c2360,...]
+    +     ! : | + ! : | + ! : | 1 DYLD-STUB$$memmove  (in Sattari Auto Pitch) + 4  [0x112ef1684]
+    +     ! : | + ! : | + ! : 9 RubberBand::BQResampler::resampleInterleaved(float*, int, float const*, int, double, bool)  (in Sattari Auto Pitch) + 756,716,...  [0x112b111ec,0x112b111c4,...]
+    +     ! : | + ! : | + ! : 6 RubberBand::BQResampler::reconstruct_one(RubberBand::BQResampler::state*) const  (in Sattari Auto Pitch) + 696  [0x112b12f98]
+    +     ! : | + ! : | + ! :   5 _platform_memset  (in libsystem_platform.dylib) + 208,180,...  [0x1856c2160,0x1856c2144,...]
+    +     ! : | + ! : | + ! :   1 __bzero  (in libsystem_platform.dylib) + 0  [0x1856c2030]
+    +     ! : | + ! : | + ! 260 RubberBand::BQResampler::resampleInterleaved(float*, int, float const*, int, double, bool)  (in Sattari Auto Pitch) + 188  [0x112b10fb4]
+    +     ! : | + ! : | + ! : 159 RubberBand::BQResampler::state_for_ratio(RubberBand::BQResampler::state&, double, RubberBand::BQResampler::state const&) const  (in Sattari Auto Pitch) + 488  [0x112b12940]
+    +     ! : | + ! : | + ! : | 159 RubberBand::BQResampler::phase_data_for(std::vector<RubberBand::BQResampler::phase_rec>&, std::vector<float, RubberBand::StlAllocator<float>>&, int, std::vector<double> const*, int, int, int) const  (in Sattari Auto Pitch) + 288,256,...  [0x112b149e0,0x112b149c0,...]
+    +     ! : | + ! : | + ! : 100 RubberBand::BQResampler::state_for_ratio(RubberBand::BQResampler::state&, double, RubberBand::BQResampler::state const&) const  (in Sattari Auto Pitch) + 60  [0x112b12794]
+    +     ! : | + ! : | + ! : | 100 RubberBand::BQResampler::pick_params(double) const  (in Sattari Auto Pitch) + 172,120,...  [0x112b13140,0x112b1310c,...]
+    +     ! : | + ! : | + ! : 1 RubberBand::BQResampler::resampleInterleaved(float*, int, float const*, int, double, bool)  (in Sattari Auto Pitch) + 328  [0x112b11040]
+    +     ! : | + ! : | + ! 8 RubberBand::BQResampler::resampleInterleaved(float*, int, float const*, int, double, bool)  (in Sattari Auto Pitch) + 1024  [0x112b112f8]
+    +     ! : | + ! : | + ! : 8 RubberBand::BQResampler::reconstruct_one(RubberBand::BQResampler::state*) const  (in Sattari Auto Pitch) + 336,40,...  [0x112b12e30,0x112b12d08,...]
+    +     ! : | + ! : | + ! 2 RubberBand::BQResampler::reconstruct_one(RubberBand::BQResampler::state*) const  (in Sattari Auto Pitch) + 724  [0x112b12fb4]
+    +     ! : | + ! : | + ! 1 RubberBand::BQResampler::resampleInterleaved(float*, int, float const*, int, double, bool)  (in Sattari Auto Pitch) + 1080  [0x112b11330]
+    +     ! : | + ! : | + !   1 DYLD-STUB$$cos  (in Sattari Auto Pitch) + 4  [0x112ef1468]
+    +     ! : | + ! : | + 550 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 1124  [0x112b27ea8]
+    +     ! : | + ! : | + ! 247 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 3020  [0x112b296d0]
+    +     ! : | + ! : | + ! : 139 RubberBand::BinClassifier::classify(double const*, RubberBand::BinClassifier::Classification*)  (in Sattari Auto Pitch) + 184  [0x112b2bfac]
+    +     ! : | + ! : | + ! : | 70 RubberBand::MovingMedian<double>::filter(RubberBand::MovingMedian<double>&, double*, int)  (in Sattari Auto Pitch) + 168  [0x112b35748]
+    +     ! : | + ! : | + ! : | + 69 RubberBand::MovingMedian<double>::push(double)  (in Sattari Auto Pitch) + 456,160,...  [0x112b374f4,0x112b373cc,...]
+    +     ! : | + ! : | + ! : | + 1 RubberBand::MovingMedian<double>::push(double)  (in Sattari Auto Pitch) + 56  [0x112b37364]
+    +     ! : | + ! : | + ! : | +   1 RubberBand::MovingMedian<double>::getSize() const  (in Sattari Auto Pitch) + 0  [0x112b37320]
+    +     ! : | + ! : | + ! : | 42 RubberBand::MovingMedian<double>::filter(RubberBand::MovingMedian<double>&, double*, int)  (in Sattari Auto Pitch) + 124,352,...  [0x112b3571c,0x112b35800,...]
+    +     ! : | + ! : | + ! : | 21 RubberBand::MovingMedian<double>::filter(RubberBand::MovingMedian<double>&, double*, int)  (in Sattari Auto Pitch) + 364  [0x112b3580c]
+    +     ! : | + ! : | + ! : | + 21 RubberBand::MovingMedian<double>::get() const  (in Sattari Auto Pitch) + 72,0,...  [0x112b375b4,0x112b3756c,...]
+    +     ! : | + ! : | + ! : | 4 RubberBand::MovingMedian<double>::push(double)  (in Sattari Auto Pitch) + 536  [0x112b37544]
+    +     ! : | + ! : | + ! : | 1 RubberBand::MovingMedian<double>::filter(RubberBand::MovingMedian<double>&, double*, int)  (in Sattari Auto Pitch) + 48  [0x112b356d0]
+    +     ! : | + ! : | + ! : | + 1 RubberBand::MovingMedian<double>::reset()  (in Sattari Auto Pitch) + 0  [0x112b375bc]
+    +     ! : | + ! : | + ! : | 1 RubberBand::MovingMedian<double>::filter(RubberBand::MovingMedian<double>&, double*, int)  (in Sattari Auto Pitch) + 332  [0x112b357ec]
+    +     ! : | + ! : | + ! : |   1 _platform_memmove  (in libsystem_platform.dylib) + 428  [0x1856c250c]
+    +     ! : | + ! : | + ! : 74 RubberBand::BinClassifier::classify(double const*, RubberBand::BinClassifier::Classification*)  (in Sattari Auto Pitch) + 88  [0x112b2bf4c]
+    +     ! : | + ! : | + ! : | 72 RubberBand::MovingMedian<double>::push(double)  (in Sattari Auto Pitch) + 228,0,...  [0x112b37410,0x112b3732c,...]
+    +     ! : | + ! : | + ! : | 2 RubberBand::MovingMedian<double>::push(double)  (in Sattari Auto Pitch) + 56  [0x112b37364]
+    +     ! : | + ! : | + ! : |   2 RubberBand::MovingMedian<double>::getSize() const  (in Sattari Auto Pitch) + 0  [0x112b37320]
+    +     ! : | + ! : | + ! : 20 RubberBand::BinClassifier::classify(double const*, RubberBand::BinClassifier::Classification*)  (in Sattari Auto Pitch) + 112  [0x112b2bf64]
+    +     ! : | + ! : | + ! : | 20 RubberBand::MovingMedian<double>::get() const  (in Sattari Auto Pitch) + 72,0,...  [0x112b375b4,0x112b3756c,...]
+    +     ! : | + ! : | + ! : 11 RubberBand::BinClassifier::classify(double const*, RubberBand::BinClassifier::Classification*)  (in Sattari Auto Pitch) + 76,272,...  [0x112b2bf40,0x112b2c004,...]
+    +     ! : | + ! : | + ! : 2 RubberBand::MovingMedian<double>::push(double)  (in Sattari Auto Pitch) + 532,536  [0x112b37540,0x112b37544]
+    +     ! : | + ! : | + ! : 1 RubberBand::BinClassifier::classify(double const*, RubberBand::BinClassifier::Classification*)  (in Sattari Auto Pitch) + 156  [0x112b2bf90]
+    +     ! : | + ! : | + ! :   1 _platform_memmove  (in libsystem_platform.dylib) + 200  [0x1856c2428]
+    +     ! : | + ! : | + ! 94 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 1984  [0x112b292c4]
+    +     ! : | + ! : | + ! : 70 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 120  [0x112b2f0c8]
+    +     ! : | + ! : | + ! : | 58 vDSP_fft_zropD  (in libvDSP.dylib) + 76  [0x193e69508]
+    +     ! : | + ! : | + ! : | + 57 vDSP_fft_zopD  (in libvDSP.dylib) + 76  [0x193e694b0]
+    +     ! : | + ! : | + ! : | + ! 24 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b64c  [0x193e3b64c]
+    +     ! : | + ! : | + ! : | + ! : 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109060  [0x193f09060]
+    +     ! : | + ! : | + ! : | + ! : 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1090dc  [0x193f090dc]
+    +     ! : | + ! : | + ! : | + ! : 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109d54  [0x193f09d54]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108d6c  [0x193f08d6c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108db4  [0x193f08db4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108eb4  [0x193f08eb4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108f00  [0x193f08f00]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109010  [0x193f09010]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x10907c  [0x193f0907c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1090cc  [0x193f090cc]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109398  [0x193f09398]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1093b4  [0x193f093b4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1093d0  [0x193f093d0]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109514  [0x193f09514]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1095cc  [0x193f095cc]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1097e4  [0x193f097e4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109910  [0x193f09910]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1099e8  [0x193f099e8]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109c4c  [0x193f09c4c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109c68  [0x193f09c68]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109cc0  [0x193f09cc0]
+    +     ! : | + ! : | + ! : | + ! 18 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b674  [0x193e3b674]
+    +     ! : | + ! : | + ! : | + ! : 4 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dc4  [0x193f09dc4]
+    +     ! : | + ! : | + ! : | + ! : 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dc0  [0x193f09dc0]
+    +     ! : | + ! : | + ! : | + ! : 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e38  [0x193f09e38]
+    +     ! : | + ! : | + ! : | + ! : 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e70  [0x193f09e70]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109db0  [0x193f09db0]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dcc  [0x193f09dcc]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dd0  [0x193f09dd0]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109de4  [0x193f09de4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e00  [0x193f09e00]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e1c  [0x193f09e1c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e54  [0x193f09e54]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e80  [0x193f09e80]
+    +     ! : | + ! : | + ! : | + ! 9 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b62c  [0x193e3b62c]
+    +     ! : | + ! : | + ! : | + ! : 3 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108bf8  [0x193f08bf8]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b0c  [0x193f08b0c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b74  [0x193f08b74]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b78  [0x193f08b78]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108bb0  [0x193f08bb0]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108bcc  [0x193f08bcc]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108be4  [0x193f08be4]
+    +     ! : | + ! : | + ! : | + ! 5 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b660  [0x193e3b660]
+    +     ! : | + ! : | + ! : | + ! : 4 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109edc  [0x193f09edc]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109f38  [0x193f09f38]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b3c4  [0x193e3b3c4]
+    +     ! : | + ! : | + ! : | + !   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3a958  [0x193e3a958]
+    +     ! : | + ! : | + ! : | + 1 vDSP_fft_zopD  (in libvDSP.dylib) + 48  [0x193e69494]
+    +     ! : | + ! : | + ! : | 12 vDSP_fft_zropD  (in libvDSP.dylib) + 124  [0x193e69538]
+    +     ! : | + ! : | + ! : |   3 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5da4  [0x193ed5da4]
+    +     ! : | + ! : | + ! : |   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5db4  [0x193ed5db4]
+    +     ! : | + ! : | + ! : |   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dc0  [0x193ed5dc0]
+    +     ! : | + ! : | + ! : |   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dd8  [0x193ed5dd8]
+    +     ! : | + ! : | + ! : |   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5d78  [0x193ed5d78]
+    +     ! : | + ! : | + ! : |   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5d9c  [0x193ed5d9c]
+    +     ! : | + ! : | + ! : |   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dcc  [0x193ed5dcc]
+    +     ! : | + ! : | + ! : 14 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 92  [0x112b2f0ac]
+    +     ! : | + ! : | + ! : | 14 vDSP_ctozD  (in libvDSP.dylib) + 416,368,...  [0x193e69028,0x193e68ff8,...]
+    +     ! : | + ! : | + ! : 7 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 240  [0x112b2f140]
+    +     ! : | + ! : | + ! : | 7 vDSP_vsdivD  (in libvDSP.dylib) + 40  [0x193e75bbc]
+    +     ! : | + ! : | + ! : |   7 vDSP_vsmulD  (in libvDSP.dylib) + 312,320,...  [0x193e6248c,0x193e62494,...]
+    +     ! : | + ! : | + ! : 3 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 192  [0x112b2f110]
+    +     ! : | + ! : | + ! :   3 vDSP_vsdivD  (in libvDSP.dylib) + 40  [0x193e75bbc]
+    +     ! : | + ! : | + ! :     3 vDSP_vsmulD  (in libvDSP.dylib) + 312,352  [0x193e6248c,0x193e624b4]
+    +     ! : | + ! : | + ! 45 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 1432  [0x112b2909c]
+    +     ! : | + ! : | + ! : 38 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 120  [0x112b2f0c8]
+    +     ! : | + ! : | + ! : | 29 vDSP_fft_zropD  (in libvDSP.dylib) + 76  [0x193e69508]
+    +     ! : | + ! : | + ! : | + 28 vDSP_fft_zopD  (in libvDSP.dylib) + 76  [0x193e694b0]
+    +     ! : | + ! : | + ! : | + ! 10 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b64c  [0x193e3b64c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109060  [0x193f09060]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1090a4  [0x193f090a4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1091d0  [0x193f091d0]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1092a0  [0x193f092a0]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1092ec  [0x193f092ec]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109338  [0x193f09338]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1095cc  [0x193f095cc]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109650  [0x193f09650]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1096a4  [0x193f096a4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1099c8  [0x193f099c8]
+    +     ! : | + ! : | + ! : | + ! 7 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b62c  [0x193e3b62c]
+    +     ! : | + ! : | + ! : | + ! : 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b88  [0x193f08b88]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b0c  [0x193f08b0c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b48  [0x193f08b48]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b58  [0x193f08b58]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b9c  [0x193f08b9c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108bf4  [0x193f08bf4]
+    +     ! : | + ! : | + ! : | + ! 7 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b674  [0x193e3b674]
+    +     ! : | + ! : | + ! : | + ! : 3 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e94  [0x193f09e94]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dcc  [0x193f09dcc]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e1c  [0x193f09e1c]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e70  [0x193f09e70]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e84  [0x193f09e84]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b660  [0x193e3b660]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109f24  [0x193f09f24]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109f3c  [0x193f09f3c]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b3c4  [0x193e3b3c4]
+    +     ! : | + ! : | + ! : | + ! : 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3a958  [0x193e3a958]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b294  [0x193e3b294]
+    +     ! : | + ! : | + ! : | + 1 vDSP_fft_zopD  (in libvDSP.dylib) + 0  [0x193e69464]
+    +     ! : | + ! : | + ! : | 9 vDSP_fft_zropD  (in libvDSP.dylib) + 124  [0x193e69538]
+    +     ! : | + ! : | + ! : |   3 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dc0  [0x193ed5dc0]
+    +     ! : | + ! : | + ! : |   3 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dd8  [0x193ed5dd8]
+    +     ! : | + ! : | + ! : |   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5d78  [0x193ed5d78]
+    +     ! : | + ! : | + ! : |   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5db4  [0x193ed5db4]
+    +     ! : | + ! : | + ! : 4 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 92  [0x112b2f0ac]
+    +     ! : | + ! : | + ! : | 4 vDSP_ctozD  (in libvDSP.dylib) + 368,388,...  [0x193e68ff8,0x193e6900c,...]
+    +     ! : | + ! : | + ! : 1 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 192  [0x112b2f110]
+    +     ! : | + ! : | + ! : | 1 vDSP_vsdivD  (in libvDSP.dylib) + 40  [0x193e75bbc]
+    +     ! : | + ! : | + ! : |   1 vDSP_vsmulD  (in libvDSP.dylib) + 324  [0x193e62498]
+    +     ! : | + ! : | + ! : 1 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 240  [0x112b2f140]
+    +     ! : | + ! : | + ! : | 1 vDSP_vsdivD  (in libvDSP.dylib) + 40  [0x193e75bbc]
+    +     ! : | + ! : | + ! : 1 RubberBand::FFTs::D_VDSP::forward(double const*, double*, double*)  (in Sattari Auto Pitch) + 0  [0x112b2f050]
+    +     ! : | + ! : | + ! 45 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 444,1840,...  [0x112b28cc0,0x112b29234,...]
+    +     ! : | + ! : | + ! 43 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 1544  [0x112b2910c]
+    +     ! : | + ! : | + ! : 36 RubberBand::R3Stretcher::convertToPolar(double*, double*, double const*, double const*, RubberBand::R3Stretcher::ToPolarSpec const&) const  (in Sattari Auto Pitch) + 128  [0x112b2b68c]
+    +     ! : | + ! : | + ! : | 36 VVATAN2  (in libvMisc.dylib) + 1512,1624,...  [0x1966a5770,0x1966a57e0,...]
+    +     ! : | + ! : | + ! : 5 RubberBand::R3Stretcher::convertToPolar(double*, double*, double const*, double const*, RubberBand::R3Stretcher::ToPolarSpec const&) const  (in Sattari Auto Pitch) + 108  [0x112b2b678]
+    +     ! : | + ! : | + ! : | 5 VVSQRT  (in libvMisc.dylib) + 136,104,...  [0x19669ded0,0x19669deb0,...]
+    +     ! : | + ! : | + ! : 2 RubberBand::R3Stretcher::convertToPolar(double*, double*, double const*, double const*, RubberBand::R3Stretcher::ToPolarSpec const&) const  (in Sattari Auto Pitch) + 92  [0x112b2b668]
+    +     ! : | + ! : | + ! :   2 vDSP_zvmagsD  (in libvDSP.dylib) + 372,468  [0x193ebe78c,0x193ebe7ec]
+    +     ! : | + ! : | + ! 42 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 3076  [0x112b29708]
+    +     ! : | + ! : | + ! : 36 RubberBand::BinSegmenter::segment(RubberBand::BinClassifier::Classification const*)  (in Sattari Auto Pitch) + 116  [0x112b2c0e8]
+    +     ! : | + ! : | + ! : | 36 RubberBand::HistogramFilter::filter(RubberBand::HistogramFilter&, int*, int, bool)  (in Sattari Auto Pitch) + 520,464,...  [0x112b35a1c,0x112b359e4,...]
+    +     ! : | + ! : | + ! : 6 RubberBand::BinSegmenter::segment(RubberBand::BinClassifier::Classification const*)  (in Sattari Auto Pitch) + 284,304,...  [0x112b2c190,0x112b2c1a4,...]
+    +     ! : | + ! : | + ! 15 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 2184  [0x112b2938c]
+    +     ! : | + ! : | + ! : 15 VVATAN2  (in libvMisc.dylib) + 1256,1404,...  [0x1966a5670,0x1966a5704,...]
+    +     ! : | + ! : | + ! 8 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 212  [0x112b28bd8]
+    +     ! : | + ! : | + ! : 7 RubberBand::RingBuffer<float>::peek<double>(double*, int) const  (in Sattari Auto Pitch) + 380  [0x112b2b5dc]
+    +     ! : | + ! : | + ! : | 7 vDSP_vspdp  (in libvDSP.dylib) + 224,204,...  [0x193e70454,0x193e70440,...]
+    +     ! : | + ! : | + ! : 1 RubberBand::RingBuffer<float>::peek<double>(double*, int) const  (in Sattari Auto Pitch) + 340  [0x112b2b5b4]
+    +     ! : | + ! : | + ! :   1 vDSP_vspdp  (in libvDSP.dylib) + 288  [0x193e70494]
+    +     ! : | + ! : | + ! 5 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 960  [0x112b28ec4]
+    +     ! : | + ! : | + ! : 5 _platform_memmove  (in libsystem_platform.dylib) + 180,196  [0x1856c2414,0x1856c2424]
+    +     ! : | + ! : | + ! 4 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 944  [0x112b28eb4]
+    +     ! : | + ! : | + ! : 4 _platform_memmove  (in libsystem_platform.dylib) + 180,192  [0x1856c2414,0x1856c2420]
+    +     ! : | + ! : | + ! 1 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 2164  [0x112b29378]
+    +     ! : | + ! : | + ! : 1 VVSQRT  (in libvMisc.dylib) + 112  [0x19669deb8]
+    +     ! : | + ! : | + ! 1 RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch) + 3516  [0x112b298c0]
+    +     ! : | + ! : | + !   1 RubberBand::Guide::updateGuidance(double, int, double const*, double const*, double const*, RubberBand::BinSegmenter::Segmentation const&, RubberBand::BinSegmenter::Segmentation const&, RubberBand::BinSegmenter::Segmentation const&, double, int, bool, bool, bool, RubberBand::Guide::Guidance&) const  (in Sattari Auto Pitch) + 388  [0x112b2c3f4]
+    +     ! : | + ! : | + 443 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 1228  [0x112b27f10]
+    +     ! : | + ! : | + ! 214 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 684  [0x112b2ac94]
+    +     ! : | + ! : | + ! : 152 VVSINCOS  (in libvMisc.dylib) + 4216  [0x196666dd8]
+    +     ! : | + ! : | + ! : | 125 VVSINCOS  (in libvMisc.dylib) + 4564,4788,...  [0x196666f34,0x196667014,...]
+    +     ! : | + ! : | + ! : | 13 _platform_memmove  (in libsystem_platform.dylib) + 428,0,...  [0x1856c250c,0x1856c2360,...]
+    +     ! : | + ! : | + ! : | 8 __memcpy_chk  (in libsystem_c.dylib) + 0  [0x18554aa84]
+    +     ! : | + ! : | + ! : | 6 DYLD-STUB$$__memcpy_chk  (in libvMisc.dylib) + 12,0  [0x1966d01d0,0x1966d01c4]
+    +     ! : | + ! : | + ! : 23 VVSINCOS  (in libvMisc.dylib) + 8176  [0x196667d50]
+    +     ! : | + ! : | + ! : | 19 _platform_memmove  (in libsystem_platform.dylib) + 460,0,...  [0x1856c252c,0x1856c2360,...]
+    +     ! : | + ! : | + ! : | 4 DYLD-STUB$$memcpy  (in libvMisc.dylib) + 12,0,...  [0x1966d04b0,0x1966d04a4,...]
+    +     ! : | + ! : | + ! : 15 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 684  [0x112b2ac94]
+    +     ! : | + ! : | + ! : | 15 VVSINCOS  (in libvMisc.dylib) + 252,116,...  [0x196665e5c,0x196665dd4,...]
+    +     ! : | + ! : | + ! : 14 VVSINCOS  (in libvMisc.dylib) + 8160  [0x196667d40]
+    +     ! : | + ! : | + ! : | 7 DYLD-STUB$$memcpy  (in libvMisc.dylib) + 12,0  [0x1966d04b0,0x1966d04a4]
+    +     ! : | + ! : | + ! : | 7 _platform_memmove  (in libsystem_platform.dylib) + 12,460,...  [0x1856c236c,0x1856c252c,...]
+    +     ! : | + ! : | + ! : 9 VVSINCOS  (in libvMisc.dylib) + 8220,8208,...  [0x196667d7c,0x196667d70,...]
+    +     ! : | + ! : | + ! : 1 DYLD-STUB$$vvsincos  (in Sattari Auto Pitch) + 4  [0x112ef1bc4]
+    +     ! : | + ! : | + ! 125 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 1116  [0x112b2ae44]
+    +     ! : | + ! : | + ! : 98 RubberBand::FFTs::D_VDSP::inverse(double const*, double const*, double*)  (in Sattari Auto Pitch) + 100  [0x112b2fb9c]
+    +     ! : | + ! : | + ! : | 73 vDSP_fft_zopD  (in libvDSP.dylib) + 76  [0x193e694b0]
+    +     ! : | + ! : | + ! : | + 35 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b64c  [0x193e3b64c]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x10907c  [0x193f0907c]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1093fc  [0x193f093fc]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109514  [0x193f09514]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109998  [0x193f09998]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109cf0  [0x193f09cf0]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108d70  [0x193f08d70]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108e54  [0x193f08e54]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108ea0  [0x193f08ea0]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108ec4  [0x193f08ec4]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108ed8  [0x193f08ed8]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108ee8  [0x193f08ee8]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108ef0  [0x193f08ef0]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108f00  [0x193f08f00]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109050  [0x193f09050]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1091e8  [0x193f091e8]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x10923c  [0x193f0923c]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1092a0  [0x193f092a0]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1093b4  [0x193f093b4]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109488  [0x193f09488]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1094cc  [0x193f094cc]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109584  [0x193f09584]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1095f0  [0x193f095f0]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1096e4  [0x193f096e4]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109778  [0x193f09778]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109820  [0x193f09820]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x1098d8  [0x193f098d8]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x10996c  [0x193f0996c]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109ca8  [0x193f09ca8]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109ce8  [0x193f09ce8]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109cec  [0x193f09cec]
+    +     ! : | + ! : | + ! : | + 22 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b674  [0x193e3b674]
+    +     ! : | + ! : | + ! : | + ! 7 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109de4  [0x193f09de4]
+    +     ! : | + ! : | + ! : | + ! 3 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e1c  [0x193f09e1c]
+    +     ! : | + ! : | + ! : | + ! 3 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e38  [0x193f09e38]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dd8  [0x193f09dd8]
+    +     ! : | + ! : | + ! : | + ! 2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e70  [0x193f09e70]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109db0  [0x193f09db0]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dc4  [0x193f09dc4]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dcc  [0x193f09dcc]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e54  [0x193f09e54]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e94  [0x193f09e94]
+    +     ! : | + ! : | + ! : | + 10 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b660  [0x193e3b660]
+    +     ! : | + ! : | + ! : | + ! 6 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109edc  [0x193f09edc]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109ee0  [0x193f09ee0]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109ef8  [0x193f09ef8]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109f20  [0x193f09f20]
+    +     ! : | + ! : | + ! : | + ! 1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109f44  [0x193f09f44]
+    +     ! : | + ! : | + ! : | + 6 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x3b62c  [0x193e3b62c]
+    +     ! : | + ! : | + ! : | +   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108bf8  [0x193f08bf8]
+    +     ! : | + ! : | + ! : | +   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108a80  [0x193f08a80]
+    +     ! : | + ! : | + ! : | +   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b78  [0x193f08b78]
+    +     ! : | + ! : | + ! : | +   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108b8c  [0x193f08b8c]
+    +     ! : | + ! : | + ! : | +   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108bbc  [0x193f08bbc]
+    +     ! : | + ! : | + ! : | 25 vDSP_fft_zropD  (in libvDSP.dylib) + 208  [0x193e6958c]
+    +     ! : | + ! : | + ! : |   9 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dd8  [0x193ed5dd8]
+    +     ! : | + ! : | + ! : |   5 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5d84  [0x193ed5d84]
+    +     ! : | + ! : | + ! : |   4 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dcc  [0x193ed5dcc]
+    +     ! : | + ! : | + ! : |   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5d78  [0x193ed5d78]
+    +     ! : | + ! : | + ! : |   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5da4  [0x193ed5da4]
+    +     ! : | + ! : | + ! : |   2 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5db4  [0x193ed5db4]
+    +     ! : | + ! : | + ! : |   1 ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dc0  [0x193ed5dc0]
+    +     ! : | + ! : | + ! : 16 vDSP_ztocD  (in libvDSP.dylib) + 404,256,...  [0x193e7308c,0x193e72ff8,...]
+    +     ! : | + ! : | + ! : 10 RubberBand::FFTs::D_VDSP::inverse(double const*, double const*, double*)  (in Sattari Auto Pitch) + 72  [0x112b2fb80]
+    +     ! : | + ! : | + ! : | 7 RubberBand::FFTs::D_VDSP::packComplex(double const*, double const*)  (in Sattari Auto Pitch) + 116  [0x112b307f0]
+    +     ! : | + ! : | + ! : | + 7 _platform_memmove  (in libsystem_platform.dylib) + 180,196,...  [0x1856c2414,0x1856c2424,...]
+    +     ! : | + ! : | + ! : | 2 RubberBand::FFTs::D_VDSP::packComplex(double const*, double const*)  (in Sattari Auto Pitch) + 68  [0x112b307c0]
+    +     ! : | + ! : | + ! : | + 2 _platform_memmove  (in libsystem_platform.dylib) + 88,180  [0x1856c23b8,0x1856c2414]
+    +     ! : | + ! : | + ! : | 1 RubberBand::FFTs::D_VDSP::packComplex(double const*, double const*)  (in Sattari Auto Pitch) + 116  [0x112b307f0]
+    +     ! : | + ! : | + ! : 1 RubberBand::FFTs::D_VDSP::inverse(double const*, double const*, double*)  (in Sattari Auto Pitch) + 0  [0x112b2fb38]
+    +     ! : | + ! : | + ! 43 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 1388,1384,...  [0x112b2af54,0x112b2af50,...]
+    +     ! : | + ! : | + ! 24 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 292  [0x112b2ab0c]
+    +     ! : | + ! : | + ! : 24 _platform_memmove  (in libsystem_platform.dylib) + 88,180  [0x1856c23b8,0x1856c2414]
+    +     ! : | + ! : | + ! 24 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 2400  [0x112b2b348]
+    +     ! : | + ! : | + ! : 24 _platform_memmove  (in libsystem_platform.dylib) + 280  [0x1856c2478]
+    +     ! : | + ! : | + ! 4 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 1088  [0x112b2ae28]
+    +     ! : | + ! : | + ! : 4 _platform_memset  (in libsystem_platform.dylib) + 140  [0x1856c211c]
+    +     ! : | + ! : | + ! 3 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 416  [0x112b2ab88]
+    +     ! : | + ! : | + ! : 3 _platform_memset  (in libsystem_platform.dylib) + 140  [0x1856c211c]
+    +     ! : | + ! : | + ! 3 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 2416  [0x112b2b358]
+    +     ! : | + ! : | + ! : 2 _platform_memset  (in libsystem_platform.dylib) + 140,148  [0x1856c211c,0x1856c2124]
+    +     ! : | + ! : | + ! : 1 __bzero  (in libsystem_platform.dylib) + 0  [0x1856c2030]
+    +     ! : | + ! : | + ! 1 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 436  [0x112b2ab9c]
+    +     ! : | + ! : | + ! : 1 _platform_memset  (in libsystem_platform.dylib) + 140  [0x1856c211c]
+    +     ! : | + ! : | + ! 1 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 1060  [0x112b2ae0c]
+    +     ! : | + ! : | + ! : 1 _platform_memset  (in libsystem_platform.dylib) + 140  [0x1856c211c]
+    +     ! : | + ! : | + ! 1 RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch) + 1488  [0x112b2afb8]
+    +     ! : | + ! : | + !   1 _platform_memset  (in libsystem_platform.dylib) + 140  [0x1856c211c]
+    +     ! : | + ! : | + 260 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 260  [0x112b27b48]
+    +     ! : | + ! : | + ! 259 RubberBand::Resamplers::D_BQResampler::getEffectiveRatio(double) const  (in Sattari Auto Pitch) + 60  [0x112b2e9d8]
+    +     ! : | + ! : | + ! : 258 RubberBand::BQResampler::pick_params(double) const  (in Sattari Auto Pitch) + 172,120,...  [0x112b13140,0x112b1310c,...]
+    +     ! : | + ! : | + ! : 1 RubberBand::BQResampler::fill_params(double, double, double) const  (in Sattari Auto Pitch) + 472  [0x112b14788]
+    +     ! : | + ! : | + ! 1 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 460  [0x112b27c10]
+    +     ! : | + ! : | + 250 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 1672  [0x112b280cc]
+    +     ! : | + ! : | + ! 180 RubberBand::GuidedPhaseAdvance::advance(double* const*, double const* const*, double const* const*, double const* const*, RubberBand::Guide::Configuration const&, RubberBand::Guide::Guidance const* const*, bool, int, int)  (in Sattari Auto Pitch) + 2720,1256,...  [0x112b2a388,0x112b29dd0,...]
+    +     ! : | + ! : | + ! 62 RubberBand::GuidedPhaseAdvance::advance(double* const*, double const* const*, double const* const*, double const* const*, RubberBand::Guide::Configuration const&, RubberBand::Guide::Guidance const* const*, bool, int, int)  (in Sattari Auto Pitch) + 784  [0x112b29bf8]
+    +     ! : | + ! : | + ! : 62 RubberBand::Peak<double, std::greater<double>>::findNearestAndNextPeaks(double const*, int, int, int, int*, int*)  (in Sattari Auto Pitch) + 120,700,...  [0x112b353e4,0x112b35628,...]
+    +     ! : | + ! : | + ! 8 RubberBand::GuidedPhaseAdvance::advance(double* const*, double const* const*, double const* const*, double const* const*, RubberBand::Guide::Configuration const&, RubberBand::Guide::Guidance const* const*, bool, int, int)  (in Sattari Auto Pitch) + 1596  [0x112b29f24]
+    +     ! : | + ! : | + !   8 _platform_memset  (in libsystem_platform.dylib) + 140  [0x1856c211c]
+    +     ! : | + ! : | + 1 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 2224  [0x112b282f4]
+    +     ! : | + ! : | + ! 1 RubberBand::RingBuffer<float>::write<float>(float const*, int)  (in Sattari Auto Pitch) + 340  [0x112b1e4a8]
+    +     ! : | + ! : | + !   1 _platform_memmove  (in libsystem_platform.dylib) + 180  [0x1856c2414]
+    +     ! : | + ! : | + 1 RubberBand::R3Stretcher::process(float const* const*, unsigned long, bool)  (in Sattari Auto Pitch) + 1632  [0x112b277f0]
+    +     ! : | + ! : | +   1 RubberBand::R3Stretcher::consume(bool)  (in Sattari Auto Pitch) + 212  [0x112b27b18]
+    +     ! : | + ! : | 1 RubberBand::R3Stretcher::process(float const* const*, unsigned long, bool)  (in Sattari Auto Pitch) + 1940  [0x112b27924]
+    +     ! : | + ! : | + 1 RubberBand::R3Stretcher::prepareInput(float const* const*, int, int)  (in Sattari Auto Pitch) + 0  [0x112b28530]
+    +     ! : | + ! : | 1 RubberBand::R3Stretcher::process(float const* const*, unsigned long, bool)  (in Sattari Auto Pitch) + 1708  [0x112b2783c]
+    +     ! : | + ! : 4 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 1924  [0x112b8efc8]
+    +     ! : | + ! : | 2 RubberBand::RubberBandStretcher::available() const  (in Sattari Auto Pitch) + 16,68  [0x112b2dd58,0x112b2dd8c]
+    +     ! : | + ! : | 2 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 3492,3588  [0x112b8f5e8,0x112b8f648]
+    +     ! : | + ! : 3 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 1056  [0x112b8ec64]
+    +     ! : | + ! : | 2 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64  [0x112c1d748]
+    +     ! : | + ! : | 1 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 1080  [0x112b8ec7c]
+    +     ! : | + ! : 2 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 1524  [0x112b8ee38]
+    +     ! : | + ! : | 1 RubberBand::R3Stretcher::calculateHop()  (in Sattari Auto Pitch) + 472  [0x112b258fc]
+    +     ! : | + ! : | + 1 log10  (in libsystem_m.dylib) + 0  [0x194f1dc18]
+    +     ! : | + ! : | 1 RubberBand::R3Stretcher::calculateHop()  (in Sattari Auto Pitch) + 108  [0x112b25790]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 28968  [0x112b87690]
+    +     ! : | + ! : | 1 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 816  [0x112b8eb74]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 856  [0x112b8eb9c]
+    +     ! : | + ! : | 1 DYLD-STUB$$vDSP_vclr  (in Sattari Auto Pitch) + 0  [0x112ef1adc]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::processWithRubberBand(juce::AudioBuffer<float>&, double, float, bool)  (in Sattari Auto Pitch) + 2008  [0x112b8f01c]
+    +     ! : | + ! :   1 RubberBand::R3Stretcher::retrieve(float* const*, unsigned long) const  (in Sattari Auto Pitch) + 176  [0x112b288cc]
+    +     ! : | + ! 11 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 29584  [0x112b878f8]
+    +     ! : | + ! : 3 SattariAutoPitchAudioProcessor::renderHarmonyInto(juce::AudioBuffer<float>&, juce::AudioBuffer<float> const&, double)  (in Sattari Auto Pitch) + 992  [0x112b8fc28]
+    +     ! : | + ! : | 3 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 416,244  [0x112c1d8a8,0x112c1d7fc]
+    +     ! : | + ! : 2 SattariAutoPitchAudioProcessor::renderHarmonyInto(juce::AudioBuffer<float>&, juce::AudioBuffer<float> const&, double)  (in Sattari Auto Pitch) + 440  [0x112b8fa00]
+    +     ! : | + ! : | 2 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64,416  [0x112c1d748,0x112c1d8a8]
+    +     ! : | + ! : 2 SattariAutoPitchAudioProcessor::renderHarmonyInto(juce::AudioBuffer<float>&, juce::AudioBuffer<float> const&, double)  (in Sattari Auto Pitch) + 516  [0x112b8fa4c]
+    +     ! : | + ! : | 2 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 248  [0x112c1d800]
+    +     ! : | + ! : 2 SattariAutoPitchAudioProcessor::renderHarmonyInto(juce::AudioBuffer<float>&, juce::AudioBuffer<float> const&, double)  (in Sattari Auto Pitch) + 900  [0x112b8fbcc]
+    +     ! : | + ! : | 2 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 0,52  [0x112c1d708,0x112c1d73c]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::renderHarmonyInto(juce::AudioBuffer<float>&, juce::AudioBuffer<float> const&, double)  (in Sattari Auto Pitch) + 160  [0x112b8f8e8]
+    +     ! : | + ! : | 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64  [0x112c1d748]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::renderHarmonyInto(juce::AudioBuffer<float>&, juce::AudioBuffer<float> const&, double)  (in Sattari Auto Pitch) + 716  [0x112b8fb14]
+    +     ! : | + ! :   1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64  [0x112c1d748]
+    +     ! : | + ! 7 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 2152  [0x112b80dd0]
+    +     ! : | + ! : 7 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 2884,2888,...  [0x112b810ac,0x112b810b0,...]
+    +     ! : | + ! 3 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 29276  [0x112b877c4]
+    +     ! : | + ! : 3 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 0,64,...  [0x112c1d708,0x112c1d748,...]
+    +     ! : | + ! 3 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 4116,4124  [0x112b8021c,0x112b80224]
+    +     ! : | + ! 2 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 5440  [0x112b81aa8]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 6436  [0x112b81e8c]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64  [0x112c1d748]
+    +     ! : | + ! 2 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 20352  [0x112b854e8]
+    +     ! : | + ! : 2 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 20368,20376  [0x112b854f8,0x112b85500]
+    +     ! : | + ! 2 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 25524  [0x112b8691c]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 25548  [0x112b86934]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 52  [0x112c1d73c]
+    +     ! : | + ! 2 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 26792  [0x112b86e10]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::liveModeActive() const  (in Sattari Auto Pitch) + 60  [0x112b7ba78]
+    +     ! : | + ! : | 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 52  [0x112c1d73c]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::liveModeActive() const  (in Sattari Auto Pitch) + 0  [0x112b7ba3c]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 60  [0x112b805a4]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 172  [0x112b80614]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 3096  [0x112b81180]
+    +     ! : | + ! : 1 _platform_memmove  (in libsystem_platform.dylib) + 0  [0x1856c2360]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 3196  [0x112b811e4]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64  [0x112c1d748]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 4460  [0x112b816d4]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 416  [0x112c1d8a8]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 5084  [0x112b81944]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::liveModeActive() const  (in Sattari Auto Pitch) + 60  [0x112b7ba78]
+    +     ! : | + ! :   1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 416  [0x112c1d8a8]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 5344  [0x112b81a48]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 244  [0x112c1d7fc]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 23260  [0x112b86044]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 248  [0x112c1d800]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 24652  [0x112b865b4]
+    +     ! : | + ! : 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 24796  [0x112b86644]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 24844  [0x112b86674]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 248  [0x112c1d800]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 26000  [0x112b86af8]
+    +     ! : | + ! : 1 exp2  (in libsystem_m.dylib) + 0  [0x194f1a788]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 26060  [0x112b86b34]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64  [0x112c1d748]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 26648  [0x112b86d80]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 24  [0x112c1d720]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 26952  [0x112b86eb0]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 0  [0x112c1d708]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 27124  [0x112b86f5c]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 416  [0x112c1d8a8]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 28504  [0x112b874c0]
+    +     ! : | + ! : 1 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 52  [0x112c1d73c]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 29712  [0x112b87978]
+    +     ! : | + !   1 SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 39056  [0x112b89df8]
+    +     ! : | + 3 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 1468  [0x112b7f7c4]
+    +     ! : | + ! 2 _platform_memmove  (in libsystem_platform.dylib) + 180,196  [0x1856c2414,0x1856c2424]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 1176  [0x112b7f6a0]
+    +     ! : | + 2 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 2104  [0x112b7fa40]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 2936  [0x112b7fd80]
+    +     ! : | + ! 1 _platform_memmove  (in libsystem_platform.dylib) + 180  [0x1856c2414]
+    +     ! : | + 1 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 124  [0x112b7f284]
+    +     ! : | + ! 1 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 124  [0x112b7f284]
+    +     ! : | + !   1 JuceAU::ScopedPlayHead::getPosition() const  (in Sattari Auto Pitch) + 112  [0x112b57980]
+    +     ! : | + 1 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 3216  [0x112b7fe98]
+    +     ! : | + ! 1 free  (in libsystem_malloc.dylib) + 0  [0x1854b06b4]
+    +     ! : | + 1 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 3224  [0x112b7fea0]
+    +     ! : | +   1 SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch) + 4556  [0x112b803d4]
+    +     ! : | 5 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 272  [0x112b51350]
+    +     ! : | + 5 (anonymous namespace)::inputCallback(void*, unsigned int*, AudioTimeStamp const*, unsigned int, unsigned int, AudioBufferList*)  (in au-performance-probe-v10) + 72  [0x104c6ea14]
+    +     ! : | 2 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 228  [0x112b51324]
+    +     ! : | + 2 ausdk::AUBufferList::PrepareBuffer(AudioStreamBasicDescription const&, unsigned int)  (in Sattari Auto Pitch) + 0,152  [0x112b603e0,0x112b60478]
+    +     ! : | 2 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 2952  [0x112b51dc8]
+    +     ! : | + 2 _platform_memmove  (in libsystem_platform.dylib) + 180  [0x1856c2414]
+    +     ! : | 2 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 112,1272  [0x112b512b0,0x112b51738]
+    +     ! : | 1 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 184  [0x112b512f8]
+    +     ! : | + 1 ausdk::AUScope::SafeGetElement(unsigned int) const  (in Sattari Auto Pitch) + 64  [0x112b4c390]
+    +     ! : | 1 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 1368  [0x112b51798]
+    +     ! : | + 1 ausdk::AUIOElement::AsIOElement()  (in Sattari Auto Pitch) + 0  [0x112b5e400]
+    +     ! : | 1 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 2580  [0x112b51c54]
+    +     ! : | + 1 ausdk::AUScope::SafeGetElement(unsigned int) const  (in Sattari Auto Pitch) + 0  [0x112b4c350]
+    +     ! : | 1 JuceAU::Render(unsigned int&, AudioTimeStamp const&, unsigned int)  (in Sattari Auto Pitch) + 2924  [0x112b51dac]
+    +     ! : |   1 _platform_memset  (in libsystem_platform.dylib) + 140  [0x1856c211c]
+    +     ! : 11 ausdk::AUMethodRender(void*, unsigned int*, AudioTimeStamp const*, unsigned int, unsigned int, AudioBufferList*)  (in Sattari Auto Pitch) + 0,484,...  [0x112b62c34,0x112b62e18,...]
+    +     ! : 6 ausdk::AUMethodRender(void*, unsigned int*, AudioTimeStamp const*, unsigned int, unsigned int, AudioBufferList*)  (in Sattari Auto Pitch) + 408  [0x112b62dcc]
+    +     ! : | 6 ausdk::AUScope::SafeGetElement(unsigned int) const  (in Sattari Auto Pitch) + 0,92  [0x112b4c350,0x112b4c3ac]
+    +     ! : 1 ausdk::AUMethodRender(void*, unsigned int*, AudioTimeStamp const*, unsigned int, unsigned int, AudioBufferList*)  (in Sattari Auto Pitch) + 1320  [0x112b6315c]
+    +     ! :   1 _platform_memmove  (in libsystem_platform.dylib) + 420  [0x1856c2504]
+    +     ! 20 AudioUnitRender  (in AudioToolboxCore) + 76  [0x1884978c4]
+    +     ! : 19 APComponentInstance::FromAudioComponentInstance(OpaqueAudioComponentInstance*)  (in AudioToolboxCore) + 40  [0x18823ec58]
+    +     ! : | 9 ResolvedOpaqueRef<APComponentOrInstance_Opaque>::ResolvedOpaqueRef(BaseOpaqueObject::Ref)  (in AudioToolboxCore) + 92  [0x18823c7f4]
+    +     ! : | + 8 BaseOpaqueObject::checkRTTI(BaseOpaqueObject::RTTI const&)  (in libAudioToolboxUtility.dylib) + 56  [0x1976aaefc]
+    +     ! : | + ! 8 TOpaqueObject<APComponentOrInstance_Opaque, unsigned int, BaseOpaqueObject>::isa(BaseOpaqueObject::RTTI const&) const  (in AudioToolboxCore) + 0  [0x18823aa80]
+    +     ! : | + 1 BaseOpaqueObject::checkRTTI(BaseOpaqueObject::RTTI const&)  (in libAudioToolboxUtility.dylib) + 0  [0x1976aaec4]
+    +     ! : | 8 ResolvedOpaqueRef<APComponentOrInstance_Opaque>::ResolvedOpaqueRef(BaseOpaqueObject::Ref)  (in AudioToolboxCore) + 68  [0x18823c7dc]
+    +     ! : | + 8 caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>::scoped_lookup& std::optional<caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>::scoped_lookup>::emplace[abi:ne200100]<caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>&, unsigned int const&, void>(caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>&, unsigned int const&)  (in AudioToolboxCore) + 144,32,...  [0x18823c89c,0x18823c82c,...]
+    +     ! : | 2 ResolvedOpaqueRef<APComponentOrInstance_Opaque>::ResolvedOpaqueRef(BaseOpaqueObject::Ref)  (in AudioToolboxCore) + 56  [0x18823c7d0]
+    +     ! : 1 APComponentInstance::FromAudioComponentInstance(OpaqueAudioComponentInstance*)  (in AudioToolboxCore) + 0  [0x18823ec30]
+    +     ! 6 AudioUnitRender  (in AudioToolboxCore) + 572  [0x188497ab4]
+    +     ! : 4 RenderContextChangeGenerator::checkChange()  (in AudioToolboxCore) + 28  [0x18820654c]
+    +     ! : | 4 os_workgroup_interval_copy_current_4AudioToolbox  (in libdispatch.dylib) + 0,32  [0x185514d18,0x185514d38]
+    +     ! : 2 RenderContextChangeGenerator::checkChange()  (in AudioToolboxCore) + 0  [0x188206530]
+    +     ! 4 AudioUnitRender  (in AudioToolboxCore) + 0,240,...  [0x188497878,0x188497968,...]
+    +     ! 3 AudioUnitRender  (in AudioToolboxCore) + 124  [0x1884978f4]
+    +     ! : 3 APComponentInstance::GetInstance()  (in AudioToolboxCore) + 0  [0x1882abcac]
+    +     ! 1 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4780  [0x104c6b800]
+    +     19 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4732  [0x104c6b7d0]
+    +     ! 18 (anonymous namespace)::threadCpuMs()  (in au-performance-probe-v10) + 32  [0x104c6f95c]
+    +     ! : 14 clock_gettime  (in libsystem_c.dylib) + 60  [0x185553e08]
+    +     ! : | 11 clock_gettime_nsec_np  (in libsystem_c.dylib) + 352  [0x185546148]
+    +     ! : | + 11 __thread_selfusage  (in libsystem_kernel.dylib) + 8,0  [0x185683c48,0x185683c40]
+    +     ! : | 3 clock_gettime_nsec_np  (in libsystem_c.dylib) + 0  [0x185545fe8]
+    +     ! : 2 DYLD-STUB$$clock_gettime  (in au-performance-probe-v10) + 0  [0x104c72bc4]
+    +     ! : 2 clock_gettime  (in libsystem_c.dylib) + 0  [0x185553dcc]
+    +     ! 1 (anonymous namespace)::threadCpuMs()  (in au-performance-probe-v10) + 0  [0x104c6f93c]
+    +     16 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4552  [0x104c6b71c]
+    +     ! 12 (anonymous namespace)::transposeSoak(double, bool, double, bool)::$_3::operator()(long, int) const  (in au-performance-probe-v10) + 380  [0x104c71d0c]
+    +     ! : 9 (anonymous namespace)::transposeSoak(double, bool, double, bool)::$_0::operator()(std::vector<float> const&, long) const  (in au-performance-probe-v10) + 1192  [0x104c71a8c]
+    +     ! : | 7 sin  (in libsystem_m.dylib) + 308,24,...  [0x194f1aa9c,0x194f1a980,...]
+    +     ! : | 2 (anonymous namespace)::transposeSoak(double, bool, double, bool)::$_0::operator()(std::vector<float> const&, long) const  (in au-performance-probe-v10) + 1192  [0x104c71a8c]
+    +     ! : |   2 ???  (in libsystem_m.dylib)  load address 0x194f1a000 + 0x1114  [0x194f1b114]
+    +     ! : 3 (anonymous namespace)::transposeSoak(double, bool, double, bool)::$_0::operator()(std::vector<float> const&, long) const  (in au-performance-probe-v10) + 1168  [0x104c71a74]
+    +     ! :   3 exp  (in libsystem_m.dylib) + 80,120,...  [0x194f1b3d0,0x194f1b3f8,...]
+    +     ! 3 (anonymous namespace)::transposeSoak(double, bool, double, bool)::$_3::operator()(long, int) const  (in au-performance-probe-v10) + 920  [0x104c71f28]
+    +     ! : 3 fflush  (in libsystem_c.dylib) + 124  [0x185555284]
+    +     ! :   3 __sflush  (in libsystem_c.dylib) + 232  [0x1855553e4]
+    +     ! :     3 _swrite  (in libsystem_c.dylib) + 108  [0x18555735c]
+    +     ! :       3 __swrite  (in libsystem_c.dylib) + 24  [0x185576884]
+    +     ! :         3 __write_nocancel  (in libsystem_kernel.dylib) + 8  [0x185679bd0]
+    +     ! 1 (anonymous namespace)::transposeSoak(double, bool, double, bool)::$_3::operator()(long, int) const  (in au-performance-probe-v10) + 208  [0x104c71c60]
+    +     7 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4748  [0x104c6b7e0]
+    +     ! 4 std::chrono::steady_clock::now()  (in libc++.1.dylib) + 28  [0x1855d7ef0]
+    +     ! : 2 DYLD-STUB$$clock_gettime  (in libc++.1.dylib) + 0  [0x18562eb18]
+    +     ! : 2 clock_gettime  (in libsystem_c.dylib) + 60  [0x185553e08]
+    +     ! :   2 clock_gettime_nsec_np  (in libsystem_c.dylib) + 400  [0x185546178]
+    +     ! :     2 mach_continuous_time  (in libsystem_kernel.dylib) + 84  [0x18567606c]
+    +     ! 3 std::chrono::steady_clock::now()  (in libc++.1.dylib) + 0  [0x1855d7ed4]
+    +     3 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4860  [0x104c6b850]
+    +     ! 3 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 5424  [0x104c6ba84]
+    +     2 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 5548  [0x104c6bb00]
+    +     ! 2 std::vector<float>::__insert_with_size[abi:ne200100]<std::__wrap_iter<float*>, std::__wrap_iter<float*>>(std::__wrap_iter<float const*>, std::__wrap_iter<float*>, std::__wrap_iter<float*>, long)  (in au-performance-probe-v10) + 156  [0x104c710a0]
+    +     1 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4796  [0x104c6b810]
+    +     ! 1 std::chrono::steady_clock::now()  (in libc++.1.dylib) + 28  [0x1855d7ef0]
+    +     !   1 DYLD-STUB$$clock_gettime  (in libc++.1.dylib) + 0  [0x18562eb18]
+    +     1 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 4804  [0x104c6b818]
+    +     ! 1 (anonymous namespace)::threadCpuMs()  (in au-performance-probe-v10) + 32  [0x104c6f95c]
+    +     !   1 clock_gettime  (in libsystem_c.dylib) + 60  [0x185553e08]
+    +     !     1 clock_gettime_nsec_np  (in libsystem_c.dylib) + 352  [0x185546148]
+    +     !       1 __thread_selfusage  (in libsystem_kernel.dylib) + 8  [0x185683c48]
+    +     1 (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10) + 5736  [0x104c6bbbc]
+    +       1 std::chrono::steady_clock::now()  (in libc++.1.dylib) + 28  [0x1855d7ef0]
+    10235 Thread_17647829
+    + 10235 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x1856b3b9c]
+    +   10235 _pthread_wqthread  (in libsystem_pthread.dylib) + 368  [0x1856b4e98]
+    +     10235 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x1856779dc]
+    10235 Thread_17647830: com.apple.NSEventThread
+    + 10235 thread_start  (in libsystem_pthread.dylib) + 8  [0x1856b3ba8]
+    +   10235 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x1856b8c08]
+    +     10235 _NSEventThread  (in AppKit) + 184  [0x189bd4a68]
+    +       10235 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 532  [0x185814898]
+    +         10235 __CFRunLoopRun  (in CoreFoundation) + 1188  [0x1857565d8]
+    +           10235 __CFRunLoopServiceMachPort  (in CoreFoundation) + 160  [0x185757c80]
+    +             10235 mach_msg  (in libsystem_kernel.dylib) + 24  [0x185675fb4]
+    +               10235 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x18567e98c]
+    +                 10235 mach_msg2_internal  (in libsystem_kernel.dylib) + 76  [0x185688028]
+    +                   10235 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x185675c34]
+    10235 Thread_17647834: JUCE v8.0.12: Timer
+    + 10235 thread_start  (in libsystem_pthread.dylib) + 8  [0x1856b3ba8]
+    +   10235 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x1856b8c08]
+    +     10235 juce::Thread::createNativeThread(juce::Thread::Priority)::$_0::__invoke(void*)  (in Sattari Auto Pitch) + 684  [0x112e4da60]
+    +       10234 juce::Timer::TimerThread::run()  (in Sattari Auto Pitch) + 568  [0x112e18600]
+    +       ! 10234 juce::WaitableEvent::wait(double) const  (in Sattari Auto Pitch) + 576  [0x112e23dfc]
+    +       !   10234 std::condition_variable::__do_timed_wait(std::unique_lock<std::mutex>&, std::chrono::time_point<std::chrono::system_clock, std::chrono::duration<long long, std::ratio<1l, 1000000000l>>>)  (in libc++.1.dylib) + 104  [0x1855e97e4]
+    +       !     10233 _pthread_cond_wait  (in libsystem_pthread.dylib) + 984  [0x1856b90dc]
+    +       !     : 10233 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1856794f8]
+    +       !     1 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1032  [0x1856b910c]
+    +       1 juce::Timer::TimerThread::run()  (in Sattari Auto Pitch) + 664  [0x112e18660]
+    +         1 juce::MessageQueue::post(juce::MessageManager::MessageBase*)  (in Sattari Auto Pitch) + 0  [0x112e16360]
+    10235 Thread_17647835: SattariSessionBus
+    + 10235 thread_start  (in libsystem_pthread.dylib) + 8  [0x1856b3ba8]
+    +   10235 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x1856b8c08]
+    +     10235 juce::Thread::createNativeThread(juce::Thread::Priority)::$_0::__invoke(void*)  (in Sattari Auto Pitch) + 684  [0x112e4da60]
+    +       10230 sattari::xplugin::detail::SharedSessionPoller::run()  (in Sattari Auto Pitch) + 64  [0x112b76720]
+    +       ! 10230 juce::WaitableEvent::wait(double) const  (in Sattari Auto Pitch) + 576  [0x112e23dfc]
+    +       !   10230 std::condition_variable::__do_timed_wait(std::unique_lock<std::mutex>&, std::chrono::time_point<std::chrono::system_clock, std::chrono::duration<long long, std::ratio<1l, 1000000000l>>>)  (in libc++.1.dylib) + 104  [0x1855e97e4]
+    +       !     10230 _pthread_cond_wait  (in libsystem_pthread.dylib) + 984  [0x1856b90dc]
+    +       !       10230 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x1856794f8]
+    +       5 sattari::xplugin::detail::SharedSessionPoller::run()  (in Sattari Auto Pitch) + 100  [0x112b76744]
+    +         5 sattari::xplugin::readSession(int, juce::String const&)  (in Sattari Auto Pitch) + 56  [0x112b769b4]
+    +           2 sattari::xplugin::keyBusFile(juce::String const&)  (in Sattari Auto Pitch) + 100  [0x112b78514]
+    +           : 2 juce::File::getSpecialLocation(juce::File::SpecialLocationType)  (in Sattari Auto Pitch) + 1140  [0x112e21294]
+    +           :   2 juce::File::parseAbsolutePath(juce::String const&)  (in Sattari Auto Pitch) + 5644  [0x112e1f3cc]
+    +           :     2 juce::File::getSpecialLocation(juce::File::SpecialLocationType)  (in Sattari Auto Pitch) + 892  [0x112e2119c]
+    +           :       1 NSHomeDirectoryForUser  (in Foundation) + 20  [0x186f517fc]
+    +           :       | 1 _CFCopyHomeDirURLForUser  (in CoreFoundation) + 392  [0x185722130]
+    +           :       |   1 getpwuid  (in libsystem_info.dylib) + 272  [0x1856c9f14]
+    +           :       |     1 <deduplicated_symbol>  (in libsystem_info.dylib) + 96  [0x1856ca85c]
+    +           :       |       1 cache_fetch_item  (in libsystem_info.dylib) + 88  [0x1856ca9b8]
+    +           :       |         1 pthread_mutex_lock  (in libsystem_pthread.dylib) + 32  [0x1856b33a0]
+    +           :       1 NSHomeDirectoryForUser  (in Foundation) + 32  [0x186f51808]
+    +           :         1 -[NSURL(NSURL) path]  (in Foundation) + 144  [0x186f450c0]
+    +           :           1 CFURLCopyFileSystemPath  (in CoreFoundation) + 500  [0x185705c04]
+    +           :             1 __CFStringCreateImmutableFunnel3  (in CoreFoundation) + 2080  [0x1856fadd4]
+    +           :               1 __CFSearchStringROM  (in CoreFoundation) + 100  [0x1856fb378]
+    +           2 sattari::xplugin::keyBusFile(juce::String const&)  (in Sattari Auto Pitch) + 216  [0x112b78588]
+    +           : 2 juce::File::createDirectory() const  (in Sattari Auto Pitch) + 52  [0x112e22088]
+    +           :   2 stat  (in libsystem_kernel.dylib) + 8  [0x185681868]
+    +           1 sattari::xplugin::keyBusFile(juce::String const&)  (in Sattari Auto Pitch) + 32  [0x112b784d0]
+    +             1 sattari::xplugin::effectiveSessionId(juce::String const&)  (in Sattari Auto Pitch) + 344  [0x112b788fc]
+    +               1 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x185670a78]
+    +                 1 _xzm_xzone_malloc_tiny  (in libsystem_malloc.dylib) + 56  [0x1854dd178]
+    10235 Thread_17647836
+      10235 thread_start  (in libsystem_pthread.dylib) + 8  [0x1856b3ba8]
+        10235 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x1856b8c08]
+          10214 std::__thread_proxy[abi:ne200100]<std::tuple<std::unique_ptr<std::__thread_struct>, SattariAutoPitchAudioProcessor::prepareToPlay(double, int)::$_1>>(void*)  (in Sattari Auto Pitch) + 1308  [0x112b9e7bc]
+          ! 10214 std::this_thread::sleep_for(std::chrono::duration<long long, std::ratio<1l, 1000000000l>> const&)  (in libc++.1.dylib) + 84  [0x1855eb400]
+          !   10095 nanosleep  (in libsystem_c.dylib) + 220  [0x185552d6c]
+          !   : 10088 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x1856792f4]
+          !   : 7 __semwait_signal  (in libsystem_kernel.dylib) + 28  [0x185679308]
+          !   :   6 cerror  (in libsystem_kernel.dylib) + 44  [0x1856775ec]
+          !   :   + 6 _pthread_exit_if_canceled  (in libsystem_pthread.dylib) + 0  [0x1856b2908]
+          !   :   1 cerror  (in libsystem_kernel.dylib) + 52  [0x1856775f4]
+          !   115 nanosleep  (in libsystem_c.dylib) + 116  [0x185552d04]
+          !   : 115 clock_get_time  (in libsystem_kernel.dylib) + 116  [0x18567b574]
+          !   :   115 mach_msg2_internal  (in libsystem_kernel.dylib) + 76  [0x185688028]
+          !   :     115 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x185675c34]
+          !   2 nanosleep  (in libsystem_c.dylib) + 228  [0x185552d74]
+          !   : 2 __error  (in libsystem_kernel.dylib) + 0  [0x185676608]
+          !   1 DYLD-STUB$$nanosleep  (in libc++.1.dylib) + 0  [0x18562edf8]
+          !   1 nanosleep  (in libsystem_c.dylib) + 220  [0x185552d6c]
+          11 std::__thread_proxy[abi:ne200100]<std::tuple<std::unique_ptr<std::__thread_struct>, SattariAutoPitchAudioProcessor::prepareToPlay(double, int)::$_1>>(void*)  (in Sattari Auto Pitch) + 228  [0x112b9e384]
+          ! 11 juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 64,416,...  [0x112c1d748,0x112c1d8a8,...]
+          10 std::__thread_proxy[abi:ne200100]<std::tuple<std::unique_ptr<std::__thread_struct>, SattariAutoPitchAudioProcessor::prepareToPlay(double, int)::$_1>>(void*)  (in Sattari Auto Pitch) + 1308,208,...  [0x112b9e7bc,0x112b9e370,...]
+
+Total number in stack (recursive counted multiple, when >=5):
+        23       juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch) + 0  [0x112c1d708]
+        18       _platform_memmove  (in libsystem_platform.dylib) + 0  [0x1856c2360]
+        9       _platform_memset  (in libsystem_platform.dylib) + 0  [0x1856c2090]
+        7       SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch) + 0  [0x112b80568]
+
+Sort by top of stack, same collapsed (when >= 5):
+        __psynch_cvwait  (in libsystem_kernel.dylib)        20463
+        __semwait_signal  (in libsystem_kernel.dylib)        17987
+        mach_msg2_trap  (in libsystem_kernel.dylib)        10363
+        __workq_kernreturn  (in libsystem_kernel.dylib)        10235
+        RubberBand::BQResampler::pick_params(double) const  (in Sattari Auto Pitch)        358
+        RubberBand::BQResampler::reconstruct_one(RubberBand::BQResampler::state*) const  (in Sattari Auto Pitch)        299
+        RubberBand::GuidedPhaseAdvance::advance(double* const*, double const* const*, double const* const*, double const* const*, RubberBand::Guide::Configuration const&, RubberBand::Guide::Guidance const* const*, bool, int, int)  (in Sattari Auto Pitch)        180
+        RubberBand::BQResampler::phase_data_for(std::vector<RubberBand::BQResampler::phase_rec>&, std::vector<float, RubberBand::StlAllocator<float>>&, int, std::vector<double> const*, int, int, int) const  (in Sattari Auto Pitch)        159
+        VVSINCOS  (in libvMisc.dylib)        149
+        RubberBand::MovingMedian<double>::push(double)  (in Sattari Auto Pitch)        147
+        _platform_memmove  (in libsystem_platform.dylib)        128
+        RubberBand::Peak<double, std::greater<double>>::findNearestAndNextPeaks(double const*, int, int, int, int*, int*)  (in Sattari Auto Pitch)        62
+        VVATAN2  (in libvMisc.dylib)        51
+        RubberBand::R3Stretcher::analyseChannel(int, int, int, int)  (in Sattari Auto Pitch)        45
+        RubberBand::R3Stretcher::synthesiseChannel(int, int, bool)  (in Sattari Auto Pitch)        43
+        RubberBand::MovingMedian<double>::filter(RubberBand::MovingMedian<double>&, double*, int)  (in Sattari Auto Pitch)        42
+        RubberBand::MovingMedian<double>::get() const  (in Sattari Auto Pitch)        41
+        juce::CharacterFunctions::compare<juce::CharPointer_UTF8, juce::CharPointer_UTF8>(juce::CharPointer_UTF8, juce::CharPointer_UTF8)  (in Sattari Auto Pitch)        41
+        RubberBand::HistogramFilter::filter(RubberBand::HistogramFilter&, int*, int, bool)  (in Sattari Auto Pitch)        36
+        _platform_memset  (in libsystem_platform.dylib)        26
+        _pthread_exit_if_canceled  (in libsystem_pthread.dylib)        25
+        vDSP_ctozD  (in libvDSP.dylib)        18
+        vDSP_ztocD  (in libvDSP.dylib)        16
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dd8  [0x193ed5dd8]        14
+        SattariAutoPitchAudioProcessor::processBlockCore(juce::AudioBuffer<float>&, juce::MidiBuffer&)  (in Sattari Auto Pitch)        14
+        (anonymous namespace)::transposeSoak(double, bool, double, bool)  (in au-performance-probe-v10)        12
+        __thread_selfusage  (in libsystem_kernel.dylib)        12
+        DYLD-STUB$$memcpy  (in libvMisc.dylib)        11
+        RubberBand::BinClassifier::classify(double const*, RubberBand::BinClassifier::Classification*)  (in Sattari Auto Pitch)        11
+        ausdk::AUMethodRender(void*, unsigned int*, AudioTimeStamp const*, unsigned int, unsigned int, AudioBufferList*)  (in Sattari Auto Pitch)        11
+        vDSP_vsmulD  (in libvDSP.dylib)        11
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109edc  [0x193f09edc]        10
+        RubberBand::BQResampler::resampleInterleaved(float*, int, float const*, int, double, bool)  (in Sattari Auto Pitch)        10
+        std::__thread_proxy[abi:ne200100]<std::tuple<std::unique_ptr<std::__thread_struct>, SattariAutoPitchAudioProcessor::prepareToPlay(double, int)::$_1>>(void*)  (in Sattari Auto Pitch)        10
+        std::this_thread::sleep_for(std::chrono::duration<long long, std::ratio<1l, 1000000000l>> const&)  (in libc++.1.dylib)        9
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109de4  [0x193f09de4]        8
+        TOpaqueObject<APComponentOrInstance_Opaque, unsigned int, BaseOpaqueObject>::isa(BaseOpaqueObject::RTTI const&) const  (in AudioToolboxCore)        8
+        __memcpy_chk  (in libsystem_c.dylib)        8
+        ausdk::AUScope::SafeGetElement(unsigned int) const  (in Sattari Auto Pitch)        8
+        caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>::scoped_lookup& std::optional<caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>::scoped_lookup>::emplace[abi:ne200100]<caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>&, unsigned int const&, void>(caulk::concurrent::guarded_lookup_hash_table<unsigned int, BaseOpaqueObject*, (caulk::concurrent::guarded_lookup_hash_table_options)0, OpaqueObjectIdentityHash>&, unsigned int const&)  (in AudioToolboxCore)        8
+        vDSP_vspdp  (in libvDSP.dylib)        8
+        sin  (in libsystem_m.dylib)        7
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dc0  [0x193ed5dc0]        6
+        DYLD-STUB$$__memcpy_chk  (in libvMisc.dylib)        6
+        RubberBand::BinSegmenter::segment(RubberBand::BinClassifier::Classification const*)  (in Sattari Auto Pitch)        6
+        SattariAutoPitchAudioProcessor::processScheduled(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool)  (in Sattari Auto Pitch)        6
+        VVSQRT  (in libvMisc.dylib)        6
+        (anonymous namespace)::inputCallback(void*, unsigned int*, AudioTimeStamp const*, unsigned int, unsigned int, AudioBufferList*)  (in au-performance-probe-v10)        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x108bf8  [0x193f08bf8]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109dc4  [0x193f09dc4]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e1c  [0x193f09e1c]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e38  [0x193f09e38]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0x109e70  [0x193f09e70]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5d78  [0x193ed5d78]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5d84  [0x193ed5d84]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5da4  [0x193ed5da4]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5db4  [0x193ed5db4]        5
+        ???  (in libvDSP.dylib)  load address 0x193e00000 + 0xd5dcc  [0x193ed5dcc]        5
+
+Binary Images:
+       0x104c60000 -        0x104c7668f +au-performance-probe-v10 (0) <6D13FDC8-2BF6-3578-9618-0E7496B32B12> /Users/*/Documents/*/au-performance-probe-v10
+       0x112b04000 -        0x1131d9f67 +com.Sattari.SattariAutoPitch (0.5.0 - 0.5.0) <735FA11B-54DD-3BAF-A050-7537EF143344> /Users/*/Documents/*/Sattari Auto Pitch
+       0x117770000 -        0x118bcfffb +libonnxruntime.1.22.0.dylib (0) <68A9B8C5-3327-3D5D-B76E-F5D8DAF524E6> /Users/*/Documents/*/libonnxruntime.1.22.0.dylib
+       0x18526c000 -        0x1852bf4eb  libobjc.A.dylib (950) <7443A268-C9F9-3D65-B497-4F8081799514> /usr/lib/libobjc.A.dylib
+       0x1852c0000 -        0x1852f0c2a  libdyld.dylib (1323.3) <E0C6C827-A8D1-3886-AAA2-51567B79AC29> /usr/lib/system/libdyld.dylib
+       0x1852f1000 -        0x18538ff73  dyld (1.0.0 - 1323.3) <ABFD3247-50AC-3C8E-B72A-83710166E982> /usr/lib/dyld
+       0x185390000 -        0x1853931d0  libsystem_blocks.dylib (96) <BD46B343-1278-35B2-8EA2-C4E7529BFA29> /usr/lib/system/libsystem_blocks.dylib
+       0x185394000 -        0x1853e0b1f  libxpc.dylib (3089.0.11) <0CEC3289-F166-35F6-8CEF-DE3D17EB0228> /usr/lib/system/libxpc.dylib
+       0x1853e1000 -        0x1854017df  libsystem_trace.dylib (1815.0.16) <28139651-FFE2-3795-95AC-1C7CB27A3A9B> /usr/lib/system/libsystem_trace.dylib
+       0x185402000 -        0x1854ae0df  libcorecrypto.dylib (1922.0.25) <A0E62907-B331-3246-9080-3CDA7C308C43> /usr/lib/system/libcorecrypto.dylib
+       0x1854af000 -        0x1854fab8f  libsystem_malloc.dylib (792.1.1) <9DAE12FA-D761-3362-AFAC-978D7020F202> /usr/lib/system/libsystem_malloc.dylib
+       0x1854fb000 -        0x185541e9f  libdispatch.dylib (1542.0.4) <17D849C6-A785-3DBB-BFB5-8321706C4B8D> /usr/lib/system/libdispatch.dylib
+       0x185542000 -        0x185544feb  libsystem_featureflags.dylib (101) <934F53FD-04AE-34AC-9E90-77A1486ACF2F> /usr/lib/system/libsystem_featureflags.dylib
+       0x185545000 -        0x1855c6ff7  libsystem_c.dylib (1725.0.11) <1E2FC910-E211-3A48-90C1-402C82129EA8> /usr/lib/system/libsystem_c.dylib
+       0x1855c7000 -        0x185659e53  libc++.1.dylib (2000.63) <21DFDB11-8328-31D9-A35D-08C1B52621A6> /usr/lib/libc++.1.dylib
+       0x18565a000 -        0x18567492f  libc++abi.dylib (2000.63) <1DB24A4F-6A19-3415-B7C4-79C43340EC7B> /usr/lib/libc++abi.dylib
+       0x185675000 -        0x1856b145f  libsystem_kernel.dylib (12377.1.9) <2EB73BF1-8C71-3E1F-A160-6DA83DC82606> /usr/lib/system/libsystem_kernel.dylib
+       0x1856b2000 -        0x1856beabb  libsystem_pthread.dylib (539) <5D31D65C-2ECF-36DA-84F5-BA4CAAB06ADB> /usr/lib/system/libsystem_pthread.dylib
+       0x1856bf000 -        0x1856c73bf  libsystem_platform.dylib (359.1.2) <36396B66-54EB-30FA-8E3B-E71AE63DA30C> /usr/lib/system/libsystem_platform.dylib
+       0x1856c8000 -        0x1856f7e23  libsystem_info.dylib (600) <4E5BF873-660C-36FE-8E4A-FC916808E458> /usr/lib/system/libsystem_info.dylib
+       0x1856f8000 -        0x185c44f7f  com.apple.CoreFoundation (6.9 - 4040.1.401) <EDB39786-80B1-3BFF-B6C3-E33F2E3CA867> /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation
+       0x185c45000 -        0x185f527bf  com.apple.LaunchServices (1141.1 - 1141.1) <60E2575F-D02A-3963-8384-5AD129CD1E10> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/LaunchServices
+       0x185f53000 -        0x18613617f  com.apple.gpusw.MetalTools (1.0 - 1) <9BE6712B-8ACE-3632-97BB-B4695190FED5> /System/Library/PrivateFrameworks/MetalTools.framework/Versions/A/MetalTools
+       0x186137000 -        0x186918637  libBLAS.dylib (1545.0.14) <2EB32833-7162-3FEC-A86C-7106BC5DEED2> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBLAS.dylib
+       0x186919000 -        0x186a2a79f  com.apple.Lexicon-framework (1.0 - 195) <5189AFB9-DF56-3C71-AAD0-F1926B3CEEFA> /System/Library/PrivateFrameworks/Lexicon.framework/Versions/A/Lexicon
+       0x186a2b000 -        0x186b9d177  libSparse.dylib (184) <D102136B-ED61-3361-8FD2-A50B5F3F90A6> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libSparse.dylib
+       0x186b9e000 -        0x186c31457  com.apple.SystemConfiguration (1.21 - 1.21) <F8530666-C973-313D-8119-A3E659CDA424> /System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration
+       0x186c32000 -        0x186c66f7b  libCRFSuite.dylib (55) <2808D025-A359-33FE-AFBA-5F50F8B09A19> /usr/lib/libCRFSuite.dylib
+       0x186f3e000 -        0x187eca31f  com.apple.Foundation (6.9 - 4040.1.401) <F61E71C3-480F-3691-B656-E1281F60A3E3> /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation
+       0x188088000 -        0x1881ab59f  com.apple.CoreDisplay (291 - 291) <5FECD39C-D26F-3331-A51B-EB20CFBA3487> /System/Library/Frameworks/CoreDisplay.framework/Versions/A/CoreDisplay
+       0x1881ac000 -        0x18857431f  com.apple.audio.AudioToolboxCore (1.0 - 1556.106.10.1) <33C68BF5-B287-3CF0-A6EC-4BFC69EE86E0> /System/Library/PrivateFrameworks/AudioToolboxCore.framework/Versions/A/AudioToolboxCore
+       0x188575000 -        0x1887a0eff  com.apple.CoreText (876.0.0.2 - 876.0.0.2) <7106B906-2BF0-36EF-9905-FE6DDC30D352> /System/Library/Frameworks/CoreText.framework/Versions/A/CoreText
+       0x1887a1000 -        0x188f4d8ff  com.apple.audio.CoreAudio (5.0 - 5.0) <CCE50CC9-9BEF-369E-A5EE-92A41B4B552C> /System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio
+       0x188f4e000 -        0x189374a1f  com.apple.security (7.0 - 61901.1.1) <2C85D94F-5698-3013-8A53-E6D59421C151> /System/Library/Frameworks/Security.framework/Versions/A/Security
+       0x189375000 -        0x189646537  libicucore.A.dylib (76133) <6D2E3A9F-4120-3474-A028-0CEF1A43C743> /usr/lib/libicucore.A.dylib
+       0x189647000 -        0x189651397  libsystem_darwin.dylib (1725.0.11) <B83F8970-B1D7-35C6-8F56-89E2DB5C04BB> /usr/lib/system/libsystem_darwin.dylib
+       0x189652000 -        0x18994b49f  com.apple.CoreServices.CarbonCore (1333 - 1333) <05968DB7-9F1F-3BDF-9F3C-90E934C470D4> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/CarbonCore.framework/Versions/A/CarbonCore
+       0x18994c000 -        0x18998bc8b  com.apple.CoreServicesInternal (505 - 505) <8B9DF585-F789-3B37-9E7D-D7D88377896E> /System/Library/PrivateFrameworks/CoreServicesInternal.framework/Versions/A/CoreServicesInternal
+       0x18998c000 -        0x1899cbbdf  com.apple.CSStore (1141.1 - 1141.1) <1016C6EF-9BD7-379F-B23E-1705F4ACAE84> /System/Library/PrivateFrameworks/CoreServicesStore.framework/Versions/A/CoreServicesStore
+       0x1899cc000 -        0x189ab633f  com.apple.framework.IOKit (2.0.2 - 100222.0.4) <41408CE6-4525-3C70-B469-9830FB87E90A> /System/Library/Frameworks/IOKit.framework/Versions/A/IOKit
+       0x189ab7000 -        0x189ac8ff3  libsystem_notify.dylib (344.0.1) <0E0BAE18-A7A4-399A-8FE0-A640F31553A2> /usr/lib/system/libsystem_notify.dylib
+       0x189ac9000 -        0x189b242e7  libsandbox.1.dylib (2680.0.50) <76C713BE-D0CE-3358-B309-59A375058A60> /usr/lib/libsandbox.1.dylib
+       0x189b25000 -        0x18b220cdf  com.apple.AppKit (6.9 - 2685.10.110) <9AEF8974-703A-3941-9B3D-DE8C5CCB61D0> /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit
+       0x18b221000 -        0x18b3dafbf  com.apple.UIFoundation (1.0 - 1014) <5FBA3004-86A6-3501-937C-F4BDF853CD12> /System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation
+       0x18b3db000 -        0x18b3f121f  com.apple.UniformTypeIdentifiers (709 - 709) <8A68EC1F-D9B6-36D1-85FB-641D48E5B0D4> /System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers
+       0x18b3f2000 -        0x18b63809f  com.apple.desktopservices (26.0 - 1827.0.1) <73338A1D-213B-3CBE-A828-4151D465D984> /System/Library/PrivateFrameworks/DesktopServicesPriv.framework/Versions/A/DesktopServicesPriv
+       0x18b8c8000 -        0x18b99aa7f  libboringssl.dylib (532.0.13) <F325B266-7B80-32FC-9984-A9A412303505> /usr/lib/libboringssl.dylib
+       0x18b99b000 -        0x18bd54a7f  com.apple.CFNetwork (1.0 - 3860.100.1) <10BC915E-16E7-3B21-8E1B-3295A051249F> /System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork
+       0x18bd55000 -        0x18bd6ffbb  libsystem_networkextension.dylib (2205) <627EB451-D762-3680-AF0D-182E35425832> /usr/lib/system/libsystem_networkextension.dylib
+       0x18bd70000 -        0x18bd71067  libenergytrace.dylib (23) <E8FEA7C1-083A-342D-8BBC-9E78DE51097D> /usr/lib/libenergytrace.dylib
+       0x18bd72000 -        0x18bdf1ebf  libMobileGestalt.dylib (1462.0.13.0.1) <253BB775-CDCD-32C5-981E-06E04049B46F> /usr/lib/libMobileGestalt.dylib
+       0x18bdf2000 -        0x18be09ff3  libsystem_asl.dylib (404) <0FD0B166-66DD-38B0-9463-CC35A421828F> /usr/lib/system/libsystem_asl.dylib
+       0x18be0a000 -        0x18be2da93  com.apple.TCC (1.0 - 1) <86EC079D-F432-3B97-9463-0F203B3EB122> /System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC
+       0x18be2e000 -        0x18c3ba57f  com.apple.SkyLight (1.600.0 - 917.39.6) <D0CE7AE7-7855-30EB-B2A9-9549B81F4742> /System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight
+       0x18c3bb000 -        0x18cb114ff  com.apple.CoreGraphics (2.0 - 1957) <6C987BF5-F85B-3C67-8977-CA0F5466FAE2> /System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics
+       0x18cb12000 -        0x18cccc9e3  com.apple.ColorSync (4.13.0 - 3808) <756BF0DE-0A7C-3F23-992A-7804D3B806F3> /System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync
+       0x18cccd000 -        0x18cd391ff  com.apple.HIServices (1.22 - 815) <FD66E806-CFA4-3E6F-81BD-EEFB21BE31FE> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/HIServices
+       0x18d12b000 -        0x18d51169f  com.apple.CoreData (120 - 1518) <6E612EEC-8306-3BA1-B32E-A9712524DAD7> /System/Library/Frameworks/CoreData.framework/Versions/A/CoreData
+       0x18d512000 -        0x18d52dc1f  com.apple.ProtocolBuffer (1 - 310.20.5.29.1) <219854D9-F5FF-3671-AE00-32DADCF0E3BA> /System/Library/PrivateFrameworks/ProtocolBuffer.framework/Versions/A/ProtocolBuffer
+       0x18d52e000 -        0x18d7153a3  libsqlite3.dylib (377) <A21DBA03-168F-3A84-A03E-23C7D401B562> /usr/lib/libsqlite3.dylib
+       0x18d716000 -        0x18d79fabf  com.apple.Accounts (113 - 113) <3A4AB3F7-D03C-3C61-A18F-F9D715BF9036> /System/Library/Frameworks/Accounts.framework/Versions/A/Accounts
+       0x18d7a0000 -        0x18d7b613f  com.apple.commonutilities (8.0 - 900) <550A4956-CAC0-34F7-B27E-91F66A9DFD2D> /System/Library/PrivateFrameworks/CommonUtilities.framework/Versions/A/CommonUtilities
+       0x18d7b7000 -        0x18d8a7f3f  com.apple.BaseBoard (732 - 732) <852B509C-3A64-33C7-AB5E-2544526EFEA2> /System/Library/PrivateFrameworks/BaseBoard.framework/Versions/A/BaseBoard
+       0x18d8a8000 -        0x18d91303f  com.apple.RunningBoardServices (1.0 - 1008.0.2) <4C39BE14-85E8-3038-BDC8-CB1529849050> /System/Library/PrivateFrameworks/RunningBoardServices.framework/Versions/A/RunningBoardServices
+       0x18d914000 -        0x18d987f0f  com.apple.AE (944 - 944) <78E9AB78-E2D7-3E7F-B5D3-B408BEF06CF9> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/AE.framework/Versions/A/AE
+       0x18d988000 -        0x18d999507  libdns_services.dylib (2881.0.25) <27235B75-5ACF-3632-8EDC-591C1A34C0B9> /usr/lib/libdns_services.dylib
+       0x18d99a000 -        0x18d9a23a7  libsystem_symptoms.dylib (2153) <978A0E08-A471-3C68-9837-9163D078DA0E> /usr/lib/system/libsystem_symptoms.dylib
+       0x18d9a3000 -        0x18ee0657f  com.apple.Network (1.0 - 5569.1.3) <CD5F422C-C957-3A1D-A1DD-F5623EF8BB3B> /System/Library/Frameworks/Network.framework/Versions/A/Network
+       0x18ee07000 -        0x18ee36cdf  com.apple.analyticsd (1.0 - 1) <7568A9C7-AA6A-3F6B-91C3-02C822BF6425> /System/Library/PrivateFrameworks/CoreAnalytics.framework/Versions/A/CoreAnalytics
+       0x18ee37000 -        0x18ee388d3  libDiagnosticMessagesClient.dylib (113) <A8E07D31-BD76-3580-8406-C404BD14B0D7> /usr/lib/libDiagnosticMessagesClient.dylib
+       0x18ee39000 -        0x18ee9e81f  com.apple.spotlight.metadata.utilities (1.0 - 2393.405) <72B97DD0-8FAF-36C9-81D4-7E3905DF0586> /System/Library/PrivateFrameworks/MetadataUtilities.framework/Versions/A/MetadataUtilities
+       0x18ee9f000 -        0x18ef2a8ff  com.apple.Metadata (26.0 - 2393.405) <53E0105D-0A2E-3F5D-A765-B789104D8971> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Metadata
+       0x18ef2b000 -        0x18ef3421b  com.apple.DiskArbitration (2.7 - 2.7) <62716509-39BA-3A3C-922B-8EC7788C8867> /System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration
+       0x18ef35000 -        0x18f36b27f  com.apple.vImage (8.1 - 627.1.1) <F195E3E4-BA1C-3642-9173-2CEA732AF4D9> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vImage.framework/Versions/A/vImage
+       0x18f36c000 -        0x18f77427f  com.apple.QuartzCore (1193.18.35 - 1193.18.35) <1ABB61D7-D221-33B6-9DE1-2392C54A5112> /System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore
+       0x18f775000 -        0x18f7c711f  libFontRegistry.dylib (403) <45AD23BD-0899-3899-AE87-E6BA1BBB58F1> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/ATS.framework/Versions/A/Resources/libFontRegistry.dylib
+       0x18f7c8000 -        0x18f94f9ff  com.apple.coreui (2.1 - 969) <C6F84ABE-7D45-3E22-AB01-2248F91E29A9> /System/Library/PrivateFrameworks/CoreUI.framework/Versions/A/CoreUI
+       0x18f950000 -        0x18fa881bf  com.apple.ViewBridge (828 - 828) <937D588D-F9B7-3F75-A4CD-2011AFABDB3E> /System/Library/PrivateFrameworks/ViewBridge.framework/Versions/A/ViewBridge
+       0x18fa89000 -        0x18fa92e7f  com.apple.PerformanceAnalysis (1.412 - 412) <DD12CF17-2850-3C6F-B2B6-D0CA279DBCAA> /System/Library/PrivateFrameworks/PerformanceAnalysis.framework/Versions/A/PerformanceAnalysis
+       0x18fa93000 -        0x18faa0aff  com.apple.OpenDirectory (26.0 - 646) <71861626-D1C3-3188-8082-8B8FEFB3790F> /System/Library/Frameworks/OpenDirectory.framework/Versions/A/OpenDirectory
+       0x18faa1000 -        0x18fabf137  com.apple.CFOpenDirectory (26.0 - 646) <19A1634A-248D-36E4-94B8-53CFDC367454> /System/Library/Frameworks/OpenDirectory.framework/Versions/A/Frameworks/CFOpenDirectory.framework/Versions/A/CFOpenDirectory
+       0x18fac0000 -        0x18facd91b  com.apple.CoreServices.FSEvents (1407 - 1407) <60279A5E-07A1-3E0B-B948-3EA4FF0FE344> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Versions/A/FSEvents
+       0x18face000 -        0x18faf70ff  com.apple.coreservices.SharedFileList (225 - 225) <2DCABB3D-0198-30C6-B22A-F10AC3951CCE> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/SharedFileList.framework/Versions/A/SharedFileList
+       0x18faf8000 -        0x18fafb0af  libapp_launch_measurement.dylib (17) <C720BDED-8D61-3AB5-846E-7D89305D251D> /usr/lib/libapp_launch_measurement.dylib
+       0x18fafc000 -        0x18fb4569f  com.apple.CoreAutoLayout (1.0 - 34) <15883BD7-F4B9-3866-89CC-7136D42F9BED> /System/Library/PrivateFrameworks/CoreAutoLayout.framework/Versions/A/CoreAutoLayout
+       0x18fb46000 -        0x18fc2ca8b  libxml2.2.dylib (39.8) <38307A1A-F175-3558-81B4-A75155EBF81E> /usr/lib/libxml2.2.dylib
+       0x18fc2d000 -        0x18fcb089f  com.apple.CoreVideo (1.8 - 0.0) <26C73DC4-D151-31B2-A880-F36F67387DC4> /System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo
+       0x18fcb1000 -        0x18fcb3f5f  com.apple.loginsupport (3.0 - 264) <BAB74ED5-1D88-330D-9820-E8856B77F819> /System/Library/PrivateFrameworks/login.framework/Versions/A/Frameworks/loginsupport.framework/Versions/A/loginsupport
+       0x18fcb4000 -        0x18fcef1bf  com.apple.aps.framework (4.0 - 4.0) <26980086-09C9-33EF-91F4-F10794C09825> /System/Library/PrivateFrameworks/ApplePushService.framework/Versions/A/ApplePushService
+       0x18fcf0000 -        0x18fd1c47f  com.apple.UserManagement (1.0 - 1) <47241670-C536-3FC1-AB9F-69492E7DCDD3> /System/Library/PrivateFrameworks/UserManagement.framework/Versions/A/UserManagement
+       0x19020e000 -        0x190a342ff  com.apple.CoreML (1.0 - 3500.32.1) <10DFDBFF-A405-3A5F-8A2F-FDCA22044CCB> /System/Library/Frameworks/CoreML.framework/Versions/A/CoreML
+       0x190a35000 -        0x19163317f  libwebrtc.dylib (622.1.22.11.15) <A403A24E-87C6-3665-8F99-7B5A14008B56> /System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/Frameworks/libwebrtc.dylib
+       0x191634000 -        0x1918a733f  com.apple.corelocation (3056.0.25.3.2 - 3056.0.25.3.2) <C52E0ABD-A449-3A30-9E63-E54B91FCF1D2> /System/Library/Frameworks/CoreLocation.framework/Versions/A/CoreLocation
+       0x1918a8000 -        0x1918de847  libsystem_containermanager.dylib (725.0.13) <029BBE3D-7F39-3157-B26D-20B43466473B> /usr/lib/system/libsystem_containermanager.dylib
+       0x1918df000 -        0x1918fb3ff  com.apple.IOSurface (392.5 - 392.5) <2F2F6BC0-67E9-3AF9-A77A-619AD5D167D5> /System/Library/Frameworks/IOSurface.framework/Versions/A/IOSurface
+       0x1918fc000 -        0x191905fdf  com.apple.IOAccelerator (486 - 486) <1A0F1A3D-E6DD-32CC-9C5C-0FF9B13D1722> /System/Library/PrivateFrameworks/IOAccelerator.framework/Versions/A/IOAccelerator
+       0x191906000 -        0x191be91ff  com.apple.Metal (370.63.1 - 370.63.1) <1941BA9C-CD02-3C59-8F38-D54843E73F5A> /System/Library/Frameworks/Metal.framework/Versions/A/Metal
+       0x191bea000 -        0x191c12d7f  com.apple.audio.caulk (1.0 - 214) <C0B3ABCB-2CD0-3204-901D-FAED84255F1F> /System/Library/PrivateFrameworks/caulk.framework/Versions/A/caulk
+       0x191c13000 -        0x191dcca1f  com.apple.CoreMedia (1.0 - 3255.79.5.9) <A784EA9C-42E0-3312-B56E-71EF8C2C13CD> /System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia
+       0x191dcd000 -        0x1920914df  libFontParser.dylib (435.0.0.1) <98FC2B95-47E8-3D32-973A-AD3DCFB965A9> /System/Library/PrivateFrameworks/FontServices.framework/libFontParser.dylib
+       0x192092000 -        0x1923946ff  com.apple.HIToolbox (2.1.1 - 1246.1) <F369023F-1A24-3F3F-9056-6F5248071E8C> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/HIToolbox.framework/Versions/A/HIToolbox
+       0x192395000 -        0x1923a959f  com.apple.framework.DFRFoundation (1.0 - 293) <0548C94C-598C-3C31-B414-F327D9CC1CF8> /System/Library/PrivateFrameworks/DFRFoundation.framework/Versions/A/DFRFoundation
+       0x1923aa000 -        0x1923af31f  com.apple.dt.XCTTargetBootstrap (26.0 - 24248) <5A362332-F416-3203-AEB6-459F25181751> /System/Library/PrivateFrameworks/XCTTargetBootstrap.framework/Versions/A/XCTTargetBootstrap
+       0x1923b0000 -        0x1923edbdf  com.apple.CoreSVG (1.0 - 341) <9E57425F-8D2E-31E7-A465-37386166C198> /System/Library/PrivateFrameworks/CoreSVG.framework/Versions/A/CoreSVG
+       0x1923ee000 -        0x19272ed3f  com.apple.ImageIO (3.3.0 - 2773.0.4.1) <0C3FF0B3-66F7-3736-A878-06043C73FB40> /System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO
+       0x19272f000 -        0x192c26c9f  com.apple.CoreImage (19.0.0 - 1592) <6E8ED2C4-4F73-3571-895A-DA5FFD0F8CFC> /System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage
+       0x192c27000 -        0x192cd917f  com.apple.MetalPerformanceShaders.MPSCore (1.0 - 1) <1724F92C-B77B-318E-AEB9-F94035CDE349> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSCore.framework/Versions/A/MPSCore
+       0x192cda000 -        0x192cde66f  libsystem_configuration.dylib (1385.0.7) <6B59700C-7AA8-300D-8E0B-10A01FDF2E7D> /usr/lib/system/libsystem_configuration.dylib
+       0x192cdf000 -        0x192ce56a7  libsystem_sandbox.dylib (2680.0.50) <B7204A7E-874B-302C-A691-5023A8913F96> /usr/lib/system/libsystem_sandbox.dylib
+       0x192ce6000 -        0x192ce717f  com.apple.AggregateDictionary (1.0 - 1) <C4B11B4E-412D-3714-B790-5EC59FE94D8F> /System/Library/PrivateFrameworks/AggregateDictionary.framework/Versions/A/AggregateDictionary
+       0x192ce8000 -        0x192cec633  com.apple.AppleSystemInfo (3.1.5 - 3.1.5) <5700A134-FCC8-3283-BF9E-5A5675ACC193> /System/Library/PrivateFrameworks/AppleSystemInfo.framework/Versions/A/AppleSystemInfo
+       0x192ced000 -        0x192cee44f  liblangid.dylib (140) <E9CD8AA2-0881-3991-9F95-0487EA9CAE3B> /usr/lib/liblangid.dylib
+       0x192cef000 -        0x192e1093f  com.apple.CoreNLP (1.0 - 313) <3ED1F54D-85C9-3835-804F-F3C34FF5D3B0> /System/Library/PrivateFrameworks/CoreNLP.framework/Versions/A/CoreNLP
+       0x192e11000 -        0x192e179df  com.apple.LinguisticData (1.0 - 483.10) <EFF5014C-6EB3-3B1D-B6C3-AB271446D1B5> /System/Library/PrivateFrameworks/LinguisticData.framework/Versions/A/LinguisticData
+       0x192e18000 -        0x193dff0a3  libBNNS.dylib (1860.0.16) <201C13B3-2D86-3193-B68C-05B84297598A> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBNNS.dylib
+       0x193e00000 -        0x193f1ae57  libvDSP.dylib (1121) <7A92C14B-408E-38E5-BBCE-A70E160E90E7> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libvDSP.dylib
+       0x193f1b000 -        0x193f50a5f  com.apple.CoreEmoji (1.0 - 260) <3A0DBF40-9350-3084-BD98-FB200E517329> /System/Library/PrivateFrameworks/CoreEmoji.framework/Versions/A/CoreEmoji
+       0x193f51000 -        0x193f622eb  com.apple.IOMobileFramebuffer (343.0.0 - 343.0.0) <55020764-1CC2-3FD6-A3FF-45CBBB293974> /System/Library/PrivateFrameworks/IOMobileFramebuffer.framework/Versions/A/IOMobileFramebuffer
+       0x193f63000 -        0x193fe50df  com.apple.framework.CoreWLAN (16.0 - 1657) <9922DE06-A7EB-3AF9-A0D7-929F98A67D44> /System/Library/Frameworks/CoreWLAN.framework/Versions/A/CoreWLAN
+       0x193fe6000 -        0x19416065f  com.apple.CoreUtils (8.0 - 800.15) <FC7F8EED-5DC7-3618-BC2A-AD20F0667EA6> /System/Library/PrivateFrameworks/CoreUtils.framework/Versions/A/CoreUtils
+       0x194161000 -        0x19417efbf  com.apple.MobileKeyBag (2.0 - 1.0) <34A231C4-0178-3E47-A014-8EC831F0C23E> /System/Library/PrivateFrameworks/MobileKeyBag.framework/Versions/A/MobileKeyBag
+       0x19417f000 -        0x19418d19f  com.apple.AssertionServices (1.0 - 1008.0.2) <8E2B858E-2511-3718-B602-EFB54ABFF2E1> /System/Library/PrivateFrameworks/AssertionServices.framework/Versions/A/AssertionServices
+       0x19418e000 -        0x194220ebf  com.apple.securityfoundation (6.0 - 55293) <22948566-1D3A-39C3-9274-80BD9B9604D1> /System/Library/Frameworks/SecurityFoundation.framework/Versions/A/SecurityFoundation
+       0x194221000 -        0x194251d1f  com.apple.coreservices.BackgroundTaskManagement (1.0 - 104) <84C39FD8-695E-3A27-B99E-844D8DCEDE53> /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Versions/A/BackgroundTaskManagement
+       0x19425d000 -        0x1942601fb  libquarantine.dylib (196.0.1) <ED58E0DD-9ECA-30D3-AB04-70CCBDF87976> /usr/lib/system/libquarantine.dylib
+       0x194261000 -        0x19426c323  libCheckFix.dylib (33) <127CC624-74C8-3E47-BC34-7EBE52B54597> /usr/lib/libCheckFix.dylib
+       0x19426d000 -        0x19428450f  libcoretls.dylib (186) <88923B57-FEF8-3A11-8B5B-2057FEC7D306> /usr/lib/libcoretls.dylib
+       0x194285000 -        0x1942962eb  libbsm.0.dylib (90) <773B5006-6937-3941-87CF-6F334966C5E6> /usr/lib/libbsm.0.dylib
+       0x194297000 -        0x1942f7e7b  libmecab.dylib (1120) <E2FCF0A4-B14B-3A6D-AAA9-2CCB97A9240F> /usr/lib/libmecab.dylib
+       0x1942f8000 -        0x1942fa43b  libgermantok.dylib (31) <72D1FE12-177B-342F-9F02-8671D5EF4871> /usr/lib/libgermantok.dylib
+       0x1942fb000 -        0x19430f47f  libLinearAlgebra.dylib (1545.0.14) <F87FAE15-0131-3A95-B575-093DD11DB227> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLinearAlgebra.dylib
+       0x194310000 -        0x19455cadf  com.apple.MetalPerformanceShaders.MPSNeuralNetwork (1.0 - 1) <D8888DE3-1D4E-391B-9777-459157A33C7F> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSNeuralNetwork.framework/Versions/A/MPSNeuralNetwork
+       0x19455d000 -        0x1945b167f  com.apple.MetalPerformanceShaders.MPSRayIntersector (1.0 - 1) <35F99E3B-E43A-311B-A892-3D66E34D573F> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSRayIntersector.framework/Versions/A/MPSRayIntersector
+       0x1945b2000 -        0x1947477ff  com.apple.MLCompute (1.0 - 1) <354C1141-DD68-3411-876D-869F1A658B26> /System/Library/Frameworks/MLCompute.framework/Versions/A/MLCompute
+       0x194748000 -        0x19477941f  com.apple.MetalPerformanceShaders.MPSMatrix (1.0 - 1) <8011624F-9343-3068-8D30-51576D697719> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSMatrix.framework/Versions/A/MPSMatrix
+       0x19477a000 -        0x19492f23f  com.apple.MetalPerformanceShaders.MPSNDArray (1.0 - 1) <D2848E42-CFD1-3EA7-8480-D6A59AB98965> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSNDArray.framework/Versions/A/MPSNDArray
+       0x194930000 -        0x1949c479f  com.apple.MetalPerformanceShaders.MPSImage (1.0 - 1) <074812B9-3006-36E0-8050-72E0EF31B864> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSImage.framework/Versions/A/MPSImage
+       0x1949c5000 -        0x1949d0343  com.apple.AppleFSCompression (174 - 1.0) <458F81CA-EB15-317E-B826-B9316496A8EB> /System/Library/PrivateFrameworks/AppleFSCompression.framework/Versions/A/AppleFSCompression
+       0x1949d1000 -        0x1949dd983  libbz2.1.0.dylib (47) <7F99DE96-C11F-3D4A-8BEA-F6DB336315D4> /usr/lib/libbz2.1.0.dylib
+       0x1949de000 -        0x1949e510b  libsystem_coreservices.dylib (188) <A8A4FE79-E9CE-3C05-808D-9DE53977E3C6> /usr/lib/system/libsystem_coreservices.dylib
+       0x1949e6000 -        0x194a182bf  com.apple.CoreServices.OSServices (1141.1 - 1141.1) <EB447DF0-90E6-3EB5-9CBB-3C5D794A6677> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/OSServices.framework/Versions/A/OSServices
+       0x194a19000 -        0x194d6bc9f  com.apple.AuthKit (1.0 - 1) <60A5A833-53EF-3817-921E-5D7FED2D6123> /System/Library/PrivateFrameworks/AuthKit.framework/Versions/A/AuthKit
+       0x194d6c000 -        0x194dbc31f  com.apple.UserNotifications (1.0 - 640.0.1) <BDDF9195-257B-303A-904C-287605C8AFC5> /System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications
+       0x194dbd000 -        0x194f0939f  com.apple.CoreSpotlight (1.0 - 2393.405) <410A4F53-130E-3911-82AC-C3D4A21A7B68> /System/Library/Frameworks/CoreSpotlight.framework/Versions/A/CoreSpotlight
+       0x194f0a000 -        0x194f1918f  libz.1.dylib (100) <E42D998C-59EF-3D70-9363-9BB2F3077955> /usr/lib/libz.1.dylib
+       0x194f1a000 -        0x194f578b7  libsystem_m.dylib (3307.0.1) <83BA9FD3-4E11-3C37-AF2F-34AFAA203301> /usr/lib/system/libsystem_m.dylib
+       0x194f58000 -        0x194f58c9b  libcharset.1.dylib (113) <3D39A158-6A4E-36C7-BBC6-2313F29DAD7E> /usr/lib/libcharset.1.dylib
+       0x194f59000 -        0x194f5c537  libmacho.dylib (1030.6.3) <FB98601C-60DB-3D5D-834C-87250AE97CAD> /usr/lib/system/libmacho.dylib
+       0x194f5d000 -        0x194f75dfb  libkxld.dylib (12377.1.9) <B2D9EAC0-B72A-3123-820E-FA434CC85961> /usr/lib/system/libkxld.dylib
+       0x194f76000 -        0x194f8362f  libcommonCrypto.dylib (600035) <C5AB2E8E-1959-3341-B1DE-AD770F63689F> /usr/lib/system/libcommonCrypto.dylib
+       0x194f84000 -        0x194f8db0b  libunwind.dylib (1900.125) <6706BE80-9222-389B-BBC4-0DECA6FEE37F> /usr/lib/system/libunwind.dylib
+       0x194f8e000 -        0x194f95319  liboah.dylib (362) <4BA14AEC-4DD2-32D2-BD57-86191F088278> /usr/lib/liboah.dylib
+       0x194f96000 -        0x194fa06ff  libcopyfile.dylib (230.0.1.0.1) <FD20B81E-EA30-3D96-805E-45D65A70151E> /usr/lib/system/libcopyfile.dylib
+       0x194fa1000 -        0x194fa495f  libcompiler_rt.dylib (103.3) <FC2EAAE6-5773-3F9E-B5B1-111E55081E8A> /usr/lib/system/libcompiler_rt.dylib
+       0x194fa5000 -        0x194fa9a1b  libsystem_collections.dylib (1725.0.11) <4D48025A-6744-309B-9085-5AE36F8E17F1> /usr/lib/system/libsystem_collections.dylib
+       0x194faa000 -        0x194fad2bf  libsystem_secinit.dylib (168.0.3) <5CBD67B8-69E3-3E57-916E-8989EC05611E> /usr/lib/system/libsystem_secinit.dylib
+       0x194fae000 -        0x194fb0b57  libremovefile.dylib (84) <A51AC2D9-0595-33D1-B11F-E594D7B70641> /usr/lib/system/libremovefile.dylib
+       0x194fb1000 -        0x194fb1f27  libkeymgr.dylib (31) <E35A3B55-412F-32CE-AB32-2C2F0EB98B7F> /usr/lib/system/libkeymgr.dylib
+       0x194fb2000 -        0x194fbaf87  libsystem_dnssd.dylib (2881.0.25) <698A86B3-1913-3A4F-A1E7-B42035AF2E62> /usr/lib/system/libsystem_dnssd.dylib
+       0x194fbb000 -        0x194fc00b3  libcache.dylib (95) <708DF955-9A54-3E51-A9B5-1B1BAA00ADC3> /usr/lib/system/libcache.dylib
+       0x194fc1000 -        0x194fc2cf3  libSystem.B.dylib (1356) <BD5B2A22-2FC5-323E-84AD-7DB1AA09C9B5> /usr/lib/libSystem.B.dylib
+       0x194fc3000 -        0x194fc503f  libfakelink.dylib (5) <5BACB8B5-0530-3514-8B40-50F89E38B514> /usr/lib/libfakelink.dylib
+       0x194fc6000 -        0x194fc6a63  com.apple.SoftLinking (1.0 - 67) <A88E1EFB-F99C-3BCA-8A94-5129040DDF63> /System/Library/PrivateFrameworks/SoftLinking.framework/Versions/A/SoftLinking
+       0x194ffc000 -        0x1950031bb  libiconv.2.dylib (113) <1ABE251C-6DB9-34D5-ACE7-086C6D10CC37> /usr/lib/libiconv.2.dylib
+       0x195017000 -        0x19510e88f  libarchive.2.dylib (158) <0AF03CBC-4B26-394C-8094-4EA7E831AA29> /usr/lib/libarchive.2.dylib
+       0x19510f000 -        0x1951767cf  com.apple.SearchKit (1.4.2 - 1.4.2) <5CD6729A-C152-3316-BD03-F4BD69801235> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/SearchKit.framework/Versions/A/SearchKit
+       0x195177000 -        0x19517f0ff  libThaiTokenizer.dylib (28) <C8E086A9-D2EA-3E4F-AF39-69961B132ED7> /usr/lib/libThaiTokenizer.dylib
+       0x195180000 -        0x1951a3a87  com.apple.applesauce (1.0 - 17.1) <D0E6BC6C-C6CA-382B-B562-F3CE860184FA> /System/Library/PrivateFrameworks/AppleSauce.framework/Versions/A/AppleSauce
+       0x1951a4000 -        0x1951bbf77  libapple_nghttp2.dylib (32) <21A86994-82B9-38FD-BC14-82C22EFCEC83> /usr/lib/libapple_nghttp2.dylib
+       0x1951bc000 -        0x1951e2abf  libSparseBLAS.dylib (1545.0.14) <D1DE0AE7-A99D-3F67-ABC8-706FE4E8ACC8> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libSparseBLAS.dylib
+       0x1951e3000 -        0x1951e459f  com.apple.MetalPerformanceShaders.MetalPerformanceShaders (1.0 - 1) <A6EE4B7C-A963-3623-A2CA-DE864DC7FABC> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/MetalPerformanceShaders
+       0x1951e5000 -        0x1951eb02f  libpam.2.dylib (35) <C2854707-1F7B-30DB-B94A-5F505F97F49E> /usr/lib/libpam.2.dylib
+       0x1951ec000 -        0x1952bd14f  libcompression.dylib (190.0.1) <43B62FAB-E0CE-30F9-9015-5691277BA06D> /usr/lib/libcompression.dylib
+       0x1952be000 -        0x1952c21f7  libQuadrature.dylib (8) <85339DFE-05F4-33B3-AECC-428EAEAF656B> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libQuadrature.dylib
+       0x1952c3000 -        0x19652ba47  libLAPACK.dylib (1545.0.14) <641E7962-5790-302D-9578-CA32597B8C47> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLAPACK.dylib
+       0x19652c000 -        0x19658375f  com.apple.DictionaryServices (1.2 - 372) <33BAC32E-73E3-3AE3-8B99-770AF256FBEE> /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/DictionaryServices.framework/Versions/A/DictionaryServices
+       0x196584000 -        0x1965a288f  liblzma.5.dylib (21) <CF35E147-F7EC-3B54-9B56-2316AC2F204B> /usr/lib/liblzma.5.dylib
+       0x1965a3000 -        0x1965a4867  libcoretls_cfhelpers.dylib (186) <2592C019-967F-3252-B736-D77B9EFF4A47> /usr/lib/libcoretls_cfhelpers.dylib
+       0x1965a5000 -        0x196614b4f  com.apple.APFS (2632.0.84 - 2632.0.84) <47291008-A066-3756-B8BE-94DF6AE3C015> /System/Library/PrivateFrameworks/APFS.framework/Versions/A/APFS
+       0x196615000 -        0x19662365b  libxar.1.dylib (501) <417A49A2-0467-33AD-93D8-70ECDE957BFF> /usr/lib/libxar.1.dylib
+       0x196624000 -        0x1966278bb  libutil.dylib (73) <B6D61DE2-6CD4-37E9-B579-2E8B6383C3C0> /usr/lib/libutil.dylib
+       0x196628000 -        0x196652e37  libxslt.1.dylib (21.12) <C6DBBF25-3E75-37AB-AFF4-9B1762C6BD57> /usr/lib/libxslt.1.dylib
+       0x19665b000 -        0x1966d50e7  libvMisc.dylib (1121) <80BF0060-3FD6-3720-813D-017E8ABFAA0A> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libvMisc.dylib
+       0x1966d6000 -        0x1967664ff  libate.dylib (3.0.9) <8B6FBD1C-8542-3708-B030-7E88CD75CBE1> /usr/lib/libate.dylib
+       0x196767000 -        0x19676f9eb  libIOReport.dylib (107) <292BE509-55D8-3452-9641-E583AE5D098F> /usr/lib/libIOReport.dylib
+       0x196770000 -        0x19678349f  com.apple.CrashReporterSupport (10.13 - 15138) <DC819FE2-F50D-34A3-88DD-4948776CDE79> /System/Library/PrivateFrameworks/CrashReporterSupport.framework/Versions/A/CrashReporterSupport
+       0x1968c7000 -        0x19690881f  com.apple.pluginkit.framework (1.0 - 1) <967024A8-5199-35BC-AD6B-18955079500E> /System/Library/PrivateFrameworks/PlugInKit.framework/Versions/A/PlugInKit
+       0x196909000 -        0x19691060b  libMatch.1.dylib (49) <4187CD12-6433-3B43-88EA-EB3F985FA291> /usr/lib/libMatch.1.dylib
+       0x196911000 -        0x19697ea5f  libCoreStorage.dylib (566) <AB74DC2D-3576-395F-A05A-991D1ECA9280> /usr/lib/libCoreStorage.dylib
+       0x19697f000 -        0x1969c7ee7  com.apple.AppleVAFramework (6.2.10 - 6.2.10) <C5738142-2297-330B-9B84-8CF28EFDD3C5> /System/Library/PrivateFrameworks/AppleVA.framework/Versions/A/AppleVA
+       0x1969c8000 -        0x1969e2277  libexpat.1.dylib (43) <4B473812-533A-3FD9-BA8B-D53CF5581C92> /usr/lib/libexpat.1.dylib
+       0x1969e3000 -        0x1969ecbab  libheimdal-asn1.dylib (710.0.1) <E5194A1D-6566-3D30-BEFC-1932DD84900E> /usr/lib/libheimdal-asn1.dylib
+       0x1969ed000 -        0x196a4c05f  com.apple.IconFoundation (494 - 494) <80FEFC59-4385-345E-8941-B72686B5A860> /System/Library/PrivateFrameworks/IconFoundation.framework/Versions/A/IconFoundation
+       0x196a4d000 -        0x196b066ff  com.apple.IconServices (494 - 494) <274D9358-21EE-388B-9CBB-12FD02B160E2> /System/Library/PrivateFrameworks/IconServices.framework/Versions/A/IconServices
+       0x196b07000 -        0x196bbc57f  com.apple.MediaExperience (1.0 - 1) <28725332-9F6A-3177-B6DB-546C164863B8> /System/Library/PrivateFrameworks/MediaExperience.framework/Versions/A/MediaExperience
+       0x196be9000 -        0x196bf87bf  com.apple.GraphVisualizer (1.0 - 307) <FF062304-D5D7-3BF6-9E9D-A3FA86C3668C> /System/Library/PrivateFrameworks/GraphVisualizer.framework/Versions/A/GraphVisualizer
+       0x196bf9000 -        0x196c394bf  com.apple.OTSVG (1.0 - 876.0.0.2) <AA156302-EB40-34E4-96A0-47C241A25818> /System/Library/PrivateFrameworks/OTSVG.framework/Versions/A/OTSVG
+       0x196c3a000 -        0x196c46c5f  com.apple.xpc.AppServerSupport (1.0 - 3089.0.11) <DF8BB85D-3F9A-318C-B6C1-E67A0F120438> /System/Library/PrivateFrameworks/AppServerSupport.framework/Versions/A/AppServerSupport
+       0x196c47000 -        0x196c4dbdf  libspindump.dylib (407) <9B6C1EE8-3589-3597-BE70-5ACE8D9B3FB6> /usr/lib/libspindump.dylib
+       0x196c4e000 -        0x196d0ef3f  com.apple.Heimdal (4.0 - 2.0) <BA18F858-691B-35F3-B071-9D9D29A5E241> /System/Library/PrivateFrameworks/Heimdal.framework/Versions/A/Heimdal
+       0x196d33000 -        0x196e9e79f  com.apple.corebrightness (1.0 - 1) <4BEF2006-74A0-30BF-80A0-717D4200C6F1> /System/Library/PrivateFrameworks/CoreBrightness.framework/Versions/A/CoreBrightness
+       0x196f4f000 -        0x196fc45e3  com.apple.bom (14.0 - 270) <5E782092-ACDD-397B-B133-3D9AB58644B6> /System/Library/PrivateFrameworks/Bom.framework/Versions/A/Bom
+       0x196fc5000 -        0x197009da7  com.apple.AppleJPEG (1.0 - 1) <103835F2-8074-3773-B68C-5B512E50E80E> /System/Library/PrivateFrameworks/AppleJPEG.framework/Versions/A/AppleJPEG
+       0x19700a000 -        0x1970fa33f  libJP2.dylib (2773.0.4.1) <14BBB930-6A02-36EE-BA41-87750229573D> /System/Library/Frameworks/ImageIO.framework/Versions/A/Resources/libJP2.dylib
+       0x1970fb000 -        0x1970fce37  com.apple.WatchdogClient.framework (1.0 - 322.0.6) <DF89D9C5-8350-3FC2-BC2C-80DCF9144C16> /System/Library/PrivateFrameworks/WatchdogClient.framework/Versions/A/WatchdogClient
+       0x1970fd000 -        0x197142c1f  com.apple.MultitouchSupport.framework (9400.24 - 9400.24) <F0C5D0BB-C3F7-3D24-8956-896F8965FFCF> /System/Library/PrivateFrameworks/MultitouchSupport.framework/Versions/A/MultitouchSupport
+       0x197143000 -        0x19768ba5f  com.apple.VideoToolbox (1.0 - 3255.79.5.9) <B0A5E04A-0A9E-3D15-8DF8-A792334C54C9> /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox
+       0x19768c000 -        0x1976b16b7  libAudioToolboxUtility.dylib (1556.106.10.1) <5743E39D-DA08-323B-9B94-5590DE5F4A1C> /usr/lib/libAudioToolboxUtility.dylib
+       0x1976b2000 -        0x1976dd447  libPng.dylib (2773.0.4.1) <C482095A-43F3-34B7-9550-EBDB65F72B4F> /System/Library/Frameworks/ImageIO.framework/Versions/A/Resources/libPng.dylib
+       0x1976de000 -        0x19773fc67  libTIFF.dylib (2773.0.4.1) <FB403E65-C047-3F79-9089-2EFAC1090CF6> /System/Library/Frameworks/ImageIO.framework/Versions/A/Resources/libTIFF.dylib
+       0x197740000 -        0x19775fd2b  com.apple.IOPresentment (67 - 67) <BA87F066-6A02-39EF-ADAA-D3A1E81BF290> /System/Library/PrivateFrameworks/IOPresentment.framework/Versions/A/IOPresentment
+       0x197760000 -        0x1977647fb  com.apple.GPUWrangler (8.1.11 - 8.1.11) <6EF6A5BC-3C67-317D-8468-8C00C01B7D97> /System/Library/PrivateFrameworks/GPUWrangler.framework/Versions/A/GPUWrangler
+       0x197765000 -        0x19776794b  libRadiance.dylib (2773.0.4.1) <558735C5-D2D2-3B75-A3EA-BDE5A601BA3E> /System/Library/Frameworks/ImageIO.framework/Versions/A/Resources/libRadiance.dylib
+       0x197768000 -        0x19776d653  com.apple.DSExternalDisplay (3.1 - 380) <D15ACD34-4163-32EF-8BA5-F3F5622C3014> /System/Library/PrivateFrameworks/DSExternalDisplay.framework/Versions/A/DSExternalDisplay
+       0x19776e000 -        0x1977990ff  libJPEG.dylib (2773.0.4.1) <8023BC4B-69D6-3364-BB2D-24F412E50DC0> /System/Library/Frameworks/ImageIO.framework/Versions/A/Resources/libJPEG.dylib
+       0x19779a000 -        0x1977c783f  com.apple.ATSUI (1.0 - 1) <F0E3ABED-351E-3366-AF7F-3CB9D045A48C> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/ATSUI.framework/Versions/A/ATSUI
+       0x1977c8000 -        0x1977cda5b  libGIF.dylib (2773.0.4.1) <E7783315-5291-32B4-8BDA-48A28A59D6BF> /System/Library/Frameworks/ImageIO.framework/Versions/A/Resources/libGIF.dylib
+       0x1977ce000 -        0x1977de0bf  com.apple.CMCaptureCore (1.0 - 664.6.4) <96A1791A-DD48-3818-BB8C-0F235BEB0656> /System/Library/PrivateFrameworks/CMCaptureCore.framework/Versions/A/CMCaptureCore
+       0x1977df000 -        0x19785581f  com.apple.print.framework.PrintCore (19 - 601) <57B71943-7FD6-353A-8513-9FD06F3A3751> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/PrintCore.framework/Versions/A/PrintCore
+       0x197856000 -        0x1978f501f  com.apple.TextureIO (3.10.12 - 3.10.12) <DA2C80A5-07F3-3970-BDAD-239DBE4A0CE9> /System/Library/PrivateFrameworks/TextureIO.framework/Versions/A/TextureIO
+       0x1978f6000 -        0x197bfdcdf  com.apple.InternationalSupport (1.0 - 74) <791CEADB-4B6B-38F4-8944-F04C5CCFE9E5> /System/Library/PrivateFrameworks/InternationalSupport.framework/Versions/A/InternationalSupport
+       0x197bfe000 -        0x197c4f5bf  com.apple.datadetectorscore (8.0 - 818) <01AD7B41-EC85-3DB8-830C-30CD7B609C93> /System/Library/PrivateFrameworks/DataDetectorsCore.framework/Versions/A/DataDetectorsCore
+       0x197c50000 -        0x197cbdc7f  com.apple.UserActivity (551 - 551) <76EE897C-1057-3D28-85EF-400E8D3A63CC> /System/Library/PrivateFrameworks/UserActivity.framework/Versions/A/UserActivity
+       0x197cbe000 -        0x19876b31f  com.apple.MediaToolbox (1.0 - 3255.79.5.9) <2FFBF64C-6CF1-345F-AE8A-32D60948407C> /System/Library/Frameworks/MediaToolbox.framework/Versions/A/MediaToolbox
+       0x19876c000 -        0x1987daf1b  libusrtcp.dylib (5569.1.3) <954B51C8-60AB-38A8-B25E-BFD5024A7AD9> /usr/lib/libusrtcp.dylib
+       0x1987db000 -        0x198d66f3f  libswiftCore.dylib (6.1.0 - 6.2.0.17.15) <94D8188D-433E-31E1-9F66-D93E1076121B> /usr/lib/swift/libswiftCore.dylib
+       0x198d67000 -        0x198ddf07f  com.apple.imfoundation (10.0 - 1000) <73A6F3D3-F138-3554-B7A3-BDAD1EB63F4A> /System/Library/PrivateFrameworks/IMFoundation.framework/Versions/A/IMFoundation
+       0x198de0000 -        0x198e18f7f  com.apple.locationsupport (3056.0.25.3.2 - 3056.0.25.3.2) <04458AE2-AF0B-3299-9233-76BE706BA74D> /System/Library/PrivateFrameworks/LocationSupport.framework/Versions/A/LocationSupport
+       0x198e19000 -        0x198e6fd9f  libSessionUtility.dylib (398.109) <D8676633-5B0D-3776-816C-A78F29F6C1D3> /System/Library/PrivateFrameworks/AudioSession.framework/libSessionUtility.dylib
+       0x198e70000 -        0x199047d9f  com.apple.audio.toolbox.AudioToolbox (1.14 - 1.14) <012D97BA-1C0E-3867-B6A5-D0DDA9B2CF03> /System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox
+       0x199048000 -        0x1990c50ff  com.apple.audio.AudioSession (1.0 - 398.109) <2A1DD02F-E6C2-35EB-9009-DFAC65C3997C> /System/Library/PrivateFrameworks/AudioSession.framework/Versions/A/AudioSession
+       0x1990c6000 -        0x1990deaff  libAudioStatistics.dylib (262) <E9BFF235-E15A-3D6D-9E50-86C4C2148B6D> /usr/lib/libAudioStatistics.dylib
+       0x1990df000 -        0x19910c51f  com.apple.speech.synthesis.framework (9.2.22 - 9.2.22) <5A66C37C-8CC0-33CA-BE45-E747BFD03F6A> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/SpeechSynthesis.framework/Versions/A/SpeechSynthesis
+       0x19910d000 -        0x199154bbf  com.apple.ApplicationServices.ATS (377 - 586) <2795FB0B-F988-3607-8D41-DCB8BBF03E36> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/ATS.framework/Versions/A/ATS
+       0x199155000 -        0x1991710a3  libresolv.9.dylib (93) <657B4B17-AC33-38CB-9DD9-EFC3C2A24879> /usr/lib/libresolv.9.dylib
+       0x199172000 -        0x1991847d7  libsasl2.2.dylib (215) <7FBC1795-223B-3A47-8426-B8DE92641584> /usr/lib/libsasl2.2.dylib
+       0x199185000 -        0x19919207f  com.apple.multiverse (1.0 - 117) <1BE5DB00-583E-31ED-9249-2E241CA22CF8> /System/Library/PrivateFrameworks/MultiverseSupport.framework/Versions/A/MultiverseSupport
+       0x199193000 -        0x1991fa7ff  libParallelCompression.dylib (443.0.1) <D0818B5F-51AD-3DC3-9CE9-5B16602F84B9> /usr/lib/libParallelCompression.dylib
+       0x1991fb000 -        0x199234c7f  com.apple.securityinterface (10.0 - 55210.0.2) <6DFE307C-CBBB-35B0-B801-6303C145C1E8> /System/Library/Frameworks/SecurityInterface.framework/Versions/A/SecurityInterface
+       0x199269000 -        0x199378e3f  com.apple.CoreMediaIO (1000.0 - 5617.1.1) <20BEA45E-C7CA-3DE9-AE8B-31FC2095A230> /System/Library/Frameworks/CoreMediaIO.framework/Versions/A/CoreMediaIO
+       0x199379000 -        0x199459a0f  libSMC.dylib (38) <ED735F2E-F582-37B1-808B-2751CC4679F2> /usr/lib/libSMC.dylib
+       0x19945a000 -        0x1994b8ce7  libcups.2.dylib (522) <BE1D0215-8ADF-3683-8551-3179A4072A6F> /usr/lib/libcups.2.dylib
+       0x1994b9000 -        0x1994c5a17  com.apple.NetAuth (6.2 - 6.2) <99C49BF3-C9BB-357F-BF4E-572CEE42C2F0> /System/Library/PrivateFrameworks/NetAuth.framework/Versions/A/NetAuth
+       0x1994c6000 -        0x1994caddb  com.apple.ColorSyncLegacy (4.13.0 - 1) <FACC7883-8317-37CF-8F9C-9A23655EC007> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/ColorSyncLegacy.framework/Versions/A/ColorSyncLegacy
+       0x1994cb000 -        0x1994d3dff  com.apple.QD (4.0 - 451) <66D996B0-C1A9-3D3E-AFCB-4EB2C47F63BC> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/QD.framework/Versions/A/QD
+       0x1994d4000 -        0x1994e147f  com.apple.perfdata (1.0 - 122) <0F027F8A-71DF-3DD1-AFB1-BE6DCDC19030> /System/Library/PrivateFrameworks/perfdata.framework/Versions/A/perfdata
+       0x1994e2000 -        0x1994efd9f  libperfcheck.dylib (46) <7D115B95-BB14-3BBA-AB04-539509BAB8BD> /usr/lib/libperfcheck.dylib
+       0x1994f0000 -        0x1995011c7  com.apple.Kerberos (3.0 - 1) <24B47870-D1D8-3B3C-A4B0-666876C63589> /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos
+       0x199502000 -        0x199553aaf  com.apple.GSS (4.0 - 2.0) <B4DBE13C-740D-3C71-B5D6-FB7000CF6358> /System/Library/Frameworks/GSS.framework/Versions/A/GSS
+       0x199554000 -        0x199564da7  com.apple.CommonAuth (4.0 - 2.0) <8DF52CAA-1348-36F4-9633-DBE5044814BB> /System/Library/PrivateFrameworks/CommonAuth.framework/Versions/A/CommonAuth
+       0x199565000 -        0x1996383bf  com.apple.MobileAssets (1.0 - 1837.1.1) <BDF01F48-29BE-324B-A95D-30CB9A851AF1> /System/Library/PrivateFrameworks/MobileAsset.framework/Versions/A/MobileAsset
+       0x199688000 -        0x1996c95ff  com.apple.security.KeychainCircle.KeychainCircle (1.0 - 1) <E5BF801B-3C40-360D-8538-7A51D0E7A1B5> /System/Library/PrivateFrameworks/KeychainCircle.framework/Versions/A/KeychainCircle
+       0x1996ca000 -        0x1996d8fc8  com.apple.CorePhoneNumbers (1.0 - 1) <C9FE9CCF-1035-3B46-A42C-81B95413FD43> /System/Library/PrivateFrameworks/CorePhoneNumbers.framework/Versions/A/CorePhoneNumbers
+       0x1996d9000 -        0x1997634ff  libTelephonyUtilDynamic.dylib (6332) <13373311-4D10-33D4-BA39-AA78832C3E0C> /usr/lib/libTelephonyUtilDynamic.dylib
+       0x19a040000 -        0x19a301a5f  com.apple.NetworkExtension (1.0 - 1) <9FFDFEE6-BC76-3F73-A737-A84220D8C90B> /System/Library/Frameworks/NetworkExtension.framework/Versions/A/NetworkExtension
+       0x19a302000 -        0x19a4de4bf  com.apple.ids (10.0 - 1000) <816A74DE-0FB1-305E-9B57-6C5230B92B9F> /System/Library/PrivateFrameworks/IDS.framework/Versions/A/IDS
+       0x19a4df000 -        0x19a94087f  com.apple.idsfoundation (10.0 - 1000) <8D6D04A4-6C4C-385F-A004-9AB9F1A25896> /System/Library/PrivateFrameworks/IDSFoundation.framework/Versions/A/IDSFoundation
+       0x19a941000 -        0x19acfe31f  com.apple.Sharing (2093.10.1.1.3 - 2093.10.1.1.3) <B83D84DD-8D6E-3715-BFEE-CDDCE767ABC7> /System/Library/PrivateFrameworks/Sharing.framework/Versions/A/Sharing
+       0x19acff000 -        0x19adb76ff  com.apple.Bluetooth (1.0 - 1) <58286DC7-1AC9-374D-8D3E-8BD7BFA77E7C> /System/Library/Frameworks/IOBluetooth.framework/Versions/A/IOBluetooth
+       0x19add6000 -        0x19ae61f5f  com.apple.ProtectedCloudStorage (1.0 - 1) <D05C063E-65B6-3A1F-821E-BF38C02F0527> /System/Library/PrivateFrameworks/ProtectedCloudStorage.framework/Versions/A/ProtectedCloudStorage
+       0x19aecb000 -        0x19aee8abf  com.apple.MetalKit (172.3 - 172.3) <1F897440-C0CA-33AF-885B-321DB242FDC9> /System/Library/Frameworks/MetalKit.framework/Versions/A/MetalKit
+       0x19afa4000 -        0x19afaa6ff  libdscsym.dylib (412) <7549E6C0-D6EE-337A-B690-8FFA04365D57> /usr/lib/libdscsym.dylib
+       0x19afab000 -        0x19b0a04af  com.apple.combine (1.0 - 3023) <060A46E2-3BE0-3F75-90B9-11F2BC319AE1> /System/Library/Frameworks/Combine.framework/Versions/A/Combine
+       0x19b0a1000 -        0x19ce6533f  com.apple.GeoServices (1.0 - 2027.20.7.21.13) <11BB746B-AAA3-3F98-A359-07F81951A702> /System/Library/PrivateFrameworks/GeoServices.framework/Versions/A/GeoServices
+       0x19ce8c000 -        0x19ce8f957  com.apple.speech.recognition.framework (6.0.5 - 6.0.5) <1D7C7C98-E3E8-3E01-8903-158C33B19A1E> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/SpeechRecognition.framework/Versions/A/SpeechRecognition
+       0x19d193000 -        0x19d1bb51f  com.apple.GLKit (129 - 129) <A389C938-C991-324C-9BD9-642D0B602825> /System/Library/Frameworks/GLKit.framework/Versions/A/GLKit
+       0x19d1cd000 -        0x19d20f31f  libnetworkextension.dylib (2205) <4243317E-11FE-34D1-B4E4-5E03A61D5B19> /usr/lib/libnetworkextension.dylib
+       0x19d210000 -        0x19d231e7f  com.apple.Accessibility (1.0 - 1) <6CF2A7A7-80DC-3388-A8F7-95846BDF47F9> /System/Library/Frameworks/Accessibility.framework/Versions/A/Accessibility
+       0x19d26c000 -        0x19d26c86f  com.apple.Accelerate.vecLib (3.11 - vecLib 3.11) <2F4681AF-E1D2-3321-8F11-4128DABB5365> /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/vecLib
+       0x19d292000 -        0x19d29298f  com.apple.CoreServices (1226 - 1226) <96DF74A3-9C01-3CCC-AFF2-CD29D5CFBAB0> /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices
+       0x19d507000 -        0x19d507417  com.apple.Accelerate (1.11 - Accelerate 1.11) <FD077F1A-C5D4-39D8-9CCF-E6108C390629> /System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate
+       0x19d557000 -        0x19d56821f  com.apple.MediaAccessibility (1.0 - 153) <CBD8BC05-8A03-39F6-B6DF-62197E1D988C> /System/Library/Frameworks/MediaAccessibility.framework/Versions/A/MediaAccessibility
+       0x19dc48000 -        0x19dc483ef  libswiftFoundation.dylib (2000) <E8D02D69-C1B6-3810-8E1F-72F269AABEBF> /usr/lib/swift/libswiftFoundation.dylib
+       0x19e276000 -        0x19e38699f  com.apple.CoreBluetooth (190.51.0.2) <2C56B6DA-8DE5-32D4-8A0C-39CDF052503D> /System/Library/Frameworks/CoreBluetooth.framework/Versions/A/CoreBluetooth
+       0x19e387000 -        0x19e3967ff  com.apple.SymptomDiagnosticReporter (1.0 - 411.1.1) <AC9DAE62-1906-3966-B123-85A252E4E916> /System/Library/PrivateFrameworks/SymptomDiagnosticReporter.framework/Versions/A/SymptomDiagnosticReporter
+       0x19e397000 -        0x19e3c6e1f  com.apple.PowerLog (1.0 - 1) <7403DE7E-51A8-391E-9D4D-9D056038015F> /System/Library/PrivateFrameworks/PowerLog.framework/Versions/A/PowerLog
+       0x19e3c7000 -        0x19e3d3f3f  com.apple.AppleIDAuthSupport (1.0 - 1) <1CB1E6A2-CE5A-34BD-82C8-FAC61B680367> /System/Library/PrivateFrameworks/AppleIDAuthSupport.framework/Versions/A/AppleIDAuthSupport
+       0x19e3d4000 -        0x19e48839f  com.apple.DiscRecording (9.0.3 - 9030.4.5) <81B12B46-708C-3852-8361-8A7918B86A7B> /System/Library/Frameworks/DiscRecording.framework/Versions/A/DiscRecording
+       0x19e489000 -        0x19e4ba28f  com.apple.MediaKit (16 - 938) <421B8662-7323-3DA8-ACCE-43F4826EA01E> /System/Library/PrivateFrameworks/MediaKit.framework/Versions/A/MediaKit
+       0x19e4bb000 -        0x19e59f4df  com.apple.DiskManagement (15.0 - 1024.1.1) <65ED5051-A1E1-3663-9A7A-EDC6BE09B4B7> /System/Library/PrivateFrameworks/DiskManagement.framework/Versions/A/DiskManagement
+       0x19e5a0000 -        0x19e5ac25f  com.apple.CoreAUC (590.11 - 590.11) <EB3EAED9-4586-3528-AF23-7A7AF1A7738F> /System/Library/PrivateFrameworks/CoreAUC.framework/Versions/A/CoreAUC
+       0x19e5ad000 -        0x19e5b077b  com.apple.Mangrove (1.0 - 25) <DFF1244B-5455-32A8-9DE7-03A3068FDDE7> /System/Library/PrivateFrameworks/Mangrove.framework/Versions/A/Mangrove
+       0x19e5b1000 -        0x19e5dff0f  com.apple.CoreAVCHD (6.0.0 - 6202.1) <7A0D5BE9-AEC9-3FCD-B181-14FC78D12E4B> /System/Library/PrivateFrameworks/CoreAVCHD.framework/Versions/A/CoreAVCHD
+       0x19e5e0000 -        0x19e7b659f  com.apple.FileProvider (3882.1.1 - 3882.1.1) <82EF6B8A-6269-3EA5-A4A1-5814763631E1> /System/Library/Frameworks/FileProvider.framework/Versions/A/FileProvider
+       0x19e7b7000 -        0x19e7dd0ff  com.apple.GenerationalStorage (2.0 - 391) <65F827C8-5219-3772-BC5E-054EAC0F4CEE> /System/Library/PrivateFrameworks/GenerationalStorage.framework/Versions/A/GenerationalStorage
+       0x19e7de000 -        0x19e80d5bf  com.apple.security.octagontrust (1.0 - 1) <ECE9602B-0838-3EE3-A375-20B0B99836AB> /System/Library/PrivateFrameworks/OctagonTrust.framework/Versions/A/OctagonTrust
+       0x19ed63000 -        0x19ef2d11f  com.apple.CoreTelephony (113 - 13091) <E468FD69-D645-3691-9E89-24B023CDE7A1> /System/Library/Frameworks/CoreTelephony.framework/Versions/A/CoreTelephony
+       0x19ef4b000 -        0x19ef61eb8  libswiftDispatch.dylib (56) <9CF09171-1C6C-3FFD-B06C-A3A17DC28B08> /usr/lib/swift/libswiftDispatch.dylib
+       0x19ef62000 -        0x19f1cd79f  com.apple.AVFCore (1.0 - 2360.79.5.2) <0C4DA4CE-2172-325B-8EC0-5F3EC9962856> /System/Library/PrivateFrameworks/AVFCore.framework/Versions/A/AVFCore
+       0x19f1ce000 -        0x19f2ac2bf  com.apple.FrontBoardServices (1000 - 1000) <433AEB08-B764-3873-9BF3-E3481C3C239B> /System/Library/PrivateFrameworks/FrontBoardServices.framework/Versions/A/FrontBoardServices
+       0x19f2ad000 -        0x19f339cdf  com.apple.BoardServices (1.0 - 732) <ABD0E926-9F33-3468-8748-78C353FCB4B4> /System/Library/PrivateFrameworks/BoardServices.framework/Versions/A/BoardServices
+       0x19f37a000 -        0x19f38751f  com.apple.GraphicsServices (1.0 - 1.0) <1684E44F-F431-373B-B089-E790D1DE6498> /System/Library/PrivateFrameworks/GraphicsServices.framework/Versions/A/GraphicsServices
+       0x19f38c000 -        0x19f40b2df  com.apple.CryptoTokenKit (1.0 - 1) <E847736E-A145-3CAE-8CD5-AFB81E2A7F63> /System/Library/Frameworks/CryptoTokenKit.framework/Versions/A/CryptoTokenKit
+       0x19f40c000 -        0x19f47801f  com.apple.LocalAuthentication (1.0 - 2005.0.61) <2B240AC1-E5D9-3E16-A2FE-947065CBEEFA> /System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication
+       0x19f479000 -        0x19f48a77f  com.apple.CoreAuthentication.SharedUtils (1.0 - 2005.0.61) <D55F79F7-57F6-3719-B7ED-05DB9EC6BD9C> /System/Library/Frameworks/LocalAuthentication.framework/Support/SharedUtils.framework/Versions/A/SharedUtils
+       0x19f690000 -        0x19f6b2301  com.apple.DebugSymbols (216 - 217) <26FC6349-F4D1-3411-8B5E-D97A0C57417A> /System/Library/PrivateFrameworks/DebugSymbols.framework/Versions/A/DebugSymbols
+       0x19f6b3000 -        0x19f7c9b13  com.apple.CoreSymbolication (16.0 - 64572.106.1) <620D7F04-0F48-3B4B-A36E-4E3FB2EBFEF7> /System/Library/PrivateFrameworks/CoreSymbolication.framework/Versions/A/CoreSymbolication
+       0x19f7ca000 -        0x19f7d42ff  com.apple.CoreTime (334.0.16 - 334.0.16) <A2C72C52-8EC0-3C17-A930-03BA50F8F5AE> /System/Library/PrivateFrameworks/CoreTime.framework/Versions/A/CoreTime
+       0x19f7d5000 -        0x19f8b931f  com.apple.Rapport (6.7 - 670.2) <A765DB23-75E9-3E9D-A83A-6A52C4E5D6A0> /System/Library/PrivateFrameworks/Rapport.framework/Versions/A/Rapport
+       0x1a05c2000 -        0x1a0c2881f  com.apple.Intents (1.0 - 1) <7553A5B9-C6C5-3B4E-AD70-39D3BAF48DA3> /System/Library/Frameworks/Intents.framework/Versions/A/Intents
+       0x1a0c29000 -        0x1a0c29f3f  com.apple.framework.Apple80211 (1.0 - 19125.80) <D9DFDFF1-F670-3361-8D2B-5713B9DFEF9D> /System/Library/PrivateFrameworks/Apple80211.framework/Versions/A/Apple80211
+       0x1a0c2a000 -        0x1a0fbf01f  com.apple.CoreWiFi (1.0 - 975.77) <B37BE237-97F5-3CA9-BACB-88C6CF983788> /System/Library/PrivateFrameworks/CoreWiFi.framework/Versions/A/CoreWiFi
+       0x1a0fc0000 -        0x1a10311bf  com.apple.BackBoardServices (1.0 - 1.0) <17A0FC45-95F6-3F1A-8AFF-1EDFE90070C7> /System/Library/PrivateFrameworks/BackBoardServices.framework/Versions/A/BackBoardServices
+       0x1a1032000 -        0x1a106da7f  com.apple.LDAPFramework (2.4.28 - 194.5) <BD3D3F8F-8EB6-31F7-B1B0-F1D23C9CD1D8> /System/Library/Frameworks/LDAP.framework/Versions/A/LDAP
+       0x1a106e000 -        0x1a106f7a7  com.apple.TrustEvaluationAgent (2.0 - 38) <08CB0376-B0DA-3CC5-8C3D-64BC08466041> /System/Library/PrivateFrameworks/TrustEvaluationAgent.framework/Versions/A/TrustEvaluationAgent
+       0x1a119c000 -        0x1a1259bff  com.apple.DiskImagesFramework (680 - 680) <4C16BC3A-CC8D-322C-847E-5F9000442682> /System/Library/PrivateFrameworks/DiskImages.framework/Versions/A/DiskImages
+       0x1a125a000 -        0x1a12993df  com.apple.SystemConfiguration.EAP8021X (14.0.0 - 14.0) <AB4CE0E2-6CAF-343E-A91C-673D877C0823> /System/Library/PrivateFrameworks/EAP8021X.framework/Versions/A/EAP8021X
+       0x1a129a000 -        0x1a12af3ff  com.apple.RemoteServiceDiscovery (1.0 - 202.0.1) <16263EC3-BBEB-3CC4-9C20-0B77AE5404E1> /System/Library/PrivateFrameworks/RemoteServiceDiscovery.framework/Versions/A/RemoteServiceDiscovery
+       0x1a12b0000 -        0x1a12c69ff  com.apple.xpc.RemoteXPC (1.0 - 3089.0.11) <064ADBD7-97DB-30B3-B9AF-4BCFF719E2B2> /System/Library/PrivateFrameworks/RemoteXPC.framework/Versions/A/RemoteXPC
+       0x1a1346000 -        0x1a134965b  com.apple.help (1.3.8 - 81) <648BD5F0-CDA6-3805-B0A5-5B66B0F30172> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/Help.framework/Versions/A/Help
+       0x1a134a000 -        0x1a134e33f  com.apple.EFILogin (2.0 - 2) <3F28EB87-AB27-3C41-AE48-476184C6C662> /System/Library/PrivateFrameworks/EFILogin.framework/Versions/A/EFILogin
+       0x1a134f000 -        0x1a135a9bf  libcsfde.dylib (566) <D98EF3AF-C13B-3266-955F-C544CC2E0650> /usr/lib/libcsfde.dylib
+       0x1a135b000 -        0x1a13dc25f  libcurl.4.dylib (160) <414868B7-D10F-3864-AB26-EEDD38B63BAB> /usr/lib/libcurl.4.dylib
+       0x1a13e3000 -        0x1a14263bf  com.apple.AppSupport (1.0.0 - 29) <24D2A07D-6B34-38DF-84C4-61D463743AFA> /System/Library/PrivateFrameworks/AppSupport.framework/Versions/A/AppSupport
+       0x1a16f6000 -        0x1a16f6927  com.apple.ApplicationServices (48 - 66) <20290748-8E8E-386D-91D4-71571EE2827B> /System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices
+       0x1a16f7000 -        0x1a16f9f3f  com.apple.InternationalTextSearch (1.0 - 1) <9716DB1F-82B5-3449-B81E-BD3EE3FBDB13> /System/Library/PrivateFrameworks/InternationalTextSearch.framework/Versions/A/InternationalTextSearch
+       0x1a1a86000 -        0x1a1addd5f  com.apple.CorePrediction (1.0 - 1) <5A051B3C-121C-3F25-A409-56CB75CEC24D> /System/Library/PrivateFrameworks/CorePrediction.framework/Versions/A/CorePrediction
+       0x1a1c9e000 -        0x1a1ca1d3f  com.apple.security.CryptoKit-C-Bridging (1.0 - 1) <2A8406E4-322C-3366-83D7-5FAB10A88C1B> /System/Library/PrivateFrameworks/CryptoKitCBridging.framework/Versions/A/CryptoKitCBridging
+       0x1a1ca2000 -        0x1a1ca23f7  libHeimdalProxy.dylib (88) <380FBEBC-DCEA-3307-A1AD-53037D6E5876> /System/Library/Frameworks/Kerberos.framework/Versions/A/Libraries/libHeimdalProxy.dylib
+       0x1a1ca3000 -        0x1a1ca3512  com.apple.audio.units.AudioUnit (1.14 - 1.14) <108BEA17-E828-3A9C-93BC-37644202E516> /System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit
+       0x1a1ccd000 -        0x1a1ceb63f  com.apple.StreamingZip (1.0 - 1) <9C18A323-69E6-3372-A592-2E65AA0A682C> /System/Library/PrivateFrameworks/StreamingZip.framework/Versions/A/StreamingZip
+       0x1a1d3f000 -        0x1a1d425dd  libswiftObjectiveC.dylib (950) <27945F4A-8936-3445-BFD1-0BCAFDFC7983> /usr/lib/swift/libswiftObjectiveC.dylib
+       0x1a1d43000 -        0x1a1d6011f  libswiftos.dylib (1076) <08786E03-0B91-3455-A0A5-A40C95DDE907> /usr/lib/swift/libswiftos.dylib
+       0x1a1d61000 -        0x1a1d716ff  com.apple.IntentsFoundation (1.0 - 1) <745C382A-3B32-3631-A956-A5304FDA9263> /System/Library/PrivateFrameworks/IntentsFoundation.framework/Versions/A/IntentsFoundation
+       0x1a1e23000 -        0x1a2cb649f  com.apple.vision.EspressoFramework (1.0 - 3500.30.2) <573734D2-4D06-3DAA-BF3C-A4681A5C2E69> /System/Library/PrivateFrameworks/Espresso.framework/Versions/A/Espresso
+       0x1a2cb7000 -        0x1a2ce92bf  com.apple.ANEServices (9.15 - 9.15) <70FF2D06-967D-3070-834D-423A6401684B> /System/Library/PrivateFrameworks/ANEServices.framework/Versions/A/ANEServices
+       0x1a2cea000 -        0x1a2d7893f  com.apple.proactive.support.ProactiveSupport (1.0 - 414) <44BCD4F7-B58A-3E30-89A9-5539FBFF1922> /System/Library/PrivateFrameworks/ProactiveSupport.framework/Versions/A/ProactiveSupport
+       0x1a2e70000 -        0x1a2eaad1f  com.apple.ASEProcessing (1.49.1 - 1.49.1) <00B87D5A-65FC-32F9-82A2-692ADDD81142> /System/Library/PrivateFrameworks/ASEProcessing.framework/Versions/A/ASEProcessing
+       0x1a3c6a000 -        0x1a3e8e9bf  com.apple.WebKitLegacy (21622 - 21622.1.22.11.15) <024BF1F3-160A-34A4-AA55-58A65A904E28> /System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebKitLegacy.framework/Versions/A/WebKitLegacy
+       0x1a3ede000 -        0x1a3f4c07f  com.apple.CoreML.AppleNeuralEngine (1.0 - 1) <C89BA91E-8B7C-378F-98A8-446B3A89A9E1> /System/Library/PrivateFrameworks/AppleNeuralEngine.framework/Versions/A/AppleNeuralEngine
+       0x1a407e000 -        0x1a414b25f  com.apple.audio.midi.CoreMIDI (2.0 - 88) <AFC7E18B-4A57-3CA8-9453-BB046C0D2B1E> /System/Library/Frameworks/CoreMIDI.framework/Versions/A/CoreMIDI
+       0x1a426b000 -        0x1a426b467  com.apple.Cocoa (6.11 - 24) <0400656D-2A63-3C5C-8AB6-A113BDE71327> /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa
+       0x1a4cab000 -        0x1a4caf4e7  com.apple.IOSurfaceAccelerator (1.0.0 - 1.0.0) <615CFFFB-3368-3782-80DF-19CC68618EAB> /System/Library/PrivateFrameworks/IOSurfaceAccelerator.framework/Versions/A/IOSurfaceAccelerator
+       0x1a66e9000 -        0x1a671c4e7  libtidy.A.dylib (20.1) <0C535482-D575-3990-B60A-297A7FD8AE6D> /usr/lib/libtidy.A.dylib
+       0x1a674b000 -        0x1a676293f  com.apple.Engram (1.0 - 1) <58E3B2D2-FA52-3405-BCF8-DC92DCC3CAAE> /System/Library/PrivateFrameworks/Engram.framework/Versions/A/Engram
+       0x1a6763000 -        0x1a677f1bf  com.apple.openscripting (1.7 - 195) <9FBE817C-34BD-384C-B859-824DD8F967E8> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/OpenScripting.framework/Versions/A/OpenScripting
+       0x1a6780000 -        0x1a6782d1f  com.apple.securityhi (9.0 - 55010) <439D2BD8-9B0D-317D-8F6E-549F7E1AE5FC> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/SecurityHI.framework/Versions/A/SecurityHI
+       0x1a6783000 -        0x1a6783863  com.apple.ink.framework (10.15 - 227) <4F5C7CDE-B96F-33F2-8F7A-BFA74A6579D0> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/Ink.framework/Versions/A/Ink
+       0x1a6784000 -        0x1a6787bf7  com.apple.CommonPanels (1.2.6 - 106.1) <548E3C55-E755-36FB-8DF4-37B41E7A59CB> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/CommonPanels.framework/Versions/A/CommonPanels
+       0x1a6788000 -        0x1a678a1fb  com.apple.ImageCapture (2019 - 2019) <EBEE18AE-BB8B-34B5-90B0-2E0347F6E4A3> /System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/ImageCapture.framework/Versions/A/ImageCapture
+       0x1a678b000 -        0x1a828c15f  com.apple.JavaScriptCore (21622 - 21622.1.22.11.15) <B4A67122-19A4-335A-BC2E-E6471B8D07F1> /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore
+       0x1a8389000 -        0x1a85c8f1f  com.apple.AVFCapture (1.0 - 664.6.4) <2661F6CF-2467-380D-A4C5-3AFE0D99DB95> /System/Library/PrivateFrameworks/AVFCapture.framework/Versions/A/AVFCapture
+       0x1a85c9000 -        0x1a86fcc5f  com.apple.Quagga (186 - 186) <60059208-6243-36FF-9F56-94601BB29CB7> /System/Library/PrivateFrameworks/Quagga.framework/Versions/A/Quagga
+       0x1a86fd000 -        0x1a8d39fdf  com.apple.CMCapture (1.0 - 664.6.4) <14EC72BF-284B-3036-A1C6-420C041FBCC8> /System/Library/PrivateFrameworks/CMCapture.framework/Versions/A/CMCapture
+       0x1a8d3a000 -        0x1a8eb8cff  com.apple.RenderBox (7.0.84.1.410 - 7.0.84.1.410) <FBFBFC2F-011F-3CAC-9553-EBD8CB0BBE3E> /System/Library/PrivateFrameworks/RenderBox.framework/Versions/A/RenderBox
+       0x1a9a13000 -        0x1a9a5049f  com.apple.CloudServices (1.0 - 694.0.8) <A42B4A0B-0EC5-3DF9-BE9A-3151A2C991A7> /System/Library/PrivateFrameworks/CloudServices.framework/Versions/A/CloudServices
+       0x1a9a51000 -        0x1a9a63e5f  com.apple.HID (1.0 - 1) <D210E13A-9551-3255-8851-6AF2CF526272> /System/Library/PrivateFrameworks/HID.framework/Versions/A/HID
+       0x1a9d5e000 -        0x1a9d5e847  com.apple.marco (10.0 - 1000) <412E5F42-FA2A-3DF6-893A-D0E13B462BD0> /System/Library/PrivateFrameworks/Marco.framework/Versions/A/Marco
+       0x1aa8e6000 -        0x1aa8e717f  com.apple.PhoneNumbers (1.0 - 1) <1BCAB979-F324-3F91-8AF1-28656FD66A94> /System/Library/PrivateFrameworks/PhoneNumbers.framework/Versions/A/PhoneNumbers
+       0x1aa8e8000 -        0x1aa8f163f  com.apple.URLFormatting (288 - 288) <0113F13F-6362-3F75-9020-C419631C064F> /System/Library/PrivateFrameworks/URLFormatting.framework/Versions/A/URLFormatting
+       0x1aa8f2000 -        0x1aa9efcbf  com.apple.accessibility.AXCoreUtilities (1.0 - 1) <A977FD6E-4A8E-31F2-9C18-C7BADDCFE0CF> /System/Library/PrivateFrameworks/AXCoreUtilities.framework/Versions/A/AXCoreUtilities
+       0x1aa9f0000 -        0x1aaa23d7f  libAccessibility.dylib (3190.3) <F0A921B9-FBAA-3926-99BF-6EE10D4F99F0> /usr/lib/libAccessibility.dylib
+       0x1aaa24000 -        0x1ae11197f  com.apple.WebCore (21622 - 21622.1.22.11.15) <913C687D-8036-33E1-B422-8E482A2AA414> /System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/WebCore
+       0x1ae1de000 -        0x1ae1ed71f  com.apple.NetFS (6.0 - 4.0) <FA97BADB-4620-33CB-9BC2-5D5D073ABA76> /System/Library/Frameworks/NetFS.framework/Versions/A/NetFS
+       0x1ae715000 -        0x1ae715357  libswiftCoreGraphics.dylib (17) <9B5FBE86-112E-3463-ABEE-AEED4BB8848F> /usr/lib/swift/libswiftCoreGraphics.dylib
+       0x1ae716000 -        0x1ae718a9f  libswiftDarwin.dylib (347.0.12) <91532AA4-663C-3B5C-A940-92C60F0ADA66> /usr/lib/swift/libswiftDarwin.dylib
+       0x1ae77f000 -        0x1ae7f2b7f  com.apple.Safari.SafeBrowsing (21622 - 21622.1.22.11.15) <5B8DB908-5841-3FDD-98F3-C44728CB7769> /System/Library/PrivateFrameworks/SafariSafeBrowsing.framework/Versions/A/SafariSafeBrowsing
+       0x1ae7f3000 -        0x1afd0093f  com.apple.WebKit (21622 - 21622.1.22.11.15) <1501F244-BE5E-3AD9-ACD8-E9A8880CE2E5> /System/Library/Frameworks/WebKit.framework/Versions/A/WebKit
+       0x1b00f3000 -        0x1b00f3817  com.apple.Carbon (160 - 170) <089CBA71-DCAC-3AD1-8C12-C5F5A42D5187> /System/Library/Frameworks/Carbon.framework/Versions/A/Carbon
+       0x1b00f4000 -        0x1b049233f  com.apple.coremotion (3056.0.25.3.2 - 3056.0.25.3.2) <B1626742-5782-3442-B2D1-81025928493D> /System/Library/Frameworks/CoreMotion.framework/Versions/A/CoreMotion
+       0x1b04fc000 -        0x1b04fc5a7  com.apple.avfoundation (2.0 - 2360.79.5.2) <475E7B87-B2CF-318C-94F6-FB41C61C7BA5> /System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation
+       0x1b0623000 -        0x1b0712fbf  libquic.dylib (5569.1.3) <2FF3E782-A09B-3AAC-A558-B629A3EA9B56> /usr/lib/libquic.dylib
+       0x1b071d000 -        0x1b0742f9f  com.apple.private.SystemPolicy (1.0 - 1) <0D125E97-EF63-3CCE-AB39-7AC70D8DDF52> /System/Library/PrivateFrameworks/SystemPolicy.framework/Versions/A/SystemPolicy
+       0x1b117b000 -        0x1b117ffff  com.apple.CoreOptimization (1.0 - 1) <FFD6BC74-8C74-38E4-873D-7DB4E3BD9167> /System/Library/PrivateFrameworks/CoreOptimization.framework/Versions/A/CoreOptimization
+       0x1b119a000 -        0x1b11f2a7f  com.apple.facetimeservices (10.0 - 1000) <2544FAA1-7D92-3365-986B-7F382C8EEB81> /System/Library/PrivateFrameworks/FTServices.framework/Versions/A/FTServices
+       0x1b15e5000 -        0x1b1670d5f  com.apple.LoggingSupport (1.0 - 1815.0.16) <86EBD34C-49D4-37DE-A29A-59400AF5A16D> /System/Library/PrivateFrameworks/LoggingSupport.framework/Versions/A/LoggingSupport
+       0x1b1671000 -        0x1b167da73  com.apple.MallocStackLogging (1.0 - 64572.138.1) <28D9845F-5ABF-3C7E-A5A2-2C3904BF29F4> /System/Library/PrivateFrameworks/MallocStackLogging.framework/Versions/A/MallocStackLogging
+       0x1b16a3000 -        0x1b16f9c3f  libmis.dylib (463.0.8) <5F73329F-3FAA-3745-B8DD-59948AD2FE45> /usr/lib/libmis.dylib
+       0x1b16fa000 -        0x1b16fdc7f  com.apple.gpusw.GPURawCounter (34 - 34) <405A3F8F-0F10-3003-ACEC-9B40BE15891A> /System/Library/PrivateFrameworks/GPURawCounter.framework/Versions/A/GPURawCounter
+       0x1b16fe000 -        0x1b171d493  libswiftCoreAudio.dylib (411.106) <57AFEAFA-0C0C-37C2-8A94-1D45B7E1781A> /usr/lib/swift/libswiftCoreAudio.dylib
+       0x1b171e000 -        0x1b1724367  libswiftCoreFoundation.dylib (2401) <AF3461AB-97CC-3297-ABD3-37D54B65A175> /usr/lib/swift/libswiftCoreFoundation.dylib
+       0x1b1725000 -        0x1b172fa4c  libswiftIntents.dylib (12) <9229239E-4003-3E96-A29D-C0485D56DF1C> /usr/lib/swift/libswiftIntents.dylib
+       0x1b1730000 -        0x1b177607a  libswiftXPC.dylib (105.0.14) <DBE0DF81-7F33-37AB-986F-808CC85E08B2> /usr/lib/swift/libswiftXPC.dylib
+       0x1b1777000 -        0x1b17777ff  libswiftCoreImage.dylib (2.2) <1950C155-69AE-3C3D-A27A-EFAE03E9EFAC> /usr/lib/swift/libswiftCoreImage.dylib
+       0x1b1778000 -        0x1b17788a3  libswiftIOKit.dylib (1) <46EDA3C2-1FAC-391F-840C-C87C382D7FF2> /usr/lib/swift/libswiftIOKit.dylib
+       0x1b1feb000 -        0x1b1ff915f  com.apple.performance.SignpostCollection (1.173 - 173) <0C0418D3-EF3A-3162-9C58-0CF6779897EE> /System/Library/PrivateFrameworks/SignpostCollection.framework/Versions/A/SignpostCollection
+       0x1b1ffa000 -        0x1b1ffa2c7  com.apple.WebInspectorUI (21622 - 21622.1.22.11.15) <075D707D-B61E-302B-B519-0E720BF11140> /System/Library/PrivateFrameworks/WebInspectorUI.framework/Versions/A/WebInspectorUI
+       0x1b3718000 -        0x1b375d143  libbootpolicy.dylib (289.0.1) <0D2AD550-5B32-30B3-B4BC-53A9EF0C2444> /usr/lib/libbootpolicy.dylib
+       0x1b3eba000 -        0x1b450431f  com.apple.SceneKit (1.0 - 608) <9B02C1C9-9642-369B-89AC-0424C8736980> /System/Library/Frameworks/SceneKit.framework/Versions/A/SceneKit
+       0x1b515b000 -        0x1b5172983  libswiftsimd.dylib (23) <767B9F91-45F0-371C-BB29-F241245EBF7A> /usr/lib/swift/libswiftsimd.dylib
+       0x1b53c0000 -        0x1b55921ff  com.apple.TextInput (1.0 - 1.0) <5C00C800-12D3-30DE-9B46-F886F3A32599> /System/Library/PrivateFrameworks/TextInput.framework/Versions/A/TextInput
+       0x1b6306000 -        0x1b631373f  com.apple.CaptiveNetworkSupport (13.0 - 1) <BDB16C58-87BE-3F69-886E-48C6C08A80DE> /System/Library/PrivateFrameworks/CaptiveNetwork.framework/Versions/A/CaptiveNetwork
+       0x1b678c000 -        0x1b67c8407  libncurses.5.4.dylib (79) <97D8165A-19DA-30A8-BB62-04B4EC474E23> /usr/lib/libncurses.5.4.dylib
+       0x1b67c9000 -        0x1b67d237f  com.apple.IOAccelMemoryInfo (1.0 - 1) <31C942FB-E1CC-3835-8276-632737E58AEE> /System/Library/PrivateFrameworks/IOAccelMemoryInfo.framework/Versions/A/IOAccelMemoryInfo
+       0x1b68e7000 -        0x1b690637f  com.apple.IntentsCore (1.0 - 1) <CFEB79D7-AB5D-3C62-B896-4B0B41D93D57> /System/Library/PrivateFrameworks/IntentsCore.framework/Versions/A/IntentsCore
+       0x1b7d34000 -        0x1b7d520a1  libswiftCoreLocation.dylib (53) <8722AE87-6D7A-37F1-B956-B4859FBB6EEF> /usr/lib/swift/libswiftCoreLocation.dylib
+       0x1b7d53000 -        0x1b7d5bea7  libswiftCoreMIDI.dylib (6) <91693276-BEFD-300D-8E95-6859694752C8> /usr/lib/swift/libswiftCoreMIDI.dylib
+       0x1b84e2000 -        0x1b84e8b5f  com.apple.MSUDataAccessor (1.0 - 1) <FFA1E778-9589-3273-8E4B-2EBE15ADB0D7> /System/Library/PrivateFrameworks/MSUDataAccessor.framework/Versions/A/MSUDataAccessor
+       0x1b88e4000 -        0x1b8944fdf  com.apple.SoftwareUpdateCoreSupport (1.0 - 1) <72A694B0-7B1C-3901-A927-76F522A74827> /System/Library/PrivateFrameworks/SoftwareUpdateCoreSupport.framework/Versions/A/SoftwareUpdateCoreSupport
+       0x1b8d95000 -        0x1ba4de9df  com.apple.SwiftUI (7.0.84.1.411 - 7.0.84.1.411) <0DA860BE-114F-3227-B02F-CA1CB8AE9050> /System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI
+       0x1ba4df000 -        0x1ba52613f  com.apple.AttributeGraph (7.0.80 - 7.0.80) <9C873EA5-622E-30D1-96BC-A1CA039AC2A0> /System/Library/PrivateFrameworks/AttributeGraph.framework/Versions/A/AttributeGraph
+       0x1bb6d8000 -        0x1bb713d93  com.apple.MobileBluetooth (1.0 - 1.0) <46203918-F6B0-3DF6-BDDB-B7A2E65E1DEF> /System/Library/PrivateFrameworks/MobileBluetooth.framework/Versions/A/MobileBluetooth
+       0x1bc39f000 -        0x1bc3f5a5f  com.apple.biome.BiomeFoundation (1.0 - 200.1) <AFCE8B66-9A9C-348A-B412-28FC1FDF7CEA> /System/Library/PrivateFrameworks/BiomeFoundation.framework/Versions/A/BiomeFoundation
+       0x1bf0b7000 -        0x1bf0c34ca  libswiftMetal.dylib (370.63.1) <C98CC48C-86F9-3568-8694-CA67D6E28080> /usr/lib/swift/libswiftMetal.dylib
+       0x1bf0c4000 -        0x1bf0cad3f  libswiftCompression.dylib (8) <E9A1BDD9-6268-3B61-8AF3-1D1652ED073B> /usr/lib/swift/libswiftCompression.dylib
+       0x1bfa4c000 -        0x1bfa688df  com.apple.ftawd (8.0 - 900) <6A6D9939-69A0-39D2-AB6B-6D4987590A92> /System/Library/PrivateFrameworks/FTAWD.framework/Versions/A/FTAWD
+       0x1bfed1000 -        0x1bff7c75f  libFDR.dylib (1499.0.12) <97C73C42-1490-33F1-9A8C-910DE33F4EA0> /usr/lib/libFDR.dylib
+       0x1bff7d000 -        0x1c000309f  com.apple.TimeSync (1.0 - 1400.62) <6100E685-510E-315E-9D91-67A021E6E89B> /System/Library/PrivateFrameworks/TimeSync.framework/Versions/A/TimeSync
+       0x1c0004000 -        0x1c05a5c3f  com.apple.biome.BiomeStreams (1.0 - 200.1) <BB60D609-4283-3B4E-B59F-4D5E936D7C9F> /System/Library/PrivateFrameworks/BiomeStreams.framework/Versions/A/BiomeStreams
+       0x1c0a48000 -        0x1c0a5cb7f  com.apple.SoftwareUpdateCoreConnect (1.0 - 1) <581BCAD8-6388-3AD1-B057-BE2AEF658020> /System/Library/PrivateFrameworks/SoftwareUpdateCoreConnect.framework/Versions/A/SoftwareUpdateCoreConnect
+       0x1c1c1f000 -        0x1c1c28f5f  com.apple.audio.IOKitten (300.1 - 300.1) <3F193B8C-17E8-375C-A491-3B9319B6F2F8> /System/Library/PrivateFrameworks/IOKitten.framework/Versions/A/IOKitten
+       0x1c2eca000 -        0x1c2f2fd9f  com.apple.osanalytics.OSAnalytics (1.0 - 1) <E2CB8BF2-CBFF-3483-9B50-4A4EBB507C90> /System/Library/PrivateFrameworks/OSAnalytics.framework/Versions/A/OSAnalytics
+       0x1c4244000 -        0x1c4245f73  libswiftQuartzCore.dylib (5) <097E9051-E6D9-3C3C-8936-23570E10C334> /usr/lib/swift/libswiftQuartzCore.dylib
+       0x1c4638000 -        0x1c463d9a7  com.apple.kperf (1.0 - 1) <5995673E-8D56-326A-A738-2F38CF0FBBB6> /System/Library/PrivateFrameworks/kperf.framework/Versions/A/kperf
+       0x1c463e000 -        0x1c472a71f  com.apple.libktrace (1.0 - 676) <F5BD975D-D86F-305F-AD3B-441B2E051C89> /System/Library/PrivateFrameworks/ktrace.framework/Versions/A/ktrace
+       0x1c473e000 -        0x1c474345f  com.apple.MobileSystemServices (1.0 - 1) <1FE6B120-AD1B-3999-96DF-FD3BF22BA328> /System/Library/PrivateFrameworks/MobileSystemServices.framework/Versions/A/MobileSystemServices
+       0x1c4ef4000 -        0x1c4f7f49f  com.apple.signpost.SignpostSupport (1.173 - 173) <D198F2F9-8DC9-3561-8914-285079F5240D> /System/Library/PrivateFrameworks/SignpostSupport.framework/Versions/A/SignpostSupport
+       0x1c4f80000 -        0x1c50eaa9f  com.apple.ModelIO (268.1.6 - 268.1.6) <0DF66058-852C-35EF-8AA8-80B77F3F9D90> /System/Library/Frameworks/ModelIO.framework/Versions/A/ModelIO
+       0x1c5bfc000 -        0x1c5c1e5bf  libamsupport.dylib (434.0.5) <258717CA-B9EB-328C-B973-2569DFD4DE23> /usr/lib/libamsupport.dylib
+       0x1c5fcc000 -        0x1c6029dbf  com.apple.biome.BiomePubSub (1.0 - 200.1) <6CB317F0-9C66-368E-B363-156D415DD6D9> /System/Library/PrivateFrameworks/BiomePubSub.framework/Versions/A/BiomePubSub
+       0x1c602a000 -        0x1c606d63f  com.apple.biome.BiomeStorage (1.0 - 200.1) <58643A82-C911-3641-A272-55853699EA0A> /System/Library/PrivateFrameworks/BiomeStorage.framework/Versions/A/BiomeStorage
+       0x1c76b7000 -        0x1c76eaf1f  com.apple.DeviceIdentity (1.0 - 1) <F0F775FE-C402-3A60-8D6D-6F5DE7C164CB> /System/Library/PrivateFrameworks/DeviceIdentity.framework/Versions/A/DeviceIdentity
+       0x1c8a25000 -        0x1c8a334ec  libswiftUniformTypeIdentifiers.dylib (876.2.200) <4F45D676-D892-3E85-88DB-E4974E73B932> /usr/lib/swift/libswiftUniformTypeIdentifiers.dylib
+       0x1c8a34000 -        0x1c8af198b  libswiftAccelerate.dylib (75) <BF37ABE1-541F-3CAC-991B-E4AEE3CFDE23> /usr/lib/swift/libswiftAccelerate.dylib
+       0x1c8c35000 -        0x1c8c459df  libpartition2_dynamic.dylib (3476.0.46) <C6D1AB8D-F8AE-3401-9C9E-E64D403A1078> /usr/lib/libpartition2_dynamic.dylib
+       0x1c917a000 -        0x1c91851bf  com.apple.AFKUser (1.0 - 1) <D2B8020D-8C6C-37A1-86D5-A433DB2DA0B5> /System/Library/PrivateFrameworks/AFKUser.framework/Versions/A/AFKUser
+       0x1cb46c000 -        0x1cb476e1f  com.apple.CPMS (1.0 - 1) <71913D72-3D1A-3949-9815-87C713FD3DF5> /System/Library/PrivateFrameworks/CPMS.framework/Versions/A/CPMS
+       0x1cc8f2000 -        0x1cc950e92  libswiftCoreMedia.dylib (3255.79.5.9) <5D067AA7-13FF-3E18-A3A3-EB2FA256D7D8> /usr/lib/swift/libswiftCoreMedia.dylib
+       0x1cdbf5000 -        0x1cdbfe3df  com.apple.kperfdata (1.0 - 1) <E4D050B3-A669-36ED-9E26-86543F49ED1A> /System/Library/PrivateFrameworks/kperfdata.framework/Versions/A/kperfdata
+       0x1ce0bb000 -        0x1ce0bca83  libswiftOSLog.dylib (8) <470B1030-1335-3277-BF28-EC5E9FE3FBE9> /usr/lib/swift/libswiftOSLog.dylib
+       0x1ce353000 -        0x1ce398b54  libswiftAVFoundation.dylib (2360.79.5.2) <B3B9CDD1-1A98-3206-902E-20D341954888> /usr/lib/swift/libswiftAVFoundation.dylib
+       0x1d1e75000 -        0x1d1f770ff  com.apple.Symbolication (16.0 - 64572.138.1) <87E74A7D-2E52-3B79-ACE4-AB9DE32D0037> /System/Library/PrivateFrameworks/Symbolication.framework/Versions/A/Symbolication
+       0x1d25d6000 -        0x1d25df4cb  com.apple.framework.netrb (1.0 - 1) <6F3EDD8D-A242-3EA4-984F-729E9CB0B698> /System/Library/PrivateFrameworks/Netrb.framework/Versions/A/Netrb
+       0x1d2614000 -        0x1d263901f  com.apple.CoreMaterial (1.0 - 1) <BAA6D877-BD87-365C-9E2F-B6F63043CF16> /System/Library/PrivateFrameworks/CoreMaterial.framework/Versions/A/CoreMaterial
+       0x1d6207000 -        0x1d621729f  com.apple.OSLog (1.0 - 1815.0.16) <938D2B64-1634-3887-9CB4-B2A7AC52566F> /System/Library/Frameworks/OSLog.framework/Versions/A/OSLog
+       0x1d6431000 -        0x1d64490bf  com.apple.ScriptingBridge (1.4 - 87.4) <C639B3FC-7FA3-37C9-80E2-290827BE3442> /System/Library/Frameworks/ScriptingBridge.framework/Versions/A/ScriptingBridge
+       0x1d64e2000 -        0x1d65dcd7c  com.apple.InternalSwiftProtobuf (1.0 - 1.26.0) <A213EF5F-9666-348A-AF51-1DBFB4D6E262> /System/Library/PrivateFrameworks/InternalSwiftProtobuf.framework/Versions/A/InternalSwiftProtobuf
+       0x1d66a1000 -        0x1d66ac2ff  com.apple.HIDDisplay (1.0 - 1) <3847C3DC-42AD-3732-964B-B633134210AF> /System/Library/PrivateFrameworks/HIDDisplay.framework/Versions/A/HIDDisplay
+       0x1d8e3e000 -        0x1d8edc313  com.apple.security.CryptoKit (1.0 - 1) <751669E5-5284-3774-BA91-BADE2060EBC7> /System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit
+       0x1dc059000 -        0x1dc076e6f  libedit.3.dylib (65) <29F6DB23-1E49-3866-9D11-DA29B55B6AAF> /usr/lib/libedit.3.dylib
+       0x1de0a9000 -        0x1de0a9b03  com.apple.FeatureFlags (1.0 - 101) <EDFCC79E-63B8-34C1-817A-364FC25F73CF> /System/Library/PrivateFrameworks/FeatureFlags.framework/Versions/A/FeatureFlags
+       0x1de12c000 -        0x1de16975f  com.apple.WiFiPeerToPeer (825.80.0 - 825.80) <ABBCF77D-75DD-3576-8E66-DBAC9C85AA66> /System/Library/PrivateFrameworks/WiFiPeerToPeer.framework/Versions/A/WiFiPeerToPeer
+       0x1e6b2f000 -        0x1e6b58897  libswiftSwiftOnoneSupport.dylib (6.1.0 - 6.2.0.17.15) <93093EE9-ABFE-3E26-952C-CF38E8FDC0CD> /usr/lib/swift/libswiftSwiftOnoneSupport.dylib
+       0x1e7160000 -        0x1e716265f  com.apple.ConfigProfileHelper (18.0 - 1800) <38262B30-03A6-3A6B-9546-DF4FE020A687> /System/Library/PrivateFrameworks/ConfigProfileHelper.framework/Versions/A/ConfigProfileHelper
+       0x1e7755000 -        0x1e8d99df7  com.apple.ANECompiler (9.32.12 - 9.32.12) <B55B0CA3-CFB7-3BFF-9017-2E101221FAEE> /System/Library/PrivateFrameworks/ANECompiler.framework/Versions/A/ANECompiler
+       0x1ea3b8000 -        0x1ea3bf367  libCoreFSCache.dylib (351) <31A9BE76-993C-348D-88C2-DBF6BB79129C> /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libCoreFSCache.dylib
+       0x1ea3c0000 -        0x1ea3c594f  libCoreVMClient.dylib (351) <C0766997-A78E-355A-9B1A-43AD99981451> /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libCoreVMClient.dylib
+       0x1ea3c6000 -        0x1ea3d6397  com.apple.opengl (22.0.12 - 22.0.12) <4E6549FE-9FD7-3B4B-A622-FD59FA4E3E8B> /System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL
+       0x1ea3d7000 -        0x1ea3d97af  libCVMSPluginSupport.dylib (22.0.12) <E9F828F7-2606-3594-8DBF-E0DB5A41FF6C> /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libCVMSPluginSupport.dylib
+       0x1ea3da000 -        0x1ea3e2757  libGFXShared.dylib (22.0.12) <27579EE5-BF13-319B-8B52-05A17689A1C9> /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGFXShared.dylib
+       0x1ea3e3000 -        0x1ea4163c3  libGLImage.dylib (22.0.12) <AEDF27E7-2015-3689-9847-F4ACA0015439> /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGLImage.dylib
+       0x1ea417000 -        0x1ea4512ff  libGLU.dylib (22.0.12) <FEEFB3EC-21D9-3850-AD1E-EDFBCF75AAE2> /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGLU.dylib
+       0x1ea5a6000 -        0x1ea5afbcf  libGL.dylib (22.0.12) <2302E589-143C-32F8-8FE9-B45BB9C124A9> /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGL.dylib
+       0x1ea927000 -        0x1eaa6545f  com.apple.audio.AVFAudio (1.0 - 743.102) <FB290897-D0ED-3C2E-B661-F5A50EE36F39> /System/Library/Frameworks/AVFAudio.framework/Versions/A/AVFAudio
+       0x1eaa67000 -        0x1eaadfd3f  com.apple.AVRouting (1.0 - 1) <48873CF3-05B7-3127-A7A0-6A45506F8989> /System/Library/Frameworks/AVRouting.framework/Versions/A/AVRouting
+       0x1eabe3000 -        0x1eb0baebf  com.apple.AppIntents (1.0 - 300.0.4.401) <84E29F0E-B2EF-3E01-90D4-A5C503512C4E> /System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents
+       0x1eb135000 -        0x1eb378b9f  com.apple.AudioVideoBridging (1400.10 - 1400.10) <A0C74831-8D6C-3472-A307-29E29C406234> /System/Library/Frameworks/AudioVideoBridging.framework/Versions/A/AudioVideoBridging
+       0x1eb634000 -        0x1eb636b5f  com.apple.BrowserEngineCore (1.0 - 1) <4FE3B886-FB2F-38D6-ACB9-34031FED3FBE> /System/Library/Frameworks/BrowserEngineCore.framework/Versions/A/BrowserEngineCore
+       0x1ebb77000 -        0x1ebbe1bdf  com.apple.audio.CoreAudioKit (1.6.6 - 1.6.6) <B5108C4B-0EBF-3F4E-8B97-F66E1321A816> /System/Library/Frameworks/CoreAudioKit.framework/Versions/A/CoreAudioKit
+       0x229c24000 -        0x229c6803f  com.apple.CoreTransferable (1.0.1 - 1) <40A104D0-E379-3308-B998-541F4F7710BC> /System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable
+       0x22a153000 -        0x22a15fe7f  com.apple.DataDetection (8.0 - 818) <0C9B7EC4-2F9A-3A8A-94E9-818CEFFED880> /System/Library/Frameworks/DataDetection.framework/Versions/A/DataDetection
+       0x22a167000 -        0x22a17c2fc  com.apple.dt.DeveloperToolsSupport (23.0.4 - 23.0.4) <6789E6FC-A549-37DA-95D1-C8EA965DC011> /System/Library/Frameworks/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport
+       0x22a2a4000 -        0x22a3c911f  com.apple.ExtensionFoundation (97 - 97) <26A4C9B5-F2B6-3FD0-BE3E-E1552488C515> /System/Library/Frameworks/ExtensionFoundation.framework/Versions/A/ExtensionFoundation
+       0x22a3ca000 -        0x22a40c37f  com.apple.ExtensionKit (97 - 97) <5E341C6C-5519-3AD3-9E18-2682216F23DB> /System/Library/Frameworks/ExtensionKit.framework/Versions/A/ExtensionKit
+       0x22c432000 -        0x22c45017f  com.apple.MPSBenchmarkLoop (1.0 - 1) <2A7F86A8-985B-3520-A587-ABB0705004C5> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSBenchmarkLoop.framework/Versions/A/MPSBenchmarkLoop
+       0x22c451000 -        0x22c46515f  com.apple.MPSFunctions (1.0 - 1) <C24AEEC6-8786-3B24-910D-47692CB9B5A0> /System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSFunctions.framework/Versions/A/MPSFunctions
+       0x22c466000 -        0x22d5d129f  com.apple.MetalPerformanceShadersGraph (6.0.20 - 6.0.20) <BA535E2E-F8AE-359D-A7DB-69AB890670AF> /System/Library/Frameworks/MetalPerformanceShadersGraph.framework/Versions/A/MetalPerformanceShadersGraph
+       0x22ec22000 -        0x22ec2adff  com.apple.RelevanceKit (1.0 - 1) <7179E7FD-7501-3B12-9AEF-65CF41BE7498> /System/Library/Frameworks/RelevanceKit.framework/Versions/A/RelevanceKit
+       0x22f38d000 -        0x22f4e8cbb  com.apple.SwiftData (1.0 - 123) <B44495BD-4064-3398-9FF7-CD40456ADFB2> /System/Library/Frameworks/SwiftData.framework/Versions/A/SwiftData
+       0x22f4e9000 -        0x23040d6df  com.apple.SwiftUICore (7.0.84.1.411 - 7.0.84.1.411) <A4EB6AA1-D1D6-3192-9AC0-E99A4E6101FE> /System/Library/Frameworks/SwiftUICore.framework/Versions/A/SwiftUICore
+       0x23040e000 -        0x230421d9f  com.apple.Symbols (1.0 - 189) <F7EDCCD1-623A-388F-98FD-19F5FD7338F2> /System/Library/Frameworks/Symbols.framework/Versions/A/Symbols
+       0x230dfa000 -        0x23112489f  libANGLE-shared.dylib (622.1.22.11.15) <EED749AA-1EBD-38A1-9164-56B744971239> /System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/Frameworks/libANGLE-shared.dylib
+       0x231236000 -        0x231247a5f  com.apple.-AppIntents-AppKit (1.0 - 300.0.4.401) <AFC46D6A-ED45-35F8-A662-76D39126AEF9> /System/Library/Frameworks/_AppIntents_AppKit.framework/Versions/A/_AppIntents_AppKit
+       0x231326000 -        0x231350e5f  com.apple.CoreLocation.LocationEssentials (1.0 - 1) <35248161-71CF-3CD7-BCF3-87B8082FBEC0> /System/Library/Frameworks/_LocationEssentials.framework/Versions/A/_LocationEssentials
+       0x231bd2000 -        0x231beedff  com.apple.AAAFoundation (1.0 - 1) <A19690AA-AEED-3258-A751-418F2A7FE9F5> /System/Library/PrivateFrameworks/AAAFoundation.framework/Versions/A/AAAFoundation
+       0x234340000 -        0x2343a6af5  com.apple.AppIntentSchemas (1.0 - 3501.0.1) <ED19F6D3-70F3-3175-8554-931FD4BA13BC> /System/Library/PrivateFrameworks/AppIntentSchemas.framework/Versions/A/AppIntentSchemas
+       0x23556b000 -        0x23557fa5f  com.apple.AppleDeviceQuerySupport (1.0 - 396.0.9) <F8CDF0F1-D2A3-3C65-88EC-CB2C74D8D77D> /System/Library/PrivateFrameworks/AppleDeviceQuerySupport.framework/Versions/A/AppleDeviceQuerySupport
+       0x2359ff000 -        0x235bd39c7  com.apple.cmphoto.AppleJPEGXL (1.0 - 1) <8CA81630-77AF-3BEC-A4BE-1137C61516A5> /System/Library/PrivateFrameworks/AppleJPEGXL.framework/Versions/A/AppleJPEGXL
+       0x235bd4000 -        0x235c4b607  com.apple.AppleKeyStore (1.0 - 1.0) <8F2627D5-8321-3FFB-BAD9-EDD8489E19FE> /System/Library/PrivateFrameworks/AppleKeyStore.framework/Versions/A/AppleKeyStore
+       0x23648a000 -        0x2364a2f9f  com.apple.private.AppleMobileFileIntegrity-fmk (1.0 - 1) <4FE3AB83-CB8B-30E4-BDC3-9707AC4AA4BA> /System/Library/PrivateFrameworks/AppleMobileFileIntegrity.framework/Versions/A/AppleMobileFileIntegrity
+       0x236632000 -        0x2366adecf  com.apple.ArgumentParserInternal (1.0 - 1.20.2) <0504B77F-32E6-3D9B-9933-1DFAC61DBE31> /System/Library/PrivateFrameworks/ArgumentParserInternal.framework/Versions/A/ArgumentParserInternal
+       0x236923000 -        0x23693595f  com.apple.AtomicsInternal (1.1.0 - 112) <B3D8AD01-4A29-32B2-B107-4970E801F45E> /System/Library/PrivateFrameworks/AtomicsInternal.framework/Versions/A/AtomicsInternal
+       0x2369e2000 -        0x236a0dedf  com.apple.imgaudio.AudioAnalytics (1.0 - 1) <D6D97259-FF4E-3726-8455-446A9E52D835> /System/Library/PrivateFrameworks/AudioAnalytics.framework/Versions/A/AudioAnalytics
+       0x236ea8000 -        0x236eaafff  com.apple.AvailabilityKit (1.0 - 116.100.1) <B2A79B44-FFFC-3DB9-9F78-122621249537> /System/Library/PrivateFrameworks/AvailabilityKit.framework/Versions/A/AvailabilityKit
+       0x236fba000 -        0x23700201f  com.apple.BackBoardHIDEventFoundation (1.0 - 1) <61164221-9BF3-340F-80F5-1BC2BE2E12E9> /System/Library/PrivateFrameworks/BackBoardHIDEventFoundation.framework/Versions/A/BackBoardHIDEventFoundation
+       0x237081000 -        0x23709ad1f  com.apple.biome.BiomeDSL (1.0 - 200.1) <20B60E41-C5D0-30A0-947D-BF0C9F692164> /System/Library/PrivateFrameworks/BiomeDSL.framework/Versions/A/BiomeDSL
+       0x23709b000 -        0x2378c5c3f  com.apple.BiomeLibrary (245) <F65ADD21-40A5-3861-ABDE-B79C34DBB5F4> /System/Library/PrivateFrameworks/BiomeLibrary.framework/Versions/A/BiomeLibrary
+       0x2378c6000 -        0x2378cbb1f  com.apple.biome.BiomeSync (1.0 - 200.1) <2E90DE56-CC65-33CC-82D3-668196F86710> /System/Library/PrivateFrameworks/BiomeSync.framework/Versions/A/BiomeSync
+       0x238304000 -        0x238306123  com.apple.CMCaptureDevice (664.6.4) <18A082EE-EE82-3B35-82B8-5BBF51C4FAC1> /System/Library/PrivateFrameworks/CMCaptureDevice.framework/Versions/A/CMCaptureDevice
+       0x2383c8000 -        0x2385de99f  com.apple.CMImaging (1.0 - 664.6.4) <7003198B-3054-3BD9-92FC-B2B70DBCC0CD> /System/Library/PrivateFrameworks/CMImaging.framework/Versions/A/CMImaging
+       0x2385df000 -        0x2387bc21f  com.apple.CMPhoto (1.0 - 1) <4A4CC0C5-72C1-3522-9283-87C2C7606D1F> /System/Library/PrivateFrameworks/CMPhoto.framework/Versions/A/CMPhoto
+       0x238e9d000 -        0x238f213df  com.apple.biome.CascadeSets (1.0 - 200.1) <34E6188B-2407-3B03-A648-442E9EF6C7E5> /System/Library/PrivateFrameworks/CascadeSets.framework/Versions/A/CascadeSets
+       0x239384000 -        0x2393bbfdf  com.apple.CinematicFraming (1.0 - 664.6.4) <2B406A4C-194E-3AD1-A66E-018F78BC3ED6> /System/Library/PrivateFrameworks/CinematicFraming.framework/Versions/A/CinematicFraming
+       0x23a189000 -        0x23a1ad0bf  com.apple.CollectionViewCore (1.0 - 1) <2F67BE09-5CD3-3C09-AD4B-6BC7DFBC649C> /System/Library/PrivateFrameworks/CollectionViewCore.framework/Versions/A/CollectionViewCore
+       0x23a1ae000 -        0x23a2e92ff  com.apple.CollectionsInternal (1.2.0 - 112) <277958A2-F855-3032-A81C-EBBE3BEE405B> /System/Library/PrivateFrameworks/CollectionsInternal.framework/Versions/A/CollectionsInternal
+       0x23b929000 -        0x23b9ae55f  com.apple.audio.coreaudio.Stravinsky (1.0 - 1) <5CCD291A-8CE4-3F66-A7F5-214F62D761EA> /System/Library/PrivateFrameworks/CoreAudioOrchestration.framework/Versions/A/CoreAudioOrchestration
+       0x23f9f4000 -        0x23fa19caf  com.apple.CoreUtilsExtras (8.0 - 800.15) <193A5C0F-4A02-3580-8762-7AC487FBEBCF> /System/Library/PrivateFrameworks/CoreUtilsExtras.framework/Versions/A/CoreUtilsExtras
+       0x23fb22000 -        0x23fbcb47f  com.apple.security.CryptoKit-Private (1.0 - 1) <57E55A7E-C60B-3204-B038-00D32B1A12C3> /System/Library/PrivateFrameworks/CryptoKitPrivate.framework/Versions/A/CryptoKitPrivate
+       0x240135000 -        0x2402876bf  com.apple.DesignLibrary (7.0.84.1.408 - 7.0.84.1.408) <73C84719-FB1D-347B-8E2F-360F89829F60> /System/Library/PrivateFrameworks/DesignLibrary.framework/Versions/A/DesignLibrary
+       0x240576000 -        0x24058a67f  com.apple.DeviceRecovery (1.0 - 1) <92D5125B-EE2A-3905-90FA-5C6DF4C76CAF> /System/Library/PrivateFrameworks/DeviceRecovery.framework/Versions/A/DeviceRecovery
+       0x240985000 -        0x24099b35f  com.apple.DistributedSensing (1.0 - 1) <37546AFF-4D91-3F91-A556-7259E357BCF7> /System/Library/PrivateFrameworks/DistributedSensing.framework/Versions/A/DistributedSensing
+       0x240a70000 -        0x240adf5bf  com.apple.DoNotDisturb (1.0 - 468) <79F832CC-0467-3B87-B895-3D380EA94CEE> /System/Library/PrivateFrameworks/DoNotDisturb.framework/Versions/A/DoNotDisturb
+       0x2423aa000 -        0x2423fcc7f  com.apple.UIKit.FocusEngine (9088.1.410) <E796FDAF-BAD3-32B9-A66E-074D8125B81B> /System/Library/PrivateFrameworks/FocusEngine.framework/Versions/A/FocusEngine
+       0x242564000 -        0x2425646e3  com.apple.FontServices (1.0 - 1) <3AEA0686-79A6-3C34-9C37-FE573E5829A5> /System/Library/PrivateFrameworks/FontServices.framework/Versions/A/FontServices
+       0x242565000 -        0x242654ddf  libXTFontStaticRegistryData.dylib (333) <7D9991B2-3AC7-388F-988D-98A561659C9B> /System/Library/PrivateFrameworks/FontServices.framework/libXTFontStaticRegistryData.dylib
+       0x242656000 -        0x24266213f  com.apple.FramePacing (1.0 - 1) <1AA96A2D-2337-3957-B999-5ABF921CFCFC> /System/Library/PrivateFrameworks/FramePacing.framework/Versions/A/FramePacing
+       0x242663000 -        0x24272c49f  com.apple.FrontBoard (1000 - 1000) <7658CE3C-6D09-38BB-9D66-FD787526CFDD> /System/Library/PrivateFrameworks/FrontBoard.framework/Versions/A/FrontBoard
+       0x24378f000 -        0x243794f8f  libGPUCompilerUtils.dylib (32023.830.2) <0DF1DF77-DBDC-35A0-99D2-EA87AE19B59B> /System/Library/PrivateFrameworks/GPUCompiler.framework/Versions/32023/Libraries/libGPUCompilerUtils.dylib
+       0x247d5b000 -        0x247d9c3a7  libllvm-flatbuffers.dylib (32023.830.2) <262CF2D0-4DE1-3507-86C0-CCCC2A2A5397> /System/Library/PrivateFrameworks/GPUCompiler.framework/Versions/32023/Libraries/libllvm-flatbuffers.dylib
+       0x248295000 -        0x24841c7ea  com.apple.GRDB.GRDBInternal (1.0 - 13) <1FED9C47-9CC2-379A-B8D9-FC0A7812139E> /System/Library/PrivateFrameworks/GRDBInternal.framework/Versions/A/GRDBInternal
+       0x24b117000 -        0x24b11c15f  com.apple.GeoServices (1.0 - 2027.20.7.21.13) <E3308FAA-8E21-3AAD-9AC6-DCE7C02582B0> /System/Library/PrivateFrameworks/GeoServicesCore.framework/Versions/A/GeoServicesCore
+       0x24b2bc000 -        0x24b380a80  com.apple.Gestures (9088 - 9088) <27002114-9EC3-3456-978E-3573DC933DC0> /System/Library/PrivateFrameworks/Gestures.framework/Versions/A/Gestures
+       0x24df71000 -        0x24dfd181f  com.apple.IO80211 (1.0 - 1) <E2FE0BD3-EBA3-31B6-8FD9-8A04B8BF54ED> /System/Library/PrivateFrameworks/IO80211.framework/Versions/A/IO80211
+       0x24dfdb000 -        0x24dfe5a5f  com.apple.IPConfiguration (1.21 - 1.21) <352BE3D2-27FF-3CCB-908E-70DF0FDE4E46> /System/Library/PrivateFrameworks/IPConfiguration.framework/Versions/A/IPConfiguration
+       0x24e00f000 -        0x24e07971d  com.apple.cocoa.IconRendering (1.0 - 66) <FB016E83-42A6-3EC2-AE08-38CD095F5D43> /System/Library/PrivateFrameworks/IconRendering.framework/Versions/A/IconRendering
+       0x24e974000 -        0x24ea6c9df  com.apple.InstalledContentLibrary (1.0 - 1.0) <DF0C96BD-EF37-371F-82C7-9B0CD67E8BAC> /System/Library/PrivateFrameworks/InstalledContentLibrary.framework/Versions/A/InstalledContentLibrary
+       0x250f95000 -        0x2515d671f  com.apple.IntelligencePlatformLibrary (245) <C178207E-A578-3D25-A29D-FFDD5B12F980> /System/Library/PrivateFrameworks/IntelligencePlatformLibrary.framework/Versions/A/IntelligencePlatformLibrary
+       0x251ad7000 -        0x251b0de7f  com.apple.audio.CoreAudio.IsolatedCoreAudioClient (1.0 - 1) <BB9B0278-1581-394D-BBCD-6F71D37C4A01> /System/Library/PrivateFrameworks/IsolatedCoreAudioClient.framework/Versions/A/IsolatedCoreAudioClient
+       0x2528a0000 -        0x252a10b5f  com.apple.LinkMetadata (1.0 - 300.0.4.401) <94B3DF4E-B62F-37BA-B86F-A8F852F2C03F> /System/Library/PrivateFrameworks/LinkMetadata.framework/Versions/A/LinkMetadata
+       0x252a41000 -        0x252ba9c1f  com.apple.LinkServices (1.0 - 300.0.4.401) <BB811BE2-B28B-36D3-AF73-00C722DAAD9D> /System/Library/PrivateFrameworks/LinkServices.framework/Versions/A/LinkServices
+       0x252c3b000 -        0x252d7901f  com.apple.LocalAuthenticationCore (2005.0.61) <5FCF065E-0364-34DD-B3F0-FADFA5789E18> /System/Library/PrivateFrameworks/LocalAuthenticationCore.framework/Versions/A/LocalAuthenticationCore
+       0x252dbb000 -        0x252dbf95f  com.apple.LocalAuthenticationCredentialServices (2005.0.61) <EC7B708E-F4B5-38C2-99FB-144D2EF70736> /System/Library/PrivateFrameworks/LocalAuthenticationCredentialServices.framework/Versions/A/LocalAuthenticationCredentialServices
+       0x252e0d000 -        0x252e1139f  com.apple.CoreLocation.LocationLogEncryption (3056.0.25.3.2) <FC704574-617A-3C75-B794-48A722828B7A> /System/Library/PrivateFrameworks/LocationLogEncryption.framework/Versions/A/LocationLogEncryption
+       0x252f19000 -        0x2535d8be3  com.apple.MIL (3500.14 - 3500.14.1) <9DB7BB64-FDC3-3268-9C5D-F0723F75EFD9> /System/Library/PrivateFrameworks/MIL.framework/Versions/A/MIL
+       0x2535d9000 -        0x253656e7f  com.apple.CoreML.MLAssetIO (1.0 - 3500.32.1) <F84FCA9E-70C8-36C0-9FD0-AABE23E783A2> /System/Library/PrivateFrameworks/MLAssetIO.framework/Versions/A/MLAssetIO
+       0x253657000 -        0x2536b2e07  com.apple.mlcompiler.runtime (3404.3.1 - 3404.3.1) <1D80AC62-98EF-3AC8-8026-6B4E921EAD9B> /System/Library/PrivateFrameworks/MLCompilerRuntime.framework/Versions/A/MLCompilerRuntime
+       0x2536b3000 -        0x2536cca4f  com.apple.mlcompiler.services (3404.3.1 - 3404.3.1) <83B8903B-FE0B-3C5B-83DC-A4102EDECB97> /System/Library/PrivateFrameworks/MLCompilerServices.framework/Versions/A/MLCompilerServices
+       0x256239000 -        0x25628e8ff  com.apple.MessageSecurity (1.0 - 195.0.14) <38E19200-67D9-3FAA-9DE8-1D17E5EF1E2F> /System/Library/PrivateFrameworks/MessageSecurity.framework/Versions/A/MessageSecurity
+       0x25a415000 -        0x25a639a61  com.apple.mlpt.ODIE (1.0 - 1) <4601BFB9-045A-3340-8960-BA5570B29138> /System/Library/PrivateFrameworks/ODIE.framework/Versions/A/ODIE
+       0x25b064000 -        0x25b17d087  com.apple.ParsingInternal (0.0.1 - 112) <92E21D63-AA6E-3958-8B0C-DC6EDED34DB2> /System/Library/PrivateFrameworks/ParsingInternal.framework/Versions/A/ParsingInternal
+       0x25e0d9000 -        0x25e0f93bf  com.apple.accessibility.PhotosensitivityProcessing (1.0 - 1) <E14E8A70-400F-341C-B3B5-47DF77A9F369> /System/Library/PrivateFrameworks/PhotosensitivityProcessing.framework/Versions/A/PhotosensitivityProcessing
+       0x25e4af000 -        0x25e4df85f  com.apple.PoirotSQLite (1.0 - 1) <8FBA96AC-875E-33E5-8FAD-62D6BBF5BD6A> /System/Library/PrivateFrameworks/PoirotSQLite.framework/Versions/A/PoirotSQLite
+       0x25e4e0000 -        0x25e5491c1  com.apple.PoirotSchematizer (1.0 - 1) <0393801E-C651-3151-8F83-02A750982D5F> /System/Library/PrivateFrameworks/PoirotSchematizer.framework/Versions/A/PoirotSchematizer
+       0x25e54a000 -        0x25e575950  com.apple.PoirotUDFs (1.0 - 1) <856C8841-F53E-390D-AA6B-6376E6BF1617> /System/Library/PrivateFrameworks/PoirotUDFs.framework/Versions/A/PoirotUDFs
+       0x25f16a000 -        0x25f24129f  com.apple.ProDisplayLibrary (10.0.24 - 10.0.24) <8B097BA2-5370-3CD7-B1A2-6CCD148633FC> /System/Library/PrivateFrameworks/ProDisplayLibrary.framework/Versions/A/ProDisplayLibrary
+       0x25fe53000 -        0x25fe6eb9f  com.apple.RecapPerformanceTesting (50 - 50.0) <F958BD01-1405-3269-BF3A-EFCA6106307B> /System/Library/PrivateFrameworks/RecapPerformanceTesting.framework/Versions/A/RecapPerformanceTesting
+       0x25fedf000 -        0x25fee7347  com.apple.ReflectionInternal (1.0.0 - 112) <EE0D2956-68A0-3004-9A4D-579D89F90592> /System/Library/PrivateFrameworks/ReflectionInternal.framework/Versions/A/ReflectionInternal
+       0x260d2c000 -        0x260d3fae7  com.apple.RuntimeInternal (1.0.0 - 112) <00F06613-178D-36C1-81ED-A8C2A27D197F> /System/Library/PrivateFrameworks/RuntimeInternal.framework/Versions/A/RuntimeInternal
+       0x260ed7000 -        0x260f5d17f  com.apple.SFSymbolsFramework (1 - 189) <3DDEAD87-A59C-34C8-9BBA-A822AD648D44> /System/Library/PrivateFrameworks/SFSymbols.framework/Versions/A/SFSymbols
+       0x26aa76000 -        0x26aaa26df  com.apple.StatusKit (1.0 - 116.100.1) <9D93F329-F1FB-34F8-BE58-D29503B12A6A> /System/Library/PrivateFrameworks/StatusKit.framework/Versions/A/StatusKit
+       0x26b2a7000 -        0x26b2d3a27  com.apple.security.SwiftASN1Internal (1.0 - 1) <67A25C06-A376-3A7A-AF13-2220BA69C340> /System/Library/PrivateFrameworks/SwiftASN1Internal.framework/Versions/A/SwiftASN1Internal
+       0x26beb9000 -        0x26bf13f5f  com.apple.SystemStatus (1.0 - 1) <2C2FA2AA-81EC-33CC-98E3-01B1D42755B2> /System/Library/PrivateFrameworks/SystemStatus.framework/Versions/A/SystemStatus
+       0x26c6e7000 -        0x26c8091ff  com.apple.TextAnimationSupport (7.0.84 - 7.0.84) <60BF603D-6CB1-3A77-A92A-2E0B04B1FAD7> /System/Library/PrivateFrameworks/TextAnimationSupport.framework/Versions/A/TextAnimationSupport
+       0x26e860000 -        0x26e894f9f  com.apple.tightbeam (1.0 - 483.0.21) <4681D3FF-943E-3031-9DC3-25C1F4C1FEFA> /System/Library/PrivateFrameworks/Tightbeam.framework/Versions/A/Tightbeam
+       0x2706ce000 -        0x2707fd83f  com.apple.UIIntelligenceSupport (1.0 - 1) <DD339711-6DE5-3627-B307-BA0207B6BA82> /System/Library/PrivateFrameworks/UIIntelligenceSupport.framework/Versions/A/UIIntelligenceSupport
+       0x270983000 -        0x27098353a  com.apple.USDLib_FormatLoaderProxy (1.0 - 23.1.31) <C1787AEF-8ABD-3E7E-8864-47C0F07C62F4> /System/Library/PrivateFrameworks/USDLib_FormatLoaderProxy.framework/Versions/A/USDLib_FormatLoaderProxy
+       0x271184000 -        0x2711861ff  com.apple.UpdateCycle (1 - 1) <B4B6001D-AFC4-3E02-A556-F7F7B43946E5> /System/Library/PrivateFrameworks/UpdateCycle.framework/Versions/A/UpdateCycle
+       0x2727ff000 -        0x272800257  com.apple.VideoToolboxParavirtualizationSupport (61.4 - 61.4) <0A8BC3F1-4775-3789-93C0-F948063F5BFA> /System/Library/PrivateFrameworks/VideoToolboxParavirtualizationSupport.framework/Versions/A/VideoToolboxParavirtualizationSupport
+       0x27529b000 -        0x27551203f  com.apple.WebGPU (21622 - 21622.1.22.11.15) <6866B12D-DAC9-3676-B5CF-D4DD3EA3ACD9> /System/Library/PrivateFrameworks/WebGPU.framework/Versions/A/WebGPU
+       0x2757fb000 -        0x27581aedf  com.apple.WindowManagement (1.0 - 341.0.1) <82C200B5-95D8-3EC7-B64A-506C9F82F6B4> /System/Library/PrivateFrameworks/WindowManagement.framework/Versions/A/WindowManagement
+       0x27694d000 -        0x276951adf  com.apple.WritingTools (1.0 - 1) <28D4D415-33E6-3DD0-88D0-04B5F9B4FF23> /System/Library/PrivateFrameworks/WritingTools.framework/Versions/A/WritingTools
+       0x27c403000 -        0x27c40691f  com.apple.UIUtilities (9088.1.410) <E3F29B6D-5F5C-342C-9D2E-9479CF66A79A> /System/Library/SubFrameworks/UIUtilities.framework/Versions/A/UIUtilities
+       0x27c4e5000 -        0x27c4e7d7f  libAXSafeCategoryBundle.dylib (3190.3) <3335AF08-367F-3924-83FA-8097A1A393C0> /usr/lib/libAXSafeCategoryBundle.dylib
+       0x27c5cb000 -        0x27c66506f  libAppleArchive.dylib (443.0.1) <4B3987D6-3489-3E81-80F7-1F3CA0F7108F> /usr/lib/libAppleArchive.dylib
+       0x27c728000 -        0x27c7320df  libCoreEntitlements.dylib (80.0.1) <F7978772-270B-319A-A2C6-65344D03C055> /usr/lib/libCoreEntitlements.dylib
+       0x27ca1c000 -        0x27ca2389f  libReverseProxyDevice.dylib (104) <D0C83112-6109-3346-B82F-978C542262C0> /usr/lib/libReverseProxyDevice.dylib
+       0x27ca24000 -        0x27ca2b319  libRosetta.dylib (362) <4BA14AEC-4DD2-32D2-BD57-86191F088278> /usr/lib/libRosetta.dylib
+       0x27ca8f000 -        0x27ca8f35f  libSpatial.dylib (108) <03457064-7332-3C0F-B2DB-E909260F9747> /usr/lib/libSpatial.dylib
+       0x27ca92000 -        0x27ca9b45f  libTLE.dylib (80.0.1) <35FB8911-4428-3938-99AE-8EF5FA68B877> /usr/lib/libTLE.dylib
+       0x27ccca000 -        0x27cdda6e7  libcrypto.46.dylib (109) <935C4BFF-BB4D-3D63-AB45-B7348B4E8111> /usr/lib/libcrypto.46.dylib
+       0x27cf14000 -        0x27cf2f3a7  libhvf.dylib (9) <91A85344-AC98-3E88-8180-05CAFF60E72D> /usr/lib/libhvf.dylib
+       0x27d404000 -        0x27d40c32a  libmrc.dylib (2881.0.25) <0FBCCA4B-1636-35D6-B03B-458DA0067E4D> /usr/lib/libmrc.dylib
+       0x27d8e4000 -        0x27d91c29f  libssl.48.dylib (109) <5F9244AD-18D4-3C87-8D2D-27D4E99FB77F> /usr/lib/libssl.48.dylib
+       0x27d957000 -        0x27d981407  libswiftPrespecialized.dylib (0) <776200CE-E864-3392-87EC-BD549056C179> /usr/lib/libswiftPrespecialized.dylib
+       0x27dbac000 -        0x27dbbe40f  libswiftDistributed.dylib (6.2 - 6.2.0.17.15) <79C3150A-F167-34F8-B0AD-386A2B4425CA> /usr/lib/swift/libswiftDistributed.dylib
+       0x27dbc6000 -        0x27dbcc2cc  libswiftMLCompute.dylib (84) <DEE4F7BE-A4A6-3CEB-A5AE-AD71AA7D8096> /usr/lib/swift/libswiftMLCompute.dylib
+       0x27dbd5000 -        0x27dbe5f77  libswiftObservation.dylib (6.2 - 6.2.0.17.15) <BB0FBD36-A1DA-37A4-8481-CD7BAE0A574D> /usr/lib/swift/libswiftObservation.dylib
+       0x27dbf5000 -        0x27dc01917  libswiftRegexBuilder.dylib (6.2 - 6.2.0.17.15) <C1A6B825-B93A-3F7A-BD52-99C3BE20A7B0> /usr/lib/swift/libswiftRegexBuilder.dylib
+       0x27dc96000 -        0x27dd0f41f  libswiftSpatial.dylib (108) <A16B2417-A743-3DE6-9DBB-14DF17F622E5> /usr/lib/swift/libswiftSpatial.dylib
+       0x27dd13000 -        0x27dd1a81f  libswiftSynchronization.dylib (6.2 - 6.2.0.17.15) <FBBA2A2D-495E-3370-9CEE-062BEBEA50BD> /usr/lib/swift/libswiftSynchronization.dylib
+       0x27dd1b000 -        0x27dd33cf7  libswiftSystem.dylib (72.2) <4795446F-5E57-3AB8-9221-FB4B35B7FFEF> /usr/lib/swift/libswiftSystem.dylib
+       0x27dd4d000 -        0x27dd4f515  libswift_Builtin_float.dylib (6.2 - 6.2.0.17.15) <77BE3F40-00DC-3960-94BF-4D4CCA668423> /usr/lib/swift/libswift_Builtin_float.dylib
+       0x27dd50000 -        0x27ddda317  libswift_Concurrency.dylib (6.2 - 6.2.0.17.15) <55C416D8-C572-3449-9302-A64CC8A57360> /usr/lib/swift/libswift_Concurrency.dylib
+       0x27dddb000 -        0x27ddde623  libswift_DarwinFoundation1.dylib (347.0.12) <ADB82573-A25D-338B-A3DA-15EA21BD6128> /usr/lib/swift/libswift_DarwinFoundation1.dylib
+       0x27dddf000 -        0x27dddfe1b  libswift_DarwinFoundation2.dylib (347.0.12) <0AE067C7-5DD1-3052-8EAE-FCBDC88B28CE> /usr/lib/swift/libswift_DarwinFoundation2.dylib
+       0x27dde0000 -        0x27dde07a7  libswift_DarwinFoundation3.dylib (347.0.12) <528F9BE0-7CB3-3FB1-BA26-67785A44C01C> /usr/lib/swift/libswift_DarwinFoundation3.dylib
+       0x27de1c000 -        0x27debb5d7  libswift_RegexParser.dylib (6.2 - 6.2.0.17.15) <A33C0F27-09E6-3695-A895-741D5C65FC7A> /usr/lib/swift/libswift_RegexParser.dylib
+       0x27debc000 -        0x27df47cff  libswift_StringProcessing.dylib (6.2 - 6.2.0.17.15) <098CD631-17EC-35DD-ABC6-FFE1B37A349D> /usr/lib/swift/libswift_StringProcessing.dylib
+       0x27df4b000 -        0x27df4b3cb  libswift_errno.dylib (347.0.12) <31B473D9-2592-36FC-B278-49FC1E6F120D> /usr/lib/swift/libswift_errno.dylib
+       0x27df50000 -        0x27df503d3  libswiftsys_time.dylib (347.0.12) <B1D56FB4-4547-356D-9840-572055A9E8E7> /usr/lib/swift/libswiftsys_time.dylib
+       0x27e0a2000 -        0x27e0a5deb  libsystem_darwindirectory.dylib (122) <516B0D64-3E6F-300D-AA37-1182A5A56576> /usr/lib/system/libsystem_darwindirectory.dylib
+       0x27e0a6000 -        0x27e0ad36b  libsystem_eligibility.dylib (286) <66C8328E-7B68-3454-882F-5C300D117039> /usr/lib/system/libsystem_eligibility.dylib
+       0x27e0ae000 -        0x27e0b5873  libsystem_sanitizers.dylib (25) <AB0CAD83-AB06-3424-8C06-ADC1615E16C9> /usr/lib/system/libsystem_sanitizers.dylib
+       0x27e0b6000 -        0x27e0b6baf  libsystem_trial.dylib (474) <4C5F6FE4-DDC5-31C5-B0CC-815F0C5F13D6> /usr/lib/system/libsystem_trial.dylib
+       0x27e225000 -        0x27ffae61f  libusd_ms.dylib (23.1.31) <545902E6-2E09-3E94-BD2A-6DB41410B303> /usr/lib/usd/libusd_ms.dylib

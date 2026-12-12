@@ -1,0 +1,141 @@
+SattariAutoPitchAudioProcessor::PitchFrame SattariAutoPitchAudioProcessor::analyseCurrentPitchFrame() const
+{
+    PitchFrame result;
+    if (currentSampleRate <= 0.0 || pitchFrameBuffer.empty())
+        return result;
+
+    // YIN works on the raw (unwindowed) frame - the difference function already
+    // handles edge effects, and windowing would bias d(tau) at larger lags.
+    std::array<float, pitchFrameSize> frame {};
+    double rms = 0.0;
+    for (int i = 0; i < pitchFrameSize; ++i)
+    {
+        const int index = (pitchWriteIndex + i) % pitchFrameSize;
+        const float sample = pitchFrameBuffer[(size_t) index];
+        frame[(size_t) i] = sample;
+        rms += (double) sample * (double) sample;
+    }
+
+    rms = std::sqrt (rms / (double) pitchFrameSize);
+    result.rms = rms;
+    if (rms < silenceRms)
+        return result;
+
+    // Source-aware pitch tracking range. Voice ranges keep the vocal-tuned
+    // [70..950 Hz] window; instrument ranges widen low (40 Hz for bass) or
+    // high (2 kHz for whistles / brass tops). The shapes are conservative —
+    // wider than typical fundamentals so vibrato + bends stay inside.
+    double rangeMinHz = minVoiceHz, rangeMaxHz = maxVoiceHz;
+    voicedRangeHzForSource (rangeMinHz, rangeMaxHz);
+    const int minLag = juce::jlimit (1, pitchFrameSize - 2, (int) std::floor (currentSampleRate / rangeMaxHz));
+    const int maxLag = juce::jlimit (minLag + 1, pitchFrameSize - 2, (int) std::ceil (currentSampleRate / rangeMinHz));
+
+    // --- YIN step 1+2: difference function and cumulative-mean normalisation ---
+    std::array<double, pitchFrameSize> dprime {};
+    dprime[0] = 1.0;
+    double runningSum = 0.0;
+    for (int tau = 1; tau <= maxLag; ++tau)
+    {
+        const int limit = pitchFrameSize - tau;
+        const double d = sattari::dsp::yinSquaredDifference (
+            frame.data(), frame.data() + tau, limit);
+        runningSum += d;
+        // CMNDF: d'(tau) = d(tau) / ((1/tau) * sum_{j=1..tau} d(j)).
+        dprime[(size_t) tau] = (runningSum > 0.0) ? (d * (double) tau / runningSum) : 1.0;
+    }
+
+    // --- YIN step 3: absolute threshold (shortest period below threshold) -------
+    // Classic YIN: walk tau upward and take the FIRST dip below the threshold,
+    // stepping to its local minimum. Taking the shortest qualifying period is
+    // what defeats sub-harmonic / octave-down errors by construction - a longer
+    // (deeper) dip at 2T/3T never wins over the true fundamental at T.
+    constexpr double yinThreshold = 0.15;      // classic YIN absolute threshold
+    const double prevHz = lastPitchFrame.voiced ? lastPitchFrame.frequencyHz : 0.0;
+
+    int chosenTau = -1;
+    for (int tau = minLag; tau < maxLag; ++tau)
+    {
+        if (dprime[(size_t) tau] < yinThreshold)
+        {
+            // Step forward to the bottom of this dip.
+            while (tau + 1 < maxLag && dprime[(size_t) (tau + 1)] < dprime[(size_t) tau])
+                ++tau;
+            chosenTau = tau;
+            break;
+        }
+    }
+
+    // No dip cleared the threshold: fall back to the global CMNDF minimum (lower
+    // confidence, but still the best periodic guess for weakly-pitched frames).
+    if (chosenTau < 0)
+    {
+        double mn = 1.0e18;
+        for (int tau = minLag; tau <= maxLag; ++tau)
+            if (dprime[(size_t) tau] < mn) { mn = dprime[(size_t) tau]; chosenTau = tau; }
+    }
+    if (chosenTau < minLag) chosenTau = minLag;
+
+    // Continuity prior (online stand-in for pYIN's HMM transition smoothing):
+    // if there is an EQUALLY-VALID shorter-period candidate near the previous
+    // pitch, prefer it. This only ever pulls toward the previous octave when the
+    // CMNDF there is also below threshold, so it smooths octave flicker without
+    // forcing a wrong octave. (No effect on the very first voiced frame.)
+    if (prevHz > 0.0)
+    {
+        const int prevTau = (int) std::lround (currentSampleRate / prevHz);
+        for (int k = 2; k <= 4; ++k)
+        {
+            const int shorter = chosenTau / k;           // candidate higher octave
+            if (shorter < minLag) break;
+            if (std::abs (shorter - prevTau) <= 2
+                && dprime[(size_t) shorter] < yinThreshold * 1.5)
+            {
+                chosenTau = shorter;
+                break;
+            }
+        }
+        // Mirror the test above for octave-UP mistakes. A strong upper harmonic
+        // can make YIN choose T/2 even though the equally-periodic T candidate is
+        // the one continuous with the previous frame. The old one-sided guard
+        // fixed octave-down flicker only, leaving upward jumps to drive the pitch
+        // shifter into a brief metallic chirp.
+        for (int k = 2; k <= 4; ++k)
+        {
+            const int longer = chosenTau * k;
+            if (longer > maxLag) break;
+            if (std::abs (longer - prevTau) <= 2
+                && dprime[(size_t) longer] < yinThreshold * 1.5)
+            {
+                chosenTau = longer;
+                break;
+            }
+        }
+    }
+
+    // --- YIN step 4: parabolic interpolation on d' around the chosen tau --------
+    double refinedTau = chosenTau;
+    if (chosenTau > minLag && chosenTau < maxLag)
+    {
+        const double s0 = dprime[(size_t) (chosenTau - 1)];
+        const double s1 = dprime[(size_t) chosenTau];
+        const double s2 = dprime[(size_t) (chosenTau + 1)];
+        const double denom = s0 - 2.0 * s1 + s2;
+        if (std::abs (denom) > 1.0e-12)
+            refinedTau += 0.5 * (s0 - s2) / denom;
+    }
+
+    // Confidence is periodicity = 1 - aperiodicity (the CMNDF value at the dip).
+    const double periodicity = juce::jlimit (0.0, 1.0, 1.0 - dprime[(size_t) chosenTau]);
+    if (periodicity < minConfidence)
+    {
+        result.confidence = periodicity;
+        return result;
+    }
+
+    const double frequencyHz = currentSampleRate / refinedTau;
+    result.frequencyHz = frequencyHz;
+    result.midi = midiFromHz (frequencyHz, currentReferenceHz());
+    result.confidence = periodicity;
+    result.voiced = frequencyHz >= rangeMinHz && frequencyHz <= rangeMaxHz;
+    return result;
+}

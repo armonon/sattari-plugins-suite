@@ -1,0 +1,24 @@
+{
+  "utc": "2026-12-04T21:51:09.590840+00:00",
+  "scope": "Asset URL content versions and interface cache policy/validation only; no audio or DSP changes.",
+  "before_sha256": {
+    "make_listening_packet.py": "50627983d44edbbabf55bf4c4a9e38b79c7d6e6fbfc148422ca04c171f7fba9c",
+    "make_epoch_listening_packet.py": "97abee34ffde05d3b14451e570b5fab74033ff4a44ba25a3bb54ddadcc99a545",
+    "validate_listening_packet.py": "eba787fd3a6d0efd0cc5248544c424bc127217a1ff60497cf4c95d52dc97e315",
+    "validate_epoch_listening_packet.py": "dd4ee225a9ee1368160d06d84f0e5b5781001b5f32fa1cf3b6227b5568f9f97d",
+    "listening-packet-assets/index.html": "82e69d96d879906b06b3b6789e8bcc8e917f08edfed9db5cd9e270702f9629e9",
+    "listening-packet-assets/serve.py": "cc9867914c75c7b475f3973c24952a4d1225abd85f8cda3f08ede6bf77ec78a8",
+    "listening-epoch-packet-assets/index.html": "f81eee248f298dc82e1e6c6f9ff7115e48384a00c1f2404169128dcab8232629",
+    "listening-epoch-packet-assets/serve.py": "cc9867914c75c7b475f3973c24952a4d1225abd85f8cda3f08ede6bf77ec78a8"
+  },
+  "after_sha256": {
+    "make_listening_packet.py": "31aee85e984a93cdafcce281e37ba01184ea3ce69bca0056f8f56c17f1c283cf",
+    "make_epoch_listening_packet.py": "d5565fc781c282bbf6686e9b779d7f569b563025cd87b59d42e19c259f09796a",
+    "validate_listening_packet.py": "32c18e0e52b6de31a54f9d8df31ff5bf12d977dc94e38047d7ae2365f49a4679",
+    "validate_epoch_listening_packet.py": "04e3504fb1ca8778b94cfe0215c88874e54b2fec26e9f5a7c301d29469f30b13",
+    "listening-packet-assets/index.html": "450612593915aa1497210b6702d1a0a6bf7bfeb6964d397ae0ec60210573bc8d",
+    "listening-packet-assets/serve.py": "e793357285a3ab7d3e24240a98263229c39a7d56fb138ab068b1a7d45d3bed28",
+    "listening-epoch-packet-assets/index.html": "bcf93e3ed48a9760f3390351d361a6c5b8bd3cbb28640591f0d159fb5dafe7e8",
+    "listening-epoch-packet-assets/serve.py": "e793357285a3ab7d3e24240a98263229c39a7d56fb138ab068b1a7d45d3bed28"
+  }
+}

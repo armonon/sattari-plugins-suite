@@ -1,0 +1,25 @@
+{
+  "reviewed_utc": "2026-12-04T17:34:30.903198+00:00",
+  "commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "scope": "Read-only final combined DSP review of Studio reacquisition, Live reacquisition and Transpose analysis bypass. No production edits during review.",
+  "source_sha256": {
+    "plugins/auto-pitch/src/PluginProcessor.cpp": "6f9644bb1f0bb33efe6680405c7eacf5e1bee9d86feb612ecd72e00f30831e08",
+    "plugins/auto-pitch/src/PluginProcessor.h": "e89327666ef415ec703b35cdedbf48369789a261285d111c020e1229d4ae841b",
+    "core/include/sattari_audio_core/SattariLivePitchEngine.h": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d"
+  },
+  "additional_concrete_defects_found": [],
+  "checked": [
+    "Studio and Live local-minimum/positive-curvature interpolation use computed neighbours; endpoint guards prevent extrapolation outside numerical support.",
+    "Studio variable comparison counts are positive and normalized before cumulative mean; no new heap allocation.",
+    "Candidate confirmation advances in analysis-hop samples, independent of host block boundaries; reset, silence/rejection/range exit and Live/Transpose handovers invalidate continuity state.",
+    "Transpose bypass retains detector-dependent graph, capture, key and neural consumers; harmony has its existing explicit whole-mix incompatibility guard.",
+    "Transpose keeps the input ring and hop clock current, and invalidates old target/smoothing history when analysis becomes active/inactive.",
+    "Key-map and active chroma ownership are preserved while clearing skipped monophonic histogram history."
+  ],
+  "known_material_risks": [
+    "Independent new-frequency/new-seed evaluation has two new96k Extreme-fast heavy-noise failures and four remaining failures; overall improvements do not cancel them.",
+    "Two inherited one-hop ~667-cent transient glitches are explicitly retained as known baseline behaviour, not declared perfect.",
+    "Code review and synthetic gates do not establish perceptual quality, final CPU deadlines or DAW/device behaviour."
+  ],
+  "pending": "Frozen R6 full actual-processor corpus rerun after build-ready signal; no corpus tuning."
+}

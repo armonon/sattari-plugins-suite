@@ -1,0 +1,24 @@
+{
+  "utc": "2026-12-04T21:36:01.706001+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "records": [
+    {
+      "architecture": "arm64",
+      "checks": 354,
+      "jobs": 11,
+      "passed": true,
+      "manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+      "summary_sha256": "5c44a329513ddcfd49732b49a1ad2ffc8c2ae2dcc3d9cd596d3f5f4c2e2c7d7b"
+    },
+    {
+      "architecture": "x86_64",
+      "checks": 354,
+      "jobs": 11,
+      "passed": true,
+      "manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+      "summary_sha256": "1efa7920cddea2f992aaaa7b2dc3d45e63e5e2a62d767376b8ac666fe2f27e63"
+    }
+  ],
+  "scope": "Actual AU/VST3 functional host API tests; no physical device or MainStage claim. Public source WAV decodes remain architecture-dependent; separate canonical outputs establish common-PCM comparisons.",
+  "legacy_scope_text_correction": "The unchanged generic wrapper runner mentions v10 timing in its scope text. Actual final performance qualification uses repaired frozen v13 and is recorded separately; no wrapper timings are promoted to deadline evidence."
+}

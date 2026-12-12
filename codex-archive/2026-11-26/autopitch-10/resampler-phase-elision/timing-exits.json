@@ -1,0 +1,32 @@
+[
+  {
+    "trial": 0,
+    "variant": "original",
+    "exit": 0
+  },
+  {
+    "trial": 0,
+    "variant": "patched",
+    "exit": 0
+  },
+  {
+    "trial": 1,
+    "variant": "patched",
+    "exit": 0
+  },
+  {
+    "trial": 1,
+    "variant": "original",
+    "exit": 0
+  },
+  {
+    "trial": 2,
+    "variant": "original",
+    "exit": 0
+  },
+  {
+    "trial": 2,
+    "variant": "patched",
+    "exit": 0
+  }
+]

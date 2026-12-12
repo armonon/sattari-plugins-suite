@@ -1,0 +1,545 @@
+{
+  "created_utc": "2026-12-04T21:30:45.978487+00:00",
+  "scope": "Actual frozen-v8 AU renders of identical canonical48kfloat input samples, decoder reread identity proven on both architectures. R7 and finalR9 numeric crossarchitecture comparison; no bit-equality/perceptual claim and thresholds are descriptive counts, not hearing gates.",
+  "canonical_manifest_sha256": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc",
+  "canonical_reread_proof_sha256": "9197471585dcf51512146fd1f21a0c807e11e9ae08faed38e3b5ecca9f35cf1e",
+  "r7_raw_report_sha256": "ed817d70d56f51d94454511f7a8b45a375b020f45bbcf37f194bfd43a59dcdbf",
+  "r9_raw_report_sha256": "5ac3be9b19ec514776e0b9ee17a13f9a5b046bbb9102ca7686a081e0ae1c1abd",
+  "r9_samearchitecture_r8_parity_sha256": "a845235e5a312fc1d9826bce665898d29082b54c48df37c6e2a578a291c4b2f1",
+  "records": [
+    {
+      "clip": 2,
+      "profile": 0,
+      "channel": 0,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 4.9911439418792725e-05,
+        "rms_difference": 4.737833594120097e-06,
+        "peak_frame": 957832,
+        "samples_above": {
+          "1e-06": 474558,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 4.9911439418792725e-05,
+        "rms_difference": 4.737833594119507e-06,
+        "peak_frame": 957832,
+        "samples_above": {
+          "1e-06": 474558,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 4.9911439418792725e-05,
+      "r9_at_old_peak": {
+        "frame": 957832,
+        "arm64": -0.08356152474880219,
+        "x86_64": -0.08351161330938339
+      }
+    },
+    {
+      "clip": 2,
+      "profile": 0,
+      "channel": 1,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 4.9911439418792725e-05,
+        "rms_difference": 4.737833594120097e-06,
+        "peak_frame": 957832,
+        "samples_above": {
+          "1e-06": 474558,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 4.9911439418792725e-05,
+        "rms_difference": 4.737833594119507e-06,
+        "peak_frame": 957832,
+        "samples_above": {
+          "1e-06": 474558,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 4.9911439418792725e-05,
+      "r9_at_old_peak": {
+        "frame": 957832,
+        "arm64": -0.08356152474880219,
+        "x86_64": -0.08351161330938339
+      }
+    },
+    {
+      "clip": 2,
+      "profile": 1,
+      "channel": 0,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 0.02882901206612587,
+        "rms_difference": 2.99537538375755e-05,
+        "peak_frame": 915994,
+        "samples_above": {
+          "1e-06": 491751,
+          "0.001": 1,
+          "0.01": 1
+        }
+      },
+      "r9": {
+        "peak_difference": 9.405054152011871e-05,
+        "rms_difference": 5.614018750755412e-06,
+        "peak_frame": 478003,
+        "samples_above": {
+          "1e-06": 490131,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 4.366040229797363e-06,
+      "r9_at_old_peak": {
+        "frame": 915994,
+        "arm64": 0.15209245681762695,
+        "x86_64": 0.15208809077739716
+      }
+    },
+    {
+      "clip": 2,
+      "profile": 1,
+      "channel": 1,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 0.02882901206612587,
+        "rms_difference": 2.99537538375755e-05,
+        "peak_frame": 915994,
+        "samples_above": {
+          "1e-06": 491751,
+          "0.001": 1,
+          "0.01": 1
+        }
+      },
+      "r9": {
+        "peak_difference": 9.405054152011871e-05,
+        "rms_difference": 5.614018750755412e-06,
+        "peak_frame": 478003,
+        "samples_above": {
+          "1e-06": 490131,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 4.366040229797363e-06,
+      "r9_at_old_peak": {
+        "frame": 915994,
+        "arm64": 0.15209245681762695,
+        "x86_64": 0.15208809077739716
+      }
+    },
+    {
+      "clip": 2,
+      "profile": 2,
+      "channel": 0,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 0.055401630932465196,
+        "rms_difference": 0.00028923743664244754,
+        "peak_frame": 916915,
+        "samples_above": {
+          "1e-06": 285,
+          "0.001": 225,
+          "0.01": 97
+        }
+      },
+      "r9": {
+        "peak_difference": 3.416091203689575e-05,
+        "rms_difference": 1.8847684593263611e-06,
+        "peak_frame": 319233,
+        "samples_above": {
+          "1e-06": 228292,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 2.6673078536987305e-06,
+      "r9_at_old_peak": {
+        "frame": 916915,
+        "arm64": 0.029203252866864204,
+        "x86_64": 0.029200585559010506
+      }
+    },
+    {
+      "clip": 2,
+      "profile": 2,
+      "channel": 1,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 0.055401630932465196,
+        "rms_difference": 0.00028923743664244754,
+        "peak_frame": 916915,
+        "samples_above": {
+          "1e-06": 285,
+          "0.001": 225,
+          "0.01": 97
+        }
+      },
+      "r9": {
+        "peak_difference": 3.416091203689575e-05,
+        "rms_difference": 1.8847684593263611e-06,
+        "peak_frame": 319233,
+        "samples_above": {
+          "1e-06": 228292,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 2.6673078536987305e-06,
+      "r9_at_old_peak": {
+        "frame": 916915,
+        "arm64": 0.029203252866864204,
+        "x86_64": 0.029200585559010506
+      }
+    },
+    {
+      "clip": 2,
+      "profile": 3,
+      "channel": 0,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 0.026789924129843712,
+        "rms_difference": 0.00013151891785500967,
+        "peak_frame": 113735,
+        "samples_above": {
+          "1e-06": 294,
+          "0.001": 194,
+          "0.01": 44
+        }
+      },
+      "r9": {
+        "peak_difference": 1.4930963516235352e-05,
+        "rms_difference": 1.306586235380684e-06,
+        "peak_frame": 315787,
+        "samples_above": {
+          "1e-06": 182043,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 2.086162567138672e-07,
+      "r9_at_old_peak": {
+        "frame": 113735,
+        "arm64": 0.17793035507202148,
+        "x86_64": 0.1779305636882782
+      }
+    },
+    {
+      "clip": 2,
+      "profile": 3,
+      "channel": 1,
+      "canonical_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+      "frames": 960000,
+      "r7": {
+        "peak_difference": 0.026789924129843712,
+        "rms_difference": 0.00013151891785500967,
+        "peak_frame": 113735,
+        "samples_above": {
+          "1e-06": 294,
+          "0.001": 194,
+          "0.01": 44
+        }
+      },
+      "r9": {
+        "peak_difference": 1.4930963516235352e-05,
+        "rms_difference": 1.306586235380684e-06,
+        "peak_frame": 315787,
+        "samples_above": {
+          "1e-06": 182043,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 2.086162567138672e-07,
+      "r9_at_old_peak": {
+        "frame": 113735,
+        "arm64": 0.17793035507202148,
+        "x86_64": 0.1779305636882782
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 0,
+      "channel": 0,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 4.692934453487396e-06,
+        "rms_difference": 2.9148237262373255e-07,
+        "peak_frame": 460099,
+        "samples_above": {
+          "1e-06": 10763,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 4.692934453487396e-06,
+        "rms_difference": 2.914823726237287e-07,
+        "peak_frame": 460099,
+        "samples_above": {
+          "1e-06": 10763,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 4.692934453487396e-06,
+      "r9_at_old_peak": {
+        "frame": 460099,
+        "arm64": 0.014904509298503399,
+        "x86_64": 0.014899816364049911
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 0,
+      "channel": 1,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 4.692934453487396e-06,
+        "rms_difference": 2.9148237262373255e-07,
+        "peak_frame": 460099,
+        "samples_above": {
+          "1e-06": 10763,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 4.692934453487396e-06,
+        "rms_difference": 2.914823726237287e-07,
+        "peak_frame": 460099,
+        "samples_above": {
+          "1e-06": 10763,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 4.692934453487396e-06,
+      "r9_at_old_peak": {
+        "frame": 460099,
+        "arm64": 0.014904509298503399,
+        "x86_64": 0.014899816364049911
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 1,
+      "channel": 0,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 0.009070821106433868,
+        "rms_difference": 1.1533682098532299e-05,
+        "peak_frame": 322063,
+        "samples_above": {
+          "1e-06": 15725,
+          "0.001": 1,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 7.070950232446194e-06,
+        "rms_difference": 3.4699331577152686e-07,
+        "peak_frame": 347694,
+        "samples_above": {
+          "1e-06": 15479,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 1.4901161193847656e-07,
+      "r9_at_old_peak": {
+        "frame": 322063,
+        "arm64": 0.02899031713604927,
+        "x86_64": 0.02899046614766121
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 1,
+      "channel": 1,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 0.009070821106433868,
+        "rms_difference": 1.1533682098532299e-05,
+        "peak_frame": 322063,
+        "samples_above": {
+          "1e-06": 15725,
+          "0.001": 1,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 7.070950232446194e-06,
+        "rms_difference": 3.4699331577152686e-07,
+        "peak_frame": 347694,
+        "samples_above": {
+          "1e-06": 15479,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 1.4901161193847656e-07,
+      "r9_at_old_peak": {
+        "frame": 322063,
+        "arm64": 0.02899031713604927,
+        "x86_64": 0.02899046614766121
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 2,
+      "channel": 0,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 2.9802322387695312e-08,
+        "rms_difference": 9.853799230068946e-10,
+        "peak_frame": 53106,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 9.462237358093262e-07,
+        "rms_difference": 2.027216710807708e-08,
+        "peak_frame": 327631,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 1.4901161193847656e-08,
+      "r9_at_old_peak": {
+        "frame": 53106,
+        "arm64": -0.1363014280796051,
+        "x86_64": -0.1363014131784439
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 2,
+      "channel": 1,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 2.9802322387695312e-08,
+        "rms_difference": 9.853799230068946e-10,
+        "peak_frame": 53106,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 9.462237358093262e-07,
+        "rms_difference": 2.027216710807708e-08,
+        "peak_frame": 327631,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 1.4901161193847656e-08,
+      "r9_at_old_peak": {
+        "frame": 53106,
+        "arm64": -0.1363014280796051,
+        "x86_64": -0.1363014131784439
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 3,
+      "channel": 0,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 1.4901161193847656e-08,
+        "rms_difference": 1.0003595065042122e-09,
+        "peak_frame": 35877,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 9.350478649139404e-07,
+        "rms_difference": 3.3936141076040115e-08,
+        "peak_frame": 328141,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 0.0,
+      "r9_at_old_peak": {
+        "frame": 35877,
+        "arm64": 0.14122503995895386,
+        "x86_64": 0.14122503995895386
+      }
+    },
+    {
+      "clip": 28,
+      "profile": 3,
+      "channel": 1,
+      "canonical_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+      "frames": 619095,
+      "r7": {
+        "peak_difference": 1.4901161193847656e-08,
+        "rms_difference": 1.0003595065042122e-09,
+        "peak_frame": 35877,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9": {
+        "peak_difference": 9.350478649139404e-07,
+        "rms_difference": 3.3936141076040115e-08,
+        "peak_frame": 328141,
+        "samples_above": {
+          "1e-06": 0,
+          "0.001": 0,
+          "0.01": 0
+        }
+      },
+      "r9_difference_at_r7_peak": 0.0,
+      "r9_at_old_peak": {
+        "frame": 35877,
+        "arm64": 0.14122503995895386,
+        "x86_64": 0.14122503995895386
+      }
+    }
+  ],
+  "findings": [
+    "Clip2 old Extreme,Ultra,Range large crossarchitecture excursions are absent; all finalprofile/clip channel maxima are below0.000095.",
+    "Studio outputcrossarchitecture differences are unchanged in bothclips.",
+    "Clip28 Ultra/Range crossarchitecture maxima increase from approximately3e-8/1.5e-8 to9.46e-7/9.35e-7; retained as a measured increase, not hidden or treated as a perceptual failure.",
+    "R9 is exactsamearchitecture PCM toR8, so these repairs precede the R9 arithmetic optimization. Controlled before/after fixtures separately support wrap/grain mechanisms; this combined release comparison alone does not isolate every code change."
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "revision": "R9",
+  "status": "Final identities verified; harness compile/link released only; study and installation remain unstarted",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "shared_code_sha256": "d10507062fe24b92c32a118fe66284ae7754199325704ce9547a09871674748b",
+  "rubberband_sha256": "9e4410d1ed0df9f76d1bcdb7bc722ede13354d6c2e487d4e2d4ac5e437929f4f",
+  "main_evaluator_sha256": "daafcfdefeafe1937cc61bbd0240d916cde01dec212e218053bde79665c88ff6",
+  "runtime_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+  "package_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "au_binary_sha256": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+}

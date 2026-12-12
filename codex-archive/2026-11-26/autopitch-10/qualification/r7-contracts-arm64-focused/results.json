@@ -1,0 +1,66 @@
+[
+  {
+    "name": "studio-reacquisition",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStudioReacquisitionContract"
+    ],
+    "executable_sha256": "8b3060e923c9f2f8805c2ec0e34abc5dafbb910b472ddd9b039a39dd78b1e23d",
+    "started_utc": "2026-12-04T18:21:53.677800+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 37.940417791949585,
+    "executable_sha256_after": "8b3060e923c9f2f8805c2ec0e34abc5dafbb910b472ddd9b039a39dd78b1e23d",
+    "executable_unchanged": true
+  },
+  {
+    "name": "transpose-analysis",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchTransposeAnalysisContract"
+    ],
+    "executable_sha256": "02b54f698deb93d05fccdd68ee5f6319d01785f6ed930bb30c188ed159335e46",
+    "started_utc": "2026-12-04T18:22:31.651366+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 18.653436625027098,
+    "executable_sha256_after": "02b54f698deb93d05fccdd68ee5f6319d01785f6ed930bb30c188ed159335e46",
+    "executable_unchanged": true
+  },
+  {
+    "name": "guidance-reset",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandGuidanceResetContract"
+    ],
+    "executable_sha256": "d46f99f9d1d96751a6ffbd8860354b1e216cc90e491d8a82ac6c12d5d81ac8cc",
+    "started_utc": "2026-12-04T18:22:50.326382+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 136.81609020894393,
+    "executable_sha256_after": "d46f99f9d1d96751a6ffbd8860354b1e216cc90e491d8a82ac6c12d5d81ac8cc",
+    "executable_unchanged": true
+  },
+  {
+    "name": "resampler-capacity",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerCapacityContract"
+    ],
+    "executable_sha256": "37d5449a5c1b90e3a40c78baa8a8a469c8246c9069a894c592136fc0192c49f9",
+    "started_utc": "2026-12-04T18:25:07.146724+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 2.2365508750081062,
+    "executable_sha256_after": "37d5449a5c1b90e3a40c78baa8a8a469c8246c9069a894c592136fc0192c49f9",
+    "executable_unchanged": true
+  }
+]

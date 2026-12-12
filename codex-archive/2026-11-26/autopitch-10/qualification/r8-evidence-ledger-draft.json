@@ -1,0 +1,274 @@
+{
+  "schema": 1,
+  "prepared_utc": "2026-12-04T20:28:52.555717+00:00",
+  "status": "Draft evidence snapshot during R8 quiet-pilot hold; refresh after remaining qualification. No10/10 claim.",
+  "candidate": {
+    "announced_utc": "2026-12-04T20:14:17.225831+00:00",
+    "package": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8",
+    "package_manifest_sha256": "0a76e05c145800bf3a83da192e028c3f5ef704732bb34a45016b9bed40ad665c",
+    "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+    "au_binary_sha256": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+    "vst3_binary_sha256": "cdd09f4d333cf3b06c73f71e5e7df6475b40f692f4b2315ee1e7cae6d4d4f8f9",
+    "runtime_sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+    "scope": "Exact parent-announced identities saved. Manifest bytes and source commit independently matched. Full package member validation occurs before listening; no installation or render performed."
+  },
+  "current_r8": {
+    "build": "Full universal build passed; exact-target second build no work;33 recorded files unchanged.",
+    "contracts": {
+      "passed_native": 9,
+      "required_native": 31,
+      "passed_rosetta": 0,
+      "required_rosetta": 31,
+      "native_passed_selectors": [
+        "extreme-wrap",
+        "fractional-grain",
+        "supported-pitch",
+        "studio-reacquisition",
+        "nearest-enabled",
+        "transpose-analysis",
+        "guidance-reset",
+        "resampler-capacity",
+        "rational-search"
+      ],
+      "native_remaining": 22,
+      "rosetta_remaining": 31,
+      "identities": "All28 universal contract executables, qualifier and clean44c6810 unchanged through focused checkpoint.",
+      "scope": "Functional contended evidence; no CPU/device deadline claim."
+    },
+    "pending": [
+      "21 remaining native contracts plus captured native popup;30 Rosetta contracts plus captured Rosetta popup.",
+      "Actual packaged AU/VST3 matrices, strict pluginval and canonical cross-architecture PCM comparison.",
+      "NoHarm checks1-7,9-12 on both architectures; sustained wall-clock/device claims remain separate.",
+      "Quiet callback pilots require the repaired harness rerun; initial selected-profile crash is retained and must not be labeled a completed product performance qualification.",
+      "Main160 neural-OFF corpus with unchanged scorer; R8 asynchronous80pair Neural Pitch comparison and exact logical-OFF control.",
+      "Main15 R4/R8 listening renders and separate four-trial R7/R8 Ultra/Range diagnostic; actual browser playback and human listening verdict pending.",
+      "MainStage R8 host/device qualification and final delivery assembly."
+    ]
+  },
+  "retained_prior_evidence": [
+    {
+      "candidate": "R5-era neural handoff",
+      "status": "Retained unchanged-input standalone evidence, not a new R8 run.",
+      "result": "54/54 native real-model TSan with0 reports and54/54 Rosetta; original race control produced2 reports, fixed control0.",
+      "current_r8_input_hash_matches": {
+        "plugins/auto-pitch/tests/neural_handoff_contract.cpp": true,
+        "core/include/sattari_audio_core/SattariCrepePitch.h": true,
+        "plugins/auto-pitch/models/crepe.onnx": true,
+        "plugins/auto-pitch/models/model-release.json": true,
+        "third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib": true
+      },
+      "limit": "Actual R8 processor neural-consumption contracts and asynchronous corpus remain pending."
+    },
+    {
+      "candidate": "R7 aa6afb0",
+      "status": "Historical passed candidate, superseded by R8 DSP changes.",
+      "result": "52/52 contract jobs across two architectures,11/11 NoHarm sections each,354/354 wrapper checks each. R7/R6 main160 pitch/control traces and scoring were identical.",
+      "limit": "Do not transfer these counts into R8 current completion. Preserved listening files are material, not listener verdicts."
+    },
+    {
+      "candidate": "R6 f683c2f",
+      "status": "Historical failures retained with later R7 repair evidence.",
+      "result": "Each architecture21/24 contract jobs passed; popup, Studio callback allocation, and repeated-reset Transpose PCM failures drove subsequent fixes.",
+      "limit": "R6 results do not qualify current R8."
+    }
+  ],
+  "unresolved_or_limited_findings": [
+    {
+      "finding": "Studio independent synthetic residuals",
+      "status": "Known unresolved exact-function diagnostic, not actual integrated-processor264-case qualification.",
+      "passed": 260,
+      "total": 264,
+      "failed": 4,
+      "details": "At96k, dominant-second down/stationary cases retain octave errors; two noise0.35 cases have6/83 errors with worst55.98/56.78c. No old-pass/new-fail in that set.",
+      "source": "work/autopitch-10/studio-reacquisition/results.json",
+      "interpretation": "The passing84-check current Studio contract covers its declared cases; it does not erase these separate residuals."
+    },
+    {
+      "finding": "Severe continuous/harmonic ambiguity",
+      "status": "Known diagnostic limits retained for accepted policyC.",
+      "passed": 363,
+      "total": 576,
+      "failed": 213,
+      "new_gate_failures": 0,
+      "accuracy_declines_within_already_failing_cases": 3,
+      "details": "Strong upper-harmonic vibrato and heavy-noise/gliss ambiguity remain. Diagnostic tracker configurations include a legacy Extreme-long label that is not the production full tracker.",
+      "source": "work/autopitch-10/vocal-diagnostics/pending-fallback/continuous-comparison-with-c.json",
+      "interpretation": "No universal pitch-tracking or10/10 claim; all576 cases and declines retained."
+    },
+    {
+      "finding": "R6 synchronous offline Neural Pitch",
+      "status": "Completed160/160 historical feature comparison; not R8 realtime evidence.",
+      "actual_model_totals": {
+        "inferred": 1137196,
+        "consumed": 1137196,
+        "used_for_fusion": 760621,
+        "stale_rejected": 0
+      },
+      "causal_all_reference_macro": [
+        {
+          "profile": "Extreme",
+          "rpa50": {
+            "neural_off": 0.7852690606800902,
+            "offline_neural_on": 0.80612294835799,
+            "delta_percentage_points": 2.0853887677899863
+          },
+          "voicing_false_alarm": {
+            "neural_off": 0.4828094258072152,
+            "offline_neural_on": 0.488630736624296,
+            "delta_percentage_points": 0.5821310817080816
+          }
+        },
+        {
+          "profile": "Range",
+          "rpa50": {
+            "neural_off": 0.7023236025120465,
+            "offline_neural_on": 0.8053113806965015,
+            "delta_percentage_points": 10.298777818445505
+          },
+          "voicing_false_alarm": {
+            "neural_off": 0.43507257471900196,
+            "offline_neural_on": 0.44435091257338283,
+            "delta_percentage_points": 0.9278337854380869
+          }
+        },
+        {
+          "profile": "Studio",
+          "rpa50": {
+            "neural_off": 0.8005850676938813,
+            "offline_neural_on": 0.8007986704150042,
+            "delta_percentage_points": 0.021360272112291856
+          },
+          "voicing_false_alarm": {
+            "neural_off": 0.25690400515913425,
+            "offline_neural_on": 0.2668288944631093,
+            "delta_percentage_points": 0.992488930397506
+          }
+        },
+        {
+          "profile": "Ultra",
+          "rpa50": {
+            "neural_off": 0.7351435620065602,
+            "offline_neural_on": 0.8039545093675731,
+            "delta_percentage_points": 6.881094736101289
+          },
+          "voicing_false_alarm": {
+            "neural_off": 0.3554965236910889,
+            "offline_neural_on": 0.39560056042092145,
+            "delta_percentage_points": 4.010403672983253
+          }
+        }
+      ],
+      "all_reference_clip_declines": {
+        "Extreme": 6,
+        "Range": 0,
+        "Studio": 0,
+        "Ultra": 15
+      },
+      "example": "Ultra vocadito34 RPA50 decreases23.80497 percentage points despite aggregate improvement.",
+      "limits": [
+        "Synchronous offline inference is not the asynchronous live worker.",
+        "NeuralON also enables StudioYIN/fusion, so whole-feature effects cannot be assigned solely to the neural model.",
+        "False-alarm/boundary and per-clip declines remain visible; F0 labels are sung pitch, not intended correction targets; no perceptual verdict."
+      ],
+      "source": "work/autopitch-10/qualification/r6-neural-vocal/neural-off-on-comparison.json"
+    }
+  ],
+  "delivery_review": {
+    "assembler_sha256": "33e0218733e4c73d1327c986b59555279ee9667f90a427714e7776c5db8f9afa",
+    "unchanged_since_prior_review": true,
+    "decision": "No new provenance/no-overwrite blocker in the unchanged assembler for the current regular-file R8 package.",
+    "executed": false,
+    "evidence_list_status": "Final README/report and explicit evidence-file list are not yet materialized; assembler only guarantees archive identities, not qualification completeness or truthful quality claims.",
+    "required_reporting_rule": "Each record must name its candidate/commit, current versus retained status, workload and limits; include failures/declines alongside passes."
+  },
+  "source_records": [
+    {
+      "path": "work/autopitch-10/build-r8-provenance.json",
+      "sha256": "9c07c82d92e158bd1e6e1e4d3d9628d3034f67a2491cfd02f7773c1229e6da51"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r8-contract-preflight.json",
+      "sha256": "87a5a3cd7a3efeee80d2c43fb49172d86a4d1e942256b07e767b310d9655fe7c"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r8-native-focused-checkpoint.json",
+      "sha256": "6b497cdebd9667e2f30ec73137dbf05cded7c853eda3cd7eb6da36877c4d4d03"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r8-candidate-announced-identities.json",
+      "sha256": "2ba2a1f7cac024625363d5b704d17fba85011ae20bad3b7ad3333b027cb99029"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r7-contract-postflight.json",
+      "sha256": "882827d0b799706e178ec2cb829e6ad78fafab84e7b34efdace78be5cb3a7a67"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r7-noharm-summary.json",
+      "sha256": "d805e1cad33f6c04f09d928b0e3b18f9bcefa49c735d5cab1f4acd3b951d0e5c"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r7-wrappers-arm64/summary.json",
+      "sha256": "c65d983507cb4cdfe77c28bfeef4c2e86276504989b78ae01e6db68ceae9e549"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r7-wrappers-x86_64/summary.json",
+      "sha256": "7c53bb934e7af9dfeb16f2e0dcc7e7a4f2ba56924e21cb9e74eb83fdc5736779"
+    },
+    {
+      "path": "work/autopitch-10/vocal-r6-r7-comparison.json",
+      "sha256": "831318269ee301cc73a7c808258ce5c49b89d90406dd6302751fe81531ab13da"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r6-contract-postflight.json",
+      "sha256": "248021fc0737eb1f5b13902e51048312b9dbfa2885f7d97106566f996948a535"
+    },
+    {
+      "path": "work/autopitch-10/qualification/neural-race-regression.json",
+      "sha256": "e7cb8ece2112cde9993d21a21e56765300aad761e0e263e8ab87260556c605d5"
+    },
+    {
+      "path": "work/autopitch-10/qualification/final-neural-handoff-tsan/manifest.json",
+      "sha256": "770f3265d2bddd44ef76d735a6579674980f72396d84ae302fbc06707cdc1b7b"
+    },
+    {
+      "path": "work/autopitch-10/qualification/final-neural-handoff-x86_64/manifest.json",
+      "sha256": "7159e09c156844170ac4328d87bb83d4dbcf41e62d0bf9cfb8de6e120a41a737"
+    },
+    {
+      "path": "work/autopitch-10/studio-reacquisition/results.json",
+      "sha256": "b9926d0b58147eb55eea69739de0d4c439d17a3896a3348249c770cd0d1c15fc"
+    },
+    {
+      "path": "work/autopitch-10/studio-reacquisition/residual-diagnostic/summary.json",
+      "sha256": "6c19da5f321ad3ff4b2bdeb646209095efcc217b2b7d935d01dc22cbe8a58191"
+    },
+    {
+      "path": "work/autopitch-10/vocal-diagnostics/pending-fallback/continuous-comparison-with-c.json",
+      "sha256": "580e4de80a597bd40aa879ddc74deae2033ff9e4e6a3ac4f28442ccc35c5b063"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r6-neural-vocal/neural-off-on-comparison.json",
+      "sha256": "254fc69abaaa3fcb07626f98dc6e1be5fac66cc1b2fd1ee4c43eea77e1e200b4"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r6-neural-vocal/independent-completion-review.json",
+      "sha256": "5b0d0fb0e82493b252965f00b6a69013a4b54ab08b47f930ec71427fff61c664"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r8-realtime-neural-vocal/plan.json",
+      "sha256": "885d7e558f6215e65f0d377e6e2267f5697234f3263fbc4d0d05a23860579e2c"
+    },
+    {
+      "path": "work/autopitch-10/vocal-evaluation-plan-r8.json",
+      "sha256": "5463fa654d9225c26f36dc7b6aa1d587e4a1300bb2adc25b984c7006a5b52bfb"
+    },
+    {
+      "path": "work/autopitch-10/qualification/r8-listening-run-plan.json",
+      "sha256": "98b027d878b58555b5f7f53ab3337670152f32edb2039f29915a2f8aad4bd328"
+    },
+    {
+      "path": "work/autopitch-10/qualification/epoch-packet-generator-ready.json",
+      "sha256": "381e3ca3128dc8ffe1166b13abc7e3cc4349cdd8278b86c883cd3517e82d3b34"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "reviewed_utc": "2026-12-04T20:36:47.044921+00:00",
+  "status": "Read-only design review; prototype uncompiled/unexecuted by reviewer. No production acceptance or CPU claim.",
+  "baseline_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "baseline_header_sha256": "1f034a1127aa3bd6a63e88b1630db729610b6ead230aa5a4e616eae818efdb76",
+  "candidate_header_sha256": "38c56a45265ae7c5f515cfc59ec427a8bf0b87c811467f29a645ca4a28140781",
+  "patch_sha256": "b47f70a631362d2dcac365162f4fa9d8cfda3d6d08ba0211518c83d9afd29fff",
+  "source_review": {
+    "decision": "No source-level arithmetic-order, bounds, or tracker-state blocker found; compiler-generated arithmetic parity and performance remain required.",
+    "arithmetic": "Four independent float lanes each perform the same subtraction, squared product and sequential i accumulation. CMND then consumes each lag in1..lagLimit order using the original double running sum/formula. No within-lag reduction regrouping is introduced in source.",
+    "bounds": "tau+3<=lagLimit and i<frameLength-lagLimit-1 imply the highest delayed index<=frameLength-2, matching the old exclusion of the final frame sample. The scalar remainder covers every leftover lag exactly once. count<=0 performs no reads.",
+    "aliasing": "First/delayed input ranges may overlap; both are read-only. std::array uses fixed stack storage and introduces no heap allocation.",
+    "state": "No changes to decimation, ring copying, onset trimming, fallback selection, pending octave state, median/hysteresis, hop clock, reset, or published fields. Caller invokes yinSearch at the same points."
+  },
+  "required_proof": [
+    "Exact raw difference and full-CMND arrays under production -O3/-flto and default contraction flags on native/Rosetta separately. No tolerance relaxation; inspect FMA/SLP if mismatched.",
+    "Separate baseline/candidate actual-header binaries with identical precomputed inputs; compare named fields and arrays, not padding or pointer bytes.",
+    "Counts0/1 and all modulo4 remainder lengths; lag limits near lower/upper bounds; trimmed/misaligned frame starts; poison final/unused cells.",
+    "Repeated high/low lag-limit calls, full and onset-trimmed paths, silence entry, voiced/unvoiced transitions, genuine octave changes, reset, fragmented buffers and all hop/decimation phases.",
+    "Zero, near-silence, low-amplitude/subnormal and values near CMND running threshold1e-18; representative noisy/harmonic/transient bounded audio.",
+    "ASan/UBSan and allocation controls; identical returned lag, CMND bits, confidence/voicing/pitch and control history.",
+    "Quiet paired component timing followed by actual rebuilt AU per-callback pilots with identical fixed gates; a faster isolated sum alone does not establish callback deadlines."
+  ],
+  "production_flags_observed": "-O3 -DNDEBUG -std=gnu++17 -arch arm64 -arch x86_64 -mmacosx-version-min=13.3 -flto; no fast-math or explicit ffp-contract override.",
+  "possible_r9_plan": [
+    {
+      "stage": "isolated proof",
+      "work": "Freeze prototype/test inputs, exact baseline/candidate parity both arches, sanitizer and paired timing. Preserve R8 and all failed pilots."
+    },
+    {
+      "stage": "acceptance",
+      "work": "Root decides whether measured gain justifies a narrow R9. Until then no frozenR8 source mutation or corpus/listening launch."
+    },
+    {
+      "stage": "new candidate",
+      "work": "Integrate only approved helper/loop and permanent regression; clean commit, complete universal build, exact-target no-op and fresh package identities."
+    },
+    {
+      "stage": "current qualification",
+      "work": "Full existing31 jobs plus any new permanent YIN contract on both arches; fresh popup provenance, wrappers/strict pluginval, NoHarm and exact PCM checks. Prior R8 focused9 remain historical, not automatically R9 passes."
+    },
+    {
+      "stage": "deadline evidence",
+      "work": "Rerun actual AU quiet pilots including failed Extreme48k64/96k128 and Range48k64/96k128, plus passing128sample48k controls, first/partial callbacks and unchanged gates. Long stress only after quiet pilots pass."
+    },
+    {
+      "stage": "corpus and listening",
+      "work": "Run final-candidate main160 once, retaining all declines versus R7. Relink/freeze asynchronous neural harness against final archives and use same-candidate mainOFF trace control. Retarget main15 and separate4 listening specs to exact final package; no inherited listener verdict."
+    },
+    {
+      "stage": "retained evidence",
+      "work": "Retain unchanged-input CREPE/TSan proof with explicit hashes; no redundant standalone rerun absent CREPE/test/model/runtime change. Final processor consumption still runs."
+    }
+  ],
+  "reviewer_execution": "No DSP, compiler, UI, shared-source mutation or timing process started."
+}

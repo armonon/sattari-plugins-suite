@@ -1,0 +1,22 @@
+{
+  "utc": "2026-12-04T21:11:10.256225+00:00",
+  "status": "Plans and scratch orchestration prepared; no DSP/compile/UI/shared-source changes.",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "pending": "Focused10 completion and quiet CPU matrix release; package/build/evaluator pins verified in r9-final-qualification-identities.json.",
+  "main_reference_paths": {
+    "traces": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-traces-r9",
+    "metrics": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-metrics-r9.json",
+    "provenance": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-run-provenance-r9.json"
+  },
+  "files_sha256": {
+    "work/autopitch-10/qualification/r9-frozen-source-qualification-plan.json": "77bdb19eaa0691407320643a3269de6ae879d41077f189681b0e480d8b70f229",
+    "work/autopitch-10/run_vocal_r9.py": "9ed216d2b223c3c7b83fca62aff5b6242820f385219667f87fe3818655012db1",
+    "work/autopitch-10/compare_vocal_r7_r9.py": "b65a7a507128e396b2740fe158e7630ca04e97166a8c0a06a596f68dfac4ab1e",
+    "work/autopitch-10/vocal-evaluation-plan-r9.json": "bce16356ae22ab498f86b36b25a33b9e348a475decc1b593e6e8efd49302be31",
+    "work/autopitch-10/qualification/r9-listening-run-plan.json": "98a76c73b7cb6ee61dc3c73b9c1eaa5cb47b3f5d4114c02a78e3ded43dea76a8",
+    "work/autopitch-10/qualification/listening-packet-r4-r9-spec.json": "e52740da6a0794ad85fc6a861ca5558129d8b1b732c82b4eb722b4921bbd7b60",
+    "work/autopitch-10/qualification/r9-listening-preflight-pending.json": "9d78b093b2ce6db94ede55e602b08b338559ab2e0ce733eabd6da43a33d5d2ff",
+    "work/autopitch-10/qualification/r9-final-qualification-identities.json": "ced469192712dd46d24396dd50ea7fc17dc8e9cd8129b2a1ee13311e4702c4c2"
+  },
+  "final_review": "All retargets inspected; runner only marks completed after source/binary/input/scorer/metrics/build-proof postflight succeeds. No R9 execution."
+}

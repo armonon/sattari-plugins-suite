@@ -1,0 +1,461 @@
+{
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "candidate": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9",
+  "manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "architecture": "arm64",
+  "complete": true,
+  "results": [
+    {
+      "name": "au-full",
+      "format": "au",
+      "mode": "full",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "full"
+      ],
+      "started_utc": "2026-12-04T21:25:26.215545+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "exit_code": 0,
+      "elapsed_seconds": 41.4190342919901,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=144 failures=0"
+      ],
+      "checks": 144,
+      "failures": 0,
+      "passed": true
+    },
+    {
+      "name": "vst3-full",
+      "format": "vst3",
+      "mode": "full",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/vst3-recovery-probe",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/VST3/Sattari Auto Pitch.vst3",
+        "full"
+      ],
+      "started_utc": "2026-12-04T21:26:07.657582+00:00",
+      "plugin_sha256_before": "2c577b4d8776d853060fdee71ca0ab6faa7bfa89fae01b0fcfae271492e9d410",
+      "harness_sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74",
+      "exit_code": 0,
+      "elapsed_seconds": 9.56310820800718,
+      "plugin_sha256_after": "2c577b4d8776d853060fdee71ca0ab6faa7bfa89fae01b0fcfae271492e9d410",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=61 failures=0"
+      ],
+      "checks": 61,
+      "failures": 0,
+      "passed": true
+    },
+    {
+      "name": "au-stereo-edge",
+      "format": "au",
+      "mode": "stereo-edge",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "stereo-edge"
+      ],
+      "started_utc": "2026-12-04T21:26:17.238772+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "exit_code": 0,
+      "elapsed_seconds": 11.743588334065862,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=48 failures=0"
+      ],
+      "checks": 48,
+      "failures": 0,
+      "passed": true
+    },
+    {
+      "name": "au-switch",
+      "format": "au",
+      "mode": "switch",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "switch"
+      ],
+      "started_utc": "2026-12-04T21:26:29.007050+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "exit_code": 0,
+      "elapsed_seconds": 4.3863814159994945,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=21 failures=0"
+      ],
+      "checks": 21,
+      "failures": 0,
+      "passed": true
+    },
+    {
+      "name": "au-neural",
+      "format": "au",
+      "mode": "neural",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "neural"
+      ],
+      "started_utc": "2026-12-04T21:26:33.419889+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "exit_code": 0,
+      "elapsed_seconds": 39.85097866691649,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=8 failures=0"
+      ],
+      "checks": 8,
+      "failures": 0,
+      "passed": true
+    },
+    {
+      "name": "au-file-01",
+      "format": "au",
+      "mode": "file",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "file",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_1.wav",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrappers-arm64/local-audio/au-file-01"
+      ],
+      "started_utc": "2026-12-04T21:27:13.299467+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_1.wav",
+      "input_sha256": "2dea9602d47febb7c002c09455ff184e44a4c20eba65d38207f8bbbaadc40c1e",
+      "exit_code": 0,
+      "elapsed_seconds": 13.397545624990016,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=12 failures=0"
+      ],
+      "checks": 12,
+      "failures": 0,
+      "input_sha256_after": "2dea9602d47febb7c002c09455ff184e44a4c20eba65d38207f8bbbaadc40c1e",
+      "unchanged_input": true,
+      "outputs": {
+        "local-audio/au-file-01-profile0.wav": {
+          "sha256": "fbb4202a517ae678ba3d9b81bff633ba3e1e3f89755374b70812ceeddf240fcc",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-01-profile1.wav": {
+          "sha256": "4a9716215bbc41bc6d6be14c82d7751e85924d8fdf93984e1df675592ec78b07",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-01-profile2.wav": {
+          "sha256": "c3c7b100749bb5ba687d759c735b9facf1038da7f713e7d440a42511ebf04971",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-01-profile3.wav": {
+          "sha256": "e4499312cb3634f85e83b41228274e106282dbb3bed75e709324359110efd843",
+          "bytes": 7684096
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "au-file-02",
+      "format": "au",
+      "mode": "file",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "file",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_2.wav",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrappers-arm64/local-audio/au-file-02"
+      ],
+      "started_utc": "2026-12-04T21:27:26.763058+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_2.wav",
+      "input_sha256": "8dcc99c3b08a9a5800b793e3d65cccfb4464961f15cf8ccde25bd4c8b853d519",
+      "exit_code": 0,
+      "elapsed_seconds": 17.78277175000403,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=12 failures=0"
+      ],
+      "checks": 12,
+      "failures": 0,
+      "input_sha256_after": "8dcc99c3b08a9a5800b793e3d65cccfb4464961f15cf8ccde25bd4c8b853d519",
+      "unchanged_input": true,
+      "outputs": {
+        "local-audio/au-file-02-profile0.wav": {
+          "sha256": "1aaf4172e4fa83487e5db6b467c0b96d2386c53fdd3847ab4c761630145695a6",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-02-profile1.wav": {
+          "sha256": "246c183403afd2194b84803b1d3de33ecdaa04bdc90501b91c5b93447986b5a7",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-02-profile2.wav": {
+          "sha256": "5ecc683163503e39dcaf175212c385bcc3d722310f29e5d84137aa0e3bfeb3b7",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-02-profile3.wav": {
+          "sha256": "b4bf475af70192db14b0efc552178f318b6e2bb33760f7cb16ac2651a4a5045f",
+          "bytes": 7684096
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "au-file-03",
+      "format": "au",
+      "mode": "file",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "file",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_8.wav",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrappers-arm64/local-audio/au-file-03"
+      ],
+      "started_utc": "2026-12-04T21:27:44.616379+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_8.wav",
+      "input_sha256": "05ce2b3f1991035d08db269df1c39b198d9ddc22130ce88f9a8d97e46cd7a310",
+      "exit_code": 0,
+      "elapsed_seconds": 14.835005833068863,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=12 failures=0"
+      ],
+      "checks": 12,
+      "failures": 0,
+      "input_sha256_after": "05ce2b3f1991035d08db269df1c39b198d9ddc22130ce88f9a8d97e46cd7a310",
+      "unchanged_input": true,
+      "outputs": {
+        "local-audio/au-file-03-profile0.wav": {
+          "sha256": "f652c4d74beef424e09bacb6f932b3bb057f8c1492c1abac116fc44d079da5c3",
+          "bytes": 6548080
+        },
+        "local-audio/au-file-03-profile1.wav": {
+          "sha256": "bdd0a6057084541e8882ecfd2fcad13e8324f13c889f7a3eb7833bb106b58c48",
+          "bytes": 6548080
+        },
+        "local-audio/au-file-03-profile2.wav": {
+          "sha256": "13ddf7163c192772e28d99e21c1c794278d8db5a3a6ff808df833a2158ed28ed",
+          "bytes": 6548080
+        },
+        "local-audio/au-file-03-profile3.wav": {
+          "sha256": "a75f572e5b60c557664d11577158ec2d43562d862cdf889ec13bf6a8526899f0",
+          "bytes": 6548080
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "au-file-04",
+      "format": "au",
+      "mode": "file",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "file",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_17.wav",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrappers-arm64/local-audio/au-file-04"
+      ],
+      "started_utc": "2026-12-04T21:27:59.520917+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_17.wav",
+      "input_sha256": "4b144cdbbcdb318f19c0aa5ac1e2675dbe8d6cb8941286d251959f25e4c96998",
+      "exit_code": 0,
+      "elapsed_seconds": 20.35282712499611,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=12 failures=0"
+      ],
+      "checks": 12,
+      "failures": 0,
+      "input_sha256_after": "4b144cdbbcdb318f19c0aa5ac1e2675dbe8d6cb8941286d251959f25e4c96998",
+      "unchanged_input": true,
+      "outputs": {
+        "local-audio/au-file-04-profile0.wav": {
+          "sha256": "c2fe897e410418a840a5d06dcb47c025db73862d13a52ea4fce7eca68e2872df",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-04-profile1.wav": {
+          "sha256": "557bbd50b22929b210008cd043b179efa4f297aef2e355ac1a6be84473026987",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-04-profile2.wav": {
+          "sha256": "cf1edae5f06de5c764ba7ce2e271dad02842463c4112f10d974de180bf408c9f",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-04-profile3.wav": {
+          "sha256": "1e15d54fffc1439699d5335e0d6f421f9804e8c04ecca54b879252d62a586943",
+          "bytes": 7684096
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "au-file-05",
+      "format": "au",
+      "mode": "file",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "file",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_28.wav",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrappers-arm64/local-audio/au-file-05"
+      ],
+      "started_utc": "2026-12-04T21:28:19.941125+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_28.wav",
+      "input_sha256": "f50830862faff98314bb7b28de452754ef2d939e187a6d89e5fb1ad56749aeb6",
+      "exit_code": 0,
+      "elapsed_seconds": 11.834841625066474,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=12 failures=0"
+      ],
+      "checks": 12,
+      "failures": 0,
+      "input_sha256_after": "f50830862faff98314bb7b28de452754ef2d939e187a6d89e5fb1ad56749aeb6",
+      "unchanged_input": true,
+      "outputs": {
+        "local-audio/au-file-05-profile0.wav": {
+          "sha256": "a87a72931c2e0b8a6c01c34bb0681893a5c1d3121ceb393c90c01a07b25e7cf8",
+          "bytes": 4956856
+        },
+        "local-audio/au-file-05-profile1.wav": {
+          "sha256": "17e3e7d511c3cccdde1febff73f7908dd3135d9ece843471063fb2b833b890ea",
+          "bytes": 4956856
+        },
+        "local-audio/au-file-05-profile2.wav": {
+          "sha256": "6dfd4c906ce814422142bb0396a5d5111a8de4dede9541d6088a23e8a1f2439f",
+          "bytes": 4956856
+        },
+        "local-audio/au-file-05-profile3.wav": {
+          "sha256": "d60aabff5eac42482f906467aa7355ab4950cbf0294261b7832beb5dc3033699",
+          "bytes": 4956856
+        }
+      },
+      "passed": true
+    },
+    {
+      "name": "au-file-06",
+      "format": "au",
+      "mode": "file",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+        "file",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/local-audio/decoded/arm64-vocal-02.wav",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-wrappers-arm64/local-audio/au-file-06"
+      ],
+      "started_utc": "2026-12-04T21:28:31.840100+00:00",
+      "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/local-audio/decoded/arm64-vocal-02.wav",
+      "input_sha256": "0aa5085ba2cffeba027a59cf69426ffe2f27cd4f75a1133bd0370f8da282909d",
+      "exit_code": 0,
+      "elapsed_seconds": 19.216425666003488,
+      "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "unchanged_plugin": true,
+      "unchanged_harness": true,
+      "summary_lines": [
+        "SUMMARY checks=12 failures=0"
+      ],
+      "checks": 12,
+      "failures": 0,
+      "input_sha256_after": "0aa5085ba2cffeba027a59cf69426ffe2f27cd4f75a1133bd0370f8da282909d",
+      "unchanged_input": true,
+      "outputs": {
+        "local-audio/au-file-06-profile0.wav": {
+          "sha256": "9b2ab53f1722f7965fd1b2fb6347b7c406665a2ebb3467eb66a981cbe2cf40d5",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-06-profile1.wav": {
+          "sha256": "c45c68f8c0826a3c6ee1cf505312a2b41d612ea3fb393c0ca95aea438f7dcd9b",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-06-profile2.wav": {
+          "sha256": "df429ad841d2261fbe6a9bce0343251e0816fbfa509ffff7ee4f285e08c293d5",
+          "bytes": 7684096
+        },
+        "local-audio/au-file-06-profile3.wav": {
+          "sha256": "c97f34a097d669bf3285a42755ac4c617f8a94227743ec1978f1c79f6682ce07",
+          "bytes": 7684096
+        }
+      },
+      "passed": true
+    }
+  ],
+  "scope": [
+    "Actual AU/VST3 host-API rendering, not MainStage/device validation.",
+    "Frozen same-architecture callback/offline parity, state/MIDI/bypass and stereo gates unchanged.",
+    "Neural wrapper health alone does not prove inference consumption; use new processor/source contract separately.",
+    "File renders are robustness/parity evidence, not a blind listener vote.",
+    "Performance observations during these functional runs are contended; use separately coordinated v10 timing."
+  ],
+  "checks": 354,
+  "failures": 0,
+  "passed": true,
+  "candidate_manifest_unchanged": true
+}

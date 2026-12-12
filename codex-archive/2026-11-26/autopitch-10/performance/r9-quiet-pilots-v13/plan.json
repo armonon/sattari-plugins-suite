@@ -1,0 +1,173 @@
+{
+  "created_utc": "2026-12-04T20:52:02.395339+00:00",
+  "status": "Prepared before final R9 package; not yet executed",
+  "harness": "qualification/au-performance-probe-v13",
+  "runner": "qualification/run_performance_v13.py",
+  "jobs": [
+    {
+      "name": "transpose-96000-512",
+      "mode": "transpose-soak",
+      "rate": 96000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Close previously observed Transpose CPU overruns."
+    },
+    {
+      "name": "transpose-96000-1024",
+      "mode": "transpose-soak",
+      "rate": 96000,
+      "block": 1024,
+      "seconds": 30,
+      "reason": "Close previously observed Transpose CPU overruns."
+    },
+    {
+      "name": "live-p1-48000-64",
+      "mode": "profile-soak",
+      "profile": 1,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p1-48000-128",
+      "mode": "profile-soak",
+      "profile": 1,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p1-96000-128",
+      "mode": "profile-soak",
+      "profile": 1,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p2-48000-64",
+      "mode": "profile-soak",
+      "profile": 2,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p2-48000-128",
+      "mode": "profile-soak",
+      "profile": 2,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p2-96000-128",
+      "mode": "profile-soak",
+      "profile": 2,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p3-48000-64",
+      "mode": "profile-soak",
+      "profile": 3,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p3-48000-128",
+      "mode": "profile-soak",
+      "profile": 3,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p3-96000-128",
+      "mode": "profile-soak",
+      "profile": 3,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "studio-48000-512",
+      "mode": "profile-soak",
+      "profile": 0,
+      "rate": 48000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Studio real-time buffer envelope; offline printing remains a separate use."
+    },
+    {
+      "name": "studio-96000-512",
+      "mode": "profile-soak",
+      "profile": 0,
+      "rate": 96000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Studio real-time buffer envelope; offline printing remains a separate use."
+    },
+    {
+      "name": "studio-96000-1024",
+      "mode": "profile-soak",
+      "profile": 0,
+      "rate": 96000,
+      "block": 1024,
+      "seconds": 30,
+      "reason": "Studio real-time buffer envelope; offline printing remains a separate use."
+    },
+    {
+      "name": "four-profile-48000-512",
+      "mode": "soak",
+      "rate": 48000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Enforce the combined serial callback CPU budget as well as each instance."
+    }
+  ],
+  "architecture": "arm64 on the available Mac",
+  "qos": "default",
+  "cpu_gate": "Zero caller-thread CPU overruns against each callback actual frame duration, including first and partial callbacks; four-profile serial batch also enforced. No excluded maxima.",
+  "wall_gate": "Report all wall overruns separately; no physical-device/DAW deadline claim from host-API timing.",
+  "coordination": "No concurrent team build or DSP jobs for quiet baseline. Temporarily suspend own long neural evaluation if necessary, record pause/resume; other user/OS application background activity is recorded and uncontrolled.",
+  "sustained": "After functional gates, use unchanged v13 shared-start 7200s four-profile48k/512 plus separate Transpose48k/512; report measured overlap, CPU/wall deadline failures, peak/finite/latency/memory. A run under additional workload will be explicitly identified and will not be called quiet.",
+  "scope": "These declared operating points do not assert all buffers on all Macs, physical Intel, MainStage I/O, or neural-on realtime performance.",
+  "prior_plan_sha256": "a4c3e0bfb39af6448bac8412998f7ffb698467b2ea424bb3cb70004ea0974803",
+  "candidate": "R9 source b2fc838797c05e42b11cc6bf9c7c6e203228bba2; exact packaged hashes recorded by each immutable run",
+  "comparison": "All15 jobs/settings/gates unchanged from R8 v13. R8 failed Extreme and Range at48k64/96k128; candidate changes only guarded adjacent-lag Live YIN arithmetic scheduling, with exact same-architecture parity required separately.",
+  "pre_endurance_smoke": {
+    "runner": "qualification/run_sustained_v13.py",
+    "seconds": 30,
+    "rate": 48000,
+    "block": 512,
+    "instances": 5,
+    "strict_cpu_gate": true,
+    "reason": "Recheck the exact workload that failed in R7 before committing to a two-hour run."
+  },
+  "harness_repair_addendum": {
+    "created_utc": "2026-12-04T20:25:51.662164+00:00",
+    "old_plan": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r8-plan.json",
+    "old_plan_sha256": "98dafbddea07497517d9b46f7ff809f1d9f2d68039bca780d0637bbfc18e0efb",
+    "v10_source_sha256": "8f5ac52fecc90c3c527cb60ff53772f5c9e7c2e3e0024e9d61d6650a8577d563",
+    "v10_binary_sha256": "3d017c516fb09ddf62fb64bc3b0afc553fc43674704f34aeb07e826648cdc779",
+    "cause": "Twelve original single-profile v10 pilot jobs crashed at gain automation before their first render: only selected voices were initialized, but automation dereferenced all four Unit pointers. The original four-profile and Transpose jobs completed. These failures remain preserved as harness failures, not plugin CPU measurements.",
+    "fix": "V13 changes only the gain-automation iteration to the initialized selected profiles. Three runner clones change version references only; all15 jobs, ordering, buffers, rates, duration, QoS, and CPU/health gates are unchanged.",
+    "rerun_policy": "Rerun all15 jobs in a new directory with v13 so the final quiet matrix uses one harness version. Do not merge old passing v10 rows into the new matrix or erase original crashes.",
+    "plan_runner": "qualification/run_performance_plan_v13.py",
+    "smoke_evidence": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair",
+    "production_change": "None; exact final R8 package remains unchanged."
+  },
+  "previous_candidate_results": "r8-performance-pilot-findings.json:11/15 pass; all4 failures retained and no operating-point gate has been removed."
+}

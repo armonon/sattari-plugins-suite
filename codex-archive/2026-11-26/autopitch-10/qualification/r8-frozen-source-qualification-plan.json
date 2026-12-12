@@ -1,0 +1,63 @@
+{
+  "prepared_utc": "2026-12-04T20:03:01.330649+00:00",
+  "status": "Prepared only. Full build, actual no-op, executable hashes, package announcement and root DSP release pending.",
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "source_clean_at_plan": true,
+  "qualifier_sha256": "aca9aeb155d0a875ac339d09b9b6e16d157893101ac5a097bef2d904512c39de",
+  "expected_job_count_per_architecture": 31,
+  "focused_native_jobs": 9,
+  "remaining_native_jobs": 21,
+  "rosetta_nonpopup_jobs": 30,
+  "commands": {
+    "native_focused": [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+      "--build",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+      "--arch",
+      "arm64",
+      "--select",
+      "extreme-wrap,fractional-grain,supported-pitch,nearest-enabled,rational-search,studio-reacquisition,transpose-analysis,guidance-reset,resampler-capacity",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-contracts-arm64-focused"
+    ],
+    "native_remaining": [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+      "--build",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+      "--arch",
+      "arm64",
+      "--select",
+      "yin-difference,rubberband-polarity,linked-stereo,neural-consumption,formant-controls,pitch-reacquisition,phase-carry,resampler-reset,classifier-reset,source-alignment,allocations,guided-stereo,stereo-guidance,state-recall,callback-schedule,live-target-stereo,ara,core,autokey-regression,source-match,clip",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-contracts-arm64"
+    ],
+    "rosetta": [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+      "--build",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+      "--arch",
+      "x86_64",
+      "--select",
+      "yin-difference,rubberband-polarity,linked-stereo,extreme-wrap,fractional-grain,supported-pitch,neural-consumption,formant-controls,pitch-reacquisition,studio-reacquisition,nearest-enabled,transpose-analysis,phase-carry,resampler-reset,classifier-reset,guidance-reset,resampler-capacity,rational-search,source-alignment,allocations,guided-stereo,stereo-guidance,state-recall,callback-schedule,live-target-stereo,ara,core,autokey-regression,source-match,clip",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-contracts-x86_64"
+    ]
+  },
+  "popup_owner": "live_stereo_10; capture both architectures once against final frozen executable; aggregate exact hashes and logs",
+  "schedule": "Root may explicitly release focused9 before its quiet CPU pilots. All other DSP and listening remain held until root releases the quiet window. A prepared command or completed build is not a release.",
+  "preflight": [
+    "Check source commit/clean state and root exact-target no-op provenance.",
+    "Freeze every exact executable SHA256 and universal architecture list, with qualifier SHA.",
+    "Require fresh output directories and preserve failures without gate changes."
+  ],
+  "postflight": [
+    "Both architectures must cover all31 jobs including exact popup captures.",
+    "Verify executable/qualifier/source identities unchanged and hash every raw result/log.",
+    "Do not release source/build lock until aggregate is recorded."
+  ],
+  "pending_package": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8",
+  "listening": "Main15 R4/R8 remains separate from four-trial Ultra/Range R7/R8 diagnostic."
+}

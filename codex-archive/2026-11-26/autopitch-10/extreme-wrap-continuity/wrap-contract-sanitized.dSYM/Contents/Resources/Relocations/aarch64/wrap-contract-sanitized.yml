@@ -1,0 +1,5 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     'work/autopitch-10/extreme-wrap-continuity/wrap-contract-sanitized'
+relocations:     []
+...

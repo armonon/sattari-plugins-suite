@@ -1,0 +1,13 @@
+{
+  "created_utc": "2026-12-04T18:43:39.475034+00:00",
+  "scope": "Scratch-only R7 BQResampler phase-table elision; exact mathmisc rational selector unchanged. First candidate retains existing preparation allocations to isolate audio callback arithmetic change.",
+  "hypothesis": "OftenChanging reconstruct_one reads only phase length before overwriting table drop/next with fractional advancement. Compute the same ceil expression at current phase; use numerator for phase count and preserve all other arithmetic. MostlyFixed table/filter/reuse remains unchanged.",
+  "original_cpp_sha256": "6d3b2bf1c079e731f9e94a76fe82e44fe3a2a8e2f447e6ec908a6b3a59b85dda",
+  "r7_mathmisc_sha256": "f9b216ca785ab59cb306687decc74deb5c1f9cd1da75b46854c4cd583c3953e4",
+  "verification_plan": [
+    "Exact output float hashes/frame counts across3rates\u00d73qualities\u00d72channels\u00d7cold/warm/copy/reset changing ratios.",
+    "Separate mostly-fixed and sudden/smooth ratio conditions, reset/copy/final draining and block sizes.",
+    "All-API realtime allocation/free audit on prepared dynamic cases.",
+    "Paired fixed versus moving ratio CPU diagnostic with identical signals and rational sequence; contention explicitly recorded; no standalone realtime qualification claim."
+  ]
+}

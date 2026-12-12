@@ -1,0 +1,112 @@
+{
+  "scope": "Synthetic filesystem transition controls only. Every path is under TemporaryDirectory; no real installed/candidate bundle was read, installed or restored.",
+  "script_sha256": "567d92af5fcabfa2aad7be5067f580331bcf83c7b02ab6aa67526ea5936b1f3f",
+  "checks": [
+    {
+      "name": "journal-before-stage",
+      "passed": true,
+      "expected_rejection": false,
+      "error": null
+    },
+    {
+      "name": "stage-verified-before-backup",
+      "passed": true,
+      "expected_rejection": false,
+      "error": null
+    },
+    {
+      "name": "interrupted-install-after-backup",
+      "passed": true,
+      "expected_rejection": false,
+      "error": null
+    },
+    {
+      "name": "candidate-installed-before-final-journal",
+      "passed": true,
+      "expected_rejection": false,
+      "error": null
+    },
+    {
+      "name": "interrupted-restore-after-candidate-move",
+      "passed": true,
+      "expected_rejection": false,
+      "error": null
+    },
+    {
+      "name": "restore-completed-before-final-journal",
+      "passed": true,
+      "expected_rejection": false,
+      "error": null
+    },
+    {
+      "name": "already-restored-backup-copy-preserved",
+      "passed": true,
+      "expected_rejection": false,
+      "error": null
+    },
+    {
+      "name": "preserve-unexpected-installed",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Unexpected bundle path; no recovery moves performed: {\"installed\": \"unexpected\", \"backup\": \"original\", \"tested\": \"absent\", \"stage\": \"absent\"}"
+    },
+    {
+      "name": "preserve-unexpected-backup",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Unexpected bundle path; no recovery moves performed: {\"installed\": \"candidate\", \"backup\": \"unexpected\", \"tested\": \"absent\", \"stage\": \"absent\"}"
+    },
+    {
+      "name": "preserve-unexpected-tested",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Unexpected bundle path; no recovery moves performed: {\"installed\": \"candidate\", \"backup\": \"original\", \"tested\": \"unexpected\", \"stage\": \"absent\"}"
+    },
+    {
+      "name": "preserve-unexpected-stage",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Unexpected bundle path; no recovery moves performed: {\"installed\": \"candidate\", \"backup\": \"original\", \"tested\": \"absent\", \"stage\": \"unexpected\"}"
+    },
+    {
+      "name": "preserve-broken-installed-symlink",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Unexpected bundle path; no recovery moves performed: {\"installed\": \"unexpected\", \"backup\": \"original\", \"tested\": \"absent\", \"stage\": \"absent\"}"
+    },
+    {
+      "name": "preserve-existing-tested-candidate",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Tested destination occupied; preserving both candidate bundles"
+    },
+    {
+      "name": "preserve-empty-tested-directory",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Unexpected bundle path; no recovery moves performed: {\"installed\": \"candidate\", \"backup\": \"original\", \"tested\": \"unexpected\", \"stage\": \"absent\"}"
+    },
+    {
+      "name": "missing-original-not-replaced",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "Verified original backup unavailable; preserving all paths"
+    },
+    {
+      "name": "failed-original-move-rolls-back-candidate",
+      "passed": true,
+      "expected_rejection": true,
+      "error": "injected original rename failure"
+    },
+    {
+      "name": "preserve-existing-transaction-temp",
+      "passed": true
+    },
+    {
+      "name": "reject-modified-transaction-path",
+      "passed": true
+    }
+  ],
+  "passed": 18,
+  "total": 18
+}

@@ -1,0 +1,308 @@
+{
+  "started_utc": "2026-12-04T18:25:54.858310+00:00",
+  "package_manifest_sha256": "e5f5c0983889eacf48f6e6c69ef40fe567aa46925902919ce9910a619d38fd27",
+  "batch_runner_sha256": "2b1713e27fa60cd2d85ec88cb420b3cef24244667256a7852ad3f4f38e4d1250",
+  "renderer_runner_sha256": "74edc557ccbb834d13fdbd3f13d9920a63625caba84abbdc6626b78ad2da55cb",
+  "focused_contract_results_sha256": "bfd99bedc474cf4d34cb34b9d7e3fe32aa3c65aaa80431fd84a5935ecda66fd4",
+  "status": "passed",
+  "jobs": [
+    {
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+        "--input",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_4.wav",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r7",
+        "--seconds",
+        "20",
+        "--arch",
+        "arm64",
+        "--provenance",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r7/manifest.json",
+      "manifest_sha256": "48a5b3150384e77d867d17b37d721bc6566986e80d3e263d085dfee746c61e50",
+      "sample_checks": [
+        {
+          "file": "render-dry.wav",
+          "finite": true,
+          "samples": 1771776
+        },
+        {
+          "file": "render-hard-studio-raw.wav",
+          "finite": true,
+          "samples": 1867776
+        },
+        {
+          "file": "render-hard-studio.wav",
+          "finite": true,
+          "samples": 1771776
+        },
+        {
+          "file": "render-live-extreme-raw.wav",
+          "finite": true,
+          "samples": 1867776
+        },
+        {
+          "file": "render-live-extreme.wav",
+          "finite": true,
+          "samples": 1771776
+        },
+        {
+          "file": "render-natural-studio-raw.wav",
+          "finite": true,
+          "samples": 1867776
+        },
+        {
+          "file": "render-natural-studio.wav",
+          "finite": true,
+          "samples": 1771776
+        }
+      ]
+    },
+    {
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+        "--input",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_2.wav",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-02-r7",
+        "--seconds",
+        "20",
+        "--arch",
+        "arm64",
+        "--provenance",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-02-r7/manifest.json",
+      "manifest_sha256": "4451ecfe76c7e82ca251a625990e19037650ee1f8598e8b7ccdffa5d524f5351",
+      "sample_checks": [
+        {
+          "file": "render-dry.wav",
+          "finite": true,
+          "samples": 1920000
+        },
+        {
+          "file": "render-hard-studio-raw.wav",
+          "finite": true,
+          "samples": 2016000
+        },
+        {
+          "file": "render-hard-studio.wav",
+          "finite": true,
+          "samples": 1920000
+        },
+        {
+          "file": "render-live-extreme-raw.wav",
+          "finite": true,
+          "samples": 2016000
+        },
+        {
+          "file": "render-live-extreme.wav",
+          "finite": true,
+          "samples": 1920000
+        },
+        {
+          "file": "render-natural-studio-raw.wav",
+          "finite": true,
+          "samples": 2016000
+        },
+        {
+          "file": "render-natural-studio.wav",
+          "finite": true,
+          "samples": 1920000
+        }
+      ]
+    },
+    {
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+        "--input",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_20.wav",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-20-r7",
+        "--seconds",
+        "20",
+        "--arch",
+        "arm64",
+        "--provenance",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-20-r7/manifest.json",
+      "manifest_sha256": "583d64f219b9974335a515bcc7d389f90a973e9793a3847bfbf4a0d5bd312242",
+      "sample_checks": [
+        {
+          "file": "render-dry.wav",
+          "finite": true,
+          "samples": 836494
+        },
+        {
+          "file": "render-hard-studio-raw.wav",
+          "finite": true,
+          "samples": 932494
+        },
+        {
+          "file": "render-hard-studio.wav",
+          "finite": true,
+          "samples": 836494
+        },
+        {
+          "file": "render-live-extreme-raw.wav",
+          "finite": true,
+          "samples": 932494
+        },
+        {
+          "file": "render-live-extreme.wav",
+          "finite": true,
+          "samples": 836494
+        },
+        {
+          "file": "render-natural-studio-raw.wav",
+          "finite": true,
+          "samples": 932494
+        },
+        {
+          "file": "render-natural-studio.wav",
+          "finite": true,
+          "samples": 836494
+        }
+      ]
+    },
+    {
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+        "--input",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_29.wav",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-29-r7",
+        "--seconds",
+        "20",
+        "--arch",
+        "arm64",
+        "--provenance",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-29-r7/manifest.json",
+      "manifest_sha256": "d4129613d4aa8d82a6cd30109adb2e5188af9ac3bb8ebf2bf08f6109171d706b",
+      "sample_checks": [
+        {
+          "file": "render-dry.wav",
+          "finite": true,
+          "samples": 1429774
+        },
+        {
+          "file": "render-hard-studio-raw.wav",
+          "finite": true,
+          "samples": 1525774
+        },
+        {
+          "file": "render-hard-studio.wav",
+          "finite": true,
+          "samples": 1429774
+        },
+        {
+          "file": "render-live-extreme-raw.wav",
+          "finite": true,
+          "samples": 1525774
+        },
+        {
+          "file": "render-live-extreme.wav",
+          "finite": true,
+          "samples": 1429774
+        },
+        {
+          "file": "render-natural-studio-raw.wav",
+          "finite": true,
+          "samples": 1525774
+        },
+        {
+          "file": "render-natural-studio.wav",
+          "finite": true,
+          "samples": 1429774
+        }
+      ]
+    },
+    {
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+        "--bundle",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+        "--input",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_16.wav",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-16-r7",
+        "--seconds",
+        "20",
+        "--arch",
+        "arm64",
+        "--provenance",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-16-r7/manifest.json",
+      "manifest_sha256": "6f0fa781da563c8164c5b99e082b1bfb8c565397687125e22a526b3fa0ec19cc",
+      "sample_checks": [
+        {
+          "file": "render-dry.wav",
+          "finite": true,
+          "samples": 1658604
+        },
+        {
+          "file": "render-hard-studio-raw.wav",
+          "finite": true,
+          "samples": 1754604
+        },
+        {
+          "file": "render-hard-studio.wav",
+          "finite": true,
+          "samples": 1658604
+        },
+        {
+          "file": "render-live-extreme-raw.wav",
+          "finite": true,
+          "samples": 1754604
+        },
+        {
+          "file": "render-live-extreme.wav",
+          "finite": true,
+          "samples": 1658604
+        },
+        {
+          "file": "render-natural-studio-raw.wav",
+          "finite": true,
+          "samples": 1754604
+        },
+        {
+          "file": "render-natural-studio.wav",
+          "finite": true,
+          "samples": 1658604
+        }
+      ]
+    }
+  ],
+  "scope": "Offline fixed-preset listening material. No listener verdict or live-host/device timing claim.",
+  "finished_utc": "2026-12-04T18:27:09.482855+00:00",
+  "package_and_inputs_unchanged": true
+}

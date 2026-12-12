@@ -1,0 +1,130 @@
+{
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "status": "Prepared only. No final R9 DSP/UI until root verifies full build/package hashes and releases the relevant timing window.",
+  "created_utc": "2026-12-04T20:52:42.593917+00:00",
+  "owned_targets": [
+    "AutoPitchNoHarm",
+    "AutoPitchPopupControlsContract"
+  ],
+  "frozen_tools": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools",
+  "source_qualifier_sha256": "3359405e9342f1595f612e0d90500956dac8338c40ee36f3fb14d4c79ce32e8d",
+  "source_noharm_sha256": "fcba393e508a9887858cae852350d6fbdea18b2dbb67288215da8d92b4312c90",
+  "freeze_requirements": [
+    "Root confirms full universal build, exact-target Ninja no-op, clean frozen source and target hashes.",
+    "Copy completed target executables into new owned frozen directory; retain executable hashes, architectures, source commit, source hashes and root build-provenance reference.",
+    "No rebuild or original target execution during shared source edits; all jobs use frozen copy."
+  ],
+  "noharm_selected": [
+    {
+      "architecture": "arm64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-arm64",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-arm64",
+        "--arch",
+        "arm64",
+        "--select",
+        "noharm-01,noharm-02,noharm-03,noharm-04,noharm-05,noharm-06,noharm-07,noharm-09,noharm-10,noharm-11,noharm-12"
+      ]
+    },
+    {
+      "architecture": "x86_64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-x86_64",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm-x86_64",
+        "--arch",
+        "x86_64",
+        "--select",
+        "noharm-01,noharm-02,noharm-03,noharm-04,noharm-05,noharm-06,noharm-07,noharm-09,noharm-10,noharm-11,noharm-12"
+      ]
+    }
+  ],
+  "popup": [
+    {
+      "architecture": "arm64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/AutoPitchPopupControlsContract",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/captures"
+      ],
+      "expected_checks": 53,
+      "postflight": [
+        "Verify exit0,53checks/0failures, executable unchanged and hash all captures/logs.",
+        "Inspect actual set-key-min.png/readout-scales.png/source-combo.png for visible full labels; retain native-peer keyboard/focus assertions."
+      ]
+    },
+    {
+      "architecture": "x86_64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/AutoPitchPopupControlsContract",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/captures"
+      ],
+      "expected_checks": 53,
+      "postflight": [
+        "Verify exit0,53checks/0failures, executable unchanged and hash all captures/logs.",
+        "Inspect actual set-key-min.png/readout-scales.png/source-combo.png for visible full labels; retain native-peer keyboard/focus assertions."
+      ]
+    }
+  ],
+  "long_soak": [
+    {
+      "architecture": "arm64",
+      "sample_rate": 44100,
+      "audio_minutes": 120,
+      "frames": 317520000,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm08-arm64-44100",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-noharm08-arm64-44100",
+        "--arch",
+        "arm64",
+        "--long",
+        "--select",
+        "long-audio-44100"
+      ],
+      "environment_set_by_unchanged_qualifier": {
+        "NOHARM_SOAK_SR": "44100"
+      },
+      "execution_status": "Not executed. Wait until other heavy functional, corpus and neural jobs finish and root releases the precise slot.",
+      "background_load_policy": "If the separately planned paced two-hour48k five-instance host run is still active, record its PIDs/configuration and constant background load for the whole check08 run. Do not describe check08 as quiet or isolated. Preserve unchanged wall-time growth gate and any failure.",
+      "purpose": "One native44.1k accelerated120audio-minute Studio run complements the separately planned actual paced two-hour48k five-instance host run; neither is represented as already completed."
+    }
+  ],
+  "limitations": [
+    "NoHarm01\u201307,09\u201312 are functional regressions and may run contended only after quiet-pilot release. Their elapsed durations are not quiet performance qualification.",
+    "Check08 processes120minutes of generated audio without wall-clock pacing; it is not a two-hour actual-device concert.",
+    "Check08 was never run on R7. Final result must say not run until completed on exactR9.",
+    "Check08 covers default Studio,512sample blocks, autoKey enabled and five-minute key changes; it does not establish everyLiveProfile/MIDI/Poly/device use case.",
+    "Check08 also requires finite output, no latency changes, no StudioFIFO underruns/fail-safe primes, RSS growth<50MB after10audio-minute baseline. AutoKey section-match counts and peak are report-only, not pass gates.",
+    "Original source gates and120minute duration remain unchanged. Failures/timeouts remain failures/timeouts; no shortened substitute or excluded windows.",
+    "Check12 after-warmup C++ callback/reset audit is distinct from the full allocator suite.",
+    "Check08 now has one planned nativearm64/44.1k run only. No Rosetta accelerated soak or physicalIntel/endurance claim.",
+    "The unchanged first10 versus last10audio-minute wall-callback mean ratio\u22641.5 remains a gate. Root must release the exact slot after other heavy jobs finish. A continuing paced five-instance48k host run must be recorded as constant background load; this is not a quiet/isolated check08."
+  ],
+  "revision": 1,
+  "revised_utc": "2026-12-04T20:06:16.243844+00:00",
+  "supersedes": {
+    "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-owned-qualification-plan-v2.json",
+    "sha256": "9317c27456c46546f55bf9dcefe3330eaeef9154b4aea808ff3f0c296dd9ce39",
+    "status": "Preserved R8 plan, not executed. R9 keeps every functional/soak gate unchanged."
+  },
+  "final_target_hashes": "Pending completed R9 full-build provenance and independent frozen-copy manifest."
+}

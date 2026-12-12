@@ -1,0 +1,33 @@
+{
+  "registered_utc": "2026-12-04T20:27:44.336626+00:00",
+  "status": "Prepared; GUI and installation held during quiet timing pilots.",
+  "candidate_manifest_sha256": "0a76e05c145800bf3a83da192e028c3f5ef704732bb34a45016b9bed40ad665c",
+  "candidate_au_sha256": "f80a69d120ded2c0abe5add206ab0d4a39177a7dfe11188604a31aeb5ae8080e",
+  "scope": "MainStage functional qualification on this Mac. No device dropout, subjective listening, physical Intel or older macOS claim from meters/host-API tests.",
+  "preservation": [
+    "Keep original user Untitled Concert unmodified.",
+    "Work in a copy of own saved R5 Qualification concert, saved with R8 name.",
+    "Install exact frozen R8 only through recorded reversible transaction; verify actual AU host mapping and image identity.",
+    "Stop own Playback source, save and close own concert, confirm test AU unloaded, then restore original exact bundle."
+  ],
+  "checks": [
+    "Open own concert with R8; confirm actual plugin loaded and controls respond.",
+    "Confirm key/scale menu is visible and selectable, selected note state and readable labels. User already confirmed original R5 SET KEY menu appeared.",
+    "Check Natural Studio, hard Studio and Live Extreme/Ultra/Range control changes and applicable formant disablement.",
+    "Check playback route from known public vocal source with original mic channel muted; finite nonzero meters and no host error.",
+    "Read each profile declared latency and MainStage compensation indication, distinguish requested buffer/device settings from observed settings.",
+    "Save and reopen own R8 concert and compare selected profile, key/scale and relevant values.",
+    "Record observed host/device configuration and limitations; do not conflate direct host CPU with device deadlines."
+  ],
+  "expected_plugin_latency_at_48000": {
+    "Studio_samples": 3301,
+    "Studio_ms": 68.77083333333333,
+    "Extreme_samples": 224,
+    "Extreme_ms": 4.666666666666667,
+    "Ultra_samples": 699,
+    "Ultra_ms": 14.5625,
+    "Range_samples": 1165,
+    "Range_ms": 24.270833333333332
+  },
+  "human_listening": "Separate blinded A/B packet across all3 uses; no listening score inferred from waveform or meter checks."
+}

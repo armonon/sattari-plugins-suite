@@ -1,0 +1,10 @@
+{
+  "created_utc": "2026-12-04T18:30:15.824020+00:00",
+  "scope": "Scratch-only exact source method patch; no production mutation or hysteresis policy change. Independent oracle tests registered before execution, following a source-level counterexample, not corpus fitting.",
+  "expected": "Choose nearest legal scale/mask note by actual fractional automatic source distance. When held MIDI target is active, use its absolute note as anchor. Preserve mask0, no eligible intersection, enabled unmasked target, all-enabled behavior, lower-note tie policy in masked fallback.",
+  "coverage": "All12 roots\u00d713 scales; none/full/alternating/single-PC/adjacent-pair/tritone masks; source MIDI anchors negative/zero/mid/high and fractional offsets including exact ties; MIDI off/held0/held61/held127 plus inactive retained note; oracle enumerates a much wider absolute MIDI range than production search.",
+  "original_method_sha256": "caabbc2f20b83f6011267c56225a0ec8cfd8f47f8d2f4098128b2a4370711db8",
+  "patched_method_sha256": "c988f8d25260ffc0c9cd9bc1945b0f0392fe64db0e60abbf924fdf8ea8bc5afa",
+  "boundary_extension_utc": "2026-12-04T18:34:44.293322+00:00",
+  "intentional_boundary_correction": "Only actual held-MIDI requests restrict masked candidates to0..127. Automatic fractional/negative source behavior remains unrestricted. All128 held notes additionally tested against wide oracle, with source argument both far below and above; Studio(source) and Live(held) calls must agree. Preserve pre-boundary artifacts."
+}

@@ -1,0 +1,15 @@
+{
+  "created_utc": "2026-12-04T18:24:24.260678+00:00",
+  "source_checkpoint": "R7 aa6afb0",
+  "method_sha256": "5cb7b90859eba7e3d9a1f6875ac931088c1c0d6731e5017f2343eb9a2b792042",
+  "scope": "Independent synthetic control-state investigation after corpus observation. No waveform/corpus values/timestamps used. Production stays frozen. Exact extracted hysteresis body with parameter/rounding stubs; scale masks copied exactly, nearest note helper models the source search.",
+  "contract_checks": [
+    "Whole-trajectory and state translation by integer octaves across12 keys,13 scales, periodic note masks, up/down histories.",
+    "Mid-phrase exact octave toggle when held target is nearest.",
+    "Mid-phrase exact octave toggle when held target is deliberately non-nearest inside the existing hold margin: separately report covariance versus documented immediate-nearest transition behavior.",
+    "Genuine non-octave intervals, switch-margin boundary and120ms deadline, long/short silence, key/context changes.",
+    "Explicit MIDI and graph-target bypass must preserve requested target and clear automatic hold."
+  ],
+  "definitions": "Whole-state octave covariance is a mathematical invariant. Mid-phrase alias covariance is a separate product choice because the detector does not label a change as alias versus genuine interval. Do not call its failure a software defect unless it violates the documented transition contract.",
+  "parameters": "MIDI anchors48..72; neighbor midpoint +/-0.125semitones; margins around0.5 by0.02; intervals\u00b12/\u00b15/\u00b17/\u00b112/\u00b124; hops64/44100,128/48000,256/96000. No corpus fitting."
+}

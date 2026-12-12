@@ -1,0 +1,18 @@
+{
+  "created_utc": "2026-12-04T19:56:13.818238+00:00",
+  "source_commit": "0bc7913ded62dc39a716829f592762f1c3f12322",
+  "source": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/live_supported_pitch_contract.cpp",
+  "source_sha256": "187182304d7f382a25da9ff710f890717a79ce657fe1ae79f4d0828af2bf89c9",
+  "baseline_header_sha256": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+  "candidate_header_sha256": "1f034a1127aa3bd6a63e88b1630db729610b6ead230aa5a4e616eae818efdb76",
+  "patch_sha256": "344321ac31dfd67d630ade40732642d083ab465c4b183b7a0404d662d8aed239",
+  "expected_checks": 61,
+  "gates": "Original noise95% within50c; original gliss50c95% plus causal3000*(.75window+3hop)/rate+5; true octaves100% within50c after2windows+3hops; all reported estimates finite and configured range; reset exact fresh; zero audited C++new.",
+  "fixtures": [
+    "96k311.127Hz heavy-noise .60 seeds1940699185 and430445108, actual fast tracker and full Extreme engine",
+    "44.1k Extreme-fast and48k Ultra,180\u2192360Hz gliss .4s, rich/noise .60 seed2718281828",
+    "Pure-to-rich true octave-up/down220/440,44.1/48/96k fast andUltra",
+    "Reset at real pending octave candidate then exact fresh tracker parity"
+  ],
+  "scope": "Known regression fixtures, not unseen holdout. Actual header included; no detector implementation copied. Production source remains untouched."
+}

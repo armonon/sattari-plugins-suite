@@ -1,0 +1,322 @@
+{
+  "created_utc": "2026-12-04T19:20:38.375692+00:00",
+  "status": "R9 preparation only; final clean commit, full build, package identities and root release are pending. No R9 execution.",
+  "jobs_current": [
+    [
+      "yin-difference",
+      "AutoPitchYinDifferenceContract",
+      []
+    ],
+    [
+      "live-yin",
+      "AutoPitchLiveYinContract",
+      []
+    ],
+    [
+      "rubberband-polarity",
+      "AutoPitchRubberBandPolarityContract",
+      []
+    ],
+    [
+      "linked-stereo",
+      "AutoPitchLiveLinkedStereoContract",
+      []
+    ],
+    [
+      "extreme-wrap",
+      "AutoPitchExtremeWrapContinuityContract",
+      []
+    ],
+    [
+      "fractional-grain",
+      "AutoPitchFractionalGrainContract",
+      []
+    ],
+    [
+      "supported-pitch",
+      "AutoPitchSupportedPitchContract",
+      []
+    ],
+    [
+      "neural-consumption",
+      "AutoPitchNeuralConsumptionContract",
+      []
+    ],
+    [
+      "formant-controls",
+      "AutoPitchFormantControlsContract",
+      []
+    ],
+    [
+      "popup-controls",
+      "AutoPitchPopupControlsContract",
+      []
+    ],
+    [
+      "pitch-reacquisition",
+      "AutoPitchLivePitchReacquisitionContract",
+      []
+    ],
+    [
+      "studio-reacquisition",
+      "AutoPitchStudioReacquisitionContract",
+      []
+    ],
+    [
+      "nearest-enabled",
+      "AutoPitchNearestEnabledContract",
+      []
+    ],
+    [
+      "transpose-analysis",
+      "AutoPitchTransposeAnalysisContract",
+      []
+    ],
+    [
+      "phase-carry",
+      "AutoPitchResamplerPhaseContract",
+      []
+    ],
+    [
+      "resampler-reset",
+      "AutoPitchResamplerContinuityContract",
+      []
+    ],
+    [
+      "classifier-reset",
+      "AutoPitchClassifierResetContract",
+      []
+    ],
+    [
+      "guidance-reset",
+      "AutoPitchRubberBandGuidanceResetContract",
+      []
+    ],
+    [
+      "resampler-capacity",
+      "AutoPitchResamplerCapacityContract",
+      []
+    ],
+    [
+      "rational-search",
+      "AutoPitchRationalSearchContract",
+      []
+    ],
+    [
+      "source-alignment",
+      "AutoPitchRubberBandSourceAlignmentContract",
+      []
+    ],
+    [
+      "allocations",
+      "AutoPitchAllocationContract",
+      []
+    ],
+    [
+      "guided-stereo",
+      "AutoPitchLiveGuidedStereoContract",
+      []
+    ],
+    [
+      "stereo-guidance",
+      "AutoPitchStereoGuidanceContract",
+      []
+    ],
+    [
+      "state-recall",
+      "AutoPitchRecoveryStateContract",
+      []
+    ],
+    [
+      "callback-schedule",
+      "AutoPitchCallbackScheduleContract",
+      []
+    ],
+    [
+      "live-target-stereo",
+      "AutoPitchLiveTargetStereoContract",
+      []
+    ],
+    [
+      "ara",
+      "AutoPitchARAContract",
+      []
+    ],
+    [
+      "core",
+      "AutoPitchCoreContract",
+      []
+    ],
+    [
+      "autokey-regression",
+      "AutoPitchCoreContract",
+      [
+        "--autokey-evidence"
+      ]
+    ],
+    [
+      "source-match",
+      "AutoPitchCoreContract",
+      [
+        "--source-match-smoke"
+      ]
+    ],
+    [
+      "clip",
+      "AutoPitchCoreContract",
+      [
+        "--clip-smoke"
+      ]
+    ]
+  ],
+  "current_job_count": 32,
+  "pending_fractional_contract": "R8 repairs retained; narrow R9 LiveYIN optimization and permanent regression being integrated.",
+  "sequence": [
+    {
+      "stage": 1,
+      "name": "Freeze and provenance",
+      "requirements": [
+        "Root announces clean frozen source commit and full universal build completion.",
+        "Record exact test executable hashes/architectures and qualifier SHA against root build provenance.",
+        "Record exact candidate manifest/AU/VST3 hashes when package is announced."
+      ]
+    },
+    {
+      "stage": 2,
+      "name": "Protect quiet CPU window",
+      "requirements": [
+        "Do not start DSP suites, listening renders, corpus work, builds, sanitizers or other CPU-heavy tasks while root owns quiet timing.",
+        "Wait for explicit root release of this window, even if binaries/package are ready."
+      ]
+    },
+    {
+      "stage": 3,
+      "name": "Focused new/repaired native contracts",
+      "selectors": [
+        "live-yin",
+        "extreme-wrap",
+        "fractional-grain",
+        "supported-pitch",
+        "nearest-enabled",
+        "rational-search",
+        "studio-reacquisition",
+        "transpose-analysis",
+        "guidance-reset",
+        "resampler-capacity"
+      ],
+      "requirements": [
+        "Run the new LiveYIN exact-arithmetic/bounds regression and existing9 focused gates on the final linked build.",
+        "Use unchanged gates and fresh result paths.",
+        "On a failure, preserve raw evidence and notify root immediately; no gate relaxation or claiming candidate qualified.",
+        "Live owns captured native/Rosetta popup runs; reuse only exact R8 executable identities."
+      ]
+    },
+    {
+      "stage": 4,
+      "name": "Complete native contract coverage",
+      "selectors": [
+        "yin-difference",
+        "rubberband-polarity",
+        "linked-stereo",
+        "neural-consumption",
+        "formant-controls",
+        "pitch-reacquisition",
+        "phase-carry",
+        "resampler-reset",
+        "classifier-reset",
+        "source-alignment",
+        "allocations",
+        "guided-stereo",
+        "stereo-guidance",
+        "state-recall",
+        "callback-schedule",
+        "live-target-stereo",
+        "ara",
+        "core",
+        "autokey-regression",
+        "source-match",
+        "clip"
+      ],
+      "requirements": [
+        "No duplicate execution of already-passed focused contracts or exact captured popup run.",
+        "Together with focused10+popup, cover all32 registered jobs."
+      ]
+    },
+    {
+      "stage": 5,
+      "name": "Rosetta contract coverage",
+      "selectors": [
+        "yin-difference",
+        "live-yin",
+        "rubberband-polarity",
+        "linked-stereo",
+        "extreme-wrap",
+        "fractional-grain",
+        "supported-pitch",
+        "neural-consumption",
+        "formant-controls",
+        "pitch-reacquisition",
+        "studio-reacquisition",
+        "nearest-enabled",
+        "transpose-analysis",
+        "phase-carry",
+        "resampler-reset",
+        "classifier-reset",
+        "guidance-reset",
+        "resampler-capacity",
+        "rational-search",
+        "source-alignment",
+        "allocations",
+        "guided-stereo",
+        "stereo-guidance",
+        "state-recall",
+        "callback-schedule",
+        "live-target-stereo",
+        "ara",
+        "core",
+        "autokey-regression",
+        "source-match",
+        "clip"
+      ],
+      "requirements": [
+        "One architecture at a time for these suites.",
+        "Reuse only exact captured Rosetta popup evidence; otherwise run it once.",
+        "Finish all unchanged gates; report exact failures."
+      ]
+    },
+    {
+      "stage": 6,
+      "name": "Postflight and lock release",
+      "requirements": [
+        "Verify every executable and qualifier hash, source commit/clean status, and all raw logs/results/captures.",
+        "Record complete per-architecture aggregate before releasing shared source/build.",
+        "Root coordinates wrapper/NoHarm/performance work separately; this suite never substitutes for those gates."
+      ]
+    },
+    {
+      "stage": 7,
+      "name": "Listening and delivery",
+      "requirements": [
+        "Only after focused native and popup pass plus exact candidate hash announcement and root scheduling release.",
+        "Same five preregistered clips4,2,20,29,16; natural Studio/live Extreme/hard Studio; frozen v11 and common gain0.25; R4 baseline retained.",
+        "Fresh R9 render and preview paths; never overwrite R8 or earlier material.",
+        "Final dated packet/delivery only after root confirms final candidate and required evidence; no invented listening verdict."
+      ]
+    }
+  ],
+  "output_groups": {
+    "native_focused": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused",
+    "native_remaining": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64",
+    "rosetta": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64"
+  },
+  "qualifier_sha256_at_planning": "3359405e9342f1595f612e0d90500956dac8338c40ee36f3fb14d4c79ce32e8d",
+  "scope": "Exact correctness gates retained. Contended functional elapsed times do not establish CPU/device deadlines.",
+  "updated_utc": "2026-12-04T20:47:01.995436+00:00",
+  "source_commit": null,
+  "baseline_source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "additional_r9_gates": [
+    "Compare actual packaged R8 versus R9 AU PCM and reported latency exactly per architecture for deterministic neural-OFF/offline settings and the same canonical inputs. Realtime neural scheduling is not a bit-equality control.",
+    "Rerun failed/previously-passing actual AU quiet callback pilots under unchanged CPU gates. Standalone component speedup is not AU deadline evidence.",
+    "Prioritize finalR9 main160 corpus so the separately rebuilt/frozen R9 asynchronous neural harness has same-candidate OFF control. R8main remains unrun unless root requests a separate comparison."
+  ]
+}

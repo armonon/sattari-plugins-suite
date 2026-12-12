@@ -1,0 +1,189 @@
+{
+  "updated_utc": "2026-12-04T19:51:00.171851+00:00",
+  "source": {
+    "source_commit": "aa2baeebb2377036a0be0089de2277dc60147525",
+    "baseline_header_sha256": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5",
+    "candidate_header_sha256": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+    "patch_sha256": "6657b753201eb7a4fb86d9911e1be1519ae73da9f35f622d01ad0167e6d3f311",
+    "scope": "Frozen scratch proposal from clean aa2baee; preserves committed Extreme wrap and all other source."
+  },
+  "scope": "Frozen scratch fractional-grain proposal; not yet applied to production. Only LiveEpochShifter::placeGrain differs from aa2baee. Other R8 fixes are preserved in the full test header.",
+  "confirmed_problem": {
+    "source_evidence": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-boundary-diagnostic/controlled-placement-results.json",
+    "description": "A one-grain \u00b11e-10 half-sample perturbation reconstructs the complete actual native wrapper outputs bit-for-bit and Rosetta within float precision. llround creates a finite waveform change across the grain."
+  },
+  "rejected_options": {
+    "linear_scatter": "Safe positive normalization but \u22121.25dB at8k and \u22123.01dB at12k at48k half-sample. Not selected.",
+    "cubic_and_lanczos_signed_scatter": "Rejected. Ordinary continuity/DC tests pass but signed Hann normalization can nearly cancel. Actual32-tap counterexample input\u00b10.1 produces112.978203 (gain1129.782). No denominator gate relaxation."
+  },
+  "selected_proposal": "Interpolate source samples with normalized32-tap Lanczos and clamp taps to retained causal input; independently shift nonnegative discrete Hann weights with valid-source masks. Integer placement uses original raw sample. Positive OLA weights form convex averages and avoid signed denominator cancellation.",
+  "results": {
+    "existing_contracts": [
+      {
+        "binary": "live-contract-gather32",
+        "arch": "arm64",
+        "exit_code": 0,
+        "elapsed_seconds": 3.0655859999824315,
+        "tail": "Sattari Live Pitch alpha contract ok"
+      },
+      {
+        "binary": "live-contract-gather32",
+        "arch": "x86_64",
+        "exit_code": 0,
+        "elapsed_seconds": 3.544643333996646,
+        "tail": "Sattari Live Pitch alpha contract ok"
+      },
+      {
+        "binary": "linked-contract-gather32",
+        "arch": "arm64",
+        "exit_code": 0,
+        "elapsed_seconds": 47.67469216696918,
+        "tail": "Linked Live stereo: 202 checks, 0 failures"
+      },
+      {
+        "binary": "linked-contract-gather32",
+        "arch": "x86_64",
+        "exit_code": 0,
+        "elapsed_seconds": 65.86722454091068,
+        "tail": "Linked Live stereo: 202 checks, 0 failures"
+      }
+    ],
+    "canonical_perturbation": [
+      {
+        "profile": 2,
+        "arch": "arm64",
+        "maximum_perturbation_difference": 5.960464477539063e-08,
+        "engine_frame": 916804,
+        "samples_above_1e_6": 0
+      },
+      {
+        "profile": 2,
+        "arch": "x86_64",
+        "maximum_perturbation_difference": 5.960464477539063e-08,
+        "engine_frame": 916804,
+        "samples_above_1e_6": 0
+      },
+      {
+        "profile": 3,
+        "arch": "arm64",
+        "maximum_perturbation_difference": 2.9802322387695312e-08,
+        "engine_frame": 113572,
+        "samples_above_1e_6": 0
+      },
+      {
+        "profile": 3,
+        "arch": "x86_64",
+        "maximum_perturbation_difference": 2.9802322387695312e-08,
+        "engine_frame": 113576,
+        "samples_above_1e_6": 0
+      }
+    ],
+    "kernel_grid": {
+      "scope": "Independent coefficient characterization of frozen gather32 kernel, including near-integer reachable fractions; no quality thresholds changed.",
+      "fractions_checked": 65542,
+      "grid_step": 1.52587890625e-05,
+      "raw_sum_min": 1.0,
+      "raw_sum_min_fraction": 0.0,
+      "raw_sum_max": 1.0000387899770657,
+      "raw_sum_max_fraction": 0.5,
+      "normalized_l1_max": 2.6022198250086648,
+      "normalized_l1_max_fraction": 0.5,
+      "normalized_sum_error_max": 2.220446049250313e-16,
+      "finite": true
+    },
+    "alias_cases": 36,
+    "alias_regression_flags": 0,
+    "maximum_candidate_folded_amplitude": 1.87774388817e-05,
+    "largest_folded_amplitude_increase": 3.155565850400003e-06,
+    "maximum_alias_fixture_output_peak": 0.157629907131,
+    "paired_cpu": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/epoch-fractional-placement/paired-cpu/results.json",
+    "independent_fractional_contract": {
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/fractional-grain-contract-r8/manifest.json",
+      "manifest_sha256": "1c34f20a12c8d96b0b5a837c51db1173d818aefdf3904f715843d2d37c4268fe",
+      "source_sha256": "54cf96559a3131d885f99016587d2ce93c2158afdfc3d7d0fcefce56309e33f7",
+      "candidate": "223/223 arm64 and x86_64; native ASan+UBSan223/223",
+      "baseline": "48/223 failures both architectures",
+      "rejected_signed": "127/223 failures both architectures; witness gain1129.78203139",
+      "maximum_boundary_difference": 5.96046447754e-08,
+      "causal_edge_dc_error": 0,
+      "witness_gain": 2.15213577729,
+      "audited_cpp_new_calls": 0,
+      "allocation_scope": "C++ new only; no full C allocator/leak audit. Darwin leak sanitizer unsupported; supported ASan+UBSan ran with detect_leaks=0."
+    }
+  },
+  "limits": [
+    "The measured kernel L1 maximum2.60222 is a dense-grid characterization. Separate independent review supplies a conservative analytical global bound; do not claim unity peak gain.",
+    "The new FIR can create bounded intersample overshoot; observed adversarial gain is2.152 rather than the rejected1129.782.",
+    "Native standalone CPU cost increased; one wall callback maximum5.319ms is retained. All unchanged thread-CPU gates pass, but actual plugin/device timing is still required.",
+    "This is numerical and objective regression evidence, not a blind listening result.",
+    "Independent223 checks and native ASan+UBSan passed. Full integrated R8 AU/VST3, host timing, final NoHarm and listening remain separate qualification steps."
+  ],
+  "files_sha256": {
+    "grain-linear-x86_64.log": "00476a6d434de5da5e92821b5669f3365bfc26066f6b1c9ecc6d899ce16af2d5",
+    "grain-baseline-arm64.log": "e66c0c330fd5e1739842fb4a00976298098709be8104227b7fd01fd6507af63c",
+    "gather32-frozen.patch": "6657b753201eb7a4fb86d9911e1be1519ae73da9f35f622d01ad0167e6d3f311",
+    "live-contract-baseline-x86_64.log": "449bacb764f75e3db2d19207d5167cf3ea6143189b7a283ef3f3eb0a2112994a",
+    "grain-lanczos32-x86_64.log": "bca708656407783cfe737970a68badcec2767a302c50a9f65543fad7037d2750",
+    "alias-characterization-results.json": "bcdff022e29b8f61fa737a835bf91241755e0fcbbddb59ea18f452e86401e7ae",
+    "edge-gain-linear.log": "0f3109075d278d36f632fd36a51b72ba64a31ee071bedb04d0a6df7cd247dd0a",
+    "grain-baseline-x86_64.log": "eaa957d5d8ae58af6cd4361e77ccedad8d17418fbe6cc5d7326b1d76107b8388",
+    "CanonicalGatherProbe.h": "1bf99567e3b0b904e6413516cb0f6182897a36c03be7ec9aa89ce46bea284d8a",
+    "alias-characterization-candidate-arm64.csv": "86444fd8e6b3a63c0804b879c3e51bba16b4b7b16bd9fdc4c080d4db5ddf2f07",
+    "edge-gain-lanczos32.log": "63d6669f604e6615b1e3387d9e6a2fd9e66bdccc21b3ddc2106a191f62f7fd8a",
+    "live-contract-lanczos16-x86_64.log": "08c7aeff4a084f03d9b3cce5793da6e6829883363120f1f6319a7d936481dae4",
+    "plan.json": "169cefe74918c25e0d5aaf00974fa4a8e79c482e32db874e84bc45df874e4d33",
+    "edge_exact_blocker.cpp": "0d6eaef7645c90c9f4e9518862a01d17a6e02ac0c5b09033f0c74f794d6fe648",
+    "edge-exact-blocker.log": "ee9ed1b2ed3728b9b6c2d0518b5389d57b82690676930603d57a63360e071f3c",
+    "lanczos32.patch": "c175980dead974de8b795c2ab435f1b5786aec7e1c1afd10dbe45a0da10ded5c",
+    "grain-linear-arm64.log": "251aea93675f77ee4e0a2840e1f788c3ad72200939508fa873827a704f3df5f7",
+    "grain-cubic-arm64.log": "59e02e240ad45e89ef8be1a9ba65f3fd77c2f20ac2161185fe4e9d11d9d01572",
+    "alias-characterization-baseline-arm64.csv": "f8803b59b2882fed52b2bd40e471f931c297518669170d7a22f4aa62c579ab15",
+    "lanczos16.patch": "e7f00f067bf6d9d1955f568de261e5dcf58c7b965114ca53d750d1ecf70c8485",
+    "cubic.patch": "1d7f2f3161e26b573a9c973b0a34cf612aa4ec10f139650703c9bf77f83b7379",
+    "grain-cubic-x86_64.log": "90b0cacf9f172ea87281f6d16805c35294242a6f134d4234419e3de5fafddf09",
+    "gather32-frozen-manifest.json": "cb8198c8114cad5fa2eef7fc98c906d5315349175b13a04b2015b34676294906",
+    "canonical_gather_probe.cpp": "2ee9f3932849e47145158e810c28a6479fb7e065cf3dc8ef45c3ba1b3d065bd9",
+    "grain-lanczos16-arm64.log": "aca3340a5ccfef4967edd87a8c3010271ad5df58275a7f206143a0006523b44b",
+    "grain-gather32-x86_64.log": "e303753c657362a6bd9edf71c1645d7682e69e079d0c466e06c8719db87e3a05",
+    "edge-gain-cubic.log": "6357605a330626862457aa18b3875dd1813a7270f4efdca4e9daaa34a7dcbc1e",
+    "grain-lanczos16-x86_64.log": "ff139828ba864aa418940bedd7e5ee9092da4fd84a2dd393853bdcd99b6ecb80",
+    "linked-contract-gather32-arm64.log": "b50cb30210e23c8883b4495c58a2c36a82f92eb59ba422f67e631f5f983eeb04",
+    "alias_characterization.cpp": "71028f10aa96e08cb07e48ed0ebf6f064d187df26c3dd0de6ebb99b5fe62d60f",
+    "live-contract-gather32-x86_64.log": "4f890275932bb01c9d43d4bdbb8b7d8fa1e8f91ae5f84a38f6e60d7bee05eb72",
+    "live-contract-lanczos16-arm64.log": "6528ab422830219ba6e08ff1e3f99b28e15858b6e1dc0a5a88fecf98d18a8982",
+    "paired-cpu-runner.log": "759da58d64ffe8e0d3b880f6595727cfd4760edaf8d75587162ef7c8cddebaed",
+    "alias-characterization-candidate-x86_64.csv": "bce9ddc9b400437d32034e5b89b9a1de93b28a591ac3f7a0f0334f624fe2f616",
+    "alias-characterization-plan.json": "50df52a832e520cd41b08244fd8569014fa8f84f1946eb944688bac76a8b8c86",
+    "edge_gain_probe.cpp": "0d54098d8fa685ab1501613668d3bab55ae6f04369801ce1d4660147564967aa",
+    "alias-characterization-baseline-x86_64.csv": "5c5a8209054b3f2b8066c0ca2a49dec5d8ccb58c45de92171d3e316718e17dea",
+    "live-contract-baseline-arm64.log": "988eccc296205ea60466f038a9ba223cf803821f329e11139ada9f23e191c5dd",
+    "edge-exact-gather32.log": "f33cdbeabb1ca60f3f1a3b1a04e0b0bb3158471fb3d3fd42f9c6d2e08ccabf2a",
+    "kernel-coefficient-grid.json": "25b231f76905307454b28b318a966a6ff7d991ac789c463c5e9070e816323308",
+    "linked-contract-gather32-x86_64.log": "c4a96fb1e656077e0f50243e531005dff04867a33c15886545bf7c9675daea13",
+    "grain-lanczos32-arm64.log": "545a50aae5845cf543dc240aa6c86957ec822796ead66d45eabf2c92178586e3",
+    "gather32.patch": "6657b753201eb7a4fb86d9911e1be1519ae73da9f35f622d01ad0167e6d3f311",
+    "live-contract-gather32-arm64.log": "c07c2de6e8bc178b84c5f01e98a6af9069315787a5ffd3c50ad96cd97df31469",
+    "gather32-existing-contract-results.json": "6508d3a8aa5da425bce49c4d9d5fe04213716408b6d33ddec2e0a36f7d388804",
+    "grain-gather32-arm64.log": "e303753c657362a6bd9edf71c1645d7682e69e079d0c466e06c8719db87e3a05",
+    "grain_probe.cpp": "afad939b0e45bbafc175982a6af0f4f161159e1f006f120f6de5ac744ad052fa",
+    "linear.patch": "65579fb810299375ccf7ad94cf7189b06a56b66c4dcc61553bac9a822c853ef6",
+    "canonical-gather-results.json": "1b2f3d7ad5084760a22fb04096a2b2c0b507c989dddeb61f2a64e115a70f8457",
+    "paired-cpu/arm64-1-candidate.log": "ba737b7d7050cb23e73e7fad5501cfa1ddc9163aa191bdb6c5d700e776536c7a",
+    "paired-cpu/arm64-2-candidate.log": "5c5ac37a1a5a9a39993c924ff1bae5abca1badfdc90f9c67142d2cbfcb214e9d",
+    "paired-cpu/x86_64-2-baseline.log": "3505809ff2e61f7a919708eaf33bea207b74766a011770da6ad75400f32245fc",
+    "paired-cpu/arm64-1-baseline.log": "caac57db9aae3ca19f1c57621c47e0f8ec67207f314ac95344494be9e34578d4",
+    "paired-cpu/results.json": "f6a43c2cd65c1b260f5153c661f57679a8bae770327d3985bef251d04cdc041d",
+    "paired-cpu/x86_64-1-candidate.log": "1ee9ea0d08fb3bf534f5bd92bc4e2fb38e8f5a950bd58cbba8447688b4645081",
+    "paired-cpu/arm64-2-baseline.log": "e4dd41dddfd773bb5888d14707002c88e4e93a52b53225721c069d7778d653c2",
+    "paired-cpu/x86_64-2-candidate.log": "05d96c63fad51daa944c650625ebcca4c1a52844bbde43b3aa15d2bea059e6ab",
+    "paired-cpu/x86_64-1-baseline.log": "810f5a0d9eb9b82cb9931310a75f39054edba06e11e17f0505f0d8fe5e1f2a1a",
+    "lanczos32/sattari_audio_core/SattariLivePitchEngine.h": "33897bc770bda27553f38d4dc4b7559340530fdbdf1df4ac194f1287d8035f6b",
+    "r8-baseline/sattari_audio_core/SattariLivePitchEngine.h": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5",
+    "lanczos16/sattari_audio_core/SattariLivePitchEngine.h": "f3697def3d1cc06f0126bc2cc99da58cd1e3f2480cef0ad4e708c4ea39385222",
+    "cubic/sattari_audio_core/SattariLivePitchEngine.h": "49a8756d0707a9dda6bcf6766c23c7fbe9ea2fb1abeccaae39668cbd56ae6961",
+    "gather32/sattari_audio_core/SattariLivePitchEngine.h": "08eea27579047ebd99c05860e6de35840040778563b0f968f22390600816fc45",
+    "gather32-frozen/sattari_audio_core/SattariLivePitchEngine.h": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+    "baseline/sattari_audio_core/SattariLivePitchEngine.h": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+    "linear/sattari_audio_core/SattariLivePitchEngine.h": "668c0b9caca5fa54c67394f4f3fb44caf6fdaa28a13b475877ef8ec5642ef2ff"
+  }
+}

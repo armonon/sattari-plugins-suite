@@ -1,0 +1,35 @@
+{
+  "scope": "Scratch-only controlled sensitivity experiment: force phase=1\u00b11e-12 at engineframe915866, otherwise same canonical input/state/architecture; no production modification.",
+  "peak_difference": 0.028818678110837936,
+  "peak_engine_frame": 915866,
+  "wrapper_scheduler_offset": 128,
+  "corresponding_wrapper_frame": 915994,
+  "samples_above_0_01": 1,
+  "neighborhood": [
+    {
+      "engine_frame": 915864,
+      "phase_below": 0.11414362490177155,
+      "phase_above": 0.11414362490177155
+    },
+    {
+      "engine_frame": 915865,
+      "phase_below": 0.09450861066579819,
+      "phase_above": 0.09450861066579819
+    },
+    {
+      "engine_frame": 915866,
+      "phase_below": 0.07526686787605286,
+      "phase_above": 0.04644818976521492
+    },
+    {
+      "engine_frame": 915867,
+      "phase_below": 0.03273813799023628,
+      "phase_above": 0.03273813799023628
+    },
+    {
+      "engine_frame": 915868,
+      "phase_below": 0.017629001289606094,
+      "phase_above": 0.017629001289606094
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "utc": "2026-12-04T20:26:44.988977+00:00",
+  "plan_jobs_and_gates_unchanged": true,
+  "harness_diff_exactly_selected_profile_loop": true,
+  "workload": [
+    " 6838     1 S     16.0 /Applications/MainStage Creator Studio.app/Contents/MacOS/MainStage Creator Studio"
+  ],
+  "note": "All team DSP/compiler/GUI jobs held; only harness diagnostics preceded this window. Root did no GUI actions. MainStage user concert and normal OS background remain uncontrolled."
+}

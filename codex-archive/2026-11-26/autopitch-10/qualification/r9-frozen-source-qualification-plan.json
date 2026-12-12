@@ -1,0 +1,65 @@
+{
+  "prepared_utc": "2026-12-04T20:52:41.651173+00:00",
+  "status": "Prepared only; full build/no-op and executable/package pins pending. No R9 DSP execution.",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "source_clean_at_plan": true,
+  "qualifier_sha256": "3359405e9342f1595f612e0d90500956dac8338c40ee36f3fb14d4c79ce32e8d",
+  "expected_job_count_per_architecture": 32,
+  "native_focused_jobs": 10,
+  "native_remaining_jobs": 21,
+  "rosetta_nonpopup_jobs": 31,
+  "commands": {
+    "native_focused": [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+      "--build",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+      "--arch",
+      "arm64",
+      "--select",
+      "live-yin,extreme-wrap,fractional-grain,supported-pitch,nearest-enabled,rational-search,studio-reacquisition,transpose-analysis,guidance-reset,resampler-capacity",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64-focused"
+    ],
+    "native_remaining": [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+      "--build",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+      "--arch",
+      "arm64",
+      "--select",
+      "yin-difference,rubberband-polarity,linked-stereo,neural-consumption,formant-controls,pitch-reacquisition,phase-carry,resampler-reset,classifier-reset,source-alignment,allocations,guided-stereo,stereo-guidance,state-recall,callback-schedule,live-target-stereo,ara,core,autokey-regression,source-match,clip",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-arm64"
+    ],
+    "rosetta": [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+      "--build",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build",
+      "--arch",
+      "x86_64",
+      "--select",
+      "yin-difference,live-yin,rubberband-polarity,linked-stereo,extreme-wrap,fractional-grain,supported-pitch,neural-consumption,formant-controls,pitch-reacquisition,studio-reacquisition,nearest-enabled,transpose-analysis,phase-carry,resampler-reset,classifier-reset,guidance-reset,resampler-capacity,rational-search,source-alignment,allocations,guided-stereo,stereo-guidance,state-recall,callback-schedule,live-target-stereo,ara,core,autokey-regression,source-match,clip",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-contracts-x86_64"
+    ]
+  },
+  "schedule": [
+    "After root announces build/no-op/hashes and releases it, run only native focused10; freeze all executable/source/qualifier identities before/after and stop.",
+    "Hold all other DSP/UI/listening while root runs quiet15-job callback matrix.",
+    "After explicit root release, prioritize main160 corpus for same-revision asynchronous neural OFF control; then complete all contracts and main15 renders under root scheduling."
+  ],
+  "popup_owner": "Live/root coordination; capture native+Rosetta final executable once and aggregate exact hashes/results.",
+  "pending_pins": {
+    "build_provenance_sha256": null,
+    "test_executables": null,
+    "package_manifest_sha256": null,
+    "au_binary_sha256": null,
+    "vst3_binary_sha256": null,
+    "main_vocal_executable_sha256": null
+  },
+  "candidate_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9",
+  "additional_acceptance": "Live owns exact deterministic packaged R8\u2192R9 AU PCM+reported-latency parity per architecture; current component parity/speedup is not an AU deadline pass."
+}

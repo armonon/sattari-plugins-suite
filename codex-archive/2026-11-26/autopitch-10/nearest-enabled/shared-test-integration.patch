@@ -1,0 +1,39 @@
+--- a/plugins/auto-pitch/CMakeLists.txt
++++ b/plugins/auto-pitch/CMakeLists.txt
+@@ -221,7 +221,7 @@
+     add_test(NAME AutoPitchCallbackSchedule COMMAND AutoPitchCallbackScheduleContract)
+     set_tests_properties(AutoPitchCallbackSchedule PROPERTIES
+         TIMEOUT 300 LABELS "contract;auto-pitch;non-stemdeck" RUN_SERIAL TRUE)
+-    set(recovery_contracts LiveTargetStereo RecoveryState StereoGuidance NeuralConsumption FormantControls TransposeAnalysis StudioReacquisition)
++    set(recovery_contracts LiveTargetStereo RecoveryState StereoGuidance NeuralConsumption FormantControls TransposeAnalysis StudioReacquisition NearestEnabled)
+     if(APPLE)
+         list(APPEND recovery_contracts PopupControls)
+     endif()
+@@ -237,6 +237,8 @@
+             set(recovery_source tests/formant_controls_contract.cpp)
+         elseif(recovery_contract STREQUAL "PopupControls")
+             set(recovery_source tests/popup_controls_contract.cpp)
++        elseif(recovery_contract STREQUAL "NearestEnabled")
++            set(recovery_source tests/nearest_enabled_contract.cpp)
+         elseif(recovery_contract STREQUAL "StudioReacquisition")
+             set(recovery_source tests/studio_reacquisition_contract.cpp)
+         elseif(recovery_contract STREQUAL "TransposeAnalysis")
+--- a/scripts/build_autopitch_recovery.sh
++++ b/scripts/build_autopitch_recovery.sh
+@@ -26,5 +26,5 @@
+   AutoPitchRubberBandSourceAlignmentContract AutoPitchRubberBandPolarityContract \
+   AutoPitchLiveLinkedStereoContract AutoPitchYinDifferenceContract AutoPitchNeuralConsumptionContract \
+   AutoPitchFormantControlsContract AutoPitchPopupControlsContract \
+-  AutoPitchLivePitchReacquisitionContract AutoPitchStudioReacquisitionContract \
++  AutoPitchLivePitchReacquisitionContract AutoPitchStudioReacquisitionContract AutoPitchNearestEnabledContract \
+   AutoPitchTransposeAnalysisContract AutoPitchVocalEvaluation
+--- a/scripts/qualify_autopitch_recovery.py
++++ b/scripts/qualify_autopitch_recovery.py
+@@ -26,6 +26,7 @@
+     ('popup-controls', 'AutoPitchPopupControlsContract', []),
+     ('pitch-reacquisition', 'AutoPitchLivePitchReacquisitionContract', []),
+     ('studio-reacquisition', 'AutoPitchStudioReacquisitionContract', []),
++    ('nearest-enabled', 'AutoPitchNearestEnabledContract', []),
+     ('transpose-analysis', 'AutoPitchTransposeAnalysisContract', []),
+     ('phase-carry', 'AutoPitchResamplerPhaseContract', []),
+     ('resampler-reset', 'AutoPitchResamplerContinuityContract', []),

@@ -1,0 +1,27 @@
+{
+  "status": "complete",
+  "started_utc": "2026-12-04T20:51:39.441175+00:00",
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "plan_sha256": "09fc785ddd54b16410f0d8ff7219dc508ebbfc76fc5e37ea7c950d81ece64e67",
+  "canonical_manifest_sha256": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc",
+  "reread_proof_sha256": "9197471585dcf51512146fd1f21a0c807e11e9ae08faed38e3b5ecca9f35cf1e",
+  "scope": "Frozen R8 packaged baseline, actual frozen v8 AU file harness, canonical clips2/28 all4profiles both architectures; functional run concurrent with parent R9 universal build session79562. No CPU or quiet timing claim.",
+  "runs": [
+    {
+      "architecture": "arm64",
+      "started_utc": "2026-12-04T20:51:39.442945+00:00",
+      "finished_utc": "2026-12-04T20:53:00.821170+00:00",
+      "exit": 0,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-arm64"
+    },
+    {
+      "architecture": "x86_64",
+      "started_utc": "2026-12-04T20:53:00.823043+00:00",
+      "finished_utc": "2026-12-04T20:55:29.391360+00:00",
+      "exit": 0,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-x86_64"
+    }
+  ],
+  "passed": true,
+  "finished_utc": "2026-12-04T20:55:29.392755+00:00"
+}

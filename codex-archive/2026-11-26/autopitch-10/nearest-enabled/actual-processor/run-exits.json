@@ -1,0 +1,10 @@
+[
+  {
+    "variant": "baseline",
+    "exit_code": 1
+  },
+  {
+    "variant": "patched",
+    "exit_code": 0
+  }
+]

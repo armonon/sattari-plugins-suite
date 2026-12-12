@@ -1,0 +1,9 @@
+{
+  "production_method_patch": "nearest-enabled.patch",
+  "header_friend_patch": "test-access.patch",
+  "new_test_source": "actual-processor/nearest_enabled_contract.cpp",
+  "new_test_destination": "plugins/auto-pitch/tests/nearest_enabled_contract.cpp",
+  "shared_cmake_build_qualifier_patch": "shared-test-integration.patch",
+  "target": "AutoPitchNearestEnabledContract",
+  "scope": "Scratch prepared only; merge by qualification owner after parent releases frozen R7 and actual-helper proof completes."
+}

@@ -1,0 +1,6 @@
+{
+  "baseline_source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "baseline_sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+  "candidate_sha256": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5",
+  "scope": "Scratch-only candidate; production source remains immutable"
+}

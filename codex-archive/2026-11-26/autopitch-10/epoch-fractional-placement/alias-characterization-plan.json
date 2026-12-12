@@ -1,0 +1,24 @@
+{
+  "scope": "Compare the folded frequency of a high harmonic above Nyquist after requested pitch scaling, on a harmonic+fundamental input with known causal guide. The folded frequency is separated from the legitimate output harmonic comb. This is a focused alias diagnostic, not a complete perceptual or spectral transparency claim.",
+  "fundamental_hz": 197.3,
+  "input_amplitudes": {
+    "fundamental": 0.15,
+    "high_harmonic": 0.03
+  },
+  "rates": [
+    44100,
+    48000,
+    96000
+  ],
+  "high_harmonic_near_rate_fractions": [
+    0.37,
+    0.41,
+    0.46
+  ],
+  "ratios": [
+    1.5,
+    2
+  ],
+  "analysis": "Hann-windowed tone amplitude, maximum over folded frequency\u00b12Hz after0.3second warmup; record harmonic-comb separation and peak.",
+  "predeclared_regression_flag": "Candidate folded component > baseline +0.0001 absolute (\u221280dBFS amplitude margin). Preserve every flagged case for review; no threshold retuning."
+}

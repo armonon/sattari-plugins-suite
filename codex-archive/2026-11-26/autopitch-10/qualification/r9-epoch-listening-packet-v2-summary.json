@@ -1,0 +1,30 @@
+{
+  "status": "Refreshed player ready; root real-browser recheck pending. No human listening verdict.",
+  "created_utc": "2026-12-04T21:48:03.894164+00:00",
+  "packet_id": "f3c0fd91dfa2d20ca41667082f9e6bf8bf07d3d38beda8176f0531e615136c60",
+  "index": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet-v2/index.html",
+  "trial_count": 4,
+  "render_invocations": 4,
+  "file_and_shuffle_checks": 38,
+  "javascript_checks": 35,
+  "local_HTTP_controls": [
+    "exact index bytes on stable origin, start 1",
+    "busy port fails clearly",
+    "exact index bytes on stable origin, start 2"
+  ],
+  "browser_playback_verified": false,
+  "listener_judgment_recorded": false,
+  "scope": "Separate known-boundary R7/R9 Natural Ultra/Range diagnostic. Exact declared canonical clips2/28, same .25input gain, no normalization, reported-PDC trim only; not a blind holdout and not the main15-trial packet.",
+  "evidence_sha256": {
+    "r9-epoch-listening-v2-refresh-proof.json": "d1049a215112355f5eaf6d42b1ea350ad31272a77316cad00e61af7f1bed1bd5",
+    "r9-epoch-listening-packet-v2-validation.json": "381741d8a680a0d904eff5151d2b23e40e82df7b419ca0cf99845ad5eed12778",
+    "r9-epoch-listening-packet-v2-js-validation.json": "a662afe0405a8893b24147286e985e0d67b1576e00edafbe592bec83d839252d",
+    "r9-epoch-listening-packet-v2/packet-manifest.json": "b4db8544394de83d16f22dd880a39fe3a78f9055a2ca176e371d2e4d068f90e6"
+  },
+  "supersedes": {
+    "index": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet/index.html",
+    "packet_id": "14965dbc3e4a977e3d973b5cd3b0d5f232cdaabb9e8f2c2c390883ed24e8a666",
+    "reason": "Root real browser found stale Playing status after Pause/source/view changes. V1 evidence preserved; status-only fix independently reproduced and tested."
+  },
+  "audio_and_trial_protocol_unchanged": true
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "policy": "baseline",
+    "architecture": "arm64",
+    "exit_code": 1,
+    "elapsed_seconds_functional_contended": 23.70957983401604,
+    "binary_sha256": "8b588fa934aa88d93b7ab3a1156069b46cba9f57e410f66e08d4ef69c8343613",
+    "compile_command": [
+      "/usr/bin/clang++",
+      "-std=c++17",
+      "-O3",
+      "-arch",
+      "arm64",
+      "-arch",
+      "x86_64",
+      "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/baseline",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/continuous_diagnostic.cpp",
+      "-o",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/baseline/continuous"
+    ]
+  },
+  {
+    "policy": "hold_prior",
+    "architecture": "arm64",
+    "exit_code": 1,
+    "elapsed_seconds_functional_contended": 23.3201649999246,
+    "binary_sha256": "d86f0700eeb638f19e7f0ce570c8c5bd9e6f43c72b203e5598615c2860ea6285",
+    "compile_command": [
+      "/usr/bin/clang++",
+      "-std=c++17",
+      "-O3",
+      "-arch",
+      "arm64",
+      "-arch",
+      "x86_64",
+      "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/continuous_diagnostic.cpp",
+      "-o",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior/continuous"
+    ]
+  },
+  {
+    "policy": "supported_first",
+    "architecture": "arm64",
+    "exit_code": 1,
+    "elapsed_seconds_functional_contended": 22.769168292055838,
+    "binary_sha256": "0c72d1a2d3de17e13b64ef37f89351d3e79acc878450a19b8e61cf98d0c94ca3",
+    "compile_command": [
+      "/usr/bin/clang++",
+      "-std=c++17",
+      "-O3",
+      "-arch",
+      "arm64",
+      "-arch",
+      "x86_64",
+      "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_first",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/continuous_diagnostic.cpp",
+      "-o",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/supported_first/continuous"
+    ]
+  }
+]

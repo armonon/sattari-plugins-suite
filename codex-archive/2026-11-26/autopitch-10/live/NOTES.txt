@@ -1,0 +1,18 @@
+Live stereo shared-schedule qualification, December 4 2026
+
+Source: core/include/sattari_audio_core/SattariLivePitchEngine.h
+Contract: plugins/auto-pitch/tests/live_linked_stereo_contract.cpp
+Integration owned by parent: processFollowing(input, output, count, leader) replaces independent follower process(); Extreme retains per-control-grid chunking.
+
+Design: leader selects waveform analysis/synthesis epochs (Ultra/Range) or cycle boundaries and causal phase/control map (Extreme). Followers replay that exact map on their own sample buffers and retain independent filtering/LPC/OLA state. No samples are copied between channels. Trackers remain warm; planner/scheduler state follows leader for channel handover. Storage is prepared before processing, and no snapshot vector is resized in a callback. Invalid linkage is rejected before any tracker or renderer state is changed.
+
+Commands, executed from recovered source directory:
+clang++ -std=c++17 -O2 -Icore/include plugins/auto-pitch/tests/live_linked_stereo_contract.cpp -o ../../autopitch-10/live/linked-contract
+clang++ -std=c++17 -O2 -arch x86_64 -Icore/include plugins/auto-pitch/tests/live_linked_stereo_contract.cpp -o ../../autopitch-10/live/linked-contract-x86_64
+clang++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Icore/include plugins/auto-pitch/tests/live_linked_stereo_contract.cpp -o ../../autopitch-10/live/linked-sanitized
+
+Coverage: 44.1/48/96 kHz, Ultra/Range/Extreme, automatic and MIDI +3 semitone correction, gain factors 1,-1,-.9999,.37,-.1, alternating leader, unrelated multi-channel signals, linearity/no-crosstalk, silent channel, and invalid-interval rejection. Existing strict 1e-5 structure gate unchanged. Four legacy independent-renderer positive controls still reproduce historical bursts of .00496-.01125. Native and Rosetta: 202/202 checks each; maximum linked proportional residual 4.5662e-8. Existing guided stereo contract: 6/6 native checks.
+
+Limitations: standalone renderer checks are not actual DAW, device, listening or physical Intel certification. Parent must verify integrated processor and actual wrappers. New linked contract uses shipping formant-off mode; processor does not currently enable Extreme LPC formants. Crossarchitecture sample identity has not been established by these tests.
+
+ASan + UBSan completed: 202 checks, zero failures, exit 0, empty sanitizer stderr. No standalone tests remain running.

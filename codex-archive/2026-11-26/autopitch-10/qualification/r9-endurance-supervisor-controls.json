@@ -1,0 +1,94 @@
+{
+  "scope": "Temporary fake coordinator/caffeinate/two sleeping worker groups only. No actual endurance, Neural Pitch, plugin/DSP, system caffeinate, production source or frozen timing runner execution/mutation.",
+  "supervisor_sha256": "1824c54ed0bb8460eede7ae69fd843bbd4d6ea5b4c25056af39c841464271b85",
+  "passed": 10,
+  "total": 10,
+  "checks": [
+    {
+      "case": "normal-completion",
+      "exit_code": 0,
+      "status": "completed",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "missing-coordination",
+      "exit_code": 1,
+      "status": "failed",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "malformed-coordination",
+      "exit_code": 1,
+      "status": "failed",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "keyboard-interruption",
+      "exit_code": 130,
+      "status": "interrupted",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "actual-sigint",
+      "exit_code": 130,
+      "status": "interrupted",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "actual-sigterm",
+      "exit_code": 143,
+      "status": "interrupted",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "monitoring-error",
+      "exit_code": 1,
+      "status": "failed",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "prelaunch-error",
+      "exit_code": 1,
+      "status": "failed",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "caffeinate-launch-error",
+      "exit_code": 1,
+      "status": "failed",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    },
+    {
+      "case": "final-snapshot-error",
+      "exit_code": 1,
+      "status": "failed",
+      "all_fake_processes_reaped": true,
+      "final_record_written": true,
+      "passed": true
+    }
+  ],
+  "frozen_runner_harness_hashes_unchanged": {
+    "run_sustained_v13.py": "d968b120489efc0a0bd905682390f46a4d55a82aa8f543fe1c2f0caca8f6182b",
+    "run_performance_v13.py": "ec7f224f9083aec77825d0655f677c88c5621e3b944ae4db6a69147128f7bd92",
+    "au-performance-probe-v13": "89890a00c7d5bd6e71689039945862d19947288d77cb68a934f11f15764ff9e5"
+  },
+  "graceful_wait_seconds": 35
+}

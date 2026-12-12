@@ -1,0 +1,50 @@
+{
+  "requested_seconds": 7200.0,
+  "rate": 48000,
+  "block": 512,
+  "topology": "4profiles serial on one render thread + Transpose on a separate render thread;5instances in2processes",
+  "commands": [
+    [
+      "/opt/homebrew/opt/python@3.15/bin/python3.15",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+      "--mode",
+      "soak",
+      "--seconds",
+      "7200.0",
+      "--rate",
+      "48000",
+      "--block",
+      "512",
+      "--arch",
+      "arm64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r9-five-instance-endurance-v13/run/four-profile"
+    ],
+    [
+      "/opt/homebrew/opt/python@3.15/bin/python3.15",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+      "--mode",
+      "transpose-soak",
+      "--seconds",
+      "7200.0",
+      "--rate",
+      "48000",
+      "--block",
+      "512",
+      "--arch",
+      "arm64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r9-five-instance-endurance-v13/run/transpose"
+    ]
+  ],
+  "completed": false,
+  "requested_start_unix": 1796421669.115165,
+  "ready_records": {
+    "four-profile": "ready four-profile 43924 1796421667.084239",
+    "transpose": "ready transpose 43923 1796421667.0362909"
+  }
+}

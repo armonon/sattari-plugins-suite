@@ -1,0 +1,540 @@
+{
+  "reviewed_utc": "2026-12-04T21:26:54.146968+00:00",
+  "scope": "Independent read-only evidence review; no DSP, compiler, source mutation, installation or neural study execution",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "pilot_summary_sha256": "e0f167e75e299a156c95ed6728e25d6e4a8be009a5a29f45ae595d03535915b7",
+  "pilot_cpu_passes": 15,
+  "pilot_wall_passes": 5,
+  "pilots": [
+    {
+      "name": "transpose-96000-512",
+      "result_sha256": "9d78b81718de353b5d0fd796a3ffcebb7fbe97e8ae8b9aecd58933bcf078837a",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "4": {
+          "callbacks": 5625,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 44,
+          "max_cpu_budget_ratio": 0.9299609999999348,
+          "max_wall_budget_ratio": 32.2923125625,
+          "minimum_callback_frames": 512,
+          "maximum_callback_frames": 512
+        }
+      }
+    },
+    {
+      "name": "transpose-96000-1024",
+      "result_sha256": "72b622c842498fd38744ca23e9e9faff8363aa2443acfdd7de2e94fb09834fb1",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "4": {
+          "callbacks": 2813,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 3,
+          "max_cpu_budget_ratio": 0.5976836249999735,
+          "max_wall_budget_ratio": 2.7839062500000002,
+          "minimum_callback_frames": 512,
+          "maximum_callback_frames": 1024
+        }
+      }
+    },
+    {
+      "name": "live-p1-48000-64",
+      "result_sha256": "59c74357344399bc3ee61e2afe1c6ce60f590a7a72e8d2f5a1f20caa320bba88",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "1": {
+          "callbacks": 22500,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 138,
+          "max_cpu_budget_ratio": 0.566406000000029,
+          "max_wall_budget_ratio": 33.467343750000005,
+          "minimum_callback_frames": 64,
+          "maximum_callback_frames": 64
+        },
+        "-1": {
+          "callbacks": 22500,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 138,
+          "max_cpu_budget_ratio": 0.566406000000029,
+          "max_wall_budget_ratio": 33.467343750000005,
+          "minimum_callback_frames": 64,
+          "maximum_callback_frames": 64
+        }
+      }
+    },
+    {
+      "name": "live-p1-48000-128",
+      "result_sha256": "ca1cc83303d97b911f68e3e023fcdc1ca3426a3a21a079bbace8fdb090e2dad2",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "1": {
+          "callbacks": 11250,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 4,
+          "max_cpu_budget_ratio": 0.3044999999999618,
+          "max_wall_budget_ratio": 3.60328125,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        },
+        "-1": {
+          "callbacks": 11250,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 4,
+          "max_cpu_budget_ratio": 0.3044999999999618,
+          "max_wall_budget_ratio": 3.60328125,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        }
+      }
+    },
+    {
+      "name": "live-p1-96000-128",
+      "result_sha256": "c7525b3764c7dcc9ed6e531983668a6e147bacab47b0225da33a03fbba9b35ac",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "1": {
+          "callbacks": 22500,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 12,
+          "max_cpu_budget_ratio": 0.6217815000002247,
+          "max_wall_budget_ratio": 3.2159062499999997,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        },
+        "-1": {
+          "callbacks": 22500,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 12,
+          "max_cpu_budget_ratio": 0.6217815000002247,
+          "max_wall_budget_ratio": 3.2159062499999997,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        }
+      }
+    },
+    {
+      "name": "live-p2-48000-64",
+      "result_sha256": "7a265876a4903ec3d7a3d7d6f463ab6f1e3e4778b0719f16c8b033e6f5f4b2b1",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "2": {
+          "callbacks": 22500,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 1,
+          "max_cpu_budget_ratio": 0.5222189999999998,
+          "max_wall_budget_ratio": 1.1167185000000002,
+          "minimum_callback_frames": 64,
+          "maximum_callback_frames": 64
+        },
+        "-1": {
+          "callbacks": 22500,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 1,
+          "max_cpu_budget_ratio": 0.5222189999999998,
+          "max_wall_budget_ratio": 1.1167185000000002,
+          "minimum_callback_frames": 64,
+          "maximum_callback_frames": 64
+        }
+      }
+    },
+    {
+      "name": "live-p2-48000-128",
+      "result_sha256": "0a336f0245db8aafa6391c4234f246e0c2a96226e7f618253951afbaf0497adb",
+      "cpu_pass": true,
+      "wall_pass": true,
+      "recomputed_groups": {
+        "2": {
+          "callbacks": 11250,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.16371862499997292,
+          "max_wall_budget_ratio": 0.23479687500000002,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        },
+        "-1": {
+          "callbacks": 11250,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.16371862499997292,
+          "max_wall_budget_ratio": 0.23479687500000002,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        }
+      }
+    },
+    {
+      "name": "live-p2-96000-128",
+      "result_sha256": "ac0485e18ada914e78ea856b4082b52940067c05f4d3d67adf8122a50178b5aa",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "2": {
+          "callbacks": 22500,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 3,
+          "max_cpu_budget_ratio": 0.3095002500000419,
+          "max_wall_budget_ratio": 3.3035932500000005,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        },
+        "-1": {
+          "callbacks": 22500,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 3,
+          "max_cpu_budget_ratio": 0.3095002500000419,
+          "max_wall_budget_ratio": 3.3035932500000005,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        }
+      }
+    },
+    {
+      "name": "live-p3-48000-64",
+      "result_sha256": "f9d7e9cd0d7e65590202311a68f6136436e3afe40001110b3c7cedacdb73c1d5",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "3": {
+          "callbacks": 22500,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 1,
+          "max_cpu_budget_ratio": 0.5501564999999573,
+          "max_wall_budget_ratio": 1.6874685,
+          "minimum_callback_frames": 64,
+          "maximum_callback_frames": 64
+        },
+        "-1": {
+          "callbacks": 22500,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 1,
+          "max_cpu_budget_ratio": 0.5501564999999573,
+          "max_wall_budget_ratio": 1.6874685,
+          "minimum_callback_frames": 64,
+          "maximum_callback_frames": 64
+        }
+      }
+    },
+    {
+      "name": "live-p3-48000-128",
+      "result_sha256": "391874f24dbdd59bc4c4888e703bbbffd206e8b371a40f3c042dea236c71cc96",
+      "cpu_pass": true,
+      "wall_pass": true,
+      "recomputed_groups": {
+        "3": {
+          "callbacks": 11250,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.27042187500000026,
+          "max_wall_budget_ratio": 0.47317200000000004,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        },
+        "-1": {
+          "callbacks": 11250,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.27042187500000026,
+          "max_wall_budget_ratio": 0.47317200000000004,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        }
+      }
+    },
+    {
+      "name": "live-p3-96000-128",
+      "result_sha256": "6fd082bb6428db41342c47ed4b0dc56734acde7244fa171b23e461e4b9eeb0c9",
+      "cpu_pass": true,
+      "wall_pass": true,
+      "recomputed_groups": {
+        "3": {
+          "callbacks": 22500,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.5623755000001438,
+          "max_wall_budget_ratio": 0.98925,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        },
+        "-1": {
+          "callbacks": 22500,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.5623755000001438,
+          "max_wall_budget_ratio": 0.98925,
+          "minimum_callback_frames": 128,
+          "maximum_callback_frames": 128
+        }
+      }
+    },
+    {
+      "name": "studio-48000-512",
+      "result_sha256": "22dc63f36edaaf2000e4b1169cdfbe587f7c880005ef0dc18c6d16a88d1a687b",
+      "cpu_pass": true,
+      "wall_pass": true,
+      "recomputed_groups": {
+        "0": {
+          "callbacks": 2813,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.48875774999996224,
+          "max_wall_budget_ratio": 0.5058046875000001,
+          "minimum_callback_frames": 256,
+          "maximum_callback_frames": 512
+        },
+        "-1": {
+          "callbacks": 2813,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.48875774999996224,
+          "max_wall_budget_ratio": 0.5058046875000001,
+          "minimum_callback_frames": 256,
+          "maximum_callback_frames": 512
+        }
+      }
+    },
+    {
+      "name": "studio-96000-512",
+      "result_sha256": "e0f9e634f95b77a145ee5c3f3d5351d3ddfc28bc0366a9de3d3139c840a91a5f",
+      "cpu_pass": true,
+      "wall_pass": true,
+      "recomputed_groups": {
+        "0": {
+          "callbacks": 5625,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.7888124999999775,
+          "max_wall_budget_ratio": 0.7947500625000001,
+          "minimum_callback_frames": 512,
+          "maximum_callback_frames": 512
+        },
+        "-1": {
+          "callbacks": 5625,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.7888124999999775,
+          "max_wall_budget_ratio": 0.7947500625000001,
+          "minimum_callback_frames": 512,
+          "maximum_callback_frames": 512
+        }
+      }
+    },
+    {
+      "name": "studio-96000-1024",
+      "result_sha256": "c79951e309ffc7b57a9c6aed1ddaf8d019d39222ed07b615244922abd75443d4",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "0": {
+          "callbacks": 2813,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 5,
+          "max_cpu_budget_ratio": 0.6874804687499889,
+          "max_wall_budget_ratio": 1.5496445625,
+          "minimum_callback_frames": 512,
+          "maximum_callback_frames": 1024
+        },
+        "-1": {
+          "callbacks": 2813,
+          "frames": 2880000,
+          "cpu_overruns": 0,
+          "wall_overruns": 5,
+          "max_cpu_budget_ratio": 0.6874804687499889,
+          "max_wall_budget_ratio": 1.5496445625,
+          "minimum_callback_frames": 512,
+          "maximum_callback_frames": 1024
+        }
+      }
+    },
+    {
+      "name": "four-profile-48000-512",
+      "result_sha256": "30434ddf0a8f879c1c9442e1fba72f85f5dc5039a3187b29137e684e2de4ece0",
+      "cpu_pass": true,
+      "wall_pass": false,
+      "recomputed_groups": {
+        "0": {
+          "callbacks": 2813,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 1,
+          "max_cpu_budget_ratio": 0.37263281249994407,
+          "max_wall_budget_ratio": 1.88734378125,
+          "minimum_callback_frames": 256,
+          "maximum_callback_frames": 512
+        },
+        "1": {
+          "callbacks": 2813,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.10040231250002307,
+          "max_wall_budget_ratio": 0.2578633125,
+          "minimum_callback_frames": 256,
+          "maximum_callback_frames": 512
+        },
+        "2": {
+          "callbacks": 2813,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 0,
+          "max_cpu_budget_ratio": 0.04842965625005036,
+          "max_wall_budget_ratio": 0.7703554687499999,
+          "minimum_callback_frames": 256,
+          "maximum_callback_frames": 512
+        },
+        "3": {
+          "callbacks": 2813,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 1,
+          "max_cpu_budget_ratio": 0.07880081249999193,
+          "max_wall_budget_ratio": 4.5245116875,
+          "minimum_callback_frames": 256,
+          "maximum_callback_frames": 512
+        },
+        "-1": {
+          "callbacks": 2813,
+          "frames": 1440000,
+          "cpu_overruns": 0,
+          "wall_overruns": 2,
+          "max_cpu_budget_ratio": 0.567058500000087,
+          "max_wall_budget_ratio": 5.7287773125,
+          "minimum_callback_frames": 256,
+          "maximum_callback_frames": 512
+        }
+      }
+    }
+  ],
+  "smoke": {
+    "overlap_seconds": 30.000583171844482,
+    "start_skew_seconds": 0.0006728172302246094,
+    "results": [
+      {
+        "name": "four-profile",
+        "result_sha256": "d6669c1d1d61258852947da96ebe940eb7951d3062c7c9f3886fee686a97ef00",
+        "cpu_pass": true,
+        "wall_pass": true,
+        "recomputed_groups": {
+          "0": {
+            "callbacks": 2813,
+            "frames": 1440000,
+            "cpu_overruns": 0,
+            "wall_overruns": 0,
+            "max_cpu_budget_ratio": 0.4583203125000068,
+            "max_wall_budget_ratio": 0.45809765625000004,
+            "minimum_callback_frames": 256,
+            "maximum_callback_frames": 512
+          },
+          "1": {
+            "callbacks": 2813,
+            "frames": 1440000,
+            "cpu_overruns": 0,
+            "wall_overruns": 0,
+            "max_cpu_budget_ratio": 0.1276054687500121,
+            "max_wall_budget_ratio": 0.17728903125,
+            "minimum_callback_frames": 256,
+            "maximum_callback_frames": 512
+          },
+          "2": {
+            "callbacks": 2813,
+            "frames": 1440000,
+            "cpu_overruns": 0,
+            "wall_overruns": 0,
+            "max_cpu_budget_ratio": 0.07418353124999877,
+            "max_wall_budget_ratio": 0.08123437500000001,
+            "minimum_callback_frames": 256,
+            "maximum_callback_frames": 512
+          },
+          "3": {
+            "callbacks": 2813,
+            "frames": 1440000,
+            "cpu_overruns": 0,
+            "wall_overruns": 0,
+            "max_cpu_budget_ratio": 0.09435543750000619,
+            "max_wall_budget_ratio": 0.22240621875,
+            "minimum_callback_frames": 256,
+            "maximum_callback_frames": 512
+          },
+          "-1": {
+            "callbacks": 2813,
+            "frames": 1440000,
+            "cpu_overruns": 0,
+            "wall_overruns": 0,
+            "max_cpu_budget_ratio": 0.6539883749999973,
+            "max_wall_budget_ratio": 0.6684999375,
+            "minimum_callback_frames": 256,
+            "maximum_callback_frames": 512
+          }
+        }
+      },
+      {
+        "name": "transpose",
+        "result_sha256": "50cd05d9ddc662161227c6c3c791a6db213b52ca619dec0819424ce47714ab42",
+        "cpu_pass": true,
+        "wall_pass": true,
+        "recomputed_groups": {
+          "4": {
+            "callbacks": 2813,
+            "frames": 1440000,
+            "cpu_overruns": 0,
+            "wall_overruns": 0,
+            "max_cpu_budget_ratio": 0.2950977187499859,
+            "max_wall_budget_ratio": 0.2949883125,
+            "minimum_callback_frames": 256,
+            "maximum_callback_frames": 512
+          }
+        }
+      }
+    ]
+  },
+  "canonical_pcm": {
+    "comparisons": 16,
+    "identical_stereo_frames": 12632760,
+    "independently_rehashed_pcm_and_compared_bytes": true,
+    "scope": "same architecture, full canonical outputs only; no cross-architecture or perceptual claim"
+  },
+  "frozen_neural_harness": {
+    "binary_sha256": "908b03358b8448441c652e7c6b788f284649f9ce3fded88945455e84d13568df",
+    "input_hashes_unchanged": true,
+    "plan_and_pins_unchanged": true,
+    "study_unstarted": true
+  },
+  "limits": [
+    "Caller-thread CPU pilot pass does not establish physical-device or DAW wall deadlines; all wall overruns remain reported.",
+    "MainStage and normal OS/user background remained uncontrolled even while team jobs were held.",
+    "30-second shared-start smoke is not the forthcoming 2-hour endurance result.",
+    "Realtime neural study is still held; future five-instance endurance background must be recorded as contention, not quiet neural performance."
+  ]
+}

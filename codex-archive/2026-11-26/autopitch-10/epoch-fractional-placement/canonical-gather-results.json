@@ -1,0 +1,30 @@
+[
+  {
+    "profile": 2,
+    "arch": "arm64",
+    "maximum_perturbation_difference": 5.960464477539063e-08,
+    "engine_frame": 916804,
+    "samples_above_1e_6": 0
+  },
+  {
+    "profile": 2,
+    "arch": "x86_64",
+    "maximum_perturbation_difference": 5.960464477539063e-08,
+    "engine_frame": 916804,
+    "samples_above_1e_6": 0
+  },
+  {
+    "profile": 3,
+    "arch": "arm64",
+    "maximum_perturbation_difference": 2.9802322387695312e-08,
+    "engine_frame": 113572,
+    "samples_above_1e_6": 0
+  },
+  {
+    "profile": 3,
+    "arch": "x86_64",
+    "maximum_perturbation_difference": 2.9802322387695312e-08,
+    "engine_frame": 113576,
+    "samples_above_1e_6": 0
+  }
+]

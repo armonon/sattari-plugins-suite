@@ -1,0 +1,49 @@
+{
+  "version": "v13",
+  "base_source_sha256": "8f5ac52fecc90c3c527cb60ff53772f5c9e7c2e3e0024e9d61d6650a8577d563",
+  "source_sha256": "825133a615f573db12e2054ca27c18db65e3b09da47345cc0afaa68de04acfd1",
+  "binary_sha256": "89890a00c7d5bd6e71689039945862d19947288d77cb68a934f11f15764ff9e5",
+  "build_command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-fobjc-arc",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v13.mm",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "AudioToolbox",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v13"
+  ],
+  "build_exit": 0,
+  "diff": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/harness-only.diff",
+  "diff_sha256": "9e5c85d287cdd007c59b6ecf964646bfb3c3b2d356a33b75d676c0b7b9e1f59a",
+  "scope": "Harness-only repair: iterate selected initialized profiles during gain automation. Original v10/runners/pilot failures preserved. Production R8 unchanged. Diagnostic runs are not quiet timing qualification.",
+  "smoke_status": "complete",
+  "runners": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v13.py": {
+      "sha256": "ec7f224f9083aec77825d0655f677c88c5621e3b944ae4db6a69147128f7bd92",
+      "base": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+      "base_sha256": "b167965276fa302f4313e4b22c17f624ac29a112b958e426d0bf2f3b5d0599ec"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_sustained_v13.py": {
+      "sha256": "d968b120489efc0a0bd905682390f46a4d55a82aa8f543fe1c2f0caca8f6182b",
+      "base": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_sustained_v10.py",
+      "base_sha256": "a968b8ca6aafd91c7d38b5ffe298d541c82377424cf8a9d6fa3eccdca7bcfe6e"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_plan_v13.py": {
+      "sha256": "b6bf448f33a127c8504a5d54ff79d86986be474c110ef19fa1a9b36a5f7ae1f4",
+      "base": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_plan.py",
+      "base_sha256": "fe601d1b0d0d4c6b41e5c0654baeb9368b7771ea6ee4c7f409f5209645ad48cc"
+    }
+  },
+  "smoke_summary": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/summary.json",
+  "smoke_summary_sha256": "5a7ad6f9c823c09a36d8a4e58e5a649c60e57b39c41bde5357ee963453382130",
+  "frozen_utc": "2026-12-04T20:26:28.488387+00:00",
+  "architectures": "x86_64 arm64"
+}

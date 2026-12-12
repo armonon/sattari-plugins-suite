@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "file_and_shuffle_checks": 38,
+  "server_checks": [
+    "exact index bytes on stable origin, start 1",
+    "busy port fails clearly",
+    "exact index bytes on stable origin, start 2"
+  ],
+  "packet_id": "f3c0fd91dfa2d20ca41667082f9e6bf8bf07d3d38beda8176f0531e615136c60",
+  "browser_playback_verified": false,
+  "scope": "File integrity, deterministic A/B order and local HTTP only; no audible or perceptual verdict."
+}

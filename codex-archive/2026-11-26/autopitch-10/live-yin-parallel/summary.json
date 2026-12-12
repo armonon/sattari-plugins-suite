@@ -1,0 +1,121 @@
+{
+  "status": "Committed with independent review; full linked R9 build and unchanged AU deadline gates remain pending",
+  "baseline_source": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "compiler": "Apple clang17.0.0 clang-1700.6.3.2 (__apple_build_version__17000603)",
+  "flags": [
+    "-O3",
+    "-DNDEBUG",
+    "-std=gnu++17",
+    "-flto",
+    "-mmacosx-version-min=13.3"
+  ],
+  "fix": "Four adjacent lag float accumulators preserve sequential sample sums and sequential double CMND; explicit original product rounding bulk and default contracting tail; no hop/window/latency/state/threshold changes.",
+  "exact_release_results": "78,911 checks per architecture pass; 289,016 raw and297,024 CMND comparisons. Separate original header kernel/named tracker/all linked output digests identical per architecture.",
+  "processing_allocations": "0 C++new calls; deliberately counted positive control1 excluded from processing.",
+  "sanitizer": "Native O3/LTO ASan+UBSan memory mode3369 checks pass with no diagnostic. Exact Release arithmetic checks explicitly excluded because instrumented scalar oracle uses different FMA contraction. Failed instrumented exact-FP logs preserved; no tolerance changes.",
+  "fallback": "Explicit scalar-only control6657 checks pass each architecture; fingerprints identical to original. Unsupported compiler/debug/fastmath use original loop. Macro guard cannot detect arbitrary FP flag changes: rerun exact contract if flags/compiler change.",
+  "timing": {
+    "arm64": [
+      {
+        "length": 1024,
+        "lag": 343,
+        "baseline_mean_of_medians_us": 187.125,
+        "candidate_mean_of_medians_us": 87.4995,
+        "median_speedup": 2.138583649049423,
+        "baseline_mean_us": 211.387957333,
+        "candidate_mean_us": 97.4047301665,
+        "fingerprints_match": true
+      },
+      {
+        "length": 512,
+        "lag": 240,
+        "baseline_mean_of_medians_us": 46.0835,
+        "candidate_mean_of_medians_us": 25.0835,
+        "median_speedup": 1.8372037395100365,
+        "baseline_mean_us": 53.2997998335,
+        "candidate_mean_us": 26.353938833500003,
+        "fingerprints_match": true
+      },
+      {
+        "length": 512,
+        "lag": 188,
+        "baseline_mean_of_medians_us": 43.5205,
+        "candidate_mean_of_medians_us": 23.1455,
+        "median_speedup": 1.8803007064008124,
+        "baseline_mean_us": 44.4697843335,
+        "candidate_mean_us": 26.240730333000002,
+        "fingerprints_match": true
+      }
+    ],
+    "x86_64": [
+      {
+        "length": 1024,
+        "lag": 343,
+        "baseline_mean_of_medians_us": 235.3955,
+        "candidate_mean_of_medians_us": 85.0835,
+        "median_speedup": 2.766641005600381,
+        "baseline_mean_us": 248.9244148335,
+        "candidate_mean_us": 91.6286196665,
+        "fingerprints_match": true
+      },
+      {
+        "length": 512,
+        "lag": 240,
+        "baseline_mean_of_medians_us": 51.854,
+        "candidate_mean_of_medians_us": 21.813000000000002,
+        "median_speedup": 2.37720625315179,
+        "baseline_mean_us": 58.094302666999994,
+        "candidate_mean_us": 23.300488167,
+        "fingerprints_match": true
+      },
+      {
+        "length": 512,
+        "lag": 188,
+        "baseline_mean_of_medians_us": 48.7085,
+        "candidate_mean_of_medians_us": 19.2915,
+        "median_speedup": 2.52486846538631,
+        "baseline_mean_us": 52.750077,
+        "candidate_mean_us": 20.5686021665,
+        "fingerprints_match": true
+      }
+    ]
+  },
+  "timing_scope": "Paired A/B/B/A actual yinSearch wall time,100warmups+3000calls percase; team-isolated but OS/user background uncontrolled. Outliers preserved; no AU deadline acceptance inferred.",
+  "rejected_attempt": "attempt01 preserved; vector FMA altered native arithmetic/history. Root-level four-adjacent-lags.patch is rejected attempt01; only accepted-four-adjacent-lags.patch is approved.",
+  "files": {
+    "candidate/sattari_audio_core/SattariLivePitchEngine.h": "9745f78b29857f075cdd39e931187904c8d93f8707e332a87336814b4f55d5c1",
+    "baseline/sattari_audio_core/SattariLivePitchEngine.h": "1f034a1127aa3bd6a63e88b1630db729610b6ead230aa5a4e616eae818efdb76",
+    "contract.cpp": "5bfbfa96dfc05cf3b38055802de316b04149a9fd0d3250c3cb710a8613bf2f39",
+    "accepted-four-adjacent-lags.patch": "d6fe1b369511dffd90f8fa9d25299c5f573db0c63c804c71c8bb538237ecb8e9",
+    "candidate-contract": "664170b823f7877142524b43e9c02f8aa39b91565a90b96d2783f83de1478c7e",
+    "baseline-contract": "863355752d472ef468e6e978f7b738b24fe81ae0891f89ef01c260f78e426342",
+    "candidate-sanitizer-o3": "e4266826274bea7d7d4d98301c7cfea49f4cf10edf764ddcf909897576b16e44"
+  },
+  "permanent_test_sha256": "5aab060c1f1dd65a31843d6d6899c89a97e623d3cbc8efceef4aafa68105c271",
+  "evidence": [
+    "preflight02.json",
+    "parity-results02.json",
+    "final-guarded-results.json",
+    "paired-timing02.json",
+    "assembly-provenance02.json",
+    "scalar-fallback-results.json",
+    "permanent-test-token-proof.json",
+    "final-assembly-provenance.json"
+  ],
+  "updated_utc": "2026-12-04T20:48:52.274866+00:00",
+  "machine_checked_parity": {
+    "arm64": {
+      "kernel_fingerprint": "eb8adccfec6b85ef",
+      "tracker_records": 9,
+      "linked_engine_records": 6,
+      "all_original_candidate_fallback_records_equal": true
+    },
+    "x86_64": {
+      "kernel_fingerprint": "a4e1260e0e332850",
+      "tracker_records": 9,
+      "linked_engine_records": 6,
+      "all_original_candidate_fallback_records_equal": true
+    }
+  },
+  "integrated_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2"
+}

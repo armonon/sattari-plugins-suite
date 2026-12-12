@@ -1,0 +1,69 @@
+[
+  {
+    "name": "core",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract"
+    ],
+    "executable_sha256": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "started_utc": "2026-12-04T16:27:52.292063+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 157.2480720829917,
+    "executable_sha256_after": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "executable_unchanged": true
+  },
+  {
+    "name": "autokey-regression",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "--autokey-evidence"
+    ],
+    "executable_sha256": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "started_utc": "2026-12-04T16:30:29.645154+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 45.51889020798262,
+    "executable_sha256_after": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "executable_unchanged": true
+  },
+  {
+    "name": "source-match",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "--source-match-smoke"
+    ],
+    "executable_sha256": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "started_utc": "2026-12-04T16:31:15.222109+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 10.964913624920882,
+    "executable_sha256_after": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "executable_unchanged": true
+  },
+  {
+    "name": "clip",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "--clip-smoke"
+    ],
+    "executable_sha256": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "started_utc": "2026-12-04T16:31:26.272184+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.6152112500276417,
+    "executable_sha256_after": "23e7e07f96fd1a20b57f0ce90f3fbe26840e5081afc90f6523b0eaabe50ff551",
+    "executable_unchanged": true
+  }
+]

@@ -1,0 +1,11 @@
+--- a/plugins/auto-pitch/src/PluginProcessor.h
++++ b/plugins/auto-pitch/src/PluginProcessor.h
+@@ -230,6 +230,8 @@
+                                              private juce::AsyncUpdater,
+                                              private juce::Timer
+ {
++    friend struct AutoPitchNearestEnabledNoteTestAccess;
++
+     struct UiFrame
+     {
+         double midi = 0.0;

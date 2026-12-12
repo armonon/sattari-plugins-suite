@@ -1,0 +1,28 @@
+{
+  "frozen_utc": "2026-12-04T18:50:06.360706+00:00",
+  "base_source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "status": "scratch verified; production not changed",
+  "version": 4,
+  "exact_reference_comparisons": 1001526,
+  "architectures": [
+    "native arm64",
+    "x86_64 via Rosetta"
+  ],
+  "sanitizers": "native AddressSanitizer and UndefinedBehaviorSanitizer pass, no diagnostics; leak sanitizer disabled because unsupported on this Mac runtime",
+  "behavior": "Exact legacy numerator/denominator choices retained, including epsilon and previous-endpoint termination policy. No replacement by an idealized nearest-rational algorithm.",
+  "batch_guard": "Use64-bit batch counters and strict double endpoint bounds below2^53. Outside guaranteed integer precision, fall back to original scalar updates.",
+  "performance_scope": "Algorithm microbenchmarks under contention only; not a packaged plugin or realtime deadline qualification.",
+  "files": {
+    "original-mathmisc.cpp": "f9b216ca785ab59cb306687decc74deb5c1f9cd1da75b46854c4cd583c3953e4",
+    "proposed-mathmisc.cpp": "ec8a062d4a9cc6ace16392dfeaaaa8ee4b824ecc4551c9361e942ff31ce90a48",
+    "functions.inc": "284e414b85e640c5a70806b8536dfd21580f37a9b2af10233cb11f8ac681bdc9",
+    "probe.cpp": "14ac3ec8ea7eddcf03fe64751f6837c9b92145b401815946cfb68c95953e95a6",
+    "probe-v4": "7eca561dc93dca90e18fb0c472bf438e019370be95da6aa584663c04f54458f9",
+    "probe-sanitized-v4": "b9e7072b4e8962d995b4d36809ff152332ef86cc089df6968e71319d9652a936",
+    "arm64-v4.log": "7a12a1822dc4abd3254ba6cbb26e208df15320decd7e368a873785cb9d976411",
+    "x86_64-v4.log": "7f0ab124018148458c0a34a646d4f8e74719728bba654d9aa69c2f12001449e5",
+    "sanitized-v4.log": "8101c3fca843c070099ec35df00294c8579c5af298f1fbd4c7763fb9e0975ef5",
+    "sanitized-v4-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "rational-search.patch": "37a29e1831c438b48933127e21bc9eb80a77ed9cfb0bff508e1adc62bbb95674"
+  }
+}

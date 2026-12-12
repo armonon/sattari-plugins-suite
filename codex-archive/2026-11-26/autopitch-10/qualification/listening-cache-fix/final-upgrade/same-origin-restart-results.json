@@ -1,0 +1,83 @@
+{
+  "passed": true,
+  "origin": "http://127.0.0.1:8769/",
+  "old_url": "packet.js",
+  "new_url": "packet.js?v=db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+  "old_cached_url_cannot_alias_new_content_url": true,
+  "records": [
+    {
+      "phase": "old_server",
+      "asset_url": "packet.js",
+      "conditional_status": 304,
+      "cached_script_sha256": "63f872e3b28956aa4a22abe9f58f1610db3141c29634acd8ae40d15635931fbf"
+    },
+    {
+      "phase": "upgraded_server",
+      "checks": [
+        {
+          "file": "index.html",
+          "url": "",
+          "status": 200,
+          "sha256": "3fb5c8fdc5e2503d024933c46ba36353ed202976f8800f69099a95c73ec8d662",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        },
+        {
+          "file": "packet.js",
+          "url": "packet.js?v=db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+          "status": 200,
+          "sha256": "db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        },
+        {
+          "file": "packet.css",
+          "url": "packet.css?v=c744e0d6cc2a7e5425569c6a0927495e53b993a5926104102edec7173dd05aa1",
+          "status": 200,
+          "sha256": "c744e0d6cc2a7e5425569c6a0927495e53b993a5926104102edec7173dd05aa1",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        },
+        {
+          "file": "packet.js",
+          "url": "packet.js",
+          "status": 200,
+          "sha256": "db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "phase": "upgraded_server",
+      "checks": [
+        {
+          "file": "index.html",
+          "url": "",
+          "status": 200,
+          "sha256": "3fb5c8fdc5e2503d024933c46ba36353ed202976f8800f69099a95c73ec8d662",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        },
+        {
+          "file": "packet.js",
+          "url": "packet.js?v=db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+          "status": 200,
+          "sha256": "db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        },
+        {
+          "file": "packet.css",
+          "url": "packet.css?v=c744e0d6cc2a7e5425569c6a0927495e53b993a5926104102edec7173dd05aa1",
+          "status": 200,
+          "sha256": "c744e0d6cc2a7e5425569c6a0927495e53b993a5926104102edec7173dd05aa1",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        },
+        {
+          "file": "packet.js",
+          "url": "packet.js",
+          "status": 200,
+          "sha256": "db635fb1bc2b07407565be324649ac95b282783c75e4b517a71d4c132b45d0eb",
+          "cache_control": "no-store, no-cache, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "all_test_servers_exited": true,
+  "scope": "Actual HTTP server old-to-new restart, versioned asset identity and conditional cache controls. No browser or audible verdict inferred."
+}

@@ -1,0 +1,21 @@
+{
+  "utc": "2026-12-04T21:52:56.981893+00:00",
+  "passed": true,
+  "previous_packet": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-packet-preview",
+  "previous_packet_manifest_sha256": "6b7e3a0ce4359d8f9d8e379965a9c37c438f39658ba13dd1f54d949b2ba11b73",
+  "previous_all84_files_unchanged": true,
+  "current_packet": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-listening-packet-preview-v2",
+  "current_packet_manifest_sha256": "2d889871b8fc07a4d9db597468b5dd6999bb72e661981f010f3e9b88fe6e39a9",
+  "current_packet_id": "083177cad9993abf1a5f03c32390c0ae5e135742b4584a62c72c984cc1951214",
+  "audio_files_unchanged": 65,
+  "trial_settings_shuffle_and_gain_unchanged": true,
+  "versioned_asset_urls": {
+    "packet.js": "packet.js?v=69cae6d79501cb945a58a40d929a737d5501b79432c337712ace8f9dff4a41de",
+    "packet.css": "packet.css?v=c744e0d6cc2a7e5425569c6a0927495e53b993a5926104102edec7173dd05aa1"
+  },
+  "integrity_version_shuffle_checks": 104,
+  "transport_checks": 34,
+  "same_origin_upgrade_controls": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-cache-fix/same-origin-restart-results.json",
+  "same_origin_upgrade_controls_sha256": "eaf8b381428e81a25f91be17b90a91d1cc214109390848b6943dd6a2e6a030ef",
+  "scope": "Cache/UI-only regeneration from existing frozen renders. No DSP, render, compiler, audio/settings changes or actual browser verdict. All validator servers exited."
+}

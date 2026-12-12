@@ -1,0 +1,12 @@
+[
+  {
+    "name": "main-old",
+    "exit": 1,
+    "expected_rejection": "unversioned interface asset URL"
+  },
+  {
+    "name": "epoch-old",
+    "exit": 1,
+    "expected_rejection": "unversioned interface asset URL"
+  }
+]

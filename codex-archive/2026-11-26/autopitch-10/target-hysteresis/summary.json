@@ -1,0 +1,62 @@
+{
+  "created_utc": "2026-12-04T18:28:32.027377+00:00",
+  "production_changes": "None; R7 source and binaries remain immutable.",
+  "method": "Exact extracted applyTargetHysteresis body compiled with minimal parameter/rounding stubs. Targets use the source nearest-scale search and enabled-note fallback order. This isolates control state, not the complete audio processor.",
+  "result": {
+    "contract_assertions": 1949721,
+    "failures": 0,
+    "deliberately_non_nearest_held_midphrase_octave_steps": 30344,
+    "midphrase_alias_step_covariance_failures": 30344
+  },
+  "conclusion": "No stale absolute-MIDI held-target latch found. Entire translated histories are octave-covariant. A sudden octave jump deliberately switches immediately to the current nearest target, which can reset a previously non-nearest held pitch-class history and differ by13 or14 semitones. This matches the existing large-note-transition rule.",
+  "independent_counterexample": {
+    "initial_held_midi": 60,
+    "input_before": 60.625,
+    "held_target_before": 60,
+    "input_after": 72.625,
+    "target_after": 73,
+    "wanted_cents_before": -62.5,
+    "wanted_cents_after": 37.5,
+    "interpretation": "A12-semitone detector step can alter requested correction by100c if it occurs during a non-nearest hold. These values follow the configured margin semantics, not the corpus."
+  },
+  "patch_decision": "No automatic octave-rebase patch proposed as a correctness fix. It would change the documented immediate response to genuine octave note transitions and needs an explicit musical policy or a detector reliability signal.",
+  "additional_diagnostic": {
+    "alternating_nearest_candidates": [
+      59,
+      61
+    ],
+    "longest_same_candidate_ms": 5,
+    "cumulative_away_ms_at_switch": 120,
+    "selected_target": 61,
+    "interpretation": "Current timer measures cumulative time away from held target, not persistent agreement on one alternative. No contract redefinition or production change made."
+  },
+  "separate_source_finding": {
+    "function": "correctionTargetForMidi",
+    "source_midi": 61.2,
+    "scale": "Chromatic",
+    "enabled_pitch_classes": [
+      0,
+      2
+    ],
+    "actual_target": 60,
+    "nearer_allowed_target": 62,
+    "distances_semitones": [
+      1.2,
+      0.8
+    ],
+    "cause": "Blocked rounded target61 searches radius1 down-first and does not compare source-to-candidate distances. Sent to parent as separate possible nearest-enabled policy defect."
+  },
+  "test_history": [
+    "Initial probe used a nearest legal target generator and passed1951089 assertions; source-method body was exact. Initial source/log preserved as probe-initial.cpp and results-initial.log.",
+    "Generator then corrected to reproduce the actual source\u2019s round-to-scale followed by down-first note-mask fallback; expected covariance assertions unchanged. Corrected run passed1949721 assertions.",
+    "After initial read-only review, added exact midpoint epsilon/tie controls and cumulative-away diagnostic. These additions are not labeled preregistered."
+  ],
+  "artifacts_sha256": {
+    "probe.cpp": "46b4ba40dda7a954c15e7f5ff12b1f54e28ec8cd8ef72675571f43b35cce5a64",
+    "frozen-method.cpp": "12bd54d1d1012e6da21dda19ec21c2bc30bf61f48a916d9bd8b7991fa13892e4",
+    "method.inc": "451a34311ad3b80bf806f4683a3f68298dcca6923958dd235e16b477637ed08c",
+    "scale-masks.inc": "3122bfd6be5c81d162b12ffc85baef1735b60e862cc8cc6f1c61e83db019a2ca",
+    "results.log": "f969d80cb7af7f6ff71ee9f2b6a7e08ae066fe6a181f9ba7eafdb043e0125692",
+    "plan.json": "92548883aca76d2926c0460ac24bec8ade8d7f31fb2d70a420cb53d5731ad76c"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "status": "complete",
+  "started_utc": "2026-12-04T21:10:10.361663+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "handoff_sha256": "3a2907ad0b29e6d0aebfa560c02579d55dfcf62e2cbf42019eb8201aa8d8aa36",
+  "package_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "bundle_hashes": {
+    "AU": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+    "VST3": "2c577b4d8776d853060fdee71ca0ab6faa7bfa89fae01b0fcfae271492e9d410"
+  },
+  "plan_sha256": "f77a6a9306b55a37d3ea093299f52bb6c934bb0ee8cfea31c06467be14e0548c",
+  "scope": "Only frozen-v8 canonical clips2/28 R9 wrappers and exact R8-to-R9 within-architecture PCM/latency comparison. Functional contention with focused10 qualification and Studio harness compilation is declared; no CPU claim. Other owned DSP/UI remains held.",
+  "runs": [
+    {
+      "kind": "wrapper",
+      "architecture": "arm64",
+      "started_utc": "2026-12-04T21:10:10.362695+00:00",
+      "finished_utc": "2026-12-04T21:10:43.584344+00:00",
+      "exit": 0,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-arm64"
+    },
+    {
+      "kind": "exact-parity",
+      "architecture": "arm64",
+      "started_utc": "2026-12-04T21:10:43.585384+00:00",
+      "finished_utc": "2026-12-04T21:10:49.883082+00:00",
+      "exit": 0,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-exact-arm64.json"
+    },
+    {
+      "kind": "wrapper",
+      "architecture": "x86_64",
+      "started_utc": "2026-12-04T21:10:49.883622+00:00",
+      "finished_utc": "2026-12-04T21:12:02.415601+00:00",
+      "exit": 0,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-x86_64"
+    },
+    {
+      "kind": "exact-parity",
+      "architecture": "x86_64",
+      "started_utc": "2026-12-04T21:12:02.416540+00:00",
+      "finished_utc": "2026-12-04T21:12:07.970982+00:00",
+      "exit": 0,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-exact-x86_64.json"
+    }
+  ],
+  "passed": true,
+  "finished_utc": "2026-12-04T21:12:07.971445+00:00"
+}

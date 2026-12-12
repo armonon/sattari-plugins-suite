@@ -1,0 +1,85 @@
+Auto Pitch actual-AU performance harness v10 — 2026-12-04
+
+Purpose and provenance
+The copied source derives from the frozen v8 AU source with SHA256
+ed61cb53861a6434c4b53922709fadd0b0f4950d9069b857b2f38fc5c2ef062b.
+The original harness and source are unchanged. derive_performance_harness.py
+asserts that hash before generating v10. harness-manifest-v10.json records the
+exact new source/binary hashes, build command and native/Rosetta self-tests.
+This is a universal arm64+x86_64 harness using direct AudioUnitRender, with exact
+bundle/factory/ONNX origin checks inherited from v8. It installs no plugin.
+
+Modes
+soak SECONDS [RATE] / accelerated SECONDS [RATE]: the original four profiles
+rendered serially on ONE thread; report individual plus summed-render budgets.
+profile-soak SECONDS PROFILE [RATE] / profile-accelerated ...: ONE selected
+profile, 0=Studio,1=Extreme,2=Ultra,3=Range. No four-profile budget confound.
+transpose-soak / transpose-accelerated retain repeated -12/+12 semitone switches;
+transpose-fixed-soak / transpose-fixed-accelerated hold -12 throughout.
+Rates are44100,48000,96000. Use >=6seconds to include valid settled head/tail.
+
+AUTOPITCH_HOST_BLOCK_SIZE=64|128|256|512|1024 controls actual callback size for
+all performance modes (default512). MaximumFramesPerSlice remains2048 as in v8;
+this measures actual short callback delivery, not a changed host maximum.
+AUTOPITCH_TIMING_CSV=/new/file.csv records every callback AFTER rendering ends,
+with profile, source frame, actual frame count, sample rate, actual deadline,
+wall duration, caller-thread CPU duration and each overrun flag. Existing CSV
+files are refused. Profile -1 means a summed serial batch, not another plugin.
+First callback, segment boundary partial callbacks and the final partial
+callback are all measured and judged against their OWN frame-duration budget.
+AUTOPITCH_ENFORCE_CPU_BUDGET=1 adds a failing assertion for individual or serial
+batch CPU budget exceedances. Default0 keeps observation separate from health.
+The provided Python runner enables the CPU gate unless --observe-only is given.
+Wall overruns are always retained separately, including runs where CPU passes.
+
+Measurement scope
+No plugin prerender/warmup is discarded. The timing brackets include
+AudioUnitRender and clock-call overhead, exclude host-side gain automation,
+analysis, record storage, logging, pacing, wake-up error and audio-device I/O.
+Unlike v8, the ending CPU clock is sampled before duration-vector bookkeeping.
+CLOCK_THREAD_CPUTIME_ID measures only the caller thread, excluding delegated or
+background worker CPU. Wall-minus-CPU does not prove a scheduling cause.
+Paced runs sleep toward the source clock but are not OS realtime/device hosts.
+Synthetic4profile tests use heldC5 MIDI,440Hz duplicated stereo, gain automation;
+neural,formant-preserve,AutoKey are off. Transpose uses sharp Gaussian envelopes
+with four independent known-delay controls, fixed PDC and nonzero/finite checks.
+These are performance/functional fixtures, not singer or listening scores.
+Run on a quiet machine after compilation/other DSP jobs finish; the runner cannot
+establish or control OS background work, thermal state or device load.
+
+Controls
+budget-self-test is plugin-independent and passes6checks on both architectures:
+96k512 exact budget; positive and negative exceedance; a1ms duration fails a
+32frame96k budget but passes1024; exact-equality does not exceed; first/final
+partial records survive; invalid zero-frame budgets throw. Runner independently
+recalculates every CSV budget and exceedance flag, detects nonmatching hashes,
+and records both health exit status and CPU/wall gate results. Actual-render
+smoke must additionally be run against a verified package before qualification.
+
+Examples from workspace root (bundle must be an exact packaged candidate):
+python3 work/autopitch-10/qualification/run_performance_v10.py --bundle "$CANDIDATE/bundles/AU/Sattari Auto Pitch.component" --mode profile-soak --profile 1 --seconds 30 --rate 48000 --block 64 --out work/autopitch-10/qualification/quiet-extreme48-64
+python3 work/autopitch-10/qualification/run_performance_v10.py --bundle "$CANDIDATE/bundles/AU/Sattari Auto Pitch.component" --mode transpose-soak --seconds 30 --rate 96000 --block 512 --out work/autopitch-10/qualification/quiet-transpose96-512
+For contended harness smoke only, append --observe-only and label its timing
+contended. Never turn an observed CPU failure into a qualification pass by
+citing only its health-check count.
+
+Sustained-run additions before v10 freeze
+Initial/minute/final PROCESS_RESOURCES reports resident and physical-footprint
+bytes for the ENTIRE host+plugin process. Timing buffers are sized and touched
+before the initial resource snapshot, reducing harness growth during the run;
+these observations still do not isolate a plugin allocator or prove no leak.
+Studio/Extreme/Ultra/Range latency is sampled initially, each minute and finally;
+any change fails its health assertion. Transpose retains per-segment PDC checks.
+
+run_sustained_v10.py prepares TWO hosts, waits for both readiness files, then
+atomically publishes a common start time2seconds ahead. The harness waits before
+starting its paced render clock. The coordinator records actual HOST_RUN_START
+and HOST_RUN_END timestamps and calculates their exact interval intersection.
+The full command, only after correctness/quiet pilots and final package freeze:
+python3 work/autopitch-10/qualification/run_sustained_v10.py --bundle "$CANDIDATE/bundles/AU/Sattari Auto Pitch.component" --seconds 7200 --out work/autopitch-10/qualification/sustained-final-2h
+A6second --observe-only run can validate coordination first; it is not sustained
+or quiet performance evidence. The topology is four serial instances in one
+process plus one Transpose instance in another, never five serial instances.
+Five instances each process7200seconds of audio while their measured intervals
+overlap for nearly7200seconds. Read the actual overlap/skew; do not infer overlap
+from requested duration. The coordinator does not schedule any future run.

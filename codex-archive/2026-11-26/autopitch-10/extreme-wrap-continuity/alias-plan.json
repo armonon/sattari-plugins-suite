@@ -1,0 +1,21 @@
+{
+  "scope": "High-frequency pure-tone inputs with forced valid low fundamental period; shifted requestedtone isaboveNyquist. OutputRMS boundsalias+cycleartifacts, not perceptual quality.",
+  "cases": 18,
+  "sample_rates": [
+    44100,
+    48000,
+    96000
+  ],
+  "input_rate_fractions": [
+    0.37,
+    0.41,
+    0.46
+  ],
+  "ratios": [
+    1.5,
+    2
+  ],
+  "candidate_vs_baseline_max_rms_increase_db": 0.1,
+  "absolute_numeric_floor": 1e-06,
+  "threshold_frozen_before_results": true
+}

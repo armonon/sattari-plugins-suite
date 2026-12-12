@@ -1,0 +1,48 @@
+{
+  "created_utc": "2026-12-04T18:32:28.207294+00:00",
+  "status": "Scratch-only patch and independent oracle proof ready; production R7 unchanged.",
+  "defect": "When a rounded scale target is blocked, the old outward radius search measures distance from that rounded target and always tries down first. It can choose a note farther from the actual fractional source.",
+  "counterexample": {
+    "source_midi": 61.2,
+    "scale": "Chromatic",
+    "enabled_pitch_classes": [
+      "C",
+      "D"
+    ],
+    "baseline_target": 60,
+    "patched_target": 62,
+    "baseline_distance_semitones": 1.2,
+    "patched_distance_semitones": 0.8
+  },
+  "fix": "Search all eligible scale-and-mask notes within rounded anchor +/-12 using absolute fractional anchor distance. Anchor is sourceMidi for automatic correction, or held MIDI note for explicit MIDI correction. Preserve lower-note true ties and unmasked fallback when mask0 or no eligible intersection. Actual held-MIDI requests additionally restrict eligible masked candidates to0..127; automatic negative/fractional-source behavior remains unrestricted.",
+  "bound": "Every eligible pitch class repeats every12 semitones, so if the intersection is nonempty there is an eligible integer within6 semitones of the anchor; rounded-anchor +/-12 includes it.",
+  "verification": {
+    "cases": 2630784,
+    "roots": 12,
+    "scales": 13,
+    "masks": 34,
+    "fractional_source_inputs": 48,
+    "midi_modes": 5,
+    "baseline_bruteforce_oracle_failures": 194260,
+    "patched_bruteforce_oracle_failures": 0,
+    "mask0_or_all_enabled_behavior_changes": 0,
+    "held_midi_behavior_changes": "183172 intentional edge corrections;0 interior MIDI or Studio(source)-versus-Live(held) anchoring differences",
+    "oracle": "Independent enumeration of integers-256..256, no reuse of the production search window. Actual source helpers and original/patched target methods are extracted verbatim except class renaming for standalone compilation.",
+    "invalid_forced_midi_outputs": 0,
+    "full_0_to_127_held_midi_sweep_cases": 1357824
+  },
+  "independent_review": "live_stereo_10 read-only review passed anchor, periodic bound, fallback, negative modulo and tie behavior.",
+  "unchanged": "No detector thresholds, target hysteresis policy, MIDI anchoring, state, or shared source/build mutations. New loop is bounded25 candidates and allocates no storage.",
+  "artifacts_sha256": {
+    "nearest-enabled.patch": "530c16a66e6db2122e8aafc9edffdb55f7621721e5fa31be3d3ef5e87b77e8a3",
+    "original-method.cpp": "a4968f84f291c3293df652c50716e218edb674ecd63991dae15b26e4d7f5b453",
+    "patched-method.cpp": "4a5170171aab2bf0eda198cd114b3b82ed0911af5868cbe58592d9bbc983b9a4",
+    "probe.cpp": "a161dc284a44041320e09bd77b66628d0c01532ea902cf2eefc52c0d492eb3f6",
+    "source-helpers.inc": "9de3effac4fe014e594c4f1b7d74c1894f9d896c08dee5936057efbe1b22d0c6",
+    "source-scales.inc": "bb8f148d5c27b181f2129d5dd962ceff72d3fca1f5e25e923e7102829c8fcc70",
+    "results.log": "cc98d974f2ad0cc7a2af05e275801fd332af912610b03ab9dd9f5e752b97974a",
+    "plan.json": "faf2e7e09ed43839c45221f6789a03d91f0ffd03e6a1e849aca2cca8ac122b1b"
+  },
+  "updated_utc": "2026-12-04T18:42:38.673544+00:00",
+  "intentional_boundary_correction": "Blocked edge held notes now resolve only within valid MIDI0..127, preventing negative unset sentinels and upper clamping divergence. All interior held12..115 cases, mask0/nointersection fallback and enabled held-note behavior stay unchanged."
+}

@@ -1,0 +1,51 @@
+{
+  "checks": 7,
+  "passed": true,
+  "scope": "Synthetic evaluator controls only, not plugin audio results.",
+  "cases": [
+    {
+      "case": "identical PCM and latency passes",
+      "passed": true
+    },
+    {
+      "case": "one tiny float change fails exact parity",
+      "passed": true
+    },
+    {
+      "case": "signed-zero bit change fails despite zero numerical delta",
+      "passed": true
+    },
+    {
+      "case": "one-sample declared latency change fails",
+      "passed": true
+    },
+    {
+      "case": "frame count mismatch fails",
+      "passed": true
+    },
+    {
+      "case": "nonfinite rejected",
+      "passed": true
+    },
+    {
+      "case": "wrong rate rejected",
+      "passed": true
+    }
+  ],
+  "provenance_hardening_controls": [
+    {
+      "case": "actual immutable R8 baseline metadata validates",
+      "passed": true
+    },
+    {
+      "case": "wrong output names rejected before output comparison",
+      "passed": true
+    },
+    {
+      "case": "unrelated AU identity rejected before output comparison",
+      "passed": true
+    }
+  ],
+  "total_checks": 10,
+  "script_sha256": "94a694e459f20f8109aa877231a40854bb1f5f89ae3d0d595aa4089573edc3cb"
+}

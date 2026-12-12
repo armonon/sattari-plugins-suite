@@ -1,0 +1,38 @@
+{
+  "version": "v12-listening-epoch",
+  "status": "frozen compiled renderer",
+  "base_source_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v11.mm",
+  "base_source_sha256": "62d4f07f772fea9334b230e044e01d314f968a2dbf3505ff2967a4173107a5f2",
+  "source_sha256": "24b25fe4afbfabcde18ded938b66c003f831f3626501269555d0f5a0e11fdc9f",
+  "driver_sha256": "9c2d3a289426e7f9eff13913818f86011d81ba0ae9bd768e1e39dfba1a0224c0",
+  "derivation_sha256": "65bfa15da5f5ffe8b69e2a7d7ee8abbcfe6706b79e64089ba016a1b046a7cf79",
+  "binary_sha256": "da7e9114b0143459f9640c423cd26c4ae4816b023cdd20b4e9d1efdc8383bec1",
+  "mode": "listening-epoch",
+  "presets": [
+    "natural-ultra",
+    "natural-range"
+  ],
+  "output_wavs_per_input": 5,
+  "build_command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-fobjc-arc",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12.mm",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "AudioToolbox",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12"
+  ],
+  "original_v11_unchanged": true,
+  "build_exit": 0,
+  "build_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "compiled_utc": "2026-12-04T19:52:18.713249+00:00",
+  "architectures": "x86_64 arm64"
+}

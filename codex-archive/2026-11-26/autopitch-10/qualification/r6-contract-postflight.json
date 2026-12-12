@@ -1,0 +1,260 @@
+{
+  "created_utc": "2026-12-04T18:02:30.876262+00:00",
+  "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "source_status": "",
+  "binaries": {
+    "AutoPitchYinDifferenceContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchYinDifferenceContract",
+      "sha256_before": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+      "sha256_after": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+      "unchanged": true
+    },
+    "AutoPitchRubberBandPolarityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandPolarityContract",
+      "sha256_before": "39d8ab2db679fc1f66491defd0c17d99a8dfe875bb01f502fa4c01810d1046cd",
+      "sha256_after": "39d8ab2db679fc1f66491defd0c17d99a8dfe875bb01f502fa4c01810d1046cd",
+      "unchanged": true
+    },
+    "AutoPitchLiveLinkedStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveLinkedStereoContract",
+      "sha256_before": "7ddbfe26320ddfcfc9118e5fb55c63477234a13f13ee37f33abef6294eaa9627",
+      "sha256_after": "7ddbfe26320ddfcfc9118e5fb55c63477234a13f13ee37f33abef6294eaa9627",
+      "unchanged": true
+    },
+    "AutoPitchNeuralConsumptionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNeuralConsumptionContract",
+      "sha256_before": "ee295e119ee57a143a1d03eba7010f3ad32a49b70a49f1ce06bea968555b5cdb",
+      "sha256_after": "ee295e119ee57a143a1d03eba7010f3ad32a49b70a49f1ce06bea968555b5cdb",
+      "unchanged": true
+    },
+    "AutoPitchFormantControlsContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFormantControlsContract",
+      "sha256_before": "8aace7db9d84376013fbcb4ee7e777994479792d98a49793a033f66c9e48fc0b",
+      "sha256_after": "8aace7db9d84376013fbcb4ee7e777994479792d98a49793a033f66c9e48fc0b",
+      "unchanged": true
+    },
+    "AutoPitchPopupControlsContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchPopupControlsContract",
+      "sha256_before": "a6d104bed4646ff99ff068c8a9b2bd4a020ccfa0d93e07bdfde50dd245f6e221",
+      "sha256_after": "a6d104bed4646ff99ff068c8a9b2bd4a020ccfa0d93e07bdfde50dd245f6e221",
+      "unchanged": true
+    },
+    "AutoPitchLivePitchReacquisitionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLivePitchReacquisitionContract",
+      "sha256_before": "3335378c597ece4afece92791e2bf42aab1a19c3ded700b74de8cf031ab1bd05",
+      "sha256_after": "3335378c597ece4afece92791e2bf42aab1a19c3ded700b74de8cf031ab1bd05",
+      "unchanged": true
+    },
+    "AutoPitchStudioReacquisitionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStudioReacquisitionContract",
+      "sha256_before": "8468adbf40bb0610d184c863fb8f5ff0b92ce0a311f83467dc6e6d9577de4ddc",
+      "sha256_after": "8468adbf40bb0610d184c863fb8f5ff0b92ce0a311f83467dc6e6d9577de4ddc",
+      "unchanged": true
+    },
+    "AutoPitchTransposeAnalysisContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchTransposeAnalysisContract",
+      "sha256_before": "266855adb397052e2909843ef5fa920433f12390a49d84389a614854981896d8",
+      "sha256_after": "266855adb397052e2909843ef5fa920433f12390a49d84389a614854981896d8",
+      "unchanged": true
+    },
+    "AutoPitchResamplerPhaseContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract",
+      "sha256_before": "58cc07ba415b1342431587fe3454223bf67266ae95cde369c2382fc57228ef78",
+      "sha256_after": "58cc07ba415b1342431587fe3454223bf67266ae95cde369c2382fc57228ef78",
+      "unchanged": true
+    },
+    "AutoPitchResamplerContinuityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerContinuityContract",
+      "sha256_before": "feee4f0942b82d7319992e52b4463fadc91a4861abe13408b93735d063be7d0f",
+      "sha256_after": "feee4f0942b82d7319992e52b4463fadc91a4861abe13408b93735d063be7d0f",
+      "unchanged": true
+    },
+    "AutoPitchClassifierResetContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract",
+      "sha256_before": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+      "sha256_after": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+      "unchanged": true
+    },
+    "AutoPitchRubberBandSourceAlignmentContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract",
+      "sha256_before": "22194f34a1af78e447c575ec48c4b03c5c01a3da10148290afab599cd212c7f1",
+      "sha256_after": "22194f34a1af78e447c575ec48c4b03c5c01a3da10148290afab599cd212c7f1",
+      "unchanged": true
+    },
+    "AutoPitchAllocationContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract",
+      "sha256_before": "a69bffb3e60149c8a6f3b356ff0933e3d0869a8f446a908471c7ee0c41aef3f8",
+      "sha256_after": "a69bffb3e60149c8a6f3b356ff0933e3d0869a8f446a908471c7ee0c41aef3f8",
+      "unchanged": true
+    },
+    "AutoPitchLiveGuidedStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveGuidedStereoContract",
+      "sha256_before": "40105d4a74f5b784c118daba08df75e5fa14a268fa6ca58775922f5705923b64",
+      "sha256_after": "40105d4a74f5b784c118daba08df75e5fa14a268fa6ca58775922f5705923b64",
+      "unchanged": true
+    },
+    "AutoPitchStereoGuidanceContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStereoGuidanceContract",
+      "sha256_before": "16b60d88e8b5af885406b0b1fc7808222764508f2ee915c5385908367a726625",
+      "sha256_after": "16b60d88e8b5af885406b0b1fc7808222764508f2ee915c5385908367a726625",
+      "unchanged": true
+    },
+    "AutoPitchRecoveryStateContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRecoveryStateContract",
+      "sha256_before": "dd8c90be644e6841c46e26f43e237f00239a65d7089aedd46bcdaedb9c854274",
+      "sha256_after": "dd8c90be644e6841c46e26f43e237f00239a65d7089aedd46bcdaedb9c854274",
+      "unchanged": true
+    },
+    "AutoPitchCallbackScheduleContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCallbackScheduleContract",
+      "sha256_before": "7ca91078ad9f3f32306d3059ae04c8e438b2959a69131280f10d3094c8da233c",
+      "sha256_after": "7ca91078ad9f3f32306d3059ae04c8e438b2959a69131280f10d3094c8da233c",
+      "unchanged": true
+    },
+    "AutoPitchLiveTargetStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveTargetStereoContract",
+      "sha256_before": "5ec34a6e6dc502303990608be7ed9c04ecb31f4d36ff12820620db9f209b5c2f",
+      "sha256_after": "5ec34a6e6dc502303990608be7ed9c04ecb31f4d36ff12820620db9f209b5c2f",
+      "unchanged": true
+    },
+    "AutoPitchARAContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchARAContract",
+      "sha256_before": "b9f8ab458d3c06de7181687b94fb9fe1ff5c7de8582d0053584a309aa61dcbfb",
+      "sha256_after": "b9f8ab458d3c06de7181687b94fb9fe1ff5c7de8582d0053584a309aa61dcbfb",
+      "unchanged": true
+    },
+    "AutoPitchCoreContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "sha256_before": "a01ea90b292bdd8f7a721dcdabb38397caf1ca00e49b5c34a09d9d5298bdd72c",
+      "sha256_after": "a01ea90b292bdd8f7a721dcdabb38397caf1ca00e49b5c34a09d9d5298bdd72c",
+      "unchanged": true
+    }
+  },
+  "all_frozen_binaries_unchanged": true,
+  "qualifier_sha256_before": "a28c819db5a761a38bc69685a9bfef5f05cac7d743b4d4fcc84fa0579f9fd18b",
+  "qualifier_sha256_after": "a28c819db5a761a38bc69685a9bfef5f05cac7d743b4d4fcc84fa0579f9fd18b",
+  "suites": {
+    "arm64": {
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-contracts-arm64/results.json",
+      "manifest_sha256": "5ec839deeed98c684f17215fd6b32bc749ef4779c0b5fee5cca82f6a28722555",
+      "jobs": 23,
+      "passed": [
+        "yin-difference",
+        "rubberband-polarity",
+        "linked-stereo",
+        "neural-consumption",
+        "formant-controls",
+        "pitch-reacquisition",
+        "phase-carry",
+        "resampler-reset",
+        "classifier-reset",
+        "source-alignment",
+        "allocations",
+        "guided-stereo",
+        "stereo-guidance",
+        "state-recall",
+        "callback-schedule",
+        "live-target-stereo",
+        "ara",
+        "core",
+        "autokey-regression",
+        "source-match",
+        "clip"
+      ],
+      "failed": [
+        "studio-reacquisition",
+        "transpose-analysis"
+      ],
+      "each_binary_unchanged_during_job": true,
+      "logs": {
+        "yin-difference": "2c1e30ef1652465e11f61c25fd13a559c02b96ff7a7ff70df911b7643af5340f",
+        "rubberband-polarity": "5ebdecb642bbe4242c5125a58810b20312002827cdec4b893aa89f38bf4469c6",
+        "linked-stereo": "c97c5829bbe7c0cd00fe430c8c2971c723ef77ced8e5a2620bcacac9e1360e7c",
+        "neural-consumption": "d1898773321414e41fb1c5322d015af8fd49e5b672a59a33b85878bd4f915355",
+        "formant-controls": "542825a0c5add0827530847df0eecddd6ad07032d3991f11077c26c51841e300",
+        "pitch-reacquisition": "1286f1292e444e1fd53c894e5eb4e15a536144a0d0106e19f6b71fd5a034179c",
+        "studio-reacquisition": "34ee16b75bc07000a5e60feb717ba2f4fbf49c70107cd2c86156e70303e243f0",
+        "transpose-analysis": "242606cdb08d42d0b0f60ea6d91e68a9fdbd16646c9912b84d2487b7c49a448a",
+        "phase-carry": "2fdb3fa9feacada7fb98fc7318f467b0bc8c77f385fbfa6aec1ace177817cce2",
+        "resampler-reset": "9d07ac2d13cd63ee754b3ea989697ea29081863f72eb415753a1dcbe081fc109",
+        "classifier-reset": "86a0e6a0d5256ea671e50b1c8a94b2f5badfa06c5c0fc784419605b2d6543f3f",
+        "source-alignment": "80dc78ed7470d5b887a4736593cb5473e6d5d524a7f355ee25284fbac4edca33",
+        "allocations": "85b7a80489175b4c1d86303e569afae3fe5169d0ffe9944f344a2d63b08f2fd9",
+        "guided-stereo": "5cce1fc540778fb744987bbc8d9181fe069346f7b8ddee8f2d8436bf6a718bd7",
+        "stereo-guidance": "b4b72ed80b021952ef08e33baba3222ccac6591a58b849bdcbace800e8a8cd54",
+        "state-recall": "cb57a1aa09b1864e65a50c75de2f403e1366bf3008d1dbd2110c9208fac24012",
+        "callback-schedule": "af670ff89caeab8cce2d3df55c2ff841b3bf15f2deb1d52bb8f63e66120b358e",
+        "live-target-stereo": "454df06428555a2064578b51aab799021ed6000d479a09e1197a147b699e1019",
+        "ara": "16f211536a9df0b20349142c9e7733c8a52f828cd1e046f596ab2a6af4a54230",
+        "core": "643905c9763e5effbb3511888813f431f71984245bd12fe8d1fbbbe6aea932fa",
+        "autokey-regression": "d459a9062da2f2950c0f9210d281641207ce30d8421d48fe5ab5ef882a4aee7f",
+        "source-match": "4e805cafbb468b8f5ee720580772f4fc70b571adeac7761356e9e577cacf0b03",
+        "clip": "d25d0210e449590878a72c04de3c2e73aec4cc831ca74cd8e80eaf0744b94799"
+      }
+    },
+    "x86_64": {
+      "manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-contracts-x86_64/results.json",
+      "manifest_sha256": "477f2ab36a6e49f3d65e1f7b4110529bbad88b04add9970789d2329d1e081f5c",
+      "jobs": 24,
+      "passed": [
+        "yin-difference",
+        "rubberband-polarity",
+        "linked-stereo",
+        "neural-consumption",
+        "formant-controls",
+        "pitch-reacquisition",
+        "phase-carry",
+        "resampler-reset",
+        "classifier-reset",
+        "source-alignment",
+        "allocations",
+        "guided-stereo",
+        "stereo-guidance",
+        "state-recall",
+        "callback-schedule",
+        "live-target-stereo",
+        "ara",
+        "core",
+        "autokey-regression",
+        "source-match",
+        "clip"
+      ],
+      "failed": [
+        "popup-controls",
+        "studio-reacquisition",
+        "transpose-analysis"
+      ],
+      "each_binary_unchanged_during_job": true,
+      "logs": {
+        "yin-difference": "2c1e30ef1652465e11f61c25fd13a559c02b96ff7a7ff70df911b7643af5340f",
+        "rubberband-polarity": "f5173838c54b0f4ec2b6e0760c9943e15d58f7dc07b88e702ec36fa275abb455",
+        "linked-stereo": "e78b62b1ca376114f33f97a89570daa0e51c2419356a2c618cd3908263ba2d69",
+        "neural-consumption": "a30547e52d87ad23386396eda1b29a0ea94cec753979328625d6f9df6c6ad7b1",
+        "formant-controls": "2745e3dd59a83863948ee9265a9f5ddc9d4b9d2c0278aa134b66aae237be1c10",
+        "popup-controls": "3c6b6b89679761543264324e49063b84b26fa9f69ab2b57cd038e50210004e97",
+        "pitch-reacquisition": "1286f1292e444e1fd53c894e5eb4e15a536144a0d0106e19f6b71fd5a034179c",
+        "studio-reacquisition": "c63ad735383079d8194329ae2410bcffe19a7d0acd0f79c46fcc6b5a7d3993f5",
+        "transpose-analysis": "242606cdb08d42d0b0f60ea6d91e68a9fdbd16646c9912b84d2487b7c49a448a",
+        "phase-carry": "2fdb3fa9feacada7fb98fc7318f467b0bc8c77f385fbfa6aec1ace177817cce2",
+        "resampler-reset": "9d07ac2d13cd63ee754b3ea989697ea29081863f72eb415753a1dcbe081fc109",
+        "classifier-reset": "86a0e6a0d5256ea671e50b1c8a94b2f5badfa06c5c0fc784419605b2d6543f3f",
+        "source-alignment": "80dc78ed7470d5b887a4736593cb5473e6d5d524a7f355ee25284fbac4edca33",
+        "allocations": "85b7a80489175b4c1d86303e569afae3fe5169d0ffe9944f344a2d63b08f2fd9",
+        "guided-stereo": "5cce1fc540778fb744987bbc8d9181fe069346f7b8ddee8f2d8436bf6a718bd7",
+        "stereo-guidance": "900105dd6bf2c99e1c73527fe94f66f119b0cf93b46ef497b24af920868841f2",
+        "state-recall": "cb57a1aa09b1864e65a50c75de2f403e1366bf3008d1dbd2110c9208fac24012",
+        "callback-schedule": "af670ff89caeab8cce2d3df55c2ff841b3bf15f2deb1d52bb8f63e66120b358e",
+        "live-target-stereo": "b9fc4bb49c98303347254166f4f67ced34de27f9cc7f85892b548f98626bd482",
+        "ara": "16f211536a9df0b20349142c9e7733c8a52f828cd1e046f596ab2a6af4a54230",
+        "core": "2b05345909fde63889e6318edc7df43fd1a023c7e34d66ef0b1fade73d97c3bc",
+        "autokey-regression": "d459a9062da2f2950c0f9210d281641207ce30d8421d48fe5ab5ef882a4aee7f",
+        "source-match": "4e805cafbb468b8f5ee720580772f4fc70b571adeac7761356e9e577cacf0b03",
+        "clip": "d25d0210e449590878a72c04de3c2e73aec4cc831ca74cd8e80eaf0744b94799"
+      }
+    }
+  },
+  "captured_native_popup_manifest_sha256": "575aaf7318121d31a0cc5131b5a1c8ae78f54324f26e02f2659f0665f59782ea",
+  "native_popup_scope": "Captured separately: 39 checks,16 failures; native combined total24 jobs,21 pass/3 fail.",
+  "conclusion": "Both architectures completed. Failures: popup accessible focus/selection, Studio callback allocations, Transpose repeated-reset PCM carry. All other core/contracts pass. No gate relaxed.",
+  "functional_only": "Concurrent functional workloads; elapsed times are not quiet CPU qualification."
+}

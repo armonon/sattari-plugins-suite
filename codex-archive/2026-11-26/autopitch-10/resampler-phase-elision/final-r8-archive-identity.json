@@ -1,0 +1,8 @@
+{
+  "verified_utc": "2026-12-04T20:13:11.452971+00:00",
+  "final_source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "archive_sha256": "9e4410d1ed0df9f76d1bcdb7bc722ede13354d6c2e487d4e2d4ac5e437929f4f",
+  "identical_to_interim_aa2baee": true,
+  "evidence": "linked-r8-interim/manifest.json",
+  "meaning": "Final archive bytes are exactly the already-linked/tested interim archive;288/288 cases eacharchitecture,output+pendingtiming hashes identicaltoR7. No redundantDSP rerun or timingclaim."
+}

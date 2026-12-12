@@ -1,0 +1,44 @@
+[
+  {
+    "name": "main-baseline",
+    "command": [
+      "node",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/test_listening_packet.js",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-listening-packet-preview"
+    ],
+    "exit": 1,
+    "expected_pass": false
+  },
+  {
+    "name": "main-fixed",
+    "command": [
+      "node",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/test_listening_packet.js",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-listening-packet-preview",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-packet-assets/packet.js"
+    ],
+    "exit": 0,
+    "expected_pass": true
+  },
+  {
+    "name": "epoch-baseline",
+    "command": [
+      "node",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/test_epoch_listening_packet.js",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet"
+    ],
+    "exit": 1,
+    "expected_pass": false
+  },
+  {
+    "name": "epoch-fixed",
+    "command": [
+      "node",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/test_epoch_listening_packet.js",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-packet-assets/packet.js"
+    ],
+    "exit": 0,
+    "expected_pass": true
+  }
+]

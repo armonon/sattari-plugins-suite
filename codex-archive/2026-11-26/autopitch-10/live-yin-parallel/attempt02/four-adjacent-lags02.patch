@@ -1,0 +1,81 @@
+--- a/core/include/sattari_audio_core/SattariLivePitchEngine.h
++++ b/core/include/sattari_audio_core/SattariLivePitchEngine.h
+@@ -375,6 +375,49 @@
+         return std::max (0.0, b - (a - c) * (a - c) / (8.0 * curvature));
+     }
+ 
++    // Adjacent lags are independent. Vectorising across them preserves each
++    // lag's original float subtraction, product and left-to-right sum order;
++    // there is no within-lag reduction regrouping or change of precision.
++    static std::array<float, 4> fourLagDifferences (const float* first,
++                                                   const float* delayed,
++                                                   int count) noexcept
++    {
++        std::array<float, 4> sums {};
++        const int bulkCount = count & ~3;
++        {
++#if defined(__clang__)
++#pragma clang fp contract(off)
++#endif
++        for (int i = 0; i < bulkCount; ++i)
++        {
++            const float x = first[i];
++            const float d0 = x - delayed[i];
++            const float d1 = x - delayed[i + 1];
++            const float d2 = x - delayed[i + 2];
++            const float d3 = x - delayed[i + 3];
++            sums[0] += d0 * d0;
++            sums[1] += d1 * d1;
++            sums[2] += d2 * d2;
++            sums[3] += d3 * d3;
++        }
++        }
++        // Match the original scalar tail's default contraction. The original
++        // Release loop rounds products in groups of four before summing them.
++        for (int i = bulkCount; i < count; ++i)
++        {
++            const float x = first[i];
++            const float d0 = x - delayed[i];
++            const float d1 = x - delayed[i + 1];
++            const float d2 = x - delayed[i + 2];
++            const float d3 = x - delayed[i + 3];
++            sums[0] += d0 * d0;
++            sums[1] += d1 * d1;
++            sums[2] += d2 * d2;
++            sums[3] += d3 * d3;
++        }
++        return sums;
++    }
++
+     // Cumulative-mean-normalised difference over lags 1..lagLimit with a fixed
+     // comparison length (every lag gets the same statistical weight). Returns
+     // the first dip under the threshold, else (when allowed) the shortest local
+@@ -385,12 +428,22 @@
+         const int compare = frameLength - lagLimit - 1;
+         yin[0] = 1.0f;
+         double running = 0.0;
+-        for (int tau = 1; tau <= lagLimit; ++tau)
+-        {
+-            // A 512-sample frame at vocal level has ample float headroom. Keeping
+-            // this inner accumulation in float lets Clang vectorise the hot YIN
+-            // loop; double arithmetic here pushed the analysis callback just over
+-            // a 48 kHz / 64-sample deadline without improving the selected lag.
++        int tau = 1;
++        for (; tau + 3 <= lagLimit; tau += 4)
++        {
++            const auto differences = fourLagDifferences (frame, frame + tau, compare);
++            // Keep the cumulative normalisation in precisely the old lag order.
++            for (int lane = 0; lane < 4; ++lane)
++            {
++                const float difference = differences[(size_t) lane];
++                running += (double) difference;
++                yin[(size_t) (tau + lane)] = (float) (running > 1.0e-18
++                    ? (double) difference * (double) (tau + lane) / running : 1.0);
++            }
++        }
++        for (; tau <= lagLimit; ++tau)
++        {
++            // The remaining one to three lags retain the original scalar loop.
+             float difference = 0.0f;
+             const float* const delayed = frame + tau;
+             for (int i = 0; i < compare; ++i)

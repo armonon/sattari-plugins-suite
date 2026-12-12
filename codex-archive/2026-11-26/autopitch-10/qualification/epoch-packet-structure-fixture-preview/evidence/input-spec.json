@@ -1,0 +1,25 @@
+{
+  "title": "STRUCTURE FIXTURE ONLY \u00b7 original v11 audio",
+  "prototype": true,
+  "seed": "epoch-generator-structure-fixture-only-v1",
+  "selection_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/epoch-packet-structure-fixture-selection.json",
+  "candidates": [
+    {
+      "label": "R4",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/manifest.json",
+      "render_manifests": {
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-02-r4/manifest.json",
+        "4": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r4/manifest.json"
+      }
+    },
+    {
+      "label": "R7",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/manifest.json",
+      "render_manifests": {
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-02-r7/manifest.json",
+        "4": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r7/manifest.json"
+      }
+    }
+  ],
+  "structure_fixture": true
+}

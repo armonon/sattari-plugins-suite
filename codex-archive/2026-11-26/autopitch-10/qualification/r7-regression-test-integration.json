@@ -1,0 +1,25 @@
+{
+  "commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "status": "Integrated and syntax checked; final universal build and suite reruns pending.",
+  "files": {
+    "plugins/auto-pitch/tests/resampler_capacity_contract.cpp": "eab4a14348b9dd5c98f8349f7a16fc77708fef1ffe6f438380e9846bac120a21",
+    "plugins/auto-pitch/tests/rubberband_guidance_reset_contract.cpp": "7ddd7a2b320969e2c61f6e7569ba512ebdb4c36394e21b9b5c84db1543707b8e",
+    "plugins/auto-pitch/CMakeLists.txt": "e819b18a6075c48e0e24e9fa9ba5ef8ac849b8e4470b6b734260c61e23642df0",
+    "scripts/build_autopitch_recovery.sh": "6295ac8e5bd9e82fe486a9214dd5822e184701760deab74677246c90340882e2",
+    "scripts/qualify_autopitch_recovery.py": "5414337ce8b0907c337169123221e77f8a1d7b0aa9fa8b65fd7c4b70d71d610c"
+  },
+  "guidance_evidence": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-guidance-reset-expanded-summary.json",
+  "guidance_integration_difference": "The combined scratch contract is unchanged except explicit standard <utility> include.",
+  "capacity_origin": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-capacity/capacity_probe.cpp",
+  "capacity_gate_changes": [
+    "Empty-scope negative control added.",
+    "Positive malloc/free control retained.",
+    "Every case and exit status require zero allocation calls and zero all free calls, including null frees.",
+    "Returned frame counts checked before buffer indexing; finite and nonempty output required."
+  ],
+  "selectors": [
+    "guidance-reset",
+    "resampler-capacity"
+  ],
+  "shared_build_run_by_this_agent": false
+}

@@ -1,0 +1,32 @@
+{
+  "created_utc": "2026-12-04T19:11:37.774949+00:00",
+  "status": "Ready for parent review; not committed and no full build run.",
+  "targets": {
+    "extreme-wrap": "AutoPitchExtremeWrapContinuityContract",
+    "nearest-enabled": "AutoPitchNearestEnabledContract",
+    "rational-search": "AutoPitchRationalSearchContract"
+  },
+  "qualifier_jobs": 29,
+  "all_existing_R7_executable_hashes_unchanged": true,
+  "rational_formatting_only": true,
+  "validation": [
+    "git diff --check",
+    "bash -n",
+    "Python AST parse",
+    "Extreme and rational C++ syntax",
+    "Nearest C++ syntax using actual configured universal target flags",
+    "CMake configure exit0",
+    "Ninja target command graph resolves all3 targets"
+  ],
+  "config_log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-config-check-final.log",
+  "files": {
+    "plugins/auto-pitch/CMakeLists.txt": "db65038624cd1c5e3fba7c36f15793299499ca9b559a5322baff84865a513e6f",
+    "plugins/auto-pitch/src/PluginProcessor.h": "ef38623349a4e9ac960863fac8fdf4ee39699df50e720eef984caf6a31f4f550",
+    "plugins/auto-pitch/tests/extreme_wrap_continuity_contract.cpp": "966d84288024642ad8b0fdf5df490986a4e5564479c90afa2df5dfca944be13b",
+    "plugins/auto-pitch/tests/nearest_enabled_contract.cpp": "f93414a50adc439750d51ff54ce7b52fbf89040bd0dfb7371448b7cf0945abe1",
+    "plugins/auto-pitch/tests/rubberband_rational_search_contract.cpp": "f073486129035e3e637fdbb6a04471272cf3eb703ddc197737c5c47afd30c0f2",
+    "scripts/build_autopitch_recovery.sh": "444bb24b07a104940739ff0b028a62b0471c9fcd91937b2284fb7946d52c4263",
+    "scripts/qualify_autopitch_recovery.py": "c35c987db8f80e573891efa233bc6cabc8271bb7e06f54dde05c933ec035d2c5"
+  },
+  "nearest_proof": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/nearest-enabled/actual-proof-summary.json"
+}

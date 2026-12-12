@@ -1,0 +1,48 @@
+{
+  "runs": [
+    {
+      "name": "baseline-arm64-kernels",
+      "exit": 0,
+      "log": "baseline-arm64-kernels.log"
+    },
+    {
+      "name": "baseline-arm64-history",
+      "exit": 0,
+      "log": "baseline-arm64-history.log"
+    },
+    {
+      "name": "candidate-arm64-kernels",
+      "exit": 0,
+      "log": "candidate-arm64-kernels.log"
+    },
+    {
+      "name": "candidate-arm64-history",
+      "exit": 0,
+      "log": "candidate-arm64-history.log"
+    },
+    {
+      "name": "baseline-x86_64-kernels",
+      "exit": 0,
+      "log": "baseline-x86_64-kernels.log"
+    },
+    {
+      "name": "baseline-x86_64-history",
+      "exit": 0,
+      "log": "baseline-x86_64-history.log"
+    },
+    {
+      "name": "candidate-x86_64-kernels",
+      "exit": 0,
+      "log": "candidate-x86_64-kernels.log"
+    },
+    {
+      "name": "candidate-x86_64-history",
+      "exit": 0,
+      "log": "candidate-x86_64-history.log"
+    }
+  ],
+  "binaries": {
+    "baseline": "6977a44427e94a8119c33c2999d016d4c93663f0420a6cd7a72555d23ae148a3",
+    "candidate": "84b998e325fbc399cff17e5e61ac91b4f865eafd23796028dd81a8c451aea8b1"
+  }
+}

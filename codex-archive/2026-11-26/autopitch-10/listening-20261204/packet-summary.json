@@ -1,0 +1,456 @@
+{
+  "status": "PASS",
+  "scope": "Five preregistered metadata-stratified clips, R4/R5, three fixed presets each. Material for listening; no listening verdict.",
+  "frozen_harness_sha256": "e8f415f5a78c5a54fc34d1ba9b66a633c1df1bc36c2cb7b73b47536d4446b114",
+  "candidate_plugin_sha256": {
+    "R4": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+    "R5": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d"
+  },
+  "aligned_processed_outputs": 30,
+  "raw_processed_outputs": 30,
+  "dry_references": 10,
+  "dry_references_identical_between_candidates": true,
+  "all_reported_pdc_trims_verified_by_driver": true,
+  "runs": [
+    {
+      "clip": 4,
+      "candidate": "R4",
+      "plugin_sha256": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "source_sha256": "fc07b202eb609c975d1549be5320db116a49be1bd1fc6904e70e31cd7e44ec23",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-04-r4/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "a2c8c3fee8abbf2f88e670e5b815965e4bb39f8216377807854682cad050bebd",
+          "frames": 885888,
+          "peak": 0.22756245732307434
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "72d4f06cc86bd85bea4ac8608bad7e8aa6e54e960e1a40c9011b1eb83d6b0921",
+          "frames": 933888,
+          "peak": 0.2274283617734909
+        },
+        "render-hard-studio.wav": {
+          "sha256": "406d65729f76fedf1163596ab9b47255943ddaac0ea85d0863a41c22856659d8",
+          "frames": 885888,
+          "peak": 0.2274283617734909
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "2991bcb614a234ddb0cd7e3fd4e8cbe5c595f5cbbc97ca453e0e09c4efe6529d",
+          "frames": 933888,
+          "peak": 0.22727666795253754
+        },
+        "render-live-extreme.wav": {
+          "sha256": "e0ceffa318dafe8d0eabbfc3692b5340191d8ce0314435c67d56cd38571662f1",
+          "frames": 885888,
+          "peak": 0.22727666795253754
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "db7f0f132816252f9b49c91088a9bc720d73f2a54c991d5d306c72404b728b54",
+          "frames": 933888,
+          "peak": 0.20627078413963318
+        },
+        "render-natural-studio.wav": {
+          "sha256": "7bea6b437496b60f73b85a611fc1660079bb4f9641786a43b4c9d25ede8750b2",
+          "frames": 885888,
+          "peak": 0.20627078413963318
+        }
+      }
+    },
+    {
+      "clip": 4,
+      "candidate": "R5",
+      "plugin_sha256": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d",
+      "source_sha256": "fc07b202eb609c975d1549be5320db116a49be1bd1fc6904e70e31cd7e44ec23",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-04-r5/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "a2c8c3fee8abbf2f88e670e5b815965e4bb39f8216377807854682cad050bebd",
+          "frames": 885888,
+          "peak": 0.22756245732307434
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "4da3711badc3c806ef451551de857baf8dcd53f55f3f1cc3b425e836cd39988b",
+          "frames": 933888,
+          "peak": 0.22744899988174438
+        },
+        "render-hard-studio.wav": {
+          "sha256": "e4262b9bbf04a2e20d4151679a256e6356611360fe48c5017012f59ceefd89fd",
+          "frames": 885888,
+          "peak": 0.22744899988174438
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "2991bcb614a234ddb0cd7e3fd4e8cbe5c595f5cbbc97ca453e0e09c4efe6529d",
+          "frames": 933888,
+          "peak": 0.22727666795253754
+        },
+        "render-live-extreme.wav": {
+          "sha256": "e0ceffa318dafe8d0eabbfc3692b5340191d8ce0314435c67d56cd38571662f1",
+          "frames": 885888,
+          "peak": 0.22727666795253754
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "039cac4f106a89c42463545b34b71101c08805e07f5cdec3d7b290e7d778a8e9",
+          "frames": 933888,
+          "peak": 0.22091686725616455
+        },
+        "render-natural-studio.wav": {
+          "sha256": "8c2c4a6507ea8f604e5d37339996489bc2c30c0d835989791c1bc6afae6e7601",
+          "frames": 885888,
+          "peak": 0.22091686725616455
+        }
+      }
+    },
+    {
+      "clip": 2,
+      "candidate": "R4",
+      "plugin_sha256": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "source_sha256": "8dcc99c3b08a9a5800b793e3d65cccfb4464961f15cf8ccde25bd4c8b853d519",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-02-r4/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "6d1602315f892bf7c2253687d03a4b38505cdb125687db60b87a6a8fa0736ca6",
+          "frames": 960000,
+          "peak": 0.19772940874099731
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "d9cb903ac63c35fac183398996fbeee12296f62cb684666ff22cab7c2d47780b",
+          "frames": 1008000,
+          "peak": 0.21047426760196686
+        },
+        "render-hard-studio.wav": {
+          "sha256": "6dd3a63188c8c4734b834f33f1251cc653cd08b71390b785a74fe24c8389c9fc",
+          "frames": 960000,
+          "peak": 0.21047426760196686
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "b91016add6cae27b0a7b04df930e5988e9911f248d6280b89d2eef8fdd470ebe",
+          "frames": 1008000,
+          "peak": 0.19720704853534698
+        },
+        "render-live-extreme.wav": {
+          "sha256": "fbb09d9bc7017d58f5466d6deb4af65258021744240c35fe9b54ed8b5ecc6873",
+          "frames": 960000,
+          "peak": 0.19720704853534698
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "92b4baab7def033db1f3e3be65ae66ba791a7692c5dd97cc2d0ef293d78e7f36",
+          "frames": 1008000,
+          "peak": 0.2025487720966339
+        },
+        "render-natural-studio.wav": {
+          "sha256": "9d1b59298940e49cff794c93c174ad255d68509441a33db53e4c0804cbff9dca",
+          "frames": 960000,
+          "peak": 0.2025487720966339
+        }
+      }
+    },
+    {
+      "clip": 2,
+      "candidate": "R5",
+      "plugin_sha256": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d",
+      "source_sha256": "8dcc99c3b08a9a5800b793e3d65cccfb4464961f15cf8ccde25bd4c8b853d519",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-02-r5/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "6d1602315f892bf7c2253687d03a4b38505cdb125687db60b87a6a8fa0736ca6",
+          "frames": 960000,
+          "peak": 0.19772940874099731
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "2109625d4b76ce1f394b05df55a41afd03508b6781e36eb902ac1ecbb1bb931a",
+          "frames": 1008000,
+          "peak": 0.21046869456768036
+        },
+        "render-hard-studio.wav": {
+          "sha256": "68bd00de1213931f3333323756d74a91beb3688d00e97c1791c7de20a0c35dcc",
+          "frames": 960000,
+          "peak": 0.21046869456768036
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "b91016add6cae27b0a7b04df930e5988e9911f248d6280b89d2eef8fdd470ebe",
+          "frames": 1008000,
+          "peak": 0.19720704853534698
+        },
+        "render-live-extreme.wav": {
+          "sha256": "fbb09d9bc7017d58f5466d6deb4af65258021744240c35fe9b54ed8b5ecc6873",
+          "frames": 960000,
+          "peak": 0.19720704853534698
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "0f26d79d585fa54bc5aa85995623ab32ecf45ba41b84b2fcc18f4c3833a33202",
+          "frames": 1008000,
+          "peak": 0.22665683925151825
+        },
+        "render-natural-studio.wav": {
+          "sha256": "cf938c7eac5aa0cf9e90615dc237fb8ff6e84317398820c875def02471e229b1",
+          "frames": 960000,
+          "peak": 0.22665683925151825
+        }
+      }
+    },
+    {
+      "clip": 20,
+      "candidate": "R4",
+      "plugin_sha256": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "source_sha256": "feb3c31e77b7779bdfb302c7819644535804f22a90a8e21f63c393d667ec5181",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-20-r4/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "8500187dc46d98a252e910aa53388181c21d5c045f93d6f9d2e0f57ddc055449",
+          "frames": 418247,
+          "peak": 0.18257538974285126
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "1808d69016aa2b2438d5cd1f1457e32b1ef8bd1ac92a0ce7ba463ca9250b86bd",
+          "frames": 466247,
+          "peak": 0.21458059549331665
+        },
+        "render-hard-studio.wav": {
+          "sha256": "1cf9d38e7b9ca70a7faa09d776339e253cc567f04234bffbf19e39be56d8052c",
+          "frames": 418247,
+          "peak": 0.21458059549331665
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "fde8e19c21886c7ff2030c2e4e4fd9f58c1c11dd89bb61697341583fe46a2a3f",
+          "frames": 466247,
+          "peak": 0.182387575507164
+        },
+        "render-live-extreme.wav": {
+          "sha256": "ad6f6f9e26386b0399632ca26068c9466f8411299abfdd47c9143dad47f8c000",
+          "frames": 418247,
+          "peak": 0.182387575507164
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "c0b5e1926a93bf8f2d61f4cfbdca47a2af8994ad2072a458946dc016869aafd8",
+          "frames": 466247,
+          "peak": 0.211715966463089
+        },
+        "render-natural-studio.wav": {
+          "sha256": "3854b0d4dca1f4c0e721a3b7d22795fb1e08e83f98f173cea69e6607bd4ddb0b",
+          "frames": 418247,
+          "peak": 0.211715966463089
+        }
+      }
+    },
+    {
+      "clip": 20,
+      "candidate": "R5",
+      "plugin_sha256": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d",
+      "source_sha256": "feb3c31e77b7779bdfb302c7819644535804f22a90a8e21f63c393d667ec5181",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-20-r5/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "8500187dc46d98a252e910aa53388181c21d5c045f93d6f9d2e0f57ddc055449",
+          "frames": 418247,
+          "peak": 0.18257538974285126
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "cdc4cfde941cb239445e42014e5933470c082bb50e73d53a39f46284d42813f6",
+          "frames": 466247,
+          "peak": 0.21473923325538635
+        },
+        "render-hard-studio.wav": {
+          "sha256": "8571ca61ded557c5f4178a49e77e2386071c013e124b579f00b315ce63e8a3f1",
+          "frames": 418247,
+          "peak": 0.21473923325538635
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "fde8e19c21886c7ff2030c2e4e4fd9f58c1c11dd89bb61697341583fe46a2a3f",
+          "frames": 466247,
+          "peak": 0.182387575507164
+        },
+        "render-live-extreme.wav": {
+          "sha256": "ad6f6f9e26386b0399632ca26068c9466f8411299abfdd47c9143dad47f8c000",
+          "frames": 418247,
+          "peak": 0.182387575507164
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "0d5d2f4ddbc28cd3c576223111c01e6c28624b1fa96a026bd0692b10e882328c",
+          "frames": 466247,
+          "peak": 0.22573240101337433
+        },
+        "render-natural-studio.wav": {
+          "sha256": "9ad65b469c21987160eb25cacc73c55e7acf55065babb2478d25834105be296a",
+          "frames": 418247,
+          "peak": 0.22573240101337433
+        }
+      }
+    },
+    {
+      "clip": 29,
+      "candidate": "R4",
+      "plugin_sha256": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "source_sha256": "46a831ed09f60728c6bfb051e27582d2d47021805ea8c4500bf4b2d6396a71cb",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-29-r4/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "b0fd55fb9144ff6bf12cc13a6517a9f8a2b31e904a92832fffb6cb7c91f33beb",
+          "frames": 714887,
+          "peak": 0.11305476725101471
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "5c1195227fa1e826016081c9e9c5dd93e57e408c45de41eca0d533adcf58ff38",
+          "frames": 762887,
+          "peak": 0.10631968080997467
+        },
+        "render-hard-studio.wav": {
+          "sha256": "20385536f15775bbd9adfa2cbc72e2c09ab4e892e825f86bd38b35ad593941ba",
+          "frames": 714887,
+          "peak": 0.10631968080997467
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "47a54ece1725c83979fbd7e53cde31a5d6ed2b2298209868d4910da34006a7ab",
+          "frames": 762887,
+          "peak": 0.11305476725101471
+        },
+        "render-live-extreme.wav": {
+          "sha256": "899a390cee7e7409c924a1e709ffe532ef5976671aaa51f4c97f3e00dbdf2d5c",
+          "frames": 714887,
+          "peak": 0.11305476725101471
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "a52b90e1dadf20def7eaa8f22ab05526ec6ba172ff8dc8c9d384b33a4777fc86",
+          "frames": 762887,
+          "peak": 0.10237416625022888
+        },
+        "render-natural-studio.wav": {
+          "sha256": "84eeab17f1d41fd10bda9101058b0a591ed14d3d83ebcae15254b280bacbc62a",
+          "frames": 714887,
+          "peak": 0.10237416625022888
+        }
+      }
+    },
+    {
+      "clip": 29,
+      "candidate": "R5",
+      "plugin_sha256": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d",
+      "source_sha256": "46a831ed09f60728c6bfb051e27582d2d47021805ea8c4500bf4b2d6396a71cb",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-29-r5/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "b0fd55fb9144ff6bf12cc13a6517a9f8a2b31e904a92832fffb6cb7c91f33beb",
+          "frames": 714887,
+          "peak": 0.11305476725101471
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "9605ff8f9e95db0ab61c2e75a8ecee2fd636cb6338ded9ef5f30ea3b3900bbb0",
+          "frames": 762887,
+          "peak": 0.10631784051656723
+        },
+        "render-hard-studio.wav": {
+          "sha256": "44ae5a837a6331c26c13c4a0280edd102161bd857480699a77a133d00fc635b8",
+          "frames": 714887,
+          "peak": 0.10631784051656723
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "47a54ece1725c83979fbd7e53cde31a5d6ed2b2298209868d4910da34006a7ab",
+          "frames": 762887,
+          "peak": 0.11305476725101471
+        },
+        "render-live-extreme.wav": {
+          "sha256": "899a390cee7e7409c924a1e709ffe532ef5976671aaa51f4c97f3e00dbdf2d5c",
+          "frames": 714887,
+          "peak": 0.11305476725101471
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "4789d6260e52f246eb32f850e958faed3258f5a1c58e3d527d351c41fb95e0c3",
+          "frames": 762887,
+          "peak": 0.09099968522787094
+        },
+        "render-natural-studio.wav": {
+          "sha256": "f279c1ef24bbebe506d132e6a27422e28da77be91ca3ee7e0cc461be867ac389",
+          "frames": 714887,
+          "peak": 0.09099968522787094
+        }
+      }
+    },
+    {
+      "clip": 16,
+      "candidate": "R4",
+      "plugin_sha256": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "source_sha256": "595e80b5382812702e64d5b6a8f453d9744391166d47c7020cc1d6e71e310e25",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-16-r4/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "4f8bd9f80d365438b1dddb090d822b3cd55b6261afdc34d69d2c29e2cef6233d",
+          "frames": 829302,
+          "peak": 0.042635440826416016
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "c2052c8a877c7993a12187d2dc052b8aca6f05170e400cf362f2a1a9f4587346",
+          "frames": 877302,
+          "peak": 0.042145755141973495
+        },
+        "render-hard-studio.wav": {
+          "sha256": "b0179cf2d643e611dea05ea251a5acbd81e03092e4608a1cccad431bae4e5691",
+          "frames": 829302,
+          "peak": 0.042145755141973495
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "d5706106e92abf8576d440a2062eef1c5c3c9ac6c3a27bf7f0feacab1d0f6de4",
+          "frames": 877302,
+          "peak": 0.04213273525238037
+        },
+        "render-live-extreme.wav": {
+          "sha256": "1a80940cf3b6f4d1682d4044ab8243e9f0df1e064c11aeed0622e71e0c008cb1",
+          "frames": 829302,
+          "peak": 0.04213273525238037
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "10474595b3fadecd8f5524a096d39289ed78a1d367eabd47d0e2cfaded0f1580",
+          "frames": 877302,
+          "peak": 0.040321990847587585
+        },
+        "render-natural-studio.wav": {
+          "sha256": "ee28f31b95f829bbe025b080b7250db74920da93eb92b3cd178855e554986a00",
+          "frames": 829302,
+          "peak": 0.040321990847587585
+        }
+      }
+    },
+    {
+      "clip": 16,
+      "candidate": "R5",
+      "plugin_sha256": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d",
+      "source_sha256": "595e80b5382812702e64d5b6a8f453d9744391166d47c7020cc1d6e71e310e25",
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-16-r5/manifest.json",
+      "outputs": {
+        "render-dry.wav": {
+          "sha256": "4f8bd9f80d365438b1dddb090d822b3cd55b6261afdc34d69d2c29e2cef6233d",
+          "frames": 829302,
+          "peak": 0.042635440826416016
+        },
+        "render-hard-studio-raw.wav": {
+          "sha256": "71fd9b05ef0b3d0639d385d5568774cd8ebb8819c6cf92aac454b7145d3bb6cf",
+          "frames": 877302,
+          "peak": 0.04214349761605263
+        },
+        "render-hard-studio.wav": {
+          "sha256": "e00796ca367ee25619491c5b25942e5cd35926f36fc0033d3e777ffb729e3f65",
+          "frames": 829302,
+          "peak": 0.04214349761605263
+        },
+        "render-live-extreme-raw.wav": {
+          "sha256": "d5706106e92abf8576d440a2062eef1c5c3c9ac6c3a27bf7f0feacab1d0f6de4",
+          "frames": 877302,
+          "peak": 0.04213273525238037
+        },
+        "render-live-extreme.wav": {
+          "sha256": "1a80940cf3b6f4d1682d4044ab8243e9f0df1e064c11aeed0622e71e0c008cb1",
+          "frames": 829302,
+          "peak": 0.04213273525238037
+        },
+        "render-natural-studio-raw.wav": {
+          "sha256": "da6735b18eacddb74c5409be85c0f0a15362d068437116edf7e5791df0219b12",
+          "frames": 877302,
+          "peak": 0.04732080176472664
+        },
+        "render-natural-studio.wav": {
+          "sha256": "efb593ee661ef7a82f2136386ba8a5607aa8c62a83bc0a41a2ded897bc26ceb7",
+          "frames": 829302,
+          "peak": 0.04732080176472664
+        }
+      }
+    }
+  ]
+}

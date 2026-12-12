@@ -1,0 +1,126 @@
+{
+  "created_utc": "2026-12-04T18:35:21.870065+00:00",
+  "source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "source_clean": true,
+  "all_executable_and_qualifier_hashes_unchanged": true,
+  "native_jobs": 26,
+  "native_passed": 26,
+  "popup_evidence": {
+    "architecture": "arm64",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-frozen-tools/AutoPitchPopupControlsContract",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-popup-arm64/captures"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 1.9111556659918278,
+    "executable_sha256_before": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "executable_sha256_after": "6ffcbe47c39fbe0ed98efee997e03a6d88b14126310afc1f4713f46a6f281ce3",
+    "completed_utc": "2026-12-04T18:19:58.564458+00:00",
+    "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r7-popup-arm64/run.log"
+  },
+  "native_results": [
+    {
+      "name": "studio-reacquisition",
+      "exit_code": 0
+    },
+    {
+      "name": "transpose-analysis",
+      "exit_code": 0
+    },
+    {
+      "name": "guidance-reset",
+      "exit_code": 0
+    },
+    {
+      "name": "resampler-capacity",
+      "exit_code": 0
+    },
+    {
+      "name": "yin-difference",
+      "exit_code": 0
+    },
+    {
+      "name": "rubberband-polarity",
+      "exit_code": 0
+    },
+    {
+      "name": "linked-stereo",
+      "exit_code": 0
+    },
+    {
+      "name": "neural-consumption",
+      "exit_code": 0
+    },
+    {
+      "name": "formant-controls",
+      "exit_code": 0
+    },
+    {
+      "name": "pitch-reacquisition",
+      "exit_code": 0
+    },
+    {
+      "name": "phase-carry",
+      "exit_code": 0
+    },
+    {
+      "name": "resampler-reset",
+      "exit_code": 0
+    },
+    {
+      "name": "classifier-reset",
+      "exit_code": 0
+    },
+    {
+      "name": "source-alignment",
+      "exit_code": 0
+    },
+    {
+      "name": "allocations",
+      "exit_code": 0
+    },
+    {
+      "name": "guided-stereo",
+      "exit_code": 0
+    },
+    {
+      "name": "stereo-guidance",
+      "exit_code": 0
+    },
+    {
+      "name": "state-recall",
+      "exit_code": 0
+    },
+    {
+      "name": "callback-schedule",
+      "exit_code": 0
+    },
+    {
+      "name": "live-target-stereo",
+      "exit_code": 0
+    },
+    {
+      "name": "ara",
+      "exit_code": 0
+    },
+    {
+      "name": "core",
+      "exit_code": 0
+    },
+    {
+      "name": "autokey-regression",
+      "exit_code": 0
+    },
+    {
+      "name": "source-match",
+      "exit_code": 0
+    },
+    {
+      "name": "clip",
+      "exit_code": 0
+    }
+  ],
+  "rosetta_status": "Starting25jobs; popup already passed in separate captured run."
+}

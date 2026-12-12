@@ -1,0 +1,120 @@
+{
+  "registered_utc": "2026-12-04T20:06:07.294638+00:00",
+  "status": "Prepared only; no compile/link/DSP execution until finalR8 archive identities and CPU-window release.",
+  "production_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "scope": "Strict evaluation-only actualR8 asynchronous Neural Pitch OFF/ON comparison in Ultra and Range, all40 publicvocadito v3 clips. No parameter/model/threshold/selection tuning.",
+  "coverage": {
+    "clips": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40
+    ],
+    "profiles": [
+      "Ultra",
+      "Range"
+    ],
+    "paired_runs": 80,
+    "conditions": [
+      "neural_off",
+      "neural_on"
+    ],
+    "frames_per_callback": 128,
+    "rate": "native WAV rate",
+    "source": "native mono duplicated to linked stereo; no normalization/resampling",
+    "declared_ranges": {
+      "Ultra": [
+        128,
+        1100
+      ],
+      "Range": [
+        70,
+        1100
+      ]
+    },
+    "source_selector": "default Alto/Tenor(index4), unchanged",
+    "tail_seconds": 0.2,
+    "expected_paced_audio_seconds_including_rounded_tails": 1650.3524716553288,
+    "expected_paced_audio_minutes": 27.505874527588812
+  },
+  "settings": "Exactly the current main vocal evaluator controls: AutoKey0, FollowSongKey0, correction1, amount1, speed0.7, legacyScale2, keyRoot0, humanize0, classic0, doNoHarm0; all other factory defaults. neuralPitch is the sole OFF/ON parameter difference.",
+  "runtime": "Fresh processor pair for each clip/profile; setNonRealtime(false) beforeprepare; playingtrue/recordingfalse playhead with exact source sample positions; assert model present and ARA unbound. Nativearm64 execution; no DAW/audio device involved.",
+  "pacing": "Absolute steady_clock input-availability deadline at each logical quantum end. Sleep until that deadline; runON first thenOFF on identical inputs. Do not alter logical time, skip audio, or reset clock on lateness. Late callbacks/catch-up are retained and measured. Preallocate telemetry; no disk I/O during paced loop.",
+  "telemetry": [
+    "Unrounded debug detected/target MIDI,wanted/applied cents,voiced/confidence each128samples",
+    "Actual cumulative inferred/consumed/usedForFusion/staleRejected snapshots aftereach callback; counters can briefly race, so do not require inferred>=consumed at every atomic snapshot",
+    "ON/OFF callback start/finish walltimes, wake lateness, pairfinish lateness againstnextquantum deadline",
+    "Allfiniteaudio/telemetry, outputpeak,modelpresence,nonrealtimefalse,neuralOFFnoinference andONactualinferenceconsumption"
+  ],
+  "scoring": "Same frozen score() semantics and all-reference denominators; causal logical source-end timestamps only; no fittedlag or YIN-centre scoring for neuralfusion. Secondary declared-range exclusions explicit. RPA20/50,RCA50,voicingrecall/falsealarm,conditional/gross/octaveerror; macro andmicro, allperclip declines.",
+  "controls": [
+    "Compare every common logical/debug trace column ofR8RT-OFF against finalR8 main neural-OFF traces; exact equality expected with playingtrue,ARAunbound,AutoKeyoff. Preserve all differences if any.",
+    "Compare identical annotation denominators betweenR8RT-OFF andON. R6 offline results are historical feature evidence, not anR8baseline.",
+    "Refuse output-directory reuse. Completeness must be exactly40clips\u00d72profiles percondition; retain partial output on failure.",
+    "Freeze source/binary/static archive/runtime library hashes beforeandafter. No change afterscoring."
+  ],
+  "source_review": {
+    "isNonRealtime_usages": [
+      "processScheduled(): running=position.isPlaying||isNonRealtime;playingtrue makes running equivalent.",
+      "processBlockCore(): updatesofflineMode beforeanalysis;false consumesworker mailbox, true runs synchronousinfer."
+    ],
+    "ARA": "processScheduled passes isRealtime toARA, but JUCE processBlockForARA returnsfalse forunbound instance; harnessasserts unbound.",
+    "worker": "crepeWorkerLoop handles neural onlywhenmodelpresent,!offlineMode andneuralPitchenabled, underexistingmutex;12mssleep cadence.",
+    "autokey": "AutoKey andFollowSongKey off; no sidechain; unrelated keyinference paths remaininactive.",
+    "neural_off": "Live neural-off retains causal Live tracker-only path inbothRT/offline; expectedlogicalequivalence will be tested againstR8main.",
+    "feature_path": "NeuralON also disables the Live tracker-only shortcut and keeps StudioYIN active for fusion. OFF/ON measures the complete Neural Pitch feature path, not isolated CNN causality; real inference consumption alone does not attribute all gains to the model."
+  },
+  "limitations": [
+    "A paced two-processor command-line stream isnot a DAW/device callback performancequalification.",
+    "Walllateness measures thisharness,OSscheduling,pairedCPUandbackgroundload; actualaudio-device deadlines are not established.",
+    "Logical causal metrics do not add measuredprocesswalltime toannotationtime; wallavailability is separately recorded.",
+    "Neuralworker scheduling is nondeterministic; one preregistered run characterizes thiscondition, not allmachines/loads.",
+    "Public regression dataset, not blind/unseenholdout; F0labels describe sungpitch ratherthanintendedcorrection; no perceptualclaim."
+  ],
+  "initial_source_hashes": {
+    "harness": "375eeb0b00835177882116fcd28d0a1f9cad61ed062269e018f236125fc26550",
+    "processor_cpp": "a9dc839315597ee9c4ff5dd82dde3c0a238cf4b05ec42f6c8d6fe59194ffe0d4",
+    "processor_h": "ef38623349a4e9ac960863fac8fdf4ee39699df50e720eef984caf6a31f4f550",
+    "main_evaluator": "00d0fed0add0f2f381ea51b2cdb8ce8ce75aa7c76e320e5aeb300867950f818b"
+  },
+  "timing_span_labels": "ON/OFF callback start/finish bracket processBlock only. Pairfinish includes both callback/debug/counter reads, but precedes output finite scanning and next-buffer filling; subsequent wake lateness/pacedWall include their scheduling effect. Logical metrics exclude wake/callback wall delay.",
+  "independent_review": "Live agent read-only review: no concrete clock/source/worker blocker; exact R8RT-OFF common-column equality remains a required control; timing labels and pre-median confidence limitations retained.",
+  "secondary_range_note": "The fixed declared-profile masks128..1100(Ultra),70..1100(Range) remain identical between conditions for the secondary comparison. NeuralON also uses source-aware StudioYIN/fusion range90..850 at defaultAlto/Tenor, and guided/fallback paths can differ; these masks are a preselected comparison subset, not a claim every feature path has the same hard acceptance range. All-reference metrics remain primary.",
+  "prepared_harness_sha256": "375eeb0b00835177882116fcd28d0a1f9cad61ed062269e018f236125fc26550"
+}

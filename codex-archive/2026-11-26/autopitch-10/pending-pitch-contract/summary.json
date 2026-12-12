@@ -1,0 +1,18 @@
+{
+  "status": "Frozen focused proof ready for integration; production source not changed by this agent.",
+  "source_sha256": "187182304d7f382a25da9ff710f890717a79ce657fe1ae79f4d0828af2bf89c9",
+  "candidate_header_sha256": "1f034a1127aa3bd6a63e88b1630db729610b6ead230aa5a4e616eae818efdb76",
+  "source_commit": "0bc7913ded62dc39a716829f592762f1c3f12322",
+  "checks": 61,
+  "candidate": "61/61 native and Rosetta; native ASan+UBSan61/61",
+  "baseline": "4 failures/61 on each architecture: two tracker noise accuracy gates and two actual Extreme published pitch gates",
+  "rejected_A_B": "Each policy2 failures/61 on both architectures: both original noisy-gliss causal limits; all retained unchanged",
+  "audited_cpp_new_calls": 0,
+  "scope": "Known regression fixtures, no copied detector, no gate relaxation, no corpus claims, C++new-only audit; broader severe-noise/dominant-harmonic residual failures remain in Studio agent policy assessment.",
+  "evidence": {
+    "preflight.json": "411f704eb893af2cb781ba95dee3fdf0a44d56c25304e461cc8f405578cbfb00",
+    "results.json": "cfe5432330699bba985c48c7e236e5b53bedb003bc57a4effdb5452baa86b7cb",
+    "sanitizer-result.json": "759916404788c835070b83ce853c39519bf6a378e4548e084dac84e919352a37",
+    "rejected-control-results.json": "198ed7bc4aed95867e3ba9115bfbf26259025bef6b98aeb1974d0b130e65edc2"
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "status": "Prepared only for frozen source44c6810. Await exact R8 package identities, focused9+popup success and explicit root scheduling release.",
+  "preflight": [
+    "Verify root-announced candidate-r8 manifest SHA, AU/VST3 hashes and every listed package file; require source_commit44c6810.",
+    "Verify frozen v11 harness/source hashes and input hashes from registered selection.",
+    "Require all five R8 render directories and R8 packet preview absent; leave final dated delivery uncreated until root approval."
+  ],
+  "render_commands": [
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_4.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-04-r8",
+      "--seconds",
+      "20",
+      "--arch",
+      "arm64",
+      "--provenance",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_2.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-02-r8",
+      "--seconds",
+      "20",
+      "--arch",
+      "arm64",
+      "--provenance",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_20.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-20-r8",
+      "--seconds",
+      "20",
+      "--arch",
+      "arm64",
+      "--provenance",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_29.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-29-r8",
+      "--seconds",
+      "20",
+      "--arch",
+      "arm64",
+      "--provenance",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_v11.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8/bundles/AU/Sattari Auto Pitch.component",
+      "--input",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_16.wav",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-20261204/vocadito-16-r8",
+      "--seconds",
+      "20",
+      "--arch",
+      "arm64",
+      "--provenance",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/provenance.json"
+    ]
+  ],
+  "packet_command": [
+    "python3",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/make_listening_packet.py",
+    "--spec",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-packet-r4-r8-spec.json",
+    "--out",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-listening-packet-preview"
+  ],
+  "postflight": [
+    "Verify package+input+harness hashes unchanged; all15 preset renders pass.",
+    "Verify every audio sample finite, peak below0.999, exact reported-PDC trimming and common dry/settings equality.",
+    "Verify all packet file hashes,15 deterministic trials, CC-BY attribution/source.",
+    "Run actual packet JavaScript transport/feedback contract; local HTTP exact bytes and stable origin.",
+    "Actual browser playback remains unverified unless UI host ownership permits a final browser inspection; do not invent a listener verdict."
+  ],
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24"
+}

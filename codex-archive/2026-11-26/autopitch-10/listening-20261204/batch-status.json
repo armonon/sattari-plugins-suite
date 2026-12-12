@@ -1,0 +1,66 @@
+{
+  "results": [
+    {
+      "clip": 4,
+      "candidate": "R4",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-04-r4/manifest.json"
+    },
+    {
+      "clip": 4,
+      "candidate": "R5",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-04-r5/manifest.json"
+    },
+    {
+      "clip": 2,
+      "candidate": "R4",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-02-r4/manifest.json"
+    },
+    {
+      "clip": 2,
+      "candidate": "R5",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-02-r5/manifest.json"
+    },
+    {
+      "clip": 20,
+      "candidate": "R4",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-20-r4/manifest.json"
+    },
+    {
+      "clip": 20,
+      "candidate": "R5",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-20-r5/manifest.json"
+    },
+    {
+      "clip": 29,
+      "candidate": "R4",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-29-r4/manifest.json"
+    },
+    {
+      "clip": 29,
+      "candidate": "R5",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-29-r5/manifest.json"
+    },
+    {
+      "clip": 16,
+      "candidate": "R4",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-16-r4/manifest.json"
+    },
+    {
+      "clip": 16,
+      "candidate": "R5",
+      "exit_code": 0,
+      "manifest": "work/autopitch-10/listening-20261204/vocadito-16-r5/manifest.json"
+    }
+  ],
+  "completed": true,
+  "updated_utc": "2026-12-04T16:54:47.658196+00:00"
+}

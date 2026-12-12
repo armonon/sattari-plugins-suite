@@ -1,0 +1,18 @@
+{
+  "binary_sha256": "38645b7d799642e2cc740db0eccf22fe11463108c32844a813359b142a4f98c4",
+  "source_sha256": "e2739206ab2f02666d4ead98f3827b82c56794fa1b45808e3a14c04a6cbff001",
+  "runs": [
+    {
+      "architecture": "arm64",
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live/formant-final-arm64.log",
+      "source_instrumentation_present": true
+    },
+    {
+      "architecture": "x86_64",
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live/formant-final-x86_64.log",
+      "source_instrumentation_present": true
+    }
+  ]
+}

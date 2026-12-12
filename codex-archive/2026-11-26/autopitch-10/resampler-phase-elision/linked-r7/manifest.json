@@ -1,0 +1,46 @@
+{
+  "revision": "r7",
+  "created_utc": "2026-12-04T19:15:30.811118+00:00",
+  "method": "Actual build archive including Apple vDSP; no copied vendor implementation compiled into the probe. All-API positive/negative controls, expanded288 mixed-mode cases, output+pending-timing hashes. Functional contention, no CPU qualification.",
+  "compile_command": [
+    "/usr/bin/clang++",
+    "-std=c++17",
+    "-O3",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "-DHAVE_POSIX_MEMALIGN",
+    "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-phase-elision",
+    "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-phase-elision/linked-r7",
+    "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/rubberband/src/common",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-phase-elision/linked_extended_probe.cpp",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-phase-elision/linked-r7/libsattari_rubberband.a",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-phase-elision/linked-r7/libSattariAllocationAudit.dylib",
+    "-framework",
+    "Accelerate",
+    "-Wl,-rpath,/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-phase-elision/linked-r7",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/resampler-phase-elision/linked-r7/expanded-linked"
+  ],
+  "archive_sha256": "0ba43af60a9ff3211266a42739e8d021431991207352263d0bcc0633b3ea9aea",
+  "audit_sha256": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488",
+  "binary_sha256_before": "f566b6bf2f26adcb67bf6ca9863e8fbdfd03029d54d93ea0c3df6e171094c627",
+  "probe_source_sha256": "a7d0cd6b503f3f06564cbf5250249c78252109bba789c2433c3456828a60cbf8",
+  "frozen_bq_header_sha256": "76a8c56dabc4cb6620c2481da07c0ecdf9ffafd27d36567854ab6850d7278e4a",
+  "runs": [
+    {
+      "architecture": "arm64",
+      "exit_code": 0,
+      "cases": 288,
+      "log_sha256": "ac87b40e93e533cf723183c2f6cd7de1f3230990dfa0919d0d638a64d4b3c1e7"
+    },
+    {
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "cases": 288,
+      "log_sha256": "07dc108446040c8fd2e4b8eca808ae542d943ca2d826342700c3220f4284f64d"
+    }
+  ],
+  "binary_sha256_after": "f566b6bf2f26adcb67bf6ca9863e8fbdfd03029d54d93ea0c3df6e171094c627"
+}

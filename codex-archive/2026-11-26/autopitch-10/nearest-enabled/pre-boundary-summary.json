@@ -1,0 +1,45 @@
+{
+  "created_utc": "2026-12-04T18:32:28.207294+00:00",
+  "status": "Scratch-only patch and independent oracle proof ready; production R7 unchanged.",
+  "defect": "When a rounded scale target is blocked, the old outward radius search measures distance from that rounded target and always tries down first. It can choose a note farther from the actual fractional source.",
+  "counterexample": {
+    "source_midi": 61.2,
+    "scale": "Chromatic",
+    "enabled_pitch_classes": [
+      "C",
+      "D"
+    ],
+    "baseline_target": 60,
+    "patched_target": 62,
+    "baseline_distance_semitones": 1.2,
+    "patched_distance_semitones": 0.8
+  },
+  "fix": "Search all eligible scale-and-mask notes within rounded anchor +/-12 using absolute fractional anchor distance. Anchor is sourceMidi for automatic correction, or held MIDI note for explicit MIDI correction. Preserve lower-note true ties and unmasked fallback when mask0 or no eligible intersection.",
+  "bound": "Every eligible pitch class repeats every12 semitones, so if the intersection is nonempty there is an eligible integer within6 semitones of the anchor; rounded-anchor +/-12 includes it.",
+  "verification": {
+    "cases": 1272960,
+    "roots": 12,
+    "scales": 13,
+    "masks": 34,
+    "fractional_source_inputs": 48,
+    "midi_modes": 5,
+    "baseline_bruteforce_oracle_failures": 11088,
+    "patched_bruteforce_oracle_failures": 0,
+    "mask0_or_all_enabled_behavior_changes": 0,
+    "held_midi_behavior_changes": 0,
+    "oracle": "Independent enumeration of integers-256..256, no reuse of the production search window. Actual source helpers and original/patched target methods are extracted verbatim except class renaming for standalone compilation."
+  },
+  "independent_review": "live_stereo_10 read-only review passed anchor, periodic bound, fallback, negative modulo and tie behavior.",
+  "unchanged": "No detector thresholds, target hysteresis policy, MIDI anchoring, state, or shared source/build mutations. New loop is bounded25 candidates and allocates no storage.",
+  "open_inherited_boundary": "Held MIDI0 + B-only mask can return-1, while held127 + G#-only mask can return128. Existing Live forced-target handling interprets-1 as unset and clamps128 to127; Studio can retain the helper result. This patch preserves those old outcomes. A bounded-MIDI parity rule would be a separate explicitly reviewed change.",
+  "artifacts_sha256": {
+    "nearest-enabled.patch": "cce0eaed8eb9fd038993d8fcb31566977793a84fa2688813be8582978dd94fba",
+    "original-method.cpp": "a4968f84f291c3293df652c50716e218edb674ecd63991dae15b26e4d7f5b453",
+    "patched-method.cpp": "8f30030a7e0512a15a61209bd66d67c1e955fac147d09495efde99d7661f3ed9",
+    "probe.cpp": "1631aa16330f5af46b884e23f6351515338ffc66988a3354087f9932e10e1fe1",
+    "source-helpers.inc": "9de3effac4fe014e594c4f1b7d74c1894f9d896c08dee5936057efbe1b22d0c6",
+    "source-scales.inc": "bb8f148d5c27b181f2129d5dd962ceff72d3fca1f5e25e923e7102829c8fcc70",
+    "results.log": "9259c34bc7a4c81008182f83285d0ecebf5efc994c7bd710df68364c1e2e0786",
+    "plan.json": "fc9ee786ff1d87566102a290b9d1550299a9475c7135f628c4c6e364cc947273"
+  }
+}

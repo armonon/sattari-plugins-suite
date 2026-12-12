@@ -1,0 +1,26 @@
+[
+  {
+    "profile": 2,
+    "arch": "arm64",
+    "exit_code": 0,
+    "elapsed_seconds": 0.6646019589388743
+  },
+  {
+    "profile": 2,
+    "arch": "x86_64",
+    "exit_code": 0,
+    "elapsed_seconds": 0.47548712498974055
+  },
+  {
+    "profile": 3,
+    "arch": "arm64",
+    "exit_code": 0,
+    "elapsed_seconds": 0.7810375830158591
+  },
+  {
+    "profile": 3,
+    "arch": "x86_64",
+    "exit_code": 0,
+    "elapsed_seconds": 1.0571293330285698
+  }
+]

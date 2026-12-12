@@ -1,0 +1,45 @@
+{
+  "recorded_utc": "2026-12-04T21:35:01.900436+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "scope": "Retained earlier real-model handoff ownership/TSan evidence, not a new R9 sanitizer execution. Every original tracker/test/model/runtime input and executable hash matches. Final R9 actual-processor neural-consumption ran separately on both architectures.",
+  "retained": [
+    {
+      "original_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/final-neural-handoff-tsan/manifest.json",
+      "original_manifest_sha256": "770f3265d2bddd44ef76d735a6579674980f72396d84ae302fbc06707cdc1b7b",
+      "original_executable_sha256": "05c7fd274fbbf4b2983a4786ecc45182cb452c1f94366c16aa1f63c8f4986906",
+      "architecture": "arm64",
+      "thread_sanitizer": true,
+      "original_passed": true,
+      "original_summary": [
+        "SUMMARY checks=54 failures=0"
+      ],
+      "sanitizer_reports": 0,
+      "current_R9_inputs_match_original": {
+        "plugins/auto-pitch/tests/neural_handoff_contract.cpp": true,
+        "core/include/sattari_audio_core/SattariCrepePitch.h": true,
+        "plugins/auto-pitch/models/crepe.onnx": true,
+        "plugins/auto-pitch/models/model-release.json": true,
+        "third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib": true
+      }
+    },
+    {
+      "original_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/final-neural-handoff-x86_64/manifest.json",
+      "original_manifest_sha256": "7159e09c156844170ac4328d87bb83d4dbcf41e62d0bf9cfb8de6e120a41a737",
+      "original_executable_sha256": "33ed8321b376dfc62e89eb3cb8950e3ce5757eae2f8d230b34843dce9c617537",
+      "architecture": "x86_64",
+      "thread_sanitizer": false,
+      "original_passed": true,
+      "original_summary": [
+        "SUMMARY checks=54 failures=0"
+      ],
+      "sanitizer_reports": 0,
+      "current_R9_inputs_match_original": {
+        "plugins/auto-pitch/tests/neural_handoff_contract.cpp": true,
+        "core/include/sattari_audio_core/SattariCrepePitch.h": true,
+        "plugins/auto-pitch/models/crepe.onnx": true,
+        "plugins/auto-pitch/models/model-release.json": true,
+        "third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib": true
+      }
+    }
+  ]
+}

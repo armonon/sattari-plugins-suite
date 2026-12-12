@@ -1,0 +1,18 @@
+[
+  {
+    "name": "rational-search",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRationalSearchContract"
+    ],
+    "executable_sha256": "37a9b7845ac44145eda6ebe73ac91f5b304b741ac1cd9a7689c3bc460134ebfd",
+    "started_utc": "2026-12-04T19:23:19.227487+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 6.621135290944949,
+    "executable_sha256_after": "37a9b7845ac44145eda6ebe73ac91f5b304b741ac1cd9a7689c3bc460134ebfd",
+    "executable_unchanged": true
+  }
+]

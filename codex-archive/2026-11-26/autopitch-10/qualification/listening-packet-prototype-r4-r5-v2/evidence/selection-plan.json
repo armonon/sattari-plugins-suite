@@ -1,0 +1,56 @@
+{
+  "scope": "Metadata-stratified listening review material, selected before rendering; corpus F0 results already existed but selection algorithm reads metadata only. No auditory preference or quality claim.",
+  "rule": "Lowest and highest metadata average MIDI pitch, ties by lowest trackID; then closest to global metadata median among the three most frequent remaining language fields excluding none, with distinct singers. Ties by lowest trackID.",
+  "global_average_pitch_median": 58.0,
+  "selected": [
+    {
+      "track_id": 4,
+      "singer_id": "S3",
+      "average_pitch": 47,
+      "language": "Catalan/Valencian",
+      "input_sha256": "fc07b202eb609c975d1549be5320db116a49be1bd1fc6904e70e31cd7e44ec23"
+    },
+    {
+      "track_id": 2,
+      "singer_id": "S2",
+      "average_pitch": 65,
+      "language": "Spanish",
+      "input_sha256": "8dcc99c3b08a9a5800b793e3d65cccfb4464961f15cf8ccde25bd4c8b853d519"
+    },
+    {
+      "track_id": 20,
+      "singer_id": "S15",
+      "average_pitch": 58,
+      "language": "English",
+      "input_sha256": "feb3c31e77b7779bdfb302c7819644535804f22a90a8e21f63c393d667ec5181"
+    },
+    {
+      "track_id": 29,
+      "singer_id": "S23",
+      "average_pitch": 58,
+      "language": "French",
+      "input_sha256": "46a831ed09f60728c6bfb051e27582d2d47021805ea8c4500bf4b2d6396a71cb"
+    },
+    {
+      "track_id": 16,
+      "singer_id": "S6",
+      "average_pitch": 59,
+      "language": "Tagalog",
+      "input_sha256": "595e80b5382812702e64d5b6a8f453d9744391166d47c7020cc1d6e71e310e25"
+    }
+  ],
+  "maximum_seconds_per_clip": 20,
+  "presets": [
+    "natural-studio",
+    "live-extreme",
+    "hard-studio"
+  ],
+  "same_linear_input_gain": 0.25,
+  "sample_rate": 48000,
+  "architecture": "arm64",
+  "resampling": "v11 AudioToolbox loader to48k for bothcandidates",
+  "alignment": "v11 trims each candidate reportedPDC, raw outputs retained; no crosscorrelation fitting",
+  "harness_manifest": "work/autopitch-10/qualification/harness-manifest-v11-listening.json",
+  "r4_bundle": "work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+  "r5_bundle": "work/autopitch-10/candidate-r5/bundles/AU/Sattari Auto Pitch.component"
+}

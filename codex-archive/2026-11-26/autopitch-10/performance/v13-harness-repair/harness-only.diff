@@ -1,0 +1,11 @@
+--- au-performance-probe-v10.mm
++++ au-performance-probe-v13.mm
+@@ -344,7 +344,7 @@
+     std::printf("HOST_RUN_START kind=%s unix_seconds=%.6f audio_seconds=%.3f paced=%d instances=%d rate=%.0f block=%d\n",kind,wallEpochSeconds(),seconds,paced,profileCount,rate,block);
+     for(long pos=0;pos<total;pos+=block) {
+         const int n=int(std::min(long(block),total-pos));double batchMs=0,batchCpuMs=0;
+-        if(pos>=nextAutomation){for(auto& v:voices)v.unit->setPlain("Output Gain",((pos/long(rate*11))%3-1)*3.f);nextAutomation+=long(rate*11);}
++        if(pos>=nextAutomation){for(int p:profiles)voices[p].unit->setPlain("Output Gain",((pos/long(rate*11))%3-1)*3.f);nextAutomation+=long(rate*11);}
+         for(int p:profiles) {
+             auto& v=voices[p];v.ctx->position=pos;buffers.b[0].mDataByteSize=buffers.b[1].mDataByteSize=n*sizeof(float);
+             AudioTimeStamp stamp={};stamp.mFlags=kAudioTimeStampSampleTimeValid;stamp.mSampleTime=pos;AudioUnitRenderActionFlags flags=0;

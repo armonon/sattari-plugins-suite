@@ -1,0 +1,243 @@
+{
+  "source_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "source_clean": true,
+  "created_utc": "2026-12-04T17:38:45.916595+00:00",
+  "qualifier_sha256": "a28c819db5a761a38bc69685a9bfef5f05cac7d743b4d4fcc84fa0579f9fd18b",
+  "completed_build_log_sha256": "f2f3d3989688d770910ca01b6049cdca3e28edf6df3827ff1a9da5599a698d07",
+  "jobs": [
+    [
+      "yin-difference",
+      "AutoPitchYinDifferenceContract",
+      []
+    ],
+    [
+      "rubberband-polarity",
+      "AutoPitchRubberBandPolarityContract",
+      []
+    ],
+    [
+      "linked-stereo",
+      "AutoPitchLiveLinkedStereoContract",
+      []
+    ],
+    [
+      "neural-consumption",
+      "AutoPitchNeuralConsumptionContract",
+      []
+    ],
+    [
+      "formant-controls",
+      "AutoPitchFormantControlsContract",
+      []
+    ],
+    [
+      "popup-controls",
+      "AutoPitchPopupControlsContract",
+      []
+    ],
+    [
+      "pitch-reacquisition",
+      "AutoPitchLivePitchReacquisitionContract",
+      []
+    ],
+    [
+      "studio-reacquisition",
+      "AutoPitchStudioReacquisitionContract",
+      []
+    ],
+    [
+      "transpose-analysis",
+      "AutoPitchTransposeAnalysisContract",
+      []
+    ],
+    [
+      "phase-carry",
+      "AutoPitchResamplerPhaseContract",
+      []
+    ],
+    [
+      "resampler-reset",
+      "AutoPitchResamplerContinuityContract",
+      []
+    ],
+    [
+      "classifier-reset",
+      "AutoPitchClassifierResetContract",
+      []
+    ],
+    [
+      "source-alignment",
+      "AutoPitchRubberBandSourceAlignmentContract",
+      []
+    ],
+    [
+      "allocations",
+      "AutoPitchAllocationContract",
+      []
+    ],
+    [
+      "guided-stereo",
+      "AutoPitchLiveGuidedStereoContract",
+      []
+    ],
+    [
+      "stereo-guidance",
+      "AutoPitchStereoGuidanceContract",
+      []
+    ],
+    [
+      "state-recall",
+      "AutoPitchRecoveryStateContract",
+      []
+    ],
+    [
+      "callback-schedule",
+      "AutoPitchCallbackScheduleContract",
+      []
+    ],
+    [
+      "live-target-stereo",
+      "AutoPitchLiveTargetStereoContract",
+      []
+    ],
+    [
+      "ara",
+      "AutoPitchARAContract",
+      []
+    ],
+    [
+      "core",
+      "AutoPitchCoreContract",
+      []
+    ],
+    [
+      "autokey-regression",
+      "AutoPitchCoreContract",
+      [
+        "--autokey-evidence"
+      ]
+    ],
+    [
+      "source-match",
+      "AutoPitchCoreContract",
+      [
+        "--source-match-smoke"
+      ]
+    ],
+    [
+      "clip",
+      "AutoPitchCoreContract",
+      [
+        "--clip-smoke"
+      ]
+    ]
+  ],
+  "binaries": {
+    "AutoPitchYinDifferenceContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchYinDifferenceContract",
+      "sha256": "38944f8de758a873ea70e1923a9bc8ef65ea640fe5b6c117d4b34a4d64bd22f3",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRubberBandPolarityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandPolarityContract",
+      "sha256": "39d8ab2db679fc1f66491defd0c17d99a8dfe875bb01f502fa4c01810d1046cd",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLiveLinkedStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveLinkedStereoContract",
+      "sha256": "7ddbfe26320ddfcfc9118e5fb55c63477234a13f13ee37f33abef6294eaa9627",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchNeuralConsumptionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNeuralConsumptionContract",
+      "sha256": "ee295e119ee57a143a1d03eba7010f3ad32a49b70a49f1ce06bea968555b5cdb",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchFormantControlsContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFormantControlsContract",
+      "sha256": "8aace7db9d84376013fbcb4ee7e777994479792d98a49793a033f66c9e48fc0b",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchPopupControlsContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchPopupControlsContract",
+      "sha256": "a6d104bed4646ff99ff068c8a9b2bd4a020ccfa0d93e07bdfde50dd245f6e221",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLivePitchReacquisitionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLivePitchReacquisitionContract",
+      "sha256": "3335378c597ece4afece92791e2bf42aab1a19c3ded700b74de8cf031ab1bd05",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchStudioReacquisitionContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStudioReacquisitionContract",
+      "sha256": "8468adbf40bb0610d184c863fb8f5ff0b92ce0a311f83467dc6e6d9577de4ddc",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchTransposeAnalysisContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchTransposeAnalysisContract",
+      "sha256": "266855adb397052e2909843ef5fa920433f12390a49d84389a614854981896d8",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchResamplerPhaseContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerPhaseContract",
+      "sha256": "58cc07ba415b1342431587fe3454223bf67266ae95cde369c2382fc57228ef78",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchResamplerContinuityContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerContinuityContract",
+      "sha256": "feee4f0942b82d7319992e52b4463fadc91a4861abe13408b93735d063be7d0f",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchClassifierResetContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchClassifierResetContract",
+      "sha256": "25bbb596e414b63ee070be8af9d2e496c6098d2040edbe30ac5ea42a60b26e59",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRubberBandSourceAlignmentContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandSourceAlignmentContract",
+      "sha256": "22194f34a1af78e447c575ec48c4b03c5c01a3da10148290afab599cd212c7f1",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchAllocationContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchAllocationContract",
+      "sha256": "a69bffb3e60149c8a6f3b356ff0933e3d0869a8f446a908471c7ee0c41aef3f8",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLiveGuidedStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveGuidedStereoContract",
+      "sha256": "40105d4a74f5b784c118daba08df75e5fa14a268fa6ca58775922f5705923b64",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchStereoGuidanceContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStereoGuidanceContract",
+      "sha256": "16b60d88e8b5af885406b0b1fc7808222764508f2ee915c5385908367a726625",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchRecoveryStateContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRecoveryStateContract",
+      "sha256": "dd8c90be644e6841c46e26f43e237f00239a65d7089aedd46bcdaedb9c854274",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchCallbackScheduleContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCallbackScheduleContract",
+      "sha256": "7ca91078ad9f3f32306d3059ae04c8e438b2959a69131280f10d3094c8da233c",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchLiveTargetStereoContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveTargetStereoContract",
+      "sha256": "5ec34a6e6dc502303990608be7ed9c04ecb31f4d36ff12820620db9f209b5c2f",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchARAContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchARAContract",
+      "sha256": "b9f8ab458d3c06de7181687b94fb9fe1ff5c7de8582d0053584a309aa61dcbfb",
+      "architectures": "x86_64 arm64"
+    },
+    "AutoPitchCoreContract": {
+      "path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchCoreContract",
+      "sha256": "a01ea90b292bdd8f7a721dcdabb38397caf1ca00e49b5c34a09d9d5298bdd72c",
+      "architectures": "x86_64 arm64"
+    }
+  },
+  "scope": "Frozen R6 functional qualification. Concurrent NoHarm/corpus/wrapper work; elapsed times are not quiet CPU qualification."
+}

@@ -1,0 +1,16 @@
+{
+  "started_utc": "2026-12-04T17:30:42.979151+00:00",
+  "binary_sha256": "88572f1d6060443ca49c80da805753eff877ea974a7f1f583af7701aa0d4ad20",
+  "architecture": "arm64",
+  "instrumentation": "AddressSanitizer + UndefinedBehaviorSanitizer",
+  "leak_detection": "unsupported on this macOS runtime; initial attempt and error preserved separately",
+  "environment": {
+    "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+    "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+  },
+  "exit_code": 0,
+  "wall_seconds": 48.406735124997795,
+  "summary": [
+    "SUMMARY passed=289 total=289"
+  ]
+}

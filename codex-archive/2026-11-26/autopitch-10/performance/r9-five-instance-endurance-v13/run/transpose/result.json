@@ -1,0 +1,1213 @@
+{
+  "started_utc": "2026-12-04T22:01:06.922602+00:00",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v13",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+    "transpose-soak",
+    "7200.0",
+    "48000"
+  ],
+  "plugin_sha256_before": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "harness_sha256": "89890a00c7d5bd6e71689039945862d19947288d77cb68a934f11f15764ff9e5",
+  "harness_source_sha256": "825133a615f573db12e2054ca27c18db65e3b09da47345cc0afaa68de04acfd1",
+  "rate": 48000,
+  "block": 512,
+  "requested_seconds": 7200.0,
+  "profile": null,
+  "mode": "transpose-soak",
+  "arch": "arm64",
+  "qos_request": "default",
+  "cpu_gate_enforced": true,
+  "quiet_run_status": "not established by this runner; coordinate other workloads",
+  "scope": "Direct AU host API, includes first and partial callbacks; maximum frames per slice configured2048. CPU is caller thread only. Host analysis/automation/pacing/deviceIO excluded; no DAW or audio-device claim.",
+  "exit_code": 0,
+  "elapsed_seconds": 7204.307178583113,
+  "plugin_sha256_after": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+  "plugin_unchanged": true,
+  "summary": [
+    "TRANSPOSE_CPU fixed_ratio=0 late_cpu_callbacks=0 cpu_p99_ms=3.617583 cpu_p999_ms=4.441083 cpu_max_ms=9.412834 max_wall_minus_cpu_ms=2060.587833",
+    "CALLBACK_TIMING profile=4 callbacks=675000 first_frames=512 first_wall_ms=1.056583000 first_cpu_ms=1.050625000 last_frames=512 last_budget_ms=10.666666667 last_wall_ms=2.372750000 last_cpu_ms=2.374333000 minimum_frames=512 maximum_frames=512 late_wall=9657 late_cpu=0 max_wall_budget_ratio=193.309121062 max_cpu_budget_ratio=0.882453187",
+    "CPU_QUALIFICATION individual_callback_budget_pass=1 late_cpu_callbacks=0 serial_batch_budget_pass=1 late_cpu_batches=0 gate_enforced=1",
+    "SUMMARY checks=607 failures=0"
+  ],
+  "callback_groups": {
+    "4": {
+      "callbacks": 675000,
+      "frames": 345600000,
+      "wall_overruns": 9657,
+      "cpu_overruns": 0,
+      "minimum_callback_frames": 512,
+      "maximum_callback_frames": 512,
+      "first": {
+        "profile": "4",
+        "frame": "0",
+        "frames": "512",
+        "rate": "48000",
+        "budget_ms": "10.666666666666666",
+        "wall_ms": "1.056583",
+        "cpu_ms": "1.0506249999999966",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      },
+      "last": {
+        "profile": "4",
+        "frame": "345599488",
+        "frames": "512",
+        "rate": "48000",
+        "budget_ms": "10.666666666666666",
+        "wall_ms": "2.3727499999999999",
+        "cpu_ms": "2.3743329999269918",
+        "wall_overrun": "0",
+        "cpu_overrun": "0"
+      }
+    }
+  },
+  "cpu_budget_pass": true,
+  "wall_budget_pass": false,
+  "callbacks_sha256": "a2025163d08bba1fa836f73c6c7a2ea3c6c758f6dbaf9380869d8c2744d8454e",
+  "resources": [
+    {
+      "stage": "initial",
+      "audio_seconds": 0.0,
+      "resident_bytes": 137494528,
+      "physical_footprint_bytes": 101188352,
+      "virtual_bytes": 446016618496,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 0.010667,
+      "resident_bytes": 137691136,
+      "physical_footprint_bytes": 101270272,
+      "virtual_bytes": 446016618496,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 60.0,
+      "resident_bytes": 139116544,
+      "physical_footprint_bytes": 102662912,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 120.0,
+      "resident_bytes": 139149312,
+      "physical_footprint_bytes": 102695680,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 180.0,
+      "resident_bytes": 54968320,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 240.0,
+      "resident_bytes": 55623680,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 300.0,
+      "resident_bytes": 56377344,
+      "physical_footprint_bytes": 102695680,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 360.0,
+      "resident_bytes": 56754176,
+      "physical_footprint_bytes": 102695680,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 420.0,
+      "resident_bytes": 57114624,
+      "physical_footprint_bytes": 102728448,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 480.0,
+      "resident_bytes": 54673408,
+      "physical_footprint_bytes": 102728448,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 540.0,
+      "resident_bytes": 55001088,
+      "physical_footprint_bytes": 102728448,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 600.0,
+      "resident_bytes": 55361536,
+      "physical_footprint_bytes": 102761216,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 660.0,
+      "resident_bytes": 55738368,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 720.0,
+      "resident_bytes": 56000512,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 780.0,
+      "resident_bytes": 56328192,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 840.0,
+      "resident_bytes": 56655872,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 900.0,
+      "resident_bytes": 56983552,
+      "physical_footprint_bytes": 102728448,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 960.0,
+      "resident_bytes": 57311232,
+      "physical_footprint_bytes": 102761216,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1020.0,
+      "resident_bytes": 57606144,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1080.0,
+      "resident_bytes": 57933824,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1140.0,
+      "resident_bytes": 58245120,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1200.0,
+      "resident_bytes": 58540032,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1260.0,
+      "resident_bytes": 58867712,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1320.0,
+      "resident_bytes": 59260928,
+      "physical_footprint_bytes": 102761216,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1380.0,
+      "resident_bytes": 59523072,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1440.0,
+      "resident_bytes": 59817984,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1500.0,
+      "resident_bytes": 60145664,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1560.0,
+      "resident_bytes": 60538880,
+      "physical_footprint_bytes": 102761216,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1620.0,
+      "resident_bytes": 60850176,
+      "physical_footprint_bytes": 102761216,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1680.0,
+      "resident_bytes": 56033280,
+      "physical_footprint_bytes": 102761216,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1740.0,
+      "resident_bytes": 56311808,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1800.0,
+      "resident_bytes": 56623104,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1860.0,
+      "resident_bytes": 56950784,
+      "physical_footprint_bytes": 102712064,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1920.0,
+      "resident_bytes": 57327616,
+      "physical_footprint_bytes": 102777624,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 1980.0,
+      "resident_bytes": 57671680,
+      "physical_footprint_bytes": 102777624,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2040.0,
+      "resident_bytes": 58015744,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2100.0,
+      "resident_bytes": 58310656,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2160.0,
+      "resident_bytes": 58605568,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2220.0,
+      "resident_bytes": 58933248,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2280.0,
+      "resident_bytes": 41091072,
+      "physical_footprint_bytes": 102744856,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2340.0,
+      "resident_bytes": 41435136,
+      "physical_footprint_bytes": 102744856,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2400.0,
+      "resident_bytes": 41811968,
+      "physical_footprint_bytes": 102826776,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2460.0,
+      "resident_bytes": 42090496,
+      "physical_footprint_bytes": 102777624,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2520.0,
+      "resident_bytes": 42450944,
+      "physical_footprint_bytes": 102826776,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2580.0,
+      "resident_bytes": 39501824,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2640.0,
+      "resident_bytes": 39813120,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2700.0,
+      "resident_bytes": 40124416,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2760.0,
+      "resident_bytes": 40517632,
+      "physical_footprint_bytes": 102826776,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2820.0,
+      "resident_bytes": 40796160,
+      "physical_footprint_bytes": 102777624,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2880.0,
+      "resident_bytes": 37552128,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 2940.0,
+      "resident_bytes": 37863424,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3000.0,
+      "resident_bytes": 38207488,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3060.0,
+      "resident_bytes": 38535168,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3120.0,
+      "resident_bytes": 38879232,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3180.0,
+      "resident_bytes": 36716544,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3240.0,
+      "resident_bytes": 30900224,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3300.0,
+      "resident_bytes": 33210368,
+      "physical_footprint_bytes": 102777624,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3360.0,
+      "resident_bytes": 33767424,
+      "physical_footprint_bytes": 102777624,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3420.0,
+      "resident_bytes": 34111488,
+      "physical_footprint_bytes": 102794008,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3480.0,
+      "resident_bytes": 34521088,
+      "physical_footprint_bytes": 102843160,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3540.0,
+      "resident_bytes": 34881536,
+      "physical_footprint_bytes": 102843160,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3600.0,
+      "resident_bytes": 31899648,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3660.0,
+      "resident_bytes": 31866880,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3720.0,
+      "resident_bytes": 31834112,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3780.0,
+      "resident_bytes": 32145408,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3840.0,
+      "resident_bytes": 32702464,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3900.0,
+      "resident_bytes": 30162944,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 3960.0,
+      "resident_bytes": 24166400,
+      "physical_footprint_bytes": 102810392,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4020.0,
+      "resident_bytes": 25591808,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4080.0,
+      "resident_bytes": 25788416,
+      "physical_footprint_bytes": 102761240,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4140.0,
+      "resident_bytes": 25378816,
+      "physical_footprint_bytes": 102843160,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4200.0,
+      "resident_bytes": 25640960,
+      "physical_footprint_bytes": 102843160,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4260.0,
+      "resident_bytes": 21282816,
+      "physical_footprint_bytes": 102794008,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4320.0,
+      "resident_bytes": 25247744,
+      "physical_footprint_bytes": 102794008,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4380.0,
+      "resident_bytes": 23396352,
+      "physical_footprint_bytes": 102794008,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4440.0,
+      "resident_bytes": 20021248,
+      "physical_footprint_bytes": 102794008,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4500.0,
+      "resident_bytes": 22872064,
+      "physical_footprint_bytes": 102925080,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4560.0,
+      "resident_bytes": 20889600,
+      "physical_footprint_bytes": 102957848,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4620.0,
+      "resident_bytes": 25182208,
+      "physical_footprint_bytes": 102384408,
+      "virtual_bytes": 446016618496,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4680.0,
+      "resident_bytes": 25542656,
+      "physical_footprint_bytes": 102384408,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4740.0,
+      "resident_bytes": 21184512,
+      "physical_footprint_bytes": 102679320,
+      "virtual_bytes": 446016618496,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4800.0,
+      "resident_bytes": 21397504,
+      "physical_footprint_bytes": 102679320,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4860.0,
+      "resident_bytes": 22396928,
+      "physical_footprint_bytes": 102744856,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4920.0,
+      "resident_bytes": 20447232,
+      "physical_footprint_bytes": 102826776,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 4980.0,
+      "resident_bytes": 19316736,
+      "physical_footprint_bytes": 102957848,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5040.0,
+      "resident_bytes": 14991360,
+      "physical_footprint_bytes": 103056152,
+      "virtual_bytes": 446016618496,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5100.0,
+      "resident_bytes": 20283392,
+      "physical_footprint_bytes": 102941464,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5160.0,
+      "resident_bytes": 14630912,
+      "physical_footprint_bytes": 102974232,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5220.0,
+      "resident_bytes": 19464192,
+      "physical_footprint_bytes": 102974232,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5280.0,
+      "resident_bytes": 19283968,
+      "physical_footprint_bytes": 102974232,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5340.0,
+      "resident_bytes": 15515648,
+      "physical_footprint_bytes": 102990616,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5400.0,
+      "resident_bytes": 20430848,
+      "physical_footprint_bytes": 102941464,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5460.0,
+      "resident_bytes": 14450688,
+      "physical_footprint_bytes": 102941464,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5520.0,
+      "resident_bytes": 15138816,
+      "physical_footprint_bytes": 102941464,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5580.0,
+      "resident_bytes": 19398656,
+      "physical_footprint_bytes": 102941464,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5640.0,
+      "resident_bytes": 13828096,
+      "physical_footprint_bytes": 102990616,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5700.0,
+      "resident_bytes": 20381696,
+      "physical_footprint_bytes": 103039768,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5760.0,
+      "resident_bytes": 19578880,
+      "physical_footprint_bytes": 102990616,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5820.0,
+      "resident_bytes": 19857408,
+      "physical_footprint_bytes": 103023384,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5880.0,
+      "resident_bytes": 19283968,
+      "physical_footprint_bytes": 103007000,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 5940.0,
+      "resident_bytes": 18055168,
+      "physical_footprint_bytes": 102957848,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6000.0,
+      "resident_bytes": 14057472,
+      "physical_footprint_bytes": 102974232,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6060.0,
+      "resident_bytes": 20070400,
+      "physical_footprint_bytes": 103039768,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6120.0,
+      "resident_bytes": 14876672,
+      "physical_footprint_bytes": 103007000,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6180.0,
+      "resident_bytes": 13189120,
+      "physical_footprint_bytes": 103072536,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6240.0,
+      "resident_bytes": 20873216,
+      "physical_footprint_bytes": 103056152,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6300.0,
+      "resident_bytes": 19841024,
+      "physical_footprint_bytes": 103072536,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6360.0,
+      "resident_bytes": 19726336,
+      "physical_footprint_bytes": 103088920,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6420.0,
+      "resident_bytes": 20185088,
+      "physical_footprint_bytes": 103088920,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6480.0,
+      "resident_bytes": 21430272,
+      "physical_footprint_bytes": 103088920,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6540.0,
+      "resident_bytes": 21741568,
+      "physical_footprint_bytes": 103088920,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6600.0,
+      "resident_bytes": 22020096,
+      "physical_footprint_bytes": 103039768,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6660.0,
+      "resident_bytes": 22331392,
+      "physical_footprint_bytes": 103056152,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6720.0,
+      "resident_bytes": 15433728,
+      "physical_footprint_bytes": 103105304,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6780.0,
+      "resident_bytes": 13615104,
+      "physical_footprint_bytes": 103105304,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6840.0,
+      "resident_bytes": 19906560,
+      "physical_footprint_bytes": 103088920,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6900.0,
+      "resident_bytes": 18956288,
+      "physical_footprint_bytes": 103088920,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 6960.0,
+      "resident_bytes": 18972672,
+      "physical_footprint_bytes": 103088920,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 7020.0,
+      "resident_bytes": 19415040,
+      "physical_footprint_bytes": 103138072,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 7080.0,
+      "resident_bytes": 18923520,
+      "physical_footprint_bytes": 103121688,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 7140.0,
+      "resident_bytes": 19562496,
+      "physical_footprint_bytes": 103170840,
+      "virtual_bytes": 446016045056,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "heartbeat",
+      "audio_seconds": 7200.0,
+      "resident_bytes": 20414464,
+      "physical_footprint_bytes": 103138072,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    },
+    {
+      "stage": "final",
+      "audio_seconds": 7200.0,
+      "resident_bytes": 20414464,
+      "physical_footprint_bytes": 103138072,
+      "virtual_bytes": 446015471616,
+      "timing_capacity_bytes": 27400000,
+      "scope": "whole_harness_plus_plugin_process"
+    }
+  ],
+  "resource_observation": {
+    "resident_bytes": {
+      "initial": 137494528,
+      "final": 20414464,
+      "maximum": 139149312,
+      "final_minus_initial": -117080064
+    },
+    "physical_footprint_bytes": {
+      "initial": 101188352,
+      "final": 103138072,
+      "maximum": 103170840,
+      "final_minus_initial": 1949720
+    }
+  },
+  "latency_observations": [],
+  "host_run_times": [
+    {
+      "kind": "transpose",
+      "unix_seconds": 1796421669.115909,
+      "audio_seconds": 7200.0,
+      "paced": 1,
+      "instances": 1,
+      "rate": 48000,
+      "block": 512,
+      "fixed_ratio": 0
+    },
+    {
+      "kind": "transpose",
+      "unix_seconds": 1796428869.370704,
+      "elapsed_seconds": 7200.007376,
+      "audio_seconds": 7200.0
+    }
+  ],
+  "passed": true
+}

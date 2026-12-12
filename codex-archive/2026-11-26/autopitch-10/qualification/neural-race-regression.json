@@ -1,0 +1,49 @@
+[
+  {
+    "version": "before",
+    "compile_command": [
+      "clang++",
+      "-O1",
+      "-g",
+      "-std=c++17",
+      "-pthread",
+      "-fsanitize=thread",
+      "-DSATTARI_HAS_ONNX=1",
+      "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/baseline-include",
+      "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/core/include",
+      "-isystem",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/include",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural_race_regression.cpp",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+      "-Wl,-rpath,/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib",
+      "-o",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural-race-before"
+    ],
+    "returncode": -6,
+    "race_reports": 2,
+    "log_sha256": "6fecd552225f80b31bf3ab2ad320763818c54e7bf56cef13902f03f1f9563606"
+  },
+  {
+    "version": "after",
+    "compile_command": [
+      "clang++",
+      "-O1",
+      "-g",
+      "-std=c++17",
+      "-pthread",
+      "-fsanitize=thread",
+      "-DSATTARI_HAS_ONNX=1",
+      "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/core/include",
+      "-isystem",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/include",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural_race_regression.cpp",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+      "-Wl,-rpath,/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib",
+      "-o",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural-race-after"
+    ],
+    "returncode": 0,
+    "race_reports": 0,
+    "log_sha256": "be7e45b1ac73027cde3c5ff54f83b7c7eda6fda65f243c993b19cedb75b66c33"
+  }
+]

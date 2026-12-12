@@ -1,0 +1,7 @@
+{
+  "source_commit": "aa2baeebb2377036a0be0089de2277dc60147525",
+  "baseline_header_sha256": "eb7b43c10e59a9e43d2811aab558537ab6aa5d21af0ed6399977700c79ccb0a5",
+  "candidate_header_sha256": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+  "patch_sha256": "6657b753201eb7a4fb86d9911e1be1519ae73da9f35f622d01ad0167e6d3f311",
+  "scope": "Frozen scratch proposal from clean aa2baee; preserves committed Extreme wrap and all other source."
+}

@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-04",
+  "baseline": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "candidate_checkpoint": "cd9b7a1",
+  "declared_use_cases": [
+    "natural correction/Studio printing",
+    "live vocal monitoring",
+    "hard-tuned creative vocals"
+  ],
+  "host_priority": "MainStage",
+  "unchanged_gates": {
+    "stereo_max_residual": 1e-05,
+    "host_partition_max_sample_difference": 1e-06,
+    "transpose_marker_max_error_ms": 3,
+    "transpose_marker_min_correlation": 0.9,
+    "callback_allocations": "zero on prepared real-time thread; native audit controls required",
+    "functional": "all existing source and actual AU/VST3 assertions, no hidden expected failures"
+  },
+  "performance": {
+    "scope": "direct host API; include first/partial callbacks and CPU and wall timings separately",
+    "quiet": "no team DSP/build jobs concurrently; normal OS background activity uncontrolled",
+    "gate": "zero caller-thread CPU callbacks over actual per-call audio duration at declared settings; report all wall overruns separately",
+    "original_failures_to_close": [
+      [
+        96000,
+        512,
+        "Transpose"
+      ],
+      [
+        96000,
+        1024,
+        "Transpose"
+      ]
+    ],
+    "monitoring_pilots": [
+      [
+        48000,
+        64
+      ],
+      [
+        48000,
+        128
+      ],
+      [
+        96000,
+        128
+      ]
+    ],
+    "sustained": "2h paced four-profile48k/512 and separate Transpose48k/512 with measured overlap, plus accelerated audio duration checks; host/device claims remain separate"
+  },
+  "vocal_evaluation": {
+    "dataset": "vocadito v3 all40 clips",
+    "mode": "fixed-candidate public annotated regression, historical project exposure possible",
+    "primary": "all annotated frames; causal as-of-output-input-end timestamps; no fitted lag or discarded clips",
+    "secondary": "fixed nominal analysis-center sensitivity; declared-range subset with explicit denominator",
+    "metrics": [
+      "RPA50 cents",
+      "RPA20 cents",
+      "voiced recall",
+      "false voiced rate",
+      "octave/gross errors",
+      "per-clip macro/tails"
+    ],
+    "interpretation": "F0/voicing only; independent musical intent and blinded listening remain separate; no data-driven retuning in this evaluation"
+  },
+  "external_qualification": [
+    "MainStage save/reopen/routing/latency/audio device",
+    "independent listening across all3usecases",
+    "physical Intel/target older macOS only if claimed"
+  ]
+}

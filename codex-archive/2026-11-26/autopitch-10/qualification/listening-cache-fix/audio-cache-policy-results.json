@@ -1,0 +1,26 @@
+[
+  {
+    "kind": "main",
+    "version": "old",
+    "exit": 1,
+    "expected_pass": false
+  },
+  {
+    "kind": "main",
+    "version": "fixed",
+    "exit": 0,
+    "expected_pass": true
+  },
+  {
+    "kind": "epoch",
+    "version": "old",
+    "exit": 1,
+    "expected_pass": false
+  },
+  {
+    "kind": "epoch",
+    "version": "fixed",
+    "exit": 0,
+    "expected_pass": true
+  }
+]

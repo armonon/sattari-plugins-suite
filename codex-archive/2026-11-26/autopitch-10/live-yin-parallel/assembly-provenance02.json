@@ -1,0 +1,7 @@
+{
+  "baseline-contract": "6977a44427e94a8119c33c2999d016d4c93663f0420a6cd7a72555d23ae148a3",
+  "candidate-contract": "84b998e325fbc399cff17e5e61ac91b4f865eafd23796028dd81a8c451aea8b1",
+  "candidate-arm64-assembly.txt": "1a8bbe06762331e616be037a4f7f9611febb3f2c367d7ceea2b37cf766c77d45",
+  "candidate-x86_64-assembly.txt": "0a369d5797f8858923611c548ed3556d888ddf5f8f75bf11b03022b874437b2a",
+  "candidate-yin-arm64-assembly.txt": "9afb2bc939679de4246e17a28d4ae881e015e298b3dadeaab9a0124fc09352e2"
+}

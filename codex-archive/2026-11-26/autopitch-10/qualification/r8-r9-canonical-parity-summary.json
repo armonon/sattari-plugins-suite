@@ -1,0 +1,55 @@
+{
+  "status": "Completed; all owned execution stopped for root quiet performance pilots.",
+  "completed_utc": "2026-12-04T21:12:35.373750+00:00",
+  "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+  "package_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+  "wrapper_checks": 48,
+  "wrapper_failures": 0,
+  "exact_same_architecture_output_comparisons": 16,
+  "identical_stereo_frames": 12632760,
+  "identical_float32_samples": 25265520,
+  "passed": true,
+  "records": [
+    {
+      "architecture": "arm64",
+      "wrapper_checks": 24,
+      "wrapper_failures": 0,
+      "wrapper_summary": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-arm64/summary.json",
+      "wrapper_summary_sha256": "0b262992af0a0d1ab1476a1a40ab6e9e917982301e55a47afefe4cce50ce41d0",
+      "exact_output_comparisons": 8,
+      "parity_record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-exact-arm64.json",
+      "parity_record_sha256": "e2ae147fd1508f6f178625ed6c2b8deb84f7e9235f9c85217c7ed613c917a094",
+      "all_pcm_bytes_and_latency_identical": true,
+      "latency_samples_by_profile": {
+        "0": 3301,
+        "1": 224,
+        "2": 699,
+        "3": 1165
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "wrapper_checks": 24,
+      "wrapper_failures": 0,
+      "wrapper_summary": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-canonical-wrappers-x86_64/summary.json",
+      "wrapper_summary_sha256": "68ba1dd9950349e7e05f481aba0d6a1d0da0ab9031eacfc51fbd2aaf5a247a39",
+      "exact_output_comparisons": 8,
+      "parity_record": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-r9-canonical-exact-x86_64.json",
+      "parity_record_sha256": "8b90437f6a7420b6223395803f64e828008da17834c3c5c85f0798a1bc39a77d",
+      "all_pcm_bytes_and_latency_identical": true,
+      "latency_samples_by_profile": {
+        "0": 3301,
+        "1": 224,
+        "2": 699,
+        "3": 1165
+      }
+    }
+  ],
+  "frozen_owned_tools_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/manifest.json",
+  "frozen_owned_tools_manifest_sha256": "0e4b21a7337745d2a6aa8bac8814fac18353890bed26236672f8907bb71dea4f",
+  "limits": [
+    "Exact preservation is proved for these complete canonical clips and all4v8profiles on each architecture; broader functional/corpus/host tests remain separate.",
+    "No crossarchitecture bit-equality or perceptual claim. No timing claim from contended wrapper runs.",
+    "NoHarm/popup/listening/soak remain held pending root release."
+  ]
+}

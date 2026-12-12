@@ -1,0 +1,25 @@
+{
+  "command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-pthread",
+    "-DSATTARI_HAS_ONNX=1",
+    "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/core/include",
+    "-isystem",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/include",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural_handoff_contract.cpp",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+    "-Wl,-rpath,/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural-handoff-onnx-contract"
+  ],
+  "run": [
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/neural-handoff-onnx-contract",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/plugins/auto-pitch/models/crepe.onnx"
+  ],
+  "returncode": 0,
+  "test_source_sha256": "7cf78a2971f8763aafb746a85cc1a4201b0403f5718594ba2c644a82c67dd513",
+  "tracker_source_sha256": "707c1974adfb066cec63498ee793eeac613a2034f030ef4a74173c5d1ae3f984",
+  "binary_sha256": "19cf5ca3b1060fa539c9bfe9e3e33c5ae34d5ba91fa55b599e4af81776f59563"
+}

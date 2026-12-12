@@ -1,0 +1,32 @@
+--- a/core/include/sattari_audio_core/SattariLivePitchEngine.h
++++ b/core/include/sattari_audio_core/SattariLivePitchEngine.h
+@@ -191,6 +191,8 @@
+         }
+ 
+         double lag = interpolatedLag (best, lagLimit);
++        const double firstCandidateHz = analysisSr / lag;
++        const float firstCandidateConfidence = confidence;
+ 
+         // With an established voice, inspect the shortest longer period that
+         // explains materially more of the waveform. This retains a weak
+@@ -271,6 +273,20 @@
+                         pendingRawHz = 0.0;
+                         pendingRawSamples = 0;
+                     }
++                    else
++                    {
++                        // An unconfirmed period must not manufacture an
++                        // unsupported pitch through octave folding.
++                        hz = latest.frequencyHz;
++                        // Keep the independently selected first YIN dip if it
++                        // already lies within the existing continuity band.
++                        if (firstCandidateHz >= latest.frequencyHz * 0.617
++                            && firstCandidateHz <= latest.frequencyHz * 1.62)
++                        {
++                            hz = firstCandidateHz;
++                            confidence = firstCandidateConfidence;
++                        }
++                    }
+                 }
+                 else
+                 {

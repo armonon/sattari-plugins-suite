@@ -1,0 +1,68 @@
+{
+  "requested_seconds": 6.0,
+  "rate": 48000,
+  "block": 512,
+  "topology": "4profiles serial on one render thread + Transpose on a separate render thread;5instances in2processes",
+  "commands": [
+    [
+      "/opt/homebrew/opt/python@3.15/bin/python3.15",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+      "--mode",
+      "soak",
+      "--seconds",
+      "6.0",
+      "--rate",
+      "48000",
+      "--block",
+      "512",
+      "--arch",
+      "arm64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/v10-contended-barrier-smoke-r4/four-profile",
+      "--observe-only"
+    ],
+    [
+      "/opt/homebrew/opt/python@3.15/bin/python3.15",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_performance_v10.py",
+      "--bundle",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+      "--mode",
+      "transpose-soak",
+      "--seconds",
+      "6.0",
+      "--rate",
+      "48000",
+      "--block",
+      "512",
+      "--arch",
+      "arm64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/v10-contended-barrier-smoke-r4/transpose",
+      "--observe-only"
+    ]
+  ],
+  "completed": true,
+  "requested_start_unix": 1796401642.203912,
+  "ready_records": {
+    "four-profile": "ready four-profile 7132 1796401640.1696911",
+    "transpose": "ready transpose 7133 1796401640.1100471"
+  },
+  "measured_spans": {
+    "four-profile": {
+      "start_unix": 1796401642.204746,
+      "end_unix": 1796401648.205216,
+      "runner_exit_code": 0
+    },
+    "transpose": {
+      "start_unix": 1796401642.204744,
+      "end_unix": 1796401648.207943,
+      "runner_exit_code": 0
+    }
+  },
+  "overlap_seconds": 6.000469923019409,
+  "start_skew_seconds": 1.9073486328125e-06,
+  "scope": "Measured direct-host overlap; excludes prepare and post-run CSV export; not a physical audio-device or MainStage endurance run.",
+  "passed": true
+}

@@ -1,0 +1,74 @@
+{
+  "status": "Actual processor helper and real render proof complete; scratch binaries only.",
+  "helper_calls_per_variant": 1867008,
+  "baseline_oracle_failures": 32164,
+  "patched_oracle_failures": 0,
+  "baseline_real_render_failures": 9,
+  "patched_real_render_failures": 0,
+  "actual_renders_per_variant": 20,
+  "profiles": [
+    "Studio",
+    "Extreme",
+    "Ultra",
+    "Range"
+  ],
+  "baseline_failure_breakdown": "Studio61.2 Chromatic C/D-only target selects60 rather than62; blocked held-MIDI0/B and127/G# targets fail in all4 profiles. Other11 render conditions pass.",
+  "binary_hashes_unchanged": true,
+  "build_record": "actual-build-record.json",
+  "results": {
+    "baseline": {
+      "summary": "SUMMARY helper_checks=1867008 oracle_failures=32164 studio_live_anchor_failures=0 actual_renders=20 render_failures=9",
+      "render_lines": [
+        "FAIL RENDER profile=0 mask=5 held=-1 expected=62 last_target=60.000 correct=0 scored=187 finite=1",
+        "PASS RENDER profile=0 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "FAIL RENDER profile=0 mask=2048 held=0 expected=11 last_target=-1.000 correct=0 scored=187 finite=1",
+        "FAIL RENDER profile=0 mask=256 held=127 expected=116 last_target=128.000 correct=0 scored=187 finite=1",
+        "PASS RENDER profile=0 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=5 held=-1 expected=62 last_target=62.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "FAIL RENDER profile=1 mask=2048 held=0 expected=11 last_target=59.000 correct=0 scored=187 finite=1",
+        "FAIL RENDER profile=1 mask=256 held=127 expected=116 last_target=127.000 correct=0 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=5 held=-1 expected=62 last_target=62.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "FAIL RENDER profile=2 mask=2048 held=0 expected=11 last_target=59.000 correct=0 scored=187 finite=1",
+        "FAIL RENDER profile=2 mask=256 held=127 expected=116 last_target=127.000 correct=0 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=5 held=-1 expected=62 last_target=62.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "FAIL RENDER profile=3 mask=2048 held=0 expected=11 last_target=59.000 correct=0 scored=187 finite=1",
+        "FAIL RENDER profile=3 mask=256 held=127 expected=116 last_target=127.000 correct=0 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1"
+      ]
+    },
+    "patched": {
+      "summary": "SUMMARY helper_checks=1867008 oracle_failures=0 studio_live_anchor_failures=0 actual_renders=20 render_failures=0",
+      "render_lines": [
+        "PASS RENDER profile=0 mask=5 held=-1 expected=62 last_target=62.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=0 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=0 mask=2048 held=0 expected=11 last_target=11.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=0 mask=256 held=127 expected=116 last_target=116.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=0 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=5 held=-1 expected=62 last_target=62.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=2048 held=0 expected=11 last_target=11.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=256 held=127 expected=116 last_target=116.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=1 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=5 held=-1 expected=62 last_target=62.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=2048 held=0 expected=11 last_target=11.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=256 held=127 expected=116 last_target=116.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=2 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=5 held=-1 expected=62 last_target=62.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=5 held=73 expected=72 last_target=72.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=2048 held=0 expected=11 last_target=11.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=256 held=127 expected=116 last_target=116.000 correct=187 scored=187 finite=1",
+        "PASS RENDER profile=3 mask=4095 held=0 expected=0 last_target=0.000 correct=187 scored=187 finite=1"
+      ]
+    }
+  },
+  "permanent_test_source_sha256": "f93414a50adc439750d51ff54ce7b52fbf89040bd0dfb7371448b7cf0945abe1",
+  "friend_header_patch_sha256": "47c3aef4d362ed5328f2e82d8ff8ea7f569a96cbf26e00784c8a6a28a224406b",
+  "production_patch_sha256": "530c16a66e6db2122e8aafc9edffdb55f7621721e5fa31be3d3ef5e87b77e8a3",
+  "scope": "Nativearm64 scratch proof. Actual helper is linked from frozen R7 baseline SharedCode or scratch patched full PluginProcessor.cpp. Friend access only; no public API/layout changes. Universal final-linked regression remains required after integration."
+}

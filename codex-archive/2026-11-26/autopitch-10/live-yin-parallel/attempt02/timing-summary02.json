@@ -1,0 +1,66 @@
+{
+  "arm64": [
+    {
+      "length": 1024,
+      "lag": 343,
+      "baseline_mean_of_medians_us": 187.125,
+      "candidate_mean_of_medians_us": 87.4995,
+      "median_speedup": 2.138583649049423,
+      "baseline_mean_us": 211.387957333,
+      "candidate_mean_us": 97.4047301665,
+      "fingerprints_match": true
+    },
+    {
+      "length": 512,
+      "lag": 240,
+      "baseline_mean_of_medians_us": 46.0835,
+      "candidate_mean_of_medians_us": 25.0835,
+      "median_speedup": 1.8372037395100365,
+      "baseline_mean_us": 53.2997998335,
+      "candidate_mean_us": 26.353938833500003,
+      "fingerprints_match": true
+    },
+    {
+      "length": 512,
+      "lag": 188,
+      "baseline_mean_of_medians_us": 43.5205,
+      "candidate_mean_of_medians_us": 23.1455,
+      "median_speedup": 1.8803007064008124,
+      "baseline_mean_us": 44.4697843335,
+      "candidate_mean_us": 26.240730333000002,
+      "fingerprints_match": true
+    }
+  ],
+  "x86_64": [
+    {
+      "length": 1024,
+      "lag": 343,
+      "baseline_mean_of_medians_us": 235.3955,
+      "candidate_mean_of_medians_us": 85.0835,
+      "median_speedup": 2.766641005600381,
+      "baseline_mean_us": 248.9244148335,
+      "candidate_mean_us": 91.6286196665,
+      "fingerprints_match": true
+    },
+    {
+      "length": 512,
+      "lag": 240,
+      "baseline_mean_of_medians_us": 51.854,
+      "candidate_mean_of_medians_us": 21.813000000000002,
+      "median_speedup": 2.37720625315179,
+      "baseline_mean_us": 58.094302666999994,
+      "candidate_mean_us": 23.300488167,
+      "fingerprints_match": true
+    },
+    {
+      "length": 512,
+      "lag": 188,
+      "baseline_mean_of_medians_us": 48.7085,
+      "candidate_mean_of_medians_us": 19.2915,
+      "median_speedup": 2.52486846538631,
+      "baseline_mean_us": 52.750077,
+      "candidate_mean_us": 20.5686021665,
+      "fingerprints_match": true
+    }
+  ]
+}

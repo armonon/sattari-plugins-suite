@@ -1,0 +1,49 @@
+{
+  "phase": "R6 package frozen; universal test targets linking; packaged wrapper validation started",
+  "started_date": "2026-12-04",
+  "base_commit": "815bf2a5ed681387690f2d32a344b16ce5262e09",
+  "source": "../autopitch-recovery/source",
+  "build": "../autopitch-recovery/build",
+  "branch": "codex/autopitch-qualification-20261204",
+  "target_host": "MainStage",
+  "use_cases": [
+    "natural vocal correction",
+    "low-latency monitoring",
+    "hard-tuned creative vocals"
+  ],
+  "workstreams": [
+    "linked Live time map",
+    "R3 phase equivariance",
+    "coherent neural tracker handoff/freshness",
+    "YIN inner-loop performance",
+    "public annotated vocal evaluation"
+  ],
+  "active_sessions": {
+    "full_build": 90979,
+    "native_packaged_wrappers": 99136
+  },
+  "host_status": "Mac locked; user asked to unlock. Exact R5 AU temporarily installed with atomic original backup; MainStage test concert open and transport stopped. Unsaved plugin settings may remain.",
+  "release_status": "unqualified development candidate, no 10/10 claim",
+  "candidate_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "preliminary_integrated_stereo": "296 checks,0failures, interim binary; finalrerunrequired",
+  "neural_final_handoff": "54/54 native actual ONNX+TSan and 54/54 Rosetta; native integrated consumption 40/40",
+  "native_core": "core, AutoKey regression, source-match, clip passed",
+  "current_source_checkpoint": "f683c2fd319e1ecfe876d42284962c99d3342ad7 (clean)",
+  "candidate_r5": "candidate-r5/manifest.json",
+  "qualification_r5": "core and15 contracts passed on both architectures; NoHarm01\u201307 passed native;09 terminated as superseded,10\u201312 not run; not final",
+  "unresolved": [
+    "Live and Studio indefinite octave hold confirmed in frozen R5 actual processor; R6 fixes and independent synthetic tests in progress",
+    "Transpose R5 96k/512 diagnostic zero CPU misses but96k/1024 still24; R6 conditional YIN elision awaiting exact-output/dependency tests",
+    "Public vocal voicing false alarms and Live accuracy gaps; R6 full corpus rerun pending, no score claim",
+    "R6 popup contract and actual MainStage popup visibility need validation; Mac unlock answer pending",
+    "Final package/build/full regressions/wrappers/quiet CPU/2h paced endurance and independent listening remain pending"
+  ],
+  "updated_utc": "2026-12-04T17:36:02.726291+00:00",
+  "candidate_r6": "candidate-r6/manifest.json",
+  "r6_completed": {
+    "pluginval_vst3": "strictness10PASSnativeandRosetta",
+    "live_memory_safety": "ASan+UBSan289/289native; macOSLeakSanitizerunsupported",
+    "live_synthetic": "289/289botharchitectures; independent1398/1404 with2newR5pass-to-failheavynoisecases",
+    "studio_numerical": "66/66development;independent260/264,0R5pass-to-failcases;actualprocessorcheckspending"
+  }
+}

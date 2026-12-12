@@ -1,0 +1,90 @@
+--- a/core/include/sattari_audio_core/SattariLivePitchEngine.h
++++ b/core/include/sattari_audio_core/SattariLivePitchEngine.h
+@@ -986,6 +986,7 @@
+     struct RenderState
+     {
+         double phase, wetMix, smoothedRatio, smoothedPeriod, wantedRatio, targetWet;
++        double previousCycleOffset;
+         std::int64_t writePosition, currentCycleStart, previousCycleStart;
+         bool validPeriod, hasCycle;
+     };
+@@ -1047,6 +1048,7 @@
+         smoothedRatio = 1.0;
+         smoothedPeriod = sr / 180.0;
+         currentCycleStart = previousCycleStart = 0;
++        previousCycleOffset = 0.0;
+         hasCycle = false;
+         antiAlias1 = antiAlias2 = 0.0;
+         wantedRatio = 1.0;
+@@ -1156,6 +1158,7 @@
+         targetWet = leader.renderStart.targetWet;
+         currentCycleStart = leader.renderStart.currentCycleStart;
+         previousCycleStart = leader.renderStart.previousCycleStart;
++        previousCycleOffset = leader.renderStart.previousCycleOffset;
+         validPeriod = leader.renderStart.validPeriod;
+         hasCycle = leader.renderStart.hasCycle;
+         renderWithSchedule (input, output, numSamples, &leader);
+@@ -1169,7 +1172,7 @@
+         if (input == nullptr || output == nullptr || numSamples <= 0 || mask <= 0)
+             return;
+         renderStart = { phase, wetMix, smoothedRatio, smoothedPeriod,
+-                        wantedRatio, targetWet, writePosition,
++                        wantedRatio, targetWet, previousCycleOffset, writePosition,
+                         currentCycleStart, previousCycleStart, validPeriod, hasCycle };
+         lastRenderCount = numSamples;
+         cycleEventCount = 0;
+@@ -1211,7 +1214,8 @@
+                     && writePosition > (std::int64_t) std::ceil (
+                         minimumDelay + smoothedPeriod + 4.0))
+                 {
+-                    phase -= std::floor (phase);
++                    const double wrappedCycles = std::floor (phase);
++                    phase -= wrappedCycles;
+                     const auto next = leader != nullptr
+                         ? leader->cycleEvents[(size_t) cycleEventCount]
+                         : findCycleStart (smoothedPeriod);
+@@ -1221,21 +1225,33 @@
+                     if (! hasCycle)
+                     {
+                         currentCycleStart = previousCycleStart = next;
++                        previousCycleOffset = 0.0;
+                         hasCycle = true;
+                     }
+                     else
+                     {
+                         previousCycleStart = currentCycleStart;
++                        // Continue the outgoing waveform through its fractional
++                        // tail while fading to the newly aligned cycle. Resetting
++                        // this read to the old cycle's start made phase 0 and 1
++                        // disagree on real, non-periodic audio.
++                        previousCycleOffset = wrappedCycles * smoothedPeriod;
+                         currentCycleStart = next;
+                     }
+                 }
+ 
+                 const double cycleOffset = phase * smoothedPeriod;
+-                const double oldCycle = readAbsolute ((double) previousCycleStart + cycleOffset);
+-                const double newCycle = readAbsolute ((double) currentCycleStart + cycleOffset);
+                 const double x = std::clamp (phase * 5.0, 0.0, 1.0);
+                 const double blend = x * x * (3.0 - 2.0 * x);
+-                shifted = oldCycle + blend * (newCycle - oldCycle);
++                const double newCycle = readAbsolute ((double) currentCycleStart + cycleOffset);
++                if (blend < 1.0)
++                {
++                    const double oldCycle = readAbsolute ((double) previousCycleStart
++                                                         + previousCycleOffset + cycleOffset);
++                    shifted = oldCycle + blend * (newCycle - oldCycle);
++                }
++                else
++                    shifted = newCycle;
+                 phase += smoothedRatio / smoothedPeriod;
+             }
+             if (formantPreservation)
+@@ -1521,6 +1537,7 @@
+     bool validPeriod = false;
+     bool wideAlignment = false;
+     std::int64_t currentCycleStart = 0, previousCycleStart = 0;
++    double previousCycleOffset = 0.0;
+     bool hasCycle = false;
+     double wetCoefficient = 0.01, ratioCoefficient = 0.02;
+     double antiAlias1 = 0.0, antiAlias2 = 0.0;

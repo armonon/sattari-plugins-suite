@@ -1,0 +1,9 @@
+{
+  "base_commit": "f683c2fd319e1ecfe876d42284962c99d3342ad7",
+  "scope": "Scratch proposal only; no current checkout or binary changed; not compiled/run",
+  "patch_sha256": "39389076177e175a3298a15cffadda9f04389db055c416a2b94daad8070e3efb",
+  "paths": [
+    "plugins/auto-pitch/src/PluginEditor.h",
+    "plugins/auto-pitch/tests/popup_controls_contract.cpp"
+  ]
+}

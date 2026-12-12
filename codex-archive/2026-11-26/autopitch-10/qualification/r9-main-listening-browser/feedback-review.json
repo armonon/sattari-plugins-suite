@@ -1,0 +1,13 @@
+{
+  "utc": "2026-12-04T21:58:44.398565+00:00",
+  "passed": true,
+  "scope": "Actual browser local save/reload/reveal/post-reveal edit/download; synthetic smoke feedback only",
+  "no_human_ratings": true,
+  "preference_and_confidence_empty_for_all_trials": true,
+  "play_events": 15,
+  "pre_reveal_snapshot_preserved": true,
+  "edited_after_reveal": true,
+  "console_warning_error_entries": 0,
+  "export_path": "auto-pitch-feedback-375d99d20471-1796421499856.json",
+  "export_sha256": "dba073ff7d83731f3100eeec6bfb171a0b4cce02d93e60775efde7eb4c1a23d9"
+}

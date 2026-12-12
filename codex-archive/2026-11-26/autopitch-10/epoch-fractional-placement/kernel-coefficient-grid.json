@@ -1,0 +1,13 @@
+{
+  "scope": "Independent coefficient characterization of frozen gather32 kernel, including near-integer reachable fractions; no quality thresholds changed.",
+  "fractions_checked": 65542,
+  "grid_step": 1.52587890625e-05,
+  "raw_sum_min": 1.0,
+  "raw_sum_min_fraction": 0.0,
+  "raw_sum_max": 1.0000387899770657,
+  "raw_sum_max_fraction": 0.5,
+  "normalized_l1_max": 2.6022198250086648,
+  "normalized_l1_max_fraction": 0.5,
+  "normalized_sum_error_max": 2.220446049250313e-16,
+  "finite": true
+}

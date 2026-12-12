@@ -1,0 +1,34 @@
+{
+  "registered_utc": "2026-12-04T19:42:47.181050+00:00",
+  "scope": "Additional scratch-only policy tradeoff diagnostic, chosen before its first run after existing A/B gates passed. Reuses source formulas and existing timing/error gates but new frequencies/seeds and dominant3rd/4th cases. Not a blind holdout; all failures will be retained. No retuning.",
+  "frequencies_hz": [
+    180,
+    250
+  ],
+  "seeds": [
+    134046351,
+    2718281828
+  ],
+  "rates": [
+    44100,
+    48000,
+    96000
+  ],
+  "profiles": [
+    "Range (also actual Extreme full)",
+    "Ultra",
+    "Extreme-long (additional diagnostic)",
+    "Extreme-fast"
+  ],
+  "cases": 12,
+  "total": 576,
+  "policies": [
+    "baseline",
+    "hold_prior",
+    "supported_first"
+  ],
+  "continuous_sources": "5Hz60cent vibrato; octave gliss over0.4s; rich or weak-fundamental/dominant3rd/4th; noise0.35/0.60. Noise is present before and after envelope transition.",
+  "gates": "Existing50c steady/gliss and100c vibrato accuracy;95% for noisy,100% clean, original separate causal gliss bound. No new exclusions.",
+  "confidence_diagnostic": "During pending confirmation, record published confidence and1-CMNDF at the nearest lag of actual emitted output. This is a local support diagnostic, not calibrated probability; median history can legitimately disagree with current-frame support.",
+  "source_sha256": "1ef863288dbcd7c4ea0497c265cee4765aae8014c4c59de675522721c41a2075"
+}

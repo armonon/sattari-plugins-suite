@@ -1,0 +1,90 @@
+--- a/core/include/sattari_audio_core/SattariLivePitchEngine.h
++++ b/core/include/sattari_audio_core/SattariLivePitchEngine.h
+@@ -758,23 +758,74 @@
+     void placeGrain (const Epoch& analysis, double synthesisPosition) noexcept
+     {
+         const int half = std::max (4, (int) std::floor (analysis.period));
+-        const int64_t synthesis = (int64_t) std::llround (synthesisPosition);
+-        for (int k = -half; k <= half; ++k)
+-        {
+-            const int64_t source = analysis.position + k;
+-            const int64_t destination = synthesis + k;
+-            if (source < writePosition - (int64_t) inputRing.size() || source >= writePosition)
+-                continue;
+-            if (destination < readPosition)
+-                continue;
+-            const double unitPosition = (double) (k + half) / (2.0 * (double) half);
++        const int64_t synthesis = (int64_t) std::floor (synthesisPosition);
++        const double fraction = synthesisPosition - (double) synthesis;
++        constexpr int firstOffset = -15;
++        constexpr int tapCount = 32;
++        constexpr double pi = 3.1415926535897932384626433832795;
++        std::array<double, tapCount> coefficients {};
++        if (fraction == 0.0)
++            coefficients[(size_t) -firstOffset] = 1.0;
++        else
++        {
++            double total = 0.0;
++            for (int tap = 0; tap < tapCount; ++tap)
++            {
++                const double distance = (double) (firstOffset + tap) - fraction;
++                const double x = pi * distance;
++                const double windowX = x / 16.0;
++                const double value = std::abs (distance) < 16.0
++                    ? (std::sin (x) / x) * (std::sin (windowX) / windowX) : 0.0;
++                coefficients[(size_t) tap] = value;
++                total += value;
++            }
++            for (auto& value : coefficients)
++                value /= total;
++        }
++        const int64_t oldestInput = writePosition - (int64_t) inputRing.size();
++        const int64_t newestInput = writePosition - 1;
++        const auto windowAt = [&] (int relative) noexcept
++        {
++            const int64_t source = analysis.position + relative;
++            if (relative < -half || relative > half
++                || source < oldestInput || source > newestInput)
++                return 0.0f;
++            const double unitPosition = (double) (relative + half) / (2.0 * (double) half);
+             const int windowIndex = std::clamp (
+                 (int) std::llround (unitPosition * (double) (hannTable.size() - 1)),
+                 0, (int) hannTable.size() - 1);
+-            const float window = hannTable[(size_t) windowIndex];
++            return hannTable[(size_t) windowIndex];
++        };
++        for (int k = -half; k <= half + 1; ++k)
++        {
++            const int64_t destination = synthesis + k;
++            if (destination < readPosition)
++                continue;
++            // The OLA weight stays nonnegative. Interpolating the signal and
++            // signed window together can nearly cancel the denominator and
++            // amplify an ordinary transient by orders of magnitude.
++            const float weight = (float) ((1.0 - fraction) * (double) windowAt (k)
++                                         + fraction * (double) windowAt (k - 1));
++            if (weight <= 0.0f)
++                continue;
++            const int64_t source = analysis.position + k;
++            float sample;
++            if (fraction == 0.0)
++                sample = inputAt (source);
++            else
++            {
++                double interpolated = 0.0;
++                for (int tap = 0; tap < tapCount; ++tap)
++                {
++                    const int64_t position = std::clamp (
++                        source - (int64_t) (firstOffset + tap), oldestInput, newestInput);
++                    interpolated += coefficients[(size_t) tap] * (double) inputAt (position);
++                }
++                sample = (float) interpolated;
++            }
+             const size_t outIndex = (size_t) (destination & mask);
+-            outputRing[outIndex] += window * inputAt (source);
+-            normalisationRing[outIndex] += window;
++            outputRing[outIndex] += weight * sample;
++            normalisationRing[outIndex] += weight;
+         }
+     }
+ 

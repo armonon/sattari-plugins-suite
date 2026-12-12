@@ -1,0 +1,191 @@
+{
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "status": "Prepared only; all executions held until root declares final build/no-op/hash verification and quiet CPU pilot release.",
+  "created_utc": "2026-12-04T20:03:41.080859+00:00",
+  "owned_targets": [
+    "AutoPitchNoHarm",
+    "AutoPitchPopupControlsContract"
+  ],
+  "frozen_tools": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools",
+  "source_qualifier_sha256": "aca9aeb155d0a875ac339d09b9b6e16d157893101ac5a097bef2d904512c39de",
+  "source_noharm_sha256": "fcba393e508a9887858cae852350d6fbdea18b2dbb67288215da8d92b4312c90",
+  "freeze_requirements": [
+    "Root confirms full universal build, exact-target Ninja no-op, clean frozen source and target hashes.",
+    "Copy completed target executables into new owned frozen directory; retain executable hashes, architectures, source commit, source hashes and root build-provenance reference.",
+    "No rebuild or original target execution during shared source edits; all jobs use frozen copy."
+  ],
+  "noharm_selected": [
+    {
+      "architecture": "arm64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm-arm64",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm-arm64",
+        "--arch",
+        "arm64",
+        "--select",
+        "noharm-01,noharm-02,noharm-03,noharm-04,noharm-05,noharm-06,noharm-07,noharm-09,noharm-10,noharm-11,noharm-12"
+      ]
+    },
+    {
+      "architecture": "x86_64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm-x86_64",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm-x86_64",
+        "--arch",
+        "x86_64",
+        "--select",
+        "noharm-01,noharm-02,noharm-03,noharm-04,noharm-05,noharm-06,noharm-07,noharm-09,noharm-10,noharm-11,noharm-12"
+      ]
+    }
+  ],
+  "popup": [
+    {
+      "architecture": "arm64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-popup-arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools/AutoPitchPopupControlsContract",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-popup-arm64/captures"
+      ],
+      "expected_checks": 53,
+      "postflight": [
+        "Verify exit0,53checks/0failures, executable unchanged and hash all captures/logs.",
+        "Inspect actual set-key-min.png/readout-scales.png/source-combo.png for visible full labels; retain native-peer keyboard/focus assertions."
+      ]
+    },
+    {
+      "architecture": "x86_64",
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-popup-x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools/AutoPitchPopupControlsContract",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-popup-x86_64/captures"
+      ],
+      "expected_checks": 53,
+      "postflight": [
+        "Verify exit0,53checks/0failures, executable unchanged and hash all captures/logs.",
+        "Inspect actual set-key-min.png/readout-scales.png/source-combo.png for visible full labels; retain native-peer keyboard/focus assertions."
+      ]
+    }
+  ],
+  "long_soak": [
+    {
+      "architecture": "arm64",
+      "sample_rate": 48000,
+      "audio_minutes": 120,
+      "frames": 345600000,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-arm64-48000",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-arm64-48000",
+        "--arch",
+        "arm64",
+        "--long",
+        "--select",
+        "long-audio-48000"
+      ],
+      "environment_set_by_unchanged_qualifier": {
+        "NOHARM_SOAK_SR": "48000"
+      },
+      "execution_status": "Planned; launch only after separate parent coordination, not with otherCPUjobs."
+    },
+    {
+      "architecture": "arm64",
+      "sample_rate": 44100,
+      "audio_minutes": 120,
+      "frames": 317520000,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-arm64-44100",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-arm64-44100",
+        "--arch",
+        "arm64",
+        "--long",
+        "--select",
+        "long-audio-44100"
+      ],
+      "environment_set_by_unchanged_qualifier": {
+        "NOHARM_SOAK_SR": "44100"
+      },
+      "execution_status": "Planned; launch only after separate parent coordination, not with otherCPUjobs."
+    },
+    {
+      "architecture": "x86_64",
+      "sample_rate": 48000,
+      "audio_minutes": 120,
+      "frames": 345600000,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-x86_64-48000",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-x86_64-48000",
+        "--arch",
+        "x86_64",
+        "--long",
+        "--select",
+        "long-audio-48000"
+      ],
+      "environment_set_by_unchanged_qualifier": {
+        "NOHARM_SOAK_SR": "48000"
+      },
+      "execution_status": "Planned; launch only after separate parent coordination, not with otherCPUjobs."
+    },
+    {
+      "architecture": "x86_64",
+      "sample_rate": 44100,
+      "audio_minutes": 120,
+      "frames": 317520000,
+      "out": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-x86_64-44100",
+      "command": [
+        "python3",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/scripts/qualify_autopitch_recovery.py",
+        "--build",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-frozen-owned-tools",
+        "--out",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-noharm08-x86_64-44100",
+        "--arch",
+        "x86_64",
+        "--long",
+        "--select",
+        "long-audio-44100"
+      ],
+      "environment_set_by_unchanged_qualifier": {
+        "NOHARM_SOAK_SR": "44100"
+      },
+      "execution_status": "Planned; launch only after separate parent coordination, not with otherCPUjobs."
+    }
+  ],
+  "limitations": [
+    "NoHarm01\u201307,09\u201312 are functional regressions and may run contended only after quiet-pilot release. Their elapsed durations are not quiet performance qualification.",
+    "Check08 processes120minutes of generated audio without wall-clock pacing; it is not a two-hour actual-device concert.",
+    "Check08 was never run on R7. Final result must say not run until completed on exactR8.",
+    "Check08 covers default Studio,512sample blocks, autoKey enabled and five-minute key changes; it does not establish everyLiveProfile/MIDI/Poly/device use case.",
+    "Check08 CPU-growth gate is wall-callback first10 versus last10 audio-minute mean\u22641.5; schedule it separately after competing qualification jobs finish, or explicitly preserve contention and avoid interpreting pass as device timing proof.",
+    "Check08 also requires finite output, no latency changes, no StudioFIFO underruns/fail-safe primes, RSS growth<50MB after10audio-minute baseline. AutoKey section-match counts and peak are report-only, not pass gates.",
+    "Original source gates and120minute duration remain unchanged. Failures/timeouts remain failures/timeouts; no shortened substitute or excluded windows.",
+    "Check12 after-warmup C++ callback/reset audit is distinct from the full allocator suite."
+  ]
+}

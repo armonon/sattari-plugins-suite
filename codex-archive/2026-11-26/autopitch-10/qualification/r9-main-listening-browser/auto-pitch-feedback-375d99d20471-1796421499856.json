@@ -1,0 +1,625 @@
+{
+  "schema": 1,
+  "packet_id": "375d99d20471c0462213be6ad0c7f5d594ab153ff6872cfbd77209c7f52e2bf9",
+  "started_utc": "2026-12-04T21:56:55.383Z",
+  "listener_entries": {
+    "clip-04-natural-studio": {
+      "trial_id": "clip-04-natural-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "AUTOMATION SMOKE TEST: post-reveal edit/export verified. No listening judgment or rating.",
+      "revealed_at": "2026-12-04T21:58:13.509Z",
+      "pre_reveal_snapshot": {
+        "preference": "",
+        "confidence": "",
+        "notes": "AUTOMATION SMOKE TEST: all 15 comparisons decoded and play/pause worked. No listening judgment or rating.",
+        "saved_at": "2026-12-04T21:58:10.176Z"
+      },
+      "edited_after_reveal": true,
+      "updated_at": "2026-12-04T21:58:19.527Z",
+      "saved_at": "2026-12-04T21:58:19.575Z"
+    },
+    "clip-04-live-extreme": {
+      "trial_id": "clip-04-live-extreme",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-04-hard-studio": {
+      "trial_id": "clip-04-hard-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-02-natural-studio": {
+      "trial_id": "clip-02-natural-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-02-live-extreme": {
+      "trial_id": "clip-02-live-extreme",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-02-hard-studio": {
+      "trial_id": "clip-02-hard-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-20-natural-studio": {
+      "trial_id": "clip-20-natural-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-20-live-extreme": {
+      "trial_id": "clip-20-live-extreme",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-20-hard-studio": {
+      "trial_id": "clip-20-hard-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-29-natural-studio": {
+      "trial_id": "clip-29-natural-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-29-live-extreme": {
+      "trial_id": "clip-29-live-extreme",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-29-hard-studio": {
+      "trial_id": "clip-29-hard-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-16-natural-studio": {
+      "trial_id": "clip-16-natural-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-16-live-extreme": {
+      "trial_id": "clip-16-live-extreme",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    },
+    "clip-16-hard-studio": {
+      "trial_id": "clip-16-hard-studio",
+      "preference": "",
+      "confidence": "",
+      "notes": "",
+      "revealed_at": null,
+      "pre_reveal_snapshot": null,
+      "edited_after_reveal": false
+    }
+  },
+  "events": [
+    {
+      "at": "2026-12-04T21:57:24.658Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "shared_gain",
+      "db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:24.667Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:24.767Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:25.178Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.4046666666666667
+    },
+    {
+      "at": "2026-12-04T21:57:25.448Z",
+      "trial_id": "clip-04-live-extreme",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:25.569Z",
+      "trial_id": "clip-04-live-extreme",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:25.829Z",
+      "trial_id": "clip-04-live-extreme",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.2553333333333334
+    },
+    {
+      "at": "2026-12-04T21:57:26.094Z",
+      "trial_id": "clip-04-hard-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:26.206Z",
+      "trial_id": "clip-04-hard-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:26.462Z",
+      "trial_id": "clip-04-hard-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.25
+    },
+    {
+      "at": "2026-12-04T21:57:26.728Z",
+      "trial_id": "clip-02-natural-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:26.847Z",
+      "trial_id": "clip-02-natural-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:27.094Z",
+      "trial_id": "clip-02-natural-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.23933333333333362
+    },
+    {
+      "at": "2026-12-04T21:57:27.361Z",
+      "trial_id": "clip-02-live-extreme",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:27.474Z",
+      "trial_id": "clip-02-live-extreme",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:27.726Z",
+      "trial_id": "clip-02-live-extreme",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.2446666666666668
+    },
+    {
+      "at": "2026-12-04T21:57:27.999Z",
+      "trial_id": "clip-02-hard-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:28.110Z",
+      "trial_id": "clip-02-hard-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:28.361Z",
+      "trial_id": "clip-02-hard-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.2446666666666668
+    },
+    {
+      "at": "2026-12-04T21:57:28.631Z",
+      "trial_id": "clip-20-natural-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:28.709Z",
+      "trial_id": "clip-20-natural-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:28.993Z",
+      "trial_id": "clip-20-natural-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.27666666666666684
+    },
+    {
+      "at": "2026-12-04T21:57:29.258Z",
+      "trial_id": "clip-20-live-extreme",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:29.348Z",
+      "trial_id": "clip-20-live-extreme",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:29.627Z",
+      "trial_id": "clip-20-live-extreme",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.27133333333333365
+    },
+    {
+      "at": "2026-12-04T21:57:29.893Z",
+      "trial_id": "clip-20-hard-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:29.976Z",
+      "trial_id": "clip-20-hard-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:30.260Z",
+      "trial_id": "clip-20-hard-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.2766666666666664
+    },
+    {
+      "at": "2026-12-04T21:57:30.527Z",
+      "trial_id": "clip-29-natural-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:30.621Z",
+      "trial_id": "clip-29-natural-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:30.895Z",
+      "trial_id": "clip-29-natural-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.266
+    },
+    {
+      "at": "2026-12-04T21:57:31.161Z",
+      "trial_id": "clip-29-live-extreme",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:31.261Z",
+      "trial_id": "clip-29-live-extreme",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:31.528Z",
+      "trial_id": "clip-29-live-extreme",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.2606666666666664
+    },
+    {
+      "at": "2026-12-04T21:57:31.793Z",
+      "trial_id": "clip-29-hard-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:31.899Z",
+      "trial_id": "clip-29-hard-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:32.162Z",
+      "trial_id": "clip-29-hard-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.2606666666666664
+    },
+    {
+      "at": "2026-12-04T21:57:32.427Z",
+      "trial_id": "clip-16-natural-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:32.533Z",
+      "trial_id": "clip-16-natural-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:32.795Z",
+      "trial_id": "clip-16-natural-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.25533333333333275
+    },
+    {
+      "at": "2026-12-04T21:57:33.063Z",
+      "trial_id": "clip-16-live-extreme",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:33.165Z",
+      "trial_id": "clip-16-live-extreme",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:33.428Z",
+      "trial_id": "clip-16-live-extreme",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.2553333333333345
+    },
+    {
+      "at": "2026-12-04T21:57:33.699Z",
+      "trial_id": "clip-16-hard-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:57:33.805Z",
+      "trial_id": "clip-16-hard-studio",
+      "type": "play",
+      "source": "A",
+      "view": "aligned",
+      "position": 0,
+      "gain_db": -24
+    },
+    {
+      "at": "2026-12-04T21:57:34.059Z",
+      "trial_id": "clip-16-hard-studio",
+      "type": "pause",
+      "source": "A",
+      "view": "aligned",
+      "position": 0.24466666666666725
+    },
+    {
+      "at": "2026-12-04T21:58:10.119Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "select_trial"
+    },
+    {
+      "at": "2026-12-04T21:58:10.176Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "save",
+      "after_reveal": false
+    },
+    {
+      "at": "2026-12-04T21:58:13.509Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "reveal"
+    },
+    {
+      "at": "2026-12-04T21:58:19.575Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "save",
+      "after_reveal": true
+    },
+    {
+      "at": "2026-12-04T21:58:19.856Z",
+      "trial_id": "clip-04-natural-studio",
+      "type": "export"
+    }
+  ],
+  "exported_utc": "2026-12-04T21:58:19.856Z",
+  "scope": "Human feedback on offline fixed-preset file renders; no automatic verdict or live-host qualification.",
+  "shared_gain_db_at_export": 0,
+  "packet_seed": "autopitch-listening-20261204-r4-r9-final-v1",
+  "identities": [
+    {
+      "trial_id": "clip-04-natural-studio",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-04-live-extreme",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-04-hard-studio",
+      "A": "R9",
+      "B": "R4",
+      "plugin_sha256_A": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "plugin_sha256_B": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7"
+    },
+    {
+      "trial_id": "clip-02-natural-studio",
+      "A": "R9",
+      "B": "R4",
+      "plugin_sha256_A": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "plugin_sha256_B": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7"
+    },
+    {
+      "trial_id": "clip-02-live-extreme",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-02-hard-studio",
+      "A": "R9",
+      "B": "R4",
+      "plugin_sha256_A": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "plugin_sha256_B": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7"
+    },
+    {
+      "trial_id": "clip-20-natural-studio",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-20-live-extreme",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-20-hard-studio",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-29-natural-studio",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-29-live-extreme",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-29-hard-studio",
+      "A": "R9",
+      "B": "R4",
+      "plugin_sha256_A": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "plugin_sha256_B": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7"
+    },
+    {
+      "trial_id": "clip-16-natural-studio",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-16-live-extreme",
+      "A": "R4",
+      "B": "R9",
+      "plugin_sha256_A": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7",
+      "plugin_sha256_B": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5"
+    },
+    {
+      "trial_id": "clip-16-hard-studio",
+      "A": "R9",
+      "B": "R4",
+      "plugin_sha256_A": "8f7b186fdcfb6e822b7210007159dd7e150be918ad47d5bbef33fd130921b6c5",
+      "plugin_sha256_B": "542797ba72aae79b32718a6d49938e7bab4eed57baa14c7fb9456a206981e2f7"
+    }
+  ]
+}

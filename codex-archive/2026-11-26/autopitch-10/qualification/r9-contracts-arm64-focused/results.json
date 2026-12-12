@@ -1,0 +1,162 @@
+[
+  {
+    "name": "live-yin",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchLiveYinContract"
+    ],
+    "executable_sha256": "a9f17d47c7361640b53397954959f1f64aff733fc5208dfb3d1c38b66193d15c",
+    "started_utc": "2026-12-04T21:10:33.970418+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 2.7438170419773087,
+    "executable_sha256_after": "a9f17d47c7361640b53397954959f1f64aff733fc5208dfb3d1c38b66193d15c",
+    "executable_unchanged": true
+  },
+  {
+    "name": "extreme-wrap",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchExtremeWrapContinuityContract"
+    ],
+    "executable_sha256": "ed18333b72bff0ea1bf6813e295df19bd4e658ba98ea573eb96b4a4738b88596",
+    "started_utc": "2026-12-04T21:10:36.715897+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.7081532499287277,
+    "executable_sha256_after": "ed18333b72bff0ea1bf6813e295df19bd4e658ba98ea573eb96b4a4738b88596",
+    "executable_unchanged": true
+  },
+  {
+    "name": "fractional-grain",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchFractionalGrainContract"
+    ],
+    "executable_sha256": "a3f861c5945a86cb077166208e2087a0ccd1c6dbba6826364ec06cbb102d3f10",
+    "started_utc": "2026-12-04T21:10:37.426058+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.4508475409820676,
+    "executable_sha256_after": "a3f861c5945a86cb077166208e2087a0ccd1c6dbba6826364ec06cbb102d3f10",
+    "executable_unchanged": true
+  },
+  {
+    "name": "supported-pitch",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchSupportedPitchContract"
+    ],
+    "executable_sha256": "3f7422ff9bd4ae5b53b3ab2cd11f02bdfa983db56c072502622ee96bd7922845",
+    "started_utc": "2026-12-04T21:10:37.878467+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 0.6410678749671206,
+    "executable_sha256_after": "3f7422ff9bd4ae5b53b3ab2cd11f02bdfa983db56c072502622ee96bd7922845",
+    "executable_unchanged": true
+  },
+  {
+    "name": "studio-reacquisition",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchStudioReacquisitionContract"
+    ],
+    "executable_sha256": "aaae7f5d50fb7a300043172ca6ca67a4b3c0a89a2ac26570c8bc642bcfed1476",
+    "started_utc": "2026-12-04T21:10:38.537256+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 17.25053429196123,
+    "executable_sha256_after": "aaae7f5d50fb7a300043172ca6ca67a4b3c0a89a2ac26570c8bc642bcfed1476",
+    "executable_unchanged": true
+  },
+  {
+    "name": "nearest-enabled",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNearestEnabledContract"
+    ],
+    "executable_sha256": "75710b892d78575f7f03c466425df586fea6cbade66a7176ef9d0a703cfec41d",
+    "started_utc": "2026-12-04T21:10:55.822510+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 11.16961458302103,
+    "executable_sha256_after": "75710b892d78575f7f03c466425df586fea6cbade66a7176ef9d0a703cfec41d",
+    "executable_unchanged": true
+  },
+  {
+    "name": "transpose-analysis",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchTransposeAnalysisContract"
+    ],
+    "executable_sha256": "fa6a91fc04ae21b918b8e3cf22ee774f87197b3a8a32675ba197b012f73b2d8a",
+    "started_utc": "2026-12-04T21:11:07.040008+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 39.201012791949324,
+    "executable_sha256_after": "fa6a91fc04ae21b918b8e3cf22ee774f87197b3a8a32675ba197b012f73b2d8a",
+    "executable_unchanged": true
+  },
+  {
+    "name": "guidance-reset",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRubberBandGuidanceResetContract"
+    ],
+    "executable_sha256": "a51cc2edfd7eb17fbf1d3e6d7aa5c7b27fc3b6d0d50176cb7089773dc5353fec",
+    "started_utc": "2026-12-04T21:11:46.259266+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 94.24396183399949,
+    "executable_sha256_after": "a51cc2edfd7eb17fbf1d3e6d7aa5c7b27fc3b6d0d50176cb7089773dc5353fec",
+    "executable_unchanged": true
+  },
+  {
+    "name": "resampler-capacity",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchResamplerCapacityContract"
+    ],
+    "executable_sha256": "1374f7fccba95c77151684c3fc6710eabe936938e478d9898d46961b94858c8e",
+    "started_utc": "2026-12-04T21:13:20.510662+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 2.4433852090733126,
+    "executable_sha256_after": "1374f7fccba95c77151684c3fc6710eabe936938e478d9898d46961b94858c8e",
+    "executable_unchanged": true
+  },
+  {
+    "name": "rational-search",
+    "command": [
+      "/usr/bin/arch",
+      "-arm64",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchRationalSearchContract"
+    ],
+    "executable_sha256": "37a9b7845ac44145eda6ebe73ac91f5b304b741ac1cd9a7689c3bc460134ebfd",
+    "started_utc": "2026-12-04T21:13:22.959508+00:00",
+    "architecture": "arm64",
+    "test_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 8.248317208024673,
+    "executable_sha256_after": "37a9b7845ac44145eda6ebe73ac91f5b304b741ac1cd9a7689c3bc460134ebfd",
+    "executable_unchanged": true
+  }
+]

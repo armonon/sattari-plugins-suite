@@ -1,0 +1,30 @@
+[
+  {
+    "clip": 2,
+    "architecture": "arm64",
+    "decoded_frames": 960000,
+    "decoded_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+    "identical_to_canonical": true
+  },
+  {
+    "clip": 2,
+    "architecture": "x86_64",
+    "decoded_frames": 960000,
+    "decoded_pcm_sha256": "bd4d2f25d33ccb3376d2bf920cf321c5f62fff3d1042043345ec9f145059244b",
+    "identical_to_canonical": true
+  },
+  {
+    "clip": 28,
+    "architecture": "arm64",
+    "decoded_frames": 619095,
+    "decoded_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+    "identical_to_canonical": true
+  },
+  {
+    "clip": 28,
+    "architecture": "x86_64",
+    "decoded_frames": 619095,
+    "decoded_pcm_sha256": "32db78e238d5508a969785233ab07c2e1d0af493a3d5097420978d4a9f644a18",
+    "identical_to_canonical": true
+  }
+]

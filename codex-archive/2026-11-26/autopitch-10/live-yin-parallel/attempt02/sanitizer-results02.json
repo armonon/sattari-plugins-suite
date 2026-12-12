@@ -1,0 +1,12 @@
+[
+  {
+    "mode": "kernels",
+    "exit": 1,
+    "log": "sanitizer-o3-kernels.log"
+  },
+  {
+    "mode": "history",
+    "exit": 0,
+    "log": "sanitizer-o3-history.log"
+  }
+]

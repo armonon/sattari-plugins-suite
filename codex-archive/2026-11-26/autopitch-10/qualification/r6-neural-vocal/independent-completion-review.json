@@ -1,0 +1,273 @@
+{
+  "reviewed_utc": "2026-12-04T19:57:57.543446+00:00",
+  "status": "Complete160/160 frozenR6 synchronous offline neural/fused feature evaluation independently checked.",
+  "binary_sha256": "205bada628cfbe670eab6d588cbf7f23a31fdee3debe2b40d80b63fa8a4f0e0a",
+  "scorer_sha256": "84e3a2beb2bb8a41b6eb54174614131877e2823344a1d898283e87bcc1ace7d6",
+  "metrics_sha256": "d3bdd4b4de0fc50a1bd5e02a4a9a7ff9f14cee0d053f50d83576d4a0e6a06e00",
+  "comparison_sha256": "254fc69abaaa3fcb07626f98dc6e1be5fac66cc1b2fd1ee4c43eea77e1e200b4",
+  "all_reference_denominators_identical": true,
+  "actual_inference_totals": {
+    "inferred": 1137196,
+    "consumed": 1137196,
+    "used_for_fusion": 760621,
+    "stale_rejected": 0
+  },
+  "causal_all_reference_summary": [
+    {
+      "profile": "Extreme",
+      "macro": {
+        "rpa50": {
+          "neural_off": 0.7852690606800902,
+          "offline_neural_on": 0.80612294835799,
+          "delta_percentage_points": 2.0853887677899863
+        },
+        "rpa20": {
+          "neural_off": 0.5375485320876526,
+          "offline_neural_on": 0.5428616722001312,
+          "delta_percentage_points": 0.531314011247852
+        },
+        "rca50": {
+          "neural_off": 0.8036405427930756,
+          "offline_neural_on": 0.8196166131862641,
+          "delta_percentage_points": 1.597607039318849
+        },
+        "voicing_recall": {
+          "neural_off": 0.968948902888157,
+          "offline_neural_on": 0.9833578939655571,
+          "delta_percentage_points": 1.4408991077400013
+        },
+        "voicing_false_alarm": {
+          "neural_off": 0.4828094258072152,
+          "offline_neural_on": 0.488630736624296,
+          "delta_percentage_points": 0.5821310817080816
+        },
+        "voicing_precision": {
+          "neural_off": 0.7988519108728298,
+          "offline_neural_on": 0.7996044444506708,
+          "delta_percentage_points": 0.0752533577840997
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "neural_off": 0.8102671590523622,
+          "offline_neural_on": 0.8196836679662323,
+          "delta_percentage_points": 0.9416508913870025
+        },
+        "gross_error200_when_both_voiced": {
+          "neural_off": 0.04129543885778293,
+          "offline_neural_on": 0.028874184043605124,
+          "delta_percentage_points": -1.242125481417781
+        },
+        "octave_error_when_both_voiced": {
+          "neural_off": 0.018910868190595165,
+          "offline_neural_on": 0.013720309866962242,
+          "delta_percentage_points": -0.5190558323632923
+        },
+        "median_abs_cents_when_both_voiced": {
+          "neural_off": 44.75591723505003,
+          "offline_neural_on": 18.285921746888462
+        }
+      },
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "clips_improved": 34,
+      "clips_unchanged": 0,
+      "clips_declined": 6
+    },
+    {
+      "profile": "Range",
+      "macro": {
+        "rpa50": {
+          "neural_off": 0.7023236025120465,
+          "offline_neural_on": 0.8053113806965015,
+          "delta_percentage_points": 10.298777818445505
+        },
+        "rpa20": {
+          "neural_off": 0.42901175533982594,
+          "offline_neural_on": 0.5425048170603581,
+          "delta_percentage_points": 11.34930617205322
+        },
+        "rca50": {
+          "neural_off": 0.7181208184365528,
+          "offline_neural_on": 0.8185573868265074,
+          "delta_percentage_points": 10.043656838995451
+        },
+        "voicing_recall": {
+          "neural_off": 0.9529597202521316,
+          "offline_neural_on": 0.9792511066564643,
+          "delta_percentage_points": 2.6291386404332706
+        },
+        "voicing_false_alarm": {
+          "neural_off": 0.43507257471900196,
+          "offline_neural_on": 0.44435091257338283,
+          "delta_percentage_points": 0.9278337854380869
+        },
+        "voicing_precision": {
+          "neural_off": 0.8127196715420844,
+          "offline_neural_on": 0.8142080014970434,
+          "delta_percentage_points": 0.14883299549590667
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "neural_off": 0.7367593311023594,
+          "offline_neural_on": 0.8222708206728434,
+          "delta_percentage_points": 8.551148957048404
+        },
+        "gross_error200_when_both_voiced": {
+          "neural_off": 0.043805374787992735,
+          "offline_neural_on": 0.02686427765195115,
+          "delta_percentage_points": -1.6941097136041583
+        },
+        "octave_error_when_both_voiced": {
+          "neural_off": 0.016534043890826657,
+          "offline_neural_on": 0.013536546216201767,
+          "delta_percentage_points": -0.29974976746248905
+        },
+        "median_abs_cents_when_both_voiced": {
+          "neural_off": 40.96191525131244,
+          "offline_neural_on": 18.193850207559464
+        }
+      },
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "clips_improved": 40,
+      "clips_unchanged": 0,
+      "clips_declined": 0
+    },
+    {
+      "profile": "Studio",
+      "macro": {
+        "rpa50": {
+          "neural_off": 0.8005850676938813,
+          "offline_neural_on": 0.8007986704150042,
+          "delta_percentage_points": 0.021360272112291856
+        },
+        "rpa20": {
+          "neural_off": 0.5401863689796811,
+          "offline_neural_on": 0.5402310228024254,
+          "delta_percentage_points": 0.004465382274432272
+        },
+        "rca50": {
+          "neural_off": 0.8135281566578103,
+          "offline_neural_on": 0.8137417593789331,
+          "delta_percentage_points": 0.021360272112280754
+        },
+        "voicing_recall": {
+          "neural_off": 0.9639727084374956,
+          "offline_neural_on": 0.9648905673441437,
+          "delta_percentage_points": 0.09178589066480836
+        },
+        "voicing_false_alarm": {
+          "neural_off": 0.25690400515913425,
+          "offline_neural_on": 0.2668288944631093,
+          "delta_percentage_points": 0.992488930397506
+        },
+        "voicing_precision": {
+          "neural_off": 0.8835382385833606,
+          "offline_neural_on": 0.880067241292809,
+          "delta_percentage_points": -0.34709972905515585
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "neural_off": 0.8298115626785305,
+          "offline_neural_on": 0.8292774452810356,
+          "delta_percentage_points": -0.0534117397494871
+        },
+        "gross_error200_when_both_voiced": {
+          "neural_off": 0.022256862118888283,
+          "offline_neural_on": 0.022479333123309252,
+          "delta_percentage_points": 0.022247100442096893
+        },
+        "octave_error_when_both_voiced": {
+          "neural_off": 0.013502614183057357,
+          "offline_neural_on": 0.013472398023245949,
+          "delta_percentage_points": -0.0030216159811408475
+        },
+        "median_abs_cents_when_both_voiced": {
+          "neural_off": 17.87425707732108,
+          "offline_neural_on": 17.892263650858116
+        }
+      },
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "clips_improved": 11,
+      "clips_unchanged": 29,
+      "clips_declined": 0
+    },
+    {
+      "profile": "Ultra",
+      "macro": {
+        "rpa50": {
+          "neural_off": 0.7351435620065602,
+          "offline_neural_on": 0.8039545093675731,
+          "delta_percentage_points": 6.881094736101289
+        },
+        "rpa20": {
+          "neural_off": 0.5170798904831294,
+          "offline_neural_on": 0.5420646672756282,
+          "delta_percentage_points": 2.4984776792498775
+        },
+        "rca50": {
+          "neural_off": 0.7466719146505831,
+          "offline_neural_on": 0.8171081306488036,
+          "delta_percentage_points": 7.043621599822048
+        },
+        "voicing_recall": {
+          "neural_off": 0.9016598366910415,
+          "offline_neural_on": 0.9735730288761403,
+          "delta_percentage_points": 7.191319218509873
+        },
+        "voicing_false_alarm": {
+          "neural_off": 0.3554965236910889,
+          "offline_neural_on": 0.39560056042092145,
+          "delta_percentage_points": 4.010403672983253
+        },
+        "voicing_precision": {
+          "neural_off": 0.8322535482137472,
+          "offline_neural_on": 0.8297992007923488,
+          "delta_percentage_points": -0.2454347421398384
+        },
+        "pitch_accuracy50_when_both_voiced": {
+          "neural_off": 0.8086424032629298,
+          "offline_neural_on": 0.8251333094792163,
+          "delta_percentage_points": 1.649090621628646
+        },
+        "gross_error200_when_both_voiced": {
+          "neural_off": 0.038925732018568984,
+          "offline_neural_on": 0.025604521656449886,
+          "delta_percentage_points": -1.3321210362119098
+        },
+        "octave_error_when_both_voiced": {
+          "neural_off": 0.013019842380857424,
+          "offline_neural_on": 0.013570193839466352,
+          "delta_percentage_points": 0.05503514586089279
+        },
+        "median_abs_cents_when_both_voiced": {
+          "neural_off": 18.668830217659288,
+          "offline_neural_on": 18.03934339565239
+        }
+      },
+      "denominators": {
+        "ref_voiced": 92966,
+        "ref_unvoiced": 47816,
+        "excluded_outside_range": 0
+      },
+      "clips_improved": 25,
+      "clips_unchanged": 0,
+      "clips_declined": 15
+    }
+  ],
+  "limits": [
+    "FrozenR6 feature evidence; not currentR8 release qualification.",
+    "Synchronous offline inference is not realtime asynchronous scheduling evidence.",
+    "Causal availability scoring only; nominal YIN-window-centre columns are not interpreted for neural/fused results.",
+    "Public annotated regression dataset, not blind/unseen holdout; labels describe sungF0, not intended correction target.",
+    "False alarms include reference voicing boundaries and causal hold/lag; no per-clip listening claim or automatic audible-correction claim.",
+    "All clip declines are retained in comparison; no retuning."
+  ]
+}

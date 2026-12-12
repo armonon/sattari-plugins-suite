@@ -1,0 +1,23 @@
+{
+  "utc": "2026-12-04T21:47:01.227549+00:00",
+  "packet_id": "14965dbc3e4a977e3d973b5cd3b0d5f232cdaabb9e8f2c2c390883ed24e8a666",
+  "origin": "http://127.0.0.1:8767/",
+  "browser": "Codex in-app browser; separate from locked native Mac desktop",
+  "browser_audio_output_rate": 48000,
+  "scope": "Real browser transport/feedback smoke, not subjective listening or physical audio-device quality",
+  "observed_passes": [
+    "All4 trial selections loaded and playback position advanced",
+    "Clip02 Ultra A\u2192B\u2192dry kept file time",
+    "Pause froze position and changed button to Play",
+    "Raw processed duration21s versus aligned20s",
+    "Seek to20.9s reached end21s and showed End of B",
+    "Synthetic notes survived reload",
+    "Reveal kept exact pre-reveal notes and identities",
+    "Post-reveal edit flag and new notes exported in real downloaded JSON",
+    "No browser warning/error logs"
+  ],
+  "observed_failure": "Pause left status saying Playing; subsequent paused view/source switches retained stale source/view. Fixed packet must be browser rechecked.",
+  "human_ratings_supplied": false,
+  "synthetic_feedback_export": "auto-pitch-feedback-14965dbc3e4a-1796420741177.json",
+  "synthetic_feedback_sha256": "de3d836ebcc33c3102535b9248b63eb1991f99d011a52543a36407279ffde021"
+}

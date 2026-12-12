@@ -1,0 +1,111 @@
+{
+  "compile_command": [
+    "clang++",
+    "-O2",
+    "-std=c++17",
+    "-fobjc-arc",
+    "-arch",
+    "arm64",
+    "-arch",
+    "x86_64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/cpu_gate_control.mm",
+    "-framework",
+    "Cocoa",
+    "-framework",
+    "AudioToolbox",
+    "-o",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/cpu-gate-control"
+  ],
+  "binary_sha256": "881611834cd598de06e06af08840e8220d89d91afefb6dca8cbb167866fd563c",
+  "actual_harness_source_sha256": "825133a615f573db12e2054ca27c18db65e3b09da47345cc0afaa68de04acfd1",
+  "runs": [
+    {
+      "name": "self-test",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v13",
+        "budget-self-test"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "passed": true,
+      "log_sha256": "4c00f9b4af87d6e17ab9c23bd8735dfd70dc424c976a58201633e56f93f2df24",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/self-test-arm64.log"
+    },
+    {
+      "name": "positive",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/cpu-gate-control"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "passed": true,
+      "log_sha256": "0a98aa824a52f4664467f218d9d1845248de868e070607c3db900ce55d77d2ce",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/positive-arm64.log"
+    },
+    {
+      "name": "negative",
+      "architecture": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/cpu-gate-control",
+        "negative"
+      ],
+      "exit": 1,
+      "expected_exit": 1,
+      "passed": true,
+      "log_sha256": "4a2946d289e26469e54852ab69f8d9b8cf1b29ecbda0d03eea76daad2277faad",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/negative-arm64.log"
+    },
+    {
+      "name": "self-test",
+      "architecture": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v13",
+        "budget-self-test"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "passed": true,
+      "log_sha256": "4c00f9b4af87d6e17ab9c23bd8735dfd70dc424c976a58201633e56f93f2df24",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/self-test-x86_64.log"
+    },
+    {
+      "name": "positive",
+      "architecture": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/cpu-gate-control"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "passed": true,
+      "log_sha256": "0a98aa824a52f4664467f218d9d1845248de868e070607c3db900ce55d77d2ce",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/positive-x86_64.log"
+    },
+    {
+      "name": "negative",
+      "architecture": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/cpu-gate-control",
+        "negative"
+      ],
+      "exit": 1,
+      "expected_exit": 1,
+      "passed": true,
+      "log_sha256": "4a2946d289e26469e54852ab69f8d9b8cf1b29ecbda0d03eea76daad2277faad",
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/v13-harness-repair/negative-x86_64.log"
+    }
+  ]
+}

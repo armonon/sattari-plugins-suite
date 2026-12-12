@@ -1,0 +1,48 @@
+{
+  "utc": "2026-12-04T16:41:04.905243+00:00",
+  "status": "candidate installed; original preserved",
+  "original": "/Users/lillypad/Library/Audio/Plug-Ins/Components/Sattari Auto Pitch.component",
+  "backup": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/original-installed/Sattari Auto Pitch.component",
+  "candidate": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r5/bundles/AU/Sattari Auto Pitch.component",
+  "original_inventory": {
+    "Contents/Info.plist": {
+      "bytes": 1647,
+      "sha256": "f028ec45720dd83af08da055b9d1cafda81ef04b5ecbbcf9995b90b4e4511356"
+    },
+    "Contents/MacOS/Sattari Auto Pitch": {
+      "bytes": 14269840,
+      "sha256": "0277f31337be92dafa14029ef19c89a0336a396f6adcde689f6c476f3a7ac7e2"
+    },
+    "Contents/PkgInfo": {
+      "bytes": 8,
+      "sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11"
+    },
+    "Contents/_CodeSignature/CodeResources": {
+      "bytes": 2200,
+      "sha256": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b"
+    }
+  },
+  "candidate_inventory": {
+    "Contents/Frameworks/libonnxruntime.1.22.0.dylib": {
+      "bytes": 70926144,
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0"
+    },
+    "Contents/Info.plist": {
+      "bytes": 1891,
+      "sha256": "bb5567de184f4ebe52b01462bd62bbcc6d474596a7322f1aa30c3481043f8ec0"
+    },
+    "Contents/MacOS/Sattari Auto Pitch": {
+      "bytes": 18943984,
+      "sha256": "2d9678863ce5e4326fdfd5773cbd5aaa27b493782fc99409d07e84449c7eac2d"
+    },
+    "Contents/PkgInfo": {
+      "bytes": 8,
+      "sha256": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11"
+    },
+    "Contents/_CodeSignature/CodeResources": {
+      "bytes": 2504,
+      "sha256": "e4e6eb03836264fc09b3b2ae790e269f2138ac999f5f14060798bc8b7a74255a"
+    }
+  },
+  "scope": "temporary MainStage qualification; restore original after test"
+}

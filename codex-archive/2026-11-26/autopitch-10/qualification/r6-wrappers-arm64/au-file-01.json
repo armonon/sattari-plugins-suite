@@ -1,0 +1,51 @@
+{
+  "name": "au-file-01",
+  "format": "au",
+  "mode": "file",
+  "architecture": "arm64",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r6/bundles/AU/Sattari Auto Pitch.component",
+    "file",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_1.wav",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r6-wrappers-arm64/local-audio/au-file-01"
+  ],
+  "started_utc": "2026-12-04T17:37:48.202465+00:00",
+  "plugin_sha256_before": "7e12c386d00a0613d7a72a7fbb10b2daa1229dca57a064e0575e2c0f94a434cd",
+  "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+  "input": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus/Audio/vocadito_1.wav",
+  "input_sha256": "2dea9602d47febb7c002c09455ff184e44a4c20eba65d38207f8bbbaadc40c1e",
+  "exit_code": 0,
+  "elapsed_seconds": 34.26690825005062,
+  "plugin_sha256_after": "7e12c386d00a0613d7a72a7fbb10b2daa1229dca57a064e0575e2c0f94a434cd",
+  "unchanged_plugin": true,
+  "unchanged_harness": true,
+  "summary_lines": [
+    "SUMMARY checks=12 failures=0"
+  ],
+  "checks": 12,
+  "failures": 0,
+  "input_sha256_after": "2dea9602d47febb7c002c09455ff184e44a4c20eba65d38207f8bbbaadc40c1e",
+  "unchanged_input": true,
+  "outputs": {
+    "local-audio/au-file-01-profile0.wav": {
+      "sha256": "fbb4202a517ae678ba3d9b81bff633ba3e1e3f89755374b70812ceeddf240fcc",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-01-profile1.wav": {
+      "sha256": "0e3b6205803b8d0382cf356107b2635dfb1eccf7834d90127e62860e32007784",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-01-profile2.wav": {
+      "sha256": "4c9701919775e94fa637168984e2a2c43d5ddb290424a373ae6bcf80fb249ff1",
+      "bytes": 7684096
+    },
+    "local-audio/au-file-01-profile3.wav": {
+      "sha256": "aba0d5726fd20e3ed19aa7f6d39832100ff62a9a49bb73183c31df326945f1c1",
+      "bytes": 7684096
+    }
+  },
+  "passed": true
+}

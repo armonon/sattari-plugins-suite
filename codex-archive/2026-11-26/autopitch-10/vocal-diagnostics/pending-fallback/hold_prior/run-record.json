@@ -1,0 +1,93 @@
+{
+  "policy": "hold_prior",
+  "started_utc": "2026-12-04T19:36:34.892543+00:00",
+  "scope": "Functional scratch comparison, not callback performance. Frozen plan and unchanged synthetic gates.",
+  "header_sha256": "0f7d7b1ae0d46b865cf626675b481988bfa733fbd89c69ccd7ddd762eed04799",
+  "runs": [
+    {
+      "name": "actual",
+      "architecture": "arm64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 1.1434748340398073,
+      "binary_sha256": "9ef237b6089aa4225d73abc23d37c494c2270d922607671d4ebb05fd66d68d98",
+      "source_sha256": "1890ff6cca3a8f894fe66356a9a6909a02d451dc59611e35362a903edafc3aab",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/actual_engine_diagnostic.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior/actual"
+      ]
+    },
+    {
+      "name": "development",
+      "architecture": "arm64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 15.70968550001271,
+      "binary_sha256": "ace01d10bb0ce5816903f4280913d338ba45cbbb91fc0f603d079aec3446dc7a",
+      "source_sha256": "b96a0aec82d2bead642b454d52591de4078dbc757d32a67becb2b82afa4709f9",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/development_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior/development"
+      ]
+    },
+    {
+      "name": "generalization",
+      "architecture": "arm64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 81.57138025003951,
+      "binary_sha256": "0c77c26de69b36cdb10c62f68d05b1c52e84f75b508d333acdbe45d87f8e4ac0",
+      "source_sha256": "90efadbe427f572a0f85638a3323120576c34fc8ce7c09cbb22349e2c7c47727",
+      "compile_command": [
+        "/usr/bin/clang++",
+        "-std=c++17",
+        "-O3",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/generalization.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-diagnostics/pending-fallback/hold_prior/generalization"
+      ]
+    },
+    {
+      "name": "actual",
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 4.945915833930485,
+      "binary_sha256": "9ef237b6089aa4225d73abc23d37c494c2270d922607671d4ebb05fd66d68d98"
+    },
+    {
+      "name": "development",
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 27.748496041051112,
+      "binary_sha256": "ace01d10bb0ce5816903f4280913d338ba45cbbb91fc0f603d079aec3446dc7a"
+    },
+    {
+      "name": "generalization",
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "elapsed_seconds_functional_contended": 96.82858845801093,
+      "binary_sha256": "0c77c26de69b36cdb10c62f68d05b1c52e84f75b508d333acdbe45d87f8e4ac0"
+    }
+  ],
+  "completed_utc": "2026-12-04T19:38:26.005890+00:00"
+}

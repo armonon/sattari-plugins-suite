@@ -1,0 +1,19 @@
+{
+  "purpose": "Post-score descriptive root-cause diagnostics; no production tuning or exclusions in primary results.",
+  "boundary_distance_seconds": [
+    0.05,
+    0.1,
+    0.2
+  ],
+  "boundary_definition": "Distance to nearest annotation frame marked voiced. Clip edges are not automatically voiced boundaries. after_offset/before_onset uses nearest voiced frame direction.",
+  "energy": "20 ms source-centred RMS, truncated at source edges; fixed dBFS bands below -60, -60..-40, -40..-20, >=-20; not acceptance thresholds.",
+  "error_bins": [
+    "dropout",
+    "within20",
+    "20_to_50",
+    "50_to_200",
+    "octave_within50",
+    "other_above200"
+  ],
+  "timing": "Original schema1 traces; causal untouched; nominal centres receive exactly minus one source sample. No fitted lag."
+}

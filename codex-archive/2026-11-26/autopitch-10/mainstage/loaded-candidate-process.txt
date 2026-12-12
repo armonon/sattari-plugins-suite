@@ -1,0 +1,2 @@
+COMMAND     PID     USER   FD   TYPE DEVICE SIZE/OFF     NODE NAME
+AUHosting 46391 lillypad  txt    REG   1,16 18943984 65382666 /Users/lillypad/Library/Audio/Plug-Ins/Components/Sattari Auto Pitch.component/Contents/MacOS/Sattari Auto Pitch

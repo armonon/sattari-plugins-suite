@@ -1,0 +1,48 @@
+{
+  "started_utc": "2026-12-04T22:01:06.818546+00:00",
+  "plan_sha256": "73d4111168d1beba858c526aba1f0fb1bb4701afa7454843b11db3bef2028bc9",
+  "supervisor_sha256": "1824c54ed0bb8460eede7ae69fd843bbd4d6ea5b4c25056af39c841464271b85",
+  "before": {
+    "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+    "source_clean": true,
+    "candidate_manifest_sha256": "ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1",
+    "verified_package_files": 18,
+    "harness_and_runner_pins": {
+      "run_sustained_v13.py": "d968b120489efc0a0bd905682390f46a4d55a82aa8f543fe1c2f0caca8f6182b",
+      "run_performance_v13.py": "ec7f224f9083aec77825d0655f677c88c5621e3b944ae4db6a69147128f7bd92",
+      "au-performance-probe-v13": "89890a00c7d5bd6e71689039945862d19947288d77cb68a934f11f15764ff9e5"
+    }
+  },
+  "gate_sha256": {
+    "qualification/r9-contract-ledger.json": "38300bfe91005fca6a38f5fe3d1b8ab6a9fd79bcdbfc47937efecc529a21f52d",
+    "qualification/r9-contract-postflight.json": "2ee30a1d9b472db60cd28519114cb6a93558680d8b2d349cf6ff7a30e41ae42b",
+    "qualification/r9-noharm-arm64/results.json": "62cf04761159182f8185a4a6f504546679b3688a47000c33eb2ce257d2f619b3",
+    "qualification/r9-wrappers-arm64/summary.json": "5c44a329513ddcfd49732b49a1ad2ffc8c2ae2dcc3d9cd596d3f5f4c2e2c7d7b",
+    "qualification/r9-noharm-x86_64/results.json": "defbeba2103ebf590e6eb2e1dfa64557eef8b6a755aeee1cc9c451ac8dd28442",
+    "qualification/r9-wrappers-x86_64/summary.json": "1efa7920cddea2f992aaaa7b2dc3d45e63e5e2a62d767376b8ac666fe2f27e63"
+  },
+  "system": {
+    "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t26.0.1\nBuildVersion:\t\t25A362",
+    "hardware": "Mac16,12\n25769803776\nApple M4"
+  },
+  "scope": "Five direct AU instances at48k/512 for7200s; ordinary OS/user background uncontrolled. Additional paired neural, browser and MainStage workload is recorded separately; this is not a quiet or physical-device endurance claim.",
+  "completed": false,
+  "command": [
+    "/opt/homebrew/opt/python@3.15/bin/python3.15",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_sustained_v13.py",
+    "--bundle",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/bundles/AU/Sattari Auto Pitch.component",
+    "--out",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/performance/r9-five-instance-endurance-v13/run",
+    "--seconds",
+    "7200"
+  ],
+  "coordinator_pid": 43919,
+  "caffeinate_command": [
+    "/usr/bin/caffeinate",
+    "-i",
+    "-w",
+    "43919"
+  ],
+  "caffeinate_pid": 43920
+}

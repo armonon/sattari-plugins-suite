@@ -1,0 +1,25 @@
+{
+  "registered_utc": "2026-12-04T19:33:58.055835+00:00",
+  "scope": "Scratch-only policy comparison after diagnosing two observed heavy-noise generalization regressions. No new production changes, no public-corpus tuning, no claim this reused synthetic matrix is unseen. Run only after parent releases CPU window.",
+  "source_commit": "f683c2f",
+  "baseline_header_sha256": "6ec88dd4d7072164b8b02681c22f927df7633833648938956aa9547ecf58885d",
+  "policies": {
+    "hold_prior": {
+      "header_sha256": "0f7d7b1ae0d46b865cf626675b481988bfa733fbd89c69ccd7ddd762eed04799",
+      "description": "While evidence-approved candidate confirmation remains pending, hold the previous published estimate. Existing periodicity-confidence reporting remains unchanged during hold; it is not a calibrated probability of the held fundamental.",
+      "no_new_state_or_thresholds": true
+    },
+    "supported_first": {
+      "header_sha256": "55d368afd77fda2d3b93f8674d17ef7de96e6fd90edd65ca156e10155c970e6b",
+      "description": "While evidence-approved candidate confirmation remains pending, hold the previous published estimate. Prefer the original pre-multiple YIN candidate only if within existing continuity band and its unchanged initial confidence gate; use that candidate confidence.",
+      "no_new_state_or_thresholds": true
+    }
+  },
+  "gates": [
+    "Existing 289 development contracts unchanged, including analytical gliss timing, allocation checks, octave/fifth/strong-harmonic transitions and explicit inherited one-hop glitch allowance.",
+    "Existing 1404 registered synthetic cases unchanged; no threshold relaxation and all new failures reported.",
+    "Actual Extreme engine traces for the two observed96k regressions; compare full/fast/selected/published error, confidence and genuine transition delay across the full matrix.",
+    "No completed release timing, persistence tolerance, evidence margin, continuity band, YIN selection threshold or entry/hold gate changes.",
+    "No corpus execution until policy justification and parent authorization."
+  ]
+}

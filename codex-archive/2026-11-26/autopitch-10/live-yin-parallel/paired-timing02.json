@@ -1,0 +1,79 @@
+{
+  "started_utc": "2026-12-04T20:42:43.334424+00:00",
+  "finished_utc": "2026-12-04T20:42:49.439396+00:00",
+  "scope": "Team-isolated component diagnostic; ordinary OS/user background uncontrolled. Not AU deadline qualification.",
+  "records": [
+    {
+      "name": "bench-arm64-0-baseline",
+      "arch": "arm64",
+      "variant": "baseline",
+      "start_utc": "2026-12-04T20:42:43.334610+00:00",
+      "end_utc": "2026-12-04T20:42:44.278956+00:00",
+      "exit": 0,
+      "log": "bench-arm64-0-baseline.log"
+    },
+    {
+      "name": "bench-arm64-1-candidate",
+      "arch": "arm64",
+      "variant": "candidate",
+      "start_utc": "2026-12-04T20:42:44.279037+00:00",
+      "end_utc": "2026-12-04T20:42:44.750704+00:00",
+      "exit": 0,
+      "log": "bench-arm64-1-candidate.log"
+    },
+    {
+      "name": "bench-arm64-2-candidate",
+      "arch": "arm64",
+      "variant": "candidate",
+      "start_utc": "2026-12-04T20:42:44.750967+00:00",
+      "end_utc": "2026-12-04T20:42:45.238482+00:00",
+      "exit": 0,
+      "log": "bench-arm64-2-candidate.log"
+    },
+    {
+      "name": "bench-arm64-3-baseline",
+      "arch": "arm64",
+      "variant": "baseline",
+      "start_utc": "2026-12-04T20:42:45.238554+00:00",
+      "end_utc": "2026-12-04T20:42:46.235434+00:00",
+      "exit": 0,
+      "log": "bench-arm64-3-baseline.log"
+    },
+    {
+      "name": "bench-x86_64-0-baseline",
+      "arch": "x86_64",
+      "variant": "baseline",
+      "start_utc": "2026-12-04T20:42:46.235500+00:00",
+      "end_utc": "2026-12-04T20:42:47.431614+00:00",
+      "exit": 0,
+      "log": "bench-x86_64-0-baseline.log"
+    },
+    {
+      "name": "bench-x86_64-1-candidate",
+      "arch": "x86_64",
+      "variant": "candidate",
+      "start_utc": "2026-12-04T20:42:47.431732+00:00",
+      "end_utc": "2026-12-04T20:42:47.890414+00:00",
+      "exit": 0,
+      "log": "bench-x86_64-1-candidate.log"
+    },
+    {
+      "name": "bench-x86_64-2-candidate",
+      "arch": "x86_64",
+      "variant": "candidate",
+      "start_utc": "2026-12-04T20:42:47.890503+00:00",
+      "end_utc": "2026-12-04T20:42:48.344390+00:00",
+      "exit": 0,
+      "log": "bench-x86_64-2-candidate.log"
+    },
+    {
+      "name": "bench-x86_64-3-baseline",
+      "arch": "x86_64",
+      "variant": "baseline",
+      "start_utc": "2026-12-04T20:42:48.344452+00:00",
+      "end_utc": "2026-12-04T20:42:49.439276+00:00",
+      "exit": 0,
+      "log": "bench-x86_64-3-baseline.log"
+    }
+  ]
+}

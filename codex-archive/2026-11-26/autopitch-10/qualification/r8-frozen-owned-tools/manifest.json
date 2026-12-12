@@ -1,0 +1,182 @@
+{
+  "status": "Frozen and idle; no DSP or UI execution performed. Parent quiet-pilot release required.",
+  "frozen_utc": "2026-12-04T20:13:56.612157+00:00",
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "source_clean": true,
+  "readiness": "Full universal build completed; root exact-target no-op verification and all33 tracked file hashes unchanged.",
+  "build_provenance": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/build-r8-provenance.json",
+  "build_provenance_sha256": "9c07c82d92e158bd1e6e1e4d3d9628d3034f67a2491cfd02f7773c1229e6da51",
+  "files": {
+    "AutoPitchNoHarm": {
+      "original": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchNoHarm",
+      "sha256": "7fd33e5de25d940f0b328a33a67983e6d268295a4ded5b768f802be893705cdd",
+      "bytes": 18453536,
+      "architectures": "x86_64 arm64",
+      "verified_against_root33file_manifest": true,
+      "dependency_listing_sha256": "330133c2484f6258c747a35c37d362b4881c17b4a4bf5cd8bd33c9c55ed1438b",
+      "rpaths": [
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib"
+      ]
+    },
+    "AutoPitchPopupControlsContract": {
+      "original": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchPopupControlsContract",
+      "sha256": "7eac7097ef1454cea831c7a27efce42a97cfc765ca034a8b106f4f06ba57646d",
+      "bytes": 17933856,
+      "architectures": "x86_64 arm64",
+      "verified_against_root33file_manifest": true,
+      "dependency_listing_sha256": "147c8ad7866e1fadf251d1c97c9521adf4ba28e5e0a39dcc6f15c32818700626",
+      "rpaths": [
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib"
+      ]
+    },
+    "libSattariAllocationAudit.dylib": {
+      "original": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/libSattariAllocationAudit.dylib",
+      "sha256": "0231abec0fa1154fe16f7b9130996aabd3feae08ef767939623bb7e3551dc488",
+      "bytes": 109616,
+      "architectures": "x86_64 arm64",
+      "verified_against_root33file_manifest": false,
+      "dependency_listing_sha256": "1f1c08e77165f69df505c4e4197586d2b902910f4743ba28142763d132ff5625",
+      "rpaths": []
+    }
+  },
+  "selected_production_sources": {
+    "plugins/auto-pitch/tools/auto_pitch_noharm.cpp": {
+      "sha256": "fcba393e508a9887858cae852350d6fbdea18b2dbb67288215da8d92b4312c90",
+      "bytes": 94793,
+      "copy": "source-identities/plugins/auto-pitch/tools/auto_pitch_noharm.cpp"
+    },
+    "plugins/auto-pitch/tests/popup_controls_contract.cpp": {
+      "sha256": "b1fd5a047965c8c93675367761f9a3ba7739098a5592660e1788c69b607d85ea",
+      "bytes": 11368,
+      "copy": "source-identities/plugins/auto-pitch/tests/popup_controls_contract.cpp"
+    },
+    "plugins/auto-pitch/tests/allocation_interposer.cpp": {
+      "sha256": "8881413fdeac6509a9d34b9df3ffb17b35420d2beed37853592e8444a11f6e3b",
+      "bytes": 9025,
+      "copy": "source-identities/plugins/auto-pitch/tests/allocation_interposer.cpp"
+    },
+    "plugins/auto-pitch/src/PluginProcessor.cpp": {
+      "sha256": "a9dc839315597ee9c4ff5dd82dde3c0a238cf4b05ec42f6c8d6fe59194ffe0d4",
+      "bytes": 385062,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginProcessor.cpp"
+    },
+    "plugins/auto-pitch/src/PluginProcessor.h": {
+      "sha256": "ef38623349a4e9ac960863fac8fdf4ee39699df50e720eef984caf6a31f4f550",
+      "bytes": 71410,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginProcessor.h"
+    },
+    "plugins/auto-pitch/src/PluginEditor.cpp": {
+      "sha256": "d70d95ebaef2404dfb7720f30da47ed555115bd317889f6950b867b1bef5de33",
+      "bytes": 143065,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginEditor.cpp"
+    },
+    "plugins/auto-pitch/src/PluginEditor.h": {
+      "sha256": "00f247d0f23d711876e8b566ae5f18bab7b064d14722155cd5602c481190b8a7",
+      "bytes": 22349,
+      "copy": "source-identities/plugins/auto-pitch/src/PluginEditor.h"
+    },
+    "plugins/auto-pitch/CMakeLists.txt": {
+      "sha256": "d9f3f511503553a2b366b5a4fe5ad6f26e904e11990c39f53cd792e925a13bbd",
+      "bytes": 29351,
+      "copy": "source-identities/plugins/auto-pitch/CMakeLists.txt"
+    },
+    "core/include/sattari_audio_core/SattariLivePitchEngine.h": {
+      "sha256": "1f034a1127aa3bd6a63e88b1630db729610b6ead230aa5a4e616eae818efdb76",
+      "bytes": 88273,
+      "copy": "source-identities/core/include/sattari_audio_core/SattariLivePitchEngine.h"
+    },
+    "core/include/sattari_audio_core/SattariCrepePitch.h": {
+      "sha256": "707c1974adfb066cec63498ee793eeac613a2034f030ef4a74173c5d1ae3f984",
+      "bytes": 18239,
+      "copy": "source-identities/core/include/sattari_audio_core/SattariCrepePitch.h"
+    },
+    "core/include/sattari_audio_core/SattariPitchFusion.h": {
+      "sha256": "4a5cfe08404f07280b9c06fbab8aca04b9428d7f261a922b9355e682b1980a9f",
+      "bytes": 4389,
+      "copy": "source-identities/core/include/sattari_audio_core/SattariPitchFusion.h"
+    },
+    "scripts/qualify_autopitch_recovery.py": {
+      "sha256": "aca9aeb155d0a875ac339d09b9b6e16d157893101ac5a097bef2d904512c39de",
+      "bytes": 5340,
+      "copy": "source-identities/scripts/qualify_autopitch_recovery.py"
+    },
+    "scripts/build_autopitch_recovery.sh": {
+      "sha256": "8fde10ec20e1596eb5dc50600d30d8bbabca98e6eebee54fcab6cefb9cb8742e",
+      "bytes": 2060,
+      "copy": "source-identities/scripts/build_autopitch_recovery.sh"
+    }
+  },
+  "supporting_evidence": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/build-r8-provenance.json": {
+      "sha256": "9c07c82d92e158bd1e6e1e4d3d9628d3034f67a2491cfd02f7773c1229e6da51",
+      "copy": "supporting-evidence/build-r8-provenance.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/harness-manifest-v12-listening-epoch.json": {
+      "sha256": "55110a39e3f40d549b17ff641b40782aaee1ab6951b4be20cb61158015b530d7",
+      "copy": "supporting-evidence/harness-manifest-v12-listening-epoch.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12.mm": {
+      "sha256": "24b25fe4afbfabcde18ded938b66c003f831f3626501269555d0f5a0e11fdc9f",
+      "copy": "supporting-evidence/au-listening-probe-v12.mm"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_listening_epoch_v12.py": {
+      "sha256": "9c2d3a289426e7f9eff13913818f86011d81ba0ae9bd768e1e39dfba1a0224c0",
+      "copy": "supporting-evidence/run_listening_epoch_v12.py"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-owned-qualification-plan-v2.json": {
+      "sha256": "9317c27456c46546f55bf9dcefe3330eaeef9154b4aea808ff3f0c296dd9ce39",
+      "copy": "supporting-evidence/r8-owned-qualification-plan-v2.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-comparison-plan.json": {
+      "sha256": "09fc785ddd54b16410f0d8ff7219dc508ebbfc76fc5e37ea7c950d81ece64e67",
+      "copy": "supporting-evidence/r8-canonical-comparison-plan.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py": {
+      "sha256": "cbeb7c282181111f6fd58e6edf99b5d5356e4f2e8e3f9fbe3f2209f61820f298",
+      "copy": "supporting-evidence/run_final_wrappers.py"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/compare_wrapper_pcm.py": {
+      "sha256": "b96c21a58188ac40fdeb49e815d1ed851e45b919427899a334e7197c45342744",
+      "copy": "supporting-evidence/compare_wrapper_pcm.py"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-plan.json": {
+      "sha256": "ec3132c80d8ad0e50345b9674c4f18ad5dc41430fc18bd461e52d696ab1c2b05",
+      "copy": "supporting-evidence/listening-epoch-r7-r8-plan.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-selection.json": {
+      "sha256": "254fa65324b7a3be2ee2442e2cfd770353731168c3bd503b39afe17eb98c056f",
+      "copy": "supporting-evidence/listening-epoch-r7-r8-selection.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-input-manifest.json": {
+      "sha256": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc",
+      "copy": "supporting-evidence/canonical-input-manifest.json"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-reread-verification.json": {
+      "sha256": "9197471585dcf51512146fd1f21a0c807e11e9ae08faed38e3b5ecca9f35cf1e",
+      "copy": "supporting-evidence/canonical-reread-verification.json"
+    }
+  },
+  "runtime_dependencies": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/source/third_party/onnxruntime-1.22.0/lib/libonnxruntime.1.22.0.dylib": {
+      "sha256": "e9bddda20261255b5eb04fe395ab291bb96163cee84f34f31f2ef8ac70f0b7a0",
+      "bytes": 70926144,
+      "status": "Existing explicit executable RPATH dependency; recorded without relinking or mutating frozen binaries."
+    }
+  },
+  "external_harnesses": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-listening-probe-v12": {
+      "sha256": "da7e9114b0143459f9640c423cd26c4ae4816b023cdd20b4e9d1efdc8383bec1",
+      "architectures": "x86_64 arm64"
+    },
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/au-recovery-probe-final-v8": {
+      "sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+      "architectures": "x86_64 arm64"
+    }
+  },
+  "notes": [
+    "Allocation interposer is a transitive build dependency, not listed separately among root33 tracked files; its own universal hash is frozen here.",
+    "NoHarm does not link the interposer. Its check12 after-warmup new audit is distinct from the separate full allocator contract.",
+    "Only selected relevant source files are copied; the clean full source commit and root build record identify the rest.",
+    "R8 package is being created separately; no unfinished package file was copied or treated as final."
+  ]
+}

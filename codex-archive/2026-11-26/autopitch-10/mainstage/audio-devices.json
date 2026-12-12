@@ -1,0 +1,95 @@
+{
+  "SPAudioDataType" : [
+    {
+      "_items" : [
+        {
+          "_name" : "Mista’s iPhone Microphone",
+          "coreaudio_device_input" : 1,
+          "coreaudio_device_manufacturer" : "Apple Inc.",
+          "coreaudio_device_srate" : 48000,
+          "coreaudio_device_transport" : "coreaudio_device_type_unknown",
+          "coreaudio_input_source" : "spaudio_default"
+        },
+        {
+          "_name" : "BlackHole 2ch",
+          "coreaudio_device_input" : 2,
+          "coreaudio_device_manufacturer" : "Existential Audio Inc.",
+          "coreaudio_device_output" : 2,
+          "coreaudio_device_srate" : 44100,
+          "coreaudio_device_transport" : "coreaudio_device_type_virtual",
+          "coreaudio_input_source" : "spaudio_default",
+          "coreaudio_output_source" : "spaudio_default"
+        },
+        {
+          "_name" : "MacBook Air Microphone",
+          "coreaudio_default_audio_input_device" : "spaudio_yes",
+          "coreaudio_device_input" : 1,
+          "coreaudio_device_manufacturer" : "Apple Inc.",
+          "coreaudio_device_srate" : 48000,
+          "coreaudio_device_transport" : "coreaudio_device_type_builtin",
+          "coreaudio_input_source" : "MacBook Air Microphone"
+        },
+        {
+          "_name" : "MacBook Air Speakers",
+          "_properties" : "coreaudio_default_audio_system_device",
+          "coreaudio_default_audio_output_device" : "spaudio_yes",
+          "coreaudio_default_audio_system_device" : "spaudio_yes",
+          "coreaudio_device_manufacturer" : "Apple Inc.",
+          "coreaudio_device_output" : 2,
+          "coreaudio_device_srate" : 48000,
+          "coreaudio_device_transport" : "coreaudio_device_type_builtin",
+          "coreaudio_output_source" : "MacBook Air Speakers"
+        },
+        {
+          "_name" : "GroundControl 16ch",
+          "coreaudio_device_input" : 16,
+          "coreaudio_device_manufacturer" : "Ginger Audio",
+          "coreaudio_device_output" : 16,
+          "coreaudio_device_srate" : 44100,
+          "coreaudio_device_transport" : "coreaudio_device_type_virtual",
+          "coreaudio_input_source" : "GroundControl 16ch",
+          "coreaudio_output_source" : "GroundControl 16ch"
+        },
+        {
+          "_name" : "GroundControl 2ch",
+          "coreaudio_device_input" : 2,
+          "coreaudio_device_manufacturer" : "Ginger Audio",
+          "coreaudio_device_output" : 2,
+          "coreaudio_device_srate" : 48000,
+          "coreaudio_device_transport" : "coreaudio_device_type_virtual",
+          "coreaudio_input_source" : "GroundControl 2ch",
+          "coreaudio_output_source" : "GroundControl 2ch"
+        },
+        {
+          "_name" : "GroundControl 64ch",
+          "coreaudio_device_input" : 64,
+          "coreaudio_device_manufacturer" : "Ginger Audio",
+          "coreaudio_device_output" : 64,
+          "coreaudio_device_srate" : 44100,
+          "coreaudio_device_transport" : "coreaudio_device_type_virtual",
+          "coreaudio_input_source" : "GroundControl 64ch",
+          "coreaudio_output_source" : "GroundControl 64ch"
+        },
+        {
+          "_name" : "quick Device",
+          "coreaudio_device_input" : 2,
+          "coreaudio_device_manufacturer" : "Apple Inc.",
+          "coreaudio_device_output" : 2,
+          "coreaudio_device_srate" : 44100,
+          "coreaudio_device_transport" : "coreaudio_device_type_unknown",
+          "coreaudio_input_source" : "spaudio_default",
+          "coreaudio_output_source" : "spaudio_default"
+        },
+        {
+          "_name" : "screen rec aud-Output Device",
+          "coreaudio_device_manufacturer" : "Apple Inc.",
+          "coreaudio_device_output" : 2,
+          "coreaudio_device_srate" : 48000,
+          "coreaudio_device_transport" : "coreaudio_device_type_unknown",
+          "coreaudio_output_source" : "spaudio_default"
+        }
+      ],
+      "_name" : "coreaudio_device"
+    }
+  ]
+}

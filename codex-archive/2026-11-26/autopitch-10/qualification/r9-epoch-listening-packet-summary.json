@@ -1,0 +1,24 @@
+{
+  "status": "Ready for listener; no auditory verdict recorded.",
+  "created_utc": "2026-12-04T21:31:15.764548+00:00",
+  "packet_id": "14965dbc3e4a977e3d973b5cd3b0d5f232cdaabb9e8f2c2c390883ed24e8a666",
+  "index": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-epoch-listening-packet/index.html",
+  "trial_count": 4,
+  "render_invocations": 4,
+  "file_and_shuffle_checks": 38,
+  "javascript_checks": 28,
+  "local_HTTP_controls": [
+    "exact index bytes on stable origin, start 1",
+    "busy port fails clearly",
+    "exact index bytes on stable origin, start 2"
+  ],
+  "browser_playback_verified": false,
+  "listener_judgment_recorded": false,
+  "scope": "Separate known-boundary R7/R9 Natural Ultra/Range diagnostic. Exact declared canonical clips2/28, same .25input gain, no normalization, reported-PDC trim only; not a blind holdout and not the main15-trial packet.",
+  "evidence_sha256": {
+    "r9-epoch-listening-render-execution.json": "db7a214b024c07f61e996d0282e793492f5bffc6a4cc86db904b2ae04518868e",
+    "r9-epoch-listening-packet-validation.json": "db2117427d02294d6a1b91045c6740c9c510ddd32b798a49c81907bc623290ee",
+    "r9-epoch-listening-packet-js-validation.json": "d02907c84a394fc8e96da791b917a7b7aa776a999761fde4cbc3a27d424f88bb",
+    "r9-epoch-listening-packet/packet-manifest.json": "d6012d7b647e12f89da5bd492fea9f3ca3eaaf218f1bebacaae12efb04dab26c"
+  }
+}

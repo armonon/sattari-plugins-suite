@@ -1,0 +1,26 @@
+{
+  "binary_sha256": "1bb6df5a9a910f11b11f7d095da8bfb345953c3fc1e28a9dcdf94af59f84c46d",
+  "segments_seconds_hz": [
+    [
+      0.4,
+      220
+    ],
+    [
+      0.8,
+      440
+    ],
+    [
+      0.2,
+      0
+    ],
+    [
+      0.5,
+      440
+    ],
+    [
+      0.8,
+      220
+    ]
+  ],
+  "scope": "Synthetic actual-processor baseline; no corpus labels or parameter tuning."
+}

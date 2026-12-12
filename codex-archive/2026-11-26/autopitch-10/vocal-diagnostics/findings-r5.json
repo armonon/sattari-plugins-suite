@@ -1,0 +1,872 @@
+{
+  "scope": "Frozen R5 descriptive analysis only. Public regression corpus; no hidden exclusions, corpus fitting, or auditory quality claim. Findings predate R6 fix and remain immutable baseline evidence.",
+  "profiles": [
+    {
+      "profile": "Studio",
+      "declared_range_scores": [
+        {
+          "basis": "causal_as_of",
+          "voiced_denominator": 92406,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 560,
+          "macro_rpa50": 0.799023149666963,
+          "micro_rpa50": 0.8074259247235028,
+          "macro_rpa20": 0.5380172398242203
+        },
+        {
+          "basis": "nominal_window_center",
+          "voiced_denominator": 92406,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 560,
+          "macro_rpa50": 0.95842126457019,
+          "micro_rpa50": 0.9583035733610371,
+          "macro_rpa20": 0.9066191243551704
+        }
+      ],
+      "diagnostics": {
+        "causal_as_of": {
+          "errors_per_92966_reference_voiced": {
+            "dropout": 2857,
+            "50_to_200": 12707,
+            "20_to_50": 23424,
+            "within20": 51242,
+            "other_above200": 1011,
+            "octave_within50": 1725
+          },
+          "octave_fraction_of_gross_errors": 0.6304824561403509,
+          "false_voiced_total": 11596,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.9423939289410141,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 293,
+            "false_alarm": 0.020670194003527338
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 144,
+            "false_alarm": 0.011421319796954314
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 0.5224489795918368,
+            "end": 0.7024036281179138,
+            "duration": 0.18575963718820854,
+            "frames": 32,
+            "median_pred_hz": 387.29577452938946,
+            "median_dbfs": -37.52236522683602
+          }
+        },
+        "nominal_window_center": {
+          "errors_per_92966_reference_voiced": {
+            "20_to_50": 4439,
+            "within20": 84189,
+            "dropout": 1107,
+            "50_to_200": 1007,
+            "other_above200": 298,
+            "octave_within50": 1926
+          },
+          "octave_fraction_of_gross_errors": 0.8660071942446043,
+          "false_voiced_total": 9862,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.9410870006083959,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 289,
+            "false_alarm": 0.02038800705467372
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 32,
+            "false_alarm": 0.0025380710659898475
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 0.4992290249433107,
+            "end": 0.6791836734693878,
+            "duration": 0.18575963718820865,
+            "frames": 32,
+            "median_pred_hz": 387.29577452938946,
+            "median_dbfs": -37.39743732093615
+          }
+        }
+      },
+      "worst_causal_clips": [
+        {
+          "rpa50": 0.5692832764505119,
+          "clip": "vocadito_26",
+          "metadata": {
+            "track_id": "26",
+            "singer_id": "S21",
+            "average_pitch": "48",
+            "language": "French"
+          },
+          "seconds": 12.8578231292517,
+          "peak": 0.637176513671875,
+          "rms_dbfs": -23.993778433461838,
+          "f0_min": 69.0666,
+          "f0_p05": 83.0418,
+          "f0_median": 135.05,
+          "f0_p95": 180.18679999999998,
+          "f0_max": 189.918,
+          "ref_voiced": 1465,
+          "ref_unvoiced": 750,
+          "below90": 188,
+          "below128": 592,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.6360739324410453,
+          "clip": "vocadito_34",
+          "metadata": {
+            "track_id": "34",
+            "singer_id": "S27",
+            "average_pitch": "58",
+            "language": "English"
+          },
+          "seconds": 24.853492063492062,
+          "peak": 0.6619873046875,
+          "rms_dbfs": -18.354210092596883,
+          "f0_min": 144.169,
+          "f0_p05": 187.28905,
+          "f0_median": 222.249,
+          "f0_p95": 295.4355999999999,
+          "f0_max": 356.627,
+          "ref_voiced": 3138,
+          "ref_unvoiced": 1144,
+          "below90": 0,
+          "below128": 0,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.6513911620294599,
+          "clip": "vocadito_30",
+          "metadata": {
+            "track_id": "30",
+            "singer_id": "S24",
+            "average_pitch": "56",
+            "language": "French+English"
+          },
+          "seconds": 13.0178231292517,
+          "peak": 0.999969482421875,
+          "rms_dbfs": -17.10503529329894,
+          "f0_min": 118.295,
+          "f0_p05": 125.97725,
+          "f0_median": 209.49099999999999,
+          "f0_p95": 286.89430000000004,
+          "f0_max": 381.522,
+          "ref_voiced": 1222,
+          "ref_unvoiced": 1021,
+          "below90": 0,
+          "below128": 135,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.7073976221928666,
+          "clip": "vocadito_28",
+          "metadata": {
+            "track_id": "28",
+            "singer_id": "S21",
+            "average_pitch": "47",
+            "language": "French"
+          },
+          "seconds": 12.8978231292517,
+          "peak": 0.23858642578125,
+          "rms_dbfs": -29.17987667950307,
+          "f0_min": 73.9089,
+          "f0_p05": 86.75808,
+          "f0_median": 122.9875,
+          "f0_p95": 156.0266,
+          "f0_max": 166.097,
+          "ref_voiced": 1514,
+          "ref_unvoiced": 708,
+          "below90": 96,
+          "below128": 897,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.7091609842869849,
+          "clip": "vocadito_33",
+          "metadata": {
+            "track_id": "33",
+            "singer_id": "S26",
+            "average_pitch": "53",
+            "language": "English"
+          },
+          "seconds": 30.0,
+          "peak": 0.36102294921875,
+          "rms_dbfs": -27.22670068123937,
+          "f0_min": 100.506,
+          "f0_p05": 112.7846,
+          "f0_median": 171.636,
+          "f0_p95": 237.163,
+          "f0_max": 274.113,
+          "ref_voiced": 3373,
+          "ref_unvoiced": 1795,
+          "below90": 0,
+          "below128": 633,
+          "above850": 0
+        }
+      ]
+    },
+    {
+      "profile": "Extreme",
+      "declared_range_scores": [
+        {
+          "basis": "causal_as_of",
+          "voiced_denominator": 92960,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 6,
+          "macro_rpa50": 0.7171138552917816,
+          "micro_rpa50": 0.7148881239242685,
+          "macro_rpa20": 0.48665916257685266
+        },
+        {
+          "basis": "nominal_fast_window_center",
+          "voiced_denominator": 92960,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 6,
+          "macro_rpa50": 0.8408730892747833,
+          "micro_rpa50": 0.8319707401032702,
+          "macro_rpa20": 0.7310463753921231
+        },
+        {
+          "basis": "nominal_window_center",
+          "voiced_denominator": 92960,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 6,
+          "macro_rpa50": 0.8657743698056392,
+          "micro_rpa50": 0.8538511187607574,
+          "macro_rpa20": 0.7699639083219614
+        }
+      ],
+      "diagnostics": {
+        "causal_as_of": {
+          "errors_per_92966_reference_voiced": {
+            "other_above200": 3365,
+            "octave_within50": 8683,
+            "dropout": 2608,
+            "within20": 45785,
+            "20_to_50": 20673,
+            "50_to_200": 11852
+          },
+          "octave_fraction_of_gross_errors": 0.7207005312084993,
+          "false_voiced_total": 21453,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.844404046054165,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 1268,
+            "false_alarm": 0.08945326278659611
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 2605,
+            "false_alarm": 0.20661484771573604
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 34.54548752834467,
+            "end": 34.818321995464856,
+            "duration": 0.2786394557823154,
+            "frames": 48,
+            "median_pred_hz": 916.441563251255,
+            "median_dbfs": -51.66223496666518
+          }
+        },
+        "nominal_window_center": {
+          "errors_per_92966_reference_voiced": {
+            "octave_within50": 10249,
+            "other_above200": 1009,
+            "within20": 71090,
+            "20_to_50": 8287,
+            "50_to_200": 2219,
+            "dropout": 112
+          },
+          "octave_fraction_of_gross_errors": 0.9103748445549831,
+          "false_voiced_total": 19006,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.8484162895927602,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 1251,
+            "false_alarm": 0.08825396825396825
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 2060,
+            "false_alarm": 0.16338832487309646
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 34.528072562358275,
+            "end": 34.7892970521542,
+            "duration": 0.267029478458053,
+            "frames": 46,
+            "median_pred_hz": 916.441563251255,
+            "median_dbfs": -50.958868103310024
+          }
+        }
+      },
+      "worst_causal_clips": [
+        {
+          "rpa50": 0.34321223709369025,
+          "clip": "vocadito_34",
+          "metadata": {
+            "track_id": "34",
+            "singer_id": "S27",
+            "average_pitch": "58",
+            "language": "English"
+          },
+          "seconds": 24.853492063492062,
+          "peak": 0.6619873046875,
+          "rms_dbfs": -18.354210092596883,
+          "f0_min": 144.169,
+          "f0_p05": 187.28905,
+          "f0_median": 222.249,
+          "f0_p95": 295.4355999999999,
+          "f0_max": 356.627,
+          "ref_voiced": 3138,
+          "ref_unvoiced": 1144,
+          "below90": 0,
+          "below128": 0,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.34572169403630076,
+          "clip": "vocadito_15",
+          "metadata": {
+            "track_id": "15",
+            "singer_id": "S12",
+            "average_pitch": "61",
+            "language": "English"
+          },
+          "seconds": 20.28,
+          "peak": 1.0,
+          "rms_dbfs": -28.73150235511818,
+          "f0_min": 151.81,
+          "f0_p05": 174.90045,
+          "f0_median": 252.3025,
+          "f0_p95": 412.81755,
+          "f0_max": 457.561,
+          "ref_voiced": 2314,
+          "ref_unvoiced": 1180,
+          "below90": 0,
+          "below128": 0,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.5687397708674304,
+          "clip": "vocadito_30",
+          "metadata": {
+            "track_id": "30",
+            "singer_id": "S24",
+            "average_pitch": "56",
+            "language": "French+English"
+          },
+          "seconds": 13.0178231292517,
+          "peak": 0.999969482421875,
+          "rms_dbfs": -17.10503529329894,
+          "f0_min": 118.295,
+          "f0_p05": 125.97725,
+          "f0_median": 209.49099999999999,
+          "f0_p95": 286.89430000000004,
+          "f0_max": 381.522,
+          "ref_voiced": 1222,
+          "ref_unvoiced": 1021,
+          "below90": 0,
+          "below128": 135,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.5993174061433447,
+          "clip": "vocadito_26",
+          "metadata": {
+            "track_id": "26",
+            "singer_id": "S21",
+            "average_pitch": "48",
+            "language": "French"
+          },
+          "seconds": 12.8578231292517,
+          "peak": 0.637176513671875,
+          "rms_dbfs": -23.993778433461838,
+          "f0_min": 69.0666,
+          "f0_p05": 83.0418,
+          "f0_median": 135.05,
+          "f0_p95": 180.18679999999998,
+          "f0_max": 189.918,
+          "ref_voiced": 1465,
+          "ref_unvoiced": 750,
+          "below90": 188,
+          "below128": 592,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.6018770814411142,
+          "clip": "vocadito_17",
+          "metadata": {
+            "track_id": "17",
+            "singer_id": "S12",
+            "average_pitch": "60",
+            "language": "none"
+          },
+          "seconds": 23.56800453514739,
+          "peak": 1.0,
+          "rms_dbfs": -29.712810228540647,
+          "f0_min": 162.557,
+          "f0_p05": 183.4051,
+          "f0_median": 255.438,
+          "f0_p95": 360.5638,
+          "f0_max": 377.514,
+          "ref_voiced": 3303,
+          "ref_unvoiced": 757,
+          "below90": 0,
+          "below128": 0,
+          "above850": 0
+        }
+      ]
+    },
+    {
+      "profile": "Ultra",
+      "declared_range_scores": [
+        {
+          "basis": "causal_as_of",
+          "voiced_denominator": 82279,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 10687,
+          "macro_rpa50": 0.7663252466888987,
+          "micro_rpa50": 0.7662830126763815,
+          "macro_rpa20": 0.5358925846487999
+        },
+        {
+          "basis": "nominal_window_center",
+          "voiced_denominator": 82279,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 10687,
+          "macro_rpa50": 0.8683895483127163,
+          "micro_rpa50": 0.8626259434363568,
+          "macro_rpa20": 0.7416894754588019
+        }
+      ],
+      "diagnostics": {
+        "causal_as_of": {
+          "errors_per_92966_reference_voiced": {
+            "dropout": 8332,
+            "20_to_50": 18508,
+            "within20": 45464,
+            "other_above200": 3004,
+            "50_to_200": 11057,
+            "octave_within50": 6601
+          },
+          "octave_fraction_of_gross_errors": 0.6872462259239979,
+          "false_voiced_total": 16005,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.8938456732271165,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 489,
+            "false_alarm": 0.0344973544973545
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 1940,
+            "false_alarm": 0.15387055837563451
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 0.5282539682539683,
+            "end": 0.7256235827664399,
+            "duration": 0.20317460317460312,
+            "frames": 35,
+            "median_pred_hz": 385.63415199639763,
+            "median_dbfs": -38.0683465467916
+          }
+        },
+        "nominal_window_center": {
+          "errors_per_92966_reference_voiced": {
+            "dropout": 7034,
+            "within20": 61518,
+            "20_to_50": 10521,
+            "other_above200": 1976,
+            "50_to_200": 4601,
+            "octave_within50": 7316
+          },
+          "octave_fraction_of_gross_errors": 0.787343951786483,
+          "false_voiced_total": 14721,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.8955913321105903,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 469,
+            "false_alarm": 0.03308641975308642
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 1726,
+            "false_alarm": 0.1368972081218274
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 0.5166439909297053,
+            "end": 0.7140136054421768,
+            "duration": 0.20317460317460312,
+            "frames": 35,
+            "median_pred_hz": 385.63415199639763,
+            "median_dbfs": -37.55675988065155
+          }
+        }
+      },
+      "worst_causal_clips": [
+        {
+          "rpa50": 0.3138351983723296,
+          "clip": "vocadito_23",
+          "metadata": {
+            "track_id": "23",
+            "singer_id": "S18",
+            "average_pitch": "48",
+            "language": "French"
+          },
+          "seconds": 18.037823129251702,
+          "peak": 0.26043701171875,
+          "rms_dbfs": -29.456392690233073,
+          "f0_min": 91.9364,
+          "f0_p05": 100.28125,
+          "f0_median": 124.971,
+          "f0_p95": 164.78225,
+          "f0_max": 230.872,
+          "ref_voiced": 1966,
+          "ref_unvoiced": 1142,
+          "below90": 0,
+          "below128": 1084,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.3583445491251682,
+          "clip": "vocadito_21",
+          "metadata": {
+            "track_id": "21",
+            "singer_id": "S16",
+            "average_pitch": "50",
+            "language": "English"
+          },
+          "seconds": 22.0,
+          "peak": 0.83270263671875,
+          "rms_dbfs": -20.470728800924583,
+          "f0_min": 88.4923,
+          "f0_p05": 102.11645,
+          "f0_median": 149.0655,
+          "f0_p95": 206.15539999999996,
+          "f0_max": 254.395,
+          "ref_voiced": 2972,
+          "ref_unvoiced": 818,
+          "below90": 9,
+          "below128": 763,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.365814047909054,
+          "clip": "vocadito_4",
+          "metadata": {
+            "track_id": "4",
+            "singer_id": "S3",
+            "average_pitch": "47",
+            "language": "Catalan/Valencian"
+          },
+          "seconds": 18.456009070294783,
+          "peak": 0.908843994140625,
+          "rms_dbfs": -16.83543791268615,
+          "f0_min": 71.9668,
+          "f0_p05": 86.67981,
+          "f0_median": 119.408,
+          "f0_p95": 153.9081,
+          "f0_max": 169.65,
+          "ref_voiced": 2463,
+          "ref_unvoiced": 717,
+          "below90": 144,
+          "below128": 1491,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.3813559322033898,
+          "clip": "vocadito_10",
+          "metadata": {
+            "track_id": "10",
+            "singer_id": "S7",
+            "average_pitch": "49",
+            "language": "English"
+          },
+          "seconds": 9.097823129251701,
+          "peak": 0.920013427734375,
+          "rms_dbfs": -16.58411830000229,
+          "f0_min": 95.3722,
+          "f0_p05": 107.6688,
+          "f0_median": 124.1515,
+          "f0_p95": 194.79374999999996,
+          "f0_max": 214.172,
+          "ref_voiced": 1180,
+          "ref_unvoiced": 388,
+          "below90": 0,
+          "below128": 681,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.41017173051519157,
+          "clip": "vocadito_28",
+          "metadata": {
+            "track_id": "28",
+            "singer_id": "S21",
+            "average_pitch": "47",
+            "language": "French"
+          },
+          "seconds": 12.8978231292517,
+          "peak": 0.23858642578125,
+          "rms_dbfs": -29.17987667950307,
+          "f0_min": 73.9089,
+          "f0_p05": 86.75808,
+          "f0_median": 122.9875,
+          "f0_p95": 156.0266,
+          "f0_max": 166.097,
+          "ref_voiced": 1514,
+          "ref_unvoiced": 708,
+          "below90": 96,
+          "below128": 897,
+          "above850": 0
+        }
+      ]
+    },
+    {
+      "profile": "Range",
+      "declared_range_scores": [
+        {
+          "basis": "causal_as_of",
+          "voiced_denominator": 92960,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 6,
+          "macro_rpa50": 0.6402341981252335,
+          "micro_rpa50": 0.6434703098106712,
+          "macro_rpa20": 0.3877316901740905
+        },
+        {
+          "basis": "nominal_window_center",
+          "voiced_denominator": 92960,
+          "unvoiced_denominator": 47816,
+          "excluded_outside_range": 6,
+          "macro_rpa50": 0.8351207430905111,
+          "micro_rpa50": 0.8280550774526678,
+          "macro_rpa20": 0.6691584076951085
+        }
+      ],
+      "diagnostics": {
+        "causal_as_of": {
+          "errors_per_92966_reference_voiced": {
+            "other_above200": 3721,
+            "octave_within50": 8009,
+            "dropout": 3954,
+            "20_to_50": 22951,
+            "within20": 36869,
+            "50_to_200": 17462
+          },
+          "octave_fraction_of_gross_errors": 0.6827791986359761,
+          "false_voiced_total": 19251,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.8791751077866085,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 742,
+            "false_alarm": 0.05234567901234568
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 2183,
+            "false_alarm": 0.17314403553299493
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 34.5512925170068,
+            "end": 34.81251700680272,
+            "duration": 0.267029478458053,
+            "frames": 46,
+            "median_pred_hz": 919.8319157223189,
+            "median_dbfs": -51.66223496666518
+          }
+        },
+        "nominal_window_center": {
+          "errors_per_92966_reference_voiced": {
+            "octave_within50": 9719,
+            "other_above200": 892,
+            "dropout": 1288,
+            "within20": 62267,
+            "20_to_50": 14712,
+            "50_to_200": 4088
+          },
+          "octave_fraction_of_gross_errors": 0.9159362925266233,
+          "false_voiced_total": 16617,
+          "fraction_false_voiced_within100ms_of_voiced_reference": 0.8843954985857856,
+          "false_alarm_beyond200ms": {
+            "reference_unvoiced": 14175,
+            "false_voiced": 716,
+            "false_alarm": 0.050511463844797176
+          },
+          "false_alarm_local_source_below_minus60dbfs": {
+            "reference_unvoiced": 12608,
+            "false_voiced": 1743,
+            "false_alarm": 0.13824555837563451
+          },
+          "longest_beyond200ms_false_run": {
+            "clip": "vocadito_2",
+            "start": 34.528072562358275,
+            "end": 34.7892970521542,
+            "duration": 0.267029478458053,
+            "frames": 46,
+            "median_pred_hz": 919.8319157223189,
+            "median_dbfs": -50.958868103310024
+          }
+        }
+      },
+      "worst_causal_clips": [
+        {
+          "rpa50": 0.3565254969749352,
+          "clip": "vocadito_15",
+          "metadata": {
+            "track_id": "15",
+            "singer_id": "S12",
+            "average_pitch": "61",
+            "language": "English"
+          },
+          "seconds": 20.28,
+          "peak": 1.0,
+          "rms_dbfs": -28.73150235511818,
+          "f0_min": 151.81,
+          "f0_p05": 174.90045,
+          "f0_median": 252.3025,
+          "f0_p95": 412.81755,
+          "f0_max": 457.561,
+          "ref_voiced": 2314,
+          "ref_unvoiced": 1180,
+          "below90": 0,
+          "below128": 0,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.3849585723390695,
+          "clip": "vocadito_34",
+          "metadata": {
+            "track_id": "34",
+            "singer_id": "S27",
+            "average_pitch": "58",
+            "language": "English"
+          },
+          "seconds": 24.853492063492062,
+          "peak": 0.6619873046875,
+          "rms_dbfs": -18.354210092596883,
+          "f0_min": 144.169,
+          "f0_p05": 187.28905,
+          "f0_median": 222.249,
+          "f0_p95": 295.4355999999999,
+          "f0_max": 356.627,
+          "ref_voiced": 3138,
+          "ref_unvoiced": 1144,
+          "below90": 0,
+          "below128": 0,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.4230769230769231,
+          "clip": "vocadito_30",
+          "metadata": {
+            "track_id": "30",
+            "singer_id": "S24",
+            "average_pitch": "56",
+            "language": "French+English"
+          },
+          "seconds": 13.0178231292517,
+          "peak": 0.999969482421875,
+          "rms_dbfs": -17.10503529329894,
+          "f0_min": 118.295,
+          "f0_p05": 125.97725,
+          "f0_median": 209.49099999999999,
+          "f0_p95": 286.89430000000004,
+          "f0_max": 381.522,
+          "ref_voiced": 1222,
+          "ref_unvoiced": 1021,
+          "below90": 0,
+          "below128": 135,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.5051194539249146,
+          "clip": "vocadito_26",
+          "metadata": {
+            "track_id": "26",
+            "singer_id": "S21",
+            "average_pitch": "48",
+            "language": "French"
+          },
+          "seconds": 12.8578231292517,
+          "peak": 0.637176513671875,
+          "rms_dbfs": -23.993778433461838,
+          "f0_min": 69.0666,
+          "f0_p05": 83.0418,
+          "f0_median": 135.05,
+          "f0_p95": 180.18679999999998,
+          "f0_max": 189.918,
+          "ref_voiced": 1465,
+          "ref_unvoiced": 750,
+          "below90": 188,
+          "below128": 592,
+          "above850": 0
+        },
+        {
+          "rpa50": 0.5414734672849046,
+          "clip": "vocadito_12",
+          "metadata": {
+            "track_id": "12",
+            "singer_id": "S9",
+            "average_pitch": "59",
+            "language": "English"
+          },
+          "seconds": 15.153492063492063,
+          "peak": 0.32763671875,
+          "rms_dbfs": -24.895121170446508,
+          "f0_min": 168.368,
+          "f0_p05": 186.355,
+          "f0_median": 246.591,
+          "f0_p95": 278.082,
+          "f0_max": 284.503,
+          "ref_voiced": 1941,
+          "ref_unvoiced": 670,
+          "below90": 0,
+          "below128": 0,
+          "above850": 0
+        }
+      ]
+    }
+  ],
+  "measured_findings": [
+    "Studio nominal-centre RPA50 is much higher than causal RPA50, indicating a large acquisition/window-timing contribution; centre scoring is not zero-latency performance.",
+    "Ultra range floor excludes 11.50% of reference voiced frames. Declared-range results remain secondary; source-range mismatch is not counted as a production defect.",
+    "Most false voiced frames occur within100ms of a labelled voiced frame, but sustained/interior false voicing remains, especially Live. Annotation-unvoiced does not establish that acoustic input is silence or aperiodic.",
+    "Gross errors in centre views are predominantly octave errors; these persist after fixed timing correction."
+  ],
+  "code_mechanisms": [
+    {
+      "status": "independently reproduced defect",
+      "finding": "Unconditional Live octave folding can hold the previous octave indefinitely across a legitimate continuous large interval.",
+      "evidence": "octave-transition-results.csv; 220\u2192440 stays220,440\u2192220 stays440,220\u2192392 stays196 across70/100/128Hz floors;100ms silence resets it."
+    },
+    {
+      "status": "code-supported hypothesis; not causal attribution of every corpus frame",
+      "finding": "Live accepts RMS down to1e-5 (-100dBFS), whereas Studio silenceRms=.0045 (-46.94dBFS). Live periodicity hold is0.42 and dropout hysteresis is3 analyses. This plausibly admits very quiet periodic residue/noise longer.",
+      "independent_test_needed": "Fixed-amplitude voiced bursts followed by silence, white/pink/bandpassed noise and weak background hum; sweep amplitude/SNR with fixed attack/release endpoints, measure voiced hang and false pickup separately. A hum is periodic and requires a foreground/noise-floor policy, not merely better F0."
+    },
+    {
+      "status": "measurement design limitation",
+      "finding": "A single nominal centre cannot describe Extreme active long/fast/onset-trimmed tracking. The fixed-length YIN comparison segment also weights samples earlier than full-window centre at short candidate lags.",
+      "action": "Export analysis-support start/end or candidate effective timestamp from detector for honest diagnostics; do not fit corpus lag."
+    }
+  ],
+  "independent_reproductions": [
+    "Known phase-continuous octave/fifth-plus transitions with pure/rich/dominant-second/missing-fundamental spectra, with and without silence; bounded reacquisition and harmonic-confusion protection.",
+    "Fixed-slope glissandi and vibrato with separate causal lag and known-window pitch error; no fitted shift.",
+    "Voiced burst\u2192noise/silence/hum with fixed levels and durations; measure boundary hang separately from sustained false pickup.",
+    "80/110/140Hz steady tones across profile floors establish range limitations without corpus labels."
+  ],
+  "limitations": [
+    "Per-clip peak1.0 is not proof of clipping. No audible judgement was made.",
+    "Large octave errors are compatible with the reproduced continuity defect, but this analysis does not attribute every such error to it.",
+    "No intended-note correction accuracy can be inferred from sung-F0 labels alone."
+  ]
+}

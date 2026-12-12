@@ -1,0 +1,46 @@
+[
+  {
+    "variant": "baseline",
+    "arch": "arm64",
+    "max_phase_perturbation_difference": 0.028818678110837936,
+    "engine_frame": 915866,
+    "samples_above_1e_6": 1,
+    "boundary_frame915866_values": [
+      0.07526686787605286,
+      0.04644818976521492
+    ]
+  },
+  {
+    "variant": "baseline",
+    "arch": "x86_64",
+    "max_phase_perturbation_difference": 0.028818678110837936,
+    "engine_frame": 915866,
+    "samples_above_1e_6": 1,
+    "boundary_frame915866_values": [
+      0.07526686787605286,
+      0.04644818976521492
+    ]
+  },
+  {
+    "variant": "candidate",
+    "arch": "arm64",
+    "max_phase_perturbation_difference": 2.9802322387695312e-08,
+    "engine_frame": 917247,
+    "samples_above_1e_6": 0,
+    "boundary_frame915866_values": [
+      0.07526686787605286,
+      0.07526686787605286
+    ]
+  },
+  {
+    "variant": "candidate",
+    "arch": "x86_64",
+    "max_phase_perturbation_difference": 2.9802322387695312e-08,
+    "engine_frame": 916905,
+    "samples_above_1e_6": 0,
+    "boundary_frame915866_values": [
+      0.07526686787605286,
+      0.07526686787605286
+    ]
+  }
+]

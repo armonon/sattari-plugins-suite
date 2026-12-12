@@ -1,0 +1,33 @@
+{
+  "commit": "60c3887",
+  "binary": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchVocalEvaluation",
+  "sha256_before": "1bb6df5a9a910f11b11f7d095da8bfb345953c3fc1e28a9dcdf94af59f84c46d",
+  "scorer_sha256_before": "5e96166cd426893f333239f0ce0db0efff74ff3ea5d8574cbe255e26dfd80863",
+  "method": "Public annotated regression, no fitting; actual processor at native 44.1 kHz for all40 mono WAVs and fourprofiles; neural pitch off; default Alto/Tenor source",
+  "timing_scope": "CPUcontended; throughput/timing not performancequalification",
+  "status": "completed",
+  "argv": [
+    "arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/build/AutoPitchVocalEvaluation",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/corpus",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/vocal-traces"
+  ],
+  "exit_code": 0,
+  "wall_seconds": 909.5153198330663,
+  "sha256_after": "1bb6df5a9a910f11b11f7d095da8bfb345953c3fc1e28a9dcdf94af59f84c46d",
+  "binary_unchanged": true,
+  "scorer_sha256_used": "3dcd18d0f4d4b48c3b9a9fc945492ca78b9ec65248a9f29f35dcee2c868c5f26",
+  "raw_trace_center_schema": 1,
+  "secondary_center_adjustment_samples": -1,
+  "causal_time_adjustment_samples": 0,
+  "timestamp_correction_record": "vocal-traces/timing-schema.json",
+  "legacy_evaluator_source": "vocal-evaluator-schema1.cpp",
+  "renders": 160,
+  "all_renders_finite": true,
+  "all_renders_nonzero": true,
+  "manifest_sha256": "0885990785999a337c2bea63a720190dc373722c364664c36eda69506b5e2445",
+  "scoring_exit_code": 0,
+  "metrics_sha256": "58962c0e55888e7875d007c8fee5fcbef7dc8c6d8a282f143d79d6fe084284ca",
+  "scoring_complete": true
+}

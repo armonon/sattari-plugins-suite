@@ -1,0 +1,27 @@
+{
+  "name": "vst3-full",
+  "format": "vst3",
+  "mode": "full",
+  "architecture": "arm64",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-recovery/qualification/vst3-recovery-probe",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/VST3/Sattari Auto Pitch.vst3",
+    "full"
+  ],
+  "started_utc": "2026-12-04T18:15:14.116302+00:00",
+  "plugin_sha256_before": "85a78992f2fb7a6f58332952a7f8d86a54cd493d1a47177593a39628c96751ba",
+  "harness_sha256": "04de6246643266e2f50916a2d0d277b8da30eee37b743951ef235e842c91bb74",
+  "exit_code": 0,
+  "elapsed_seconds": 27.727550167008303,
+  "plugin_sha256_after": "85a78992f2fb7a6f58332952a7f8d86a54cd493d1a47177593a39628c96751ba",
+  "unchanged_plugin": true,
+  "unchanged_harness": true,
+  "summary_lines": [
+    "SUMMARY checks=61 failures=0"
+  ],
+  "checks": 61,
+  "failures": 0,
+  "passed": true
+}

@@ -1,0 +1,16 @@
+{
+  "reviewed_utc": "2026-12-04T18:06:06.464581+00:00",
+  "reviewer": "studio_vendor_10",
+  "scope": "Read-only evaluator/scorer review before complete corpus result",
+  "findings": [
+    "Evaluator changes are solely neuralPitch=1 and inference/consumption assertions versus fixed R6 neural-off evaluation.",
+    "Causal-as-of scoring preserves all-reference voiced/unvoiced denominators and no fitted lag.",
+    "YIN centre columns are not interpreted for fused neural estimates.",
+    "Declared pitch range remains explicitly secondary.",
+    "Completion and per-clip regressions must be assessed after all160 renders.",
+    "Synchronous offline actual processor fusion is not realtime Neural Pitch accuracy/performance qualification."
+  ],
+  "blocking_defects": [],
+  "source_sha256": "22e2cfe0a94aa2eb21a3499886cdc7e619b08bd40defe86d127dcb9b75d937b0",
+  "scorer_sha256": "84e3a2beb2bb8a41b6eb54174614131877e2823344a1d898283e87bcc1ace7d6"
+}

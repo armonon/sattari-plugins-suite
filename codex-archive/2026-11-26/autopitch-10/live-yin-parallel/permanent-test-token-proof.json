@@ -1,0 +1,7 @@
+{
+  "scratch_sha256": "5bfbfa96dfc05cf3b38055802de316b04149a9fd0d3250c3cb710a8613bf2f39",
+  "permanent_sha256": "5aab060c1f1dd65a31843d6d6899c89a97e623d3cbc8efceef4aafa68105c271",
+  "nonblank_preprocessed_sha256": "df04da22bc627bcc7cfd5048a2aa1903aa4c7181b5bab4ba072c6029058a8dbe",
+  "identical_after_removing_blank_lines": true,
+  "difference": "One blank line after POSIX include guard only."
+}

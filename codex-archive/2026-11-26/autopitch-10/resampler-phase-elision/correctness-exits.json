@@ -1,0 +1,50 @@
+[
+  {
+    "architecture": "arm64",
+    "target": "capacity",
+    "variant": "original",
+    "exit_code": 0
+  },
+  {
+    "architecture": "arm64",
+    "target": "capacity",
+    "variant": "patched",
+    "exit_code": 0
+  },
+  {
+    "architecture": "arm64",
+    "target": "extended",
+    "variant": "original",
+    "exit_code": 0
+  },
+  {
+    "architecture": "arm64",
+    "target": "extended",
+    "variant": "patched",
+    "exit_code": 0
+  },
+  {
+    "architecture": "x86_64",
+    "target": "capacity",
+    "variant": "original",
+    "exit_code": 0
+  },
+  {
+    "architecture": "x86_64",
+    "target": "capacity",
+    "variant": "patched",
+    "exit_code": 0
+  },
+  {
+    "architecture": "x86_64",
+    "target": "extended",
+    "variant": "original",
+    "exit_code": 0
+  },
+  {
+    "architecture": "x86_64",
+    "target": "extended",
+    "variant": "patched",
+    "exit_code": 0
+  }
+]

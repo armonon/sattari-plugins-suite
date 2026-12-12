@@ -1,0 +1,81 @@
+{
+  "frozen_utc": "2026-12-04T18:53:53.234226+00:00",
+  "source_commit": "aa6afb012b258049e3ab4f38ad5e5a3f523a2ec0",
+  "production_changes_applied": false,
+  "target": "AutoPitchExtremeWrapContinuityContract",
+  "qualifier_name": "extreme-wrap",
+  "checks": [
+    {
+      "command": [
+        "git",
+        "apply",
+        "--check",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/extreme-wrap-permanent/permanent-extreme-wrap-tests.patch"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "bash",
+        "-n",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/extreme-wrap-permanent/proposed/scripts/build_autopitch_recovery.sh"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "python3",
+        "-m",
+        "py_compile",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/extreme-wrap-permanent/proposed/scripts/qualify_autopitch_recovery.py"
+      ],
+      "exit_code": 0,
+      "output": ""
+    }
+  ],
+  "results": [
+    {
+      "variant": "baseline",
+      "architecture": "arm64",
+      "exit_code": 1,
+      "summary": "SUMMARY checks=218 failures=124 max_phase_difference=0.0788264265284 active_reads=523208 future_reads=0 expired_reads=0 allocations=0",
+      "binary_sha256": "f375130f6386c77455d3b467501751faaadbc5ef018290a9f3812d14b64e198b"
+    },
+    {
+      "variant": "baseline",
+      "architecture": "x86_64",
+      "exit_code": 1,
+      "summary": "SUMMARY checks=218 failures=124 max_phase_difference=0.0788264265284 active_reads=523208 future_reads=0 expired_reads=0 allocations=0",
+      "binary_sha256": "f375130f6386c77455d3b467501751faaadbc5ef018290a9f3812d14b64e198b"
+    },
+    {
+      "variant": "candidate",
+      "architecture": "arm64",
+      "exit_code": 0,
+      "summary": "SUMMARY checks=218 failures=0 max_phase_difference=1.02445483208e-08 active_reads=523208 future_reads=0 expired_reads=0 allocations=0",
+      "binary_sha256": "0273a9ba086f8e7ccf1dc91aa13ce1f5bed3dd3cf8ff76439b58883f56cd5903"
+    },
+    {
+      "variant": "candidate",
+      "architecture": "x86_64",
+      "exit_code": 0,
+      "summary": "SUMMARY checks=218 failures=0 max_phase_difference=1.02445483208e-08 active_reads=523208 future_reads=0 expired_reads=0 allocations=0",
+      "binary_sha256": "0273a9ba086f8e7ccf1dc91aa13ce1f5bed3dd3cf8ff76439b58883f56cd5903"
+    }
+  ],
+  "files": {
+    "baseline-arm64.log": "814cf87f96fc631dca6fdba87c3a173ec203cf661093dbd61c30d99aaf7ccc1c",
+    "permanent-extreme-wrap-tests.patch": "0502debbed524f0ebbed161a63248526ae4f6f9c5f3876c3a96d7231a5fe688c",
+    "results.json": "115337b11208e8a22bcf5697ecd050f65c63a7e54a22b64b3fc387946da4d7d6",
+    "extreme_wrap_continuity_contract.cpp": "966d84288024642ad8b0fdf5df490986a4e5564479c90afa2df5dfca944be13b",
+    "baseline-x86_64.log": "814cf87f96fc631dca6fdba87c3a173ec203cf661093dbd61c30d99aaf7ccc1c",
+    "candidate-x86_64.log": "57137ea30b4740f7a5309eb2bdd674387a760a647bff23bca348219479ef86ec",
+    "candidate-arm64.log": "57137ea30b4740f7a5309eb2bdd674387a760a647bff23bca348219479ef86ec",
+    "proposed/scripts/qualify_autopitch_recovery.py": "2cd14e01d758666c2fc78ac67863e8bb128edfafa1fc512fbb6ed762f1173ecf",
+    "proposed/scripts/build_autopitch_recovery.sh": "f213beb33849eefd0a80ff1eabb3c33d69d07bb89357ed76d2290e1d23f814a7",
+    "proposed/plugins/auto-pitch/CMakeLists.txt": "58ba06e2c9c8a89a2f0aa674b2de78618ca11eb3fc5cf799efb4132897190322",
+    "proposed/plugins/auto-pitch/tests/extreme_wrap_continuity_contract.cpp": "966d84288024642ad8b0fdf5df490986a4e5564479c90afa2df5dfca944be13b"
+  }
+}

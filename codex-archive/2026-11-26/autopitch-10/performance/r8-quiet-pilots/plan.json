@@ -1,0 +1,159 @@
+{
+  "created_utc": "2026-12-04T19:03:07.510912+00:00",
+  "status": "Registered before combined candidate build/results; not yet executed",
+  "harness": "qualification/au-performance-probe-v10",
+  "runner": "qualification/run_performance_v10.py",
+  "jobs": [
+    {
+      "name": "transpose-96000-512",
+      "mode": "transpose-soak",
+      "rate": 96000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Close previously observed Transpose CPU overruns."
+    },
+    {
+      "name": "transpose-96000-1024",
+      "mode": "transpose-soak",
+      "rate": 96000,
+      "block": 1024,
+      "seconds": 30,
+      "reason": "Close previously observed Transpose CPU overruns."
+    },
+    {
+      "name": "live-p1-48000-64",
+      "mode": "profile-soak",
+      "profile": 1,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p1-48000-128",
+      "mode": "profile-soak",
+      "profile": 1,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p1-96000-128",
+      "mode": "profile-soak",
+      "profile": 1,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p2-48000-64",
+      "mode": "profile-soak",
+      "profile": 2,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p2-48000-128",
+      "mode": "profile-soak",
+      "profile": 2,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p2-96000-128",
+      "mode": "profile-soak",
+      "profile": 2,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p3-48000-64",
+      "mode": "profile-soak",
+      "profile": 3,
+      "rate": 48000,
+      "block": 64,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p3-48000-128",
+      "mode": "profile-soak",
+      "profile": 3,
+      "rate": 48000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "live-p3-96000-128",
+      "mode": "profile-soak",
+      "profile": 3,
+      "rate": 96000,
+      "block": 128,
+      "seconds": 30,
+      "reason": "Declared live monitoring pilots; measure each profile independently."
+    },
+    {
+      "name": "studio-48000-512",
+      "mode": "profile-soak",
+      "profile": 0,
+      "rate": 48000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Studio real-time buffer envelope; offline printing remains a separate use."
+    },
+    {
+      "name": "studio-96000-512",
+      "mode": "profile-soak",
+      "profile": 0,
+      "rate": 96000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Studio real-time buffer envelope; offline printing remains a separate use."
+    },
+    {
+      "name": "studio-96000-1024",
+      "mode": "profile-soak",
+      "profile": 0,
+      "rate": 96000,
+      "block": 1024,
+      "seconds": 30,
+      "reason": "Studio real-time buffer envelope; offline printing remains a separate use."
+    },
+    {
+      "name": "four-profile-48000-512",
+      "mode": "soak",
+      "rate": 48000,
+      "block": 512,
+      "seconds": 30,
+      "reason": "Enforce the combined serial callback CPU budget as well as each instance."
+    }
+  ],
+  "architecture": "arm64 on the available Mac",
+  "qos": "default",
+  "cpu_gate": "Zero caller-thread CPU overruns against each callback actual frame duration, including first and partial callbacks; four-profile serial batch also enforced. No excluded maxima.",
+  "wall_gate": "Report all wall overruns separately; no physical-device/DAW deadline claim from host-API timing.",
+  "coordination": "No concurrent team build or DSP jobs for quiet baseline. Temporarily suspend own long neural evaluation if necessary, record pause/resume; other user/OS application background activity is recorded and uncontrolled.",
+  "sustained": "After functional gates, use unchanged v10 shared-start 7200s four-profile48k/512 plus separate Transpose48k/512; report measured overlap, CPU/wall deadline failures, peak/finite/latency/memory. A run under additional workload will be explicitly identified and will not be called quiet.",
+  "scope": "These declared operating points do not assert all buffers on all Macs, physical Intel, MainStage I/O, or neural-on realtime performance.",
+  "prior_plan_sha256": "1f04031fb59773bc69125ca8236c264a60a36703f4d4009d222c754dbb690818",
+  "candidate": "R8, eventual exact manifest and AU SHA to be recorded by each immutable run",
+  "comparison": "Unchanged R7 preregistered jobs, settings, and gates. Prior R7 contended five-instance failure retained separately.",
+  "pre_endurance_smoke": {
+    "runner": "qualification/run_sustained_v10.py",
+    "seconds": 30,
+    "rate": 48000,
+    "block": 512,
+    "instances": 5,
+    "strict_cpu_gate": true,
+    "reason": "Recheck the exact workload that failed in R7 before committing to a two-hour run."
+  }
+}

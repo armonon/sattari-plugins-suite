@@ -1,0 +1,2 @@
+clip,profile,rate,input_frames,points,full_window,full_hop,fast_window,fast_hop,latency,output_peak,finite
+vocadito_1,Studio,44100,1000,3,2048,256,1024,128,3166,0.1,1

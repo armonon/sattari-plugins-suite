@@ -1,0 +1,39 @@
+{
+  "scope": "STRUCTURE FIXTURE ONLY: unchanged v11 Studio/Extreme audio from preserved R4/R7 previews. Contains no Ultra/Range renders, no ratings and no final delivery.",
+  "rule": "Reuse clips2 and4 already rendered in the main preview to test four-slot generation and transport without DSP. Real diagnostic remains clips2 and28.",
+  "global_average_pitch_median": 58.0,
+  "selected": [
+    {
+      "track_id": 2,
+      "singer_id": "S2",
+      "average_pitch": 65,
+      "language": "Spanish",
+      "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "track_id": 4,
+      "singer_id": "S3",
+      "average_pitch": 47,
+      "language": "Catalan/Valencian",
+      "input_sha256": "fc07b202eb609c975d1549be5320db116a49be1bd1fc6904e70e31cd7e44ec23"
+    }
+  ],
+  "maximum_seconds_per_clip": 20,
+  "presets": [
+    "natural-ultra",
+    "natural-range"
+  ],
+  "same_linear_input_gain": 0.25,
+  "sample_rate": 48000,
+  "architecture": "arm64",
+  "resampling": "v11 AudioToolbox loader to48k for bothcandidates",
+  "alignment": "v11 trims each candidate reportedPDC, raw outputs retained; no crosscorrelation fitting",
+  "harness_manifest": "work/autopitch-10/qualification/harness-manifest-v11-listening.json",
+  "r4_bundle": "work/autopitch-recovery/candidate-r4/bundles/AU/Sattari Auto Pitch.component",
+  "r5_bundle": "work/autopitch-10/candidate-r5/bundles/AU/Sattari Auto Pitch.component",
+  "source_audio_presets": [
+    "natural-studio",
+    "live-extreme"
+  ],
+  "structure_fixture": true
+}

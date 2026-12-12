@@ -1,0 +1,52 @@
+{
+  "source_commit": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "status": "Prepared only; actual packaged R8 and parent quiet-pilot release required.",
+  "runner": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py",
+  "runner_sha256": "cbeb7c282181111f6fd58e6edf99b5d5356e4f2e8e3f9fbe3f2209f61820f298",
+  "harness_sha256": "00815c92000840d24d4376cdaa274096682a75afe4bc8f29477bda11a61be8b9",
+  "canonical_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-input-manifest.json",
+  "canonical_manifest_sha256": "b526d136d61dcdf438866418f0f672e23530a9e1b02db10f484f65c51a68eefc",
+  "reread_verification": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-reread-verification.json",
+  "commands": [
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py",
+      "--candidate",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8",
+      "--arch",
+      "arm64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-arm64",
+      "--select",
+      "au-file-01,au-file-02",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav"
+    ],
+    [
+      "python3",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/run_final_wrappers.py",
+      "--candidate",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r8",
+      "--arch",
+      "x86_64",
+      "--out",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r8-canonical-wrappers-x86_64",
+      "--select",
+      "au-file-01,au-file-02",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-02-48k-f32.wav",
+      "--audio",
+      "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/live-boundary-diagnostic/canonical-vocadito-28-48k-f32.wav"
+    ]
+  ],
+  "expected_wrapper_checks_per_arch": 24,
+  "comparison": "All4profiles\u00d72clips\u00d72channels; report max/RMS crossarch difference, counts above1e-6/.001/.01, maximum neighborhood, exact PCM hashes. Compare R7 metrics without requiring bit equality or fitting shifts.",
+  "known_cases": "Canonical clip2 earlier Extreme one-sample wrap jump and Ultra/Range rounded-placement differences; clip28 companion previously studied. Same frozen v8 renderer preserves those controls; v12 listening has different Natural settings and is separate.",
+  "limits": [
+    "Numeric crossarch diagnostic, not an auditory equivalence test; .01 is a descriptive flag, not a perceptual gate.",
+    "AllinputPCM identity must be checked through canonical hashes and prior both-architecture reread evidence; original44.1k file hash alone is insufficient.",
+    "R8contains other detector/target/resampler fixes, so changed samearchitecture output is not automatically attributable to one fix."
+  ]
+}

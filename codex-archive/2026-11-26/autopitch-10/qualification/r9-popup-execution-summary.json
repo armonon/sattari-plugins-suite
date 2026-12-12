@@ -1,0 +1,144 @@
+{
+  "status": "complete, all8captures visually inspected, GUI processes exited",
+  "records": [
+    {
+      "architecture": "arm64",
+      "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+      "started_utc": "2026-12-04T21:25:41.618338+00:00",
+      "finished_utc": "2026-12-04T21:25:42.629175+00:00",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/AutoPitchPopupControlsContract",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-arm64/captures"
+      ],
+      "exit": 0,
+      "executable_sha256": "4fe315d4bbc2994dde2431d6e35f58f26a3c398459d036e2394e7b7c53b48b08",
+      "executable_unchanged": true,
+      "log_sha256": "2d3ea59a0d143efa094a5780c4a1771c45d319f1e33c855249ba02e44a4d96c1",
+      "captures": {
+        "readout-scales.png": {
+          "sha256": "b6b206ebc136a15791b007271c6d03c008207042f4ecf204a460f37cdd05eabd",
+          "bytes": 245692
+        },
+        "set-key-min.png": {
+          "sha256": "aaf9cd05bb726c9f9725bdfe02887fb4ea51d388187ebea383b8804370ec0f24",
+          "bytes": 190614
+        },
+        "set-key.png": {
+          "sha256": "1887827a6238009a11237b0267787871f328c97238db1cd28ad5707c39114664",
+          "bytes": 199714
+        },
+        "source-combo.png": {
+          "sha256": "5bd74c6ec62dc992e13705285d437d342e27c90c808ba44f988437483fcb0385",
+          "bytes": 197014
+        }
+      },
+      "summary_lines": [
+        "PASS menu rows preserve readable full-size labels",
+        "PASS queued result safe after editor deletion",
+        "PASS close-active root embedded",
+        "PASS menu rows preserve readable full-size labels",
+        "PASS menu item accepts accessible focus",
+        "PASS close-active submenu embedded",
+        "PASS menu rows preserve readable full-size labels",
+        "PASS active menus drain after editor deletion",
+        "Popup controls: 53 checks, 0 failures"
+      ],
+      "visual_inspection": {
+        "completed_utc": "2026-12-04T21:26:50.290260+00:00",
+        "images_inspected": [
+          "readout-scales.png",
+          "set-key-min.png",
+          "set-key.png",
+          "source-combo.png"
+        ],
+        "findings": [
+          "All12note labels are readable in SET KEY at minimum and normal editor sizes.",
+          "Manual readout root/scale submenu shows complete scale names, including Major/Minor Pentatonic, within the editor.",
+          "Sound-source visible rows are readable; top scroll affordance is present for earlier items.",
+          "No clipped dot-only labels or invisible menus observed."
+        ],
+        "limits": [
+          "Native source-combo screenshot still shows previous A minor readout while Rosetta shows C chromatic; both parameter keyboard assertions pass. Immediate capture timing does not establish persistent host UI timing.",
+          "Standalone native-peer render is separate from actual MainStage host verification."
+        ]
+      },
+      "passed": true,
+      "checks": 53,
+      "failures": 0,
+      "metadata_parser_note": "Execution summary recognized native Popup controls count format; raw logs and executable unchanged."
+    },
+    {
+      "architecture": "x86_64",
+      "source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+      "started_utc": "2026-12-04T21:25:42.646285+00:00",
+      "finished_utc": "2026-12-04T21:25:47.739845+00:00",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-frozen-owned-tools/AutoPitchPopupControlsContract",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/r9-popup-x86_64/captures"
+      ],
+      "exit": 0,
+      "executable_sha256": "4fe315d4bbc2994dde2431d6e35f58f26a3c398459d036e2394e7b7c53b48b08",
+      "executable_unchanged": true,
+      "log_sha256": "2d3ea59a0d143efa094a5780c4a1771c45d319f1e33c855249ba02e44a4d96c1",
+      "captures": {
+        "readout-scales.png": {
+          "sha256": "331b244cbbed392be6c9744c7fc4e6532958560fa45ac27a68a20772736dc7ae",
+          "bytes": 245916
+        },
+        "set-key-min.png": {
+          "sha256": "83df7582a2f5ae945bc5e0a23b533d07cab625582c2bf0279d9bc64c47fe32e5",
+          "bytes": 190582
+        },
+        "set-key.png": {
+          "sha256": "16a3b9cb4fcb8bc1247a2df4a24143d63ae921548e839200132d347d2c590abc",
+          "bytes": 199634
+        },
+        "source-combo.png": {
+          "sha256": "89ab31b4d00292b8cd62563c49ff06902060c00e0e5544c195d7c37639e0902f",
+          "bytes": 197664
+        }
+      },
+      "summary_lines": [
+        "PASS menu rows preserve readable full-size labels",
+        "PASS queued result safe after editor deletion",
+        "PASS close-active root embedded",
+        "PASS menu rows preserve readable full-size labels",
+        "PASS menu item accepts accessible focus",
+        "PASS close-active submenu embedded",
+        "PASS menu rows preserve readable full-size labels",
+        "PASS active menus drain after editor deletion",
+        "Popup controls: 53 checks, 0 failures"
+      ],
+      "visual_inspection": {
+        "completed_utc": "2026-12-04T21:26:50.290727+00:00",
+        "images_inspected": [
+          "readout-scales.png",
+          "set-key-min.png",
+          "set-key.png",
+          "source-combo.png"
+        ],
+        "findings": [
+          "All12note labels are readable in SET KEY at minimum and normal editor sizes.",
+          "Manual readout root/scale submenu shows complete scale names, including Major/Minor Pentatonic, within the editor.",
+          "Sound-source visible rows are readable; top scroll affordance is present for earlier items.",
+          "No clipped dot-only labels or invisible menus observed."
+        ],
+        "limits": [
+          "Native source-combo screenshot still shows previous A minor readout while Rosetta shows C chromatic; both parameter keyboard assertions pass. Immediate capture timing does not establish persistent host UI timing.",
+          "Standalone native-peer render is separate from actual MainStage host verification."
+        ]
+      },
+      "passed": true,
+      "checks": 53,
+      "failures": 0,
+      "metadata_parser_note": "Execution summary recognized native Popup controls count format; raw logs and executable unchanged."
+    }
+  ],
+  "checks": 106,
+  "failures": 0,
+  "passed": true
+}

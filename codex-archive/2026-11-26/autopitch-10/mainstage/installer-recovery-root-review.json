@@ -1,0 +1,7 @@
+{
+  "utc": "2026-12-04T20:34:16.174164+00:00",
+  "reviewer": "root",
+  "script_sha256": "bd8e39cb0091ba806b61e1a53dfc2a741db35418c16508da35474675c0c24575",
+  "review": "Recovery now uses verified original/candidate on-disk inventories with absent-destination checks, handles interrupted install/restore moves and preserves unexpected paths. No current blocker for the temporary MainStage qualification transaction. R8 preflight was previously performed; no actual R8 install or restore has occurred.",
+  "control_record_sha256": "6983e928ee9e2daacfa4d2c57cf448de9e8d5dc1c20f1f8ef4860a863641021c"
+}

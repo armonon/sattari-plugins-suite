@@ -1,0 +1,110 @@
+{
+  "started_utc": "2026-12-04T19:56:28.790479+00:00",
+  "preflight_sha256": "411f704eb893af2cb781ba95dee3fdf0a44d56c25304e461cc8f405578cbfb00",
+  "compiles": {
+    "candidate": {
+      "command": [
+        "c++",
+        "-std=c++17",
+        "-O2",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-mmacosx-version-min=14.0",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate/core/include",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/live_supported_pitch_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate-contract"
+      ],
+      "binary_sha256": "9bf372c7807c3eaf286285c4bd7dfa1230ca8a431fc9dd71b2f5832a97355caf"
+    },
+    "baseline": {
+      "command": [
+        "c++",
+        "-std=c++17",
+        "-O2",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-mmacosx-version-min=14.0",
+        "-I/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/baseline/core/include",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/live_supported_pitch_contract.cpp",
+        "-o",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/baseline-contract"
+      ],
+      "binary_sha256": "9149b1f24b9082ada7617c25b397240a479ec40225a1e28299b3dcfb3574869a"
+    }
+  },
+  "runs": [
+    {
+      "name": "candidate",
+      "arch": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate-contract"
+      ],
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate-arm64.log",
+      "log_sha256": "4c72ee7abef7c6a4516dfb5a735ba87e46607a20cdb069fb9888f28343dc3cb0",
+      "summary": "SUMMARY checks=61 failures=0 audited_cpp_new_calls=0",
+      "failures": []
+    },
+    {
+      "name": "candidate",
+      "arch": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate-contract"
+      ],
+      "exit": 0,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/candidate-x86_64.log",
+      "log_sha256": "45b859daf914e65367493e0515d996c3d62c9af8439840bc0cce635031435dc0",
+      "summary": "SUMMARY checks=61 failures=0 audited_cpp_new_calls=0",
+      "failures": []
+    },
+    {
+      "name": "baseline",
+      "arch": "arm64",
+      "command": [
+        "/usr/bin/arch",
+        "-arm64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/baseline-contract"
+      ],
+      "exit": 1,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/baseline-arm64.log",
+      "log_sha256": "695ef201b4ec02795cf51599d8e58dc65104af418fe11891b13912f43e265fc8",
+      "summary": "SUMMARY checks=61 failures=4 audited_cpp_new_calls=0",
+      "failures": [
+        "FAIL unchanged fifty-cent accuracy after fixed causal deadline",
+        "FAIL actual engine original fifty-cent ninety-five-percent gate",
+        "FAIL unchanged fifty-cent accuracy after fixed causal deadline",
+        "FAIL actual engine original fifty-cent ninety-five-percent gate"
+      ]
+    },
+    {
+      "name": "baseline",
+      "arch": "x86_64",
+      "command": [
+        "/usr/bin/arch",
+        "-x86_64",
+        "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/baseline-contract"
+      ],
+      "exit": 1,
+      "log": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/pending-pitch-contract/baseline-x86_64.log",
+      "log_sha256": "9171803848dc8ae14307e7c7fb26a974f71d55bbcb6664476162c34994eae49b",
+      "summary": "SUMMARY checks=61 failures=4 audited_cpp_new_calls=0",
+      "failures": [
+        "FAIL unchanged fifty-cent accuracy after fixed causal deadline",
+        "FAIL actual engine original fifty-cent ninety-five-percent gate",
+        "FAIL unchanged fifty-cent accuracy after fixed causal deadline",
+        "FAIL actual engine original fifty-cent ninety-five-percent gate"
+      ]
+    }
+  ],
+  "source_unchanged": true,
+  "finished_utc": "2026-12-04T19:56:31.632844+00:00"
+}

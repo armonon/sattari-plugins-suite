@@ -1,0 +1,132 @@
+{
+  "frozen_utc": "2026-12-04T19:56:03.121440+00:00",
+  "status": "Scratch policyC frozen for integration after permanent actual-header regression proof; parent accepted narrow fix. Not all-case qualification.",
+  "patch": "supported_fold.patch",
+  "patch_sha256": "344321ac31dfd67d630ade40732642d083ab465c4b183b7a0404d662d8aed239",
+  "source_header_sha256": "63ace21acbcd3cfcf0f03ecead7da70ccb8fcb15859836efb9f31a99c8e4714a",
+  "combined_current_source_commit": "0bc7913ded62dc39a716829f592762f1c3f12322",
+  "combined_current_header_sha256": "69135afcd692ffdbd9aac5ed3688069eae44b59115d76a00cf92c886637757b5",
+  "combined_current_plus_c_header": "combined-current-c/sattari_audio_core/SattariLivePitchEngine.h",
+  "combined_current_plus_c_sha256": "1f034a1127aa3bd6a63e88b1630db729610b6ead230aa5a4e616eae818efdb76",
+  "rule": "Only while independent candidate confirmation is pending, require actual folded-period local-minimum/range/existing confidence support before publishing the folded hypothesis; otherwise use accepted first dip in continuity band or previous estimate. Retain existing evidence gates and release duration.",
+  "both_architectures": {
+    "development": "289/289 (288 audio fixtures plus1 numerical interpolation fixture)",
+    "reused_generalization": "1404/1404, all6 previousR6 failed cases rescued",
+    "actual_extreme": "Both observed96k noisy cases263/263 within50c; max27.9492c/24.1129c, botharchitectures",
+    "process_allocations": "Zero measured C++new/new[] during standalone detector contracts; actual processor all-API qualification is separate.",
+    "continuous_diagnostic": "363/576; baseline362/576. All213 current failures retained. No previous-pass to new-fail cases in native comparison."
+  },
+  "transition_comparison": "No later last-wrong frame for any of the existing development/generalization cases; A/B added-hop regression removed.",
+  "remaining_accuracy_declines": [
+    {
+      "case": {
+        "rate": "48000",
+        "profile": "Extreme-long",
+        "frequency": "180.000000",
+        "seed": "2718281828",
+        "case": "vibrato-third-noise060"
+      },
+      "baseline_pass": false,
+      "candidate_pass": false,
+      "baseline_correct": 22,
+      "candidate_correct": 19,
+      "frames": 132,
+      "baseline_worst_cents": 1987.025885,
+      "candidate_worst_cents": 1987.025885,
+      "baseline_last_wrong_ms": -0.021,
+      "candidate_last_wrong_ms": -0.021
+    },
+    {
+      "case": {
+        "rate": "48000",
+        "profile": "Extreme-fast",
+        "frequency": "180.000000",
+        "seed": "134046351",
+        "case": "gliss-rich-noise060"
+      },
+      "baseline_pass": false,
+      "candidate_pass": false,
+      "baseline_correct": 132,
+      "candidate_correct": 131,
+      "frames": 132,
+      "baseline_worst_cents": 41.767748,
+      "candidate_worst_cents": 57.556611,
+      "baseline_last_wrong_ms": -0.021,
+      "candidate_last_wrong_ms": -0.021
+    },
+    {
+      "case": {
+        "rate": "48000",
+        "profile": "Extreme-fast",
+        "frequency": "250.000000",
+        "seed": "2718281828",
+        "case": "vibrato-third-noise060"
+      },
+      "baseline_pass": false,
+      "candidate_pass": false,
+      "baseline_correct": 13,
+      "candidate_correct": 0,
+      "frames": 132,
+      "baseline_worst_cents": 1966.194584,
+      "candidate_worst_cents": 1992.682752,
+      "baseline_last_wrong_ms": -0.021,
+      "candidate_last_wrong_ms": -0.021
+    }
+  ],
+  "rescued_continuous": [
+    {
+      "case": {
+        "rate": "48000",
+        "profile": "Extreme-fast",
+        "frequency": "180.000000",
+        "seed": "2718281828",
+        "case": "gliss-rich-noise035"
+      },
+      "baseline_pass": false,
+      "candidate_pass": true,
+      "baseline_correct": 130,
+      "candidate_correct": 132,
+      "frames": 132,
+      "baseline_worst_cents": 703.425049,
+      "candidate_worst_cents": 28.130368,
+      "baseline_last_wrong_ms": -0.021,
+      "candidate_last_wrong_ms": -0.021
+    }
+  ],
+  "history": "A/B originally passed289/1404 but introduced new noisy-gliss causal failures in576. C was explicitly registered after observing those failures, with source support traced before selection. No error/timing/voicing threshold was loosened. No corpus tuning.",
+  "confidence_limit": "Selected pre-median hypothesis confidence uses its measured support; final median/history and hold-prior fallback retain broader existing confidence semantics. Do not call final confidence a calibrated fundamental probability.",
+  "not_done": [
+    "Final combined actual-processor build/qualification",
+    "Permanent actual-header regression integration",
+    "All40x4 final public-corpus evaluation",
+    "Perceptual listening and real-world qualification"
+  ],
+  "files": {
+    "plan.json": "6c7a72f4f1a41252b6d545e8a9773e0503553b8431ef1b781ac9f44fb2cbe1fc",
+    "policy-c-plan.json": "2b74caacfd7d41464a7605fb9e276511982bdd1c631cb21e04c91b787039ebff",
+    "continuous-plan.json": "05912ab090f810c6dd1c77aa0985847e64c423b8a0e73ebcec6530c1bfa7fdf0",
+    "comparison-arm64.json": "f4d825fecd8d68d9e6e6449cfff4f775e415b11784fa48e621ee2571a1e3a253",
+    "policy-c-comparison-arm64.json": "06caef7da120883c7c644374d413ae110325e3117fced7cb3722b7622c8123ab",
+    "continuous-comparison.json": "59499ec1b0f2d1a088a238a61a8a5d50bd13ffc0195a7e03254a5d1a7f3c9a87",
+    "continuous-comparison-with-c.json": "580e4de80a597bd40aa879ddc74deae2033ff9e4e6a3ac4f28442ccc35c5b063",
+    "supported_fold/run-record.json": "74b6c51d8267ca5bcdefeb2cf424fa70f2b90c7596e3176bc1669396df7dec86",
+    "supported_fold/actual-arm64.log": "55c3647fcd995f4be1d8f3fc7848fb048bde09d5675d32dbe281a1610faae41e",
+    "supported_fold/actual-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "supported_fold/actual-x86_64.log": "55c3647fcd995f4be1d8f3fc7848fb048bde09d5675d32dbe281a1610faae41e",
+    "supported_fold/continuous-arm64.log": "75c8084e1abb41f61d40f75bdd3ad8f90b39dc1c624d5212ff603d20332bc961",
+    "supported_fold/continuous-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "supported_fold/continuous-x86_64.log": "be9139296daddc6fbcaf9478ac02eb3ddd97aff3def8fac46f6cbc38c457f4e1",
+    "supported_fold/development-arm64.log": "ea93fbc2ed146b346d77b78bddf8618b883e0e065984fee8b8548b004b75c2b1",
+    "supported_fold/development-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "supported_fold/development-x86_64.log": "ea93fbc2ed146b346d77b78bddf8618b883e0e065984fee8b8548b004b75c2b1",
+    "supported_fold/generalization-arm64.log": "12bd66fdcca360394066fce93435ce5a401f9e8b315e4fb1473289b719764ada",
+    "supported_fold/generalization-build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "supported_fold/generalization-x86_64.log": "3a74c0627898fc9d32b0bffd460b7063c6663ea4d9a1d788b90e7893be19d861",
+    "supported_fold/actual-x86_64.csv": "42d29ad21de12b9f0eab57c5634fed68e401d5e18d33d20b0d86ef3f563441e3",
+    "supported_fold/actual.csv": "03d7e631c9adccb844c69d8391ad9f9ebc05d85970c1261b3418ea5fb3b7d1d0",
+    "supported_fold/actual": "242acf74b8883c1ab9c2c942c021666a0cd532d78c759834ac312eb40d332a0d",
+    "supported_fold/development": "d4166dcff8c9939d60442030743afde7963c5132dc55d76cee3d0e6cdaea1113",
+    "supported_fold/generalization": "7ca184acc700697ae88aa43b5e6c90b617fd5867a41a4c49fcc0054b820337d7",
+    "supported_fold/continuous": "3b20fdd7cd4bba6ee5d3469a59dc2f209a05bdc99f9bb96ae97b28e60b2e9e16"
+  }
+}

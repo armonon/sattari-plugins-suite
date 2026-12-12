@@ -1,0 +1,31 @@
+{
+  "created_utc": "2026-12-04T20:39:57.701545+00:00",
+  "status": "frozen before first execution",
+  "production_source": "44c6810f4a0e67e5dc85a2f1c0409e05954ffc24",
+  "files": {
+    "contract.cpp": "788104e69c76cb93c17936487e59b5d778cea98e35f2f5fcd9bbd231d8116e31",
+    "four-adjacent-lags.patch": "b47f70a631362d2dcac365162f4fa9d8cfda3d6d08ba0211518c83d9afd29fff",
+    "baseline/sattari_audio_core/SattariLivePitchEngine.h": "1f034a1127aa3bd6a63e88b1630db729610b6ead230aa5a4e616eae818efdb76",
+    "candidate/sattari_audio_core/SattariLivePitchEngine.h": "38c56a45265ae7c5f515cfc59ec427a8bf0b87c811467f29a645ca4a28140781"
+  },
+  "flags": [
+    "-O3",
+    "-DNDEBUG",
+    "-std=gnu++17",
+    "-arch arm64",
+    "-arch x86_64",
+    "-mmacosx-version-min=13.3",
+    "-flto"
+  ],
+  "gates": [
+    "zero exact-float scalar CMND/raw-sum mismatches per architecture",
+    "identical baseline/candidate kernel, named tracker-state and linked engine fingerprints per architecture",
+    "no guarded-page read violation",
+    "no processing C++ new calls",
+    "native ASan+UBSan clean"
+  ],
+  "timing": "separate executables paired A/B/B/A per architecture, three unchanged actual yinSearch dimensions, 100 warmups and 3000 timed calls; component diagnostic only, not AU deadline pass",
+  "superseded_test_source_sha256": "200e111e8e0eb66919120b6ccedb170df3cb1b83bf2225c98349267239aeb842",
+  "test_freeze_utc": "2026-12-04T20:40:19.809909+00:00",
+  "test_review_addendum": "Independent source-input digest plus positive/empty C++new audit controls added before execution; prior baseline compile not executed."
+}

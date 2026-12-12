@@ -1,0 +1,18 @@
+{
+  "started_utc": "2026-12-04T18:34:44.436935+00:00",
+  "scope": "Diagnostic sampling under concurrent functional tests; sampled execution is not quiet performance qualification.",
+  "command": [
+    "/usr/bin/arch",
+    "-arm64",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/au-performance-probe-v10",
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/bundles/AU/Sattari Auto Pitch.component",
+    "transpose-soak",
+    "30",
+    "48000"
+  ],
+  "plugin_sha256": "aae00ac5175cb47458cee407527b9f0bcdd3c0681b280fa0c01178dc840a911d",
+  "pid": 65604,
+  "sample_exit_code": 0,
+  "render_exit_code": 1,
+  "completed_utc": "2026-12-04T18:35:14.936886+00:00"
+}

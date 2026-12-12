@@ -1,0 +1,23 @@
+{
+  "reviewed_utc": "2026-12-04T19:15:40.407388+00:00",
+  "assembler_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/assemble_delivery.py",
+  "assembler_sha256_at_record": "a6f78a801230239001c3a7c886a6f6334666416fb5e601d78bfe9224984e5471",
+  "executed": false,
+  "modified": false,
+  "positive_findings": [
+    "Existing output guard and mkdir with default exist_ok=False prevent overwriting an existing delivery.",
+    "Clean source commit and empty-diff candidate identity checked.",
+    "Source generated from pinned git commit, then extracted and checked with source_identity complete inventory.",
+    "Evidence selection uses explicit files only, canonicalizes within workspace, rejects missing/directories/duplicates.",
+    "README/report must identify source commit; packager does not insert old pass claims or certify quality."
+  ],
+  "requested_corrections": [
+    "Require expected qualified candidate manifest SHA, pin bytes, validate relative unique paths, and verify actual extracted plugin ZIP contents against pinned manifest. Current pre-copy verification does not exclude added files or copy-time changes.",
+    "Hash evidence from the exact bytes written into ZIP or verify ZIP members after assembly. Current pre-copy hash and archive.write are separate reads."
+  ],
+  "scope_notes": [
+    "README/report commit presence cannot validate prose claims; parent will construct them from final evidence.",
+    "Failed assembly can leave a partial fresh output; only a complete verified delivery-manifest denotes success.",
+    "No production/build/source mutations made by this review."
+  ]
+}

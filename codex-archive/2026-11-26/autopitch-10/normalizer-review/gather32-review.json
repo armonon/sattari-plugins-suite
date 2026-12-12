@@ -1,0 +1,21 @@
+{
+  "scope": "Independent read-only mathematical review of gather32.patch. No production edit or auditory/CPU qualification.",
+  "result": "No concrete normalization or source-index defect found.",
+  "raw_sum_lower_bound": 0.5161220218685197,
+  "raw_l1_upper_bound": 4.11245018633295,
+  "normalized_l1_upper_bound": 7.967980462148507,
+  "measured_l1_max_from_agent_grid": 2.6022198250086648,
+  "proof": [
+    "For fraction f in (0,1), pair tap indices -k and k+1, k=0..15. Pair signs alternate and absolute pair magnitudes decrease because sinc(d/16)/d decreases for d in (0,16). Therefore raw sum is at least a0-a1.",
+    "a0 >= sinc(1/16) since sinc(f)+sinc(1-f)>=1. The latter follows from sin(pi*f)>=pi*f*(1-f): the symmetric difference increases on [0,1/2] because its derivative starts and ends at zero and its second derivative changes sign once.",
+    "a1 <= (1/pi)*(1/(1+f)+1/(2-f)) <= 1.5/pi. Thus the denominator stays above the recorded positive bound.",
+    "Each main coefficient has magnitude<=1; each remaining paired magnitude is <=2/(pi*k). Summation gives raw L1 <=2+2H15/pi. Division gives a conservative global bound below8, while dense-grid observed maximum is2.60222.",
+    "Clamping duplicate tap positions can only reduce or preserve the L1 bound. Every gathered sample is bounded by kernel L1 times retained input maximum. Positive OLA weights yield a convex weighted average, and the dry fallback is likewise bounded. Normal float-rounding error does not create cancellation of positive weights.",
+    "At f=0 the explicit delta gives original input; as f approaches1 the delta moves to offset1. Destination and window indices relabel consistently across floor transitions. Both ends therefore agree under fixed source availability."
+  ],
+  "limits": [
+    "An interpolation overshoot up to the kernel L1 is expected; this is not a unity-gain peak bound.",
+    "Moving retained-source limits are causal discrete events; continuity in synthesis fraction under fixed availability does not prove no transient for arbitrary transport changes.",
+    "The mathematical normalization proof does not establish subjective quality, bandwidth or callback performance; those need separate evidence."
+  ]
+}

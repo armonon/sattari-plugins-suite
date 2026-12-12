@@ -1,0 +1,31 @@
+{
+  "title": "Auto Pitch \u00b7 Ultra and Range boundary diagnostics",
+  "prototype": false,
+  "seed": "autopitch-known-boundary-listening-20261204-r7-r9-v1",
+  "selection_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r9-selection.json",
+  "candidates": [
+    {
+      "label": "R7",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r7/manifest.json",
+      "render_manifests": {
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r7/manifest.json",
+        "28": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r7/manifest.json"
+      }
+    },
+    {
+      "label": "R9",
+      "package_manifest": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/candidate-r9/manifest.json",
+      "render_manifests": {
+        "2": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-02-r9/manifest.json",
+        "28": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/listening-epoch-20261204/vocadito-28-r9/manifest.json"
+      }
+    }
+  ],
+  "retarget_provenance": {
+    "prior_path": "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/qualification/listening-epoch-r7-r8-spec.json",
+    "prior_sha256": "e69db114a1352a94a04e06e554e8614aa25b498397f21fb08998902416f66ea2",
+    "new_source_commit": "b2fc838797c05e42b11cc6bf9c7c6e203228bba2",
+    "created_utc": "2026-12-04T20:52:42.593917+00:00",
+    "changes": "Candidate R8 retargeted to final R9 only; exact same canonical excerpts, settings, presets, gain, alignment, seed scheme and known-boundary scope. No new audio render started."
+  }
+}

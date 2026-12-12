@@ -1,0 +1,25 @@
+{
+  "utc": "2026-12-04T21:10:35.090694+00:00",
+  "scope": "R9 no-mutation installer preflight only; no installation or restore executed",
+  "script_sha256": "567d92af5fcabfa2aad7be5067f580331bcf83c7b02ab6aa67526ea5936b1f3f",
+  "exit_code": 0,
+  "stdout": "{\n  \"preflight_passed\": true,\n  \"candidate_manifest_sha256\": \"ef6d178a2a5481f1079182a5d8dbc0fc034f5259fac6971d9b157e9830a822b1\",\n  \"installed_original_sha256\": \"0277f31337be92dafa14029ef19c89a0336a396f6adcde689f6c476f3a7ac7e2\",\n  \"mutation_performed\": false\n}\n",
+  "stderr": "",
+  "original_inventory_unchanged": true,
+  "transaction_paths_before": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation": false,
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation/transaction.json": false,
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation/original/Sattari Auto Pitch.component": false,
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation/tested/Sattari Auto Pitch.component": false,
+    "/Users/lillypad/Library/Audio/Plug-Ins/Components/.autopitch-r9-qualification-staging": false
+  },
+  "transaction_paths_after": {
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation": false,
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation/transaction.json": false,
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation/original/Sattari Auto Pitch.component": false,
+    "/Users/lillypad/Documents/Codex/2026-11-26/i-w/work/autopitch-10/mainstage/r9-installation/tested/Sattari Auto Pitch.component": false,
+    "/Users/lillypad/Library/Audio/Plug-Ins/Components/.autopitch-r9-qualification-staging": false
+  },
+  "transaction_paths_unchanged": true,
+  "installed_original_sha256": "0277f31337be92dafa14029ef19c89a0336a396f6adcde689f6c476f3a7ac7e2"
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "binary": "live-contract-gather32",
+    "arch": "arm64",
+    "exit_code": 0,
+    "elapsed_seconds": 3.0655859999824315,
+    "tail": "Sattari Live Pitch alpha contract ok"
+  },
+  {
+    "binary": "live-contract-gather32",
+    "arch": "x86_64",
+    "exit_code": 0,
+    "elapsed_seconds": 3.544643333996646,
+    "tail": "Sattari Live Pitch alpha contract ok"
+  },
+  {
+    "binary": "linked-contract-gather32",
+    "arch": "arm64",
+    "exit_code": 0,
+    "elapsed_seconds": 47.67469216696918,
+    "tail": "Linked Live stereo: 202 checks, 0 failures"
+  },
+  {
+    "binary": "linked-contract-gather32",
+    "arch": "x86_64",
+    "exit_code": 0,
+    "elapsed_seconds": 65.86722454091068,
+    "tail": "Linked Live stereo: 202 checks, 0 failures"
+  }
+]

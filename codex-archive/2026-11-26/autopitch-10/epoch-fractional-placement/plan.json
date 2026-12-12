@@ -1,0 +1,7 @@
+{
+  "scope": "Scratch comparison only; no production changes. All three variants share the frozen R7 source except placeGrain.",
+  "boundary_absolute_gate": 1e-06,
+  "integer_placement_gate": "exact output and normalization equality against original algorithm",
+  "normalization": "record minima/negative counts and audit fallback output; do not silently relax continuity/DC/transient gates",
+  "quality": "existing full Live engine contract and strict linked stereo unchanged; additional frequency-response and thread CPU comparison before selecting variant"
+}

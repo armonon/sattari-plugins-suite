@@ -1,0 +1,23 @@
+{
+  "utc": "2026-12-04T20:49:44.952582+00:00",
+  "decision": "Approved narrow guarded attempt02 integration; final linked AU parity and callback gates remain required.",
+  "accepted_header_sha256": "9745f78b29857f075cdd39e931187904c8d93f8707e332a87336814b4f55d5c1",
+  "accepted_patch_sha256": "d6fe1b369511dffd90f8fa9d25299c5f573db0c63c804c71c8bb538237ecb8e9",
+  "test_sha256": "5aab060c1f1dd65a31843d6d6899c89a97e623d3cbc8efceef4aafa68105c271",
+  "compiler_scope": "AppleClang17 build17000603, nativearm64/Rosetta x86_64, Release-O3/LTO/defaultFP as measured. Guard excludes other compilers, debug,fastmath and scalar override, but cannot identify every customFP/optimization flag.",
+  "arithmetic_review": "Assembly tied to attempt02 binary84b998 confirms separate bulk products/additions and fused tail. This preserves the observed original codegen, not a portable C++ rounding guarantee. Source bounds and sequential CMND/state scheduling remain unchanged.",
+  "test_review": "Raw scalar/CMND comparison, NaN and protected-page bounds, independent input fingerprints, named state, reset/fragmentation, linked engines, allocation controls all reviewed. Accidental repeated test block and ineffective energy-threshold fixture were corrected before final proof.",
+  "proof_review": {
+    "release": "Final guarded default contract78911/78911 both architectures, same baseline fingerprints.",
+    "memory_sanitizer": "ASan+UBSan memory mode3369/3369; no diagnostic. Arithmetic checks are explicitly excluded/counts removed in this instrumented mode; exact numerical failures remain preserved and are not relabeled passes.",
+    "fallback": "Forced scalar fallback6657 checks each architecture and matching original fingerprints.",
+    "performance": "Component medians improve1.84\u20132.14x native and2.36\u20132.77x Rosetta; this is not actual AU deadline acceptance."
+  },
+  "required_final_linked_controls": [
+    "Exact deterministic packaged R8\u2192R9 AU PCM and reported latency per architecture on the same canonical inputs/settings, including all affected live profiles.",
+    "Fresh32-job matrices, wrappers/pluginval/NoHarm, and unchanged actual AU callback pilots before sustained/live claims.",
+    "Final candidate main160 corpus, same-candidate asynchronous neural OFF control and listening materials; preserve all declines."
+  ],
+  "reviewer_execution": "Read-only source/proof/assembly review plus delegated registration and CMake configuration; no full shared build or DSP execution.",
+  "final_guarded_assembly_provenance": "work/autopitch-10/live-yin-parallel/final-assembly-provenance.json"
+}
