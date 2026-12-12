@@ -12,6 +12,7 @@
 class SubConjurerAudioProcessor final : public juce::AudioProcessor
 {
 public:
+    static constexpr int enhanceMode = 5;
     SubConjurerAudioProcessor();
     ~SubConjurerAudioProcessor() override = default;
 
@@ -84,6 +85,8 @@ private:
     float midiTargetHz = 55.0f; // last note-on target; persists across host blocks
     float followTargetHz = 55.0f; // last detected pitch; persists across host blocks
     float limiterState = 1.0f;
+    std::array<float, 2> bodyState {};
+    float bodyCoefficient = 0.0f;
     int limiterHold = 0, limiterHoldSamples = 1;
     sattari::subconjurer::LowBand lowBand;       // what triggers the sub
     sattari::subconjurer::HitDetector hits;

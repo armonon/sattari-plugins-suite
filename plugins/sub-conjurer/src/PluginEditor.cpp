@@ -51,7 +51,7 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
     setupCaption (modeLabel, "Character");
     setupCombo (mode, "Character");
     mode.addItemList (juce::StringArray {
-        "Clean", "Power", "Deep", "808", "Perc-to-Sub"
+        "Clean", "Power", "Deep", "808", "Perc-to-Sub", "Enhance"
     }, 1);
     setupCaption (tuningLabel, "Tracking");
     setupCombo (tuning, "Tracking");
@@ -127,10 +127,19 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
 
     auto syncTrackingControls = [this]
     {
-        const bool lockNoteMode = tuning.getSelectedItemIndex() == 1;
+        const bool synthMode = mode.getSelectedItemIndex() != SubConjurerAudioProcessor::enhanceMode;
+        const bool lockNoteMode = synthMode && tuning.getSelectedItemIndex() == 1;
+        tuning.setEnabled (synthMode);
         followKey.setEnabled (lockNoteMode);
         note.setEnabled (lockNoteMode && ! followKey.getToggleState());
+        for (auto* macro : { &octave, &glide, &attack, &release })
+            macro->setEnabled (synthMode);
+        subOnly.setEnabled (synthMode);
+        amount.slider().setTooltip (synthMode ? "Level of the synthesized sub" : "Adds body to the source's low frequencies");
+        richness.slider().setTooltip (synthMode ? "Harmonics in the synthesized sub" : "Adds definition to the source");
+        saturation.slider().setTooltip (synthMode ? "Drive on the synthesized sub" : "Adds warmth to the incoming instrument");
     };
+    mode.onChange = syncTrackingControls;
     tuning.onChange = syncTrackingControls;
     followKey.onStateChange = syncTrackingControls;
     syncTrackingControls();
@@ -164,10 +173,11 @@ void SubConjurerAudioProcessorEditor::timerCallback()
 {
     uiState = audioProcessor.currentUiState();
     const bool live = uiState.inputPeak > 0.002f || uiState.envelope > 0.002f;
-    header.setStatus (live ? "GENERATING SUB" : "READY", live);
+    const bool enhancing = mode.getSelectedItemIndex() == SubConjurerAudioProcessor::enhanceMode;
+    header.setStatus (live ? (enhancing ? "ENHANCING INPUT" : "GENERATING SUB") : "READY", live);
     pitchMetric.setValue (
         uiState.frequencyHz > 0.0f ? juce::String (uiState.frequencyHz, 1) : "--",
-        uiState.noteSource == 1 ? "Hz / song key" : uiState.noteSource == 2 ? "Hz / this track" : "Hz");
+        enhancing ? "Key-free" : uiState.noteSource == 1 ? "Hz / song key" : uiState.noteSource == 2 ? "Hz / this track" : "Hz");
     inputMetric.setValue (
         juce::String (juce::Decibels::gainToDecibels (
             juce::jmax (uiState.inputPeak, 1.0e-6f)), 1),
@@ -267,7 +277,8 @@ void SubConjurerAudioProcessorEditor::paintSubDisplay (juce::Graphics& g)
     auto display = displayArea;
     sattari::releaseui::section (
         g, display.removeFromTop (20),
-        "Oscillator contour", uiState.limiterGain < 0.999f ? "Limiting" : "");
+        mode.getSelectedItemIndex() == SubConjurerAudioProcessor::enhanceMode ? "Source enhancement" : "Oscillator contour",
+        uiState.limiterGain < 0.999f ? "Limiting" : "");
 
     display.removeFromBottom (70);
     auto meters = display.removeFromRight (42).reduced (4, 8);

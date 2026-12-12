@@ -50,7 +50,7 @@ private:
     sattari::releaseui::IconButton savePresetButton { sattari::releaseui::Icon::save, "Save preset" };
     juce::TextButton midiLearnButton { "MIDI learn" };
 
-    sattari::releaseui::MacroControl amount { "Sub amount", {}, true };
+    sattari::releaseui::MacroControl amount { "Body / Sub amount", {}, true };
     sattari::releaseui::MacroControl dry { "Dry blend" };
     sattari::releaseui::MacroControl richness { "Richness" };
     sattari::releaseui::MacroControl saturation { "Saturation" };

@@ -64,7 +64,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubConjurerAudioProcessor::c
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
     params.push_back (std::make_unique<juce::AudioParameterChoice> ("mode", "Mode",
-        juce::StringArray { "Clean", "Power", "Deep", "808", "Perc-to-Sub" }, 1));
+        juce::StringArray { "Clean", "Power", "Deep", "808", "Perc-to-Sub", "Enhance" }, enhanceMode));
     params.push_back (std::make_unique<juce::AudioParameterChoice> ("tuning", "Tuning",
         juce::StringArray { "Follow Pitch", "Lock Note", "MIDI Note" }, 1));
     params.push_back (std::make_unique<juce::AudioParameterChoice> ("note", "Lock Note",
@@ -107,6 +107,8 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     midiTargetHz = 55.0f;
     followTargetHz = 55.0f;
     limiterState = 1.0f;
+    bodyState.fill (0.0f);
+    bodyCoefficient = 1.0f - std::exp (-twoPi * 160.0f / (float) sampleRate);
     limiterHold = 0;
     limiterHoldSamples = (int) (sampleRate * 0.025);
     lowBand.prepare (sampleRate);
@@ -209,6 +211,44 @@ void SubConjurerAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
     const float release = *apvts.getRawParameterValue ("release");
     const float glide = *apvts.getRawParameterValue ("glide");
     updateRampTargets();
+
+    if (mode == enhanceMode)
+    {
+        float inputPeak = 0.0f, outputPeak = 0.0f;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float blend = (1.0f - dryRamp.getNextValue()) * amountRamp.getNextValue();
+            const float definition = richnessRamp.getNextValue() * blend * 0.22f;
+            const float saturation = saturationRamp.getNextValue();
+            const float ceiling = ceilingRamp.getNextValue();
+            const float drive = 1.0f + 3.0f * saturation;
+            float mixedPeak = 0.0f;
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                auto* output = buffer.getWritePointer (ch);
+                const float input = output[i];
+                auto& body = bodyState[(size_t) ch];
+                body += bodyCoefficient * (input - body);
+                const float shaped = input + 0.85f * blend * body;
+                const float warmed = 1.25f * std::tanh (drive * shaped) / drive;
+                output[i] = shaped + blend * saturation * (warmed - shaped)
+                          + definition * (input - body);
+                inputPeak = juce::jmax (inputPeak, std::abs (input));
+                mixedPeak = juce::jmax (mixedPeak, std::abs (output[i]));
+            }
+            limiterState = juce::jmin (limiterState + limiterRecoveryCoeff * (1.0f - limiterState),
+                                       ceiling / juce::jmax (ceiling, mixedPeak));
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                auto* output = buffer.getWritePointer (ch);
+                output[i] *= limiterState;
+                outputPeak = juce::jmax (outputPeak, std::abs (output[i]));
+            }
+        }
+        uiState.store ({ 0.0f, 0.0f, limiterState, inputPeak, outputPeak, 0 });
+        return;
+    }
+    bodyState.fill (0.0f);
 
     // Feed this block's mono sum into the shared low-frequency pitch detector.
     // Host callbacks may exceed the prepareToPlay estimate. Consume all input in

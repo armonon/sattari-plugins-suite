@@ -173,7 +173,7 @@ inline int runSubConjurerAnalysisRegressions()
             if (auto* parameter = params.getParameter (id))
                 parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
         };
-        set ("amount", 0.0f); set ("dry", 0.5f); set ("subonly", 0.0f);
+        set ("mode", 0.0f); set ("amount", 0.0f); set ("dry", 0.5f); set ("subonly", 0.0f);
         set ("followKey", 0.0f);
         constexpr double rate = 48000.0;
         constexpr int samples = 1537;

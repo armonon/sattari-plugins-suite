@@ -71,6 +71,40 @@ void measure (const juce::AudioBuffer<float>& b, double sr, double& rms, double&
     const double secs = (double) cnt / sr;
     domHz = secs > 0.0 ? (crossings / 2.0) / secs : 0.0;   // half-crossings per second
 }
+
+bool enhancesSourceWithoutRoot()
+{
+    SubConjurerAudioProcessor processor;
+    processor.prepareToPlay (48000.0, 256);
+    auto& params = processor.parameters();
+    setParam (params, "mode", SubConjurerAudioProcessor::enhanceMode);
+    juce::AudioBuffer<float> audio (2, 4096);
+    juce::MidiBuffer midi;
+    auto renderInstrument = [&]
+    {
+        processor.prepareToPlay (48000.0, 256);
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+            audio.setSample (0, i, 0.20f * std::sin (juce::MathConstants<float>::twoPi * 110.0f * (float) i / 48000.0f)
+                                 + 0.08f * std::sin (juce::MathConstants<float>::twoPi * 329.63f * (float) i / 48000.0f));
+        audio.clear (1, 0, audio.getNumSamples());
+        processor.processBlock (audio, midi);
+        return audio.getRMSLevel (0, 1024, 3072);
+    };
+    const float firstLevel = renderInstrument();
+    const auto first = audio;
+    setParam (params, "note", 2.0f);
+    setParam (params, "tuning", 2.0f);
+    midi.addEvent (juce::MidiMessage::noteOn (1, 24, (juce::uint8) 100), 0);
+    renderInstrument();
+    float difference = 0.0f;
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+        difference = std::max (difference, std::abs (first.getSample (0, i) - audio.getSample (0, i)));
+    const bool passed = firstLevel > 0.16f && difference < 1.0e-7f
+                     && audio.getMagnitude (1, 0, audio.getNumSamples()) < 1.0e-7f
+                     && processor.currentUiState().frequencyHz < 1.0e-7f;
+    processor.releaseResources();
+    return passed;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -115,6 +149,11 @@ int main (int argc, char** argv)
     std::printf ("silence: rms=%.5f peak=%.4f\n", srms, speak);
     if (srms > 1.0e-2)   { std::printf ("  FAIL synth runs on silence\n"); ++fails; }
 
+    if (! enhancesSourceWithoutRoot())
+    {
+        std::printf ("  FAIL Enhance did not preserve key independence and stereo separation\n");
+        ++fails;
+    }
     std::printf (fails == 0 ? "Sub Conjurer contract ok\n" : "Sub Conjurer contract FAILED (%d)\n", fails);
     return fails == 0 ? 0 : 1;
 }
