@@ -1,0 +1,21 @@
+{
+  "source": "/Users/lillypad/Documents/Codex/2026-10-22/task-6/candidate",
+  "included_count": 12,
+  "included_bytes": 69313,
+  "included_paths": [
+    "CMakeLists.txt",
+    "SATTARI-LICENSE",
+    "README.md",
+    "tests/contract.cpp",
+    "tests/test_updates.py",
+    "tests/presets.cpp",
+    "src/update_manifest.py",
+    "src/PluginEditor.h",
+    "src/PluginProcessor.h",
+    "src/FactoryPresets.h",
+    "src/PluginProcessor.cpp",
+    "src/PluginEditor.cpp"
+  ],
+  "skipped_count": {},
+  "flagged_paths": []
+}
