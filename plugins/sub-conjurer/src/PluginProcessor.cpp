@@ -110,8 +110,8 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     followTargetHz = 55.0f;
     limiterState = 1.0f;
     bodyState.fill (0.0f);
-    for (auto& follower : punchFast) follower.prepare (sampleRate, 1.5f, 25.0f);
-    for (auto& follower : punchSlow) follower.prepare (sampleRate, 24.0f, 25.0f);
+    for (auto& follower : punchFast) follower.prepare (sampleRate, 1.5f, 1.5f);
+    for (auto& follower : punchSlow) follower.prepare (sampleRate, 24.0f, 24.0f);
     bodyCoefficient = 1.0f - std::exp (-twoPi * 160.0f / (float) sampleRate);
     limiterHold = 0;
     limiterHoldSamples = (int) (sampleRate * 0.025);
