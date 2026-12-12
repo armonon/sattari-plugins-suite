@@ -26,11 +26,13 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
 #if SATTARI_HAS_ONNX
+ #include <sattari_audio_core/SattariOnnxPath.h>
  #include <onnxruntime_cxx_api.h>
 #endif
 
@@ -54,6 +56,61 @@ struct CrepePitch
     float frequencyHz = 0.0f;
     float confidence  = 0.0f;   // max salience in [0,1]
     bool  voiced      = false;
+};
+
+// Single-producer/single-consumer ownership exchange. The producer writes only
+// its back frame and the consumer reads only its front frame. The atomic middle
+// slot transfers ownership; neither thread can overwrite a frame being copied.
+// prepare requires both threads to be stopped. Stream resets are represented
+// by a new generation in an ordinary published frame instead.
+class CrepeFrameExchange
+{
+public:
+    static_assert (std::atomic<int>::is_always_lock_free,
+                   "CREPE frame ownership requires lock-free index exchange");
+    static constexpr int frameSize = 1024;
+    struct Frame
+    {
+        std::array<float, frameSize> samples {};
+        std::uint64_t generation = 0;
+        std::uint64_t endSample = 0;
+    };
+
+    void prepare() noexcept
+    {
+        frames = {};
+        back = 0;
+        front = 2;
+        middle.store (1, std::memory_order_relaxed);
+        haveFront = false;
+    }
+
+    Frame& producerFrame() noexcept { return frames[(std::size_t) back]; }
+
+    void publish() noexcept
+    {
+        back = middle.exchange (back | fresh, std::memory_order_acq_rel) & indexMask;
+    }
+
+    bool copyLatest (Frame& destination) noexcept
+    {
+        if ((middle.load (std::memory_order_acquire) & fresh) != 0)
+        {
+            front = middle.exchange (front, std::memory_order_acq_rel) & indexMask;
+            haveFront = true;
+        }
+        if (! haveFront)
+            return false;
+        destination = frames[(std::size_t) front];
+        return true;
+    }
+
+private:
+    static constexpr int fresh = 4, indexMask = 3;
+    std::array<Frame, 3> frames {};
+    std::atomic<int> middle { 1 };
+    int back = 0, front = 2;
+    bool haveFront = false;
 };
 
 // Decode a 360-bin CREPE salience vector to a frequency, using the reference
@@ -111,14 +168,23 @@ public:
         ring.assign ((size_t) ringLen, 0.0f);
         frame.assign ((size_t) kFrame, 0.0f);
         pos = 0;
+        inputGeneration = 1;
+        inputSamples = 0;
+        analysedGeneration = 0;
+        exchange.prepare();
+        publishInputFrame();
         clearPitchHistory();
     }
 
     void reset()
     {
+        // Producer-side reset: the worker may still be analysing its exclusively
+        // owned snapshot. It clears median history when adopting this generation.
         std::fill (ring.begin(), ring.end(), 0.0f);
-        pos.store (0, std::memory_order_release);
-        clearPitchHistory();
+        pos = 0;
+        inputSamples = 0;
+        ++inputGeneration;
+        publishInputFrame();
     }
 
     bool isAvailable() const noexcept
@@ -143,7 +209,8 @@ public:
             Ort::SessionOptions opts;
             opts.SetIntraOpNumThreads (1);
             opts.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
-            session = std::make_unique<Ort::Session> (*env, onnxModelPath.c_str(), opts);
+            const auto nativePath = sattari::onnx::nativeModelPath (onnxModelPath);
+            session = std::make_unique<Ort::Session> (*env, nativePath.c_str(), opts);
             return finishModelLoad();
         }
         catch (...) { clearModel(); return false; }
@@ -176,20 +243,20 @@ public:
        #endif
     }
 
-    // Realtime-safe (audio thread): just writes the ring and publishes the new
-    // write position. analyse() runs on a worker thread — single-producer /
-    // single-consumer. The worker reads a `pos` snapshot; a sample being written
-    // as it reads is at worst one noisy value, which is fine for pitch.
+    // Producer only. Native history never crosses threads; publishing a complete
+    // fixed-size analysis frame is bounded and does not allocate or wait.
     void pushBlock (const float* mono, int numSamples)
     {
-        if (ringLen <= 0) return;
-        int p = pos.load (std::memory_order_relaxed);
+        if (ringLen <= 0 || mono == nullptr || numSamples <= 0) return;
+        int p = pos;
         for (int i = 0; i < numSamples; ++i)
         {
             ring[(size_t) p] = mono[i];
             p = (p + 1) & (ringLen - 1);
         }
-        pos.store (p, std::memory_order_release);
+        pos = p;
+        inputSamples += (std::uint64_t) numSamples;
+        publishInputFrame();
     }
 
     // Resample the newest frame to 16 kHz, normalise, run the model, decode.
@@ -200,22 +267,17 @@ public:
        #if SATTARI_HAS_ONNX
         if (! isAvailable() || ringLen <= 0) return r;
 
-        // Linear-resample the most recent kFrame*sr/16000 native samples down to
-        // exactly kFrame samples at 16 kHz. Ring holds newest at (pos-1).
-        const double step = sr / (double) kModelSr;           // native samples per model sample
-        const double span = (double) kFrame * step;           // native samples covered
-        const int    p    = pos.load (std::memory_order_acquire);   // snapshot the producer position
-        double srcStart = (double) p - span;                  // oldest needed, in ring coords
-        const int m = ringLen - 1;                            // pow2 mask: wraps negatives correctly
+        CrepeFrameExchange::Frame input;
+        if (! exchange.copyLatest (input)) return r;
+        if (analysedGeneration != input.generation)
+        {
+            clearPitchHistory();
+            analysedGeneration = input.generation;
+        }
         double mean = 0.0;
         for (int i = 0; i < kFrame; ++i)
         {
-            const double s = srcStart + (double) i * step;
-            const int i0 = (int) std::floor (s);
-            const double f = s - i0;
-            const float a = ring[(size_t) (i0 & m)];
-            const float b = ring[(size_t) ((i0 + 1) & m)];
-            const float v = (float) ((1.0 - f) * a + f * b);
+            const float v = input.samples[(size_t) i];
             frame[(size_t) i] = v;
             mean += v;
         }
@@ -248,6 +310,26 @@ public:
     }
 
 private:
+    void publishInputFrame() noexcept
+    {
+        if (ringLen <= 0) return;
+        auto& output = exchange.producerFrame();
+        const double step = sr / (double) kModelSr;
+        const double start = (double) pos - (double) kFrame * step;
+        const int mask = ringLen - 1;
+        for (int i = 0; i < kFrame; ++i)
+        {
+            const double sample = start + (double) i * step;
+            const int index = (int) std::floor (sample);
+            const double fraction = sample - index;
+            output.samples[(size_t) i] = (float) ((1.0 - fraction) * ring[(size_t) (index & mask)]
+                                                      + fraction * ring[(size_t) ((index + 1) & mask)]);
+        }
+        output.generation = inputGeneration;
+        output.endSample = inputSamples;
+        exchange.publish();
+    }
+
     void clearPitchHistory() noexcept
     {
         pitchHistory.fill (0.0f);
@@ -284,7 +366,10 @@ private:
 
     double sr = 44100.0;
     int    ringLen = 0;
-    std::atomic<int> pos { 0 };          // producer (audio) write pos; consumer (worker) snapshots it
+    int pos = 0;                         // producer-owned native history
+    std::uint64_t inputGeneration = 1, inputSamples = 0;
+    std::uint64_t analysedGeneration = 0; // consumer-owned median generation
+    CrepeFrameExchange exchange;
     std::vector<float> ring, frame;
     std::array<float, 3> pitchHistory {};
     int pitchHistoryCount = 0, pitchHistoryWrite = 0, consecutiveUnvoiced = 0;

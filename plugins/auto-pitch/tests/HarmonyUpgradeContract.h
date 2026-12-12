@@ -115,13 +115,20 @@ inline int run()
             phase += juce::MathConstants<double>::twoPi * 220.0 / 48000.0;
             block.setSample (0, i, sample); block.setSample (1, i, sample);
         }
-        playhead.seconds = 0.5;
+        // Advance through the same note: a repeated transport position is a
+        // seek and deliberately resets the sample scheduler on each callback.
+        playhead.seconds = offset / 48000.0;
         juce::MidiBuffer midi; p.processBlock (block, midi);
         output.insert (output.end(), block.getReadPointer (0), block.getReadPointer (0) + 64);
     }
     const auto folded = p.planHarmonyNow();
-    check (folded.midi[0] == 64 && p.getHarmonyEditOverlays()[0].midi == 64
-        && tonePower (output, 24000, 48000, 329.63) > 2 * tonePower (output, 24000, 48000, 440.0),
+    const auto overlayMidi = p.getHarmonyEditOverlays()[0].midi;
+    const auto ePower = tonePower (output, 24000, 48000, 329.63);
+    const auto aPower = tonePower (output, 24000, 48000, 440.0);
+    if (folded.midi[0] != 64 || overlayMidi != 64 || ePower <= 2 * aPower)
+        std::printf ("harmony fold diagnostics: audio MIDI=%.3f overlay MIDI=%.3f E power=%.9g A power=%.9g\n",
+                     (double) folded.midi[0], (double) overlayMidi, ePower, aPower);
+    check (folded.midi[0] == 64 && overlayMidi == 64 && ePower > 2 * aPower,
         "large lead edits fold against source range; audio and graph retain E, not clipped A");
     raisedLead.targetMidi = 57;
     raisedLead.harmonyTargets[0] = 64;

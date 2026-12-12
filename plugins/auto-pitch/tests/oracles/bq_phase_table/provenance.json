@@ -1,0 +1,21 @@
+{
+  "purpose": "Literal pre-optimization whole-BQ differential oracle; source files are unchanged, renamed only by the test preprocessor.",
+  "baseline": "final5 20261204.1",
+  "sourceInventorySha256": "236a3f36af10429cc9c7b5a607a35f9ef927eee6a00053bc0ecc46f2360059e5",
+  "files": {
+    "BQResampler.cpp": {
+      "source": "third_party/rubberband/src/common/BQResampler.cpp",
+      "sha256": "407196338e72440532a0ee748549b5bd2cefe7c11e873e3f16e6dfcad12b8e17",
+      "bytes": 21719
+    },
+    "BQResampler.h": {
+      "source": "third_party/rubberband/src/common/BQResampler.h",
+      "sha256": "04e4e638c62f57bcf60adf695d56dd6279403ce7c700ad1ca4bbe86cc5e2a205",
+      "bytes": 5408
+    },
+    "shared_mathmisc.cpp": {
+      "sha256": "c2b26fe47ead8398115c788fba520d2b7a51a5780ee996d92e13639f0ba92c01",
+      "source": "third_party/rubberband/src/common/mathmisc.cpp"
+    }
+  }
+}

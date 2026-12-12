@@ -1,0 +1,27 @@
+[
+  {
+    "start": 0,
+    "bestLagSamples": 0,
+    "correlation": 0.4410139355884948
+  },
+  {
+    "start": 5,
+    "bestLagSamples": 276,
+    "correlation": 0.2535084830235507
+  },
+  {
+    "start": 20,
+    "bestLagSamples": 13,
+    "correlation": 0.9999973862679308
+  },
+  {
+    "start": 40,
+    "bestLagSamples": 727,
+    "correlation": 0.24664958413225216
+  },
+  {
+    "start": 60,
+    "bestLagSamples": 1289,
+    "correlation": 0.5450982771963276
+  }
+]

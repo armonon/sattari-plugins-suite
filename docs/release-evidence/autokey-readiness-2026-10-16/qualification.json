@@ -1,0 +1,69 @@
+{
+  "date": "2026-10-16",
+  "status": "internal-candidate-not-release-approved",
+  "source": {
+    "head": "204396586ea633fcf4973ff7a807f5e3e79506f8",
+    "dirty": true,
+    "files": {
+      "plugins/auto-pitch/src/PluginProcessor.cpp": "65774785b79c4b204dcdb3d361382bb08068895a057ec668e4453e37e707ae64",
+      "plugins/auto-pitch/src/PluginProcessor.h": "24236017d81b3513f3f6a7db378e0a985965bdbe3cef11c47b814a099bef979f",
+      "plugins/auto-pitch/tests/AutoKeyEvidenceContract.h": "111a9cbc6a6cf4c18aa019855d75d4c33e7f42135e1b6b25902b3ea342e6b85a",
+      "plugins/auto-pitch/tests/auto_pitch_core_contract.cpp": "ef44bddec70d1711b6eeaee7ba28faeb60e57f0b52b4c4e198a4ceefcbdfa648",
+      "plugins/auto-pitch/tools/autopitch_bench.cpp": "4f56a3bf4ab25d16ffc28ea8efa6e0f5559752e0add6af003d2110a015f78cff",
+      "plugins/auto-pitch/CMakeLists.txt": "5bc673f7acc7e02a6ae93038e051d5044ec27c404d796bdb0bfc3fd5a30ff18a",
+      "scripts/qualify_autokey_acquisition.py": "b92ecf362d6b7e7c4fd644dc2eac0eacf9aeb57468d5edb536c13861b06a7c16"
+    }
+  },
+  "binaries": {
+    "build/local/plugins/auto-pitch/AutoPitchCoreContract": "0288fb8c9aba8cdd80e30fabab94a34be2eb7971cb2b572bbb3de5bc176ba158",
+    "build/local/plugins/auto-pitch/AutoPitchBench": "13d110e9b27cd6a20412656af2a81dd975f3a887611d86d1168d796f0cfc77c5",
+    "build/local/plugins/auto-pitch/AutoPitchNoHarm": "85301b22d8dc190203bfe6e46876ccf86424eec3a8f9c7520094027ad8d15efc",
+    "build/autokey-release-20261016/AutoPitchBench-before": "d58eb4dee1918b92667a0699841f9ab6ce6633122eb6d88eed11b18465def9e7"
+  },
+  "qualificationLimits": [
+    "No labelled real-singer accuracy rerun",
+    "No human listening approval",
+    "No wrapper/package, host, Windows or Intel-runtime qualification",
+    "No long soak or complete suite run"
+  ],
+  "build": {
+    "runtimeArchitecture": "arm64",
+    "cache": [
+      "CMAKE_BUILD_TYPE:STRING=Release",
+      "CMAKE_OSX_ARCHITECTURES:STRING=arm64;x86_64",
+      "CMAKE_OSX_DEPLOYMENT_TARGET:UNINITIALIZED=13.3",
+      "SATTARI_AUTOPITCH_ENABLE_ARA:BOOL=ON",
+      "SATTARI_AUTOPITCH_PRINT_ENGINE:STRING=RUBBERBAND",
+      "SATTARI_COPY_PLUGINS_AFTER_BUILD:BOOL=OFF",
+      "SATTARI_USE_ONNX:BOOL=ON"
+    ]
+  },
+  "baselineProductionSourceHashes": {
+    "plugins/auto-pitch/src/PluginProcessor.cpp": "e4c399cd843e7a45c7f386fc6fe1b333476e23465dbe0b003a17dcafcef50b8a",
+    "plugins/auto-pitch/src/PluginProcessor.h": "de561fb5a19ae32be228e95d091c9184f2bcbca14a50ca361751b1544d4a1b98"
+  },
+  "results": {
+    "nativeContracts": "9/9 PASS on final core executable",
+    "syntheticAcquisitionBefore": "25/36",
+    "syntheticAcquisitionAfter": "36/36",
+    "noHarmChecks": [
+      1,
+      3,
+      12
+    ],
+    "noHarmResult": "PASS",
+    "pythonReleaseToolTests": "34/34 PASS",
+    "realVocalManualChromaticWavs": "6/6 byte-identical",
+    "realVocalAutoKeyOnChangedWavs": "3/6; unlabelled, listening pending"
+  },
+  "evidenceHashes": {
+    "acquisition-before.json": "d4eae811ba2a9d60eecb8e5c51614f1f5cd112df972a59a57d96345b96cd7cd8",
+    "vocal-comparison.json": "180d7e3859280d37032f831c8c48c4eda6d08f1db23d661e4e030d383bfbb2a2",
+    "tool-tests.log": "72eeac3dba4d8f9b45de97bae5908a6c6f4ea50ae87cf86dd91473b0d16cd0d1",
+    "noharm-focused.log": "76c9adf8a23676e117bc463e9b884686db5af53d86f8a4938d7a482b7b3d8e41",
+    "native-contracts.log": "0a0093792ca42a4e02d322a9398db9ff60cecce61ff27a8df546205752230008",
+    "acquisition-after.json": "0fd106e6f191de12ec1f3d799c83a1d04f813638eeaafee936d786601524f259",
+    "baseline-profile-contract.log": "9318be632358f5e9fefd9b1cd586ee1dd7408fb580aa4ce44734dc5e18c4816e",
+    "autokey-contract-details.log": "017200319ffb4642b834930a407c42d80b615e8188598efc78adb0bbcf25164f"
+  }
+}

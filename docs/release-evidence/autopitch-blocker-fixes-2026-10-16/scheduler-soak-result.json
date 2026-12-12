@@ -1,0 +1,6 @@
+{
+  "status": "failed; stopped after reproduction",
+  "observedMissingSamplesAtLeast": 4,
+  "audioMinutesCompletedAtLeast": 70,
+  "note": "Scheduler plus phase patch did not resolve underruns. Superseded by engine-accounting investigation."
+}

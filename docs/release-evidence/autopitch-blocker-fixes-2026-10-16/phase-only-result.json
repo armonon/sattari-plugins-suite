@@ -1,0 +1,6 @@
+{
+  "status": "failed; stopped after reproducing original underruns",
+  "firstUnderrunAudioSeconds": 4864.394667,
+  "observedMissingSamplesAtLeast": 124,
+  "reason": "Failure established. Freed CPU for the combined scheduler soak; not a completed 120-minute run."
+}

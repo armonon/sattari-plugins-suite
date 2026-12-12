@@ -62,8 +62,12 @@ public:
 
     // `totalInputSamples` enables byte-for-byte deterministic end handling for
     // file scans. Leave it at zero for an open-ended live stream.
-    void prepare (double inputSampleRate, std::int64_t totalInputSamples = 0)
+    // Streaming insert users may disable section storage: the global estimate
+    // is identical, but no growing result vector is written on the audio thread.
+    void prepare (double inputSampleRate, std::int64_t totalInputSamples = 0,
+                  bool retainSections = true)
     {
+        retainSections_ = retainSections;
         inputSampleRate_ = inputSampleRate > 0.0 ? inputSampleRate : 44100.0;
         ratio_ = inputSampleRate_ / kAnalysisSampleRate;
         if (ratio_ <= 0.0) ratio_ = 1.0;
@@ -467,7 +471,7 @@ private:
         auto pcp = sectionPcp_;
         gateAndNormalise (pcp, sectionFrameCount_);
         const auto section = decide (pcp).primary;
-        if (section.valid) sections_.push_back (section);
+        if (retainSections_ && section.valid) sections_.push_back (section);
         sectionPcp_.fill (0.0);
         sectionFrameCount_ = 0;
     }
@@ -494,6 +498,7 @@ private:
     int frames_ = 0;
     int sectionFrameCount_ = 0;
     bool finalised_ = false;
+    bool retainSections_ = true;
 };
 
 } // namespace sattari::dsp

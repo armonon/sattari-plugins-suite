@@ -1,0 +1,14 @@
+[
+  {
+    "installed": "/Users/lillypad/Library/Audio/Plug-Ins/Components/Sattari Key.component",
+    "backup": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/installed-au-backup/Sattari Key.component",
+    "existed": true,
+    "restored": true
+  },
+  {
+    "installed": "/Users/lillypad/Library/Audio/Plug-Ins/Components/Sattari Auto Pitch.component",
+    "backup": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/installed-au-backup/Sattari Auto Pitch.component",
+    "existed": true,
+    "restored": true
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "architecture": "arm64",
+    "exitCode": 0
+  },
+  {
+    "architecture": "x86_64",
+    "exitCode": 0
+  }
+]

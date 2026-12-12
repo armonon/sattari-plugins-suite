@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "candidate": "rc3",
+  "publicReleaseApproved": false,
+  "manifestSha256": "7cf67d85d80f844381931de50dbe1810955b5946b18894d48e9614e73d873548",
+  "sourceSnapshotSha256": "7e78c843485d16b944279396788199e2ce620170d793fdf58d2d643a3ef8f5f0",
+  "sourceInventorySha256": "b52a1af75fe68de5144dfbeb878793c69f892ee5b3c35b51f01fcd54f0ec8d3d",
+  "fileCount": 538,
+  "sourceFileCount": 6083,
+  "currentProducts": 16,
+  "formatBundles": 47
+}

@@ -4,6 +4,7 @@
 
 namespace
 {
+    constexpr int kRealtimeScratchReserve = 8192;
     const juce::StringArray kNoteNames { "C", "C#", "D", "D#", "E", "F",
                                          "F#", "G", "G#", "A", "A#", "B" };
 }
@@ -58,7 +59,7 @@ void SattariTunerAudioProcessor::prepareToPlay (double sr, int samplesPerBlock)
     // Cover down to ~40 Hz (low bass) up to ~1.2 kHz; ~50 ms window is plenty for
     // a stable low-note period while staying responsive.
     detector.prepare (sr, 40.0f, 1200.0f, 0.050f);
-    monoScratch.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
+    monoScratch.assign ((size_t) juce::jmax (kRealtimeScratchReserve, juce::jmax (1, samplesPerBlock)), 0.0f);
     smoothedMidi = -1.0;
     liveVoiced.store (false);
     liveMidi.store (-1);

@@ -1,10 +1,12 @@
 #include "PluginProcessor.h"
+#include <sattari_audio_core/SattariParameters.h>
 #include "SubConjurerAnalysisFeed.h"
 #include "PluginEditor.h"
 
 namespace
 {
 constexpr float twoPi = juce::MathConstants<float>::twoPi;
+constexpr int kRealtimeScratchReserve = 8192;
 
 float clampHz (float hz)
 {
@@ -71,7 +73,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubConjurerAudioProcessor::c
     // published by Sattari Key (or any Sattari publisher), so the sub always sits
     // in the current key without manual retuning. Default OFF so the manual Lock
     // Note is authoritative out of the box; the editor greys it while Follow is on.
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("followKey", "Follow Song Key", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("followKey", "Follow Song Key", false));
     params.push_back (std::make_unique<juce::AudioParameterInt> ("octave", "Octave", 0, 3, 1));
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("amount", "Sub Amount",
         juce::NormalisableRange<float> (0.0f, 1.5f, 0.001f), 0.9f));
@@ -89,7 +91,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubConjurerAudioProcessor::c
         juce::NormalisableRange<float> (0.030f, 0.800f, 0.001f), 0.180f));
     params.push_back (std::make_unique<juce::AudioParameterFloat> ("limiter", "Limiter Ceiling",
         juce::NormalisableRange<float> (0.25f, 0.98f, 0.001f), 0.82f));
-    params.push_back (std::make_unique<juce::AudioParameterBool> ("subonly", "Sub Only", false));
+    params.push_back (std::make_unique<sattari::parameters::Bool> ("subonly", "Sub Only", false));
 
     return { params.begin(), params.end() };
 }
@@ -101,7 +103,7 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     envelopeFollower.prepare (currentSampleRate);
     smoothedHz = 55.0f;
     limiterState = 1.0f;
-    monoScratch.resize ((size_t) juce::jmax (samplesPerBlock, 32));
+    monoScratch.resize ((size_t) juce::jmax (kRealtimeScratchReserve, juce::jmax (samplesPerBlock, 32)));
     sessionReader.start();   // poll the cross-plugin session bus off the audio thread
 
     // Shared detector with a long low-frequency window (>= one period down to 25 Hz);

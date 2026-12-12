@@ -1,0 +1,26 @@
+[
+  {
+    "log": "Sattari-Auto-Pitch-arm64-pluginval.log",
+    "sha256": "6f059e53178077a8bb408da38dd3b3824c47214020cff779da0270b996402a64",
+    "success": true,
+    "strictness": 10
+  },
+  {
+    "log": "Sattari-Auto-Pitch-x86_64-pluginval.log",
+    "sha256": "2f104034d32db128b013ae4fcd0125228ecf4f82b82f1282637354421bd37c6d",
+    "success": true,
+    "strictness": 10
+  },
+  {
+    "log": "Sattari-Key-arm64-pluginval.log",
+    "sha256": "c8afe251de58d5b2a4add79ff7b1ccdbff9f186b6deb6bd0539c2cacfbc150d4",
+    "success": true,
+    "strictness": 10
+  },
+  {
+    "log": "Sattari-Key-x86_64-pluginval.log",
+    "sha256": "072c2ea55e1dcf206b9df91b3f314a5ffc616598960fce0f8614dab9333e6d0f",
+    "success": true,
+    "strictness": 10
+  }
+]

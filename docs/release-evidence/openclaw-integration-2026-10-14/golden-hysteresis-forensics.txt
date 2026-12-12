@@ -1,0 +1,167 @@
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/build/openclaw-auto-pitch/diagnostics/golden_hysteresis.cpp:1:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/plugins/auto-pitch/src/PluginProcessor.h:7:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyAnalysis.h:57:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNetSpec.h:16:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNet.h:21:
+In file included from /Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:27:
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_float16.h:488:16: warning: declaration shadows a local variable [-Wshadow-uncaptured-local]
+  488 |       uint16_t result;
+      |                ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_float16.h:483:12: note: previous declaration is here
+  483 |   uint16_t result;
+      |            ^
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/build/openclaw-auto-pitch/diagnostics/golden_hysteresis.cpp:1:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/plugins/auto-pitch/src/PluginProcessor.h:7:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyAnalysis.h:57:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNetSpec.h:16:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNet.h:21:
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:485:101: warning: extra ';' after member function definition [-Wextra-semi]
+  485 |   constexpr bool operator==(const Float8E4M3FN_t& rhs) const noexcept { return value == rhs.value; };
+      |                                                                                                     ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:486:101: warning: extra ';' after member function definition [-Wextra-semi]
+  486 |   constexpr bool operator!=(const Float8E4M3FN_t& rhs) const noexcept { return value != rhs.value; };
+      |                                                                                                     ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:502:103: warning: extra ';' after member function definition [-Wextra-semi]
+  502 |   constexpr bool operator==(const Float8E4M3FNUZ_t& rhs) const noexcept { return value == rhs.value; };
+      |                                                                                                       ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:503:103: warning: extra ';' after member function definition [-Wextra-semi]
+  503 |   constexpr bool operator!=(const Float8E4M3FNUZ_t& rhs) const noexcept { return value != rhs.value; };
+      |                                                                                                       ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:519:99: warning: extra ';' after member function definition [-Wextra-semi]
+  519 |   constexpr bool operator==(const Float8E5M2_t& rhs) const noexcept { return value == rhs.value; };
+      |                                                                                                   ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:520:99: warning: extra ';' after member function definition [-Wextra-semi]
+  520 |   constexpr bool operator!=(const Float8E5M2_t& rhs) const noexcept { return value != rhs.value; };
+      |                                                                                                   ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:536:103: warning: extra ';' after member function definition [-Wextra-semi]
+  536 |   constexpr bool operator==(const Float8E5M2FNUZ_t& rhs) const noexcept { return value == rhs.value; };
+      |                                                                                                       ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:537:103: warning: extra ';' after member function definition [-Wextra-semi]
+  537 |   constexpr bool operator!=(const Float8E5M2FNUZ_t& rhs) const noexcept { return value != rhs.value; };
+      |                                                                                                       ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:551:30: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  551 | ORT_DEFINE_RELEASE(Allocator);
+      |                              ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:552:31: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  552 | ORT_DEFINE_RELEASE(MemoryInfo);
+      |                               ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:553:35: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  553 | ORT_DEFINE_RELEASE(CustomOpDomain);
+      |                                   ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:554:37: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  554 | ORT_DEFINE_RELEASE(ThreadingOptions);
+      |                                     ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:555:24: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  555 | ORT_DEFINE_RELEASE(Env);
+      |                        ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:556:31: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  556 | ORT_DEFINE_RELEASE(RunOptions);
+      |                               ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:557:32: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  557 | ORT_DEFINE_RELEASE(LoraAdapter);
+      |                                ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:558:28: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  558 | ORT_DEFINE_RELEASE(Session);
+      |                            ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:559:35: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  559 | ORT_DEFINE_RELEASE(SessionOptions);
+      |                                   ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:560:43: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  560 | ORT_DEFINE_RELEASE(TensorTypeAndShapeInfo);
+      |                                           ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:561:37: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  561 | ORT_DEFINE_RELEASE(SequenceTypeInfo);
+      |                                     ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:562:32: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  562 | ORT_DEFINE_RELEASE(MapTypeInfo);
+      |                                ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:563:29: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  563 | ORT_DEFINE_RELEASE(TypeInfo);
+      |                             ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:564:26: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  564 | ORT_DEFINE_RELEASE(Value);
+      |                          ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:565:34: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  565 | ORT_DEFINE_RELEASE(ModelMetadata);
+      |                                  ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:566:30: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  566 | ORT_DEFINE_RELEASE(IoBinding);
+      |                              ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:567:29: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  567 | ORT_DEFINE_RELEASE(ArenaCfg);
+      |                             ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:568:27: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  568 | ORT_DEFINE_RELEASE(Status);
+      |                           ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:569:27: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  569 | ORT_DEFINE_RELEASE(OpAttr);
+      |                           ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:570:23: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  570 | ORT_DEFINE_RELEASE(Op);
+      |                       ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:571:31: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  571 | ORT_DEFINE_RELEASE(KernelInfo);
+      |                               ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:572:30: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  572 | ORT_DEFINE_RELEASE(ValueInfo);
+      |                              ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:573:25: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  573 | ORT_DEFINE_RELEASE(Node);
+      |                         ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:574:26: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  574 | ORT_DEFINE_RELEASE(Graph);
+      |                          ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:575:26: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  575 | ORT_DEFINE_RELEASE(Model);
+      |                          ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:577:75: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  577 | ORT_DEFINE_RELEASE_FROM_API_STRUCT(ModelCompilationOptions, GetCompileApi);
+      |                                                                           ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:578:55: warning: extra ';' outside of a function is incompatible with C++98 [-Wc++98-compat-extra-semi]
+  578 | ORT_DEFINE_RELEASE_FROM_API_STRUCT(EpDevice, GetEpApi);
+      |                                                       ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:2530:57: warning: extra ';' after member function definition [-Wextra-semi]
+ 2530 |     SymbolicInteger(int64_t i) : i_(i), is_int_(true) {};
+      |                                                         ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:2531:62: warning: extra ';' after member function definition [-Wextra-semi]
+ 2531 |     SymbolicInteger(const char* s) : s_(s), is_int_(false) {};
+      |                                                              ^
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/build/openclaw-auto-pitch/diagnostics/golden_hysteresis.cpp:1:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/plugins/auto-pitch/src/PluginProcessor.h:7:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyAnalysis.h:57:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNetSpec.h:16:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNet.h:21:
+In file included from /Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:2865:
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_inline.h:1594:54: warning: declaration shadows a local variable [-Wshadow-uncaptured-local]
+ 1594 |   auto strings_deletor = [&deletor, num_keys](char** out) { for(int64_t i = 0; i < num_keys; ++i) deletor(out[i]); };
+      |                                                      ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_inline.h:1584:10: note: previous declaration is here
+ 1584 |   char** out = nullptr;
+      |          ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_inline.h:2436:35: warning: declaration shadows a local variable [-Wshadow-uncaptured-local]
+ 2436 |   auto release_fn = [&len](char** providers) {
+      |                                   ^
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_inline.h:2433:10: note: previous declaration is here
+ 2433 |   char** providers;
+      |          ^
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/build/openclaw-auto-pitch/diagnostics/golden_hysteresis.cpp:1:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/plugins/auto-pitch/src/PluginProcessor.h:18:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariHarmonyRenderer.h:17:
+/Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariFormantShifter.h:51:35: warning: implicit conversion loses floating-point precision: 'double' to 'value_type' (aka 'float') [-Wimplicit-float-conversion]
+   51 |             window_[(size_t) i] = std::sqrt (0.5f * (1.0f - std::cos (2.0 * kPi * i / fftSize_)));
+      |                                 ~ ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/build/openclaw-auto-pitch/diagnostics/golden_hysteresis.cpp:1:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/plugins/auto-pitch/src/PluginProcessor.h:7:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyAnalysis.h:57:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNetSpec.h:16:
+In file included from /Users/lillypad/.codex/worktrees/windows-qualification/sattari-plugins-main/core/include/sattari_audio_core/SattariKeyNet.h:21:
+In file included from /Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:27:
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_float16.h:299:24: warning: implicit conversion changes signedness: 'int' to 'unsigned int' [-Wsign-conversion]
+  299 |   o.u = (val & 0x7fff) << 13;            // exponent/mantissa bits
+      |       ~ ~~~~~~~~~~~~~~~^~~~~
+/Users/lillypad/Projects/sattari-plugins-main/third_party/onnxruntime-osx-universal2-1.22.0/include/onnxruntime_cxx_api.h:241:49: note: in instantiation of member function 'onnxruntime_float16::Float16Impl<Ort::Float16_t>::ToFloatImpl' requested here
+  241 |   float ToFloat() const noexcept { return Base::ToFloatImpl(); }
+      |                                                 ^
+42 warnings generated.
+hold=0 reported=3173 peak=0.257025868 rms=0.0983942151 rawResidual=0.00482518226 bestShift=-215 interiorResidual=4.8767617e-07
+hold=1 reported=3173 peak=0.257025868 rms=0.0979862586 rawResidual=0.010080263 bestShift=-345 interiorResidual=0.00495130058

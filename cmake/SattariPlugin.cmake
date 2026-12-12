@@ -32,7 +32,7 @@ get_filename_component(SATTARI_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE
 
 function(sattari_add_plugin)
     set(options       IS_SYNTH NEEDS_MIDI_INPUT NEEDS_MIDI_OUTPUT IS_MIDI_EFFECT EDITOR_WANTS_KEYBOARD_FOCUS IS_ARA_EFFECT)
-    set(oneValueArgs  TARGET SLUG PRODUCT_NAME PLUGIN_CODE MANUFACTURER_CODE COMPANY_NAME VERSION ARA_SDK_PATH AAX_SDK_PATH MICROPHONE_PERMISSION_TEXT)
+    set(oneValueArgs  TARGET SLUG PRODUCT_NAME PLUGIN_CODE MANUFACTURER_CODE COMPANY_NAME VERSION CANDIDATE_ID AU_MAIN_TYPE ARA_SDK_PATH AAX_SDK_PATH MICROPHONE_PERMISSION_TEXT)
     set(multiValueArgs FORMATS SOURCES)
     cmake_parse_arguments(SAP "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
@@ -69,6 +69,9 @@ function(sattari_add_plugin)
     # Make JUCE + the shared core available whether building from the repo root
     # (already added) or from a single plugin directory (added here on demand).
     if(NOT TARGET juce::juce_audio_utils)
+        # Focused roots reach JUCE only through here; guarantee the vendored
+        # JUCE patches (signed VST3/AU project time) exactly as the suite root does.
+        include("${SATTARI_REPO_ROOT}/cmake/SattariVendorPatches.cmake")
         add_subdirectory("${SATTARI_REPO_ROOT}/third_party/JUCE" "${CMAKE_BINARY_DIR}/third_party/JUCE")
     endif()
     if(NOT TARGET SattariAudioCore)
@@ -128,9 +131,27 @@ function(sattari_add_plugin)
     endforeach()
 
     set(permission_args)
+    if(APPLE AND "Standalone" IN_LIST SAP_FORMATS AND NOT SAP_MICROPHONE_PERMISSION_TEXT)
+        set(SAP_MICROPHONE_PERMISSION_TEXT
+            "Use your selected microphone or audio interface as the audio input for ${SAP_PRODUCT_NAME}.")
+    endif()
     if(SAP_MICROPHONE_PERMISSION_TEXT)
         list(APPEND permission_args MICROPHONE_PERMISSION_ENABLED TRUE
             MICROPHONE_PERMISSION_TEXT "${SAP_MICROPHONE_PERMISSION_TEXT}")
+    endif()
+
+    set(candidate_args)
+    if(SAP_CANDIDATE_ID)
+        if(NOT SAP_CANDIDATE_ID MATCHES "^[A-Za-z0-9.-]+$")
+            message(FATAL_ERROR "Invalid internal candidate identity: ${SAP_CANDIDATE_ID}")
+        endif()
+        list(APPEND candidate_args PLIST_TO_MERGE
+            "<plist><dict><key>SattariCandidateID</key><string>${SAP_CANDIDATE_ID}</string></dict></plist>")
+    endif()
+
+    set(au_type_args)
+    if(SAP_AU_MAIN_TYPE)
+        list(APPEND au_type_args AU_MAIN_TYPE ${SAP_AU_MAIN_TYPE})
     endif()
 
     juce_add_plugin(${SAP_TARGET}
@@ -147,9 +168,13 @@ function(sattari_add_plugin)
         FORMATS                     ${SAP_FORMATS}
         VERSION                     ${SAP_VERSION}
         PRODUCT_NAME                "${SAP_PRODUCT_NAME}"
-        ${permission_args})
+        ${permission_args}
+        ${au_type_args}
+        ${candidate_args})
 
     juce_generate_juce_header(${SAP_TARGET})
+    set_property(GLOBAL APPEND PROPERTY SATTARI_NATIVE_PLUGIN_TARGETS ${SAP_TARGET})
+    set_property(TARGET ${SAP_TARGET} PROPERTY SATTARI_PRODUCT_SLUG "${SAP_SLUG}")
 
     # JUCE ad-hoc signs AU/VST3 bundles during its copy-after-build step, but a
     # raw macOS Standalone target can remain unsigned. That made a clean build
@@ -165,13 +190,31 @@ function(sattari_add_plugin)
             COMMENT "Ad-hoc signing ${SAP_PRODUCT_NAME} Standalone bundle")
     endif()
 
+    # Seal the completed JUCE VST3 bundle after moduleinfo.json is generated.
+    if(APPLE AND TARGET ${SAP_TARGET}_VST3)
+        add_custom_command(TARGET ${SAP_TARGET}_VST3 POST_BUILD
+            COMMAND /usr/bin/codesign --force --deep --sign -
+                "$<TARGET_BUNDLE_DIR:${SAP_TARGET}_VST3>"
+            COMMENT "Ad-hoc signing completed ${SAP_PRODUCT_NAME} VST3 bundle"
+            VERBATIM)
+    endif()
+
     target_sources(${SAP_TARGET} PRIVATE ${SAP_SOURCES})
+
+    if(SAP_CANDIDATE_ID)
+        target_compile_definitions(${SAP_TARGET} PUBLIC
+            SATTARI_CANDIDATE_ID="${SAP_CANDIDATE_ID}")
+    endif()
 
     target_compile_definitions(${SAP_TARGET}
         PUBLIC
             JUCE_WEB_BROWSER=0
             JUCE_USE_CURL=0
             JUCE_VST3_CAN_REPLACE_VST2=0)
+
+    if(MSVC)
+        target_compile_definitions(${SAP_TARGET} PUBLIC _USE_MATH_DEFINES)
+    endif()
 
     target_link_libraries(${SAP_TARGET}
         PRIVATE

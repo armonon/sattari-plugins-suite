@@ -1,0 +1,14 @@
+{
+  "installed": "/Users/lillypad/Library/Audio/Plug-Ins/Components/Sattari Auto Pitch.component",
+  "backup": "/Users/lillypad/Projects/sattari-plugins-main/build/autopitch-blockers-20261016/installed-au-backup/Sattari Auto Pitch.component",
+  "existed": true,
+  "sha256": {
+    "Contents/Info.plist": "f1e4745ce009bbf448721695a85481ce371917332a866f58aa05b5119653df87",
+    "Contents/PkgInfo": "d06a80ba92de0833d0ed03de1b02b7c8913f126d9e8c8931b190765dd5d83b11",
+    "Contents/_CodeSignature/CodeResources": "6686de10a28a2fe11b36cbb86dcbacc827cfc4ea116b4dabf1845e5aee629e9b",
+    "Contents/MacOS/Sattari Auto Pitch": "9a6ce19841e3a54c30d88f2871990e0d27778bf9045c832cbd223c0c7f2fa4f6"
+  },
+  "restored": true,
+  "restoredAtUtc": "2026-10-16T10:19:51.874102+00:00",
+  "restoredHashesMatch": true
+}

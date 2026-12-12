@@ -58,7 +58,7 @@ plumbing is proven; the hard DSP is not. See
    (it's already linked — GPLv3, see `/LICENSING.md`).
 2. **Plugin-host UI** — audio routing itself is **done**: `src/HostGraph.{h,cpp}` hosts
    VST3/AU chains per deck/mic/master, instantiates async off the audio thread, and
-   processes via `ScopedTryLock` in `processBlock`. (The old `PluginHostManager` scaffold
+   publishes audio schedules through lock-free snapshots. (The old `PluginHostManager` scaffold
    was superseded and deleted.) What remains is product-side: the FX-host UI is gated
    behind `STEMDECK_ENABLE_PLUGIN_HOST` (default 0) in `MainPluginEditor.h` — flip it to
    1 to work on the surfacing.

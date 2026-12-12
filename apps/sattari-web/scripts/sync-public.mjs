@@ -9,6 +9,7 @@ const files = [
   "logos.js",
   "plugin.html",
   "modular.html",
+  "stemdeck.html",
   "plugins-data.js",
   "product-catalog.js",
   "product-shots.js",

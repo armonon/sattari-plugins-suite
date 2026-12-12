@@ -1,0 +1,10 @@
+{
+  "sampleRate": 48000,
+  "seconds": 82.0,
+  "channels": 2,
+  "offlinePeak": 0.9953256845474243,
+  "realtimePeak": 0.9954771995544434,
+  "differenceRmsDbfs": -15.193091984687788,
+  "differencePeak": 1.944064974784851,
+  "bothNonSilent": true
+}

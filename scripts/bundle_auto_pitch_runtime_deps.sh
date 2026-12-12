@@ -14,7 +14,8 @@ for bundle in "$@"; do
     exit 1
   fi
 
-  binary="$bundle/Contents/MacOS/Sattari Auto Pitch"
+  executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist")"
+  binary="$bundle/Contents/MacOS/$executable"
   frameworks="$bundle/Contents/Frameworks"
   if [[ ! -f "$binary" ]]; then
     echo "missing bundle binary: $binary" >&2
@@ -71,5 +72,5 @@ for bundle in "$@"; do
 
   codesign --force --deep --sign - "$bundle" >/dev/null
   codesign --verify --deep --strict --verbose=2 "$bundle"
-  echo "bundled Auto Pitch runtime deps: $bundle"
+  echo "bundled tuning runtime deps: $bundle"
 done

@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Sattari tuning alpha: start here</title>
+<style>body{font:17px/1.55 -apple-system,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;color:#16201d;background:#fff}h1{font-size:30px;line-height:1.2}h2{margin-top:34px;font-size:21px}code{background:#edf2f0;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}li{margin:6px 0}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d3dcd8;padding:8px 8px 8px 0;text-align:left;vertical-align:top}@media(prefers-color-scheme:dark){body{background:#111715;color:#e8efec}code{background:#24302c}td,th{border-color:#33413c}a{color:#7cf0c8}}</style>
+<h1>Sattari tuning alpha: start here</h1>
+<p>Thanks for testing. This is an early build of two plugins:</p>
+<ul><li><b>Auto Pitch 0.5.4</b> tunes one voice or one melody line.</li>
+<li><b>POLY 0.1.4</b> (experimental) tunes chords from instruments such as guitar, piano and synth.</li></ul>
+<p><b>Use a copy of your project, not the original.</b> Alpha builds can have bugs.</p>
+
+<h2>What you need</h2>
+<ul><li>A Mac with Apple silicon or Intel, on macOS 13.3 or later.</li>
+<li>A DAW that loads Audio Units (Logic Pro, GarageBand) or VST3 (Ableton Live, FL Studio, Bitwig, Cubase, Reaper).</li></ul>
+<p>There is no Windows version yet.</p>
+
+<h2>Install</h2>
+<ol><li>Save your work and quit your DAW.</li>
+<li>Open the disk image you downloaded, then open <b>Install Auto Pitch + POLY</b> and click <b>Install</b>.</li>
+<li>Open your DAW. Rescan plugins if they don't appear.</li></ol>
+<p>The installer puts both plugins, as Audio Unit and VST3, in your own <code>~/Library/Audio/Plug-Ins</code> folder and replaces earlier versions there. If it tells you an older copy is installed for all users, delete that copy as it describes, or your DAW may load it instead.</p>
+
+<h2>Try this first (15 minutes)</h2>
+<ol><li><b>Auto Pitch:</b> put it on a solo vocal with no effects before it. Click the key at the top right and choose the song's key. Turn the <b>Amount</b> dial up and down.</li>
+<li>Click the styles on the left, then open the <b>Lens</b> tab and play the vocal to see the notes.</li>
+<li><b>POLY:</b> put it on a chord track. Pick the key, then compare <b>Correction On</b> with it off.</li>
+<li>Save the project, close it, open it again and check nothing changed.</li>
+<li>Export the song and check the start and end of the file are complete.</li></ol>
+
+<h2>Known issues</h2>
+<ul><li>You may hear a short click in the first second of playback, mostly with small buffer sizes. If so, raise your buffer size and tell us.</li>
+<li>POLY can soften the start of plucked or struck notes. It is not made for full mixes or drums.</li>
+<li>Both plugins add delay, which your DAW corrects during playback. For live monitoring in Auto Pitch, use <b>Live</b>. POLY is not suited to live monitoring.</li>
+<li>The key ring in POLY shows which notes are allowed, not which notes are playing.</li>
+<li>Change Transpose to Key only while playback is stopped.</li>
+<li>Neural Pitch is switched off in this build.</li></ul>
+
+<h2>Report a problem</h2>
+<p>Use the private form at <a href="https://thecreatingco.com/testing/?product=sattari-audio#feedback">thecreatingco.com/testing</a> and choose <b>Sattari Audio native suite</b>. Add your email address if you want a reply.</p>
+<table><tr><th>Please include</th><th>Example</th></tr>
+<tr><td>Plugin and version</td><td>POLY 0.1.4, VST3</td></tr>
+<tr><td>Mac and macOS</td><td>MacBook Pro M2, macOS 15</td></tr>
+<tr><td>DAW and version</td><td>Ableton Live 12.4</td></tr>
+<tr><td>Sample rate and buffer</td><td>48 kHz, 128 samples</td></tr>
+<tr><td>What you did, expected and got</td><td>Steps we can repeat</td></tr></table>
+<p><b>Tell us straight away</b> about a crash, a loud burst of noise, a project that won't reopen, or an export that differs from playback.</p>
+
+<h2>Remove it</h2>
+<p>Quit your DAW. In Finder choose <b>Go &gt; Go to Folder</b>, open <code>~/Library/Audio/Plug-Ins</code>, and delete <b>Sattari Auto Pitch</b> and <b>POLY</b> from the <code>Components</code> and <code>VST3</code> folders. Your own presets are kept.</p>
+
+<h2>Licence and privacy</h2>
+<p>The plugins don't send your audio anywhere. They are open source; the licences and third-party notices are in <b>Licences and source</b> on the disk image. The matching source code is offered on the same download page.</p>
+</html>

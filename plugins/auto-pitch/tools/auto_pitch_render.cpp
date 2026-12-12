@@ -1065,12 +1065,16 @@ int main (int argc, char** argv)
     {
         if (argc < 4) { std::fprintf (stderr, "usage: auto_pitch_render --file <in.wav> <out.wav>\n"); return 2; }
         juce::File inF (juce::String::fromUTF8 (argv[2])), outF (juce::String::fromUTF8 (argv[3]));
+        const juce::File outHF = outF.getParentDirectory().getChildFile (outF.getFileNameWithoutExtension() + "_hard.wav");
+        if (outF == inF || outHF == inF || outF.isDirectory() || outHF.isDirectory())
+        { std::fprintf (stderr, "FAIL: outputs must be files distinct from the source recording\n"); return 2; }
         juce::AudioFormatManager fm; fm.registerBasicFormats();
         std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (inF));
         if (rd == nullptr) { std::fprintf (stderr, "FAIL: cannot read %s\n", argv[2]); return 2; }
         const double fsr = rd->sampleRate;
         juce::AudioBuffer<float> in ((int) juce::jmax (1u, rd->numChannels), (int) rd->lengthInSamples);
-        rd->read (&in, 0, (int) rd->lengthInSamples, 0, true, true);
+        if (! rd->read (&in, 0, (int) rd->lengthInSamples, 0, true, true))
+        { std::fprintf (stderr, "FAIL: could not read the complete input audio\n"); return 2; }
 
         // Two renders: NATURAL (vibrato preserved) and HARD (full snap, no vibrato) so
         // we can separate true note-centre correction from intentionally-kept vibrato.
@@ -1099,9 +1103,23 @@ int main (int argc, char** argv)
         auto out = std::move (normalRun.first);
         const auto origin = normalRun.second;
         auto outH = std::move (hardRun.first);
-        const juce::File outHF = outF.getParentDirectory().getChildFile (outF.getFileNameWithoutExtension() + "_hard.wav");
-        sattari::harness::writeWav (outF, out, fsr);
-        sattari::harness::writeWav (outHF, outH, fsr);
+        const auto safeAudio = [] (const juce::AudioBuffer<float>& audio)
+        {
+            float peak = 0.0f;
+            for (int ch = 0; ch < audio.getNumChannels(); ++ch)
+                for (int i = 0; i < audio.getNumSamples(); ++i)
+                {
+                    const float value = audio.getSample (ch, i);
+                    if (! std::isfinite (value) || std::abs (value) > 1.0f) return false;
+                    peak = std::max (peak, std::abs (value));
+                }
+            return peak > 1.0e-9f;
+        };
+        if (! safeAudio (out) || ! safeAudio (outH))
+        { std::fprintf (stderr, "FAIL: vocal output must be finite, non-silent and bounded\n"); return 1; }
+        if (! sattari::harness::writeWav (outF, out, fsr)
+            || ! sattari::harness::writeWav (outHF, outH, fsr))
+        { std::fprintf (stderr, "FAIL: could not write both vocal outputs\n"); return 2; }
         static const char* NM[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
         static const char* SC[] = { "major", "minor", "chromatic" };
 
@@ -1171,13 +1189,10 @@ int main (int argc, char** argv)
 
         std::printf ("== REAL VOCAL TEST ==\n");
         std::printf ("  input: %.1f s, %.0f Hz, %d ch  (%d voiced frames)\n", rd->lengthInSamples / fsr, fsr, (int) rd->numChannels, inV);
-        std::printf ("  AutoKey detected: %s %s\n", NM[juce::jlimit (0,11,origin.root)], SC[juce::jlimit (0,2,origin.scale)]);
-        //  Print the detector's own confidence alongside the verdict. KeyOrigin
-        //  does not carry it, so a caller consuming AutoKey programmatically
-        //  cannot tell a certainty from a coin flip; this exposes it for the
-        //  corpus work.
-        std::printf ("  AutoKey summary: %s\n", keySummary.toRawUTF8());
-        std::printf ("  AutoKey margin (KeyOrigin.confidence): %.4f\n", origin.confidence);
+        std::printf ("  Correction key: %s %s (manual; AutoKey OFF)\n", NM[juce::jlimit (0,11,origin.root)], SC[juce::jlimit (0,2,origin.scale)]);
+        // This fixture uses a known Chromatic key, not a detected-key verdict.
+        std::printf ("  Key summary: %s\n", keySummary.toRawUTF8());
+        std::printf ("  Key source confidence: %.4f\n", origin.confidence);
         std::printf ("  cents-to-scale on SUSTAINED note bodies (|dist to nearest %s-%s tone|):\n", NM[juce::jlimit(0,11,origin.root)], SC[juce::jlimit(0,2,origin.scale)]);
         std::printf ("    INPUT           mean=%5.1f ct   median=%5.1f ct\n", inMean, inMed);
         std::printf ("    NATURAL (vib)   mean=%5.1f ct   median=%5.1f ct   tightened %.0f%% (median)\n", nMean, nMed, inMed > 0 ? (1 - nMed / inMed) * 100.0 : 0.0);
@@ -2289,17 +2304,18 @@ int main (int argc, char** argv)
         for (auto timbre : { Timbre { "sine", 1 }, Timbre { "harmonic", 12 } })
         {
         std::printf ("\n-- %s melodies --\n", timbre.name);
+        std::fflush (stdout);
         int correct = 0, total = 0;
         for (int root = 0; root < 12; ++root)
             for (bool minor : { false, true })
             {
-                auto mel = makeMelody (sr, 6.0, root, minor, timbre.harmonics);
+                auto mel = makeMelody (sr, 4.0, root, minor, timbre.harmonics);
                 SattariAutoPitchAudioProcessor p;
                 auto& a = p.parameters();
                 setParam (a, "scale", minor ? 1.0f : 0.0f);   // AutoKey finds the root FOR this mode
                 setParam (a, "autoKey", 1.0f);
                 setParam (a, "followSongKey", 0.0f);
-                setParam (a, "enableCorrection", 1.0f);
+                setParam (a, "enableCorrection", 0.0f);        // key-only probe; avoid pitch-engine render cost
                 setParam (a, "vibrato", 0.0f);
                 (void) sattari::harness::renderThrough (p, mel, sr, block);
                 // currentKeyOrigin() reports the effective AutoKey key: root AND
@@ -2312,10 +2328,12 @@ int main (int argc, char** argv)
                              noteName12 (root), minor ? "min" : "maj",
                              noteName12 (detRoot), detScale == 1 ? "min" : detScale == 0 ? "maj" : "chr",
                              ok ? "OK" : "MISS", ko.confidence);
+                std::fflush (stdout);
                 ++total; if (ok) ++correct;
             }
         std::printf ("AutoKey accuracy, %s melodies: %d/%d (%.0f%%)\n",
                      timbre.name, correct, total, 100.0 * correct / total);
+        std::fflush (stdout);
         }
         return 0;
     }

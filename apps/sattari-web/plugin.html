@@ -92,29 +92,18 @@ footer{border-top:1px solid var(--line-2);padding:40px 22px;text-align:center;
 a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.001ms!important;scroll-behavior:auto!important}}
 </style>
+<link rel="stylesheet" href="assets/studio.css">
 </head>
-<body>
+<body class="product-page">
 
-<nav class="nav">
-  <div class="nav-in">
-    <a class="brand" href="index.html" aria-label="Sattari Audio home">
-      <img src="assets/sattari-logo-white.png" alt="Sattari Musical Instruments USA" />
-    </a>
-    <a class="cta" href="index.html#status">Testing status&nbsp;›</a>
-  </div>
-</nav>
+<nav class="site-nav" aria-label="Main navigation"><a class="brand" href="index.html" aria-label="Sattari Audio home"><img src="assets/sattari-logo-white.png" alt="Sattari Audio" width="144" height="36"></a><button class="menu-toggle" aria-expanded="false" aria-controls="site-menu" type="button">Menu <span>+</span></button><div class="site-menu" id="site-menu"><a href="index.html#suite">Products</a><a href="stemdeck.html">StemDeck</a><a href="index.html#direction">Our approach</a><a href="index.html#developments">In development</a><a class="nav-pill" href="index.html#download">Release status <span>↗</span></a></div></nav>
 
 <main class="wrap" id="main">
   <a href="index.html#plugins" class="back">← All plugins</a>
   <div id="content"></div>
 </main>
 
-<footer>
-  <div class="footer-brand">
-    <img src="assets/sattari-logo-white.png" alt="Sattari Musical Instruments USA" />
-    <span>© <span id="yr"></span></span>
-  </div>
-</footer>
+<footer class="site-foot"><div class="wrap"><div class="foot-top"><a class="brand" href="index.html"><img src="assets/sattari-logo-white.png" alt="Sattari Audio" width="170"></a><p>Made for the music<br>only you can make.</p></div><div class="foot-bottom"><span>© <span id="yr"></span> Sattari Audio</span><a href="index.html#suite">Explore the products ↗</a><a href="stemdeck.html">StemDeck for iPhone ↗</a><span>Independent sound. Shared possibilities.</span></div></div></footer>
 
 <script src="product-catalog.js"></script>
 <script src="plugins-data.js"></script>
@@ -125,6 +114,7 @@ document.getElementById('yr').textContent = new Date().getFullYear();
 
 (function () {
   var id  = new URLSearchParams(location.search).get('id');
+  if (id === 'modular' || id === 'modular-instrument') { location.replace('modular.html' + (id === 'modular-instrument' ? '#instrument' : '')); return; }
   var lifecycle = {};
   (window.SATTARI_PRODUCT_CATALOG || []).forEach(function (x) { lifecycle[x.id] = x; });
   var suiteNames = {};
@@ -132,7 +122,7 @@ document.getElementById('yr').textContent = new Date().getFullYear();
     suiteNames[x.id] = x.name;
   });
   var all = (window.SATTARI_PLUGINS || []).filter(function (x) {
-    return lifecycle[x.id] && lifecycle[x.id].webVisible;
+    return lifecycle[x.id];
   }).map(function (x) { return Object.assign({}, x, lifecycle[x.id]); });
   var p   = all.filter(function (x) { return x.id === id; })[0];
   var el  = document.getElementById('content');
@@ -146,16 +136,16 @@ document.getElementById('yr').textContent = new Date().getFullYear();
   document.title = p.name + ' — Sattari Audio';
 
   var displayName = p.name.replace(/^Sattari\s+/, '');
-  var tags  = ['Part of ' + (suiteNames[p.suite] || 'Sattari Audio')]
+  var tags  = ['Development preview', 'Target formats', 'Part of ' + (suiteNames[p.suite] || 'Sattari Audio')]
     .concat(p.formats || [])
     .map(function (f) { return '<span class="tag">' + f + '</span>'; }).join('');
   var feats = (p.features || []).map(function (f) { return '<li>' + f + '</li>'; }).join('');
   var shot = (window.SATTARI_PRODUCT_SHOTS || {})[p.id];
   var visual = shot
     ? '<figure class="product-visual"><img src="' + shot.src + '" alt="' + shot.alt +
-      '" /><figcaption>REAL INTERFACE · CURRENT DEVELOPMENT BUILD</figcaption></figure>'
+      '" /><figcaption>NATIVE INTERFACE / DEVELOPMENT PREVIEW</figcaption></figure>'
     : '';
-  var others = all.filter(function (x) { return x.id !== p.id && x.suite === p.suite; })
+  var others = all.filter(function (x) { return x.id !== p.id && x.suite === p.suite && x.webVisible; })
     .map(function (x) {
       return '<a class="more-card" href="plugin.html?id=' + encodeURIComponent(x.id) + '">' +
              '<span class="mi">' + SATTARI_LOGO(x.id) + '</span>' +
@@ -170,6 +160,9 @@ document.getElementById('yr').textContent = new Date().getFullYear();
     '</div>' +
     '<p class="tagline">' + (p.tagline || '') + '</p>' +
     '<div class="tags">' + tags + '</div>' +
+    '<p class="section">Public downloads are not yet open. Features and platform support remain under release qualification.</p>' +
+    (['legacy', 'module', 'held', 'migration-pending'].indexOf(p.portfolioStatus) !== -1
+      ? '<p class="tagline">Portfolio status: ' + p.portfolioStatus + '. Existing plugin identities are retained; this is not a new standalone release. <a href="index.html#suite">View the consolidated lineup</a>.</p>' : '') +
     visual +
 
     '<div class="section"><div class="label">What it does</div>' +
@@ -190,5 +183,6 @@ document.getElementById('yr').textContent = new Date().getFullYear();
       '<div class="more-grid">' + others + '</div></div>';
 })();
 </script>
+<script src="assets/studio.js"></script>
 </body>
 </html>

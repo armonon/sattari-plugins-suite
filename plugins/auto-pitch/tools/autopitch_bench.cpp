@@ -8,6 +8,9 @@
 //   --speed  0..1            retune speed (default: 0.70)
 //   --block  N               block size in samples (default: 512)
 //   --intent-mode production|v2_shadow|v2_active  (default: production)
+//   --auto-key               enable live AutoKey
+//   --manual-key-untouched   preserve the unchosen manual-key fallback
+//   --nonrealtime            deterministic offline processing
 //   --smoke                  finite+non-silent check only, no trace required
 //
 // Trace JSON schema:
@@ -28,6 +31,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -48,6 +52,9 @@ struct Args
     IntentMode intentMode = IntentMode::PRODUCTION;
     bool   smoke       = false;
     bool   lowLatency  = false;   // --low-latency: sets lowLatency param → OptionWindowShort
+    bool   autoKey = false;
+    bool   manualKeyUntouched = false;
+    bool   nonRealtime = false;
     bool   valid       = false;
 };
 
@@ -96,6 +103,9 @@ static Args parseArgs (int argc, char** argv)
             "  --speed  0..1        retune speed (default: 0.70)\n"
             "  --block N            block size in samples (default: 512)\n"
             "  --intent-mode production|v2_shadow|v2_active  (default: production)\n"
+            "  --auto-key           enable AutoKey\n"
+            "  --manual-key-untouched preserve untouched fallback\n"
+            "  --nonrealtime        offline processing\n"
             "  --smoke              finite+non-silent only, no --trace required\n");
         return a;
     }
@@ -110,19 +120,51 @@ static Args parseArgs (int argc, char** argv)
         else if (arg == "--trace" && hasNext) { a.traceJson  = juce::File (juce::String (argv[++i])); }
         else if (arg == "--key"   && hasNext) { a.key        = juce::String (argv[++i]); }
         else if (arg == "--scale" && hasNext) { a.scale      = juce::String (argv[++i]); }
-        else if (arg == "--amount"&& hasNext) { a.amount     = std::stof (argv[++i]); }
-        else if (arg == "--speed" && hasNext) { a.speed      = std::stof (argv[++i]); }
-        else if (arg == "--block" && hasNext) { a.block      = std::stoi (argv[++i]); }
+        else if ((arg == "--amount" || arg == "--speed" || arg == "--block") && hasNext)
+        {
+            const auto* value = argv[++i];
+            char* end = nullptr;
+            const double number = std::strtod (value, &end);
+            const bool block = arg == "--block";
+            if (end == value || *end != '\0' || ! std::isfinite (number)
+                || (block ? (number < 1 || number > 8192 || number != std::floor (number))
+                          : (number < 0 || number > 1)))
+            {
+                std::fprintf (stderr, "FAIL: %s requires %s\n", arg.toRawUTF8(),
+                              block ? "an integer from 1 to 8192" : "a finite number from 0 to 1");
+                return a;
+            }
+            if (block) a.block = (int) number;
+            else if (arg == "--amount") a.amount = (float) number;
+            else a.speed = (float) number;
+        }
         else if (arg == "--intent-mode" && hasNext)
         {
             juce::String m (argv[++i]);
             if      (m == "v2_shadow") a.intentMode = IntentMode::V2_SHADOW;
             else if (m == "v2_active") a.intentMode = IntentMode::V2_ACTIVE;
-            else                       a.intentMode = IntentMode::PRODUCTION;
+            else if (m == "production") a.intentMode = IntentMode::PRODUCTION;
+            else { std::fprintf (stderr, "FAIL: unknown --intent-mode\n"); return a; }
         }
         else if (arg == "--smoke")       { a.smoke = true; }
         else if (arg == "--low-latency") { a.lowLatency = true; }
+        else if (arg == "--auto-key") { a.autoKey = true; }
+        else if (arg == "--manual-key-untouched") { a.manualKeyUntouched = true; }
+        else if (arg == "--nonrealtime") { a.nonRealtime = true; }
+        else
+        {
+            std::fprintf (stderr, "FAIL: unknown option or missing value: %s\n", arg.toRawUTF8());
+            return a;
+        }
     }
+
+    if (a.block <= 0 || a.block > 8192)
+    { std::fprintf (stderr, "FAIL: --block must be 1..8192\n"); return a; }
+    const juce::StringArray validRoots { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    if (! validRoots.contains (a.key))
+    { std::fprintf (stderr, "FAIL: unknown --key (use C..B with sharps)\n"); return a; }
+    if (a.scale != "major" && a.scale != "minor" && a.scale != "chromatic")
+    { std::fprintf (stderr, "FAIL: unknown --scale\n"); return a; }
 
     if (! a.inputWav.existsAsFile())
     { std::fprintf (stderr, "FAIL: input not found: %s\n", a.inputWav.getFullPathName().toRawUTF8()); return a; }
@@ -172,9 +214,14 @@ int main (int argc, char** argv)
     SattariAutoPitchAudioProcessor proc;
     auto& apvts = proc.parameters();
 
-    setParam (apvts, "keyRoot",          (float) rootStringToIndex (a.key));
-    setParam (apvts, "scale",            a.scale == "minor" ? 1.0f
-                                       : a.scale == "chromatic" ? 2.0f : 0.0f);
+    if (! a.manualKeyUntouched)
+    {
+        setParam (apvts, "keyRoot", (float) rootStringToIndex (a.key));
+        setParam (apvts, "scale", a.scale == "minor" ? 1.0f
+                                   : a.scale == "chromatic" ? 2.0f : 0.0f);
+    }
+    setParam (apvts, "autoKey", a.autoKey ? 1.0f : 0.0f);
+    setParam (apvts, "followSongKey", 0.0f);
     setParam (apvts, "amount",           a.amount);
     setParam (apvts, "speed",            a.speed);
     setParam (apvts, "enableCorrection", 1.0f);
@@ -188,6 +235,7 @@ int main (int argc, char** argv)
     setParam (apvts, "lowLatency",       a.lowLatency ? 1.0f : 0.0f);
 
     proc.setIntentMode (a.intentMode);
+    proc.setNonRealtime (a.nonRealtime);
     proc.prepareToPlay (sr, a.block);
 
     // --- Render block by block ---
@@ -224,6 +272,11 @@ int main (int argc, char** argv)
         obj->setProperty ("correctionCents", (double) snap.correctionCents);
         obj->setProperty ("confidence",      (double) snap.confidence);
         obj->setProperty ("detectedRoot",    snap.detectedRoot);
+        obj->setProperty ("detectedScale",   snap.detectedScale);
+        const auto keyOrigin = proc.currentKeyOrigin();
+        obj->setProperty ("keyConfidence",   keyOrigin.confidence);
+        obj->setProperty ("usedRoot",        proc.effectiveCorrectionRoot());
+        obj->setProperty ("usedScale",       proc.effectiveCorrectionScale());
         obj->setProperty ("intentTarget",    is.v2Target);
         obj->setProperty ("intentConf",      (double) is.intentConf);
         obj->setProperty ("intentReason",    (int) is.reason);
@@ -266,6 +319,12 @@ int main (int argc, char** argv)
     {
         a.outputWav.getParentDirectory().createDirectory();
         juce::WavAudioFormat wav;
+        // Repeated renders replace the WAV instead of appending another RIFF.
+        if (a.outputWav.exists() && ! a.outputWav.deleteFile())
+        {
+            std::fprintf (stderr, "FAIL: cannot replace output WAV\n");
+            return 1;
+        }
         std::unique_ptr<juce::OutputStream> stream (a.outputWav.createOutputStream());
         if (stream != nullptr)
         {
@@ -289,6 +348,9 @@ int main (int argc, char** argv)
     rootObj->setProperty ("intentMode", (int) a.intentMode);
     rootObj->setProperty ("sampleRate", sr);
     rootObj->setProperty ("blockSize",  a.block);
+    rootObj->setProperty ("autoKey", a.autoKey);
+    rootObj->setProperty ("manualKeyExplicit", proc.manualKeyIsExplicit());
+    rootObj->setProperty ("nonRealtime", a.nonRealtime);
 
     const juce::String traceStr = juce::JSON::toString (juce::var (rootObj.get()), false);
     a.traceJson.getParentDirectory().createDirectory();

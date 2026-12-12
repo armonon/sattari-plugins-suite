@@ -40,31 +40,29 @@ def main() -> int:
     codes: dict[str, list[str]] = {}
     missing_code: list[str] = []
     invalid_code: dict[str, str] = {}
-    # PLUGIN_CODE may sit mid-line (e.g. `SLUG x PLUGIN_CODE ${code}`) and may be
-    # a CMake variable set per-variant in a loop (plugins/modular builds FX and
-    # Instrument with distinct codes). Collect every code a plugin can register.
     code_pattern = re.compile(r"\bPLUGIN_CODE\s+(\S+)")
-    var_pattern = re.compile(r"^\$\{(\w+)\}$")
+    set_pattern = re.compile(r"\bset\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z0-9]{4})\s*\)")
     for plugin in plugin_dirs:
         cmake_file = plugin / "CMakeLists.txt"
         if not cmake_file.is_file():
             continue
-        text = cmake_file.read_text()
-        raw_codes = code_pattern.findall(text)
-        if not raw_codes:
+        cmake_text = cmake_file.read_text()
+        variables: dict[str, list[str]] = {}
+        for var, value in set_pattern.findall(cmake_text):
+            variables.setdefault(var, []).append(value)
+
+        plugin_codes: list[str] = []
+        for token in code_pattern.findall(cmake_text):
+            var_match = re.fullmatch(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", token)
+            if var_match is not None:
+                plugin_codes.extend(variables.get(var_match.group(1), []))
+            else:
+                plugin_codes.append(token)
+
+        if not plugin_codes:
             missing_code.append(plugin.name)
             continue
-        plugin_codes: list[str] = []
-        for raw in raw_codes:
-            var = var_pattern.match(raw)
-            if var is None:
-                plugin_codes.append(raw)
-                continue
-            values = re.findall(
-                rf"\bset\(\s*{re.escape(var.group(1))}\s+([^\s)]+)\s*\)", text
-            )
-            plugin_codes.extend(values if values else [raw])
-        for code in dict.fromkeys(plugin_codes):
+        for code in plugin_codes:
             if re.fullmatch(r"[A-Za-z0-9]{4}", code) is None:
                 invalid_code[plugin.name] = code
             codes.setdefault(code, []).append(plugin.name)

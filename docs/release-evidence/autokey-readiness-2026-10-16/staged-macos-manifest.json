@@ -1,0 +1,47 @@
+{
+  "status": "internal ad-hoc candidate; not notarized or host-approved",
+  "bundles": [
+    {
+      "product": "auto-pitch",
+      "format": "AU",
+      "path": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/staged-macos/AU/Sattari Auto Pitch.component",
+      "version": "0.5.0",
+      "binarySha256": "1db05e57b501d0143596d738a2ca8d3feae7e386a2ffa92c8719ffed16bc4147"
+    },
+    {
+      "product": "auto-pitch",
+      "format": "VST3",
+      "path": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/staged-macos/VST3/Sattari Auto Pitch.vst3",
+      "version": "0.5.0",
+      "binarySha256": "cbd321b7cbde43cbba53b3be3083eb66f031c8c81bd2b21aae730467e994efe7"
+    },
+    {
+      "product": "auto-pitch",
+      "format": "Standalone",
+      "path": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/staged-macos/Standalone/Sattari Auto Pitch.app",
+      "version": "0.5.0",
+      "binarySha256": "9e655390fda861e62f3ccb7608c14b52b135b1d172753d9d3ee4c71c51ecdc1f"
+    },
+    {
+      "product": "song-key",
+      "format": "AU",
+      "path": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/staged-macos/AU/Sattari Key.component",
+      "version": "0.3.0",
+      "binarySha256": "aedc94185dc00dea9b8a457bc4186e36a6e762603a602cbbd73faf9ec45077e6"
+    },
+    {
+      "product": "song-key",
+      "format": "VST3",
+      "path": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/staged-macos/VST3/Sattari Key.vst3",
+      "version": "0.3.0",
+      "binarySha256": "d0fecf59eac5f3beadf49781313568c4760fd6798419a56967eb70ecbe96727e"
+    },
+    {
+      "product": "song-key",
+      "format": "Standalone",
+      "path": "/Users/lillypad/Projects/sattari-plugins-main/build/autokey-release-20261016/staged-macos/Standalone/Sattari Key.app",
+      "version": "0.3.0",
+      "binarySha256": "f4f8e4769b8044d8cb59ed494e14bf8b2ad533616fabf7b5df5416578fb62a95"
+    }
+  ]
+}

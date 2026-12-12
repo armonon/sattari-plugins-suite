@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto Pitch + POLY: free Mac tuning plugins | thecreatingco</title>
+<meta name="description" content="Two free tuning plugins for Mac. Auto Pitch tunes a vocal. POLY tunes guitar, piano and synth chords. Audio Unit and VST3, public alpha.">
+<link rel="canonical" href="https://thecreatingco.com/auto-pitch-poly/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a2925'/%3E%3Cpath d='M8 24a11 11 0 1 1 16 0' fill='none' stroke='%2375f3cb' stroke-width='3'/%3E%3Ccircle cx='24' cy='11' r='3.4' fill='%23ffdda1'/%3E%3C/svg%3E">
+<meta property="og:title" content="Auto Pitch + POLY for Mac"><meta property="og:description" content="Tune a vocal with Auto Pitch, or a chord with POLY. Free public alpha."><meta property="og:type" content="website"><meta property="og:url" content="https://thecreatingco.com/auto-pitch-poly/"><meta property="og:image" content="https://thecreatingco.com/assets/sattari-tuning/auto-pitch.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--body:#0a2925;--raise:#103630;--line:#4f8d80;--text:#f1f8f5;--quiet:#a9cabf;--accent:#75f3cb;--bead:#ffdda1}
+.violet{--body:#211840;--raise:#2c2153;--line:#7767b4;--text:#f5f2ff;--quiet:#c3b8e6;--accent:#b79dff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--body);color:var(--text);font:400 18px/1.5 Jost,"Century Gothic",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--bead);outline-offset:3px}
+.band{background:var(--body);color:var(--text);padding:clamp(40px,6vw,88px) max(5vw,20px)}
+.wrap{max-width:1240px;margin:0 auto}
+.home{display:flex;justify-content:space-between;gap:16px;padding:10px max(5vw,20px);border-bottom:1px solid var(--line)}
+.home a{color:var(--text);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.home a:hover{text-decoration:underline}
+.home b{font-weight:500}
+h1,h2{font-weight:300;line-height:1.06;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(44px,6vw,76px)}
+h2{font-size:clamp(34px,4vw,50px)}
+h3{font-size:21px;font-weight:500;margin:0 0 4px}
+p{margin:0}
+.lede{font-size:clamp(19px,1.7vw,22px);color:var(--quiet);margin-top:18px;max-width:30em}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,72px);align-items:center}
+.shot{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
+.get{margin-top:30px}
+.btn{display:inline-flex;align-items:center;min-height:56px;padding:0 28px;border-radius:4px;background:var(--accent);color:#0a2925;font-size:20px;font-weight:500;text-decoration:none}
+.btn:hover{background:var(--text)}
+.wait{display:inline-flex;align-items:center;min-height:56px;padding:0 24px;border:1.5px solid var(--line);border-radius:4px;font-size:19px}
+.small{font-size:16px;color:var(--quiet);margin-top:14px;max-width:34em}
+.split{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,72px);align-items:center}
+.list{display:grid;gap:20px;margin-top:28px}
+.list p{color:var(--quiet)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,6vw,88px)}
+ol,ul{margin:22px 0 0;padding-left:1.3em}
+li{margin:10px 0;padding-left:4px}
+li::marker{color:var(--accent);font-weight:500}
+.links{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:26px}
+.links a{min-height:44px;display:inline-flex;align-items:center}
+footer{border-top:1px solid var(--line);padding:22px max(5vw,20px);color:var(--quiet);font-size:15px}
+@media(max-width:860px){.hero,.split,.cols{grid-template-columns:minmax(0,1fr)}.split .shot{order:2}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav class="home" aria-label="Site"><a href="/start/"><b>thecreatingco.</b></a><a href="/tools/">All tools</a></nav>
+<main>
+<section class="band" id="download"><div class="wrap hero">
+  <div>
+    <h1>Auto Pitch + POLY</h1>
+    <p class="lede">Two free tuning plugins for Mac. Auto Pitch tunes a voice. POLY tunes whole chords from a guitar, piano or synth.</p>
+    <div class="get"><!--DOWNLOAD--></div>
+  </div>
+  <img class="shot" src="/assets/sattari-tuning/auto-pitch.jpg" width="1600" height="1171" alt="Auto Pitch set to A minor, with the Amount dial at 78 percent inside a ring of twelve notes">
+</div></section>
+
+<section class="band" style="background:var(--raise)"><div class="wrap cols">
+  <div><h2>Tune a vocal</h2>
+    <div class="list">
+      <div><h3>Pick the key, turn one dial</h3><p>Amount goes from off to full. Click any note on the ring to allow it or skip it.</p></div>
+      <div><h3>Start from a character</h3><p>Natural, Classic, Modern Rap, Robot or Big Harmony.</p></div>
+    </div></div>
+  <div><h2>See every note</h2>
+    <div class="list">
+      <div><h3>Watch it in the Lens</h3><p>The Lens tab draws what was sung beside what you hear.</p></div>
+      <div><h3>Drop in a song</h3><p>Auto Pitch listens to it and suggests a key and tempo. Check the key by ear before you trust it.</p></div>
+    </div></div>
+</div></section>
+
+<section class="band violet"><div class="wrap split">
+  <img class="shot" src="/assets/sattari-tuning/poly.jpg" width="1600" height="1171" loading="lazy" alt="POLY set to A minor, with four chord presets on the left and the Amount dial at full">
+  <div><h2>POLY tunes the whole chord</h2>
+    <p class="lede">It finds the notes inside a chord and tunes each one to your key.</p>
+    <p class="small">POLY is experimental. It can soften the start of plucked notes, and it isn’t made for drums or full mixes. Try it on held chords first.</p></div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div id="install"><h2>Install</h2>
+    <ol><li>Save your work and quit your DAW.</li>
+    <li>Open the download, then open <b>Install Auto Pitch + POLY</b> and click <b>Install</b>.</li>
+    <li>Open your DAW and add Auto Pitch or POLY to a track. Rescan plugins if you don’t see them.</li></ol>
+    <p class="small">Both plugins install as Audio Unit and VST3, for your Mac account only, and replace earlier versions there.</p></div>
+  <div><h2>Before you start</h2>
+    <ul><li>This is an early release. Use a copy of your project.</li>
+    <li>You may hear a short click in the first second of playback, mostly with small buffer sizes.</li>
+    <li>It passed automated plugin checks, but hasn’t been tested by hand in every DAW yet. Tell us if yours has trouble.</li>
+    <li>It hasn’t been tested on a physical Intel Mac, and there’s no Windows version yet.</li></ul>
+    <p class="links"><a href="/testing/?product=sattari-audio#feedback">Tell us what happened</a><!--SOURCE--></p></div>
+</div></section>
+</main>
+<footer><div class="wrap">Auto Pitch and POLY are made by Sattari and are open source. VST is a trademark of Steinberg Media Technologies GmbH.</div></footer>
+</body>
+</html>

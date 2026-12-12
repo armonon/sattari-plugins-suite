@@ -1,0 +1,199 @@
+{
+  "passed": true,
+  "architecture": "x86_64",
+  "execution": "Rosetta",
+  "results": [
+    {
+      "name": "SattariMixBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariMixBooleanStateContract"
+      ],
+      "executableSha256": "c162793c916ecc677c84604179ac8731001adb3a2784e44b5ae3576d846424aa",
+      "exitCode": 0,
+      "seconds": 1.912,
+      "output": "Boolean state contract: 132/132 checks passed\n"
+    },
+    {
+      "name": "SattariModularFXBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariModularFXBooleanStateContract"
+      ],
+      "executableSha256": "2fe33330d3ac397e70b067f1665e8526d72e03f244d27419d813590803650004",
+      "exitCode": 0,
+      "seconds": 3.837,
+      "output": "Boolean state contract: 60/60 checks passed\n"
+    },
+    {
+      "name": "SattariModularInstrumentBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariModularInstrumentBooleanStateContract"
+      ],
+      "executableSha256": "1d73c053be30464461d241d55f236fa57d297507206564a75dc7c1a0957c8f42",
+      "exitCode": 0,
+      "seconds": 3.696,
+      "output": "Boolean state contract: 60/60 checks passed\n"
+    },
+    {
+      "name": "SubConjurerBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SubConjurerBooleanStateContract"
+      ],
+      "executableSha256": "f136aa2b4b9c9173252377ded86d8a7801ba09a83a6565f67d7f65ff20ba0bde",
+      "exitCode": 0,
+      "seconds": 0.676,
+      "output": "Boolean state contract: 8/8 checks passed\n"
+    },
+    {
+      "name": "SideChainMasterBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SideChainMasterBooleanStateContract"
+      ],
+      "executableSha256": "3c54ee8cdcd9e46251d9f219902b99a6c1ad2f97d12a7401623ba309cb018817",
+      "exitCode": 0,
+      "seconds": 0.646,
+      "output": "Boolean state contract: 12/12 checks passed\n"
+    },
+    {
+      "name": "SattariRoyalChainBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariRoyalChainBooleanStateContract"
+      ],
+      "executableSha256": "8f9fc7a9080bba3ee28800226a690876dd34995b5c3864320ce4741d8fcee705",
+      "exitCode": 0,
+      "seconds": 0.698,
+      "output": "Boolean state contract: 48/48 checks passed\n"
+    },
+    {
+      "name": "SattariMaqamBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariMaqamBooleanStateContract"
+      ],
+      "executableSha256": "0455f133cffbfb2b98411808c31157045fa2cc9532e9f607798d3c18e9ae1816",
+      "exitCode": 0,
+      "seconds": 0.78,
+      "output": "Boolean state contract: 12/12 checks passed\n"
+    },
+    {
+      "name": "SattariArpBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariArpBooleanStateContract"
+      ],
+      "executableSha256": "b736286b41d9ce3f93a6eecb5732db0c6438e55099d5999adb1e089fd36e58e3",
+      "exitCode": 0,
+      "seconds": 0.725,
+      "output": "Boolean state contract: 24/24 checks passed\n"
+    },
+    {
+      "name": "SattariAutoPitchBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariAutoPitchBooleanStateContract"
+      ],
+      "executableSha256": "72e5288ededd5659f9f890602448bf520d814ba9f0c46aaf3021d5e1315d3e41",
+      "exitCode": 0,
+      "seconds": 3.796,
+      "output": "Boolean state contract: 116/116 checks passed\n"
+    },
+    {
+      "name": "SattariSongKeyBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariSongKeyBooleanStateContract"
+      ],
+      "executableSha256": "762b047fd5a2705bd85d139b1fcaecc6f7959557073446fde1a13f2109ad6268",
+      "exitCode": 0,
+      "seconds": 0.915,
+      "output": "Boolean state contract: 16/16 checks passed\n"
+    },
+    {
+      "name": "SattariAlignBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariAlignBooleanStateContract"
+      ],
+      "executableSha256": "2c6ce9f90fb6d813a2a067cb19a67173b0508b68240b832dc85b06dc2b1891ad",
+      "exitCode": 0,
+      "seconds": 0.662,
+      "output": "Boolean state contract: 12/12 checks passed\n"
+    },
+    {
+      "name": "SattariTunerBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariTunerBooleanStateContract"
+      ],
+      "executableSha256": "af276b73ea15f0eb62ef7a75489c528187283885882214bda3efb1e623bdce49",
+      "exitCode": 0,
+      "seconds": 0.629,
+      "output": "Boolean state contract: 0/0 checks passed\n"
+    },
+    {
+      "name": "SattariMeterBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariMeterBooleanStateContract"
+      ],
+      "executableSha256": "cb5c8c5717808c783fc463448afc4c2cb8e098cf047a4736387ef622684c614d",
+      "exitCode": 0,
+      "seconds": 0.673,
+      "output": "Boolean state contract: 0/0 checks passed\n"
+    },
+    {
+      "name": "SattariScalerBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariScalerBooleanStateContract"
+      ],
+      "executableSha256": "27f778505b8092f465ceb3aca7b0b8c1ae0c7b26a57ffd6c868623556caef83e",
+      "exitCode": 0,
+      "seconds": 0.609,
+      "output": "Boolean state contract: 4/4 checks passed\n"
+    },
+    {
+      "name": "SattariScopeBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariScopeBooleanStateContract"
+      ],
+      "executableSha256": "4634f3f90e8d546cee20241f25708ac2e5221a8a7a9301ccea06f7314738ee11",
+      "exitCode": 0,
+      "seconds": 0.669,
+      "output": "Boolean state contract: 4/4 checks passed\n"
+    },
+    {
+      "name": "SattariBrainBooleanStateContract",
+      "command": [
+        "arch",
+        "-x86_64",
+        "/Users/lillypad/Projects/sattari-plugins-main/build/local/SattariBrainBooleanStateContract"
+      ],
+      "executableSha256": "ca15beab21d0b60f4ec6d3036484fdf0cdc5a6a2fade68e4429a3bdfc42be4e4",
+      "exitCode": 0,
+      "seconds": 0.669,
+      "output": "Boolean state contract: 16/16 checks passed\n"
+    }
+  ]
+}

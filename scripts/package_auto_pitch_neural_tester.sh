@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Assemble an internal, traceable Auto Pitch tester kit from the proven neural lane.
-# CREPE-tiny is embedded; optional key models remain external and fingerprinted.
+# CREPE-tiny is embedded; rejected neural key models remain quarantined.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build_dir="${SATTARI_AUTOPITCH_BUILD_DIR:-$repo_root/build/auto-pitch-neural}"
 out_root="${1:-$repo_root/build/tester-packages}"
-model_dir="${SATTARI_AUTOPITCH_MODEL_DIR:-$HOME/Library/Sattari Audio/models}"
 
 if [[ "${SATTARI_SKIP_AUTOPITCH_BUILD:-0}" != "1" ]]; then
   SATTARI_AUTOPITCH_BUILD_DIR="$build_dir" "$repo_root/scripts/build_auto_pitch_neural.sh"
@@ -22,21 +21,12 @@ for bundle in "${source_bundles[@]}"; do
   "$repo_root/scripts/verify_auto_pitch_bundle.sh" "$bundle"
 done
 
-model_requirements=()
-if [[ "${SATTARI_TESTER_ALLOW_MODEL_FALLBACK:-0}" != "1" ]]; then
-  model_requirements=(
-    --require keynet.onnx
-    --require keynet_spec.onnx
-  )
-fi
-if (( ${#model_requirements[@]} > 0 )); then
-  "$repo_root/scripts/verify_auto_pitch_models.py" \
-    --model-dir "$model_dir" "${model_requirements[@]}"
-else
-  # macOS still ships Bash 3.2, where expanding an empty array under `set -u`
-  # raises "unbound variable". Keep the intentional fallback lane explicit.
-  "$repo_root/scripts/verify_auto_pitch_models.py" --model-dir "$model_dir"
-fi
+# Validate only the embedded release model. External keynet models are disabled
+# in the processor and must not become prerequisites or tester instructions.
+"$repo_root/scripts/verify_auto_pitch_models.py" \
+  --model-dir "$repo_root/plugins/auto-pitch/models" \
+  --record "$repo_root/plugins/auto-pitch/models/model-release.json" \
+  --distribution --require crepe.onnx
 
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
   "$release_dir/Standalone/Sattari Auto Pitch.app/Contents/Info.plist")"
@@ -75,7 +65,9 @@ for bundle in "${packaged_bundles[@]}"; do
 done
 
 "$repo_root/scripts/verify_auto_pitch_models.py" \
-  --model-dir "$model_dir" --json > "$package_dir/Validation/LOCAL-MODEL-FINGERPRINTS.json"
+  --model-dir "$repo_root/plugins/auto-pitch/models" \
+  --record "$repo_root/plugins/auto-pitch/models/model-release.json" \
+  --distribution --require crepe.onnx --json > "$package_dir/Validation/EMBEDDED-MODEL-PROVENANCE.json"
 if [[ -f "$build_dir/validation/objective-benchmark.txt" ]]; then
   cp "$build_dir/validation/objective-benchmark.txt" \
     "$package_dir/Validation/OBJECTIVE-BENCHMARK.txt"
@@ -91,6 +83,7 @@ cp "$repo_root/LICENSING.md" "$package_dir/Legal/LICENSING.md"
 cp "$repo_root/third_party/JUCE/LICENSE.md" "$package_dir/Legal/JUCE-LICENSE.md"
 cp "$repo_root/plugins/auto-pitch/models/CREPE-LICENSE.txt" "$package_dir/Legal/CREPE-MIT-LICENSE.txt"
 cp "$repo_root/plugins/auto-pitch/models/model-release.json" "$package_dir/Legal/CREPE-MODEL-PROVENANCE.json"
+cp "$repo_root/plugins/auto-pitch/assets/jost/OFL.txt" "$package_dir/Legal/JOST-OFL.txt"
 cp "$repo_root/scripts/verify_auto_pitch_bundle.sh" "$package_dir/scripts/verify_auto_pitch_bundle.sh"
 cp "$repo_root/scripts/verify_auto_pitch_models.py" "$package_dir/scripts/verify_auto_pitch_models.py"
 cp "$repo_root/scripts/build_auto_pitch_neural.sh" "$package_dir/Legal/Source-Tools/"
@@ -154,13 +147,12 @@ self-containment, pluginval when installed, and the installed Audio Unit via auv
 ## Neural models
 
 The original MIT CREPE-tiny pitch model is embedded and Neural Pitch works
-without a separate install. For the optional neural-key test surface, place
-locally authorized copies of \`keynet.onnx\` and \`keynet_spec.onnx\` in:
+without a separate install. Neural key models remain disabled following the
+held-out evaluation. AutoKey uses the deterministic release estimators; do not
+install external keynet models for this candidate.
 
-\`~/Library/Sattari Audio/models/\`
-
-\`Validation/LOCAL-MODEL-FINGERPRINTS.json\` records what was tested on the build
-machine; it is not a license or redistribution approval.
+\`Validation/EMBEDDED-MODEL-PROVENANCE.json\` records the embedded model's hash,
+source and redistribution record. It does not approve the complete distribution.
 
 ## Human gates
 
@@ -210,7 +202,6 @@ bundles=(
 for bundle in "${bundles[@]}"; do
   "$package_root/scripts/verify_auto_pitch_bundle.sh" "$bundle"
 done
-"$package_root/scripts/verify_auto_pitch_models.py"
 if [[ -x /Applications/pluginval.app/Contents/MacOS/pluginval ]]; then
   /Applications/pluginval.app/Contents/MacOS/pluginval \
     --validate-in-process --strictness-level 5 "${bundles[1]}"

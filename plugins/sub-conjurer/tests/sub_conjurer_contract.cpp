@@ -5,6 +5,7 @@
 #include "PluginProcessor.h"
 #include "sub_conjurer_analysis_regressions.h"
 #include <sattari_audio_core/SattariEditorRender.h>
+#include "../../../core/tests/boolean_state_contract.h"
 #include <cmath>
 #include <cstdio>
 
@@ -87,6 +88,7 @@ int main (int argc, char** argv)
     }
     const double sr = 48000.0;
     int fails = runSubConjurerAnalysisRegressions();
+    { SubConjurerAudioProcessor processor; fails += runBooleanStateContract (processor); }
 
     // 1) Feed a sustained 60 Hz tone -> a synthesized, bounded, SUB-band tone.
     double peak = 0.0;

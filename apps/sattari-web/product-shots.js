@@ -1,7 +1,14 @@
 window.SATTARI_PRODUCT_SHOTS = {
+  "royal-chain": { src: "assets/products/royal-chain.png", alt: "Royal Chain with nine stage bypasses, Original audition and level matching" },
+  "modular": { src: "assets/modular/modular-fx.png", alt: "Sattari Modular FX development rack" },
+  "modular-instrument": { src: "assets/modular/modular-instrument.png", alt: "Sattari Modular Instrument development rack" },
   "auto-pitch": {
     src: "assets/products/auto-pitch.png",
     alt: "Sattari Auto Pitch realtime vocal correction interface"
+  },
+  "poly": {
+    src: "assets/products/auto-pitch.png",
+    alt: "POLY polyphonic tuning interface"
   },
   "brain": {
     src: "assets/products/brain.png",
@@ -17,7 +24,7 @@ window.SATTARI_PRODUCT_SHOTS = {
   },
   "mix": {
     src: "assets/products/mix.png",
-    alt: "Sattari Mix modular processing rack interface"
+    alt: "Sattari Mix linked-track Session balance interface"
   },
   "sattari-arp": {
     src: "assets/products/sattari-arp.png",

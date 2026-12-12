@@ -962,19 +962,6 @@ R3Stretcher::consume(bool final)
             m_resampler->getEffectiveRatio(effectivePitchRatio);
     }
     
-    int outhop = m_calculator->calculateSingle(m_timeRatio,
-                                               effectivePitchRatio,
-                                               1.f,
-                                               inhop,
-                                               longest,
-                                               longest,
-                                               true);
-
-    if (outhop < 1) {
-        m_log.log(0, "R3Stretcher::consume: WARNING: outhop calculated as", outhop);
-        outhop = 1;
-    }
-    
     // Now inhop is the distance by which the input stream will be
     // advanced after our current frame has been read, and outhop is
     // the distance by which the output will be advanced after it has
@@ -991,14 +978,8 @@ R3Stretcher::consume(bool final)
     if (inhop != m_prevInhop) {
         m_log.log(2, "change in inhop", double(m_prevInhop), double(inhop));
     }
-    if (outhop != m_prevOuthop) {
-        m_log.log(2, "change in outhop", double(m_prevOuthop), double(outhop));
-    }
-
     auto &cd0 = m_channelData.at(0);
 
-    m_log.log(2, "consume: write space and outhop", cd0->outbuf->getWriteSpace(), outhop);
-        
     // NB our ChannelData, ScaleData, and ChannelScaleData maps
     // contain shared_ptrs; whenever we retain one of them in a
     // variable, we do so by reference to avoid copying the shared_ptr
@@ -1026,6 +1007,21 @@ R3Stretcher::consume(bool final)
                 break;
             }
         }
+
+        // Advance timing only for a frame that will actually be emitted.
+        int outhop = m_calculator->calculateSingle(m_timeRatio,
+                                                   effectivePitchRatio,
+                                                   1.f,
+                                                   inhop,
+                                                   longest,
+                                                   longest,
+                                                   true);
+
+        if (outhop < 1) {
+            m_log.log(0, "R3Stretcher::consume: WARNING: outhop calculated as", outhop);
+            outhop = 1;
+        }
+
 
         ensureOutbuf(outhop);
         

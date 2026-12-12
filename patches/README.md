@@ -34,3 +34,21 @@ git -C third_party/tracktion_engine diff > patches/tracktion_engine-juce8-fixes.
 
 The durable fix is to push these to a Tracktion fork and point `.gitmodules` at
 it; until then, this patch is the only backup.
+
+## `juce-signed-project-time.patch` (applied automatically)
+
+Two opt-in JUCE wrapper fixes for the tuning plugins (Auto Pitch, POLY): signed
+VST3 project time and signed nearest-integer AUv2 sample time, so latency
+pre-roll on a negative timeline is not mistaken for a seek (which discarded the
+opening audio of exports). Details: `juce-SATTARI_PATCHES.md`.
+
+Unlike the Tracktion patch, this one is applied **at configure time** by
+`cmake/SattariVendorPatches.cmake` (idempotent; configure fails if it neither
+applies nor is already present, because the plugins' `SATTARI_*_SIGNED_PROJECT_TIME`
+definitions would otherwise silently do nothing).
+
+Regenerate after editing the submodule:
+
+```bash
+git -C third_party/JUCE diff > patches/juce-signed-project-time.patch
+```
