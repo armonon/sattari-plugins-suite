@@ -94,6 +94,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubConjurerAudioProcessor::c
         juce::NormalisableRange<float> (0.25f, 0.98f, 0.001f), 0.82f));
     params.push_back (std::make_unique<sattari::parameters::Bool> ("subonly", "Sub Only", false));
 
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        "punch", "Punch", juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
     return { params.begin(), params.end() };
 }
 
@@ -108,6 +110,8 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     followTargetHz = 55.0f;
     limiterState = 1.0f;
     bodyState.fill (0.0f);
+    for (auto& follower : punchFast) follower.prepare (sampleRate, 1.5f, 25.0f);
+    for (auto& follower : punchSlow) follower.prepare (sampleRate, 24.0f, 25.0f);
     bodyCoefficient = 1.0f - std::exp (-twoPi * 160.0f / (float) sampleRate);
     limiterHold = 0;
     limiterHoldSamples = (int) (sampleRate * 0.025);
@@ -130,10 +134,10 @@ void SubConjurerAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     analysisAccumulator = 0;
     analysisHop = juce::jmax (16, (int) (sampleRate * 0.0105));   // same pace at every sample rate and buffer size
 
-    for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp })
+    for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp, &punchRamp })
         ramp->reset (sampleRate, 0.02);
     updateRampTargets();
-    for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp })
+    for (auto* ramp : { &amountRamp, &dryRamp, &richnessRamp, &saturationRamp, &ceilingRamp, &punchRamp })
         ramp->setCurrentAndTargetValue (ramp->getTargetValue());
 
     // Recovery after the hold. The hold spans half a cycle of the lowest note, so the
@@ -149,6 +153,7 @@ void SubConjurerAudioProcessor::updateRampTargets()
     richnessRamp.setTargetValue (value ("richness"));
     saturationRamp.setTargetValue (value ("saturation"));
     ceilingRamp.setTargetValue (value ("limiter"));
+    punchRamp.setTargetValue (value ("punch"));
 }
 
 bool SubConjurerAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -222,6 +227,7 @@ void SubConjurerAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
             const float saturation = saturationRamp.getNextValue();
             const float ceiling = ceilingRamp.getNextValue();
             const float drive = 1.0f + 3.0f * saturation;
+            const float punch = punchRamp.getNextValue() * (1.0f - dryRamp.getCurrentValue());
             float mixedPeak = 0.0f;
             for (int ch = 0; ch < numChannels; ++ch)
             {
@@ -229,7 +235,11 @@ void SubConjurerAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
                 const float input = output[i];
                 auto& body = bodyState[(size_t) ch];
                 body += bodyCoefficient * (input - body);
-                const float shaped = input + 0.85f * blend * body;
+                const auto channel = (size_t) ch;
+                const float fast = punchFast[channel].processRectified (input);
+                const float slow = punchSlow[channel].processRectified (input);
+                const float transient = juce::jlimit (0.0f, 1.0f, (fast - slow) / (fast + 0.015f));
+                const float shaped = input * (1.0f + 0.8f * punch * transient) + 0.85f * blend * body;
                 const float warmed = 1.25f * std::tanh (drive * shaped) / drive;
                 output[i] = shaped + blend * saturation * (warmed - shaped)
                           + definition * (input - body);
@@ -249,6 +259,8 @@ void SubConjurerAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer)
         return;
     }
     bodyState.fill (0.0f);
+    for (auto& follower : punchFast) follower.reset();
+    for (auto& follower : punchSlow) follower.reset();
 
     // Feed this block's mono sum into the shared low-frequency pitch detector.
     // Host callbacks may exceed the prepareToPlay estimate. Consume all input in

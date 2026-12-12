@@ -71,6 +71,7 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
         addAndMakeVisible (*macro);
 
     addAndMakeVisible (subOnly);
+    addAndMakeVisible (punch);
     addAndMakeVisible (followKey);
     followKey.setTooltip ("Picks the sub note for you: the song key if a Sattari plug-in shares it, otherwise the note heard on this track. Turn it off to choose the note yourself.");
     addAndMakeVisible (pitchMetric);
@@ -78,6 +79,8 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
     addAndMakeVisible (outputMetric);
 
     auto& params = audioProcessor.parameters();
+    punchAttach = std::make_unique<SliderAttachment> (params, "punch", punch.slider());
+    punch.slider().setTooltip ("Brings out the attack in Enhance mode");
     modeAttach = std::make_unique<ComboAttachment> (params, "mode", mode);
     tuningAttach = std::make_unique<ComboAttachment> (params, "tuning", tuning);
     noteAttach = std::make_unique<ComboAttachment> (params, "note", note);
@@ -104,7 +107,7 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
     followKeyAttach = std::make_unique<ButtonAttachment> (
         params, "followKey", followKey);
 
-    for (auto* macro : { &amount, &dry, &richness, &saturation, &glide })
+    for (auto* macro : { &amount, &dry, &richness, &saturation, &punch, &glide })
     {
         auto& slider = macro->slider();
         slider.setTextValueSuffix ("%");
@@ -135,6 +138,8 @@ SubConjurerAudioProcessorEditor::SubConjurerAudioProcessorEditor (
         for (auto* macro : { &octave, &glide, &attack, &release })
             macro->setEnabled (synthMode);
         subOnly.setEnabled (synthMode);
+        punch.setVisible (! synthMode);
+        resized();
         amount.slider().setTooltip (synthMode ? "Level of the synthesized sub" : "Adds body to the source's low frequencies");
         richness.slider().setTooltip (synthMode ? "Harmonics in the synthesized sub" : "Adds definition to the source");
         saturation.slider().setTooltip (synthMode ? "Drive on the synthesized sub" : "Adds warmth to the incoming instrument");
@@ -354,12 +359,15 @@ void SubConjurerAudioProcessorEditor::resized()
     auto primary = primaryArea.withTrimmedTop (30);
     primary = primary.withSizeKeepingCentre (primary.getWidth(), juce::jmin (170, primary.getHeight()));
     const int macroGap = 8;
-    const int macroWidth = (primary.getWidth() - macroGap * 3) / 4;
+    const int macroCount = punch.isVisible() ? 5 : 4;
+    const int macroWidth = (primary.getWidth() - macroGap * (macroCount - 1)) / macroCount;
     for (auto* macro : { &amount, &dry, &richness, &saturation })
     {
         macro->setBounds (primary.removeFromLeft (macroWidth));
         primary.removeFromLeft (macroGap);
     }
+    if (punch.isVisible())
+        punch.setBounds (primary);
 
     auto detail = detailArea.reduced (22, 10);
     detail.removeFromTop (26);

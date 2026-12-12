@@ -72,6 +72,34 @@ void measure (const juce::AudioBuffer<float>& b, double sr, double& rms, double&
     domHz = secs > 0.0 ? (crossings / 2.0) / secs : 0.0;   // half-crossings per second
 }
 
+bool punchEmphasizesAttack()
+{
+    SubConjurerAudioProcessor processor;
+    auto& params = processor.parameters();
+    setParam (params, "mode", SubConjurerAudioProcessor::enhanceMode);
+    setParam (params, "amount", 0.0f);
+    setParam (params, "dry", 0.0f);
+    const auto render = [&] (float punch)
+    {
+        setParam (params, "punch", punch);
+        processor.prepareToPlay (48000.0, 512);
+        juce::AudioBuffer<float> audio (2, 8192);
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+        {
+            const float input = i < 512 ? 0.0f : 0.15f * (float) std::sin ((i - 512) * 0.13);
+            audio.setSample (0, i, input);
+            audio.setSample (1, i, -input);
+        }
+        juce::MidiBuffer midi;
+        processor.processBlock (audio, midi);
+        return std::array<float, 2> { audio.getRMSLevel (0, 560, 300), audio.getRMSLevel (0, 7680, 512) };
+    };
+    const auto off = render (0.0f);
+    const auto full = render (1.0f);
+    processor.releaseResources();
+    return full[0] > 1.15f * off[0] && std::abs (full[1] - off[1]) < 0.005f;
+}
+
 bool enhancesSourceWithoutRoot()
 {
     SubConjurerAudioProcessor processor;
@@ -149,6 +177,11 @@ int main (int argc, char** argv)
     std::printf ("silence: rms=%.5f peak=%.4f\n", srms, speak);
     if (srms > 1.0e-2)   { std::printf ("  FAIL synth runs on silence\n"); ++fails; }
 
+    if (! punchEmphasizesAttack())
+    {
+        std::printf ("  FAIL Punch did not emphasize the attack independently of sustain\n");
+        ++fails;
+    }
     if (! enhancesSourceWithoutRoot())
     {
         std::printf ("  FAIL Enhance did not preserve key independence and stereo separation\n");

@@ -54,6 +54,8 @@ private:
     sattari::releaseui::MacroControl dry { "Dry blend" };
     sattari::releaseui::MacroControl richness { "Richness" };
     sattari::releaseui::MacroControl saturation { "Saturation" };
+    sattari::releaseui::MacroControl punch { "Punch" };
+    std::unique_ptr<SliderAttachment> punchAttach;
     sattari::releaseui::MacroControl octave { "Octave" };
     sattari::releaseui::MacroControl glide { "Glide" };
     sattari::releaseui::MacroControl attack { "Attack", " s" };

@@ -86,6 +86,8 @@ private:
     float followTargetHz = 55.0f; // last detected pitch; persists across host blocks
     float limiterState = 1.0f;
     std::array<float, 2> bodyState {};
+    std::array<sattari::dsp::EnvelopeFollower, 2> punchFast, punchSlow;
+    juce::SmoothedValue<float> punchRamp;
     float bodyCoefficient = 0.0f;
     int limiterHold = 0, limiterHoldSamples = 1;
     sattari::subconjurer::LowBand lowBand;       // what triggers the sub
