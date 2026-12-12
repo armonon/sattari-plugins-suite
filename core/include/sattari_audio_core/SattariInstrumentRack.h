@@ -290,6 +290,9 @@ public:
     {
         if (auto xml = apvts.copyState().createXml())
         {
+            // Selected factory program travels with the session (see
+            // SattariRackProcessor::writeProgramState for why).
+            xml->setAttribute ("sattariProgram", currentProgram_);
             const juce::ScopedLock lock (sourcePathsLock_);
             for (int layer = 0; layer < kNumLayers; ++layer)
                 for (int sourceSlot = 0; sourceSlot < 2; ++sourceSlot)
@@ -305,7 +308,13 @@ public:
         if (auto xml = getXmlFromBinary (data, size))
         {
             if (! xml->hasTagName (apvts.state.getType().toString())) return;
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            if (const int program = xml->getIntAttribute ("sattariProgram", currentProgram_);
+                juce::isPositiveAndBelow (program, getNumPrograms()))
+                currentProgram_ = program;
+            auto restored = juce::ValueTree::fromXml (*xml);
+            restored.removeProperty ("sattariProgram", nullptr);
+            apvts.replaceState (restored);
+            sattari::presets::snapBooleanParameters (*this);
             {
                 const juce::ScopedLock lock (sourcePathsLock_);
                 bool needsSourceReload = sourceRestoreInProgress_.load (std::memory_order_acquire);
@@ -660,7 +669,7 @@ protected:
         if (reader == nullptr || reader->lengthInSamples <= 1)
             return false;
 
-        const auto length64 = juce::jmin<juce::int64> (
+        const auto length64 = std::min<juce::int64> (
             reader->lengthInSamples, (juce::int64) std::numeric_limits<int>::max());
         const int length = (int) length64;
         auto source = dsp::ChopModule::Source::Ptr (
@@ -711,7 +720,7 @@ protected:
         if (reader == nullptr || reader->lengthInSamples <= 1)
             return false;
 
-        const int length = (int) juce::jmin<juce::int64> (
+        const int length = (int) std::min<juce::int64> (
             reader->lengthInSamples, (juce::int64) std::numeric_limits<int>::max());
         const int channels = (int) juce::jmax (
             1u, juce::jmin (2u, reader->numChannels));

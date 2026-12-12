@@ -460,7 +460,10 @@ if(BUILD_TESTING)
     foreach(release_target IN ITEMS ${SATTARI_CONTRACT_TARGETS}
             SongKeyARAContract AutoPitchARAContract AutoPitchNoHarm SongKeyRender AutoPitchRender SattariStack
             RoyalChainProductContract SattariModularFXContract SattariModularInstrumentContract
-            SattariModularFXHostingContract SattariModularInstrumentHostingContract)
+            SattariModularFXHostingContract SattariModularInstrumentHostingContract
+            CrepeFrameExchangeContract AutoPitchNeuralCandidateContract
+            AutoPitchAutoKeyRenderContract AutoPitchCallbackScheduleContract
+            AutoPitchResamplerPhaseContract AutoPitchEditorContract)
         if(TARGET ${release_target})
             list(APPEND SATTARI_RELEASE_TEST_DEPENDENCIES ${release_target})
         endif()

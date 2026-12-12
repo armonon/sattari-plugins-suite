@@ -145,6 +145,13 @@ public:
         selectModule (slot, 1, bypass);
     }
 
+    // Two factory programs so the preset contract can check program restore.
+    void addTestPrograms()
+    {
+        addChainPreset ("Empty Chain", {});
+        addChainPreset ("Counting Chain", { "counting" });
+    }
+
     void selectModule (int slot, int oneBasedModuleIndex, bool bypass = false)
     {
         auto& state = parameters();
@@ -270,6 +277,7 @@ int main (int argc, char** argv)
     if (argc == 2 && std::strcmp (argv[1], "--preset-contract") == 0)
     {
         TestRack rack;
+        rack.addTestPrograms();
         return runPresetManagerContract (rack.parameters());
     }
     if (argc == 4

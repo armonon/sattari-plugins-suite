@@ -852,6 +852,17 @@ int main (int argc, char** argv)
 
     if (harmony_upgrade_test::run() != 0) return 1;
 
+    {
+        // Host scan lifecycle: instantiate and terminate without prepareToPlay.
+        // releaseResources() used to reset the never-configured signalsmith
+        // stretcher, an integer divide by zero: SIGFPE on x86 (pluginval
+        // "Open plugin (cold)"), silently 0 on arm64. Reaching the next line
+        // is the assertion.
+        SattariAutoPitchAudioProcessor unprepared;
+        unprepared.releaseResources();
+        unprepared.releaseResources();
+    }
+
     SattariAutoPitchAudioProcessor processor;
     // Hosts are allowed to renegotiate format repeatedly. This also exercises
     // safe teardown/reload of the embedded ONNX session and its environment.

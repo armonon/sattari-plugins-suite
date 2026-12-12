@@ -275,6 +275,7 @@ void SattariMixAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
         state.setProperty ("autoMixCustomName", customLabel, nullptr);
     }
     { const juce::ScopedLock lock (historyMutex); state.setProperty ("autoMixHistory", history.joinIntoString ("\n"), nullptr); }
+    writeProgramState (state);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -318,7 +319,8 @@ void SattariMixAudioProcessor::setStateInformation (const void* data, int size)
         history = juce::StringArray::fromLines (state.getProperty ("autoMixHistory").toString().substring (0, 34000));
         history.removeEmptyStrings(); while (history.size() > 16) history.remove (history.size() - 1);
     }
-    apvts.replaceState (state); monitorTrim.store (0); joinPending.store (true);
+    readProgramState (state); apvts.replaceState (state); sattari::presets::snapBooleanParameters (*this);
+    monitorTrim.store (0); joinPending.store (true);
 }
 
 // Factory presets. Two kinds, and the second is the point of the whole rack:

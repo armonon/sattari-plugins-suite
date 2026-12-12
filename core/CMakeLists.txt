@@ -11,6 +11,16 @@ target_include_directories(SattariAudioCore
 
 target_compile_features(SattariAudioCore INTERFACE cxx_std_17)
 
+# Same JUCE feature policy sattari_add_plugin() applies to every product. Contract
+# and render executables link juce_audio_utils (which pulls juce_gui_extra) via
+# plain add_executable(), so without this they compile JUCE's WebBrowserComponent
+# and CURL backends: on Linux that needs GTK/WebKit/libcurl headers and the build
+# fails with "gtk/gtk.h: No such file". Nothing in the suite uses either feature.
+target_compile_definitions(SattariAudioCore
+    INTERFACE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0)
+
 if(MSVC)
     target_compile_definitions(SattariAudioCore INTERFACE _USE_MATH_DEFINES)
 endif()

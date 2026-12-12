@@ -160,7 +160,7 @@ void SattariSongKeyAudioProcessor::analyseNow()
 
     const auto written = totalSamplesWritten.load (std::memory_order_acquire);
     if (written < fftSize || written <= lastLiveAnalysedSample) return;
-    const int freshSamples = (int) juce::jmin<juce::int64> (fftSize, written - lastLiveAnalysedSample);
+    const int freshSamples = (int) std::min<juce::int64> (fftSize, written - lastLiveAnalysedSample);
     lastLiveAnalysedSample = written;
     const int wp = writePos.load (std::memory_order_acquire);
     for (int i = 0; i < fftSize; ++i)
@@ -835,7 +835,7 @@ void SattariSongKeyAudioProcessor::publishCurrent()
         const auto written = totalSamplesWritten.load (std::memory_order_acquire);
         const double stabilityHorizon = juce::jlimit (
             1.0, 5.0, (double) param ("dynamicInterval"));
-        const auto evidenceSamples = juce::jmax<juce::int64> (
+        const auto evidenceSamples = std::max<juce::int64> (
             1, (juce::int64) std::llround (currentSampleRate));
         if (! dynamicWasEnabled)
         {
