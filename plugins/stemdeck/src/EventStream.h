@@ -445,7 +445,7 @@ public:
             e.scope.insert   = is.readInt64();
 
             juce::MemoryBlock payload;
-            if (is.readIntoMemoryBlock (payload, (ssize_t) Writer::kPayloadBytes) < (int) Writer::kPayloadBytes)
+            if (is.readIntoMemoryBlock (payload, (juce::pointer_sized_int) Writer::kPayloadBytes) < (int) Writer::kPayloadBytes)
                 return LoadResult::truncated;
             juce::MemoryInputStream p (payload, false);
 

@@ -5,6 +5,7 @@
 #include "StemProvider.h"
 #include "WarpEngine.h"
 #include "TempoPanel.h"
+#include "TestPlatform.h"
 
 #include <cmath>
 #include <fstream>
@@ -506,7 +507,8 @@ void expectStemProviderRunsConfiguredOfflineSeparator()
 
     StemProvider provider;
     provider.setCacheRoot (dir.getChildFile ("stem-cache"));
-    provider.setSeparatorCommand ("/bin/bash " + separator.getFullPathName());
+    provider.setSeparatorCommand (testplatform::useExeSeparator() ? testplatform::exeSeparatorCommand (dir.getChildFile ("runs.txt"))
+                                                                  : "/bin/bash " + separator.getFullPathName());
 
     juce::String separatorMessage;
     const auto cacheDirectory = provider.getCacheDirectoryForSource (source);
@@ -604,8 +606,9 @@ void expectHostGraphNoPluginPassThroughIsSafe()
 }
 }
 
-int main()
+int main (int argc, char** argv)
 {
+    if (const int code = testplatform::runAsSeparator (argc, argv); code >= 0) return code;
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     expectTempoInterpretationCorrectsTheGrid();
     expectStrictSyncFollowsDrift();

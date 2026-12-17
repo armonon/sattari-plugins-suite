@@ -126,8 +126,13 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     addAndMakeVisible (settingsButton);
 
     setupButton (commandButton);
+   #if JUCE_WINDOWS
+    commandButton.setButtonText ("Search  Ctrl K");
+    commandButton.setTooltip ("Search every Songboard action (Ctrl-K)");
+   #else
     commandButton.setButtonText (u8 ("Search  \xe2\x8c\x98K"));
     commandButton.setTooltip ("Search every Songboard action (Command-K)");
+   #endif
     commandButton.onClick = [this] { showCommandPalette(); };
     addAndMakeVisible (commandButton);
 

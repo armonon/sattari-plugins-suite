@@ -13,6 +13,7 @@
 //
 // It PRINTS numbers and only fails the <200ms bound, so a regression in refinement
 // timing shows up as data rather than a red build.
+#include "TestPlatform.h"
 #include "MainPluginProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
@@ -67,6 +68,7 @@ juce::File writeTestTrack (double seconds, int sampleRate)
 
 int main (int argc, char** argv)
 {
+    if (const int code = testplatform::runAsSeparator (argc, argv); code >= 0) return code;
     juce::ScopedJuceInitialiser_GUI init;
     if (argc == 2 && juce::String (argv[1]) == "--auto-stems")
         return runAutoStemLoadContract();

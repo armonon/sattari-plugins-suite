@@ -426,6 +426,9 @@ namespace serato
     inline juce::String driveRoot (const juce::File& seratoFolder)
     {
         const auto p = seratoFolder.getFullPathName();
+       #if JUCE_WINDOWS
+        if (p.length() > 1 && p[1] == ':') return p.substring (0, 2);   // "D:"
+       #endif
         if (p.startsWith ("/Volumes/"))
         {
             const auto name = p.fromFirstOccurrenceOf ("/Volumes/", false, false).upToFirstOccurrenceOf ("/", false, false);
@@ -435,8 +438,14 @@ namespace serato
     }
     inline juce::String fullPath (const juce::String& root, juce::String stored)
     {
+       #if JUCE_WINDOWS
+        stored = stored.replaceCharacter ('/', '\\');
+        if (stored.length() > 1 && stored[1] == ':') return stored;
+        return root + "\\" + stored.trimCharactersAtStart ("\\");
+       #else
         if (stored.startsWithChar ('/')) return stored;   // some versions store it absolute
         return root + "/" + stored;
+       #endif
     }
 
     // ── Tags inside the audio files ─────────────────────────────────────────

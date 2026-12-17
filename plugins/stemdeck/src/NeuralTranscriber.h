@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include <vector>
 #include "MelodyExtractor.h"
+#include "PlatformSupport.h"
 
 // =============================================================================
 //  NeuralTranscriber — polyphonic audio→MIDI via Spotify's basic-pitch CLI.
@@ -35,28 +36,8 @@ namespace NeuralTranscriber
                 return cmd;
         }
 
-        const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName();
-        const juce::StringArray candidates {
-            home + "/.local/share/stemdeck-tools/bin/basic-pitch",   // StemDeck's own venv
-            home + "/Library/Python/3.9/bin/basic-pitch",
-            home + "/Library/Python/3.10/bin/basic-pitch",
-            home + "/Library/Python/3.11/bin/basic-pitch",
-            home + "/Library/Python/3.12/bin/basic-pitch",
-            "/usr/local/bin/basic-pitch",
-            "/opt/homebrew/bin/basic-pitch",
-        };
-        for (const auto& path : candidates)
-            if (juce::File (path).existsAsFile())
-                return path;
-
-        juce::ChildProcess which;
-        if (which.start (juce::StringArray { "which", "basic-pitch" }))
-        {
-            const auto path = which.readAllProcessOutput().trim().upToFirstOccurrenceOf ("\n", false, false).trim();
-            if (path.isNotEmpty() && juce::File (path).existsAsFile())
-                return path;
-        }
-        return {};
+        const auto tool = stemdeck::platform::findPythonTool ("basic-pitch");
+        return tool == juce::File() ? juce::String() : tool.getFullPathName();
     }
 
     inline bool isAvailable() { return detectCommand().isNotEmpty(); }

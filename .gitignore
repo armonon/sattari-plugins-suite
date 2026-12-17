@@ -50,6 +50,8 @@ docs/iphone/renders/*/fixture-library/
 .netlify
 third_party/onnxruntime-osx-universal2-*/
 third_party/onnxruntime-ios-*/
+third_party/onnxruntime-win-*/
+third_party/.fetch-onnxruntime-*/
 
 # Python caches
 __pycache__/

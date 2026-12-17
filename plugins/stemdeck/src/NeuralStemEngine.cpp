@@ -2,10 +2,14 @@
 #include "StemPreparationSchedule.h"
 #include "StemAudioResampling.h"
 #include "ModelLocator.h"
+#include "OnnxRuntimeLoader.h"
 
 #if SATTARI_STEMDECK_HAS_ONNX
  #include <onnxruntime_cxx_api.h>
- #include <coreml_provider_factory.h>
+ #include <sattari_audio_core/SattariOnnxPath.h>
+ #if JUCE_MAC || JUCE_IOS
+  #include <coreml_provider_factory.h>
+ #endif
  #include <vector>
  #include <cmath>
  #include <mutex>
@@ -38,7 +42,7 @@ juce::File NeuralStemEngine::defaultModelFile()
 bool NeuralStemEngine::isCompiledIn() noexcept
 {
 #if SATTARI_STEMDECK_HAS_ONNX
-    return true;
+    return stemdeck::onnxRuntimeReady();
 #else
     return false;
 #endif
@@ -160,6 +164,7 @@ struct NeuralStemEngine::Impl
         // wide DFT reductions in the STFT/ISTFT and yields NaNs. Default to the
         // fp32 CPU EP for correctness; CoreML is opt-in once validated per model.
         usingCpu = true;
+       #if JUCE_MAC || JUCE_IOS
         const auto coreMLMode = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_NEURAL_COREML", {}).trim();
         const bool wantCoreML = coreMLMode == "1" || coreMLMode == "mlprogram";
         if (wantCoreML)
@@ -177,7 +182,8 @@ struct NeuralStemEngine::Impl
             }
             catch (...) { usingCpu = true; }
         }
-        session = std::make_unique<Ort::Session> (env, loadedModel.getFullPathName().toRawUTF8(), opts);
+       #endif
+        session = std::make_unique<Ort::Session> (env, sattari::dsp::onnxPath (loadedModel.getFullPathName().toStdString()).c_str(), opts);
     }
 
     bool load (const juce::File& modelFile, juce::String& message)
@@ -294,6 +300,11 @@ bool NeuralStemEngine::isAvailable() const noexcept { return impl && impl->ready
 
 bool NeuralStemEngine::loadModel (const juce::File& modelFile, juce::String& message)
 {
+    if (! stemdeck::onnxRuntimeReady())
+    {
+        message = "ONNX Runtime is missing or too old.";
+        return false;
+    }
     if (impl == nullptr)
     {
         try
