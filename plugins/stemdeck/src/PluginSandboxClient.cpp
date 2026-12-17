@@ -93,7 +93,8 @@ juce::MemoryBlock PluginSandboxClient::makeConfiguration (
         if (latestState.getSize() > 0)
             object->setProperty ("state", latestState.toBase64Encoding());
     }
-    const auto utf8 = juce::JSON::toString (juce::var (object), true).toUTF8();
+    const auto text = juce::JSON::toString (juce::var (object), true);   // toUTF8() points into it
+    const auto utf8 = text.toUTF8();
     return { utf8.getAddress(), (size_t) utf8.sizeInBytes() };
 }
 
@@ -280,7 +281,8 @@ void PluginSandboxClient::timerCallback()
     if (! isReady()) return;
     auto request = new juce::DynamicObject();
     request->setProperty ("command", "state");
-    const auto encoded = juce::JSON::toString (juce::var (request)).toUTF8();
+    const auto text = juce::JSON::toString (juce::var (request));   // toUTF8() points into it
+    const auto encoded = text.toUTF8();
     sendMessageToWorker ({ encoded.getAddress(), (size_t) encoded.sizeInBytes() });
 }
 

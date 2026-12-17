@@ -72,6 +72,9 @@ Apple silicon only, 2026-12-17:
 | b, c | 1.2 GB | 0.9 GB |
 | d | 0.3 GB | 0.2 GB |
 
+A full run that also built each format (choice b, Apple silicon only, without the test
+programs) used 1.7 GB at most, build folder included.
+
 The test programs add about 2 GB, and are deleted before packaging starts. Before this
 change the plan asked for 25 GB. What saves the disk:
 

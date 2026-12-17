@@ -11,6 +11,11 @@
 //   c  demucs,key | old,demucs,key     d  demucs,scnet,beat,key | old,demucs,scnet,beat,key
 // "busy" makes the Core ML model unreadable for the first 1.2 s, as a busy Mac can: the AI
 // stems must still arrive (one failed read used to switch them off until a restart).
+// "locked" keeps it unreadable until the app has given up, then makes it readable: the next
+// separation must use it again, without a restart.
+// "fingerprint" runs alone: the same model files always give the same fingerprint, while
+// other threads work. Until 2026-12-17 a file name was read after it was freed, and about
+// one fingerprint in some thousand was wrong. That is too rare to fail here every time.
 // The process gets an empty home folder and no demucs command, so copies of the models
 // on this Mac cannot hide the missing one. "none" is the control: if it did not show the
 // AI results, the other cases would prove nothing.
@@ -21,7 +26,9 @@
 #include "MainPluginEditor.h"
 #include "ModelAvailability.h"
 #include "AppleStemEngine.h"
+#include "StemProvider.h"
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <iostream>
 #include <set>
@@ -38,6 +45,19 @@ void check (bool ok, const juce::String& what)
 }
 void note (const juce::String& s) { std::cout << "  ..   " << s << std::endl; }
 void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+
+// The app falls back quietly when the Core ML stems fail, so watch what it logs.
+struct Log : juce::Logger
+{
+    void logMessage (const juce::String& m) override
+    {
+        const juce::ScopedLock l (lock);
+        std::cout << m << std::endl;
+        if (m.contains ("stems unavailable")) gaveUp = true;
+    }
+    juce::CriticalSection lock;
+    std::atomic<bool> gaveUp { false };
+};
 
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 512;
@@ -143,14 +163,44 @@ bool namesAi (const juce::String& s)
     const auto tokens = juce::StringArray::fromTokens (s, " .,:;/()-", "");
     return tokens.contains ("AI") || s.containsIgnoreCase ("neural") || s.containsIgnoreCase ("demucs") || s.containsIgnoreCase ("separat");
 }
+// The fingerprint is part of the stem cache key, so it may never change for the same files.
+void fingerprintsAgree()
+{
+    const auto dir = juce::File ("/private/tmp").getChildFile ("stemdeck-fingerprint-" + juce::Uuid().toString());
+    dir.createDirectory();
+    for (int i = 0; i < 60; ++i) dir.getChildFile ("part-" + juce::String::repeatedString ("x", i)).replaceWithText ("weights");
+    std::atomic<bool> stop { false };
+    std::vector<std::thread> others;   // they reuse freed text as soon as it is freed
+    for (int k = 0; k < 24; ++k)
+        others.emplace_back ([&] { while (! stop) for (int n = 1; n < 40; ++n) juce::String s (juce::String::repeatedString ("#", n)); });
+    const auto first = StemProvider::modelFingerprint (dir);
+    int wrong = 0;
+    for (int i = 0; i < 1000; ++i) if (StemProvider::modelFingerprint (dir) != first) ++wrong;
+    stop = true;
+    for (auto& t : others) t.join();
+    check (first.isNotEmpty() && wrong == 0, "the same files give the same fingerprint: " + juce::String (wrong) + " of 1000 differ");
+    dir.getChildFile ("part-x").replaceWithText ("weightz");
+    check (StemProvider::modelFingerprint (dir) != first, "control: a changed file changes it");
+   #ifdef STEMDECK_TEST_COREML_MODEL
+    if (const auto given = juce::SystemStats::getEnvironmentVariable ("EXPECT_MODEL_FINGERPRINT", {}); given.isNotEmpty())
+        check (StemProvider::modelFingerprint (juce::File (STEMDECK_TEST_COREML_MODEL)).startsWith (given), "stems made before 2026-12-17 stay valid");
+   #endif
+    dir.deleteRecursively();
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
     const juce::String which = argc > 1 ? argv[1] : "none";
+    if (which == "fingerprint")
+    {
+        fingerprintsAgree();
+        std::cout << (failures == 0 ? "MISSING_MODELS_OK" : "MISSING_MODELS_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
     const auto list = juce::StringArray::fromTokens (which, ",", "");
     for (const auto& word : list)
-        if (! juce::StringArray { "none", "old", "busy", "demucs", "scnet", "beat", "key" }.contains (word)) { std::cerr << "unknown case\n"; return 2; }
+        if (! juce::StringArray { "none", "old", "busy", "locked", "demucs", "scnet", "beat", "key" }.contains (word)) { std::cerr << "unknown case\n"; return 2; }
     const bool beatOut = list.contains ("beat"), keyOut = list.contains ("key"), demucsOut = list.contains ("demucs");
     const bool scnetOut = list.contains ("scnet"), oldMac = list.contains ("old");
     const bool coreMl = ! scnetOut && ! oldMac;          // stems from the Core ML model
@@ -175,6 +225,8 @@ int main (int argc, char** argv)
     model ("SATTARI_STEMDECK_KEY_MODEL", "keynet.onnx", keyOut);
 
     juce::ScopedJuceInitialiser_GUI gui;
+    static Log log;
+    juce::Logger::setCurrentLogger (&log);
     std::cout << "left out: " << which << std::endl;
     if (! NeuralBeatEngine::isCompiledIn()) { std::cout << "SKIP: built without ONNX\n"; return 77; }
     for (const char* file : { "neural-model.onnx", "beat-model.onnx", "keynet.onnx" })
@@ -182,14 +234,33 @@ int main (int argc, char** argv)
     if (coreMl && ! AppleStemEngine::defaultModelFile().isDirectory()) { std::cout << "SKIP: no Core ML stems here\n"; return 77; }
     const auto song = makeSong (sandbox);
     std::thread unblock;
-    if (list.contains ("busy"))
+    const bool locked = list.contains ("locked");
+    if (locked || list.contains ("busy"))
     {
         const auto copy = sandbox.getChildFile ("scnet_coreml.mlmodelc");
         AppleStemEngine::defaultModelFile().copyDirectoryTo (copy);
         put ("SATTARI_STEMDECK_COREML_MODEL", copy.getFullPathName());
         const auto path = copy.getChildFile ("metadata.json").getFullPathName().toStdString();
         check (::chmod (path.c_str(), 0) == 0, "the model cannot be read at first");
-        unblock = std::thread ([path] { juce::Thread::sleep (1200); ::chmod (path.c_str(), 0644); });
+        if (! locked) unblock = std::thread ([path] { juce::Thread::sleep (1200); ::chmod (path.c_str(), 0644); });
+        else
+        {
+            Rig rig;
+            check (rig.load (song), "the song loads and is playable");
+            check (rig.waitFor ([&] { return log.gaveUp.load(); }, 120.0), "the app gives the Core ML stems up for this song");
+            check (rig.waitFor ([&] { return ! rig.p->getDeckStemReadiness (0).working; }, 300.0), "and finishes without them");
+            check (rig.p->getDeckStemReadiness (0).canPrepare, "Get stems still works");
+            ::chmod (path.c_str(), 0644);
+            rig.p->requestDeckAiStemsAsync (0);
+            check (rig.waitFor ([&] { return rig.p->getDeckStemReadiness (0).progress >= 0.999f; }, 400.0), "the next try gets AI stems, with no restart");
+        }
+    }
+    if (locked)
+    {
+        juce::Logger::setCurrentLogger (nullptr);
+        sandbox.deleteRecursively();
+        std::cout << (failures == 0 ? "MISSING_MODELS_OK" : "MISSING_MODELS_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
     }
 
     {   // ── Beats, tempo and key ──────────────────────────────────────────────
@@ -334,6 +405,8 @@ int main (int argc, char** argv)
         check (ms < 15000.0, "closing right after a load takes " + juce::String (ms, 0) + " ms");
     }
     if (unblock.joinable()) unblock.join();
+    if (coreMl) check (! log.gaveUp, "the Core ML stems were never given up");
+    juce::Logger::setCurrentLogger (nullptr);
     sandbox.deleteRecursively();
     std::cout << (failures == 0 ? "MISSING_MODELS_OK" : "MISSING_MODELS_FAILED") << std::endl;
     return failures == 0 ? 0 : 1;

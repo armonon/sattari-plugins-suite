@@ -1921,7 +1921,8 @@ if(BUILD_TESTING)
     # old one (Intel or macOS 13: no Core ML stems), then beat and scnet left out alone.
     foreach(case IN ITEMS
             a_new:none a_old:old b_new:demucs b_old:old,demucs c_new:demucs,key c_old:old,demucs,key
-            d_new:demucs,scnet,beat,key d_old:old,demucs,scnet,beat,key no_beat:old,beat no_scnet:scnet busy:demucs,busy)
+            d_new:demucs,scnet,beat,key d_old:old,demucs,scnet,beat,key no_beat:old,beat no_scnet:scnet busy:demucs,busy
+            locked:demucs,locked fingerprint:fingerprint)
         string(REPLACE ":" ";" pair "${case}")
         list(GET pair 0 case)
         list(GET pair 1 left_out)

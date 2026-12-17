@@ -1,5 +1,6 @@
 #pragma once
 
+#include <set>
 #include <JuceHeader.h>
 #include <array>
 #include <functional>
@@ -73,6 +74,8 @@ public:
     void cancelPending();
     // Cancel just this deck/consumer; other decks sharing the track keep their job.
     void cancelConsumer (const juce::String& consumerId);
+    // Fingerprint of every file in a model folder; empty when one cannot be read.
+    static juce::String modelFingerprint (const juce::File& directory);
     bool supportsProgressivePlayback() const;
 
     juce::String getName() const override { return "StemDeck progressive cached StemProvider"; }
@@ -172,10 +175,14 @@ private:
     juce::File appleModelFile;
     bool appleConfigured = false; // resolved once at construction; safe for UI status polling
     // Set when Core ML could not run (model will not load, or a job failed before it
-    // published anything). From then on this provider separates with ONNX.
-    std::atomic<bool> nativeUnusable { false };
+    // published anything). From then on this provider separates with ONNX. When only the
+    // check of the model files failed, the next separation tries Core ML again.
+    std::atomic<bool> nativeUnusable { false }, nativeRetries { false };
     juce::String appleModelIdentity; // worker-owned identity of the retained model
+    bool appleModelVerified = false, appleModelCheckFailed = false; // worker-owned
     bool appleModelChangedWhileLoading = false;
+    // Songs ONNX or the CLI separated meanwhile: their stems stay in that cache. statusLock.
+    std::set<juce::String> separatedWithoutNative;
     juce::File neuralModelFile;
     juce::CriticalSection neuralLoadLock;
     bool neuralLoadAttempted = false;
@@ -214,7 +221,9 @@ private:
     std::vector<int64_t> currentPlayheads (const juce::File&, int64_t fallback) const;
     // Hot cues and loop starts of every deck on this source, in source samples.
     std::vector<int64_t> currentFocusPoints (const juce::File&) const;
-    void markNativeUnusable (const juce::String& why);
+    void markNativeUnusable (const juce::String& why, bool retryNextTime);
+    void retryNativeIfAllowed();
+    bool usesNativeCache (const juce::File&) const;
     bool backendConfigured() const;
 
     static juce::String hashForFile (const juce::File& sourceFile);
