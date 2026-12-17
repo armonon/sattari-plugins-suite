@@ -57,6 +57,16 @@ iOS 26.2 platform. It needs only the SDK inside Xcode. `NativeStems.cmake` picke
 SDK for simulator builds under Ninja (a lower-case "simulator" test against
 `iPhoneSimulator26.2.sdk`); fixed.
 
+**It runs there (2026-12-17).** Built for the simulator, installed with `simctl` on a
+throwaway iPhone 17 device (iOS 26.4 runtime, kept in `build/sim-devices` and deleted after),
+it launched, drew the empty Perform screen in the Blocks look inside the real notch and home
+bar, and was still running after a minute. Unsigned apart from the linker's ad-hoc seal.
+Nothing was tapped: the Claude simulator panel needs Xcode to be the selected developer folder
+(`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`, the owner's call), and
+`simctl` cannot tap. Core ML said "MpsGraph backend validation on incompatible OS": the
+simulator has no Neural Engine or Metal graph backend for the model, so stem speed and
+quality on a phone are not known from this.
+
 ## Needs a real iPhone
 
 Microphone and its permission, the audio session and route changes, calls and other
