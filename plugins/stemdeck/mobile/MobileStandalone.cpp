@@ -2,6 +2,7 @@
 #include "MobileAudioSession.h"
 #include "MobileAudioBusAdapter.h"
 #include "NativeStemProbe.h"
+#include "DesignTokens.h"
 
 class StemDeckMobileApplication final : public juce::JUCEApplication
 {
@@ -60,7 +61,7 @@ private:
     {
     public:
         explicit Window (MainPluginProcessor& processor)
-            : DocumentWindow ("Sattari Songboard", juce::Colour (0xff101312), DocumentWindow::allButtons)
+            : DocumentWindow ("Sattari Songboard", juce::Colour (stemdeck::tokens::bgApp), DocumentWindow::allButtons)
         {
            #if JUCE_IOS
             setUsingNativeTitleBar (false);
