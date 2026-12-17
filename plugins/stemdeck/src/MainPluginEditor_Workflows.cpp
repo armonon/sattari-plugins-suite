@@ -1,5 +1,6 @@
 #include "MainPluginEditor.h"
 #include "Interpolation.h"
+#include "PlatformSupport.h"
 #include "ArrangementMixdownJob.h"
 #include <algorithm>
 
@@ -399,7 +400,7 @@ void MainPluginEditor::showOnboarding (bool force)
             box->dismiss();
         if (safe != nullptr)
             safe->recordStatus.setText (
-                juce::String::fromUTF8 ("Welcome guide complete  \xe2\x80\xa2  press Command-K for any action"),
+                juce::String::fromUTF8 ("Welcome guide complete  \xe2\x80\xa2  press ") + stemdeck::platform::commandKeyName + "-K for any action",
                 juce::dontSendNotification);
     };
     juce::CallOutBox::launchAsynchronously (

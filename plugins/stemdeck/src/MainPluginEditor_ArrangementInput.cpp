@@ -7,6 +7,7 @@
 #include "LoopExtension.h"
 #include "ChannelNaming.h"
 #include "PerformanceLogTypes.h"
+#include "PlatformSupport.h"
 
 using namespace sdedit;
 
@@ -445,7 +446,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
             }
             menu.addSeparator();
             menu.addItem (1, "Reset edits on this lane", ! clips[(size_t) lane].empty());
-            menu.addItem (2, "Reveal source in Finder", sourceFile.existsAsFile());
+            menu.addItem (2, "Reveal source in " + juce::String (stemdeck::platform::fileManagerName), sourceFile.existsAsFile());
             if (lane != masterLane)
             {
                 menu.addItem (3, "Clear this channel", onClearDeckRequest != nullptr);

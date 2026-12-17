@@ -166,6 +166,8 @@ inline juce::Font display (float size)
 {
    #if JUCE_MAC || JUCE_IOS
     return juce::Font (juce::FontOptions ("Avenir Next", "Heavy", size));
+   #elif JUCE_WINDOWS
+    return juce::Font (juce::FontOptions ("Segoe UI", "Black", size));
    #else
     return juce::Font (juce::FontOptions (size, juce::Font::bold));
    #endif
@@ -192,10 +194,18 @@ inline void flatChip (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour 
     g.fillRoundedRectangle (r, corner);
 }
 
+// The fixed-width face each system ships. Asking for one that is not there falls back
+// to a proportional face, and then changing digits jitter.
+#if JUCE_WINDOWS
+inline constexpr const char* monoFace = "Consolas";
+#else
+inline constexpr const char* monoFace = "SF Mono";
+#endif
+
 // Numerics MUST be tabular so digits don't jitter as values change.
 inline juce::Font numeric (float size, bool medium = false)
 {
-    return juce::Font (juce::FontOptions ("SF Mono", size,
+    return juce::Font (juce::FontOptions (monoFace, size,
                                           medium ? juce::Font::bold : juce::Font::plain));
 }
 
@@ -203,7 +213,7 @@ inline juce::Font numeric (float size, bool medium = false)
 // bundled with macOS and falls back through JUCE on other hosts.
 inline juce::Font technical (float size, bool medium = false)
 {
-    return juce::Font (juce::FontOptions ("SF Mono", size,
+    return juce::Font (juce::FontOptions (monoFace, size,
                                           medium ? juce::Font::bold : juce::Font::plain));
 }
 

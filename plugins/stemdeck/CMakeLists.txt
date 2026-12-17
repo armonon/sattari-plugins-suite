@@ -28,9 +28,20 @@ endif()
 #
 # scripts/fetch_onnxruntime.sh downloads the official universal2 build into
 # third_party/ (gitignored — a 68 MB dylib does not belong in git).
+#
+# On Windows it is the official CPU package, third_party/onnxruntime-win-x64-<version>
+# (include/, lib/onnxruntime.lib, lib/onnxruntime.dll), fetched by
+#     cmake -P scripts/fetch_onnxruntime_windows.cmake
 if(NOT ONNXRUNTIME_ROOT AND NOT DEFINED ENV{ONNXRUNTIME_ROOT})
-    file(GLOB _sd_vendored_ort
-         "${CMAKE_CURRENT_LIST_DIR}/../../third_party/onnxruntime-osx-universal2-*")
+    if(WIN32 AND (CMAKE_GENERATOR_PLATFORM MATCHES "ARM64" OR CMAKE_VS_PLATFORM_NAME MATCHES "ARM64"))
+        set(_sd_ort_package "onnxruntime-win-arm64-*")
+    elseif(WIN32)
+        set(_sd_ort_package "onnxruntime-win-x64-*")
+    else()
+        set(_sd_ort_package "onnxruntime-osx-universal2-*")
+    endif()
+    file(GLOB _sd_vendored_ort LIST_DIRECTORIES true
+         "${CMAKE_CURRENT_LIST_DIR}/../../third_party/${_sd_ort_package}")
     if(_sd_vendored_ort)
         list(SORT _sd_vendored_ort)
         list(GET _sd_vendored_ort -1 ONNXRUNTIME_ROOT)   # highest version present
@@ -103,6 +114,10 @@ include_directories(${CMAKE_CURRENT_LIST_DIR}/../../core/include)
 # StemDeck uses C++20 for bit_cast and the lock-free graph/scheduler utilities.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Windows build settings, for every target here. Nothing in this file has been built on
+# Windows yet: docs/notes/stemdeck/WINDOWS_PORT_2026-12-17.md.
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/WindowsSupport.cmake)
 
 # Product binaries retain JUCE's release LTO. The contract executables do not:
 # each one already links a large JUCE surface, and optimizing that same framework
@@ -187,6 +202,7 @@ sattari_add_plugin(
         src/MixerSection.cpp
         src/MusicLibraryView.cpp
         src/PerformanceRecorder.cpp
+        src/PlatformSupport.cpp
         src/PluginSandboxClient.cpp
         src/RetrospectiveRecorder.cpp
         src/PadBank.cpp
@@ -243,10 +259,12 @@ juce_add_console_app(StemDeckPluginSandbox
     PRODUCT_NAME "Songboard Plugin Sandbox")
 juce_generate_juce_header(StemDeckPluginSandbox)
 target_sources(StemDeckPluginSandbox PRIVATE
-    app/StemDeckPluginSandbox.cpp)
+    app/StemDeckPluginSandbox.cpp
+    src/PlatformSupport.cpp)
 target_include_directories(StemDeckPluginSandbox PRIVATE
     src)
 target_compile_definitions(StemDeckPluginSandbox PRIVATE
+    JUCE_MODAL_LOOPS_PERMITTED=1
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_PLUGINHOST_AU=1
@@ -267,6 +285,13 @@ foreach(format Standalone AU VST3)
                     $<TARGET_FILE:StemDeckPluginSandbox>
                     $<TARGET_BUNDLE_DIR:SattariStemDeck_${format}>/Contents/MacOS/StemDeckPluginSandbox
             VERBATIM)
+    elseif(WIN32)
+        # Beside the .exe, or beside the DLL in the VST3's Contents/x86_64-win.
+        add_custom_command(TARGET SattariStemDeck_${format} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:StemDeckPluginSandbox>
+                    $<TARGET_FILE_DIR:SattariStemDeck_${format}>/StemDeckPluginSandbox.exe
+            VERBATIM)
     endif()
   endif()
 endforeach()
@@ -279,8 +304,12 @@ sattari_enable_rubberband(SattariStemDeck SATTARI_STEMDECK_HAS_RUBBERBAND)
 
 # Persistent analysis cache (AnalysisCache.cpp). SQLite ships with the OS on
 # macOS; on other platforms find or vendor it.
-find_library(SQLITE3_LIB sqlite3)
-if(SQLITE3_LIB)
+if(NOT STEMDECK_USE_WINSQLITE)
+    find_library(SQLITE3_LIB sqlite3)
+endif()
+if(STEMDECK_USE_WINSQLITE)
+    target_link_libraries(SattariStemDeck PRIVATE winsqlite3)
+elseif(SQLITE3_LIB)
     target_link_libraries(SattariStemDeck PRIVATE ${SQLITE3_LIB})
 else()
     target_link_libraries(SattariStemDeck PRIVATE sqlite3)
@@ -344,6 +373,7 @@ if(SATTARI_USE_ONNX AND ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIB)
     set(STEMDECK_ONNX_ENABLED ON)
     # SATTARI_HAS_ONNX is the guard used by shared neural-key headers.
     target_compile_definitions(SattariStemDeck PRIVATE SATTARI_HAS_ONNX=1)
+    stemdeck_ship_onnxruntime_dll()   # Windows only
     message(STATUS "StemDeck: on-device neural separation ENABLED (${ONNXRUNTIME_LIB})")
 else()
     set(STEMDECK_ONNX_ENABLED OFF)
@@ -451,6 +481,7 @@ add_executable(StemDeckArchitectureContract
         src/EQProcessor.cpp
         src/FilterProcessor.cpp
         src/HostGraph.cpp
+        src/PlatformSupport.cpp
         src/PluginSandboxClient.cpp
         src/PerformanceRecorder.cpp
         src/RealTimeStemSeparator.cpp
@@ -603,7 +634,11 @@ target_include_directories(StemDeckAnalysisCacheTest PRIVATE
 target_compile_definitions(StemDeckAnalysisCacheTest PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
     JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-find_library(SQLITE3_LIB_TEST sqlite3)
+if(STEMDECK_USE_WINSQLITE)
+    set(SQLITE3_LIB_TEST winsqlite3)
+else()
+    find_library(SQLITE3_LIB_TEST sqlite3)
+endif()
 target_link_libraries(StemDeckAnalysisCacheTest
     PRIVATE juce::juce_audio_utils ${SQLITE3_LIB_TEST}
     PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
@@ -920,6 +955,7 @@ add_executable(StemDeckStemFx EXCLUDE_FROM_ALL
     src/EQProcessor.cpp
     src/FilterProcessor.cpp
     src/HostGraph.cpp
+    src/PlatformSupport.cpp
     src/PluginSandboxClient.cpp
     src/RealTimeStemSeparator.cpp
     src/StemPrint.cpp
@@ -1307,24 +1343,35 @@ if(STEMDECK_BUNDLE_MODELS)
 
     string(REPLACE ";" "," _sd_models_out_arg "${_sd_models_out}")
     if(_sd_models)
-        # Standalone .app — Contents/Resources (what ModelLocator checks first).
+        # Standalone .app — Contents/Resources (what ModelLocator checks first). On
+        # Windows: Resources beside the .exe, and Contents/Resources in the VST3.
+        if(WIN32)
+            set(_sd_app_resources "$<TARGET_FILE_DIR:SattariStemDeck_Standalone>/Resources")
+        else()
+            set(_sd_app_resources "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources")
+        endif()
         add_custom_command(TARGET SattariStemDeck_Standalone POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory
-                    "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources"
+                    "${_sd_app_resources}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_sd_models}
-                    "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources"
-            COMMAND ${CMAKE_COMMAND} -DDIR=$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources
+                    "${_sd_app_resources}"
+            COMMAND ${CMAKE_COMMAND} -DDIR=${_sd_app_resources}
                     "-DFILES=${_sd_models_out_arg}" -P ${CMAKE_CURRENT_LIST_DIR}/cmake/RemoveModels.cmake
             COMMENT "StemDeck: bundling ONNX models into the standalone app")
 
         foreach(format VST3 AU)
           if(TARGET SattariStemDeck_${format})
+            if(WIN32)
+                set(_sd_plugin_resources "$<TARGET_FILE_DIR:SattariStemDeck_${format}>/../Resources")
+            else()
+                set(_sd_plugin_resources "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources")
+            endif()
             add_custom_command(TARGET SattariStemDeck_${format} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E make_directory
-                        "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources"
+                        "${_sd_plugin_resources}"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_sd_models}
-                        "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources"
-                COMMAND ${CMAKE_COMMAND} -DDIR=$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources
+                        "${_sd_plugin_resources}"
+                COMMAND ${CMAKE_COMMAND} -DDIR=${_sd_plugin_resources}
                         "-DFILES=${_sd_models_out_arg}" -P ${CMAKE_CURRENT_LIST_DIR}/cmake/RemoveModels.cmake
                 COMMENT "StemDeck: bundling ONNX models into ${format}")
           endif()
@@ -1390,6 +1437,7 @@ add_executable(StemDeckTrackDeckBody EXCLUDE_FROM_ALL
     src/EQProcessor.cpp
     src/FilterProcessor.cpp
     src/HostGraph.cpp
+    src/PlatformSupport.cpp
     src/PluginSandboxClient.cpp
     src/RealTimeStemSeparator.cpp
     src/StemPrint.cpp
@@ -1419,6 +1467,7 @@ add_executable(StemDeckStemKnobs EXCLUDE_FROM_ALL
     src/EQProcessor.cpp
     src/FilterProcessor.cpp
     src/HostGraph.cpp
+    src/PlatformSupport.cpp
     src/PluginSandboxClient.cpp
     src/RealTimeStemSeparator.cpp
     src/StemPrint.cpp
@@ -1948,5 +1997,30 @@ if(BUILD_TESTING)
         LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckOldTakes)
+    endif()
+endif()
+
+# The operating-system layer and the sandbox helper's way in. No models, songs or plug-ins.
+add_executable(StemDeckPlatformSupport EXCLUDE_FROM_ALL
+    tests/stemdeck_platform_support.cpp
+    src/PlatformSupport.cpp
+    src/PluginSandboxClient.cpp)
+add_dependencies(StemDeckPlatformSupport SattariStemDeck StemDeckPluginSandbox)
+target_include_directories(StemDeckPlatformSupport PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckPlatformSupport PUBLIC
+    JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckPlatformSupport
+    PRIVATE juce::juce_audio_utils
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckPlatformSupport)
+stemdeck_enable_onnx(StemDeckPlatformSupport)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckPlatformSupport
+             COMMAND StemDeckPlatformSupport $<TARGET_FILE:StemDeckPluginSandbox>)
+    set_tests_properties(StemDeckPlatformSupport PROPERTIES LABELS "stemdeck;contract" TIMEOUT 120)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckPlatformSupport)
     endif()
 endif()

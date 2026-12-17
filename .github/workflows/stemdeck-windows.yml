@@ -1,0 +1,140 @@
+# Builds Sattari Songboard (StemDeck) for Windows: Standalone and VST3, plus the tests that
+# need no AI models or songs. Written on a Mac and not yet run: expect the first runs to
+# find compile errors. Read docs/notes/stemdeck/WINDOWS_PORT_2026-12-17.md first.
+#
+# AI models: the build has ONNX Runtime only when the repository variable ORT_WINDOWS_SHA256
+# is set (Settings > Secrets and variables > Actions > Variables) to the confirmed SHA-256
+# of onnxruntime-win-x64-1.22.0.zip. Without it the app is built with its basic analysis
+# and quick stems only, and the run says so.
+#
+# The artifacts are unsigned test builds, not a release.
+name: StemDeck Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      all_tests:
+        description: Build and run the whole contract suite (slow)
+        type: boolean
+        default: false
+  push:
+    branches: [ songboard-windows ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD: build/stemdeck
+  # Test programs that need no models, songs or installed plug-ins.
+  TEST_TARGETS: >-
+    StemDeckPlatformSupport StemDeckAnalysisCacheTest StemDeckArchitectureContract
+    StemDeckLoadLatency StemDeckReplayHash StemDeckRtSafety StemDeckEventStream StemDeckDispatch
+    StemDeckSessionTest StemDeckCaptureTest StemDeckRenderTest StemDeckExportTest
+    StemDeckLoudnessTest StemDeckLongAudioTest StemDeckLayout StemDeckBeatDetectTest
+    StemDeckBeatGridDecoderTest StemDeckKeyDetectTest StemDeckKeyLockTest StemDeckStemFx
+    StemDeckStemKnobs StemDeckPdc StemDeckChannelDropout StemDeckLibraryImport StemDeckPluginCheck
+
+jobs:
+  build:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Keep line endings as they are in git
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      # JUCE only: StemDeck does not use the other submodule.
+      - name: Fetch JUCE
+        run: git submodule update --init --depth 1 third_party/JUCE
+
+      - name: Tool versions
+        run: |
+          New-Item -ItemType Directory -Force logs | Out-Null
+          cmake --version
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property displayName
+
+      - name: ONNX Runtime
+        id: onnx
+        env:
+          ORT_WINDOWS_SHA256: ${{ vars.ORT_WINDOWS_SHA256 }}
+        run: |
+          if (-not $env:ORT_WINDOWS_SHA256) {
+            "::warning::ORT_WINDOWS_SHA256 is not set, so this build has no AI models. See scripts/fetch_onnxruntime_windows.cmake."
+            "flag=OFF" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          cmake -P scripts/fetch_onnxruntime_windows.cmake
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "flag=ON" >> $env:GITHUB_OUTPUT
+
+      - name: Configure
+        run: |
+          cmake -S plugins/stemdeck -B $env:BUILD -A x64 `
+            -DSATTARI_USE_ONNX=${{ steps.onnx.outputs.flag }} -DSTEMDECK_PRODUCT_LTO=OFF 2>&1 | Tee-Object logs/configure.txt
+          exit $LASTEXITCODE
+
+      - name: Build Standalone and VST3
+        run: |
+          $failed = @()
+          foreach ($target in 'StemDeckPluginSandbox', 'SattariStemDeck_Standalone', 'SattariStemDeck_VST3') {
+            cmake --build $env:BUILD --config Release --target $target --parallel 2>&1 | Tee-Object "logs/build-$target.txt"
+            if ($LASTEXITCODE) { $failed += $target }
+          }
+          if ($failed) { "::error::Did not build: $($failed -join ', ')"; exit 1 }
+
+      - name: Files in the app and the plug-in
+        run: |
+          Get-ChildItem -Recurse -File "$env:BUILD/SattariStemDeck_artefacts/Release" |
+            Where-Object Extension -notin '.lib', '.exp', '.pdb' |
+            Select-Object Length, FullName | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Tee-Object logs/files.txt
+
+      # One at a time, so one test that does not compile does not hide the rest.
+      - name: Build tests
+        id: tests
+        run: |
+          $targets = if ('${{ inputs.all_tests }}' -eq 'true') { @('StemDeckContractSuite') } else { -split $env:TEST_TARGETS }
+          $failed = @()
+          foreach ($target in $targets) {
+            cmake --build $env:BUILD --config Release --target $target --parallel 2>&1 | Tee-Object "logs/build-$target.txt"
+            if ($LASTEXITCODE) { $failed += $target }
+          }
+          "failed=$($failed -join ' ')" >> $env:GITHUB_OUTPUT
+          if ($failed) { "::warning::Tests that did not build: $($failed -join ', ')" }
+
+      - name: Run tests
+        run: |
+          $select = if ('${{ inputs.all_tests }}' -eq 'true') { @('-L', 'contract') }
+                    else { @('-R', ('^(' + ((-split $env:TEST_TARGETS) + 'StemDeckAutoStemLoad' -join '|') + ')$')) }
+          ctest --test-dir $env:BUILD -C Release @select --output-on-failure --timeout 900 `
+            --output-junit "$PWD/logs/tests.xml" 2>&1 | Tee-Object logs/tests.txt
+          exit $LASTEXITCODE
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            logs/
+            ${{ env.BUILD }}/CMakeFiles/CMakeConfigureLog.yaml
+            ${{ env.BUILD }}/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+
+      - name: Upload the app and the plug-in
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: songboard-windows-x64-unsigned
+          path: |
+            ${{ env.BUILD }}/SattariStemDeck_artefacts/Release/Standalone/
+            ${{ env.BUILD }}/SattariStemDeck_artefacts/Release/VST3/
+          if-no-files-found: warn

@@ -3,6 +3,7 @@
 // carries every surface. Members are declared in MainPluginEditor.h.
 #include "MainPluginEditor.h"
 #include "ChannelNaming.h"
+#include "PlatformSupport.h"
 #include "MainPluginEditorInternal.h"
 #include "LayoutStack.h"
 #include "StructureAnalysis.h"
@@ -356,7 +357,7 @@ void MainPluginEditor::setupHotCueButtons (int deckIndex)
         btn.setColour (juce::TextButton::textColourOnId,   stemdeck::tokens::c (stemdeck::tokens::fgPrimary));
         btn.setTooltip ("Hot cue " + juce::String (c + 1)
                         + " - click to drop a cue at the playhead, or jump to it. "
-                          "Alt-click clears; Cmd-click jumps + sets a 1-bar loop.");
+                          "Alt-click clears; " + stemdeck::platform::commandKeyName + "-click jumps + sets a 1-bar loop.");
         btn.onClick = [this, deckIndex, c]
         {
             handleHotCuePress (deckIndex, c, juce::ModifierKeys::getCurrentModifiers());

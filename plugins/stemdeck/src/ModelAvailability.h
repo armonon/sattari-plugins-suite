@@ -4,6 +4,7 @@
 #include "ModelLocator.h"
 #include "NeuralBeatEngine.h"
 #include "NeuralKeyEngine.h"
+#include "PlatformSupport.h"
 
 // Which AI models this copy can use, in words for the user. A release can leave any of
 // them out (scripts/release_stemdeck.sh --models), and then the app must say so instead
@@ -22,7 +23,7 @@ inline juce::String noAiStemsWords()
         && juce::File::getSpecialLocation (juce::File::currentApplicationFile)
                .getChildFile ("Contents/Resources/scnet_coreml.mlmodelc").isDirectory();
     return newerMacWouldDo ? "AI stems need an Apple silicon Mac with macOS 14 or later."
-                           : "AI stems are not available on this Mac.";
+                           : "AI stems are not available on this " + juce::String (platform::computerName) + ".";
 }
 
 // Empty when the beat and key models are both there.

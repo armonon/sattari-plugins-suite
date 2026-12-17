@@ -1,4 +1,5 @@
 #include "PluginSandboxClient.h"
+#include "PlatformSupport.h"
 
 namespace
 {
@@ -43,12 +44,13 @@ juce::File PluginSandboxClient::locateHelperExecutable()
 
     const auto current = juce::File::getSpecialLocation (
         juce::File::currentExecutableFile);
+    using stemdeck::platform::executableFileName;
     for (const auto& candidate : {
-             current.getSiblingFile ("Songboard Plugin Sandbox"),
-             current.getSiblingFile ("StemDeck Plugin Sandbox"),
-             current.getSiblingFile ("StemDeckPluginSandbox"),
+             current.getSiblingFile (executableFileName ("Songboard Plugin Sandbox")),
+             current.getSiblingFile (executableFileName ("StemDeck Plugin Sandbox")),
+             current.getSiblingFile (executableFileName ("StemDeckPluginSandbox")),
              current.getParentDirectory().getChildFile ("Helpers")
-                    .getChildFile ("StemDeck Plugin Sandbox") })
+                    .getChildFile (executableFileName ("StemDeck Plugin Sandbox")) })
         if (candidate.existsAsFile()) return candidate;
     return {};
 }
@@ -56,6 +58,13 @@ juce::File PluginSandboxClient::locateHelperExecutable()
 bool PluginSandboxClient::createSharedFile()
 {
     const juce::ScopedLock bridgeLock (audioBridgeLock);
+   #if JUCE_WINDOWS
+    // Windows will not delete a mapped file, and the helper can still have it open when
+    // stop() tries. Clear out what earlier runs left; one in use refuses to be deleted.
+    for (const auto& old : sandboxDirectory().findChildFiles (juce::File::findFiles, false, "audio-*.sdipc"))
+        if (juce::Time::getCurrentTime() - old.getLastModificationTime() > juce::RelativeTime::minutes (1.0))
+            old.deleteFile();
+   #endif
     sharedFile = sandboxDirectory().getNonexistentChildFile (
         "audio-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()),
         ".sdipc", false);
@@ -93,7 +102,8 @@ juce::MemoryBlock PluginSandboxClient::makeConfiguration (
         if (latestState.getSize() > 0)
             object->setProperty ("state", latestState.toBase64Encoding());
     }
-    const auto utf8 = juce::JSON::toString (juce::var (object), true).toUTF8();
+    const juce::String utf8Text = juce::JSON::toString (juce::var (object), true);
+    const auto utf8 = utf8Text.toUTF8();
     return { utf8.getAddress(), (size_t) utf8.sizeInBytes() };
 }
 
@@ -280,7 +290,8 @@ void PluginSandboxClient::timerCallback()
     if (! isReady()) return;
     auto request = new juce::DynamicObject();
     request->setProperty ("command", "state");
-    const auto encoded = juce::JSON::toString (juce::var (request)).toUTF8();
+    const juce::String encodedText = juce::JSON::toString (juce::var (request));
+    const auto encoded = encodedText.toUTF8();
     sendMessageToWorker ({ encoded.getAddress(), (size_t) encoded.sizeInBytes() });
 }
 
@@ -307,6 +318,14 @@ void PluginSandboxClient::handleConnectionLost()
         const juce::ScopedLock lock (messageLock);
         lastMessage = wasReady ? loadedName + " sandbox exited; chain is dry-bypassed"
                                : "Plugin sandbox connection failed";
+    }
+    // A helper that dies before it answers must still answer the caller, or a launch
+    // waits for ever.
+    if (! wasReady && readyCallback)
+    {
+        auto pendingCallback = std::move (readyCallback);
+        juce::MessageManager::callAsync ([callbackToRun = std::move (pendingCallback)]() mutable
+                                         { callbackToRun (false, "Plugin sandbox connection failed"); });
     }
 
     // A transient helper crash must not require a UI intervention mid-set. Retry

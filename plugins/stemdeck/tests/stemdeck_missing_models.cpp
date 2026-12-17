@@ -12,6 +12,7 @@
 // Material: a generated 120 BPM song (kick, bass line, chords, a wavering lead). This
 // checks behaviour, not quality.
 
+#include "TestPlatform.h"
 #include "MainPluginProcessor.h"
 #include "MainPluginEditor.h"
 #include "ModelAvailability.h"
@@ -130,11 +131,11 @@ int main (int argc, char** argv)
     if (! (beatOut || keyOut || stemsOut || demucsOut || which == "all")) { std::cerr << "unknown case\n"; return 2; }
 
     // Before anything asks for a folder: an empty home, and only the wanted models.
-    const auto sandbox = juce::File ("/private/tmp").getChildFile ("stemdeck-missing-" + juce::Uuid().toString());
+    const auto sandbox = testplatform::shortTempFolder().getChildFile ("stemdeck-missing-" + juce::Uuid().toString());
     sandbox.createDirectory();
     const auto gone = sandbox.getChildFile ("not-there");
     const juce::File models (STEMDECK_TEST_MODELS_DIR);
-    auto put = [] (const char* name, const juce::String& value) { setenv (name, value.toRawUTF8(), 1); };
+    auto put = [] (const char* name, const juce::String& value) { testplatform::setEnvironment (name, value); };
     auto model = [&] (const char* name, const char* file, bool out) { put (name, (out ? gone : models.getChildFile (file)).getFullPathName()); };
     put ("CFFIXED_USER_HOME", sandbox.getFullPathName());
     put ("SATTARI_STEMDECK_STEM_CACHE", sandbox.getChildFile ("stems").getFullPathName());

@@ -1,14 +1,12 @@
 #include "StemProvider.h"
 #include "AppleStemSupport.h"
+#include "PlatformSupport.h"
 #include <thread>
 #include <atomic>
 #include <limits>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#if JUCE_MAC || JUCE_IOS
- #include <CommonCrypto/CommonDigest.h>
-#endif
 
 namespace
 {
@@ -24,41 +22,7 @@ juce::var objectWith (std::initializer_list<std::pair<juce::Identifier, juce::va
 
 // Full-content hashing is deliberately confined to the serial worker. UI status
 // lookups use a cheap request key and never scan a song or model directory.
-class ContentDigest
-{
-public:
-    ContentDigest()
-    {
-#if JUCE_MAC || JUCE_IOS
-        CC_SHA256_Init (&context);
-#endif
-    }
-    void append (const void* data, size_t bytes)
-    {
-#if JUCE_MAC || JUCE_IOS
-        CC_SHA256_Update (&context, data, (CC_LONG) bytes);
-#else
-        const auto* p = static_cast<const uint8_t*> (data);
-        for (size_t i = 0; i < bytes; ++i) { fallback ^= p[i]; fallback *= 1099511628211ULL; }
-#endif
-    }
-    juce::String finish()
-    {
-#if JUCE_MAC || JUCE_IOS
-        unsigned char bytes[CC_SHA256_DIGEST_LENGTH];
-        CC_SHA256_Final (bytes, &context);
-        return juce::String::toHexString (bytes, sizeof (bytes), 0);
-#else
-        return juce::String::toHexString ((juce::int64) fallback).paddedLeft ('0', 16);
-#endif
-    }
-private:
-#if JUCE_MAC || JUCE_IOS
-    CC_SHA256_CTX context {};
-#else
-    uint64_t fallback = 1469598103934665603ULL;
-#endif
-};
+using ContentDigest = stemdeck::platform::Sha256;
 
 bool appendFile (ContentDigest& digest, const juce::File& file, const std::function<bool()>& cancelled)
 {
@@ -647,42 +611,12 @@ StemProvider::StemProvider()
             }
         }
 
-        const juce::StringArray candidatePaths {
-            "/Users/" + juce::SystemStats::getLogonName() + "/Library/Python/3.9/bin/demucs",
-            "/Users/" + juce::SystemStats::getLogonName() + "/Library/Python/3.10/bin/demucs",
-            "/Users/" + juce::SystemStats::getLogonName() + "/Library/Python/3.11/bin/demucs",
-            "/usr/local/bin/demucs",
-            "/opt/homebrew/bin/demucs",
-            "/opt/homebrew/opt/demucs/bin/demucs",
-        };
-        for (const auto& path : candidatePaths)
-        {
-            if (juce::File (path).existsAsFile())
-            {
-                separatorCommand = path + modelArgs + " --out {output} {input}";
-                break;
-            }
-        }
-        // Also search PATH directly. Spawning `which` from every processor
-        // constructor was surprisingly expensive in DAWs restoring several
-        // StemDeck instances and could block behind shell/process pressure. PATH is
-        // already authoritative here, and direct file probes are deterministic.
-        if (separatorCommand.trim().isEmpty())
-        {
-            const auto pathValue = juce::SystemStats::getEnvironmentVariable ("PATH", {});
-            juce::StringArray pathEntries;
-            pathEntries.addTokens (pathValue, ":", "");
-            for (const auto& entry : pathEntries)
-            {
-                const auto executable = juce::File (entry.trim()).getChildFile ("demucs");
-                if (executable.existsAsFile())
-                {
-                    separatorCommand = executable.getFullPathName()
-                                     + modelArgs + " --out {output} {input}";
-                    break;
-                }
-            }
-        }
+        // The usual install folders, then PATH. File probes only: spawning `which` from
+        // every processor constructor was surprisingly expensive in DAWs restoring
+        // several StemDeck instances and could block behind process pressure.
+        if (const auto demucs = stemdeck::platform::findPythonTool ("demucs"); demucs != juce::File())
+            separatorCommand = stemdeck::platform::quotedForCommand (demucs)
+                             + modelArgs + " --out {output} {input}";
     }
 
 #endif
@@ -1494,7 +1428,7 @@ void StemProvider::completeRequest (Result result, const std::shared_ptr<JobCont
         const juce::ScopedLock lock (statusLock);
         if (isCurrentJob (result.sourceFile, job))
             statusByHash[hashForFile (result.sourceFile)] = statusFromResult (result, false, false, false,
-                "Quick stems. AI stems are not available on this Mac.");
+                "Quick stems. AI stems are not available on this " + juce::String (stemdeck::platform::computerName) + ".");
         return;
     }
     // Finishing (or failing) stops the fast tier, but a take keeps playing it: the new

@@ -10,6 +10,7 @@ namespace stemdeck
 // Returns the model shipped in the bundle's Resources if present, else an empty File.
 //   macOS  : Foo.app/Contents/Resources/<fileName>  and  Foo.vst3/Contents/Resources/<fileName>
 //   win/lin: <exe dir>/Resources/<fileName>  or  <exe dir>/<fileName>
+//   win vst3: Foo.vst3/Contents/Resources/<fileName>, next to Contents/x86_64-win
 inline juce::File bundledModelFile (const juce::String& fileName)
 {
     using juce::File;
@@ -20,6 +21,10 @@ inline juce::File bundledModelFile (const juce::String& fileName)
     bases.add (app.getChildFile ("Contents").getChildFile ("Resources"));
 
     const auto exeDir = File::getSpecialLocation (File::currentExecutableFile).getParentDirectory();
+   #if JUCE_WINDOWS
+    // A VST3 keeps its DLL in Contents/x86_64-win and its resources beside that folder.
+    bases.add (exeDir.getParentDirectory().getChildFile ("Resources"));
+   #endif
     bases.add (exeDir.getChildFile ("Resources"));   // typical win/linux install layout
     bases.add (exeDir);                              // model sitting next to the binary
 

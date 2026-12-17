@@ -14,6 +14,7 @@
 //
 // Material: a generated 126 BPM click/tone track. This proves the mechanism and
 // its determinism. It says nothing about how launches sound on real music.
+#include "TestPlatform.h"
 #include "MainPluginProcessor.h"
 #include "LoopExtension.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -603,9 +604,8 @@ int main()
 {
     juce::ScopedJuceInitialiser_GUI init;
     std::cout << "Session clip grid contract" << std::endl;
-   #if ! JUCE_WINDOWS
-    setenv ("SATTARI_STEMDECK_BEAT_MODEL", "/__stemdeck_session_clips_dsp_only__.onnx", 1);
-   #endif
+    testplatform::setEnvironment ("SATTARI_STEMDECK_BEAT_MODEL", juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                      .getChildFile ("__stemdeck_session_clips_dsp_only__.onnx").getFullPathName());
     const auto track = makeTrack (30.0, 44100);
     partA();
     partB (track);

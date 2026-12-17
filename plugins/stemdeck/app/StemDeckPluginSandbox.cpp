@@ -1,5 +1,6 @@
 #include <JuceHeader.h>
 #include "PluginSandboxProtocol.h"
+#include "PlatformSupport.h"
 #include <atomic>
 
 namespace
@@ -34,7 +35,8 @@ public:
             auto response = new juce::DynamicObject();
             response->setProperty ("type", "state");
             response->setProperty ("state", state.toBase64Encoding());
-            const auto encoded = juce::JSON::toString (juce::var (response)).toUTF8();
+            const juce::String encodedText = juce::JSON::toString (juce::var (response));
+    const auto encoded = encodedText.toUTF8();
             sendMessageToCoordinator ({ encoded.getAddress(),
                                         (size_t) encoded.sizeInBytes() });
             return;
@@ -51,6 +53,9 @@ public:
         bool ok = xml != nullptr && description.loadFromXml (*xml);
         if (ok)
             plugin = formats.createPluginInstance (description, sampleRate, blockSize, error);
+        // A plug-in that will not open must be refused here: with ok still true the
+        // helper wrote through a null pointer below and crashed.
+        ok = ok && plugin != nullptr;
         if (plugin != nullptr)
         {
             juce::MemoryBlock restoredState;
@@ -78,14 +83,17 @@ public:
         response->setProperty ("ok", ok);
         response->setProperty ("message", ok ? description.name + " loaded in helper process"
                                               : "Sandbox load failed: " + error);
-        const auto encoded = juce::JSON::toString (juce::var (response)).toUTF8();
+        const juce::String encodedText = juce::JSON::toString (juce::var (response));
+    const auto encoded = encodedText.toUTF8();
         sendMessageToCoordinator ({ encoded.getAddress(), (size_t) encoded.sizeInBytes() });
     }
 
     void handleConnectionLost() override
     {
-        juce::MessageManager::getInstance()->stopDispatchLoop();
+        connectionLost.store (true);
     }
+
+    std::atomic<bool> connectionLost { false };
 
 private:
     void run() override
@@ -175,15 +183,17 @@ int runScan (const juce::StringArray& args)
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    juce::StringArray args;
-    for (int i = 1; i < argc; ++i) args.add (juce::String::fromUTF8 (argv[i]));
+    const auto args = stemdeck::platform::commandLineArguments (argc, argv);
     if (args.contains ("--scan"))
         return runScan (args);
 
     SandboxWorker worker;
-    if (! worker.initialiseFromCommandLine (juce::JUCEApplicationBase::getCommandLineParameters(),
+    if (! worker.initialiseFromCommandLine (stemdeck::platform::commandLineText (argc, argv),
                                              workerId, 4000))
         return 1;
-    juce::MessageManager::getInstance()->runDispatchLoop();
+    // Not runDispatchLoop(): on the Mac that is [NSApp run], and a command-line program has
+    // no NSApp, so it returned at once and the helper quit before its first message.
+    while (! worker.connectionLost.load())
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
     return 0;
 }
