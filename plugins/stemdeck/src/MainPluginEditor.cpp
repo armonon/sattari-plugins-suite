@@ -1445,7 +1445,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     aiMasterAmount.setPopupDisplayEnabled (true, true, this);
     aiMasterAmount.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
     aiMasterAmount.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() / 100.0; };
-    aiMasterAmount.setTooltip ("AI master depth: how strongly it pushes toward the target (0 = off, 100% = full).");
+    aiMasterAmount.setTooltip ("Auto-master depth: how strongly it pushes toward the target (0 = off, 100% = full).");
     aiMasterAmount.setColour (juce::Slider::rotarySliderFillColourId,
                               stemdeck::tokens::c (stemdeck::tokens::effects).withAlpha (0.7f));
     addAndMakeVisible (aiMasterAmount);

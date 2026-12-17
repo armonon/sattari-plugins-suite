@@ -1,7 +1,7 @@
 # Testing the Mac app (Sattari Songboard)
 
-Installed: `/Applications/Sattari Songboard.app`, built 2026-12-12 from commit
-`e3bec7e` on `codex/iphone-studio`. Ad-hoc signed, not notarized. If macOS
+Installed: `/Applications/Sattari Songboard.app`, built 2026-12-17 from
+`codex/iphone-studio` (the commit named "sync, replay and old takes proven"). Ad-hoc signed, not notarized. If macOS
 refuses to open it, right-click it and choose Open once.
 
 The old `/Applications/Sattari StemDeck.app` is untouched. Both use the same
@@ -23,6 +23,10 @@ bundle id, so run only one of them at a time.
    -14 LUFS suits streaming. Then export from the small menu button at the
    top right, **Export Center...**. The status line reports the file's LUFS
    and true peak.
+
+Songs are analysed again the first time you load them: the beat positions are
+more accurate than in the 12 December build. Fast AI stems need Apple silicon
+and macOS 14; other Macs use the slower engine.
 
 ## What to listen for (no test can do this part)
 

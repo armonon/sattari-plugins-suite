@@ -4,6 +4,7 @@
 #include <atomic>
 #include <limits>
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstring>
 #if JUCE_MAC || JUCE_IOS
@@ -102,6 +103,21 @@ juce::String modelContentHash (const juce::File& directory)
         if (! appendFile (digest, file, {})) return {};
     }
     return digest.finish();
+}
+
+// A read can fail for a moment on a busy Mac. That is not a changed model, and taking
+// it for one turned AI stems off until the app was restarted (seen 2026-12-17).
+juce::String steadyModelHash (const juce::File& directory)
+{
+    for (int attempt = 0; attempt < 5; ++attempt)
+    {
+        errno = 0;
+        if (const auto hash = modelContentHash (directory); hash.isNotEmpty()) return hash;
+        const juce::String why (std::strerror (errno));
+        juce::Logger::writeToLog ("StemDeck: could not read the native stem model (" + why + "), trying again.");
+        juce::Thread::sleep (100 << attempt);
+    }
+    return {};
 }
 
 bool validateNativeFiles (const juce::File& source, const juce::File& folder, juce::String& message)
@@ -735,8 +751,11 @@ bool StemProvider::prepareAppleModel (juce::String& message)
     if (! appleEngine.prepare (appleModelFile, message)) return false;
     if (! wasAvailable)
     {
-        const auto afterLoad = modelContentHash (appleModelFile);
-        if (afterLoad.isEmpty() || appleModelIdentity != AppleStemEngine::backendIdentity() + ":" + afterLoad)
+        const auto same = [this] (const juce::String& hash) { return appleModelIdentity == AppleStemEngine::backendIdentity() + ":" + hash; };
+        const auto afterLoad = steadyModelHash (appleModelFile);
+        if (afterLoad.isEmpty()) { message = "The native stem model could not be read."; return false; }
+        // Only a model that reads differently twice has changed.
+        if (! same (afterLoad) && ! same (steadyModelHash (appleModelFile)))
         {
             appleModelChangedWhileLoading = true;
             message = "The native model changed while it was loading; restart after the model update finishes.";
@@ -755,7 +774,7 @@ bool StemProvider::resolveAppleModelIdentity (juce::String& message)
     }
     if (appleModelIdentity.isEmpty())
     {
-        const auto fingerprint = modelContentHash (appleModelFile);
+        const auto fingerprint = steadyModelHash (appleModelFile);
         if (fingerprint.isEmpty()) { message = "Could not fingerprint the native stem model."; return false; }
         appleModelIdentity = AppleStemEngine::backendIdentity() + ":" + fingerprint;
     }

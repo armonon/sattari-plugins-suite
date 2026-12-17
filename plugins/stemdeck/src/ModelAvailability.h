@@ -18,11 +18,12 @@ inline bool keyModelHere()  { return NeuralBeatEngine::isCompiledIn() && NeuralK
 inline juce::String noAiStemsWords()
 {
     // The Core ML model ships in every copy that has it, but runs only on newer Macs.
-    const bool newerMacWouldDo = ! nativeStemsSupportedHere()
-        && juce::File::getSpecialLocation (juce::File::currentApplicationFile)
-               .getChildFile ("Contents/Resources/scnet_coreml.mlmodelc").isDirectory();
-    return newerMacWouldDo ? "AI stems need an Apple silicon Mac with macOS 14 or later."
-                           : "AI stems are not available on this Mac.";
+    const auto named = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_COREML_MODEL", {}).trim();
+    const auto model = named.isNotEmpty() ? juce::File (named)
+        : juce::File::getSpecialLocation (juce::File::currentApplicationFile).getChildFile ("Contents/Resources/scnet_coreml.mlmodelc");
+    return ! nativeStemsSupportedHere() && model.isDirectory()
+        ? "AI stems need an Apple silicon Mac with macOS 14 or later."
+        : "This copy has no AI stems.";
 }
 
 // Empty when the beat and key models are both there.
@@ -31,6 +32,7 @@ inline juce::String missingAnalysisWords()
     const bool beat = beatModelHere(), key = keyModelHere();
     if (beat && key) return {};
     return juce::String (beat ? "Key" : key ? "Tempo and beats" : "Tempo, beats and key")
-         + (beat ? " comes" : " come") + " from the basic analysis: the AI model is not in this copy.";
+         + (beat ? " comes" : " come") + " from the basic analysis: the AI "
+         + (beat || key ? "model is" : "models are") + " not in this copy.";
 }
 }

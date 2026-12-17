@@ -955,7 +955,7 @@ private:
     std::array<juce::TextButton, 4> masterStemMutes;
     std::array<juce::TextButton, 4> masterStemSolos;
     juce::TextButton keyLockAllButton { "Key Lock" };
-    juce::TextButton aiMasterButton { "AI Master" };
+    juce::TextButton aiMasterButton { "Auto master" };
     juce::ComboBox aiMasterMode;
     juce::Slider aiMasterAmount;   // depth of the auto-master (smartMasterAmount), was hardwired 0.8
     juce::TextButton rbxExportButton { "Export XML" };

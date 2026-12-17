@@ -1917,8 +1917,15 @@ if(STEMDECK_NATIVE_COREML AND TARGET SattariStemDeck_NativeModel)
         STEMDECK_TEST_COREML_MODEL="${CMAKE_CURRENT_BINARY_DIR}/native-model-macOS/scnet_coreml.mlmodelc")
 endif()
 if(BUILD_TESTING)
-    foreach(case IN ITEMS all demucs beat key analysis stems nothing)
-        add_test(NAME StemDeckMissingModels_${case} COMMAND StemDeckMissingModels ${case})
+    # The four release choices of docs/release/MODEL-LICENCES.md on a new Mac and on an
+    # old one (Intel or macOS 13: no Core ML stems), then beat and scnet left out alone.
+    foreach(case IN ITEMS
+            a_new:none a_old:old b_new:demucs b_old:old,demucs c_new:demucs,key c_old:old,demucs,key
+            d_new:demucs,scnet,beat,key d_old:old,demucs,scnet,beat,key no_beat:old,beat no_scnet:scnet busy:demucs,busy)
+        string(REPLACE ":" ";" pair "${case}")
+        list(GET pair 0 case)
+        list(GET pair 1 left_out)
+        add_test(NAME StemDeckMissingModels_${case} COMMAND StemDeckMissingModels "${left_out}")
         set_tests_properties(StemDeckMissingModels_${case} PROPERTIES
             LABELS "stemdeck;contract" TIMEOUT 600 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
     endforeach()
@@ -1949,4 +1956,17 @@ if(BUILD_TESTING)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckOldTakes)
     endif()
+endif()
+
+# A release builds the product for both CPUs but runs the tests on this Mac's own, so
+# the test programs need only that half. It halves their disk and compile time.
+option(STEMDECK_TESTS_NATIVE_ARCH "Build test programs for this Mac's CPU only" OFF)
+if(APPLE AND STEMDECK_TESTS_NATIVE_ARCH)
+    get_property(_sd_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_t IN LISTS _sd_targets)
+        get_target_property(_type ${_t} TYPE)
+        if(_type STREQUAL "EXECUTABLE" AND _t MATCHES "^StemDeck" AND NOT _t STREQUAL "StemDeckPluginSandbox")
+            set_target_properties(${_t} PROPERTIES OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+        endif()
+    endforeach()
 endif()
