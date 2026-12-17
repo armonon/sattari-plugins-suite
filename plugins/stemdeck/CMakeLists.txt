@@ -163,6 +163,7 @@ sattari_add_plugin(
         src/MainPluginEditor_SourcePage.cpp
         src/MainPluginEditor_ArrangementStems.cpp
         src/MainPluginEditor_Workflows.cpp
+        src/MainPluginEditor_Undo.cpp
         src/MainPluginEditor_Channels.cpp
         src/MainPluginEditor_Recording.cpp
         src/MainPluginEditor_Project.cpp

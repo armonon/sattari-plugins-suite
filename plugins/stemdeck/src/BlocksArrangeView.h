@@ -11,10 +11,16 @@
 // split) gets its own row: nothing audible is missing from this screen. Finer work
 // (automation, splitting, routing) is in the full timeline behind "All tracks".
 //
+// The ruler counts bars on the take's own clock (BarGrid). Drags land on the lines that
+// are drawn: bars, and beats once they are far enough apart to see. Between ruler and
+// rows sit the songs with their sections, and one pill per handover: drag it and every
+// stem in it moves together.
+//
 // It owns no arrangement state. The editor pushes an ArrangeModel and wires Callbacks
 // to ArrangementRecorderView, whose clips are the single source of truth.
 // ─────────────────────────────────────────────────────────────────────────────
 
+#include "BarGrid.h"
 #include "BlocksPerformView.h"
 
 namespace stemdeck::blocks
@@ -39,8 +45,16 @@ struct ArrangeRow
     bool on = true;
     std::vector<ArrangeBlock> blocks;
 };
+// One channel giving way to the next. `index` is the editor's own number for it.
+struct ArrangeHandover { int index = -1; juce::String name; double start = 0.0, end = 0.0; };
+struct ArrangeSection { juce::String name; double start = 0.0, end = 0.0; float energy = 0.0f; };
+struct ArrangeSong { juce::String letter, title; double start = 0.0, end = 0.0; std::vector<ArrangeSection> sections; };
 struct ArrangeModel
 {
+    std::shared_ptr<const BarGrid> grid;         // never null once a take is shown
+    std::vector<ArrangeHandover> handovers;
+    std::vector<ArrangeSong> songs;
+    int selectedHandover = -1;                   // else a block, or nothing
     std::vector<ArrangeRow> rows;
     int selectedLane = -1, selectedClip = -1;
     double seconds = 0.0, position = 0.0, barSeconds = 2.0;
@@ -49,7 +63,9 @@ struct ArrangeModel
     MixSentence words;                           // bar, left
     int wordStem = -1;                           // colours the main action
     juce::String giveLabel, fadeLabel { "Fade the end" }, offer;   // offer: a one-click suggestion, or empty
-    bool canLonger = false, canShorter = false, canFade = false, canGive = false, canUndo = false;
+    bool canLonger = false, canShorter = false, canFade = false, canGive = false, canUndo = false, canRedo = false;
+    juce::String longerLabel { "8 bars longer" }, shorterLabel { "8 bars shorter" };
+    juce::String undoStep, redoStep;             // what Undo and Redo would do
     bool hasTake = false;
     juce::String tempo;
 };
@@ -62,12 +78,17 @@ public:
         std::function<void (int lane, int clip)> onSelect, onDelete;
         std::function<void (int lane)> onToggleRow;
         std::function<void (double seconds)> onSeek;
-        // Edge drag: begin, then total seconds from where it started, then done.
-        std::function<void (int lane, int clip)> onDragBegin;
-        std::function<void (int lane, int clip, bool endEdge, double seconds, bool alone)> onDrag;
+        // Edge drag: begin, then total seconds from where it started, then done. Drags
+        // answer with what to show beside the pointer.
+        std::function<void (int lane, int clip, bool endEdge)> onDragBegin;
+        std::function<juce::String (double seconds, BarGrid::Unit snap, bool alone)> onDrag;
         std::function<void()> onDragEnd;
+        std::function<void (int index)> onSelectHandover, onHandoverBegin;
+        std::function<juce::String (double seconds, BarGrid::Unit snap, bool slide)> onHandoverDrag;
+        std::function<void()> onHandoverEnd;
+        std::function<void (int index, double bars, bool slide)> onHandoverNudge;
         std::function<void (double bars)> onResize;
-        std::function<void()> onFade, onGive, onPlay, onRecord, onUndo, onAllTracks, onTempo, onExport, onOffer;
+        std::function<void()> onFade, onGive, onPlay, onRecord, onUndo, onRedo, onAllTracks, onTempo, onExport, onOffer;
         std::function<std::vector<float> (int lane, int clip, int count)> getPeaks;
         std::function<void (const juce::StringArray&, double seconds)> onDropFiles;
     } callbacks;
@@ -84,21 +105,45 @@ public:
         wire (play,   &Callbacks::onPlay,   "Play the mix from the red line");
         wire (record, &Callbacks::onRecord, "Perform another take. This one is kept.");
         wire (undo,   &Callbacks::onUndo,   "Undo the last edit");
+        wire (redo,   &Callbacks::onRedo,   "Redo the last edit");
+        undo.setComponentID ("arrange-undo"); redo.setComponentID ("arrange-redo");
         wire (all,    &Callbacks::onAllTracks, "The full timeline: every track, automation, splitting and routing");
         wire (tempo,  &Callbacks::onTempo,  "Export the mix at another tempo. Everything re-times; the key stays.");
         wire (exportMix, &Callbacks::onExport, "Render the mix to a file");
         wire (offer,  &Callbacks::onOffer,  "Replace the channel recordings with one row per stem. You can undo it.");
-        longer.setTooltip ("Pull the end 8 bars later. The next block follows.");
-        shorter.setTooltip ("Pull the end 8 bars earlier. The next block follows.");
-        longer.onClick  = [this] { if (callbacks.onResize) callbacks.onResize (8.0); };
-        shorter.onClick = [this] { if (callbacks.onResize) callbacks.onResize (-8.0); };
-        handle.onBegin = [this] { beginDrag (model.selectedLane, model.selectedClip); };
-        handle.onMove  = [this] (int dx, bool alone) { drag (true, dx, alone); };
+        const auto eight = [this] (double bars)
+        {
+            if (model.selectedHandover >= 0) { if (callbacks.onHandoverNudge) callbacks.onHandoverNudge (model.selectedHandover, bars, juce::ModifierKeys::currentModifiers.isShiftDown()); }
+            else if (callbacks.onResize) callbacks.onResize (bars);
+        };
+        longer.onClick  = [eight] { eight (8.0); };
+        shorter.onClick = [eight] { eight (-8.0); };
+        handle.onBegin = [this] { beginDrag (model.selectedLane, model.selectedClip, true); };
+        handle.onMove  = [this] (const juce::MouseEvent& e) { drag (e); };
         handle.onEnd   = [this] { endDrag(); };
+        for (auto* b : { &zoomOut, &zoomIn, &zoomFit }) addAndMakeVisible (*b);
+        zoomOut.setComponentID ("arrange-zoom-out"); zoomIn.setComponentID ("arrange-zoom-in"); zoomFit.setComponentID ("arrange-zoom-fit");
+        zoomOut.setTooltip ("Zoom out. Cmd-scroll does the same."); zoomIn.setTooltip ("Zoom in, down to single beats. Cmd-scroll does the same.");
+        zoomFit.setTooltip ("Show the whole mix");
+        zoomOut.setTitle ("Zoom out"); zoomIn.setTitle ("Zoom in"); zoomFit.setTitle ("Show the whole mix");
+        zoomOut.onClick = [this] { zoomAt (focusTime(), 0.5); };
+        zoomIn.onClick  = [this] { zoomAt (focusTime(), 2.0); };
+        zoomFit.onClick = [this] { zoomAt (0.0, 1.0e-9); };
+        addChildComponent (scroll);
+        scroll.setAutoHide (false);
+        scroll.setTitle ("Scroll along the mix");
+        scroll.setColour (juce::ScrollBar::thumbColourId, stemdeck::tokens::c (stemdeck::tokens::fgFaint));
+        scroll.setColour (juce::ScrollBar::trackColourId, stemdeck::tokens::c (stemdeck::tokens::bgPanel2));
+        scroll.addListener (&scrolled);
         addChildComponent (handle);
+        addAndMakeVisible (guides);
+        guides.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (playhead);
         playhead.setInterceptsMouseClicks (false, false);
+        addChildComponent (bubble);
+        bubble.setInterceptsMouseClicks (false, false);
     }
+    ~BlocksArrangeView() override { scroll.removeListener (&scrolled); }
 
     void setModel (ArrangeModel m)
     {
@@ -117,12 +162,20 @@ public:
         const bool selection = m.selectedLane != model.selectedLane || m.selectedClip != model.selectedClip;
         const bool barChanged = m.words.headline != model.words.headline || m.words.detail != model.words.detail
                              || m.emptyTitle != model.emptyTitle || m.emptyDetail != model.emptyDetail;
-        const bool offerChanged = m.offer != model.offer;
+        const bool offerChanged = m.offer != model.offer || m.undoStep != model.undoStep || m.redoStep != model.redoStep;
+        const auto handoverKey = [] (const ArrangeModel& x)
+        {
+            juce::String k; k << x.selectedHandover;
+            for (const auto& h : x.handovers) k << "|" << h.index << h.name << juce::String (h.start, 4) << " " << juce::String (h.end, 4);
+            for (const auto& s : x.songs) { k << "#" << s.letter << s.title << juce::String (s.start, 3) << " " << juce::String (s.end, 3); for (const auto& p : s.sections) k << p.name << juce::String (p.start, 3); }
+            return k;
+        };
+        const bool strips = m.grid != model.grid || m.songs.size() != model.songs.size() || handoverKey (m) != handoverKey (model);
         model = std::move (m);
         if (rebuilt) rebuild();
-        if (rebuilt || moved || offerChanged) resized();
+        if (rebuilt || moved || offerChanged || strips) resized();
         else if (selection) placeHandle();
-        if (rebuilt || moved || selection) { repaint(); for (auto& b : blocks) b->repaint(); }
+        if (rebuilt || moved || selection || strips) { repaint(); for (auto& b : blocks) b->repaint(); }
         else if (barChanged) repaint();
         pushState();
     }
@@ -130,6 +183,35 @@ public:
     void peaksChanged() { for (auto& b : blocks) { b->peaks.clear(); b->repaint(); } }
     juce::Component* blockComponent (int lane, int clip) const
     { for (auto& b : blocks) if (b->data.lane == lane && b->data.clip == clip) return b.get(); return nullptr; }
+    juce::Component* handoverComponent (int index) const
+    { for (auto& p : pills) if (p->isVisible() && p->data.index == index) return p.get(); return nullptr; }
+    juce::Component& endGrip() { return handle; }
+    juce::String readout() const { return bubble.isVisible() ? bubble.text : juce::String(); }
+    juce::Rectangle<int> boardArea() const { return board; }
+    juce::Rectangle<int> songArea() const { return songBounds; }
+    double secondsPerPixel() const { return span() / juce::jmax (1, board.getWidth()); }
+    int xForTime (double t) const { return xOf (t); }
+    // What a drag lands on: the finest lines on screen.
+    BarGrid::Unit snapUnit() const { return beatPixels() >= kBeatPixels ? BarGrid::Unit::beat : BarGrid::Unit::bar; }
+    // The bar numbers written on the ruler, with where they stand.
+    std::vector<std::pair<double, int>> rulerBars() const
+    {
+        std::vector<std::pair<double, int>> out;
+        if (model.grid == nullptr) return out;
+        const double bar = model.grid->timeAtBar (1.0) - model.grid->timeAtBar (0.0);
+        const int first = juce::jmax (0, (int) std::floor (model.grid->barPosition (viewStart) - 0.001));
+        const double local = model.grid->timeAtBar (first + 1.0) - model.grid->timeAtBar ((double) first);
+        const double px = juce::jmax (1.0e-6, juce::jmin (bar, local) / span() * board.getWidth());
+        int step = 1;
+        while (step * px < 58.0) step *= 2;
+        for (int i = (first + step - 1) / step * step; i < first + 100000; i += step)
+        {
+            const double t = model.grid->timeAtBar ((double) i);
+            if (t > juce::jmin (viewStart + span(), juce::jmax (1.0, model.seconds)) + 0.001) break;
+            if (t >= viewStart - 0.001) out.emplace_back (t, i + 1);
+        }
+        return out;
+    }
 
     void resized() override
     {
@@ -139,8 +221,32 @@ public:
         barBounds = area.removeFromBottom (compact ? 138 : 164);
         layoutBar (compact);
         area = area.reduced (kMargin, 0);
-        ruler = area.removeFromTop (30).withTrimmedLeft (nameWidth());
-        area.removeFromBottom (T::gap6);
+        ruler = area.removeFromTop (compact ? 34 : 40).withTrimmedLeft (nameWidth());
+        {
+            auto tools = ruler.removeFromRight (T::hitMin * 2 + 40 + T::gap3 * 2 + T::gap6);
+            tools.removeFromLeft (T::gap6);
+            tools = tools.withSizeKeepingCentre (tools.getWidth(), T::hitMin);
+            zoomOut.setBounds (tools.removeFromLeft (T::hitMin)); tools.removeFromLeft (T::gap3);
+            zoomIn.setBounds (tools.removeFromLeft (T::hitMin)); tools.removeFromLeft (T::gap3);
+            zoomFit.setBounds (tools);
+            const bool any = ! model.rows.empty();
+            for (auto* b : { &zoomOut, &zoomIn, &zoomFit }) b->setVisible (any);
+            zoomOut.setEnabled (zoom > 1.0001); zoomFit.setEnabled (zoom > 1.0001); zoomIn.setEnabled (zoom < maxZoom() - 0.001);
+        }
+        placeSongs (area, compact);
+        pillBounds = model.handovers.empty() || area.getHeight() < 200 ? juce::Rectangle<int>()
+                                                                       : area.removeFromTop (T::hitMin).withTrimmedLeft (nameWidth());
+        if (! pillBounds.isEmpty()) area.removeFromTop (T::gap3);
+        area.removeFromBottom (T::gap3);
+        {
+            const bool scrolls = zoom > 1.0001 && ! model.rows.empty();
+            const auto strip = area.removeFromBottom (12).withTrimmedLeft (nameWidth());
+            scroll.setVisible (scrolls);
+            scroll.setBounds (strip);
+            scroll.setRangeLimits (0.0, juce::jmax (1.0, model.seconds), juce::dontSendNotification);
+            scroll.setCurrentRange (viewStart, span(), juce::dontSendNotification);
+        }
+        area.removeFromBottom (T::gap3);
         board = area.withTrimmedLeft (nameWidth());
         const int n = (int) model.rows.size();
         // Rows share the height. A row that cannot have kMinRow scrolls instead of shrinking away.
@@ -180,6 +286,9 @@ public:
                 c.setBounds (left, y, juce::jmax (3, right - left), juce::jmax (4, bottom - y));
             }
         }
+        placePills();
+        guides.setBounds (board.withTop (ruler.getBottom() - 8).withBottom (barBounds.getY() - 2));
+        guides.repaint();
         placeHandle();
         placePlayhead();
     }
@@ -200,12 +309,24 @@ public:
         }
         else
         {
-            g.setColour (T::c (T::fgMuted));
-            g.setFont (T::numeric (13.0f));
-            const double step = tickSeconds();
-            for (double t = std::ceil (viewStart / step) * step; t <= viewStart + span() + 0.001; t += step)
-                if (const int x = xOf (t); x + 44 <= getWidth())
-                    g.drawText (clock (t), x, ruler.getY(), 60, ruler.getHeight(), juce::Justification::centredLeft, false);
+            // Bars lead; the clock is the smaller line under them.
+            for (const auto& [t, bar] : rulerBars())
+                if (const int x = xOf (t) + 5; x + 34 <= ruler.getRight())
+                {
+                    auto r = juce::Rectangle<int> (x, ruler.getY() + 1, 60, ruler.getHeight() - 3);
+                    g.setColour (T::c (T::fgMuted));
+                    g.setFont (T::numeric (T::tLabel));
+                    g.drawText (clock (t), r.removeFromBottom (13), juce::Justification::centredLeft, false);
+                    g.setColour (T::c (T::fgPrimary));
+                    g.setFont (T::display (15.0f));
+                    g.drawText (juce::String (bar), r, juce::Justification::bottomLeft, false);
+                }
+            paintSongs (g);
+            if (! pillBounds.isEmpty() && nameWidth() > 0 && shownRows >= (int) model.rows.size())
+            {
+                g.setColour (T::c (T::fgMuted)); g.setFont (T::ui (T::tSmall));
+                g.drawText ("Handovers", kMargin, pillBounds.getY(), nameWidth() - 4, pillBounds.getHeight(), juce::Justification::centredLeft, true);
+            }
             if (shownRows < (int) model.rows.size())
             {
                 g.setFont (T::ui (T::tSmall));
@@ -244,6 +365,17 @@ public:
 
 private:
     static constexpr int kMargin = 24, kMinRow = 44, kEdgeGrab = 8;
+    static constexpr double kBeatPixels = 14.0;
+    double maxZoom() const { return juce::jmax (1.0, model.seconds / (model.barSeconds * 4.0)); }
+    double beatPixels() const { return model.barSeconds / BarGrid::kBeatsPerBar / span() * board.getWidth(); }
+    // Zoom buttons keep the thing being worked on in view.
+    double focusTime() const
+    {
+        for (const auto& h : model.handovers) if (h.index == model.selectedHandover && h.index >= 0) return (h.start + h.end) * 0.5;
+        for (const auto& r : model.rows) for (const auto& b : r.blocks)
+            if (b.lane == model.selectedLane && b.clip == model.selectedClip) return b.end;
+        return model.position >= viewStart && model.position <= viewStart + span() ? model.position : viewStart + span() * 0.5;
+    }
     int nameWidth() const { return getWidth() < 1100 ? 84 : 96; }
     double span() const { return juce::jmax (1.0, model.seconds) / zoom; }
     int xOf (double t) const { return board.getX() + juce::roundToInt ((t - viewStart) / span() * board.getWidth()); }
@@ -252,24 +384,43 @@ private:
     void zoomAt (double t, double factor)
     {
         const double before = span();
-        zoom = juce::jlimit (1.0, juce::jmax (1.0, model.seconds / (model.barSeconds * 4.0)), zoom * factor);
-        viewStart = t - (t - viewStart) * span() / before;
+        // What is zoomed on stays where it is, or comes to the middle if it was off screen.
+        const double place = t >= viewStart && t <= viewStart + before ? (t - viewStart) / before : 0.5;
+        zoom = juce::jlimit (1.0, maxZoom(), zoom * factor);
+        viewStart = t - place * span();
         clampView(); resized(); repaint();
-    }
-    double tickSeconds() const
-    {
-        for (const double s : { 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0 })
-            if (s / span() * board.getWidth() >= 86.0) return s;
-        return 3600.0;
     }
     static juce::String clock (double s)
     { const int t = juce::roundToInt (s); return juce::String (t / 60) + ":" + juce::String (t % 60).paddedLeft ('0', 2); }
     void seekTo (int x) { if (callbacks.onSeek && ! model.rows.empty()) callbacks.onSeek (timeAt (x)); }
 
-    void beginDrag (int lane, int clip) { dragLane = lane; dragClip = clip; if (callbacks.onDragBegin) callbacks.onDragBegin (lane, clip); }
-    void drag (bool endEdge, int dx, bool alone)
-    { if (callbacks.onDrag) callbacks.onDrag (dragLane, dragClip, endEdge, (double) dx / juce::jmax (1, board.getWidth()) * span(), alone); }
-    void endDrag() { if (callbacks.onDragEnd) callbacks.onDragEnd(); }
+    // A few pixels either way is where it was: a drag can always be taken back.
+    double dragSeconds (const juce::MouseEvent& e) const
+    {
+        const int dx = e.getScreenX() - e.getMouseDownScreenX();
+        return std::abs (dx) < 4 ? 0.0 : (double) dx / juce::jmax (1, board.getWidth()) * span();
+    }
+    BarGrid::Unit dragSnap (const juce::MouseEvent& e) const { return e.mods.isCommandDown() ? BarGrid::Unit::none : snapUnit(); }
+    void beginDrag (int lane, int clip, bool endEdge) { if (callbacks.onDragBegin) callbacks.onDragBegin (lane, clip, endEdge); }
+    void drag (const juce::MouseEvent& e)
+    { if (callbacks.onDrag) tell (callbacks.onDrag (dragSeconds (e), dragSnap (e), e.mods.isAltDown()), e); }
+    void endDrag() { bubble.setVisible (false); if (callbacks.onDragEnd) callbacks.onDragEnd(); }
+    void dragHandover (const juce::MouseEvent& e)
+    { if (callbacks.onHandoverDrag) tell (callbacks.onHandoverDrag (dragSeconds (e), dragSnap (e), e.mods.isShiftDown()), e); }
+    void endHandover() { bubble.setVisible (false); if (callbacks.onHandoverEnd) callbacks.onHandoverEnd(); }
+    void tell (const juce::String& words, const juce::MouseEvent& e)
+    {
+        bubble.setVisible (words.isNotEmpty());
+        if (words.isEmpty()) return;
+        bubble.text = words;
+        const auto at = e.getEventRelativeTo (this).getPosition();
+        const int w = juce::jmin (getWidth() - 2 * kMargin, bubble.widthFor (words)), h = 30;
+        // Above the pointer, and below it where there is no room.
+        const int y = at.y - h - 18 >= ruler.getY() ? at.y - h - 18 : at.y + 22;
+        bubble.setBounds (juce::jlimit (kMargin, juce::jmax (kMargin, getWidth() - kMargin - w), at.x - w / 2), y, w, h);
+        bubble.toFront (false);
+        bubble.repaint();
+    }
 
     // One stretch of one channel on one row.
     class Block : public juce::Component, public juce::SettableTooltipClient
@@ -278,7 +429,7 @@ private:
         explicit Block (BlocksArrangeView& v) : view (v)
         {
             setWantsKeyboardFocus (true);
-            setTooltip ("Click to select. Drag an end to run it longer or shorter; hold Option to move only this block.");
+            setTooltip ("Click to select. Drag an end to run it longer or shorter, bar by bar. Hold Option to move only this block, Cmd to place it freely.");
         }
         BlocksArrangeView& view;
         ArrangeBlock data;
@@ -318,8 +469,8 @@ private:
         void mouseDrag (const juce::MouseEvent& e) override
         {
             if (edge == 0) return;
-            if (! dragging) { if (! e.mouseWasDraggedSinceMouseDown()) return; dragging = true; view.beginDrag (data.lane, data.clip); }
-            view.drag (edge > 0, e.getScreenX() - e.getMouseDownScreenX(), e.mods.isAltDown());
+            if (! dragging) { if (! e.mouseWasDraggedSinceMouseDown()) return; dragging = true; view.beginDrag (data.lane, data.clip, edge > 0); }
+            view.drag (e);
         }
         void mouseUp (const juce::MouseEvent&) override { if (dragging) view.endDrag(); dragging = false; }
         bool keyPressed (const juce::KeyPress& k) override
@@ -395,14 +546,14 @@ private:
     {
     public:
         Handle() { setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
-                   setTooltip ("Drag to move where this block ends. The next one follows; hold Option to leave it."); }
+                   setTooltip ("Drag to move where this block ends, bar by bar. The next one follows. Hold Option to leave it, Cmd to place it freely."); }
         std::function<void()> onBegin, onEnd;
-        std::function<void (int dx, bool alone)> onMove;
+        std::function<void (const juce::MouseEvent&)> onMove;
         void mouseDown (const juce::MouseEvent&) override { moved = false; }
         void mouseDrag (const juce::MouseEvent& e) override
         {
             if (! moved) { if (! e.mouseWasDraggedSinceMouseDown()) return; moved = true; if (onBegin) onBegin(); }
-            if (onMove) onMove (e.getScreenX() - e.getMouseDownScreenX(), e.mods.isAltDown());
+            if (onMove) onMove (e);
         }
         void mouseUp (const juce::MouseEvent&) override { if (moved && onEnd) onEnd(); moved = false; }
         void paint (juce::Graphics& g) override
@@ -449,6 +600,220 @@ private:
     struct Playhead : public juce::Component
     { void paint (juce::Graphics& g) override { g.fillAll (stemdeck::tokens::c (stemdeck::tokens::meterHot)); } };
 
+    // Bar lines over the board, beats once they can be told apart, and the stretch a
+    // selected handover covers.
+    class Guides : public juce::Component
+    {
+    public:
+        explicit Guides (BlocksArrangeView& v) : view (v) {}
+        void paint (juce::Graphics& g) override
+        {
+            namespace T = stemdeck::tokens;
+            const auto& m = view.model;
+            if (m.rows.empty() || m.grid == nullptr) return;
+            const int left = getX(), h = getHeight();
+            for (const auto& o : m.handovers)
+                if (o.index == m.selectedHandover)
+                {
+                    const int a = view.xOf (o.start) - left, b = view.xOf (o.end) - left;
+                    const int top = view.board.getY() - getY();
+                    g.setColour (T::c (T::blockInk).withAlpha (0.08f));
+                    g.fillRect (a, top, juce::jmax (2, b - a), h - top);
+                    g.setColour (T::c (T::blockInk).withAlpha (0.7f));
+                    g.fillRect (a, top, 1, h - top); g.fillRect (b, top, 1, h - top);
+                }
+            const bool beats = view.snapUnit() == BarGrid::Unit::beat;
+            const double bar = m.barSeconds / view.span() * view.board.getWidth();
+            int every = 1; while (every * bar < 14.0) every *= 2;
+            const auto& lines = m.grid->getLines();
+            auto it = std::lower_bound (lines.begin(), lines.end(), view.viewStart - 0.001, [] (const auto& l, double t) { return l.seconds < t; });
+            int number = (int) std::ceil (m.grid->barPosition (view.viewStart) - 0.001);
+            const double last = juce::jmin (view.viewStart + view.span(), juce::jmax (1.0, m.seconds));
+            for (; it != lines.end() && it->seconds <= last; ++it)
+            {
+                const bool shown = it->bar ? number % every == 0 : beats;
+                if (it->bar) ++number;
+                if (! shown) continue;
+                const int x = view.xOf (it->seconds) - left;
+                g.setColour (T::c (T::blockInk).withAlpha (it->bar ? (beats ? 0.34f : 0.16f) : 0.12f));
+                g.fillRect (x, it->bar ? 0 : view.board.getY() - getY(), 1, h);
+            }
+        }
+    private:
+        BlocksArrangeView& view;
+    };
+
+    // One handover, as a thing to take hold of.
+    class Pill : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        explicit Pill (BlocksArrangeView& v) : view (v)
+        {
+            setWantsKeyboardFocus (true);
+            setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+            setTooltip ("Drag to make this handover earlier or later: every stem in it moves together. "
+                        "Hold Shift to bring the next song along, Cmd to place it freely. Arrow keys move it a bar.");
+        }
+        ArrangeHandover data;
+        void mouseDown (const juce::MouseEvent&) override { dragging = false; select(); }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (! dragging) { if (! e.mouseWasDraggedSinceMouseDown()) return; dragging = true; if (view.callbacks.onHandoverBegin) view.callbacks.onHandoverBegin (data.index); }
+            view.dragHandover (e);
+        }
+        void mouseUp (const juce::MouseEvent&) override { if (dragging) view.endHandover(); dragging = false; }
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            if (k == juce::KeyPress::returnKey) { select(); return true; }
+            const int code = k.getKeyCode();
+            if (code != juce::KeyPress::leftKey && code != juce::KeyPress::rightKey) return false;
+            if (view.callbacks.onHandoverNudge) view.callbacks.onHandoverNudge (data.index, code == juce::KeyPress::rightKey ? 1.0 : -1.0, k.getModifiers().isShiftDown());
+            return true;
+        }
+        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+        {
+            return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::button,
+                juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [this] { select(); }));
+        }
+        void paint (juce::Graphics& g) override
+        {
+            namespace T = stemdeck::tokens;
+            const bool selected = data.index == view.model.selectedHandover;
+            auto r = getLocalBounds().toFloat().reduced (1.0f, 3.0f);
+            g.setColour (T::c (selected ? T::blockInk : isMouseOver() ? T::bgControlHover : T::bgControl));
+            g.fillRoundedRectangle (r, T::radiusControl);
+            g.setColour (T::c (selected ? T::barText : T::fgPrimary));
+            g.setFont (T::display (T::tBody));
+            const auto c = r.getCentre();
+            const bool arrows = r.getWidth() >= 84.0f;
+            g.drawText (data.name, r.reduced (arrows ? 16.0f : 2.0f, 0.0f), juce::Justification::centred, false);
+            if (arrows)
+                for (const float d : { -1.0f, 1.0f })
+                {
+                    const float x = d < 0.0f ? r.getX() + 8.0f : r.getRight() - 8.0f;
+                    juce::Path p; p.startNewSubPath (x - d * 2.0f, c.y - 4.0f); p.lineTo (x + d * 2.0f, c.y); p.lineTo (x - d * 2.0f, c.y + 4.0f);
+                    g.strokePath (p, juce::PathStrokeType (1.6f));
+                }
+            if (hasKeyboardFocus (true)) { g.setColour (T::c (T::fgPrimary)); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.75f), T::radiusControl + 1.0f, 1.5f); }
+        }
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+        void focusGained (FocusChangeType) override { repaint(); }
+        void focusLost (FocusChangeType) override { repaint(); }
+    private:
+        void select() { if (view.callbacks.onSelectHandover) view.callbacks.onSelectHandover (data.index); }
+        BlocksArrangeView& view;
+        bool dragging = false;
+    };
+
+    // Where a drag would land, beside the pointer.
+    struct Bubble : public juce::Component
+    {
+        juce::String text;
+        static juce::Font font() { return stemdeck::tokens::display (14.0f); }
+        int widthFor (const juce::String& s) const { return (int) std::ceil (juce::GlyphArrangement::getStringWidth (font(), s)) + 24; }
+        void paint (juce::Graphics& g) override
+        {
+            namespace T = stemdeck::tokens;
+            g.setColour (T::c (T::barFace)); g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+            g.setColour (T::c (T::barText)); g.setFont (font());
+            g.drawFittedText (text, getLocalBounds().reduced (10, 0), juce::Justification::centred, 1, 0.8f);
+        }
+    };
+    struct Scrolled : public juce::ScrollBar::Listener
+    {
+        explicit Scrolled (BlocksArrangeView& v) : view (v) {}
+        void scrollBarMoved (juce::ScrollBar*, double start) override
+        { if (std::abs (start - view.viewStart) > 1.0e-6) { view.viewStart = start; view.clampView(); view.resized(); view.repaint(); } }
+        BlocksArrangeView& view;
+    };
+
+    // Pills stand over the stretch they cover; a short one keeps a size a hand can hit.
+    // They are reused, never deleted: one may be under the pointer.
+    void placePills()
+    {
+        while (pills.size() < model.handovers.size())
+        {
+            pills.push_back (std::make_unique<Pill> (*this));
+            addChildComponent (*pills.back());
+        }
+        int free = pillBounds.getX();
+        for (size_t i = 0; i < pills.size(); ++i)
+        {
+            auto& p = *pills[i];
+            const bool used = i < model.handovers.size() && ! pillBounds.isEmpty();
+            if (! used) { p.setVisible (false); continue; }
+            p.data = model.handovers[i];
+            const int a = xOf (p.data.start), b = xOf (p.data.end);
+            const bool onScreen = b >= pillBounds.getX() && a <= pillBounds.getRight();
+            const int need = 58, mid = (juce::jmax (a, pillBounds.getX()) + juce::jmin (b, pillBounds.getRight())) / 2;
+            int left = juce::jmax (a, pillBounds.getX()), right = juce::jmin (b, pillBounds.getRight());
+            if (right - left < need) { left = mid - need / 2; right = left + need; }
+            if (right > pillBounds.getRight()) { left -= right - pillBounds.getRight(); right = pillBounds.getRight(); }
+            left = juce::jmax (left, free);
+            const bool fits = onScreen && right - left >= 40;
+            p.setVisible (fits);
+            if (! fits) continue;
+            p.setBounds (left, pillBounds.getY(), right - left, pillBounds.getHeight());
+            free = right + 2;
+            const auto title = "Handover " + p.data.name + ", " + (model.grid != nullptr ? model.grid->name (p.data.start) + " to " + model.grid->name (p.data.end).toLowerCase() : clock (p.data.start));
+            if (p.getTitle() != title) p.setTitle (title);
+            p.repaint();
+        }
+    }
+
+    // Songs and their sections, two lines at most: while one plays into the next.
+    void placeSongs (juce::Rectangle<int>& area, bool compact)
+    {
+        songLine.assign (model.songs.size(), -1);
+        std::vector<double> ends;
+        for (size_t i = 0; i < model.songs.size(); ++i)
+        {
+            if (model.songs[i].sections.empty()) continue;
+            int line = -1;
+            for (int l = 0; l < (int) ends.size() && line < 0; ++l) if (model.songs[i].start >= ends[(size_t) l] - 0.01) line = l;
+            if (line < 0 && ends.size() < 2) { line = (int) ends.size(); ends.push_back (0.0); }
+            if (line < 0) continue;
+            ends[(size_t) line] = model.songs[i].end;
+            songLine[i] = line;
+        }
+        songLineHeight = compact ? 15 : 18;
+        songBounds = ends.empty() || area.getHeight() < 240 ? juce::Rectangle<int>()
+                   : area.removeFromTop ((int) ends.size() * songLineHeight).withTrimmedLeft (nameWidth());
+        if (! songBounds.isEmpty()) area.removeFromTop (stemdeck::tokens::gap3);
+    }
+    void paintSongs (juce::Graphics& g)
+    {
+        namespace T = stemdeck::tokens;
+        if (songBounds.isEmpty()) return;
+        juce::Graphics::ScopedSaveState save (g);
+        g.setColour (T::c (T::fgMuted)); g.setFont (T::ui (T::tSmall));
+        g.drawText ("Sections", kMargin, songBounds.getY(), nameWidth() - 4, songLineHeight, juce::Justification::centredLeft, true);
+        g.reduceClipRegion (songBounds);
+        for (size_t i = 0; i < model.songs.size(); ++i)
+        {
+            if (songLine[i] < 0) continue;
+            const int y = songBounds.getY() + songLine[i] * songLineHeight;
+            bool first = true;
+            for (const auto& s : model.songs[i].sections)
+            {
+                const int a = xOf (s.start), b = xOf (s.end);
+                if (b <= songBounds.getX() || a >= songBounds.getRight()) { first = false; continue; }
+                auto r = juce::Rectangle<int> (a, y, juce::jmax (1, b - a - 1), songLineHeight - 2);
+                g.setColour (T::c (T::bgPanel).interpolatedWith (T::c (T::bgWell2), juce::jlimit (0.0f, 1.0f, s.energy)));
+                g.fillRect (r);
+                g.setColour (T::c (T::fgFaint));
+                g.fillRect (r.withWidth (2));
+                g.setColour (T::c (T::fgSecondary));
+                g.setFont (T::ui (T::tLabel));
+                const auto words = (first ? model.songs[i].letter + " " : juce::String()) + s.name;
+                auto text = r.withLeft (juce::jmax (r.getX(), songBounds.getX())).withTrimmedLeft (5);
+                if (text.getWidth() >= 14) g.drawText (words, text, juce::Justification::centredLeft, true);
+                first = false;
+            }
+        }
+    }
+
     void rebuild()
     {
         blocks.clear(); names.clear();
@@ -467,8 +832,10 @@ private:
                 blocks.push_back (std::move (c));
             }
         }
+        guides.toFront (false);
         handle.toFront (false);
         playhead.toFront (false);
+        bubble.toFront (false);
     }
 
     void pushState()
@@ -481,7 +848,10 @@ private:
             n.setTitle (row.name + (row.on ? ", on" : ", off"));
         }
         for (auto& b : blocks)
-            if (const auto t = (b->data.letter + " " + b->data.title + ", " + clock (b->data.start) + " to " + clock (b->data.end)).trim(); b->getTitle() != t) b->setTitle (t);
+        {
+            const auto at = [this] (double s) { return model.grid != nullptr ? model.grid->name (s) : clock (s); };
+            if (const auto t = (b->data.letter + " " + b->data.title + ", " + at (b->data.start) + " to " + at (b->data.end).toLowerCase()).trim(); b->getTitle() != t) b->setTitle (t);
+        }
         auto name = [] (juce::Button& b, const juce::String& t) { if (b.getButtonText() != t) { b.setButtonText (t); b.setTitle (t); } };
         name (play, model.playing ? "Stop" : "Play from here");
         name (give, model.giveLabel.isNotEmpty() ? model.giveLabel : juce::String ("Hand over now"));
@@ -489,6 +859,22 @@ private:
         name (record, model.recording ? "Recording" : model.hasTake ? "Record another take" : "Record a take");
         name (tempo, model.tempo);
         name (offer, model.offer);
+        name (longer, model.longerLabel); name (shorter, model.shorterLabel);
+        const auto tip = [] (BlockButton& b, const juce::String& t) { if (b.getTooltip() != t) b.setTooltip (t); };
+        const bool moving = model.selectedHandover >= 0;
+        tip (longer, moving ? "Move the whole handover 8 bars later. Hold Shift to bring the next song along." : "Pull the end 8 bars later. The next block follows.");
+        tip (shorter, moving ? "Move the whole handover 8 bars earlier. Hold Shift to bring the next song along." : "Pull the end 8 bars earlier. The next block follows.");
+        const auto step = [&] (BlockButton& b, const char* verb, bool can, const juce::String& what)
+        {
+            // The name goes on the button when it fits, and is always in the tooltip.
+            const auto full = can && what.isNotEmpty() ? juce::String (verb) + ": " + what : juce::String (verb);
+            const bool fits = juce::GlyphArrangement::getStringWidth (stemdeck::tokens::display (14.0f), full) <= (float) (b.getWidth() - 2 * stemdeck::tokens::gap6);
+            if (const auto words = fits ? full : juce::String (verb); b.getButtonText() != words) b.setButtonText (words);
+            if (b.getTitle() != full) b.setTitle (full);
+            tip (b, can ? full : "Nothing to " + juce::String (verb).toLowerCase());
+        };
+        step (undo, "Undo", model.canUndo, model.undoStep); step (redo, "Redo", model.canRedo, model.redoStep);
+        redo.setEnabled (model.canRedo);
         longer.setEnabled (model.canLonger); shorter.setEnabled (model.canShorter);
         fade.setEnabled (model.canFade); give.setEnabled (model.canGive); undo.setEnabled (model.canUndo);
         play.setEnabled (model.hasTake && ! model.recording); record.setEnabled (! model.recording);
@@ -516,8 +902,8 @@ private:
         playhead.setVisible (show);
         if (show) playhead.setBounds (xOf (model.position) - 1, ruler.getBottom() - 6, 3, barBounds.getY() - ruler.getBottom() + 4);
     }
-    std::array<BlockButton*, 11> buttons()
-    { return { &longer, &shorter, &fade, &give, &play, &record, &undo, &all, &tempo, &exportMix, &offer }; }
+    std::array<BlockButton*, 12> buttons()
+    { return { &longer, &shorter, &fade, &give, &play, &record, &undo, &redo, &all, &tempo, &exportMix, &offer }; }
 
     void layoutBar (bool compact)
     {
@@ -527,7 +913,7 @@ private:
         auto inner = barBounds.reduced (kMargin, 0);
         inner = inner.withSizeKeepingCentre (inner.getWidth(), h * 2 + rowGap);
         const bool offering = model.offer.isNotEmpty();
-        const auto cells = L::columns (inner, { L::Item::flexible (200, 330, 1.0f, 9, T::gap10), L::Item::fixed (juce::jmin (560, inner.getWidth() * 56 / 100), 10, 0) });
+        const auto cells = L::columns (inner, { L::Item::flexible (200, 330, 1.0f, 9, T::gap10), L::Item::fixed (juce::jmin (740, inner.getWidth() * 60 / 100), 10, 0) });
         wordsBounds = cells[0];
         auto right = inner.withLeft (cells[1].isEmpty() ? inner.getX() : cells[1].getX() - juce::jmin (90, juce::jmax (0, cells[0].getWidth() - 330)));
         wordsBounds.setRight (right.getX() - T::gap10);
@@ -535,8 +921,9 @@ private:
         auto place = [] (juce::Component& c, juce::Rectangle<int> b) { c.setVisible (! b.isEmpty()); c.setBounds (b); };
         const auto a = L::columns (top, { L::Item::flexible (92, 122, 0.0f, 9, T::gap6), L::Item::flexible (96, 130, 0.0f, 9, T::gap6),
                                           L::Item::flexible (90, 120, 0.0f, 8, T::gap6), L::Item::flexible (94, 124, 0.0f, 8, T::gap6),
-                                          L::Item::flexible (0, 0, 1.0f, 1, 0), L::Item::fixed (64, 7, 0) });
-        place (longer, a[0]); place (shorter, a[1]); place (fade, a[2]); place (give, a[3]); place (undo, a[5]);
+                                          L::Item::flexible (0, 0, 0.2f, 1, 0), L::Item::flexible (64, 150, 1.0f, 7, T::gap6),
+                                          L::Item::flexible (60, 64, 0.3f, 7, 0) });
+        place (longer, a[0]); place (shorter, a[1]); place (fade, a[2]); place (give, a[3]); place (undo, a[5]); place (redo, a[6]);
         const auto b = L::columns (right, { L::Item::flexible (104, 134, 0.0f, 9, T::gap6),
                                             L::Item::flexible (130, 162, 0.0f, 8, T::gap6),
                                             L::Item::flexible (74, 84, 0.0f, 6, T::gap6),
@@ -551,16 +938,24 @@ private:
     ArrangeModel model;
     std::vector<std::unique_ptr<Block>> blocks;
     std::vector<std::unique_ptr<RowName>> names;
-    juce::Rectangle<int> barBounds, wordsBounds, ruler, board;
-    int firstRow = 0, shownRows = 0, dragLane = -1, dragClip = -1;
+    std::vector<std::unique_ptr<Pill>> pills;
+    juce::Rectangle<int> barBounds, wordsBounds, ruler, board, pillBounds, songBounds;
+    std::vector<int> songLine;                   // per song; -1 = not shown
+    int firstRow = 0, shownRows = 0, songLineHeight = 18;
     float wheel = 0.0f;
     double zoom = 1.0, viewStart = 0.0;
     Handle handle;
+    Guides guides { *this };
     Playhead playhead;
+    Bubble bubble;
+    juce::ScrollBar scroll { false };
+    Scrolled scrolled { *this };
+    BlockButton zoomOut { juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")), BlockButton::Style::control },
+                zoomIn { "+", BlockButton::Style::control }, zoomFit { "Fit", BlockButton::Style::control };
     BlockButton longer { "8 bars longer", BlockButton::Style::bar }, shorter { "8 bars shorter", BlockButton::Style::bar },
                 fade { "Fade the end", BlockButton::Style::bar }, give { "Hand over now", BlockButton::Style::bar },
                 play { "Play from here", BlockButton::Style::barPrimary }, record { "Record a take", BlockButton::Style::bar },
-                undo { "Undo", BlockButton::Style::bar }, all { "All tracks", BlockButton::Style::bar },
+                undo { "Undo", BlockButton::Style::bar }, redo { "Redo", BlockButton::Style::bar }, all { "All tracks", BlockButton::Style::bar },
                 tempo { "Tempo", BlockButton::Style::bar }, exportMix { "Export mix", BlockButton::Style::barPrimary },
                 offer { "Split into stems", BlockButton::Style::barPrimary };
 

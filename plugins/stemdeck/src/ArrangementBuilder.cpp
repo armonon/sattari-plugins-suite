@@ -327,7 +327,7 @@ juce::var ArrangementBuilder::buildArrangementJson (const std::vector<Performanc
 
     juce::Array<juce::var> masterAutomation;
     addAutomationLane (masterAutomation, "crossfader", "Crossfader", automationPointsFor (sourceEvents, { "crossfader" }));
-    addAutomationLane (masterAutomation, "tempo", "Global Master Tempo", automationPointsFor (sourceEvents, { "master_bpm", "host_sync", "beat_sync" }));
+    addAutomationLane (masterAutomation, "tempo", "Global Master Tempo", automationPointsFor (sourceEvents, { "master_bpm", "master_clock", "host_sync", "beat_sync" }));
     addAutomationLane (masterAutomation, "gain", "Master Gain + Limiter", automationPointsFor (sourceEvents, { "master_gain", "limiter_ceiling" }));
     addAutomationLane (masterAutomation, "fx", "Master FX + Smart Master", automationPointsFor (sourceEvents, { "master_fx", "master_fx_x", "master_fx_y", "smart_master_on", "smart_master_mode", "smart_master_amount", "fx" }));
     lanes.add (objectWith ({

@@ -551,8 +551,7 @@ void MainPluginEditor::timerCallback()
 
     if (arrangementView.isVisible())
     {
-        undoButton.setEnabled (arrangementView.canUndo());
-        redoButton.setEnabled (arrangementView.canRedo());
+        refreshUndoControls();
 
         // Arrangement transport feedback: moving playhead + button state.
         const bool arrPlaying = processorRef.isArrangementPlaying();

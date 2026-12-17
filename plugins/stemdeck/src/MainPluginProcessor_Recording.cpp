@@ -115,6 +115,8 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         // play_stop, so the builder sees Session take the channel over.
         sessionCaptureRead.store (sessionCaptureWrite.load());
         sessionCaptureDropped.store (0);
+        clockNotesRead.store (clockNotesWrite.load());
+        clockNoted = false;
         for (int slot = 0; slot < numDecks; ++slot)
             if (channelIdForSlot (slot) >= 0 && sessionClips.uiOwned (slot))
             {

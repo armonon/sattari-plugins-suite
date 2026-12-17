@@ -240,12 +240,21 @@ void MainPluginEditor::selectPerformanceTake (int delta)
         recordStatus.setText ("No alternate takes yet", juce::dontSendNotification);
         return;
     }
-    syncCurrentTakeToHistory();
-    selectedPerformanceTake = juce::jlimit (
+    const int wanted = juce::jlimit (
         0, (int) performanceTakeHistory.size() - 1,
         juce::jmax (0, selectedPerformanceTake) + delta);
-    arrangementView.fromState (
-        performanceTakeHistory[(size_t) selectedPerformanceTake]);
+    if (wanted != selectedPerformanceTake) checkpointSessionUndo ("Switch take");
+    syncCurrentTakeToHistory();
+    selectedPerformanceTake = wanted;
+    {
+        // Edits to the take being left stay in the history, behind the switch.
+        const juce::ScopedValueSetter<bool> keep (restoringHistory, true);
+        auto stacks = arrangementView.takeUndoStacks();
+        arrangementView.fromState (
+            performanceTakeHistory[(size_t) selectedPerformanceTake]);
+        arrangementView.setUndoStacks (std::move (stacks));
+    }
+    blockLane = blockClip = handoverSelected = -1;
     recordStatus.setText ("Take " + juce::String (selectedPerformanceTake + 1)
                           + " of " + juce::String ((int) performanceTakeHistory.size()),
                           juce::dontSendNotification);

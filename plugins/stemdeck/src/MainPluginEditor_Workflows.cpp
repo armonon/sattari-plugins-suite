@@ -157,51 +157,6 @@ juce::String MainPluginEditor::buildDiagnosticsReport() const
     return report;
 }
 
-void MainPluginEditor::checkpointSessionUndo (const juce::String& label)
-{
-    if (restoringSessionUndo)
-        return;
-    auto state = makeProjectState();
-    state.setProperty ("undoLabel", label, nullptr);
-    sessionUndoStack.push_back (std::move (state));
-    if (sessionUndoStack.size() > 24)
-        sessionUndoStack.erase (sessionUndoStack.begin());
-    sessionRedoStack.clear();
-}
-
-void MainPluginEditor::undoSessionAction()
-{
-    if (sessionUndoStack.empty())
-    {
-        recordStatus.setText ("Nothing else to undo", juce::dontSendNotification);
-        return;
-    }
-    auto current = makeProjectState();
-    auto target = sessionUndoStack.back();
-    sessionUndoStack.pop_back();
-    sessionRedoStack.push_back (std::move (current));
-    const auto label = target.getProperty ("undoLabel", "session change").toString();
-    restoringSessionUndo = true;
-    restoreProjectState (target, "undo: " + label);
-    restoringSessionUndo = false;
-}
-
-void MainPluginEditor::redoSessionAction()
-{
-    if (sessionRedoStack.empty())
-    {
-        recordStatus.setText ("Nothing else to redo", juce::dontSendNotification);
-        return;
-    }
-    auto current = makeProjectState();
-    auto target = sessionRedoStack.back();
-    sessionRedoStack.pop_back();
-    sessionUndoStack.push_back (std::move (current));
-    restoringSessionUndo = true;
-    restoreProjectState (target, "redo session change");
-    restoringSessionUndo = false;
-}
-
 void MainPluginEditor::showSessionHistory()
 {
     auto panel = std::make_unique<stemdeck::SessionHistoryPanel> (
