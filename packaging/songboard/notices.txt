@@ -1,0 +1,50 @@
+# Third-party licence texts that ship in every bundle, in Contents/Resources/Licenses.
+# Read by scripts/third_party_notices.sh. The release stops if one is missing.
+#
+#   when | file name in the bundle | source, from the repo root
+#
+# when: always, onnx (ONNX Runtime is built in), or a model: demucs, scnet, beat.
+# skip: a licence file we found in JUCE or Rubber Band whose code is NOT in the
+# product; the third field says why. A licence file there that is neither listed nor
+# skipped also stops the release, so a library update cannot add one unnoticed.
+
+always | Songboard-LICENSE.txt            | LICENSE
+always | Songboard-LICENSING.md           | LICENSING.md
+always | Mixxx-NOTICE.txt                 | packaging/songboard/licences/Mixxx-NOTICE.txt
+
+always | JUCE-LICENSE.md                  | third_party/JUCE/LICENSE.md
+always | AudioUnitSDK-Apache-2.0.txt      | third_party/JUCE/modules/juce_audio_plugin_client/AU/AudioUnitSDK/LICENSE.txt
+always | VST3-SDK-MIT.txt                 | third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt
+always | VST3-SDK-base-LICENSE.txt        | third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/base/LICENSE.txt
+always | VST3-SDK-interfaces-LICENSE.txt  | third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/pluginterfaces/LICENSE.txt
+always | VST3-SDK-public-LICENSE.txt      | third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/public.sdk/LICENSE.txt
+always | FLAC-BSD.txt                     | third_party/JUCE/modules/juce_audio_formats/codecs/flac/Flac Licence.txt
+always | Ogg-Vorbis-BSD.txt               | third_party/JUCE/modules/juce_audio_formats/codecs/oggvorbis/Ogg Vorbis Licence.txt
+always | libvorbis-COPYING.txt            | third_party/JUCE/modules/juce_audio_formats/codecs/oggvorbis/libvorbis-1.3.7/COPYING
+always | HarfBuzz-COPYING.txt             | third_party/JUCE/modules/juce_graphics/fonts/harfbuzz/COPYING
+always | SheenBidi-Apache-2.0.txt         | third_party/JUCE/modules/juce_graphics/unicode/sheenbidi/LICENSE
+always | libpng-LICENSE.txt               | third_party/JUCE/modules/juce_graphics/image_formats/pnglib/LICENSE
+always | zlib-LICENSE.txt                 | third_party/JUCE/modules/juce_core/zip/zlib/LICENSE
+always | IJG-jpeglib-README.txt           | third_party/JUCE/modules/juce_graphics/image_formats/jpglib/README
+always | IJG-jpeglib-NOTICE.txt           | packaging/songboard/licences/JPEG-NOTICE.txt
+
+always | RubberBand-COPYING.txt           | third_party/rubberband/COPYING
+always | KissFFT-COPYING.txt              | third_party/rubberband/src/ext/kissfft/COPYING
+always | KissFFT-BSD-3-Clause.txt         | packaging/songboard/licences/KissFFT-BSD-3-Clause.txt
+always | Speex-BSD.txt                    | third_party/rubberband/src/ext/speex/COPYING
+always | Pommier-zlib.txt                 | packaging/songboard/licences/Pommier-zlib.txt
+
+onnx   | ONNXRuntime-LICENSE.txt          | third_party/onnxruntime-osx-universal2-*/LICENSE
+onnx   | ONNXRuntime-ThirdPartyNotices.txt | third_party/onnxruntime-osx-universal2-*/ThirdPartyNotices.txt
+
+beat   | BeatThis-MIT.txt                 | packaging/songboard/licences/BeatThis-MIT.txt
+demucs | Demucs-code-MIT.txt              | packaging/songboard/licences/Demucs-code-MIT.txt
+scnet  | SCNet-MIT.txt                    | plugins/stemdeck/native/Licenses/SCNet-MIT.txt
+scnet  | Demixr-MIT.txt                   | plugins/stemdeck/native/Licenses/Demixr-MIT.txt
+
+skip | third_party/JUCE/modules/juce_audio_devices/native/asio/       | Windows ASIO only, not built
+skip | third_party/JUCE/modules/juce_audio_devices/native/oboe/       | Android only
+skip | third_party/JUCE/modules/juce_audio_plugin_client/AAX/         | no AAX format
+skip | third_party/JUCE/modules/juce_audio_processors_headless/format_types/LV2_SDK/ | no LV2 format, LV2 hosting off
+skip | third_party/JUCE/modules/juce_box2d/                           | module not linked
+skip | third_party/JUCE/modules/juce_javascript/                      | module not linked

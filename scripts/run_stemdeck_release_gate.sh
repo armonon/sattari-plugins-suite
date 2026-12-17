@@ -48,33 +48,33 @@ release="$build_dir/SattariStemDeck_artefacts/Release"
 stage="$build_dir/validated-stage"
 rm -rf "$stage"
 mkdir -p "$stage"
-ditto "$release/Standalone/Sattari StemDeck.app" "$stage/Sattari StemDeck.app"
-ditto "$release/AU/Sattari StemDeck.component" "$stage/Sattari StemDeck.component"
-ditto "$release/VST3/Sattari StemDeck.vst3" "$stage/Sattari StemDeck.vst3"
+ditto "$release/Standalone/Sattari Songboard.app" "$stage/Sattari Songboard.app"
+ditto "$release/AU/Sattari Songboard.component" "$stage/Sattari Songboard.component"
+ditto "$release/VST3/Sattari Songboard.vst3" "$stage/Sattari Songboard.vst3"
 
-for bundle in "$stage/Sattari StemDeck.app" \
-              "$stage/Sattari StemDeck.component" \
-              "$stage/Sattari StemDeck.vst3"; do
+for bundle in "$stage/Sattari Songboard.app" \
+              "$stage/Sattari Songboard.component" \
+              "$stage/Sattari Songboard.vst3"; do
   "$repo_root/scripts/selfcontain_onnx.sh" "$bundle"
   codesign --verify --deep --strict --verbose=2 "$bundle"
 done
-"$repo_root/scripts/validate_stemdeck_app_bundle.sh" "$stage/Sattari StemDeck.app"
+"$repo_root/scripts/validate_stemdeck_app_bundle.sh" "$stage/Sattari Songboard.app"
 
 if [[ -x /Applications/pluginval.app/Contents/MacOS/pluginval ]]; then
   /Applications/pluginval.app/Contents/MacOS/pluginval \
-    --validate-in-process --strictness-level 5 "$stage/Sattari StemDeck.vst3"
+    --validate-in-process --strictness-level 5 "$stage/Sattari Songboard.vst3"
 fi
 
 if [[ "$(uname -s)" == Darwin ]]; then
   # auval resolves by component ID, not by bundle path. Never certify a stale
   # installed component as the just-built AU, or silently replace a user's AU.
-  installed_au="${STEMDECK_GATE_INSTALLED_AU:-$HOME/Library/Audio/Plug-Ins/Components/Sattari StemDeck.component}"
-  if [[ -d "/Library/Audio/Plug-Ins/Components/Sattari StemDeck.component" ]]; then
+  installed_au="${STEMDECK_GATE_INSTALLED_AU:-$HOME/Library/Audio/Plug-Ins/Components/Sattari Songboard.component}"
+  if [[ -d "/Library/Audio/Plug-Ins/Components/Sattari Songboard.component" ]]; then
     echo "AU validation ambiguous: a system-wide StemDeck AU is also installed." >&2
     exit 2
   fi
-  if ! cmp -s "$stage/Sattari StemDeck.component/Contents/MacOS/Sattari StemDeck" \
-               "$installed_au/Contents/MacOS/Sattari StemDeck"; then
+  if ! cmp -s "$stage/Sattari Songboard.component/Contents/MacOS/Sattari Songboard" \
+               "$installed_au/Contents/MacOS/Sattari Songboard"; then
     echo "AU NOT VERIFIED: install the exact staged AU in an isolated test account, then rerun with STEMDECK_GATE_FRESH=0." >&2
     exit 2
   fi
@@ -88,7 +88,7 @@ if [[ "$(uname -s)" == Darwin ]]; then
   }
 fi
 
-archive="$build_dir/Sattari-StemDeck-validated.zip"
+archive="$build_dir/Sattari-Songboard-validated.zip"
 rm -f "$archive"
 ditto -c -k --sequesterRsrc --keepParent "$stage" "$archive"
 shasum -a 256 "$archive" > "$archive.sha256"

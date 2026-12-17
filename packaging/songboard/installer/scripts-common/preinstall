@@ -1,0 +1,20 @@
+#!/bin/sh
+# The product was renamed from "Sattari StemDeck" to "Sattari Songboard" with the
+# same bundle id and the same AU/VST3 plug-in ids. An old-named copy left beside
+# the new one would register the SAME plug-in twice (AU aumu/Sd01/Satr), and a
+# host then picks one at random. Remove only old-named bundles in the
+# system-wide locations this installer writes to, and only when their bundle id
+# proves they are this product. Per-user copies (~/Library, ~/Applications) are
+# left alone: see "Read Me" in the disk image.
+for old in "/Applications/Sattari StemDeck.app" \
+           "/Library/Audio/Plug-Ins/Components/Sattari StemDeck.component" \
+           "/Library/Audio/Plug-Ins/VST3/Sattari StemDeck.vst3"; do
+  if [ -d "$old" ]; then
+    id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$old/Contents/Info.plist" 2>/dev/null)
+    if [ "$id" = "com.Sattari.SattariStemDeck" ]; then
+      /bin/rm -rf "$old"
+      echo "Removed superseded $old"
+    fi
+  fi
+done
+exit 0

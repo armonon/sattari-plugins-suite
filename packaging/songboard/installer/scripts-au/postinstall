@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refresh the Audio Unit registry so hosts see the new component without a reboot.
+/usr/bin/killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
+exit 0

@@ -1,0 +1,109 @@
+Sattari Songboard 0.5.0 release audit
+date_utc: 2026-12-17T15:13:01Z
+source_commit: 239424f (+uncommitted changes)
+mode: DRY RUN (ad-hoc, unsigned, not notarized)
+gates: SKIPPED
+bundle_id: com.Sattari.SattariStemDeck   min_macos: 14.0   archs: arm64
+onnx: ON   models_bundled: OFF   coreml_stems: ON (arm64 half only, macOS 14+ at run time)
+coreml_real_song_gate: NOT RUN (set STEMDECK_GATE_SONG)
+
+### Sattari Songboard.app
+Info.plist:
+  {
+    "CFBundleDisplayName" => "Sattari Songboard"
+    "CFBundleExecutable" => "Sattari Songboard"
+    "CFBundleIconFile" => "Icon.icns"
+    "CFBundleIdentifier" => "com.Sattari.SattariStemDeck"
+    "CFBundleName" => "Sattari Songboard"
+    "CFBundlePackageType" => "APPL"
+    "CFBundleShortVersionString" => "0.5.0"
+    "CFBundleSignature" => "????"
+    "CFBundleVersion" => "0.5.0"
+    "LSMinimumSystemVersion" => "14.0"
+    "NSHighResolutionCapable" => true
+    "NSHumanReadableCopyright" => "Copyright © 2026 Sattari Audio. Free software under the GNU GPL v3."
+    "NSMicrophoneUsageDescription" => "Sattari Songboard records the audio inputs you add as channels (microphone, turntable or line in)."
+  }
+size: 132M
+  Contents/MacOS/Sattari Songboard: archs=[arm64] minos=[14.0] id=com.Sattari.SattariStemDeck team=not set flags=adhoc,runtime entitlements={"com.apple.security.device.audio-input":true,"com.apple.security.cs.disable-library-validation":true}
+  Contents/MacOS/StemDeckPluginSandbox: archs=[arm64] minos=[14.0] id=com.Sattari.SattariStemDeck.PluginSandbox team=not set flags=adhoc,runtime entitlements={"com.apple.security.cs.disable-library-validation":true}
+  Contents/Frameworks/libonnxruntime.1.22.0.dylib: archs=[x86_64 arm64] minos=[13.3] id=libonnxruntime.1 team=not set flags=adhoc,runtime entitlements={}
+  note: Contents/Frameworks/libonnxruntime.1.22.0.dylib embeds build-machine paths (e.g. /Users/runner/work/1/s/onnxruntime/core/session/IOBinding.cc); harmless, but leaks the build path
+  model scnet_coreml.mlmodelc: present, identical to the compiled model
+
+### Sattari Songboard.component
+Info.plist:
+  {
+    "AudioComponents" => [
+      0 => {
+        "description" => "Sattari Songboard"
+        "factoryFunction" => "Sattari_SongboardAUFactory"
+        "manufacturer" => "Satr"
+        "name" => "Sattari: Sattari Songboard"
+        "resourceUsage" => {
+          "network.client" => true
+          "temporary-exception.files.all.read-write" => true
+        }
+        "subtype" => "Sd01"
+        "type" => "aumu"
+        "version" => 1280
+      }
+    ]
+    "CFBundleDisplayName" => "Sattari Songboard"
+    "CFBundleExecutable" => "Sattari Songboard"
+    "CFBundleIconFile" => "Icon.icns"
+    "CFBundleIdentifier" => "com.Sattari.SattariStemDeck"
+    "CFBundleName" => "Sattari Songboard"
+    "CFBundlePackageType" => "BNDL"
+    "CFBundleShortVersionString" => "0.5.0"
+    "CFBundleSignature" => "????"
+    "CFBundleVersion" => "0.5.0"
+    "LSMinimumSystemVersion" => "14.0"
+    "NSHighResolutionCapable" => true
+    "NSHumanReadableCopyright" => "Copyright © 2026 Sattari Audio. Free software under the GNU GPL v3."
+  }
+size: 131M
+  Contents/MacOS/Sattari Songboard: archs=[arm64] minos=[14.0] id=com.Sattari.SattariStemDeck team=not set flags=adhoc,runtime entitlements={}
+  Contents/MacOS/StemDeckPluginSandbox: archs=[arm64] minos=[14.0] id=com.Sattari.SattariStemDeck.PluginSandbox team=not set flags=adhoc,runtime entitlements={"com.apple.security.cs.disable-library-validation":true}
+  Contents/Frameworks/libonnxruntime.1.22.0.dylib: archs=[x86_64 arm64] minos=[13.3] id=libonnxruntime.1 team=not set flags=adhoc,runtime entitlements={}
+  note: Contents/Frameworks/libonnxruntime.1.22.0.dylib embeds build-machine paths (e.g. /Users/runner/work/1/s/onnxruntime/core/session/IOBinding.cc); harmless, but leaks the build path
+  model scnet_coreml.mlmodelc: present, identical to the compiled model
+
+### Sattari Songboard.vst3
+Info.plist:
+  {
+    "CFBundleDisplayName" => "Sattari Songboard"
+    "CFBundleExecutable" => "Sattari Songboard"
+    "CFBundleIconFile" => "Icon.icns"
+    "CFBundleIdentifier" => "com.Sattari.SattariStemDeck"
+    "CFBundleName" => "Sattari Songboard"
+    "CFBundlePackageType" => "BNDL"
+    "CFBundleShortVersionString" => "0.5.0"
+    "CFBundleSignature" => "????"
+    "CFBundleVersion" => "0.5.0"
+    "LSMinimumSystemVersion" => "14.0"
+    "NSHighResolutionCapable" => true
+    "NSHumanReadableCopyright" => "Copyright © 2026 Sattari Audio. Free software under the GNU GPL v3."
+  }
+size: 131M
+  Contents/MacOS/Sattari Songboard: archs=[arm64] minos=[14.0] id=com.Sattari.SattariStemDeck team=not set flags=adhoc,runtime entitlements={}
+  Contents/MacOS/StemDeckPluginSandbox: archs=[arm64] minos=[14.0] id=com.Sattari.SattariStemDeck.PluginSandbox team=not set flags=adhoc,runtime entitlements={"com.apple.security.cs.disable-library-validation":true}
+  Contents/Frameworks/libonnxruntime.1.22.0.dylib: archs=[x86_64 arm64] minos=[13.3] id=libonnxruntime.1 team=not set flags=adhoc,runtime entitlements={}
+  note: Contents/Frameworks/libonnxruntime.1.22.0.dylib embeds build-machine paths (e.g. /Users/runner/work/1/s/onnxruntime/core/session/IOBinding.cc); harmless, but leaks the build path
+  model scnet_coreml.mlmodelc: present, identical to the compiled model
+StemDeck app bundle validation OK
+app: /var/folders/h2/p1r8zh2s0hq9yxvc7s6ygdl80000gp/T//songboard-release.EYEmHM/stage/Sattari Songboard.app
+version: 0.5.0
+rubberband_bundled: false
+libsamplerate_bundled: false
+onnxruntime_bundled: true
+bundle audit: PASS
+
+### Sattari-Songboard-0.5.0-UNSIGNED-DRYRUN.pkg payload
+  ./Sattari Songboard.app
+
+### outputs
+  -rw-r--r--@ 1 lillypad  staff  198729955 Dec 17 07:13 Sattari-Songboard-0.5.0-UNSIGNED-DRYRUN.dmg
+  -rw-r--r--  1 lillypad  staff  197631488 Dec 17 07:13 Sattari-Songboard-0.5.0-UNSIGNED-DRYRUN.pkg
+  4e57707eb47b289378f942e39a415a906627c7b2600a11810d84b98e65186d1b  Sattari-Songboard-0.5.0-UNSIGNED-DRYRUN.pkg
+  db9bc3b4b896a6b06325b8e4fa1c3890ca364ec635633ac336b6486c632941bb  Sattari-Songboard-0.5.0-UNSIGNED-DRYRUN.dmg

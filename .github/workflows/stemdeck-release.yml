@@ -32,6 +32,13 @@ jobs:
       - name: Fetch pinned ONNX Runtime
         run: scripts/fetch_onnxruntime.sh
 
+      # Native Core ML stems are on by default in a neural macOS build, and the
+      # model package is not in git. The fetcher pins its size and SHA-256.
+      - name: Fetch pinned Core ML stem model
+        run: |
+          test -s plugins/stemdeck/native/Models/scnet_coreml.mlpackage/Manifest.json \
+            || python3 plugins/stemdeck/native/fetch_model.py
+
       - name: Provision approved neural weights
         env:
           MODEL_ARCHIVE_URL: ${{ secrets.STEMDECK_MODEL_ARCHIVE_URL }}
@@ -91,10 +98,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Sattari-StemDeck-${{ inputs.version || github.ref_name }}
+          name: Sattari-Songboard-${{ inputs.version || github.ref_name }}
           path: |
-            build/releases/*.pkg
-            build/releases/*.sha256
+            build/releases/*/*.pkg
+            build/releases/*/*.dmg
+            build/releases/*/SHA256SUMS.txt
+            build/releases/*/audit.txt
+            build/releases/*/notary-*.json
           if-no-files-found: error
 
       - name: Remove temporary signing material

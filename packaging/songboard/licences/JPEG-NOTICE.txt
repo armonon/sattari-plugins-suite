@@ -1,0 +1,2 @@
+This software is based in part on the work of the Independent JPEG Group.
+The full terms are in IJG-jpeglib-README.txt in this folder.

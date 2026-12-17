@@ -4,8 +4,8 @@
 # -----------------------------------------------------------------------------
 #  The codesign + auval + pluginval gate, lifted out of the per-plugin scripts so
 #  every product validates through one path. This is a MACHINE gate only: it
-#  proves the bundle is signed and the plugin is well-behaved (pluginval
-#  strictness 5). It is NOT a sale-ready claim - manual DAW smoke + real-material
+#  proves the bundle is signed and the plugin is well-behaved (pluginval,
+#  strictness 10 by default). It is NOT a sale-ready claim - manual DAW smoke + real-material
 #  listening are still required per docs/plugin-build-standard.md.
 #
 #  Usage:
@@ -42,9 +42,27 @@ if [ "$found_any" -eq 0 ]; then
   echo "WARNING: no .component/.vst3/.app bundles found under $dir"
 fi
 
+# macOS opens an AU by its type codes, not by path: auval and pluginval always get
+# the INSTALLED copy. Only trust them when that copy is the one built here.
+au_is_installed() {  # au_is_installed <built.component>
+  local name exe copy
+  name="$(basename "$1")"
+  exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$1/Contents/Info.plist" 2>/dev/null)"
+  for copy in "$HOME/Library/Audio/Plug-Ins/Components/$name" "/Library/Audio/Plug-Ins/Components/$name"; do
+    if [ -d "$copy" ]; then
+      cmp -s "$copy/Contents/MacOS/$exe" "$1/Contents/MacOS/$exe"; return
+    fi
+  done
+  return 1
+}
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+built_au="$(find "$dir" -maxdepth 4 -name '*.component' 2>/dev/null | head -1)"
+
 # 2) auval, if an AU was built and the type/subtype were provided.
 if [ -n "$au_type" ] && [ -n "$au_sub" ]; then
-  if command -v auval >/dev/null 2>&1; then
+  if [ -n "$built_au" ] && ! au_is_installed "$built_au"; then
+    echo "auval SKIPPED: the installed AU is missing or is a different build, so auval would not test $built_au"
+  elif command -v auval >/dev/null 2>&1; then
     echo "== auval -v $au_type $au_sub $au_manu =="
     auval -v "$au_type" "$au_sub" "$au_manu" || fail=1
   else
@@ -54,15 +72,34 @@ else
   echo "no AU type/subtype passed; skipping auval (pass e.g. 'aufx Sc01 Satr')"
 fi
 
-# 3) pluginval at strictness 5 on every built VST3.
-pv="/Applications/pluginval.app/Contents/MacOS/pluginval"
+# 2b) Songboard's AU from its file, whatever is installed. (The check knows
+#     Songboard's window size, so it is not run on the other plug-ins.)
+if [[ "$built_au" == *"Sattari Songboard.component" ]]; then
+  echo "== AU check from file: $built_au =="
+  "$here/check_au_uninstalled.sh" "$built_au" || fail=1
+fi
+
+# 3) pluginval on every built VST3 and AU. Strictness defaults to 10 (the
+#    highest); set PLUGINVAL_STRICTNESS to lower it. Logs go next to the bundles
+#    when PLUGINVAL_LOG_DIR is set.
+pv="${PLUGINVAL:-/Applications/pluginval.app/Contents/MacOS/pluginval}"
+strictness="${PLUGINVAL_STRICTNESS:-10}"
 if [ -x "$pv" ]; then
-  while IFS= read -r vst3; do
-    echo "== pluginval --strictness-level 5: $vst3 =="
-    "$pv" --validate-in-process --strictness-level 5 "$vst3" || fail=1
-  done < <(find "$dir" -maxdepth 4 -name '*.vst3' 2>/dev/null)
+  while IFS= read -r plug; do
+    if [[ "$plug" == *.component ]] && ! au_is_installed "$plug"; then
+      echo "pluginval SKIPPED for the AU: it would test the installed copy, not $plug"
+      continue
+    fi
+    echo "== pluginval --strictness-level $strictness: $plug =="
+    pv_args=(--validate-in-process --strictness-level "$strictness" --timeout-ms "${PLUGINVAL_TIMEOUT_MS:-120000}")
+    if [ -n "${PLUGINVAL_LOG_DIR:-}" ]; then
+      mkdir -p "$PLUGINVAL_LOG_DIR"
+      pv_args+=(--output-dir "$PLUGINVAL_LOG_DIR")
+    fi
+    "$pv" "${pv_args[@]}" "$plug" || fail=1
+  done < <(find "$dir" -maxdepth 4 \( -name '*.vst3' -o -name '*.component' \) 2>/dev/null)
 else
-  echo "pluginval not installed at $pv; skipping (install to gate VST3 hygiene)"
+  echo "pluginval not installed at $pv; skipping (install to gate VST3/AU hygiene)"
 fi
 
 if [ "$fail" -ne 0 ]; then

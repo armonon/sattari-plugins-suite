@@ -1,0 +1,54 @@
+--- AU check, OLD installed AU (control)
+  ok    the file loads
+  ok    its factory function is there
+  code under test: /Users/lillypad/Library/Audio/Plug-Ins/Components/Sattari Songboard.component/Contents/MacOS/Sattari Songboard
+  ok    the code comes from the file given, not from an installed copy
+  ok    registers inside this process
+  ok    opens
+  ok    plays at 44100 Hz, 6 block sizes
+  ok    plays at 48000 Hz, 6 block sizes
+  ok    plays at 88200 Hz, 6 block sizes
+  ok    plays at 96000 Hz, 6 block sizes
+  ok    plays at 192000 Hz, 6 block sizes
+  ok    set up at 48 kHz, 512
+  ok    reports its latency (0.000000 ms)
+  ok    339 parameters take both ends of their range
+  ok    a second copy restores every parameter, random set 11 (0 wrong)
+        Deck F Live Key Analysis: 0 came back as 0.149163
+        Deck E Project Sync: 0 came back as 0.300013
+        Deck H Project Sync: 1 came back as 0.615416
+        Deck H Key Lock: 0 came back as 0.322814
+        Master Music Stem Mute: 1 came back as 0.668814
+        Deck G Key Lock: 1 came back as 0.927786
+        Deck F Key Lock: 1 came back as 0.896165
+        Deck G Live Key Analysis: 0 came back as 0.37685
+        Master Vocals Stem Solo: 1 came back as 0.925834
+        Project Key Is Minor: 1 came back as 0.843082
+  FAIL  restoring over in-between values, random set 11 (10 wrong)
+  ok    a second copy restores every parameter, random set 12 (0 wrong)
+        Deck F Live Key Analysis: 1 came back as 0.832746
+        Deck E Project Sync: 1 came back as 0.824166
+        Deck H Project Sync: 1 came back as 0.683732
+        Deck H Key Lock: 0 came back as 0.0752162
+        Deck G Key Lock: 0 came back as 0.313376
+        Deck F Key Lock: 1 came back as 0.573211
+        Deck H Live Key Analysis: 1 came back as 0.514987
+        Deck G Live Key Analysis: 1 came back as 0.968546
+  FAIL  restoring over in-between values, random set 12 (8 wrong)
+  ok    a second copy restores every parameter, random set 13 (0 wrong)
+        Crossfader Reverse: 1 came back as 0.894932
+        Deck H Key Lock: 0 came back as 0.150285
+        Master Music Stem Solo: 1 came back as 0.569319
+        Deck B Key Lock: 0 came back as 0.471743
+        Live MIDI Instrument: 1 came back as 0.676336
+        Master Bass Stem Mute: 1 came back as 0.799075
+        Deck H Live Key Analysis: 1 came back as 0.666625
+        AI Master: 1 came back as 0.595282
+        Deck E Key Lock: 1 came back as 0.640844
+        Follow Host Tempo: 0 came back as 0.373193
+        Project Key Is Minor: 1 came back as 0.873101
+  FAIL  restoring over in-between values, random set 13 (11 wrong)
+  ok    opens and closes its window three times (1680 x 1000)
+  ok    four copies at once
+AU check: 3 FAILED
+exit 1

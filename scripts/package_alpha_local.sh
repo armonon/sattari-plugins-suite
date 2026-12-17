@@ -30,7 +30,7 @@ package_one() {
       ;;
     stemdeck)
       target="SattariStemDeck"; product="Sattari StemDeck"; bundle_dir="SattariStemDeck_artefacts";
-      au_name=""; vst3_name="Sattari StemDeck.vst3"; app_name="Sattari StemDeck.app";
+      au_name=""; vst3_name="Sattari Songboard.vst3"; app_name="Sattari Songboard.app";
       au_type=""; au_subtype=""; formats="VST3, Standalone";
       limitation="No AU build yet; no AI stem separation, beatgrid, time-stretching, or long-set streaming; needs DAW/manual file-loading and listening validation."
       ;;

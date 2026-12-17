@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-Usage: validate_stemdeck_app_bundle.sh <package-dir|Sattari StemDeck.app>
+Usage: validate_stemdeck_app_bundle.sh <package-dir|Sattari Songboard.app>
 
 Validates the standalone StemDeck macOS app bundle for local alpha release gates:
 - app bundle and executable exist;
@@ -22,14 +22,14 @@ if [[ $# -ne 1 || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 input="$1"
+# The product was renamed "Sattari StemDeck" -> "Sattari Songboard"; accept either
+# so older alpha packages can still be checked.
 if [[ -d "$input" && "${input##*.}" == "app" ]]; then
   app="$input"
-elif [[ -d "$input/Sattari StemDeck/Sattari StemDeck.app" ]]; then
-  app="$input/Sattari StemDeck/Sattari StemDeck.app"
 elif [[ -d "$input" ]]; then
-  app="$(find "$input" -maxdepth 4 -type d -name 'Sattari StemDeck.app' -print -quit)"
+  app="$(find "$input" -maxdepth 4 -type d \( -name 'Sattari Songboard.app' -o -name 'Sattari StemDeck.app' \) -print -quit)"
   if [[ -z "$app" ]]; then
-    echo "Could not find Sattari StemDeck.app under $input" >&2
+    echo "Could not find Sattari Songboard.app (or Sattari StemDeck.app) under $input" >&2
     exit 1
   fi
 else
@@ -37,8 +37,10 @@ else
   exit 1
 fi
 
-binary="$app/Contents/MacOS/Sattari StemDeck"
 plist="$app/Contents/Info.plist"
+# Read the executable name from the bundle instead of assuming the product name.
+executable_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist" 2>/dev/null || true)"
+binary="$app/Contents/MacOS/${executable_name:-Sattari Songboard}"
 frameworks="$app/Contents/Frameworks"
 
 fail() {
@@ -58,8 +60,11 @@ for arch in $(lipo -archs "$binary"); do
   lipo "$helper" -verify_arch "$arch" || fail "plugin helper lacks app architecture $arch"
 done
 
-if [[ "${STEMDECK_EXPECT_MODELS:-OFF}" == ON ]]; then
-  for model in neural-model.onnx beat-model.onnx keynet.onnx; do
+# ON = all three, OFF = do not check, or a space-separated list of files.
+expect_models="${STEMDECK_EXPECT_MODELS:-OFF}"
+[[ "$expect_models" != ON ]] || expect_models="neural-model.onnx beat-model.onnx keynet.onnx"
+if [[ "$expect_models" != OFF ]]; then
+  for model in $expect_models; do
     [[ -s "$app/Contents/Resources/$model" ]] || fail "missing required bundled model $model"
   done
 fi

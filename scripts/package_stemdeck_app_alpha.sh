@@ -9,7 +9,7 @@ version="${STEMDECK_APP_VERSION:-0.5.0-studio-workflow}"
 use_onnx="${SATTARI_USE_ONNX:-OFF}"
 package_dir="$out_root/stemdeck-app-alpha-v$version"
 release_dir="$build_dir/SattariStemDeck_artefacts/Release"
-app_src="$release_dir/Standalone/Sattari StemDeck.app"
+app_src="$release_dir/Standalone/Sattari Songboard.app"
 
 cd "$repo_root"
 
@@ -44,11 +44,11 @@ if [[ ! -d "$app_src" ]]; then
 fi
 
 rm -rf "$package_dir"
-mkdir -p "$package_dir/Sattari StemDeck" "$package_dir/scripts" "$package_dir/docs" "$package_dir/validation"
+mkdir -p "$package_dir/Sattari Songboard" "$package_dir/scripts" "$package_dir/docs" "$package_dir/validation"
 
-ditto "$app_src" "$package_dir/Sattari StemDeck/Sattari StemDeck.app"
-app_bundle="$package_dir/Sattari StemDeck/Sattari StemDeck.app"
-app_binary="$app_bundle/Contents/MacOS/Sattari StemDeck"
+ditto "$app_src" "$package_dir/Sattari Songboard/Sattari Songboard.app"
+app_bundle="$package_dir/Sattari Songboard/Sattari Songboard.app"
+app_binary="$app_bundle/Contents/MacOS/Sattari Songboard"
 frameworks_dir="$app_bundle/Contents/Frameworks"
 mkdir -p "$frameworks_dir"
 
@@ -173,6 +173,15 @@ else
   echo "--- STEMDECK_BUNDLE_MODELS!=1: shipping without embedded neural models (users install to ~/Library or set the model env var)"
 fi
 
+# Every licence text that applies to what is in this copy, also for a test build.
+NOTICES_PARTS=""
+case "$use_onnx" in ON|1|YES|TRUE) NOTICES_PARTS="onnx" ;; esac
+[[ ! -f "$app_bundle/Contents/Resources/neural-model.onnx" ]] || NOTICES_PARTS="$NOTICES_PARTS demucs"
+[[ ! -f "$app_bundle/Contents/Resources/beat-model.onnx" ]] || NOTICES_PARTS="$NOTICES_PARTS beat"
+[[ ! -d "$app_bundle/Contents/Resources/scnet_coreml.mlmodelc" ]] || NOTICES_PARTS="$NOTICES_PARTS scnet"
+export NOTICES_PARTS
+"$repo_root/scripts/third_party_notices.sh" copy "$app_bundle/Contents/Resources/Licenses"
+
 /usr/bin/xattr -cr "$app_bundle" || true
 /bin/chmod -R u+rwX,go+rX "$app_bundle"
 codesign --force --deep --sign - "$app_bundle" >/dev/null
@@ -226,16 +235,16 @@ cat > "$package_dir/scripts/install_app.sh" <<'INSTALL'
 #!/usr/bin/env bash
 set -euo pipefail
 pkg_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-app="$pkg_root/Sattari StemDeck/Sattari StemDeck.app"
+app="$pkg_root/Sattari Songboard/Sattari Songboard.app"
 if [[ ! -d "$app" ]]; then
-  echo "Missing Sattari StemDeck.app at $app" >&2
+  echo "Missing Sattari Songboard.app at $app" >&2
   exit 1
 fi
 mkdir -p "$HOME/Applications"
-ditto "$app" "$HOME/Applications/Sattari StemDeck.app"
-/usr/bin/xattr -cr "$HOME/Applications/Sattari StemDeck.app" || true
-/bin/chmod -R u+rwX,go+rX "$HOME/Applications/Sattari StemDeck.app"
-echo "Installed Sattari StemDeck.app to $HOME/Applications"
+ditto "$app" "$HOME/Applications/Sattari Songboard.app"
+/usr/bin/xattr -cr "$HOME/Applications/Sattari Songboard.app" || true
+/bin/chmod -R u+rwX,go+rX "$HOME/Applications/Sattari Songboard.app"
+echo "Installed Sattari Songboard.app to $HOME/Applications"
 INSTALL
 
 cat > "$package_dir/scripts/validate_app.sh" <<'VALIDATE'
@@ -243,14 +252,14 @@ cat > "$package_dir/scripts/validate_app.sh" <<'VALIDATE'
 set -euo pipefail
 pkg_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 "$pkg_root/scripts/validate_stemdeck_app_bundle.sh" "$pkg_root"
-plutil -p "$pkg_root/Sattari StemDeck/Sattari StemDeck.app/Contents/Info.plist" | sed -n '1,80p'
-otool -L "$pkg_root/Sattari StemDeck/Sattari StemDeck.app/Contents/MacOS/Sattari StemDeck" | sed -n '1,80p'
+plutil -p "$pkg_root/Sattari Songboard/Sattari Songboard.app/Contents/Info.plist" | sed -n '1,80p'
+otool -L "$pkg_root/Sattari Songboard/Sattari Songboard.app/Contents/MacOS/Sattari Songboard" | sed -n '1,80p'
 VALIDATE
 
 chmod +x "$package_dir/scripts/"*.sh
 
 cat > "$package_dir/README.md" <<EOF_README
-# Sattari StemDeck app alpha v$version
+# Sattari Songboard app alpha v$version
 
 Truth label: **standalone Mac DJ app alpha**. This is an app-first StemDeck package, not a DAW plugin package and not a sale-ready release.
 
@@ -258,7 +267,7 @@ Truth label: **standalone Mac DJ app alpha**. This is an app-first StemDeck pack
 
 The app is here:
 
-\`Sattari StemDeck/Sattari StemDeck.app\`
+\`Sattari Songboard/Sattari Songboard.app\`
 
 To install it for the current user:
 
@@ -266,7 +275,7 @@ To install it for the current user:
 
 That copies the app to:
 
-\`~/Applications/Sattari StemDeck.app\`
+\`~/Applications/Sattari Songboard.app\`
 
 ## What this app is
 
@@ -297,7 +306,7 @@ EOF_README
 
 {
   echo "package: $(basename "$package_dir")"
-  echo "product: Sattari StemDeck"
+  echo "product: Sattari Songboard"
   echo "version: $version"
   echo "truth_label: standalone Mac DJ app alpha; not sale-ready; not notarized"
   echo "created_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -314,7 +323,7 @@ EOF_README
   if [[ -n "$onnx_ref" ]]; then
     echo "bundled_dylib: Contents/Frameworks/$onnx_name"
   fi
-  echo "app: Sattari StemDeck/Sattari StemDeck.app"
+  echo "app: Sattari Songboard/Sattari Songboard.app"
 } > "$package_dir/MANIFEST.txt"
 
 (cd "$out_root" && tar -czf "$(basename "$package_dir").tar.gz" "$(basename "$package_dir")")

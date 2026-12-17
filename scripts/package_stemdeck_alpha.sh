@@ -17,13 +17,13 @@ mkdir -p "$out_root"
 rm -rf "$package_dir"
 mkdir -p "$package_dir/build-artefacts" "$package_dir/scripts" "$package_dir/source" "$package_dir/docs" "$package_dir/validation"
 
-if [[ -d "$release_dir/VST3/Sattari StemDeck.vst3" ]]; then
-  ditto "$release_dir/VST3/Sattari StemDeck.vst3" "$package_dir/build-artefacts/Sattari StemDeck.vst3"
+if [[ -d "$release_dir/VST3/Sattari Songboard.vst3" ]]; then
+  ditto "$release_dir/VST3/Sattari Songboard.vst3" "$package_dir/build-artefacts/Sattari Songboard.vst3"
 fi
 
-if [[ -d "$release_dir/Standalone/Sattari StemDeck.app" ]]; then
-  ditto "$release_dir/Standalone/Sattari StemDeck.app" "$package_dir/build-artefacts/Sattari StemDeck.app"
-  codesign --force --deep --sign - "$package_dir/build-artefacts/Sattari StemDeck.app" >/dev/null
+if [[ -d "$release_dir/Standalone/Sattari Songboard.app" ]]; then
+  ditto "$release_dir/Standalone/Sattari Songboard.app" "$package_dir/build-artefacts/Sattari Songboard.app"
+  codesign --force --deep --sign - "$package_dir/build-artefacts/Sattari Songboard.app" >/dev/null
 fi
 
 ditto "$repo_root/plugins/stemdeck" "$package_dir/source/stemdeck"
@@ -41,11 +41,11 @@ cat > "$package_dir/scripts/install_user_plugins.sh" <<'INSTALL'
 set -euo pipefail
 pkg_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$HOME/Library/Audio/Plug-Ins/VST3" "$HOME/Applications"
-if [[ -d "$pkg_root/build-artefacts/Sattari StemDeck.vst3" ]]; then
-  ditto "$pkg_root/build-artefacts/Sattari StemDeck.vst3" "$HOME/Library/Audio/Plug-Ins/VST3/Sattari StemDeck.vst3"
+if [[ -d "$pkg_root/build-artefacts/Sattari Songboard.vst3" ]]; then
+  ditto "$pkg_root/build-artefacts/Sattari Songboard.vst3" "$HOME/Library/Audio/Plug-Ins/VST3/Sattari Songboard.vst3"
 fi
-if [[ -d "$pkg_root/build-artefacts/Sattari StemDeck.app" ]]; then
-  ditto "$pkg_root/build-artefacts/Sattari StemDeck.app" "$HOME/Applications/Sattari StemDeck.app"
+if [[ -d "$pkg_root/build-artefacts/Sattari Songboard.app" ]]; then
+  ditto "$pkg_root/build-artefacts/Sattari Songboard.app" "$HOME/Applications/Sattari Songboard.app"
 fi
 INSTALL
 
@@ -58,7 +58,7 @@ for item in "$pkg_root"/build-artefacts/*.vst3 "$pkg_root"/build-artefacts/*.app
   codesign --verify --deep --strict --verbose=2 "$item"
 done
 if [[ -x /Applications/pluginval.app/Contents/MacOS/pluginval ]]; then
-  /Applications/pluginval.app/Contents/MacOS/pluginval --validate-in-process --strictness-level 5 "$pkg_root/build-artefacts/Sattari StemDeck.vst3"
+  /Applications/pluginval.app/Contents/MacOS/pluginval --validate-in-process --strictness-level 5 "$pkg_root/build-artefacts/Sattari Songboard.vst3"
 else
   echo "pluginval not found; skipping VST3 pluginval."
 fi

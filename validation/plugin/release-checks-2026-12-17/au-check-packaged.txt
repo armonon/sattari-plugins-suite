@@ -1,0 +1,60 @@
+x
+x/Resources
+x/Resources/conclusion.html
+x/Resources/welcome.html
+x/Resources/license.txt
+x/Distribution
+x/app.pkg
+x/app.pkg/Bom
+x/app.pkg/Payload
+x/app.pkg/Payload/Sattari Songboard.app
+x/app.pkg/Scripts
+x/app.pkg/Scripts/preinstall
+x/app.pkg/PackageInfo
+x/au.pkg
+x/au.pkg/Bom
+x/au.pkg/Payload
+x/au.pkg/Payload/Sattari Songboard.component
+x/au.pkg/Scripts
+x/au.pkg/Scripts/postinstall
+x/au.pkg/Scripts/preinstall
+x/au.pkg/PackageInfo
+x/vst3.pkg
+x/vst3.pkg/Bom
+x/vst3.pkg/Payload
+x/vst3.pkg/Payload/Sattari Songboard.vst3
+x/vst3.pkg/Scripts
+x/vst3.pkg/Scripts/preinstall
+x/vst3.pkg/PackageInfo
+--- packaged AU
+  ok    the file loads
+  ok    its factory function is there
+  code under test: /Users/lillypad/Projects/StemDeck-iPhone/docs/release/work/x/au.pkg/Payload/Sattari Songboard.component/Contents/MacOS/Sattari Songboard
+  ok    the code comes from the file given, not from an installed copy
+  ok    registers inside this process
+  ok    opens
+  ok    plays at 44100 Hz, 6 block sizes
+  ok    plays at 48000 Hz, 6 block sizes
+  ok    plays at 88200 Hz, 6 block sizes
+  ok    plays at 96000 Hz, 6 block sizes
+  ok    plays at 192000 Hz, 6 block sizes
+  ok    set up at 48 kHz, 512
+  ok    reports its latency (2.645833 ms)
+  ok    339 parameters take both ends of their range
+  ok    a second copy restores every parameter, random set 11 (0 wrong)
+  ok    restoring over in-between values, random set 11 (0 wrong)
+  ok    a second copy restores every parameter, random set 12 (0 wrong)
+  ok    restoring over in-between values, random set 12 (0 wrong)
+  ok    a second copy restores every parameter, random set 13 (0 wrong)
+  ok    restoring over in-between values, random set 13 (0 wrong)
+  ok    opens and closes its window three times (1680 x 1000)
+  ok    four copies at once
+AU check: PASS
+exit 0
+--- packaged VST3, pluginval 10
+exit 0
+Completed tests in pluginval / Restoring default layout
+-----------------------------------------------------------------
+Starting tests in: pluginval / Fuzz parameters...
+Completed tests in pluginval / Fuzz parameters
+SUCCESS

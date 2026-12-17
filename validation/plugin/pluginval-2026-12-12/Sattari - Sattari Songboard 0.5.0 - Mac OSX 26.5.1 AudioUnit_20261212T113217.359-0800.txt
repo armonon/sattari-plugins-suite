@@ -1,0 +1,161 @@
+Random seed: 0x5448355
+Validation started
+Strictness level: 10
+-----------------------------------------------------------------
+Starting tests in: pluginval / Scan for plugins located in: /Users/lillypad/Projects/StemDeck-iPhone/build/stemdeck-release-pkg/SattariStemDeck_artefacts/Release/AU/Sattari Songboard.component...
+Num plugins found: 1
+
+Testing plugin: AudioUnit-Sattari Songboard-a9dcd8ee-61702936
+Sattari: Sattari Songboard v0.5.0
+Completed tests in pluginval / Scan for plugins located in: /Users/lillypad/Projects/StemDeck-iPhone/build/stemdeck-release-pkg/SattariStemDeck_artefacts/Release/AU/Sattari Songboard.component
+-----------------------------------------------------------------
+Starting tests in: pluginval / Open plugin (cold)...
+Completed tests in pluginval / Open plugin (cold)
+-----------------------------------------------------------------
+Starting tests in: pluginval / Open plugin (warm)...
+Running tests 1 times
+Completed tests in pluginval / Open plugin (warm)
+-----------------------------------------------------------------
+Starting tests in: pluginval / Plugin info...
+
+Plugin name: Sattari Songboard
+Alternative names: Sattari Songboard
+SupportsDoublePrecision: no
+Reported latency: 0
+Reported taillength: 0
+Completed tests in pluginval / Plugin info
+-----------------------------------------------------------------
+Starting tests in: pluginval / Plugin programs...
+Num programs: 1
+All program names checked
+
+Changing program
+!!! WARNING: Current program is -1... Is this correct?
+Completed tests in pluginval / Plugin programs
+-----------------------------------------------------------------
+Starting tests in: pluginval / Editor...
+Completed tests in pluginval / Editor
+-----------------------------------------------------------------
+Starting tests in: pluginval / Open editor whilst processing...
+Completed tests in pluginval / Open editor whilst processing
+-----------------------------------------------------------------
+Starting tests in: pluginval / Audio processing...
+Testing with sample rate [44100] and block size [64]
+Testing with sample rate [44100] and block size [128]
+Testing with sample rate [44100] and block size [256]
+Testing with sample rate [44100] and block size [512]
+Testing with sample rate [44100] and block size [1024]
+Testing with sample rate [48000] and block size [64]
+Testing with sample rate [48000] and block size [128]
+Testing with sample rate [48000] and block size [256]
+Testing with sample rate [48000] and block size [512]
+Testing with sample rate [48000] and block size [1024]
+Testing with sample rate [96000] and block size [64]
+Testing with sample rate [96000] and block size [128]
+Testing with sample rate [96000] and block size [256]
+Testing with sample rate [96000] and block size [512]
+Testing with sample rate [96000] and block size [1024]
+Completed tests in pluginval / Audio processing
+-----------------------------------------------------------------
+Starting tests in: pluginval / Non-releasing audio processing...
+Testing with sample rate [44100] and block size [64]
+Testing with sample rate [44100] and block size [128]
+Testing with sample rate [44100] and block size [256]
+Testing with sample rate [44100] and block size [512]
+Testing with sample rate [44100] and block size [1024]
+Testing with sample rate [48000] and block size [64]
+Testing with sample rate [48000] and block size [128]
+Testing with sample rate [48000] and block size [256]
+Testing with sample rate [48000] and block size [512]
+Testing with sample rate [48000] and block size [1024]
+Testing with sample rate [96000] and block size [64]
+Testing with sample rate [96000] and block size [128]
+Testing with sample rate [96000] and block size [256]
+Testing with sample rate [96000] and block size [512]
+Testing with sample rate [96000] and block size [1024]
+Completed tests in pluginval / Non-releasing audio processing
+-----------------------------------------------------------------
+Starting tests in: pluginval / Plugin state...
+Completed tests in pluginval / Plugin state
+-----------------------------------------------------------------
+Starting tests in: pluginval / Plugin state restoration...
+!!! Test 5 failed: Crossfader Reverse not restored on setStateInformation -- Expected value  within 0.1 of: 0, Actual value: 0.469584
+!!! Test 51 failed: Deck A Play not restored on setStateInformation -- Expected value  within 0.1 of: 0, Actual value: 0.335316
+!!! Test 57 failed: Deck C Play not restored on setStateInformation -- Expected value  within 0.1 of: 0, Actual value: 0.485253
+!!! Test 58 failed: Deck C Project Sync not restored on setStateInformation -- Expected value  within 0.1 of: 1, Actual value: 0.618958
+!!! Test 61 failed: Deck D Project Sync not restored on setStateInformation -- Expected value  within 0.1 of: 1, Actual value: 0.865051
+!!! Test 162 failed: Master Drums Stem Mute not restored on setStateInformation -- Expected value  within 0.1 of: 0, Actual value: 0.349204
+!!! Test 163 failed: Master Drums Stem Solo not restored on setStateInformation -- Expected value  within 0.1 of: 0, Actual value: 0.259548
+!!! Test 164 failed: Mic/Input Monitor not restored on setStateInformation -- Expected value  within 0.1 of: 0, Actual value: 0.254185
+!!! Test 325 failed: Master Vocals Stem Solo not restored on setStateInformation -- Expected value  within 0.1 of: 0, Actual value: 0.476861
+FAILED!!  9 tests failed, out of a total of 339
+-----------------------------------------------------------------
+Starting tests in: pluginval / Automation...
+Testing with sample rate [44100] and block size [64] and sub-block size [32]
+Testing with sample rate [44100] and block size [128] and sub-block size [32]
+Testing with sample rate [44100] and block size [256] and sub-block size [32]
+Testing with sample rate [44100] and block size [512] and sub-block size [32]
+Testing with sample rate [44100] and block size [1024] and sub-block size [32]
+Testing with sample rate [48000] and block size [64] and sub-block size [32]
+Testing with sample rate [48000] and block size [128] and sub-block size [32]
+Testing with sample rate [48000] and block size [256] and sub-block size [32]
+Testing with sample rate [48000] and block size [512] and sub-block size [32]
+Testing with sample rate [48000] and block size [1024] and sub-block size [32]
+Testing with sample rate [96000] and block size [64] and sub-block size [32]
+Testing with sample rate [96000] and block size [128] and sub-block size [32]
+Testing with sample rate [96000] and block size [256] and sub-block size [32]
+Testing with sample rate [96000] and block size [512] and sub-block size [32]
+Testing with sample rate [96000] and block size [1024] and sub-block size [32]
+Completed tests in pluginval / Automation
+-----------------------------------------------------------------
+Starting tests in: pluginval / Editor Automation...
+Completed tests in pluginval / Editor Automation
+-----------------------------------------------------------------
+Starting tests in: pluginval / Automatable Parameters...
+Completed tests in pluginval / Automatable Parameters
+-----------------------------------------------------------------
+Starting tests in: pluginval / Parameters...
+Completed tests in pluginval / Parameters
+-----------------------------------------------------------------
+Starting tests in: pluginval / Background thread state...
+Completed tests in pluginval / Background thread state
+-----------------------------------------------------------------
+Starting tests in: pluginval / Parameter thread safety...
+Completed tests in pluginval / Parameter thread safety
+-----------------------------------------------------------------
+Starting tests in: pluginval / auval...
+auval exited with code: 0
+Completed tests in pluginval / auval
+-----------------------------------------------------------------
+Starting tests in: pluginval / vst3 validator...
+Completed tests in pluginval / vst3 validator
+-----------------------------------------------------------------
+Starting tests in: pluginval / Basic bus...
+Completed tests in pluginval / Basic bus
+-----------------------------------------------------------------
+Starting tests in: pluginval / Listing available buses...
+Inputs:
+	Named layouts: Mono, Stereo, LCR, Quadraphonic, 5.0 Surround, 5.1 Surround, 7.0 Surround, 7.1 Surround
+	Discrete layouts: Discrete #1, Discrete #2, Discrete #3, Discrete #4, Discrete #5, Discrete #6, Discrete #7, Discrete #8, Discrete #9, Discrete #10, Discrete #11, Discrete #12, Discrete #13, Discrete #14, Discrete #15, Discrete #16, Discrete #17, Discrete #18, Discrete #19, Discrete #20, Discrete #21, Discrete #22, Discrete #23, Discrete #24, Discrete #25, Discrete #26, Discrete #27, Discrete #28, Discrete #29, Discrete #30, Discrete #31, Discrete #32
+Outputs:
+	Named layouts: Mono, Stereo, Stereo
+	Discrete layouts: None
+Main bus num input channels: 2
+Main bus num output channels: 2
+Completed tests in pluginval / Listing available buses
+-----------------------------------------------------------------
+Starting tests in: pluginval / Enabling all buses...
+Completed tests in pluginval / Enabling all buses
+-----------------------------------------------------------------
+Starting tests in: pluginval / Disabling non-main busses...
+!!! WARNING: Disabling non-main buses failed
+Completed tests in pluginval / Disabling non-main busses
+-----------------------------------------------------------------
+Starting tests in: pluginval / Restoring default layout...
+Main bus num input channels: 2
+Main bus num output channels: 2
+Completed tests in pluginval / Restoring default layout
+-----------------------------------------------------------------
+Starting tests in: pluginval / Fuzz parameters...
+Completed tests in pluginval / Fuzz parameters
+FAILURE

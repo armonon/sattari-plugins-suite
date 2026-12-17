@@ -1,0 +1,9 @@
+Sattari Songboard contains code ported from Mixxx, changed for JUCE:
+plugins/stemdeck/src/SoftTakeover.h, from src/controllers/softtakeover.cpp.
+
+  Mixxx, Digital DJ'ing software. https://mixxx.org
+  Copyright (C) 2001-2026 Mixxx Development Team
+
+Mixxx is free software under the GNU General Public License, version 2 or (at
+your option) any later version. It is used here under version 3, whose full text
+is in Songboard-LICENSE.txt in this folder. It comes without any warranty.

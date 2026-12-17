@@ -5,19 +5,25 @@ License v3 (GPLv3).** See [`LICENSE`](LICENSE) for the full text.
 
 ## Why GPLv3 (and why the whole suite)
 
-Two dependencies drive this, and GPLv3 is the common denominator that satisfies both:
+Three things drive this, and GPLv3 is the common denominator that satisfies them:
 
 | Dependency | Its terms | Used by |
 |---|---|---|
-| **JUCE** | Paid license **or** GPLv3 | **all 8 plugins** |
-| **Rubber Band** | Commercial license **or** GPLv2-or-later | Auto Pitch, StemDeck, Royal Chain |
+| **JUCE 8** (8.0.12) | Paid license **or** **AGPLv3** (JUCE 7 and older were GPLv3) | **every plugin** |
+| **Rubber Band** | Commercial license **or** GPLv2-or-later | Auto Pitch, Songboard (StemDeck), Royal Chain |
+| **Code ported from Mixxx** | GPLv2-or-later only | Songboard (`SoftTakeover.h`) |
 
 We are not holding a commercial JUCE or Rubber Band license, so:
 
-- JUCE under its open-source terms requires **GPLv3** for every distributed plugin → the whole suite is GPLv3.
+- JUCE's open-source terms are the **AGPLv3**. GPLv3 section 13 allows combining our
+  GPLv3 code with AGPLv3 code in one program. JUCE's part stays AGPLv3, and the
+  source of the whole program must be offered.
+- AGPLv3 section 13 adds one duty: if people use a modified version **over a network**,
+  they must be offered its source too. Our plugins and apps are not network services,
+  so this matters only if one ever becomes one.
 - Rubber Band is "GPLv2 **or later**," which **includes GPLv3**, so the three time/pitch plugins are covered by the same GPLv3.
 
-There is therefore **one license for everything** and no per-product carve-outs.
+There is therefore **one license for our own code** and no per-product carve-outs.
 
 ## What GPLv3 means in practice
 
@@ -40,23 +46,31 @@ is open. (Ardour, Surge XT, Vital's engine, and many others ship this way.)
    (a public git tag/release is the easy way).
 3. Keep the upstream license notices intact:
    - Rubber Band: `third_party/rubberband/COPYING`
-   - JUCE: `third_party/JUCE/LICENSE.md`
+   - JUCE: `third_party/JUCE/LICENSE.md`, and the texts of the libraries inside JUCE
+   - For Songboard, `packaging/songboard/notices.txt` is the full list;
+     `scripts/release_stemdeck.sh` copies it into every bundle and stops if one is missing.
 4. Don't add further restrictions on top of GPLv3 (no "you may not redistribute" EULA).
 
 ## Splash screen
 
-Under GPLv3 you are **not** bound by JUCE's free-tier splash-screen requirement, so
-the build sets `JUCE_DISPLAY_SPLASH_SCREEN=0` (in `cmake/SattariPlugin.cmake`). This
-is legitimate *only because* the suite is GPLv3 — do not disable it under a JUCE
-"Personal" (non-GPL) license.
+JUCE 8 has no splash screen: it ignores the `JUCE_DISPLAY_SPLASH_SCREEN=0` that
+`cmake/SattariPlugin.cmake` still sets, and says so in a build warning.
 
 ## If you ever want closed-source / paid-exclusive
 
 You would need to **buy** the relevant commercial licenses instead:
-- A commercial **JUCE** license (covers all 8), and
-- A commercial **Rubber Band** license (covers Auto Pitch, StemDeck, Royal Chain) —
-  or replace Rubber Band with a permissive engine such as Signalsmith Stretch (MIT).
+- A commercial **JUCE** license per developer (covers every plugin), and
+- A commercial **Rubber Band** license (covers Auto Pitch, Songboard, Royal Chain) —
+  or replace Rubber Band with a permissive engine such as Signalsmith Stretch (MIT), and
+- a rewrite of `plugins/stemdeck/src/SoftTakeover.h` from a plain description: it is
+  ported from Mixxx, and neither licence above covers it.
 
 Until then, GPLv3 is the license and closed-source distribution is not permitted.
+
+## AI models are a separate question
+
+The licences above cover code. The model files have their own terms, and some are not
+cleared for commercial use: see
+[`docs/release/MODEL-LICENCES.md`](docs/release/MODEL-LICENCES.md).
 
 *This is a plain-language summary, not legal advice; `LICENSE` is the binding text.*

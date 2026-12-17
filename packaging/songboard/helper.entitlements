@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hardened-runtime entitlements for StemDeckPluginSandbox, the helper process
+  that scans and runs hosted plug-ins out of process. It loads plug-in code
+  signed by other teams, so library validation must be off. It never touches
+  audio devices (audio comes over a shared-memory ring), so no audio-input.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>
