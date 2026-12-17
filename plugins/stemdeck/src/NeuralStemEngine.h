@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include <functional>
 #include <memory>
+#include <vector>
 
 // =============================================================================
 //  NeuralStemEngine — on-device neural stem separation via ONNX Runtime.
@@ -69,7 +70,8 @@ public:
                             const std::function<void(float)>& onProgress,
                             juce::String& message,
                             std::function<bool()> shouldCancel = {},
-                            std::function<int64_t()> currentPlayhead = {});
+                            std::function<int64_t()> currentPlayhead = {},
+                            std::function<std::vector<int64_t>()> focusPoints = {});   // hot cues, loop starts: after the playhead and the window after it
 
     // Interrupts active ONNX Session::Run calls during shutdown/cancel.
     void cancelPending() noexcept;

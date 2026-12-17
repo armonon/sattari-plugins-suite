@@ -94,7 +94,7 @@ static int runAutoStemLoadContract()
         "while [ $# -gt 0 ]; do\ncase \"$1\" in\n"
         "--input) in=\"$2\"; shift 2;;\n--output-dir) out=\"$2\"; shift 2;;\n*) shift;;\nesac\ndone\n"
         "printf 'run\\n' >> " + dir.getChildFile ("runs.txt").getFullPathName().quoted() + "\n"
-        "sleep 0.2\nmkdir -p \"$out\"\n"
+        "case \"$in\" in *slow*) sleep 2;; *failing*) sleep 2; exit 1;; *) sleep 0.2;; esac\nmkdir -p \"$out\"\n"
         "for stem in drums bass music vocals; do cp \"$in\" \"$out/$stem.wav\"; done\n", false, false, "\n");
     {
         MainPluginProcessor processor;
@@ -105,8 +105,21 @@ static int runAutoStemLoadContract()
         auto ready = [&] (int deck)
         {
             for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
-                if (! processor.deckAt (deck).getStemAudio (lane)) return false;
-            return true;
+                if (const auto audio = processor.deckAt (deck).getStemAudio (lane); ! audio || audio->progressive) return false;
+            return true;   // the separator's complete set, not fast stems standing in for it
+        };
+        auto anyStem = [&] (int deck)
+        {
+            for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+                if (processor.deckAt (deck).getStemAudio (lane)) return true;
+            return false;
+        };
+        auto fastStems = [&] (int deck) { return processor.getDeckStemTier (deck) == MainPluginProcessor::stemTierFast; };
+        // Does the deck have stems to play at this second of the song?
+        auto stemsAt = [&] (int deck, double seconds)
+        {
+            const auto audio = processor.deckAt (deck).getStemAudio (DeckPlayer::drumsStem);
+            return audio && audio->progressive && audio->progressive->find (seconds * audio->sourceSampleRate) != nullptr;
         };
         auto fullGain = [&] (int deck)
         {
@@ -154,7 +167,7 @@ static int runAutoStemLoadContract()
         provider.getCacheDirectoryForSource (source).getChildFile ("vocals.wav").replaceWithText ("broken");
         processor.loadDeckFileAsync (0, source);
         check (pump ([&] { return processor.getDeckStemProviderStatus (0).contains ("invalid"); }), "corrupt stem cache is reported");
-        check (std::abs (fullGain (0) - 100.0f) < 0.01f && ! ready (0), "failed decode preserves original without a partial stem mix");
+        check (std::abs (fullGain (0) - 100.0f) < 0.01f && ! anyStem (0), "failed decode preserves original without a partial stem mix");
 
         const auto replacement = dir.getChildFile ("replacement.wav");
         source.copyFileTo (replacement);
@@ -163,15 +176,50 @@ static int runAutoStemLoadContract()
         processor.clearDeck (0);
         pump ([&] { return ! provider.getStatusForSource (replacement).jobRunning; });
         juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
-        check (! processor.deckAt (0).getLoadedAudio() && ! ready (0), "late completion cannot resurrect a cleared deck");
+        check (! processor.deckAt (0).getLoadedAudio() && ! anyStem (0), "late completion cannot resurrect a cleared deck");
 
-        const auto cancelled = dir.getChildFile ("cancelled.wav");
+        const auto cancelled = dir.getChildFile ("cancelled-slow.wav");
         source.copyFileTo (cancelled);
         processor.loadDeckFileAsync (0, cancelled);
         check (pump ([&] { return provider.getStatusForSource (cancelled).jobRunning; }), "cancellation fixture starts");
+        check (pump ([&] { return fastStems (0); }), "fast stems stand in while the separator runs");
         processor.cancelDeckAiStems (0);
         juce::MessageManager::getInstance()->runDispatchLoopUntil (350);
-        check (std::abs (fullGain (0) - 100.0f) < 0.01f && ! ready (0), "cancel retains the playable full mix");
+        check (std::abs (fullGain (0) - 100.0f) < 0.01f && ! anyStem (0), "cancel retains the playable full mix");
+
+        // Separations run one after another; fast stems must not wait in that line.
+        const auto firstSlow = dir.getChildFile ("first-slow.wav"), secondSlow = dir.getChildFile ("second-slow.wav");
+        writeTestTrack (6.0, 44100).copyFileTo (firstSlow);
+        writeTestTrack (7.0, 44100).copyFileTo (secondSlow);
+        processor.loadDeckFileAsync (0, firstSlow);
+        processor.loadDeckFileAsync (1, secondSlow);
+        check (pump ([&] { return fastStems (0) && fastStems (1); }), "two channels get fast stems while the first still separates");
+        processor.clearDeck (1);
+
+        const auto failing = dir.getChildFile ("failing.wav");
+        source.copyFileTo (failing);
+        processor.loadDeckFileAsync (0, failing);
+        check (pump ([&] { return fastStems (0); }), "fast stems stand in before a separation that fails");
+        check (pump ([&] { return ! anyStem (0); }) && std::abs (fullGain (0) - 100.0f) < 0.01f,
+               "a failed separation gives the deck back to the full mix");
+
+        // Separation ends inside a take: the finished set waits for the stop, so the
+        // fast stems must keep following the playhead until then.
+        const auto takeSong = dir.getChildFile ("take-slow.wav");
+        writeTestTrack (90.0, 44100).copyFileTo (takeSong);
+        processor.loadDeckFileAsync (0, takeSong);
+        check (pump ([&] { return processor.getDeckPath (0) == takeSong.getFullPathName() && fastStems (0); }), "take song plays fast stems");
+        check (processor.beginMasterRecording (dir.getChildFile ("take.wav")), "take started");
+        const auto cache = provider.getCacheDirectoryForSource (takeSong);
+        check (pump ([&] { return cache.getChildFile ("vocals.wav").existsAsFile(); }), "separation finishes inside the take");
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+        check (! stemsAt (0, 70.0), "70 s has no fast stems yet");
+        processor.deckAt (0).seekToSamples (70.0 * 44100.0);
+        check (pump ([&] { processor.serviceDeferredActions(); return stemsAt (0, 70.0); }, 5000.0),
+               "fast stems still follow the playhead after it finished");
+        check (! ready (0), "the finished set waits for the end of the take");
+        processor.stopMasterRecording();
+        check (pump ([&] { processor.serviceDeferredActions(); return ready (0); }), "the finished set lands at the end of the take");
 
         const auto longSource = dir.getChildFile ("long-song.wav");
         writeTestTrack (65.0, 44100).copyFileTo (longSource);
@@ -195,6 +243,26 @@ static int runAutoStemLoadContract()
                 && view.start + view.audio->getNumSamples() > position + 512;
         }
         check (primed, "streamed stems are buffered at the current playback position");
+
+        // No separator at all: fast stems are the stems, over the whole song.
+        provider.setSeparatorCommand ({});
+        if (! NeuralStemEngine::defaultModelFile().existsAsFile() && ! provider.supportsProgressivePlayback())
+        {
+            const auto noEngine = dir.getChildFile ("no-engine.wav");
+            writeTestTrack (90.0, 44100).copyFileTo (noEngine);
+            processor.loadDeckFileAsync (0, noEngine);
+            check (pump ([&] { return processor.getDeckPath (0) == noEngine.getFullPathName() && fastStems (0)
+                                      && ! provider.getStatusForSource (noEngine).jobRunning
+                                      && ! provider.getStatusForSource (noEngine).jobQueued; }), "with no separator the fast stems arrive and no job is left running");
+            check (! processor.getDeckStemReadiness (0).canPrepare, "AI stems are reported as not available");
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+            check (! stemsAt (0, 70.0), "70 s has no fast stems yet (no separator)");
+            processor.deckAt (0).seekToSamples (70.0 * 44100.0);
+            check (pump ([&] { return stemsAt (0, 70.0); }, 5000.0), "with no separator the fast stems follow the playhead");
+            processor.clearDeck (0);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+            check (! anyStem (0), "clearing the deck clears them");
+        }
     }
     // Only this test's uniquely created directory is removed.
     if (! failures) dir.deleteRecursively();

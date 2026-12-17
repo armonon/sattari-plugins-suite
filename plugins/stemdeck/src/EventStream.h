@@ -125,6 +125,11 @@ enum class ParamId : std::uint16_t
     // (0 off, 1 same key, 2 harmonic); masterKeyMinor gives the project key its
     // mode (0 major, 1 minor). Append only.
     keyMatchMode, masterKeyMinor,
+    // Which stem set a channel played (MainPluginProcessor::StemTier: 0 full, 1 fast,
+    // 2 neural partial, 3 none = the live splitter). Channel scope, dispatched at take
+    // start right after the channel's trackLoad. Append only; a stream recorded before
+    // it has no such event and replays as it always did.
+    stemTier,
 
     count
 };
@@ -218,6 +223,19 @@ inline constexpr std::uint32_t kMagic         = 0x56454453;   // "SDEV" little-e
 // mechanically parseable, but callers must migrate their positional scopes using
 // the channel-slot table from the accompanying saved state.
 inline constexpr std::uint16_t kSchemaVersion = 2;
+
+// Header::reserved carries flags (append only; older builds ignore the field).
+// kFlagSoundingClock: UI-dispatched events are stamped at the sample where they first
+// sound (the next block's start). Without it (streams before 2026-12-13) they carry the
+// start of the block before. Replay applies both the same way, in the block atSample
+// falls in, so an old stream replays exactly as it always did; anything converting
+// atSample to a time should read the flag.
+inline constexpr std::uint16_t kFlagSoundingClock = 0x0001;
+// kFlagLandsOnGrid: a synced track started with Play put its beats on the project's
+// beats. Without it (streams before 2026-12-17) it kept whatever phase Play fell at and
+// held its distance from the project in samples. Replay must be told before the first
+// event: MainPluginProcessor::adoptStreamRules.
+inline constexpr std::uint16_t kFlagLandsOnGrid = 0x0002;
 
 struct Header
 {

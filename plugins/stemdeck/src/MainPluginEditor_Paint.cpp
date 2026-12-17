@@ -556,7 +556,11 @@ void MainPluginEditor::paint (juce::Graphics& g)
             g.drawText (t, c.getBounds().withHeight (12).translated (0, -13), juce::Justification::centred);
     };
     if (! projectToolbarBounds.contains (masterBpm.getBounds()))
+    {
         sliderLabel ("Tempo", masterBpm);
+        // "Off" alone said nothing; it is the project key.
+        sliderLabel ("Key", masterKey);
+    }
     sliderLabel ("MASTER GAIN",  master);
     sliderLabel ("FILT",         masterFilter);
     sliderLabel ("LIMIT",        limiter);

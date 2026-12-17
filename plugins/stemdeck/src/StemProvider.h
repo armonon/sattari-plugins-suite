@@ -9,6 +9,8 @@
 #include "RoadmapAdapters.h"
 #include "NeuralStemEngine.h"
 #include "AppleStemEngine.h"
+#include "RealTimeStemSeparator.h"
+#include <mutex>
 
 // Background AI stem provider. Native Apple jobs publish immutable four-stem
 // regions cooperatively; completed, versioned results are persisted on disk.
@@ -58,6 +60,8 @@ public:
     // unavailable until the worker fills them. laneIndex is a DeckPlayer lane.
     using ProgressiveStemCallback =
         std::function<void (int laneIndex, std::shared_ptr<const DeckPlayer::LoadedAudio> partial)>;
+    // Places a deck is likely to play next (hot cues, loop start), source samples.
+    using FocusCallback = std::function<std::vector<int64_t>()>;
 
     StemProvider();
     ~StemProvider() override;
@@ -92,7 +96,8 @@ public:
                                      ProgressiveStemCallback onProgressiveStem,
                                      Callback onComplete,
                                      std::function<int64_t()> currentPlayhead = {},
-                                     juce::String consumerId = {});
+                                     juce::String consumerId = {},
+                                     FocusCallback focusPoints = {});
 
     Result inspectCache (const juce::File& sourceFile) const;
     Status getStatusForSource (const juce::File& sourceFile) const;
@@ -118,13 +123,37 @@ public:
                                        juce::int64 playheadSample,
                                        const ProgressiveStemCallback& onProgressiveStem, juce::String& message,
                                        const std::function<bool()>& shouldCancel = {},
-                                       std::function<int64_t()> currentPlayhead = {});
+                                       std::function<int64_t()> currentPlayhead = {},
+                                       std::function<std::vector<int64_t>()> focusPoints = {});
     // Lazily loads the legacy ONNX model on the separation worker. Native Core ML
     // uses its own resident worker prewarm when the bundled model is configured.
     bool neuralAvailable();
 
+    // Fast DSP tier (2026-12-12). While a track's neural stems are prepared, a
+    // SpectralStemSeparator runs over the SOURCE file on its own worker, region
+    // by region around each playhead, and its windows are published through the
+    // same progressive path as the neural ones (merged into one buffer, neural
+    // first). Nothing runs on the audio thread and no latency is added: the deck
+    // plays these windows through its normal stem lanes. Off with
+    // SATTARI_STEMDECK_FAST_STEMS=0.
+    static SpectralStemSeparator::Tuning fastTierTuning();
+    static int fastTierRegionFrames (double sampleRate);
+    bool fastTierEnabled() const noexcept { return fastTierOn; }
+    // While a take is captured, neural windows that arrive are held back (fast
+    // windows still publish: they are a pure function of the source, so a replay
+    // recomputes them). Released at the take's stop, like the analysis hold.
+    void setNeuralHold (bool shouldHold);
+    bool isNeuralHeld() const noexcept { return neuralHold.load(); }
+
 private:
     class StemJob;
+    class FastTierJob;
+    struct FastTier;
+    std::map<juce::String, std::shared_ptr<FastTier>> fastTiers;   // under statusLock
+    juce::ThreadPool fastPool { 1 };
+    bool fastTierOn = true;
+    std::atomic<bool> neuralHold { false };
+
     struct JobControl { std::atomic<bool> cancelled { false }; bool cacheOnly = false; };
     struct Subscriber
     {
@@ -133,6 +162,7 @@ private:
         ProgressiveStemCallback progressive;
         std::function<int64_t()> playhead;
         std::shared_ptr<std::atomic<bool>> active;
+        FocusCallback focus;
     };
 
     juce::File cacheRoot;
@@ -141,6 +171,9 @@ private:
     AppleStemEngine appleEngine;
     juce::File appleModelFile;
     bool appleConfigured = false; // resolved once at construction; safe for UI status polling
+    // Set when Core ML could not run (model will not load, or a job failed before it
+    // published anything). From then on this provider separates with ONNX.
+    std::atomic<bool> nativeUnusable { false };
     juce::String appleModelIdentity; // worker-owned identity of the retained model
     bool appleModelChangedWhileLoading = false;
     juce::File neuralModelFile;
@@ -164,6 +197,10 @@ private:
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
     std::shared_ptr<std::atomic<uint64_t>> callbackEpoch = std::make_shared<std::atomic<uint64_t>> (0);
     void publishProgressive (const juce::File&, const std::shared_ptr<JobControl>&, int, std::shared_ptr<const DeckPlayer::LoadedAudio>);
+    std::shared_ptr<FastTier> fastTierFor (const juce::File&) const;
+    void stopFastTier (const juce::String& key);                      // caller holds statusLock
+    void deliverProgressive (const juce::File&, const std::shared_ptr<JobControl>&, int, std::shared_ptr<const DeckPlayer::LoadedAudio>);
+    void publishFastTier (FastTier&);
     void completeRequest (Result result, const std::shared_ptr<JobControl>&);
     bool isCurrentJob (const juce::File&, const std::shared_ptr<JobControl>&) const;
     bool prepareAppleModel (juce::String&);
@@ -172,8 +209,12 @@ private:
     bool validateNativeCacheContent (Result&, juce::String&, const std::function<bool()>&);
     bool commitNativeCache (const juce::File&, const juce::File&, juce::String&);
     void requestStemsInternal (const juce::File&, juce::int64, ProgressiveStemCallback, Callback,
-                               std::function<int64_t()>, juce::String consumerId, bool cacheOnly);
+                               std::function<int64_t()>, juce::String consumerId, bool cacheOnly,
+                               FocusCallback focus = {});
     std::vector<int64_t> currentPlayheads (const juce::File&, int64_t fallback) const;
+    // Hot cues and loop starts of every deck on this source, in source samples.
+    std::vector<int64_t> currentFocusPoints (const juce::File&) const;
+    void markNativeUnusable (const juce::String& why);
     bool backendConfigured() const;
 
     static juce::String hashForFile (const juce::File& sourceFile);

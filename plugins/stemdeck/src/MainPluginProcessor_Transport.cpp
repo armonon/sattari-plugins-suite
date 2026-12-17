@@ -337,7 +337,8 @@ void MainPluginProcessor::serviceDeferredActions()
 {
     serviceSceneLaunches();
     serviceSessionLaunches();
-    applyWaitingDeckAnalyses();   // neural results held back during a take or play
+    applyWaitingDeckAnalyses();
+    if (eventDispatcher != nullptr) eventDispatcher->service();   // drain audio-thread events, resolve UI stamps
     const auto now = juce::Time::currentTimeMillis();
     std::erase_if (retiredLibraryPreviews,
                    [now] (const RetiredPreview& retired)

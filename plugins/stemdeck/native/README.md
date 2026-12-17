@@ -11,7 +11,8 @@ performance goal, not an established guarantee on every iPhone.
 
 ## Setup
 
-Requirements: full Xcode, Apple Silicon macOS 14+ or iOS 17+, CMake 3.28+, the
+Requirements: full Xcode, an Apple silicon Mac
+(the engine runs on macOS 14+ or iOS 17+; older and Intel Macs use ONNX), CMake 3.28+, the
 repository's JUCE and Rubber Band dependencies. Fetch the pinned portable model:
 
 ```sh

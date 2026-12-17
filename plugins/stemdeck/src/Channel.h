@@ -58,6 +58,7 @@ public:
     // FX-chain latency, cached from HostGraph on the message thread (querying the
     // graph takes a lock, so it must never happen on the audio thread).
     void setChainLatencySamples (int s) noexcept { chainLatency.store (juce::jmax (0, s), std::memory_order_relaxed); }
+    int getChainLatencySamples() const noexcept { return chainLatency.load (std::memory_order_relaxed); }
     // Total latency this channel contributes right now: cached chain + live body.
     int getTotalLatencySamples() const noexcept
     {

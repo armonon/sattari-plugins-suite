@@ -77,6 +77,14 @@ struct NeuralBeatEngine::Impl
         {
             env = std::make_unique<Ort::Env> (ORT_LOGGING_LEVEL_WARNING, "sattari-beatnet");
             options.SetIntraOpNumThreads (1);
+            // ONNX Runtime's memory pool and memory pattern keep the largest window's
+            // working memory for as long as the model is open, next to the user's DAW.
+            // Without them the process holds about 0.7 GB less after a run, and the
+            // answer is bit-identical (StemDeckDemoCheck --beats, 30 FMAK songs). What
+            // remains is mostly macOS's own cache of freed blocks, which
+            // malloc_zone_pressure_relief does not empty (tried).
+            options.DisableCpuMemArena();
+            options.DisableMemPattern();
             options.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
             session = std::make_unique<Ort::Session> (*env, modelFile.getFullPathName().toRawUTF8(), options);
 
@@ -281,34 +289,45 @@ NeuralBeatEngine::Result NeuralBeatEngine::detect (const juce::AudioBuffer<float
     r.detectedBpm = (float) decoded.bpm;
 
     // ── Downbeat + meter ──────────────────────────────────────────────────────
-    // Downbeats are the beats with the strongest 'down' activation. Meter = the
-    // rounded median gap (in beats) between consecutive strong downbeats.
-    std::vector<float> sortedDown = downAct;
-    std::sort (sortedDown.begin(), sortedDown.end());
-    const float downThreshold = juce::jlimit (0.25f, 0.65f,
-                                              sortedDown[sortedDown.size() * 3 / 4]);
-    std::vector<int> downbeatIdx;
-    for (size_t bi = 0; bi < beatFrames.size(); ++bi)
-        if (downAct[(size_t) beatFrames[bi]] >= downThreshold)
-            downbeatIdx.push_back ((int) bi);
-
-    if (! downbeatIdx.empty())
+    // The model's downbeat activation, summed over the WHOLE song for each meter
+    // (3 or 4) and each place in the bar; the strongest place is the downbeat.
+    // This used to take the first beat whose activation reached the top quarter
+    // and the median gap between such beats as the meter, so one stray peak in an
+    // intro set the bar phase for the whole song, and 6 of 92 GiantSteps EDM
+    // tracks read as 3/4. 4/4 now stands unless 3/4 is clearly stronger.
     {
-        r.downbeatSample = r.beatGridSamples[(size_t) downbeatIdx.front()];
-        if (downbeatIdx.size() >= 2)
+        const int nb = (int) beatFrames.size();
+        std::vector<double> act ((size_t) nb, 0.0);
+        for (int bi = 0; bi < nb; ++bi)
         {
-            std::vector<int> gaps;
-            for (size_t i = 1; i < downbeatIdx.size(); ++i)
-                gaps.push_back (downbeatIdx[i] - downbeatIdx[i - 1]);
-            std::sort (gaps.begin(), gaps.end());
-            const int med = gaps[gaps.size() / 2];
-            r.beatsPerBar = (med == 3) ? 3 : 4;   // 3/4 vs 4/4; default 4
+            const int f = beatFrames[(size_t) bi];
+            float m = 0.0f;   // the peak can sit a frame either side of the beat
+            for (int k = juce::jmax (0, f - 1); k <= juce::jmin (T - 1, f + 1); ++k) m = juce::jmax (m, downAct[(size_t) k]);
+            act[(size_t) bi] = m;
         }
-    }
-    else
-    {
-        r.downbeatSample = r.beatGridSamples.front();
-        r.beatsPerBar = 4;
+        // Contrast of one place against the song's mean: how much more downbeat-like
+        // the beats at that place are than beats in general.
+        double mean = 0.0; for (double x : act) mean += x; mean /= juce::jmax (1, nb);
+        auto best = [&] (int meter, int& phase)
+        {
+            double top = -1.0e9; phase = 0;
+            for (int p = 0; p < meter; ++p)
+            {
+                double sum = 0.0; int count = 0;
+                for (int bi = p; bi < nb; bi += meter) { sum += act[(size_t) bi]; ++count; }
+                const double contrast = count > 0 ? sum / count - mean : -1.0e9;
+                if (contrast > top) { top = contrast; phase = p; }
+            }
+            return top;
+        };
+        int phase4 = 0, phase3 = 0;
+        const double c4 = best (4, phase4), c3 = best (3, phase3);
+        // A 4/4 song folded by 3 still lines up every third bar, so 3/4 must win
+        // by a wide margin, and only with enough bars to judge.
+        const bool waltz = nb >= 48 && c3 > 0.05 && c3 > 1.5 * juce::jmax (0.0, c4);
+        r.beatsPerBar = waltz ? 3 : 4;
+        const int phase = waltz ? phase3 : phase4;
+        r.downbeatSample = nb > phase ? r.beatGridSamples[(size_t) phase] : r.beatGridSamples.front();
     }
 
     r.valid = true;

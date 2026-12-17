@@ -294,7 +294,8 @@ MainPluginProcessor::DeckSyncPhase MainPluginProcessor::getDeckSyncPhase (int de
                                                         audio->sourceSampleRate,
                                                         (double) audio->numSourceSamples(),
                                                         getBoolParam ("beatSync")
-                                                            && getBoolParam (deck + "Sync"));
+                                                            && getBoolParam (deck + "Sync"),
+                                                        true, deckAt (deckIndex).getSyncOffsetBeats());
 
     r.active = plan.syncEnabled;
     if (! plan.syncEnabled)
@@ -341,7 +342,7 @@ BeatSyncEngine::TrackBeatGrid MainPluginProcessor::deckGridWithUserMarkers (
         BeatSyncEngine::tempoInterpretationFromChoice ((int) std::round (
             getFloatParam (deck + "TempoInterpretation"))),
         BeatSyncEngine::syncModeFromChoice ((int) std::round (
-            getFloatParam (deck + "SyncMode"))));
+            getFloatParam (deck + "SyncMode"))), ! landsOnGrid());
     BeatSyncEngine::applyUserWarpMarkers (grid, warpMarkersForGrid (deckIndex));
     return grid;
 }
@@ -671,6 +672,7 @@ MainPluginProcessor::StemReadiness MainPluginProcessor::getDeckStemReadiness (in
 
     const auto status = stemProvider.getStatusForSource (juce::File (path));
     readiness.canPrepare = status.backendConfigured;
+    readiness.working = status.jobQueued || status.jobRunning;
     readiness.detail = status.detail.isNotEmpty() ? status.detail : status.headline;
     readiness.progress = std::isfinite (status.progress)
         ? juce::jlimit (0.0f, 0.99f, status.progress) : 0.0f;
@@ -785,4 +787,14 @@ float MainPluginProcessor::getDeckStemSeparationProgress (int deckIndex) const
     // Only a published complete stem set reports completion. An idle/failed job
     // must never look ready just because it is no longer in the work queue.
     return getDeckStemReadiness (deckIndex).progress;
+}
+
+// How a synced track starts (EventStream.h, kFlagLandsOnGrid). Message thread.
+void MainPluginProcessor::adoptStreamRules (const stemdeck::events::Header& header)
+{
+    const bool lands = (header.reserved & stemdeck::events::kFlagLandsOnGrid) != 0;
+    if (syncLandsOnGrid.exchange (lands, std::memory_order_acq_rel) == lands) return;
+    for (auto& needed : gridPublishNeeded) needed.store (true, std::memory_order_release);
+    triggerAsyncUpdate();
+    handleUpdateNowIfNeeded();   // the beat grids must be ready before the next block
 }

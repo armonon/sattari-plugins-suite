@@ -296,8 +296,7 @@ void MainPluginProcessor::analyseInto (TrackAnalysis& out, const juce::AudioBuff
     // refineAnalysisAsync() to hot-swap the refined grid/key in later.
     if (! runNeuralInline)
     {
-        out.analysisVersion = 1;
-        analysisCache.store (contentHash, out);
+        analysisCache.storeAsNextVersion (contentHash, out);
         return;
     }
 
@@ -368,11 +367,9 @@ void MainPluginProcessor::analyseInto (TrackAnalysis& out, const juce::AudioBuff
     if (out.keyConfidence < kNeuralKeyConfidenceFloor)
         out.keyLowConfidence = true;
 
-    // The first-pass DSP analysis the deck becomes playable on is ALWAYS version 1.
-    // Refinements are 2+, so a trackLoad event recording version 1 pins this exact
-    // result no matter what lands later.
-    out.analysisVersion = 1;
-    analysisCache.store (contentHash, out);
+    // A number of its own, never an existing row's: a song analysed by older code
+    // already has versions, and takes are pinned to them.
+    analysisCache.storeAsNextVersion (contentHash, out);
 }
 
 void MainPluginProcessor::loadAudioAsync (const juce::File& file, std::function<void(std::shared_ptr<const DeckPlayer::LoadedAudio>)> onLoaded)
@@ -400,6 +397,7 @@ void MainPluginProcessor::loadDeckFileAsync (int deckIndex, const juce::File& fi
         return;
     setDeckOriginalMixPlayback (deckIndex, false);
 
+    pinnedStemTier[(size_t) deckIndex].store (0);   // a new song is not pinned to a stem tier
     // A new full-mix source starts a new stem set. Cancel in-flight stem-lane
     // loads and detach already-loaded stems now; otherwise an old vocal/drum lane
     // can remain audible on, or finish loading into, the replacement track.
@@ -444,6 +442,22 @@ void MainPluginProcessor::clearDeck (int deckIndex)
                          stemdeck::perflog::trackCleared, deckNameFor (deckIndex), "full_mix", "cleared");
 }
 
+namespace
+{
+// The separation ended without a full stem set. Fast stems cover only the few regions
+// made so far and nothing will make more, and a cut stem outside them pauses the deck.
+// Without lanes the deck plays the quick split: the whole song, same stem cuts.
+// Neural regions stay: they are real stems, and were kept before the fast tier existed.
+void dropUnfinishedFastStems (MainPluginProcessor& processor, int deck)
+{
+    if (processor.getPinnedDeckStemTier (deck) >= 0
+        || processor.getDeckStemTier (deck) != MainPluginProcessor::stemTierFast) return;
+    const juce::ScopedLock audioLock (processor.getCallbackLock());
+    for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+        processor.deckAt (deck).setStemAudio (lane, {});
+}
+}
+
 void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
 {
     if (! juce::isPositiveAndBelow (deckIndex, numDecks))
@@ -463,7 +477,7 @@ void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
     // A shared immutable region contains all four lanes. Publish the set between
     // callbacks so a deck never combines stems from different generations.
     auto pending = std::make_shared<std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes>>();
-    const bool previewEnabled = stemProvider.supportsProgressivePlayback()
+    const bool previewEnabled = stemProvider.supportsProgressivePlayback() || stemProvider.fastTierEnabled()
         || juce::SystemStats::getEnvironmentVariable (
         "SATTARI_STEMDECK_LIVE_STEMS", {}) == "1";
     stemProvider.requestStemsStreamingAsync (source,
@@ -480,6 +494,29 @@ void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
                 if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration) return;
                 const auto original = deckAt (deckIndex).getLoadedAudio();
                 if (! original) return;
+                // A replay pinned to the fast tier or to no stems takes no neural windows.
+                if (const int pin = getPinnedDeckStemTier (deckIndex); pin == stemTierNone
+                    || (pin == stemTierFast && windows[1] && windows[1]->progressive
+                        && std::any_of (windows[1]->progressive->windows.begin(), windows[1]->progressive->windows.end(),
+                                        [] (const auto& w) { return ! w->fast; })))
+                    return;
+                // Inside a take the stem tier holds: no neural window joins after it
+                // started, even one already on its way when the hold was set
+                // (StemProvider republishes everything when the take ends).
+                if (isMasterRecording() || isIntentCaptureActive())
+                {
+                    auto neuralCount = [] (const std::shared_ptr<const DeckPlayer::LoadedAudio>& a)
+                    {
+                        if (a == nullptr || a->progressive == nullptr) return (std::ptrdiff_t) 0;
+                        return std::count_if (a->progressive->windows.begin(), a->progressive->windows.end(),
+                                              [] (const auto& w) { return ! w->fast; });
+                    };
+                    // A deck already on neural windows with no fast ones under them needs the next ones.
+                    const auto playing = deckAt (deckIndex).getStemAudio (DeckPlayer::drumsStem);
+                    const bool onlyNeural = neuralCount (playing) > 0 && ! playing->progressive->fastTier;
+                    if (windows[1] && ! onlyNeural && neuralCount (windows[1]) > neuralCount (playing))
+                        return;
+                }
                 for (int stem = 1; stem < DeckPlayer::numStemLanes; ++stem)
                     if (! windows[(size_t) stem] || ! windows[(size_t) stem]->progressive
                         || windows[(size_t) stem]->progressive != windows[1]->progressive
@@ -521,13 +558,38 @@ void MainPluginProcessor::requestDeckAiStemsAsync (int deckIndex)
 
             if (result.allCoreStemsReady)
                 loadPreparedStemSetAsync (deckIndex, sourceGeneration, std::move (result));
-            // Keep published preview windows on failure. Removing them would
+            // Keep published neural windows on failure. Removing them would
             // silently restore the original mix despite active stem mutes.
+            else
+                dropUnfinishedFastStems (*this, deckIndex);
         }, [this, deckIndex, sourceGeneration, alive = aliveFlag]() -> int64_t
         {
             if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration) return 0;
             return (int64_t) deckAt (deckIndex).getStemPreparationReferenceSamples();
-        }, "deck-" + juce::String (deckIndex));
+        }, "deck-" + juce::String (deckIndex),
+        // Hot cues and the loop start: separated right after the playhead's surroundings.
+        [this, deckIndex, sourceGeneration, alive = aliveFlag]() -> std::vector<int64_t>
+        {
+            std::vector<int64_t> points;
+            if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration) return points;
+            const auto audio = deckAt (deckIndex).getLoadedAudio();
+            if (audio == nullptr) return points;
+            for (const auto& seconds : stemFocusSeconds[(size_t) deckIndex])
+                if (const double s = seconds.load (std::memory_order_relaxed); s > 0.0)
+                    points.push_back ((int64_t) (s * audio->sourceSampleRate));
+            return points;
+        });
+}
+
+void MainPluginProcessor::refreshStemFocusPoints()
+{
+    for (int deck = 0; deck < numDecks; ++deck)
+    {
+        auto& slots = stemFocusSeconds[(size_t) deck];
+        for (int cue = 0; cue < numHotCues; ++cue)
+            slots[(size_t) cue].store (getHotCue (deck, cue), std::memory_order_relaxed);
+        slots[(size_t) numHotCues].store (getDeckLoopInSeconds (deck), std::memory_order_relaxed);
+    }
 }
 
 void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t sourceGeneration,
@@ -539,9 +601,21 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
     std::array<std::uint64_t, DeckPlayer::numStemLanes> generations {};
     for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
         generations[(size_t) lane] = deckLoadGeneration[(size_t) deckIndex][(size_t) lane].load();
+    // Fast stems stopped growing when this set was ready. If a take starts before it is
+    // decoded, the set still lands: waiting for the stop would leave the deck uncovered.
+    const bool landInTake = getDeckStemTier (deckIndex) == stemTierFast && ! isMasterRecording() && ! isIntentCaptureActive();
     auto decoded = std::make_shared<std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes>>();
+    // Message thread; only while this song and these lanes are still the current ones.
+    auto giveUp = [this, deckIndex, sourceGeneration, generations, alive = aliveFlag]
+    {
+        juce::MessageManager::callAsync ([this, deckIndex, sourceGeneration, generations, alive]
+        {
+            if (! alive->load() || deckLoadGeneration[(size_t) deckIndex][0].load() != sourceGeneration) return;
+            if (deckLoadGeneration[(size_t) deckIndex][1].load() == generations[1]) dropUnfinishedFastStems (*this, deckIndex);
+        });
+    };
     loadPool->addJob (std::function<juce::ThreadPoolJob::JobStatus()> (
-        [this, deckIndex, sourceGeneration, generations, fullMixGainOnPublish, laneMask, decoded,
+        [this, deckIndex, sourceGeneration, generations, fullMixGainOnPublish, laneMask, decoded, landInTake, giveUp,
          sourceDeadline = juce::Time::getMillisecondCounterHiRes() + 15000.0,
          preparedResult = std::move (result), alive = aliveFlag]
         {
@@ -550,13 +624,25 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
             for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
                 if (deckLoadGeneration[(size_t) deckIndex][(size_t) lane].load() != generations[(size_t) lane])
                     return juce::ThreadPoolJob::jobHasFinished;
+            // A replay pinned to the fast tier or to no stems keeps it, whatever is cached now.
+            if (const int pin = getPinnedDeckStemTier (deckIndex); pin == stemTierFast || pin == stemTierNone)
+                return juce::ThreadPoolJob::jobHasFinished;
+            // The full set lands after a take, not inside it: the take records one tier.
+            if (! landInTake && (isMasterRecording() || isIntentCaptureActive()))
+            {
+                juce::Thread::sleep (50);
+                return juce::ThreadPoolJob::jobNeedsRunningAgain;
+            }
             // Cache verification can beat the source decoder during set restore.
             // Yield this job until its own source generation has been published;
             // never validate duration against the previous song in the slot.
             if (publishedSourceGeneration[(size_t) deckIndex].load (std::memory_order_acquire) != sourceGeneration)
             {
                 if (juce::Time::getMillisecondCounterHiRes() >= sourceDeadline)
+                {
+                    giveUp();
                     return juce::ThreadPoolJob::jobHasFinished;
+                }
                 juce::Thread::sleep (5);
                 return juce::ThreadPoolJob::jobNeedsRunningAgain;
             }
@@ -577,6 +663,7 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
                     || std::abs (audio->numSourceSamples() / audio->sourceSampleRate - duration) > 0.05)
                 {
                     stemProvider.reportLoadFailure (preparedResult.sourceFile);
+                    giveUp();
                     return juce::ThreadPoolJob::jobHasFinished;
                 }
                 stems[(size_t) lane] = std::move (audio);
@@ -642,14 +729,29 @@ void MainPluginProcessor::loadPreparedStemSetAsync (int deckIndex, std::uint64_t
 void MainPluginProcessor::cancelDeckAiStems (int deckIndex)
 {
     if (! juce::isPositiveAndBelow (deckIndex, numDecks)) return;
+    // A take records one stem tier, so a cancel inside it takes effect at its stop
+    // (unless the song or its stems change first).
+    if ((isMasterRecording() || isIntentCaptureActive()) && getDeckStemTier (deckIndex) == stemTierFast)
+    {
+        const auto song = deckLoadGeneration[(size_t) deckIndex][0].load(), stems = deckLoadGeneration[(size_t) deckIndex][1].load();
+        juce::Timer::callAfterDelay (250, [this, deckIndex, song, stems, alive = aliveFlag]
+        {
+            if (alive->load() && deckLoadGeneration[(size_t) deckIndex][0].load() == song
+                && deckLoadGeneration[(size_t) deckIndex][1].load() == stems)
+                cancelDeckAiStems (deckIndex);
+        });
+        return;
+    }
     // Cancel this deck's ownership only: another deck may share the same source
     // job. Invalidate already-posted publications and staged decodes as well.
     for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
         deckLoadGeneration[(size_t) deckIndex][(size_t) lane].fetch_add (1);
     stemProvider.cancelConsumer ("deck-" + juce::String (deckIndex));
     // Cancelling preparation must not cancel the performer's stem cuts.
-    // Retain the bounded immutable windows until the track is replaced; uncovered
-    // positions remain fail-closed when a component is attenuated.
+    // Retain the bounded immutable neural windows until the track is replaced; uncovered
+    // positions remain fail-closed when a component is attenuated. Fast windows go: the
+    // quick split takes over with the same cuts, over the whole song.
+    dropUnfinishedFastStems (*this, deckIndex);
     logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
                          "ai_stem_split_cancelled", deckNameFor (deckIndex),
                          "premium_streaming_cache", "cancelled");
@@ -794,11 +896,9 @@ void MainPluginProcessor::refineAnalysisAsync (int deckIndex, const juce::File& 
         // first-pass result. A session captured before refinement landed replays
         // against the grid and key it actually performed to; overwriting would hand
         // that replay a different grid and make it diverge.
-        {
-            const auto hash = AnalysisCache::hashFile (file);
-            refined->analysisVersion = juce::jmax (2u, analysisCache.latestVersion (hash) + 1u);
-            analysisCache.store (hash, *refined);
-        }
+        // An identical answer reuses the version that already holds it: the pass
+        // reruns on every load, and storing each rerun added a row per load.
+        analysisCache.storeAsNextVersion (AnalysisCache::hashFile (file), *refined, 2u);
 
         // Never publish from here. Publishing swaps the grid the audio thread reads,
         // and doing it while the deck plays or a take is captured moves loops and
@@ -806,6 +906,13 @@ void MainPluginProcessor::refineAnalysisAsync (int deckIndex, const juce::File& 
         // can pin it (§2, docs/event-stream-schema.md §6.2). Park the result. The
         // message thread decides when it is safe (applyWaitingDeckAnalyses, from the
         // 30 Hz deferred-action timer), so the decision cannot race a take starting.
+        // Nothing new: the channel already plays this exact version (a reload of a
+        // song whose neural answer is cached). Parking it would offer a "new grid"
+        // that changes nothing.
+        if (const auto playing = deckAt (deckIndex).getRefinedAnalysis();
+            playing != nullptr && playing->analysisVersion == refined->analysisVersion
+            && AnalysisCache::sameStoredContent (*playing, *refined))
+            return juce::ThreadPoolJob::jobHasFinished;
         deckAt (deckIndex).setWaitingAnalysis ({ refined, currentAudio.get(),
                                                  file.getFullPathName() });
         return juce::ThreadPoolJob::jobHasFinished;
@@ -865,7 +972,8 @@ void MainPluginProcessor::publishDeckAnalysis (int deckIndex,
                                      (int) std::round (getFloatParam (ids.syncMode)),
                                      warpMarkersForGrid (deckIndex),
                                      warpMarkerRevision[(size_t) deckIndex].load (
-                                         std::memory_order_relaxed));
+                                         std::memory_order_relaxed),
+            ! landsOnGrid());
     }
 
     // Atomic publish, picked up on the next block. No audio interruption.
@@ -874,6 +982,8 @@ void MainPluginProcessor::publishDeckAnalysis (int deckIndex,
 
 void MainPluginProcessor::applyWaitingDeckAnalyses()
 {
+    stemProvider.setNeuralHold (isMasterRecording() || isIntentCaptureActive());
+    refreshStemFocusPoints();
     jassert (juce::MessageManager::getInstanceWithoutCreating() == nullptr
              || juce::MessageManager::getInstance()->isThisTheMessageThread());
     for (int deck = 0; deck < numDecks; ++deck)
@@ -896,12 +1006,81 @@ bool MainPluginProcessor::applyWaitingDeckAnalysis (int deckIndex)
     if (audio == nullptr || audio.get() != waiting.source || audio->path != waiting.path)
         return false;
 
+    // The tempo knob moves with the analysis unless it was set by hand. It used to
+    // keep the quick first tempo after the neural one landed, so on a song's first
+    // load Strict took it for a tempo typed in and did not follow the song's beats.
+    // Before publishing, like pinDeckAnalysisVersion, so the new grid uses it.
+    if (const float before = getDeckAnalysis (deckIndex).detectedBpm;
+        before > 1.0f && waiting.analysis->detectedBpm > 1.0f
+        && std::abs (getFloatParam (deckIds[(size_t) deckIndex].bpm) - juce::jlimit (40.0f, 240.0f, before)) < 0.011f)
+        if (auto* bpm = dynamic_cast<juce::AudioParameterFloat*> (
+                apvts.getParameter (deckIds[(size_t) deckIndex].bpm)))
+            bpm->setValueNotifyingHost (bpm->convertTo0to1 (juce::jlimit (40.0f, 240.0f, waiting.analysis->detectedBpm)));
     publishDeckAnalysis (deckIndex, waiting.analysis);
     logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
                          "analysis_version", deckNameFor (deckIndex), "full_mix",
                          juce::String ((int) waiting.analysis->analysisVersion), waiting.path,
                          "Neural analysis applied");
     return true;
+}
+
+void MainPluginProcessor::recordDeckAnalysisVersions (int onlyDeck)
+{
+    // Into the take's intent stream: which analysis of which material each channel
+    // starts on (schema §6.2). A replay pins exactly this version, whatever the cache
+    // has learned since. Dispatched, so it is stamped on the take clock and applied
+    // live too, where it is a no-op (the channel already plays that version).
+    if (! isIntentCaptureActive()) return;
+    for (int deck = 0; deck < numDecks; ++deck)
+    {
+        if (onlyDeck >= 0 && deck != onlyDeck) continue;
+        const auto audio = deckAt (deck).getLoadedAudio();
+        const auto channel = channelIdForSlot (deck);
+        if (audio == nullptr || audio->path.isEmpty() || channel < 0) continue;
+        stemdeck::events::Event e;
+        e.type = stemdeck::events::EventType::trackLoad;
+        e.scope = channelScope (channel);
+        e.trackLoad.stemLane = stemdeck::events::StemLane::none;
+        e.trackLoad.contentHash = AnalysisCache::hashFile64 (juce::File (audio->path));
+        e.trackLoad.analysisVersion = getDeckAnalysis (deck).analysisVersion;
+        eventDispatcher->dispatch (e);
+        // Then the stem set it plays, so a replay does not load stems cached since.
+        // After the trackLoad: a load releases the tier pin. Live this is a no-op.
+        eventDispatcher->dispatchParam (channelScope (channel), stemdeck::events::ParamId::stemTier,
+                                        (double) getDeckStemTier (deck));
+    }
+}
+
+void MainPluginProcessor::applyStemTierEvent (const stemdeck::events::Event& e)
+{
+    if (e.scope.kind != stemdeck::events::ScopeKind::channel) return;
+    const int deck = channelSlotForId (e.scope.channel);
+    const int tier = juce::roundToInt (e.param.value);
+    if (! juce::isPositiveAndBelow (deck, numDecks) || ! juce::isPositiveAndBelow (tier, 4)) return;
+    if (getDeckStemTier (deck) == tier) return;              // live, or already right
+    // Full and neural-partial have no pin: the cached full set is what plays. A partial
+    // take therefore replays on the full set, not exactly (the windows are not stored).
+    if (tier == stemTierFull || tier == stemTierNeuralPartial) return;
+    // The pin allocates and locks: message thread or an offline render only.
+    if (! (juce::MessageManager::existsAndIsCurrentThread() || isNonRealtime()))
+    { ++stemTierReplayMisses; return; }
+    pinDeckStemTier (deck, tier);
+    if (getPinnedDeckStemTier (deck) != tier) ++stemTierReplayMisses;
+}
+
+void MainPluginProcessor::applyTrackLoadEvent (const stemdeck::events::Event& e)
+{
+    if (e.scope.kind != stemdeck::events::ScopeKind::channel) return;
+    const int deck = channelSlotForId (e.scope.channel);
+    if (! juce::isPositiveAndBelow (deck, numDecks) || e.trackLoad.analysisVersion == 0) return;
+    const auto audio = deckAt (deck).getLoadedAudio();
+    // Only pin the material the event names; a different song on this channel is
+    // not the take's, and is left alone.
+    if (audio == nullptr || audio->path.isEmpty()
+        || AnalysisCache::hashFile64 (juce::File (audio->path)) != e.trackLoad.contentHash)
+        return;
+    if (getDeckAnalysis (deck).analysisVersion == e.trackLoad.analysisVersion) return;
+    pinDeckAnalysisVersion (deck, e.trackLoad.analysisVersion);
 }
 
 bool MainPluginProcessor::pinDeckAnalysisVersion (int deckIndex, uint32_t analysisVersion)
@@ -919,6 +1098,8 @@ bool MainPluginProcessor::pinDeckAnalysisVersion (int deckIndex, uint32_t analys
     // The replay is on this version now; a newer result must not land on top of it.
     deckAt (deckIndex).clearWaitingAnalysis();
     // Loading sets the deck tempo from the analysis it loaded (onAnalysisReady).
+    // Set it BEFORE publishing so the grid built below already uses it; a later
+    // async rebuild would leave the first replayed blocks on a stale grid.
     // The load before this pin used the cache's NEWEST version, so put the tempo
     // back to what loading this version set. Without it the replay ran at the
     // newer tempo on the older grid and differed from the take from the first block.
@@ -969,6 +1150,7 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
         {
             deckAt (deckIndex).seekStart();
             publishedSourceGeneration[(size_t) deckIndex].store (generation, std::memory_order_release);
+            if (getPinnedDeckStemTier (deckIndex) == stemTierFast) installFastStemLanes (deckIndex);
         }
         setStatePathProperty (deckStemPathProperty (deckIndex, stemLaneIndex), path);
         logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), stemdeck::perflog::trackLoaded,
@@ -1018,6 +1200,7 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
                              "analysis_version", deckNameFor (deckIndex), "full_mix",
                              juce::String ((int) analysis->analysisVersion), path,
                              "Analysis at load");
+        recordDeckAnalysisVersions (deckIndex);   // a song loaded mid-take, into the stream
         if (analysis->detectedBpm > 1.0f)
             if (auto* bpm = dynamic_cast<juce::AudioParameterFloat*> (apvts.getParameter (deckPrefix (deckIndex) + "Bpm")))
                 bpm->setValueNotifyingHost (bpm->convertTo0to1 (juce::jlimit (40.0f, 240.0f, analysis->detectedBpm)));
@@ -1072,8 +1255,7 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
             if (! reader->read (&analysisAudio, 0, analysisAudio.getNumSamples(), 0, true, true))
                 return;
             out = TrackAnalyzer::analyze (analysisAudio, reader->sampleRate);
-            out.analysisVersion = 1;
-            analysisCache.store (hash, out);
+            analysisCache.storeAsNextVersion (hash, out);
         },
         [alive = aliveFlag, cb = std::move (onAudioReady)] (std::shared_ptr<const DeckPlayer::LoadedAudio> a) mutable
         { if (alive->load (std::memory_order_acquire)) cb (std::move (a)); },
@@ -1127,6 +1309,62 @@ void MainPluginProcessor::rewindDeck (int deckIndex)
         eventDispatcher->dispatch (event);
         logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), stemdeck::perflog::cueJump,
                              deckNameFor (deckIndex), "cue", "start", getDeckPath (deckIndex));
+    }
+}
+
+// ── Stem tier (what a take replays) ─────────────────────────────────────────
+int MainPluginProcessor::getDeckStemTier (int deckIndex) const
+{
+    if (! juce::isPositiveAndBelow (deckIndex, numDecks)) return stemTierNone;
+    const auto lane = deckAt (deckIndex).getStemAudio (DeckPlayer::drumsStem);
+    if (lane == nullptr) return stemTierNone;
+    if (lane->progressive == nullptr) return stemTierFull;
+    for (const auto& window : lane->progressive->windows)
+        if (! window->fast) return stemTierNeuralPartial;
+    return stemTierFast;
+}
+
+void MainPluginProcessor::pinDeckStemTier (int deckIndex, int tier)
+{
+    if (! juce::isPositiveAndBelow (deckIndex, numDecks)) return;
+    pinnedStemTier[(size_t) deckIndex].store (tier < 0 ? 0 : tier + 1);
+    if (tier == stemTierFast) installFastStemLanes (deckIndex);
+    else if (tier == stemTierNone)
+    {
+        for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+        {
+            deckLoadGeneration[(size_t) deckIndex][(size_t) lane].fetch_add (1, std::memory_order_relaxed);
+            deckAt (deckIndex).setStemAudio (lane, {});
+        }
+    }
+}
+
+// Fast-tier lanes with no windows yet: at unity they play the original exactly;
+// with a stem moved, a non-realtime render computes each window it reaches
+// (DeckPlayer::fillFastTierOffline), bit-exact to the ones live playback made.
+void MainPluginProcessor::installFastStemLanes (int deckIndex)
+{
+    const auto original = deckAt (deckIndex).getLoadedAudio();
+    if (original == nullptr) return;   // installed when the song publishes
+    if (const auto current = deckAt (deckIndex).getStemAudio (DeckPlayer::drumsStem);
+        current && current->progressive && current->progressive->fastTier && current->originalMix == original)
+        return;
+    auto buffer = std::make_shared<ProgressiveStemBuffer>();
+    buffer->sampleRate = original->sourceSampleRate;
+    buffer->fastTier = true;
+    buffer->finalise();
+    for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
+    {
+        auto audio = std::make_shared<DeckPlayer::LoadedAudio>();
+        audio->audio.setSize (2, 1); audio->audio.clear();
+        audio->logicalLengthSamples = original->numSourceSamples();
+        audio->sourceSampleRate = original->sourceSampleRate;
+        audio->progressive = buffer;
+        audio->progressiveStem = lane - 1;
+        audio->originalMix = original;
+        audio->displayName = DeckPlayer::stemLaneLabel (lane);
+        const juce::ScopedLock audioLock (getCallbackLock());
+        deckAt (deckIndex).setStemAudio (lane, std::move (audio));
     }
 }
 

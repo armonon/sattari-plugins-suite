@@ -31,6 +31,10 @@ public:
     // run on the audio thread). Returns nullptr for every non-TrackDeck body.
     virtual DeckPlayer* trackDeckPlayer() noexcept { return nullptr; }
 
+    // Audio thread. True while a track plays locked to the project grid; `phase` is
+    // how many beats off it the track's beats land (see BlockContext::syncLandingPhase).
+    virtual bool getSyncLandingPhase (double& phase) const noexcept { juce::ignoreUnused (phase); return false; }
+
     // Per-block parameter block for a TrackDeck body; the host fills it immediately
     // before processInto on the same (audio) thread. nullptr for other types.
     virtual TrackDeckParams* trackDeckParams() noexcept { return nullptr; }

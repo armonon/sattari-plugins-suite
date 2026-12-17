@@ -74,6 +74,12 @@ public:
     // The host is rendering offline: wait for the disk instead of printing silence.
     void setOfflineReads (bool shouldWait) noexcept { offlineReads.store (shouldWait, std::memory_order_relaxed); }
     std::atomic<bool> offlineReads { false };
+    // Non-realtime only: compute fast-tier windows a progressive lane is missing
+    // near the playhead, from the source file, with the worker's own function, so
+    // a replay or bounce plays the windows live playback had (or would have had).
+    void fillFastTierOffline (std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio);
+    std::unique_ptr<juce::AudioFormatReader> offlineFastReader;
+    juce::String offlineFastReaderPath;
     // Offline drivers only (StemPrint), between process() calls: put the player where
     // another one was. Unlike a seek this does not re-anchor the sync lock, so it then
     // converges on the grid exactly as the original did.
@@ -92,6 +98,35 @@ public:
             seekToSamples (getPlayheadReferenceSamples());
     }
     double getSyncOffsetSamples() const noexcept { return publicSyncOffsetSamples.load(); }
+
+    // Audio thread, before process(): this deck's distance from the project position,
+    // in beats. The owner puts it into the sync plan (BeatSyncEngine), so the plan's
+    // position is the deck's own and no sample offset is left to add.
+    double getSyncOffsetBeats() const noexcept { return syncOffsetBeats.load (std::memory_order_relaxed); }
+    void setSyncOffsetBeats (double beats) noexcept
+    {
+        syncOffsetBeats.store (beats, std::memory_order_relaxed);
+        manualSyncOffsetSamples = 0.0;
+    }
+    // A beat jump: a seek that also keeps the deck's place in the beat while synced (the
+    // song's tempo there is not exactly the tempo the jump was worked out at).
+    void jumpToSamples (double referenceSamples, double beats)
+    {
+        const double more = pendingSeekSamples.load (std::memory_order_acquire) >= 0.0
+                          ? pendingJumpBeats.load (std::memory_order_relaxed) : 0.0;
+        queueSeek (referenceSamples, more + beats);
+    }
+    double takeJumpBeats() noexcept { return pendingJumpBeats.exchange (0.0, std::memory_order_acq_rel); }
+    double getPendingSeekSamples() const noexcept { return pendingSeekSamples.load (std::memory_order_acquire); }
+    // Audio thread, before process(): move the waiting seek (`expected`, or -1 for
+    // none) to `target`. False when another seek arrived meanwhile; read it and retry.
+    bool retargetSeek (double expected, double target) noexcept
+    {
+        if (! pendingSeekSamples.compare_exchange_strong (expected, target, std::memory_order_acq_rel)) return false;
+        stemPreparationSamples.store (target, std::memory_order_relaxed);
+        publicPlayheadSamples.store (target, std::memory_order_release);
+        return true;
+    }
     TrackAnalysis analyzeFullMixAroundPlayhead (double windowSeconds) const;
 
     // Loop region (reference-sample coordinates, same rate as playhead)
@@ -109,7 +144,9 @@ public:
 
     // Loop roll: arms a beat-quantized loop + enables slip so playback snaps
     // back to the real position when the roll is released.
-    void beginLoopRoll (double loopLengthSeconds) noexcept;
+    // sourceRate: the track's own rate (0 = none loaded). Passed in: looking the track
+    // up takes shared ownership, which the audio thread must not.
+    void beginLoopRoll (double loopLengthSeconds, double sourceRate) noexcept;
     void endLoopRoll()   noexcept;
 
     // Current time-stretch latency in reference samples (0 when key-lock is off).
@@ -260,6 +297,14 @@ private:
     // overwrites the seek and the waveform visibly snaps back.
     double              manualSyncOffsetSamples = 0.0; // audio thread only
     std::atomic<double> publicSyncOffsetSamples { 0.0 };
+    std::atomic<double> syncOffsetBeats { 0.0 };
+    std::atomic<double> pendingJumpBeats { 0.0 };   // goes with pendingSeekSamples
+    void queueSeek (double referenceSamples, double jumpBeats);
+    // Takes the waiting seek. With a seek placed on the grid by the owner
+    // (plan.placedSeekSamples) it takes that one only: a newer seek has not been
+    // placed yet and waits for the next block.
+    double takeSeek (const BeatSyncEngine::PlaybackPlan& plan) noexcept;
+    double peekSeek (const BeatSyncEngine::PlaybackPlan& plan) const noexcept;
     // One loop rule for every render path. Before this existed only the plain
     // resample path honoured a loop: key lock (granular / Rubber Band) ignored it,
     // and a synced deck re-derived its position from the grid every block, which

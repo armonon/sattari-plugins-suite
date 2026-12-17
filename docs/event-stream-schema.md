@@ -186,6 +186,7 @@ padStop, musicalSceneQueue, musicalSceneCancel, channelCue, channelSend, sendRet
 samplerRoot, performanceTransport, originalMixPlayback,
 sessionClipLaunch, sessionClipStop, sessionClipRelease, // Session clip grid
 keyMatchMode, masterKeyMinor,                           // Mode-aware key matching
+stemTier,                                               // stem set a take played (2026-12-12)
 ```
 
 **Session clip grid events.** They record launch *intent*, never the resulting seek,
@@ -212,6 +213,46 @@ the transpose from them; the audio thread and the UI call the same function).
 
 With `keyMatchMode` = 0 the legacy tonic-only `keyTarget` / `masterKey` behaviour is
 unchanged bit for bit, so streams captured before these IDs existed replay as recorded.
+
+**What a take starts on (2026-12-12).** At take start, and when a channel loads
+mid-take, each loaded channel gets two events, in this order:
+
+1. `trackLoad`, carrying the file's `contentHash` and its `analysisVersion` (§6.2).
+   A stored analysis also carries the method that made it (`TrackAnalysis::kMethod`,
+   `method` column, NULL = 1). A new load only takes a result from the current method;
+   a pinned version is returned whatever its method. New results get the next free
+   version and never replace a row.
+   Replay pins that cached version (`pinDeckAnalysisVersion`), the BPM parameter
+   included, whatever the cache has learned since. It is skipped when the channel holds
+   other material (hash mismatch) or already plays that version.
+2. `stemTier`, a param event appended to `ParamId`. It comes second because a load
+   releases the tier pin.
+
+| ParamId | Scope | `value` |
+|---|---|---|
+| `stemTier` | channel | 0 full set, 1 fast tier, 2 neural partial, 3 none (the live splitter) |
+
+Replay pins 1 and 3 (`pinDeckStemTier`), so a take played on fast stems, or on no
+stems, does not pick up stems cached since. What it does in each case:
+
+- **0 and 2 apply nothing.** The cached full set plays. A take that started on
+  neural-partial stems (only some windows separated) therefore replays on the full
+  set, not exactly: the windows are not stored.
+- **1 works whether or not the fast tier is switched on.** The pin installs fast-tier
+  lanes and an offline render computes each window it reaches (`fillFastTierOffline`).
+- **When the pin cannot be applied, replay plays what is there and counts a miss**
+  (`getStemTierReplayMisses`). This happens when the event arrives on a realtime
+  thread, because the pin allocates.
+
+Both events are applied live too, where they are no-ops: the channel already plays
+that version and tier.
+
+Compatibility:
+- **Old takes still replay.** A stream recorded before these events has none of them
+  and replays as it always did. `StemDeckAnalysisHold` part F checks this: the take
+  with its `stemTier` events removed is sample-identical.
+- **Older builds cannot read new takes.** A build older than `stemTier` refuses a
+  stream that contains it (`unknownEnumValue`), as with every appended ID.
 
 **Tempo interpretation values (`tempoInterp`, channel scope).** `value` is the
 choice index: 0 normal, 1 half-time, 2 double-time, 3 x1.5 (3:2), 4 x2/3 (2:3).
@@ -270,6 +311,69 @@ constraint on the engine, not just the schema:
 > block sizes would permanently forbid per-block-dependent DSP; the cost was judged not
 > worth it. A replay must therefore record the block size it was captured at and refuse
 > to verify against a different one rather than silently comparing.
+
+**Where a move is stamped (2026-12-13).** The rule replay uses is: an event whose
+`atSample` falls in block b is applied before block b renders. Live capture now stamps
+every event at the start of the first block that actually played it.
+
+- **What was wrong, and since when.** From the first production clock (the
+  `setClockSamples` caller in `processBlock`) until 2026-12-13, a UI move was stamped
+  with the start of the block in progress or just finished. The audio thread had
+  already read its state for that block, so the move first sounded one block later.
+  The replay played it one block early (11.6 ms at 512 / 44.1 kHz). A move that landed
+  while a block rendered was worse: the channel picked it up part-way through that
+  block or in the next, depending on when it read it. No stamp could match that.
+- **The fix.**
+  - The audio thread copies every parameter once at the start of each block, and
+    reads inside the block come from that copy.
+  - A UI move is applied inside a seqlock. A copy that overlaps a half-done move is
+    retried, or the block keeps the previous copy.
+  - Each block records which UI writes its copy holds. A UI event's `atSample` is
+    resolved to the start of the first block that held it.
+  - State outside the parameters is not applied by the UI during a take. It waits in a
+    queue, and the audio thread applies it at the start of a block. This covers channel
+    mute and solo, cue, send and return, crossfader side, the input, instrument and
+    sampler settings, deck seek, beat jump and loops, loop roll, slip, original-mix
+    playback, project transport, pads, and a chain's mix and bypass.
+  - Every UI move, of either kind, has one running number. A block plays exactly the
+    moves up to its number, so "seek, then Play" cannot be split over two blocks.
+  - With no audio running (no block for 200 ms) there is no block to wait for, so a
+    non-parameter move applies at once.
+  - A host on the message thread, a JUCE attachment and mapped MIDI write a parameter
+    before the dispatcher hears of it. During a take the block copy keeps such a value
+    back until its event is announced (microseconds later), for at most 8 blocks.
+  - Events dispatched inside a block keep the block's exact sample. Host automation
+    that arrives between blocks is stamped at the next block whose copy holds it.
+- **Old streams are untouched.** A take written with the new clock sets
+  `kFlagSoundingClock` (bit 0 of the header's `reserved` field, appended; older
+  builds wrote 0 there). Replay reads every stream the same way. An old stream
+  still replays exactly as it did before, one block early included; it is not
+  re-timed.
+- **How a synced track starts (2026-12-17).** `kFlagLandsOnGrid` (bit 1 of `reserved`)
+  says the take was played with the rule that Play puts the track's beats on the
+  project's beats, at most half a beat from its cue. Streams without it kept whatever
+  phase Play fell at, held the distance in samples, and spaced the beat map by the tempo
+  knob. A replay must call `MainPluginProcessor::adoptStreamRules (header)` before the
+  first event; the old rule is kept in the code for that. A take also writes the flag
+  for the rule it ran under, so replaying an old take and recording it again stays
+  marked as old.
+- **Capture never waits on the audio thread.** (Host automation there still builds
+  a few strings to look the parameter up; that is older and not fixed here.) Events from the audio thread or any
+  other worker go into a preallocated lock-free queue (16384 events). The message
+  thread moves them into the take about 30 times a second, and whenever the take is
+  read. A full queue counts a drop. The drop count is in the editor's recording
+  health, the phone's master note, the workflow report and the take's arrangement
+  file (`droppedControlEvents`).
+- **Still not covered** (a move that lands between a block's copy
+  and the point where the block reads this state can sound one block before its stamp):
+  - Hosted plug-in parameters and per-insert bypass. Finding the parameter builds
+    strings and takes the chain's lock, and the plug-in calls its own listeners, so
+    none of it may run on the audio thread. A missed chain lock also plays the delayed
+    dry signal for that block.
+  - Adding, removing or reordering a channel, and loading a track. These allocate, so
+    they are published from the message thread.
+  - Scene and session-clip launches. They re-read the clip grid on the message thread.
+    They start on a beat, so it matters only when that beat falls in the same block.
 
 ---
 

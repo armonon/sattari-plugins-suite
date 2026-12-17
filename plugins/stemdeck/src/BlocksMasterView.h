@@ -36,7 +36,7 @@ public:
     };
     struct Callbacks
     {
-        std::function<void()>                       onClose, onTools, onToggleAuto, onRestartLoudness, onPutBack, onMono, onQuieter, onSilent;
+        std::function<void()>                       onClose, onTools, onToggleAuto, onRestartLoudness, onPutBack, onMono, onQuieter, onSilent, onExport;
         std::function<void (int stem, float norm)>  onStemLevel;
         std::function<void (int stem)>              onStemMute, onStemSolo;
         std::function<void (Tone, float norm)>      onTone;
@@ -97,7 +97,7 @@ public:
             addAndMakeVisible (b);
         }
         exportTarget[0].setComponentID ("export-loudness-as-is");
-        button (close,    "Back to Perform", {}, &Callbacks::onClose);
+        button (close,    "Back to the board", {}, &Callbacks::onClose);
         button (autoOn,   "Auto master", "Balances and levels the mix towards the target you pick", &Callbacks::onToggleAuto);
         button (mono,     "Hear it in mono", "Checks how the mix holds up on one speaker. Your recording stays stereo.", &Callbacks::onMono);
         button (quieter,  "Quieter speakers", "12 dB down, in the speakers only", &Callbacks::onQuieter);
@@ -105,6 +105,8 @@ public:
         button (restart,  "Restart loudness", "Measure the whole mix again from now", &Callbacks::onRestartLoudness);
         button (putBack,  "Put everything back", "Levels, EQ, filters, mutes and effects back to where they started. Asks first.", &Callbacks::onPutBack);
         button (tools,    "Tools", "Project files, timing, microphone, MIDI and plug-ins", &Callbacks::onTools);
+        button (exportMix, "Export mix", "Turn the mix into a finished file, at the export loudness picked above", &Callbacks::onExport);
+        exportMix.setComponentID ("master-export");
         restart.setComponentID ("restart-loudness");
     }
 
@@ -144,14 +146,17 @@ public:
         foot = area.removeFromBottom (60);
         area.reduce (kMargin, 0);
         auto top = area.removeFromTop (52);
-        close.setBounds (top.removeFromRight (76).withSizeKeepingCentre (76, 36));
+        placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
 
+        // Export sits last, like Arrange's: where a finished mix leaves the app. It
+        // was only under the gear menu as "Export Center...".
         auto f = L::columns (foot.reduced (kMargin, 11), { L::Item::flexible (120, 220, 1.0f, 5, T::gap6), L::Item::fixed (138, 6, T::gap5),
-                                                           L::Item::fixed (160, 7, T::gap5), L::Item::fixed (72, 9, 0) });
+                                                           L::Item::fixed (160, 7, T::gap5), L::Item::fixed (72, 9, T::gap6),
+                                                           L::Item::fixed (T::exportActionWidth, 10, 0) });
         footWords = f[0];
-        place (restart, f[1]); place (putBack, f[2]); place (tools, f[3]);
+        place (restart, f[1]); place (putBack, f[2]); place (tools, f[3]); place (exportMix, f[4]);
 
         const auto cols = L::columns (area, { L::Item::flexible (290, 400, 1.2f, 9, kGap), L::Item::flexible (200, 260, 0.8f, 8, kGap),
                                               L::Item::flexible (250, 320, 1.0f, 7, kGap), L::Item::fixed (110, 10, 0) });
@@ -219,7 +224,7 @@ public:
         paintLoudness (g);
 
         g.setColour (T::c (T::barFace)); g.fillRect (foot);
-        g.setColour (T::c (facts.recordingWarns ? T::blockVox : T::barTextDim));
+        g.setColour (T::c (facts.recordingWarns ? T::barWarn : T::barTextDim));
         g.setFont (T::ui (T::tBody));
         g.drawFittedText (facts.recording, footWords, juce::Justification::centredLeft, 2);
     }
@@ -303,9 +308,10 @@ private:
     std::array<BlockButton, kTargets> target {{ { "", BlockButton::Style::toggle }, { "", BlockButton::Style::toggle }, { "", BlockButton::Style::toggle } }};
     std::array<BlockButton, kExportTargets> exportTarget {{ { "", BlockButton::Style::toggle }, { "", BlockButton::Style::toggle },
                                                             { "", BlockButton::Style::toggle }, { "", BlockButton::Style::toggle } }};
-    BlockButton close { "Close", BlockButton::Style::control }, autoOn { "Off", BlockButton::Style::toggle },
+    BlockButton close { backLabel ("Board"), BlockButton::Style::control }, autoOn { "Off", BlockButton::Style::toggle },
                 mono { "Mono", BlockButton::Style::toggle }, quieter { "Quieter", BlockButton::Style::toggle }, silent { "Silent", BlockButton::Style::toggle },
-                restart { "Restart loudness", BlockButton::Style::bar }, putBack { "Put everything back", BlockButton::Style::bar }, tools { "Tools", BlockButton::Style::bar };
+                restart { "Restart loudness", BlockButton::Style::bar }, putBack { "Put everything back", BlockButton::Style::bar }, tools { "Tools", BlockButton::Style::bar },
+                exportMix { "Export mix", BlockButton::Style::barPrimary };
     juce::Rectangle<int> heading, loudness, foot, footWords;
     std::array<juce::Rectangle<int>, 6> titles;
 

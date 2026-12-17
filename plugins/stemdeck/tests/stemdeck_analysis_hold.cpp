@@ -24,11 +24,16 @@
 // nothing about how either grid fits real music.
 #include "MainPluginProcessor.h"
 #include "NeuralBeatEngine.h"
+#include "AnalysisCache.h"
+#include "EventStream.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <cmath>
 #include <cstring>
 #include <vector>
+#include <functional>
+#include <thread>
+#include <atomic>
 #include <algorithm>
 
 namespace
@@ -154,33 +159,44 @@ juce::String gridSummary (const TrackAnalysis& a)
          + (a.beatSource == TrackAnalysis::Source::neural ? " (neural)" : " (dsp)");
 }
 
-bool noStems (MainPluginProcessor& p)
-{
-    for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)
-        if (p.deckAt (0).getStemAudio (lane) != nullptr) return false;
-    return true;
-}
 
-// A replay pass: fresh processor, no neural pass, optionally pinned to `version`.
+// A replay pass, the way the app replays a take: fresh processor, the song restored
+// (no neural pass), the same starting settings, then the take's intent stream
+// applied on its own clock. `keep` drops events, to replay the stream as an older
+// build wrote or read it (no trackLoad before 2026-12-12, no stemTier before that).
+using Keep = std::function<bool (const stemdeck::events::Event&)>;
+bool isTrackLoad (const stemdeck::events::Event& e) { return e.type == stemdeck::events::EventType::trackLoad; }
+bool isStemTier (const stemdeck::events::Event& e)
+{ return e.type == stemdeck::events::EventType::param && e.param.id == stemdeck::events::ParamId::stemTier; }
+
 Hasher renderReplay (const juce::File& track, const juce::File& takeDir,
-                            std::uint32_t version, int blocks, TrackAnalysis& used)
+                     const std::vector<stemdeck::events::Event>& stream, const Keep& keep,
+                     int blocks, TrackAnalysis& used, const juce::String& name,
+                     const std::function<void (MainPluginProcessor&)>& setup = {})
 {
     MainPluginProcessor proc;
     proc.prepareToPlay (kRate, kBlock);
     proc.setNonRealtime (true);
     proc.loadDeckFileAsync (0, track, false);   // a restore: no neural pass, no stem split
     waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
-    if (version != 0)
-        check (proc.pinDeckAnalysisVersion (0, version),
-               "replay: pinned the take's analysis version " + juce::String ((int) version));
     pump (50);
     configure (proc);
-    used = proc.getDeckAnalysis (0);
-    proc.beginMasterRecording (takeDir.getChildFile ("replay-" + juce::String ((int) version) + ".wav"));
+    if (setup) setup (proc);
+    proc.beginMasterRecording (takeDir.getChildFile ("replay-" + name + ".wav"));
+    auto sorted = stream;
+    std::stable_sort (sorted.begin(), sorted.end());
+    size_t next = 0;
     Hasher h;
     juce::AudioBuffer<float> buf (2, kBlock); juce::MidiBuffer midi;
     for (int b = 0; b < blocks; ++b)
     {
+        const std::int64_t end = (std::int64_t) (b + 1) * kBlock;
+        while (next < sorted.size() && sorted[next].atSample < end)
+        {
+            const auto& e = sorted[next++];
+            if (keep (e)) proc.applyEvent (e);
+        }
+        if (b == 0) used = proc.getDeckAnalysis (0);
         buf.clear(); proc.processBlock (buf, midi); h.add (buf, kBlock);
         if (b % 32 == 31) { pump (1); proc.serviceDeferredActions(); }
     }
@@ -210,6 +226,7 @@ int main()
     Hasher liveHash;
     int takeBlocks = 0;
     TrackAnalysis takeAnalysis, appliedAnalysis;
+    std::vector<stemdeck::events::Event> takeStream;
 
     // ── A ────────────────────────────────────────────────────────────────────
     std::cout << "A. neural pass lands mid-take" << std::endl;
@@ -274,11 +291,28 @@ int main()
         check (gridHeld, "the grid did not move during the take");
         check (proc.getDeckAnalysis (0).analysisVersion == takeVersion,
                "the deck still reads the take's version at the end of the take");
-        check (noStems (proc), "no stem lanes appeared (separation cancelled)");
+        // Fast-tier lanes may be in (they arrive before the cancel); at unity they play
+        // the original exactly. What must not appear is a neural or full stem set.
+        check (proc.getDeckStemTier (0) == MainPluginProcessor::stemTierFast || proc.getDeckStemTier (0) == MainPluginProcessor::stemTierNone,
+               "no separated stem set appeared (separation cancelled), tier " + juce::String (proc.getDeckStemTier (0)));
         liveHash = h;
 
         const auto logFile = proc.getLastPerformanceEventLogFile();
         proc.stopMasterRecording();
+
+        // The take's intent stream, read back from the file the app wrote.
+        stemdeck::events::Header header;
+        check (stemdeck::events::Reader::read (proc.getLastIntentStreamFile(), header, takeStream)
+                   == stemdeck::events::LoadResult::ok,
+               "take's intent stream read back from " + proc.getLastIntentStreamFile().getFileName());
+        int pins = 0;
+        for (const auto& e : takeStream)
+            if (e.type == stemdeck::events::EventType::trackLoad
+                && e.trackLoad.analysisVersion == takeVersion
+                && e.trackLoad.contentHash == AnalysisCache::hashFile64 (track))
+                ++pins;
+        check (pins == 1, "the stream names the take's analysis version once (trackLoad v"
+                              + juce::String ((int) takeVersion) + ")");
 
         // The take's log names the version it ran on.
         bool logged = false;
@@ -310,10 +344,10 @@ int main()
     }
 
     // ── B ────────────────────────────────────────────────────────────────────
-    std::cout << "B. replay pins the take's version" << std::endl;
+    std::cout << "B. replaying the take's stream pins its version" << std::endl;
     {
         TrackAnalysis used;
-        const auto pinned = renderReplay (track, work, takeVersion, takeBlocks, used);
+        const auto pinned = renderReplay (track, work, takeStream, [] (const auto&) { return true; }, takeBlocks, used, "pinned");
         check (used.analysisVersion == takeVersion && sameGrid (used, takeAnalysis),
                "replay renders on the take's grid although the cache's newest is v"
                    + juce::String ((int) appliedVersion));
@@ -323,15 +357,16 @@ int main()
                   + juce::String (diff < (int) liveHash.peak.size() ? liveHash.peak[(size_t) diff] : -1.0f, 4)
                   + ", replay peak "
                   + juce::String (diff < (int) pinned.peak.size() ? pinned.peak[(size_t) diff] : -1.0f, 4) + ")");
-        check (diff < 0, diff < 0 ? "PINNED REPLAY IS SAMPLE-IDENTICAL TO THE TAKE"
-                                  : "pinned replay DIVERGED from the take");
+        check (diff < 0, diff < 0 ? "STREAM REPLAY IS SAMPLE-IDENTICAL TO THE TAKE"
+                                  : "stream replay DIVERGED from the take");
 
+        // What every replay did before the stream carried the version.
         TrackAnalysis newest;
-        const auto unpinned = renderReplay (track, work, 0, takeBlocks, newest);
-        info ("unpinned replay loads " + gridSummary (newest) + ", first differs at block "
+        const auto unpinned = renderReplay (track, work, takeStream, [] (const auto& e) { return ! isTrackLoad (e); }, takeBlocks, newest, "unpinned");
+        info ("without trackLoad the replay plays " + gridSummary (newest) + ", first differs at block "
               + juce::String (firstDifference (unpinned, liveHash)));
         check (newest.analysisVersion != takeVersion && firstDifference (unpinned, liveHash) >= 0,
-               "rendering on the newer version differs (so the pin is what makes replay identical)");
+               "without the stream's trackLoad the replay differs (so the stream is what pins it)");
     }
 
     // ── C ────────────────────────────────────────────────────────────────────
@@ -363,6 +398,413 @@ int main()
         check (! proc.hasWaitingDeckAnalysis (0) && proc.getDeckAnalysis (0).analysisVersion > start,
                "applied at once, deck still playing");
         check (! proc.isDeckAnalysisRefining (0), "nothing left in flight");
+    }
+
+    // ── D ────────────────────────────────────────────────────────────────────
+    std::cout << "D. reloading a song does not add cache rows" << std::endl;
+    {
+        AnalysisCache cache;
+        const auto hash = AnalysisCache::hashFile (track);
+        const auto rowsBefore = cache.latestVersion (hash);
+        info ("cache holds v1..v" + juce::String ((int) rowsBefore) + " for the take's song");
+        for (int load = 1; load <= 2; ++load)
+        {
+            MainPluginProcessor proc;
+            proc.prepareToPlay (kRate, kBlock);
+            proc.loadDeckFileAsync (0, track);   // a user import: the neural pass runs again
+            waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
+            proc.cancelDeckAiStems (0);
+            waitFor ([&] { proc.serviceDeferredActions();
+                           return ! proc.isDeckAnalysisRefining (0); }, 60000.0);
+            for (int i = 0; i < 5; ++i) { pump (20); proc.serviceDeferredActions(); }
+            const auto now = cache.latestVersion (hash);
+            check (now == rowsBefore, "reload " + juce::String (load) + ": the neural pass reran and the cache still ends at v"
+                                          + juce::String ((int) now));
+            check (! proc.hasWaitingDeckAnalysis (0)
+                       && proc.getDeckAnalysis (0).analysisVersion == rowsBefore,
+                   "reload " + juce::String (load) + ": the channel plays the cached version, no \"new grid\" offered");
+        }
+    }
+
+    // ── E ────────────────────────────────────────────────────────────────────
+    std::cout << "E. matching versions, on a throwaway database" << std::endl;
+    {
+        const auto db = work.getChildFile ("cache-unit.sqlite");
+        AnalysisCache cache (db);
+        TrackAnalysis v1;
+        v1.sampleRate = 44100.0; v1.durationSeconds = 30.0; v1.detectedBpm = 123.4f;
+        v1.beatGridSamples = { 100.0, 21540.5, 42981.0 }; v1.downbeatSample = 100.0;
+        v1.tempoCurve = { { 0.0, 123.4f } }; v1.keyPitchClass = 9; v1.keyConfidence = 0.7f;
+        v1.analysisVersion = 1;
+        cache.store ("h", v1);
+        auto v2 = v1; v2.beatGridSamples[1] = 21541.0; v2.beatSource = TrackAnalysis::Source::neural;
+        v2.analysisVersion = 2;
+        cache.store ("h", v2);
+
+        auto again = v2; again.analysisVersion = 99;   // a rerun's own number is ignored
+        check (cache.findMatchingVersion ("h", again) == 2, "an identical rerun matches the version that holds it");
+        auto asV1 = v1; asV1.analysisVersion = 7;
+        check (cache.findMatchingVersion ("h", asV1) == 1, "an answer equal to an older version reuses that one");
+        auto moved = v2; moved.beatGridSamples[2] += 0.5;
+        check (cache.findMatchingVersion ("h", moved) == 0, "a beat half a sample away is a new version");
+        auto disputed = v2; disputed.tempoCheck = TrackAnalysis::TempoCheck::disputed; disputed.alternateBpm = 82.3f;
+        check (cache.findMatchingVersion ("h", disputed) == 0, "a changed tempo check is a new version");
+        auto lowKey = v2; lowKey.keyLowConfidence = true;
+        check (cache.findMatchingVersion ("h", lowKey) == 0, "a changed key trust flag is a new version");
+        check (cache.findMatchingVersion ("other", v1) == 0, "another song never matches");
+        TrackAnalysis pinned;
+        check (cache.lookup ("h", pinned, 1) && pinned.analysisVersion == 1
+                   && pinned.beatGridSamples == v1.beatGridSamples,
+               "v1 is still there for a take pinned to it");
+    }
+
+    // ── F ────────────────────────────────────────────────────────────────────
+    std::cout << "F. the take's stem set is pinned on replay" << std::endl;
+    {
+        // A stream from before the stemTier event existed: Part A's take with those
+        // events removed must still replay exactly (old takes are not broken).
+        TrackAnalysis used;
+        const auto old = renderReplay (track, work, takeStream, [] (const auto& e) { return ! isStemTier (e); }, takeBlocks, used, "old-stream");
+        check (firstDifference (old, liveHash) < 0, "a stream with no stemTier event (recorded before it existed) replays sample-identical");
+
+        // A take on fast-tier stems, two stems switched off mid-take from the UI,
+        // offline so the fast windows are computed the same way live and in replay.
+        const int blocks = 700;
+        Hasher live;
+        std::vector<stemdeck::events::Event> stream;
+        {
+            MainPluginProcessor proc;
+            proc.prepareToPlay (kRate, kBlock);
+            proc.setNonRealtime (true);
+            proc.loadDeckFileAsync (0, track, false);
+            waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
+            pump (50);
+            configure (proc);
+            proc.pinDeckStemTier (0, MainPluginProcessor::stemTierFast);
+            pump (50);
+            check (proc.getDeckStemTier (0) == MainPluginProcessor::stemTierFast, "live channel plays fast-tier stems");
+            check (proc.beginMasterRecording (work.getChildFile ("tier-take.wav")), "fast-tier take started");
+            juce::AudioBuffer<float> buf (2, kBlock); juce::MidiBuffer midi;
+            for (int b = 0; b < blocks; ++b)
+            {
+                if (b == 120) proc.setStemMutedDispatched (0, 0, true);
+                if (b == 420) proc.setStemMutedDispatched (0, 2, true);
+                buf.clear(); proc.processBlock (buf, midi); live.add (buf, kBlock);
+                if (b % 32 == 31) { pump (1); proc.serviceDeferredActions(); }
+            }
+            proc.stopMasterRecording();
+            pump (100);
+            stemdeck::events::Header header;
+            check (stemdeck::events::Reader::read (proc.getLastIntentStreamFile(), header, stream)
+                       == stemdeck::events::LoadResult::ok, "fast-tier take stream reads back");
+            check ((header.reserved & stemdeck::events::kFlagSoundingClock) != 0, "a new take is marked as stamped where events sound");
+            check ((header.reserved & stemdeck::events::kFlagLandsOnGrid) != 0, "a new take is marked as landing on the grid");
+            int tiers = 0, fast = 0;
+            for (const auto& e : stream)
+                if (isStemTier (e)) { ++tiers; fast += juce::roundToInt (e.param.value) == MainPluginProcessor::stemTierFast; }
+            check (tiers == 1 && fast == 1, "the stream holds one stemTier event, fast (" + juce::String (tiers) + " found)");
+        }
+        const auto pinned = renderReplay (track, work, stream, [] (const auto&) { return true; }, blocks, used, "tier-pinned");
+        const int diff = firstDifference (pinned, live);
+        check (diff < 0, diff < 0 ? juce::String ("FAST-TIER REPLAY IS SAMPLE-IDENTICAL TO THE TAKE")
+                                  : "fast-tier replay differs from block " + juce::String (diff));
+        const auto dropped = renderReplay (track, work, stream, [] (const auto& e) { return ! isStemTier (e); }, blocks, used, "tier-dropped");
+        info ("without stemTier the replay first differs at block " + juce::String (firstDifference (dropped, live)));
+        check (firstDifference (dropped, live) >= 0, "without the stemTier event the replay differs (so the event is what pins it)");
+    }
+
+    // ── H ────────────────────────────────────────────────────────────────────
+    std::cout << "H. a move from the UI is stamped where it first sounds" << std::endl;
+    {
+        // Until 2026-12-13 it was stamped at the start of the block before, so replay
+        // played every UI move one block early. Two moves: one between blocks, one made
+        // while a block renders on another thread (as in the app).
+        const int blocks = 400, between = 150, during = 260, inGap = 300;
+        // Runs something in the gap between a parameter's raw write and the processor
+        // hearing of it. A host, an attachment and mapped MIDI all write that way.
+        struct GapListener : juce::AudioProcessorValueTreeState::Listener
+        {
+            std::function<void()> inTheGap;
+            void parameterChanged (const juce::String&, float) override { if (auto f = std::exchange (inTheGap, nullptr)) f(); }
+        };
+        auto take = [&] (bool includeDuring, Hasher& live, std::vector<stemdeck::events::Event>& stream, std::int64_t& duringStart)
+        {
+            MainPluginProcessor proc;
+            proc.prepareToPlay (kRate, kBlock);
+            proc.setNonRealtime (true);
+            proc.loadDeckFileAsync (0, track, false);
+            waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
+            pump (50);
+            configure (proc);
+            proc.pinDeckStemTier (0, MainPluginProcessor::stemTierFast);
+            pump (50);
+            check (proc.beginMasterRecording (work.getChildFile (includeDuring ? "clock-take-during.wav" : "clock-take.wav")), "clock take started");
+            juce::AudioBuffer<float> buf (2, kBlock); juce::MidiBuffer midi;
+            for (int b = 0; b < blocks; ++b)
+            {
+                if (b == between) proc.setStemMutedDispatched (0, 1, true);
+                // Whole-channel mute is not a parameter: it waits for the next block.
+                if (b == between + 50 || b == between + 53) proc.toggleChannelMute (0);
+                buf.clear();
+                if (includeDuring && b == during + 80)
+                {
+                    std::atomic<bool> done { false };
+                    std::thread audio ([&] { proc.processBlock (buf, midi); done = true; });
+                    while (proc.dispatcher().getClockSamples() != (std::int64_t) b * kBlock && ! done) std::this_thread::yield();
+                    proc.toggleChannelMute (0);
+                    audio.join();
+                }
+                else if (b == during && includeDuring)
+                {
+                    std::atomic<bool> done { false };
+                    std::thread audio ([&] { proc.processBlock (buf, midi); done = true; });
+                    // Once the block has started (its clock is published), move from here.
+                    while (proc.dispatcher().getClockSamples() != (std::int64_t) b * kBlock && ! done) std::this_thread::yield();
+                    duringStart = proc.dispatcher().getClockSamples();
+                    proc.setStemMutedDispatched (0, 3, true);
+                    audio.join();
+                }
+                else if (b == inGap && includeDuring)
+                {
+                    // A whole block renders inside the gap: it must not play the value yet.
+                    GapListener gap;
+                    auto& state = proc.parameters();
+                    const juce::String id ("deckAFilter");
+                    auto* processorListener = (juce::AudioProcessorValueTreeState::Listener*) &proc;   // a private base: only this cast may
+                    state.removeParameterListener (id, processorListener);
+                    state.addParameterListener (id, &gap);      // called first
+                    state.addParameterListener (id, processorListener);
+                    bool ran = false;
+                    gap.inTheGap = [&] { std::thread audio ([&] { proc.processBlock (buf, midi); }); audio.join(); ran = true; };
+                    state.getParameter (id)->setValueNotifyingHost (0.15f);
+                    state.removeParameterListener (id, &gap);
+                    check (ran, "a block rendered between the parameter write and its event");
+                }
+                else proc.processBlock (buf, midi);
+                live.add (buf, kBlock);
+                if (b % 32 == 31) { pump (1); proc.serviceDeferredActions(); }
+            }
+            proc.stopMasterRecording();
+            pump (100);
+            stemdeck::events::Header header;
+            check (stemdeck::events::Reader::read (proc.getLastIntentStreamFile(), header, stream) == stemdeck::events::LoadResult::ok,
+                   "clock take stream reads back");
+        };
+        Hasher live, liveDuring;
+        std::vector<stemdeck::events::Event> stream, streamDuring;
+        std::int64_t duringStart = -1, unused = -1;
+        take (false, live, stream, unused);
+        take (true, liveDuring, streamDuring, duringStart);
+        std::int64_t atBetween = -1, atDuring = -1;
+        for (const auto& e : streamDuring)
+            if (e.type == stemdeck::events::EventType::param && e.param.id == stemdeck::events::ParamId::stemMute)
+                (atBetween < 0 ? atBetween : atDuring) = e.atSample;   // sorted: the between move first
+        info ("move between blocks " + juce::String (between - 1) + " and " + juce::String (between) + " stamped at block "
+              + juce::String ((double) atBetween / kBlock, 2) + "; move during block " + juce::String (during) + " (started at sample "
+              + juce::String (duringStart) + ") stamped at block " + juce::String ((double) atDuring / kBlock, 2));
+        check (atBetween == (std::int64_t) between * kBlock, "a move between blocks is stamped at the next block, where it first sounds");
+        check (atDuring == (std::int64_t) (during + 1) * kBlock, "a move during a block is stamped at the next block");
+        TrackAnalysis used;
+        const auto replay = renderReplay (track, work, stream, [] (const auto&) { return true; }, blocks, used, "clock");
+        const int diff = firstDifference (replay, live);
+        check (diff < 0, diff < 0 ? juce::String ("A UI MOVE BETWEEN BLOCKS REPLAYS SAMPLE-IDENTICAL") : "replay differs from block " + juce::String (diff));
+        // A move that lands while a block renders: the block plays from the copy of the
+        // parameters it took at its start, so the move first sounds in the next block,
+        // where it is stamped.
+        const auto replayDuring = renderReplay (track, work, streamDuring, [] (const auto&) { return true; }, blocks, used, "clock-during");
+        const int diffDuring = firstDifference (replayDuring, liveDuring);
+        check (diffDuring < 0, diffDuring < 0 ? juce::String ("A UI MOVE MADE WHILE A BLOCK RENDERS REPLAYS SAMPLE-IDENTICAL")
+                                              : "a move made while block " + juce::String (during) + " rendered: replay first differs at block " + juce::String (diffDuring));
+
+        std::int64_t atGap = -1;
+        auto early = streamDuring;
+        for (auto& e : early)
+            if (e.type == stemdeck::events::EventType::param && e.param.id == stemdeck::events::ParamId::filter) { atGap = e.atSample; e.atSample -= kBlock; }
+        check (atGap == (std::int64_t) (inGap + 1) * kBlock, "a parameter written before its event is stamped at the next block");
+        const int diffEarly = firstDifference (renderReplay (track, work, early, [] (const auto&) { return true; }, blocks, used, "clock-gap-early"), liveDuring);
+        check (diffEarly == inGap, "and playing it in the block that rendered in between would be heard (first differs at block " + juce::String (diffEarly) + ")");
+
+        // The same take as an older build wrote it: UI moves one block early, no flag.
+        // It must replay exactly as the old code replayed it: the moves one block early.
+        auto old = stream;
+        for (auto& e : old)
+            if (e.type == stemdeck::events::EventType::param && e.param.id == stemdeck::events::ParamId::stemMute) e.atSample -= kBlock;
+        const auto oldA = renderReplay (track, work, old, [] (const auto&) { return true; }, blocks, used, "clock-old-a");
+        const auto oldB = renderReplay (track, work, old, [] (const auto&) { return true; }, blocks, used, "clock-old-b");
+        check (firstDifference (oldA, oldB) < 0, "an old-format stream replays the same every time");
+        info ("old-format stream first differs from the take at block " + juce::String (firstDifference (oldA, live)));
+        // Its move lands a block early, so it differs from the take from that move on,
+        // never before it, and before the next move (the channel mute at between+50).
+        // Exactly which block depends on the stem's level there (a gain ramps in).
+        const int oldDiff = firstDifference (oldA, live);
+        check (oldDiff >= between - 1 && oldDiff < between + 50,
+               "an old-format stream still plays its move a block early, as it always did, and nothing else moves");
+    }
+
+    // ── G ────────────────────────────────────────────────────────────────────
+    std::cout << "G. closing the app while the neural pass runs neither crashes nor hangs" << std::endl;
+    {
+        // Three points: as the load starts, mid-pass, and with a result parked. The
+        // editor is open each time, as in the app; it goes first, as a host does it.
+        const char* when[] { "just after the load", "while the neural pass runs", "with a new grid waiting" };
+        for (int point = 0; point < 3; ++point)
+        {
+            // A song the cache has not seen, or the pass matches the cached version
+            // (part D) and nothing waits.
+            const auto dir = work.getChildFile ("close-" + juce::String (point));
+            dir.createDirectory();
+            const auto song = makeTrack (dir, 30.0, 44100);
+            auto proc = std::make_unique<MainPluginProcessor>();
+            proc->prepareToPlay (kRate, kBlock);
+            std::unique_ptr<juce::AudioProcessorEditor> ed (proc->createEditor());
+            if (ed != nullptr) ed->setSize (1280, 800);
+            configure (*proc);
+            proc->loadDeckFileAsync (0, song);
+            if (point >= 1) waitFor ([&] { return proc->isDeckAnalysisRefining (0); }, 60000.0);
+            if (point == 2) setParam (*proc, "deckAPlay", 1.0f);   // held only while it plays
+            if (point == 2) waitFor ([&] { return proc->hasWaitingDeckAnalysis (0); }, 600000.0);
+            const bool reached = point == 0 || (point == 1 ? proc->isDeckAnalysisRefining (0) : proc->hasWaitingDeckAnalysis (0));
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            ed.reset();
+            proc.reset();
+            const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+            info (juce::String (when[point]) + ": state reached " + (reached ? "yes" : "NO") + ", closed in " + juce::String (ms, 0) + " ms");
+            check (reached, juce::String ("reached the state: ") + when[point]);
+            check (ms < 15000.0, juce::String ("closed without hanging ") + when[point]);
+            pump (200);   // a closure posted by a finished job must find nothing to touch
+        }
+    }
+
+    // ── J ────────────────────────────────────────────────────────────────────
+    std::cout << "J. a long take with UI moves and host automation drops nothing and replays exactly" << std::endl;
+    {
+        // The audio runs on its own thread at about real time. Before every block it
+        // writes a host automation value (the channel fader, as a DAW does on its audio
+        // thread); the UI switches stems at 60 Hz on the message thread meanwhile.
+        const int blocks = 5200;   // about 60 s at 512 / 44.1 kHz
+        Hasher live;
+        std::vector<stemdeck::events::Event> stream;
+        int dropped = -1, uiMoves = 0, directWrites = 0, otherMoves = 0;
+        {
+            MainPluginProcessor proc;
+            proc.prepareToPlay (kRate, kBlock);
+            proc.setNonRealtime (true);
+            proc.loadDeckFileAsync (0, track, false);
+            waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
+            pump (50);
+            configure (proc);
+            check (proc.beginMasterRecording (work.getChildFile ("stress-take.wav")), "stress take started");
+            std::atomic<bool> done { false };
+            std::thread audio ([&]
+            {
+                juce::AudioBuffer<float> buf (2, kBlock); juce::MidiBuffer midi;
+                auto* fader = proc.parameters().getParameter ("deckAFader");
+                const double blockMs = 1000.0 * kBlock / kRate;
+                double next = juce::Time::getMillisecondCounterHiRes();
+                Hasher h;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    if (fader != nullptr) fader->setValueNotifyingHost (0.55f + 0.4f * std::sin ((float) b * 0.013f));
+                    buf.clear(); proc.processBlock (buf, midi); h.add (buf, kBlock);
+                    next += blockMs;
+                    const double wait = next - juce::Time::getMillisecondCounterHiRes();
+                    if (wait > 0.0) std::this_thread::sleep_for (std::chrono::microseconds ((int) (wait * 1000.0)));
+                }
+                live = h;
+                done = true;
+            });
+            int stem = 0;
+            while (! done)
+            {
+                proc.setStemMutedDispatched (0, stem % 4, (stem / 4) % 2 == 0);
+                ++stem; ++uiMoves;
+                // A host, an attachment or mapped MIDI writes the parameter first and the
+                // take hears of it after: the block must not play it before its stamp.
+                if (stem % 3 == 0)
+                    if (auto* p = proc.parameters().getParameter (stem % 2 == 0 ? "deckAFilter" : "deckALow"))
+                        { p->setValueNotifyingHost (0.5f + 0.3f * std::sin ((float) stem * 0.37f)); ++directWrites; }
+                // State outside the parameters: deck transport and whole-channel mute.
+                if (stem % 41 == 0) { proc.beatJumpDeck (0, (stem / 41) % 3 == 0 ? -1.0 : 0.25); ++otherMoves; }
+                if (stem % 97 == 0) { proc.setDeckLoopSeconds (0, 4.0, 5.0); proc.setDeckLoopActive (0, true); ++otherMoves; }
+                if (stem % 97 == 20) { proc.clearDeckLoop (0); ++otherMoves; }
+                if (stem % 61 == 0 || stem % 61 == 4) { proc.toggleChannelMute (0); ++otherMoves; }
+                pump (16);                       // ~60 Hz, and the 30 Hz timer drains the queue
+            }
+            audio.join();
+            proc.stopMasterRecording();
+            pump (100);
+            dropped = proc.getDroppedCaptureEventCount();
+            stemdeck::events::Header header;
+            check (stemdeck::events::Reader::read (proc.getLastIntentStreamFile(), header, stream) == stemdeck::events::LoadResult::ok,
+                   "stress take stream reads back");
+        }
+        int host = 0, ui = 0;
+        for (const auto& e : stream)
+            if (e.type == stemdeck::events::EventType::param)
+            {
+                if (e.param.id == stemdeck::events::ParamId::channelFader) ++host;
+                if (e.param.id == stemdeck::events::ParamId::stemMute) ++ui;
+            }
+        info (juce::String (MainPluginProcessor().getParameters().size()) + " parameters copied per block");
+        info (juce::String (blocks) + " blocks, " + juce::String (host) + " host automation events and " + juce::String (ui)
+              + " of " + juce::String (uiMoves) + " UI moves captured, plus " + juce::String (directWrites) + " direct parameter writes and "
+              + juce::String (otherMoves) + " seek, loop and channel mute moves, " + juce::String (dropped) + " dropped");
+        check (dropped == 0, "no control event dropped");
+        check (ui == uiMoves, "every UI move is in the take");
+        // (A host write of an unchanged value sends no event, so fewer than one per block.)
+        TrackAnalysis used;
+        const auto replay = renderReplay (track, work, stream, [] (const auto&) { return true; }, blocks, used, "stress");
+        const int diff = firstDifference (replay, live);
+        check (diff < 0, diff < 0 ? juce::String ("STRESS TAKE REPLAYS SAMPLE-IDENTICAL") : "stress replay differs from block " + juce::String (diff));
+    }
+
+    // ── I ────────────────────────────────────────────────────────────────────
+    std::cout << "I. many processors opened, run and closed back to back never hang" << std::endl;
+    {
+        // The 70-minute hang (2026-12-13): the loudness meter's thread was force-killed
+        // at teardown on a loaded machine and died holding its event's mutex; the next
+        // processor's audio thread then waited on it forever. A watchdog turns a hang
+        // into a failure here, besides ctest's timeout.
+        std::atomic<int> cycle { -1 };
+        std::atomic<bool> finished { false };
+        std::thread watchdog ([&]
+        {
+            int last = -2; double since = juce::Time::getMillisecondCounterHiRes();
+            while (! finished)
+            {
+                std::this_thread::sleep_for (std::chrono::milliseconds (200));
+                if (cycle != last) { last = cycle; since = juce::Time::getMillisecondCounterHiRes(); continue; }
+                if (juce::Time::getMillisecondCounterHiRes() - since > 120000.0)
+                {
+                    std::cout << "  FAIL cycle " << last << " made no progress for 120 s: hung" << std::endl
+                              << "ANALYSIS_HOLD_FAILED" << std::endl;
+                    std::_Exit (1);
+                }
+            }
+        });
+        double worst = 0.0;
+        juce::AudioBuffer<float> buf (2, kBlock); juce::MidiBuffer midi;
+        for (int c = 0; c < 24; ++c)
+        {
+            cycle = c;
+            auto proc = std::make_unique<MainPluginProcessor>();
+            proc->prepareToPlay (kRate, kBlock);
+            proc->setNonRealtime (true);
+            // Fill the meter's backlog faster than real time, then close at once.
+            for (int b = 0; b < 160; ++b)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < kBlock; ++i) buf.setSample (ch, i, 0.3f * std::sin ((float) (b * kBlock + i) * 0.05f));
+                proc->processBlock (buf, midi);
+            }
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            proc.reset();
+            worst = juce::jmax (worst, juce::Time::getMillisecondCounterHiRes() - t0);
+        }
+        finished = true;
+        watchdog.join();
+        info ("24 processors closed with a full loudness backlog, slowest close " + juce::String (worst, 0) + " ms");
+        check (worst < 15000.0, "every close finished promptly");
     }
 
     work.deleteRecursively();

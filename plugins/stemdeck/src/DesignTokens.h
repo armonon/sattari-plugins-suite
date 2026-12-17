@@ -98,6 +98,12 @@ inline constexpr juce::uint32 barFace    = 0xff111111;
 inline constexpr juce::uint32 barControl = 0xff33363A;
 inline constexpr juce::uint32 barText    = 0xffFFFFFF;
 inline constexpr juce::uint32 barTextDim = 0xffC4C8CD;
+// Meters and warnings. A stem colour means that stem and nothing else, so level
+// meters and warnings use these, never blockVox / blockBas.
+inline constexpr juce::uint32 barMeter    = 0xffE6E8EB;   // level on the action bar
+inline constexpr juce::uint32 barMeterHot = 0xffFF7A8A;   // at the ceiling, on the bar (7.6:1 on barFace)
+inline constexpr juce::uint32 barWarn     = 0xffFF7A8A;   // warning words on the bar
+inline constexpr juce::uint32 dangerInk   = 0xffA8162F;   // red words on a light red face (6:1, AA)
 
 // ── Radii (flat system — tight and consistent) ──────────────────────────────
 // Flat means hierarchy comes from TONE STEPS between surfaces, not from outlines,
@@ -115,6 +121,18 @@ inline constexpr int gap4 = 5;    // DEFAULT gap between sibling controls
 inline constexpr int gap5 = 6, gap6 = 8;   // gap6 = gap between panels
 inline constexpr int gap7 = 9;    // panel inner padding
 inline constexpr int gap8 = 11, gap9 = 12, gap10 = 14;
+// The smallest thing a pointer may be asked to hit, in both directions.
+inline constexpr int hitMin = 28;
+// Header tempo readout: room for "240.0 BPM" at the readout font.
+inline constexpr int tempoReadoutWidth = 80;
+// Header key box: room for "F# min" and its arrow.
+inline constexpr int keyBoxWidth = 84;
+// The one primary action in a bar (Export mix).
+inline constexpr int exportActionWidth = 120;
+// The way back on every page: same place (top left), same size.
+inline constexpr int backButtonWidth = 112, backButtonHeight = 36;
+// A Blocks page: side margin, and the black action bar along the bottom.
+inline constexpr int pageMargin = 24, actionBarHeight = 60;
 
 // ── Type sizes (tabular figures required for ALL numerics) ───────────────────
 inline constexpr float tCaption   = 10.0f;   // hints

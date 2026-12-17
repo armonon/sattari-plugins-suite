@@ -1,6 +1,7 @@
 // The channel tools page: one track channel's stem effects, timing, jumps and exports.
 #include "MainPluginEditor.h"
 #include "MainPluginEditorInternal.h"
+#include "ModelAvailability.h"
 
 using namespace sdedit;
 namespace blk = stemdeck::blocks;
@@ -73,13 +74,19 @@ void MainPluginEditor::refreshTrackTools()
     f.outroSet = processorRef.getOutroStart (slot) >= 0.0;
     f.looping = processorRef.getDeckLoopInSeconds (slot) >= 0.0 && processorRef.getDeckLoopOutSeconds (slot) > processorRef.getDeckLoopInSeconds (slot);
 
-    const float split = processorRef.getDeckStemSeparationProgress (slot);
-    const bool splitting = split < 0.999f, ready = processorRef.deckHasNeuralStems (slot);
+    const auto stems = processorRef.getDeckStemReadiness (slot);
+    const float split = stems.progress;
+    const bool splitting = stems.working, ready = split >= 0.999f;
+    static const auto noStems = stemdeck::noAiStemsWords();
+    f.canGetStems = stems.canPrepare;
     f.stemsWords = splitting ? "Stop getting stems" : ready ? "Get stems again" : "Get stems";
     f.status = ! f.loaded ? juce::String ("Load a song to use these.")
-             : splitting  ? "Getting stems, " + juce::String (juce::roundToInt (split * 100.0f)) + "% done. The whole song plays until they are ready."
+             : splitting  ? "Getting stems, " + juce::String (juce::roundToInt (split * 100.0f)) + "% done. " + (stems.hasStemAudio ? "Quick stems play" : "The whole song plays") + " until they are ready."
              : trackToolsNote.isNotEmpty() ? trackToolsNote
-             : ready      ? juce::String ("Stems are ready.") : juce::String ("No stems yet. Switches use a quick split until you get them.");
+             : ready      ? juce::String ("Stems are ready.")
+             : ! stems.canPrepare ? noStems + " Switches use the quick stems, which are rougher."
+             : stems.hasStemAudio ? juce::String ("Stems stopped part way. Get stems to finish them.")
+                                  : juce::String ("No stems yet. Switches use a quick split until you get them.");
     trackToolsPage.setFacts (f);
 }
 

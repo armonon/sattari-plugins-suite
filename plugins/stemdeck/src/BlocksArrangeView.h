@@ -347,7 +347,7 @@ private:
             {
                 juce::Graphics::ScopedSaveState save (g);
                 g.reduceClipRegion (shape);
-                const auto ink = T::c (on ? T::blockInk : T::fgFaint);
+                const auto ink = T::c (on ? T::blockInk : T::fgMuted);
                 const bool label = getHeight() >= 18 && getWidth() >= 26;
                 if (data.hasAudio)
                 {
@@ -433,7 +433,7 @@ private:
             namespace T = stemdeck::tokens;
             const bool on = getToggleState();
             auto r = getLocalBounds();
-            g.setColour (T::c (! on ? T::fgFaint : over ? T::fgMuted : T::fgPrimary));
+            g.setColour (T::c (! on ? T::fgMuted : over ? T::fgSecondary : T::fgPrimary));
             g.setFont (T::display (17.0f));
             if (! on && r.getHeight() >= 44)
             {

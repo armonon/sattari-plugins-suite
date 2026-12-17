@@ -1,11 +1,20 @@
 #include "AppleStemEngine.h"
+#include "AppleStemSupport.h"
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <limits>
 #include <utility>
 
 #ifndef SATTARI_STEMDECK_HAS_COREML
+ #define SATTARI_STEMDECK_HAS_COREML 0
+#endif
+// A universal Mac build defines it for both slices, but Swift has no Float16 on Intel
+// Macs, so the engine library is arm64 only.
+#if SATTARI_STEMDECK_HAS_COREML && JUCE_MAC && ! defined (__aarch64__)
+ #undef SATTARI_STEMDECK_HAS_COREML
  #define SATTARI_STEMDECK_HAS_COREML 0
 #endif
 
@@ -235,6 +244,22 @@ bool AppleStemEngine::isCompiledIn() noexcept
     return SATTARI_STEMDECK_HAS_COREML != 0;
 }
 
+bool stemdeck::nativeStemsSupportedHere() noexcept
+{
+#if SATTARI_STEMDECK_HAS_COREML
+ #if JUCE_IOS
+    return true;
+ #else
+    if (const auto* setting = std::getenv ("SATTARI_STEMDECK_COREML"); setting != nullptr && std::strcmp (setting, "0") == 0)
+        return false;
+    if (__builtin_available (macOS 14.0, *)) return true;
+    return false;
+ #endif
+#else
+    return false;
+#endif
+}
+
 juce::String AppleStemEngine::backendIdentity()
 {
     // Changes to model weights, spectral normalization or region synthesis must
@@ -244,6 +269,7 @@ juce::String AppleStemEngine::backendIdentity()
 
 juce::File AppleStemEngine::defaultModelFile()
 {
+    if (! stemdeck::nativeStemsSupportedHere()) return {};
 #if SATTARI_STEMDECK_HAS_COREML
  #if ! JUCE_IOS
     const auto override = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_COREML_MODEL", {}).trim();
@@ -272,6 +298,7 @@ bool AppleStemEngine::prepare (const juce::File& model, juce::String& message, b
     WorkerOperation operation (impl->busy);
     if (! operation.acquired) { message = "The native separator is already processing a request."; return false; }
     if (isAvailable() && impl->loadedModel == model) { message = "Native four-stem separator ready."; return true; }
+    if (! stemdeck::nativeStemsSupportedHere()) { message = "Native Core ML stems need macOS 14 or later."; return false; }
     if (! model.isDirectory()) { message = "The bundled native four-stem model is unavailable."; return false; }
     const auto generation = impl->cancellationGeneration.load (std::memory_order_acquire);
     impl->available.store (false, std::memory_order_release);

@@ -58,11 +58,36 @@ public:
             if (upright) words = words.removeFromTop (22);
             g.setColour (T::c (text));
             g.setFont (T::display (upright ? 15.0f : 13.0f));
-            g.drawText (readout, words.removeFromRight (juce::jmin (readoutWidth, words.getWidth() / 2)), juce::Justification::centredRight, false);
+            words.removeFromRight (juce::jmin (readoutWidth, words.getWidth() / 2));
             g.drawText (label, words, juce::Justification::centredLeft, true);
         };
         draw (rest, T::blockOff, T::fgPrimary);
         draw (filled, fill, fillText);
+        // The readout is drawn once, in one colour. Clipped to each side like the
+        // label, a value sitting on the fill edge ("-1.0" on the ceiling) split
+        // down the middle of a digit.
+        if (readout.isNotEmpty())
+        {
+            const auto font = T::display (upright ? 15.0f : 13.0f);
+            auto words = getLocalBounds().reduced (T::gap10, upright ? T::gap7 : 0);
+            if (upright) words = words.removeFromTop (22);
+            const auto box = words.removeFromRight (juce::jmin (readoutWidth, words.getWidth() / 2)).toFloat();
+            const float w = juce::jmin (box.getWidth(), juce::GlyphArrangement::getStringWidth (font, readout));
+            const auto ink = box.withLeft (box.getRight() - w).withSizeKeepingCentre (w, font.getHeight());
+            const bool onFill = filled.contains (ink.getCentre());
+            // Works for centred fills too, where "rest" is the whole control.
+            const bool split = filled.intersects (ink) && ! filled.contains (ink);
+            if (split)
+            {
+                juce::Graphics::ScopedSaveState save (g);
+                g.reduceClipRegion (clip);
+                g.setColour (T::c (onFill ? fill : T::blockOff));
+                g.fillRoundedRectangle (ink.expanded ((float) T::gap2, (float) T::gap1), T::radiusControl);
+            }
+            g.setColour (T::c (onFill ? fillText : T::fgPrimary));
+            g.setFont (font);
+            g.drawText (readout, box, juce::Justification::centredRight, false);
+        }
         if (centred)
         {
             g.setColour (T::c (T::fgFaint));
@@ -70,7 +95,7 @@ public:
         }
         if (upright && meter > 0.0f)
         {
-            g.setColour (T::c (meter >= 1.0f ? T::blockVox : T::blockBas));
+            g.setColour (T::c (meter >= 1.0f ? T::danger : T::blockInk));
             g.fillRect (r.withLeft (r.getRight() - 8.0f).withTop (r.getBottom() - r.getHeight() * juce::jmin (1.0f, meter)));
         }
         paintkit::focusRing (g, *this, T::c (T::fgFaint));

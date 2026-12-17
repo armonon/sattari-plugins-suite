@@ -72,6 +72,10 @@
   --bar-control:       #33363A;
   --bar-text:          #FFFFFF;
   --bar-text-dim:      #C4C8CD;
+  --bar-meter:         #E6E8EB;
+  --bar-meter-hot:     #FF7A8A;
+  --bar-warn:          #FF7A8A;
+  --danger-ink:        #A8162F;
 
   /* ---- Accent tints (accent at low alpha, for active-state fills) ---- */
   /* pattern: rgba(<accent>, 0.12) fill + 0.5px solid rgba(<accent>, 0.4) border */

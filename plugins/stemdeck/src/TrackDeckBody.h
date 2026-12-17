@@ -128,6 +128,12 @@ public:
         gridDirty = true;
     }
 
+    bool getSyncLandingPhase (double& phase) const noexcept override
+    {
+        phase = landingPhase;
+        return lockedNow && wasPlaying && ! placing;
+    }
+
     // Key-lock (RubberBand) adds latency; the plain-resample path adds none.
     int getLatencySamples() const noexcept override { return deck.getTimeStretchLatencySamples(); }
 
@@ -151,7 +157,7 @@ public:
         // ── Beat grid (rebuild only when its inputs change — makeGrid sorts vectors) ──
         const GridKey key { deckAudio.get(), refined.get(), params.bpm, params.beatOffset,
                             params.downbeat, params.tempoInterp, params.syncMode,
-                            params.warpRevision };
+                            params.warpRevision, ! ctx.landOnGrid };
         if (gridDirty || key != cachedKey)
         {
             // Prefer a grid built on the MESSAGE thread. makeGrid sorts and copies
@@ -196,13 +202,18 @@ public:
         const bool preservePitch = params.keyLock || (params.keyMatch != 0 && matchShift != 0.0f);
 
         const auto& gridInUse = heldGrid != nullptr ? heldGrid->grid : cachedGrid;
-        const auto warpPlan = warp.makePlan (ctx.transport, gridInUse,
+        const bool syncOn = projectClockValid && params.beatSync && params.deckSync;
+        const double placedSeek = placeOnGrid (ctx, gridInUse, deckAudio.get(), syncOn);
+        auto warpPlan = warp.makePlan (ctx.transport, gridInUse,
                                              deckAudio ? deckAudio->sourceSampleRate : preparedRate,
                                              deckAudio ? (double) deckAudio->numSourceSamples() : 0.0,
                                              params.pitch + matchShift,
                                              preservePitch,
-                                             projectClockValid && params.beatSync && params.deckSync,
-                                             /*wantStatus*/ false);
+                                             syncOn,
+                                             /*wantStatus*/ false,
+                                             deck.getSyncOffsetBeats());
+        warpPlan.beatSync.seekPlaced = lockedNow;
+        warpPlan.beatSync.placedSeekSamples = placedSeek;
 
         // ── Per-stem gains (percent → linear) and pitch ──
         std::array<float, DeckPlayer::numStemLanes> stemGains {}, stemPitchArr {};
@@ -255,6 +266,8 @@ public:
                       params.low, params.mid, params.high, params.filter, 1.0f,
                       warpPlan.timePitch, stemGains, stemPitchArr, warpPlan.beatSync,
                       &preFaderScratch, processPreparedStems ? &isolated : nullptr);
+
+        finishPlacement (ctx.landOnGrid);
 
         // The clean source recorder must run even while stopped/faded out so every
         // take lane remains sample-aligned with the master and printed safety render.
@@ -311,10 +324,100 @@ public:
     }
 
 private:
+    // ── Landing on the project grid ──────────────────────────────────────────
+    // Audio thread, before the sync plan is made. A track that starts while synced
+    // starts with its beats on the project's beats, at the place nearest its cue
+    // (never more than half a beat away), however long ago it was cued. A jump
+    // while it plays goes exactly where it was sent: that is the performer's move.
+    // Returns the seek process() has to take this block, or -1.
+    double placeOnGrid (const BlockContext& ctx, const BeatSyncEngine::TrackBeatGrid& grid,
+                        const DeckPlayer::LoadedAudio* audio, bool syncOn) noexcept
+    {
+        const bool wasLocked = lockedNow, clockWasRunning = clockRunning;
+        clockRunning = ctx.transport.hostPlaying;
+        const double length = audio != nullptr ? (double) audio->numSourceSamples() : 0.0;
+        const double rate = audio != nullptr ? audio->sourceSampleRate : 0.0;
+        lockedNow = ctx.landOnGrid && syncOn && params.play && ctx.transport.hostPlaying && std::isfinite (ctx.transport.ppqPosition)
+                 && grid.syncMode != BeatSyncEngine::SyncMode::freeDrift && rate > 1.0 && length > 1.0;
+        if (! lockedNow)
+        {
+            placing = false;
+            if (! ctx.landOnGrid && deck.getSyncOffsetBeats() != 0.0) deck.setSyncOffsetBeats (0.0);
+            return -1.0;
+        }
+
+        double placed = -1.0;
+        for (int attempt = 0; attempt < 4; ++attempt)
+        {
+            const double waiting = deck.getPendingSeekSamples();
+            const bool newCue = waiting >= 0.0 && ! (placing && waiting == lastPlaced);
+            // Play pressed, or the project clock started under a playing track.
+            const bool starting = ! wasPlaying || placing || (! wasLocked && ! newCue);
+            if (! starting && ! newCue) break;
+
+            // Play pressed on this track alone, with the project already running and no new
+            // cue (a pause, or a track never cued), or Sync switched on while it plays: it
+            // goes on from the place it shows. It used to skip to the project's place.
+            if ((! wasPlaying || ! wasLocked) && clockWasRunning && ! newCue && ! placing)
+            { cueSample = deck.getPlayheadReferenceSamples(); hasCue = true; }
+
+            double offset = deck.getSyncOffsetBeats();
+            if (newCue) { cueSample = waiting; hasCue = true; }
+            if (hasCue)
+                offset = BeatSyncEngine::beatOffsetForSample (ctx.transport, grid, rate, length, cueSample);
+            const auto placeAt = [&] (double beats)
+            { return BeatSyncEngine::makePlaybackPlan (ctx.transport, grid, rate, length, true, false, beats).lockedSourcePositionSamples; };
+            const double near = hasCue ? cueSample : placeAt (offset);
+            if (starting)
+                offset = BeatSyncEngine::snapBeatOffset (ctx.transport, grid, rate, length, offset, ctx.syncLandingPhase,
+                                                         hasCue || ctx.transport.ppqPosition >= 0.0, near);
+            else if (const double jump = deck.takeJumpBeats(); jump != 0.0)
+            {
+                // A beat jump keeps the place in the beat. It is only a small trim: the jump
+                // was measured at the song's tempo, not at the tempo where it lands.
+                const double kept = BeatSyncEngine::snapBeatOffset (ctx.transport, grid, rate, length, offset,
+                                                                    landingPhase + jump, true, near);
+                if (std::abs (kept - offset) < 0.1) offset = kept;
+            }
+            const double target = placeAt (offset);
+            if (! deck.retargetSeek (waiting, target)) continue;   // a newer cue arrived: place that
+            deck.setSyncOffsetBeats (offset);
+            placed = lastPlaced = target;
+            placing = starting;
+            if (! starting) hasCue = false;
+            landingPhase = BeatSyncEngine::landingPhase (grid, rate, length, offset, target);
+            break;
+        }
+        return placed;
+    }
+
+    // After process(). A track still waiting for its audio (stems being prepared, the
+    // disk) keeps its cue and is placed again next block, so it starts on the grid too.
+    void finishPlacement (bool landOnGrid) noexcept
+    {
+        wasPlaying = params.play;
+        if (! lockedNow)
+        {
+            hasCue = placing = false;
+            // Not under the old rule: there process() has just worked out the cue's own
+            // sample offset, and clearing it sent an old take to the project's place.
+            if (landOnGrid && deck.getConsumedSeekSamples() >= 0.0) deck.setSyncOffsetBeats (0.0);
+            return;
+        }
+        const bool held = deck.isStemBuffering();
+        if (held && ! hasCue) { cueSample = deck.getPlayheadReferenceSamples(); hasCue = true; }
+        placing = held || (placing && deck.getConsumedSeekSamples() < 0.0);
+        if (! placing) hasCue = false;
+    }
+
+    bool   wasPlaying = false, lockedNow = false, placing = false, hasCue = false, clockRunning = false;   // audio thread only
+    double cueSample = 0.0, lastPlaced = -1.0, landingPhase = 0.0;
+
     struct GridKey
     {
         const void* audio = nullptr; const void* refined = nullptr;
         float bpm = 0, beatOff = 0, downbeat = 0; int interp = 0, syncMode = 0, warpRevision = 0;
+        bool oldMapSpacing = false;
         bool operator!= (const GridKey& o) const noexcept
         {
             const auto bits = [] (float value)
@@ -326,7 +429,7 @@ private:
                 || bits (beatOff) != bits (o.beatOff)
                 || bits (downbeat) != bits (o.downbeat)
                 || interp != o.interp || syncMode != o.syncMode
-                || warpRevision != o.warpRevision;
+                || warpRevision != o.warpRevision || oldMapSpacing != o.oldMapSpacing;
         }
     };
 
@@ -573,14 +676,14 @@ public:
                                  float bpm, float beatOffset, float downbeat,
                                  int tempoInterp, int syncMode,
                                  std::vector<BeatSyncEngine::WarpMarker> userMarkers = {},
-                                 int warpRevision = 0)
+                                 int warpRevision = 0, bool oldMapSpacing = false)
     {
         auto pg = std::make_shared<PublishedGrid>();
         pg->key  = GridKey { audioPtr, refinedPtr, bpm, beatOffset, downbeat,
-                             tempoInterp, syncMode, warpRevision };
+                             tempoInterp, syncMode, warpRevision, oldMapSpacing };
         pg->grid = BeatSyncEngine::makeGrid (analysis, bpm, beatOffset, downbeat,
                                              BeatSyncEngine::tempoInterpretationFromChoice (tempoInterp),
-                                             BeatSyncEngine::syncModeFromChoice (syncMode));
+                                             BeatSyncEngine::syncModeFromChoice (syncMode), oldMapSpacing);
         BeatSyncEngine::applyUserWarpMarkers (pg->grid, userMarkers);
         // Grid edits and background neural refinement can publish concurrently.
         // Only publishers lock; the callback never touches this retirement list.

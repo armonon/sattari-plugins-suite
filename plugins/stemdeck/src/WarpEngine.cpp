@@ -102,7 +102,8 @@ WarpEngine::Plan WarpEngine::makePlan (const TransportSync::Snapshot& transport,
                                        float pitchSemitones,
                                        bool wantsPitchPreservation,
                                        bool beatSyncEnabled,
-                                       bool wantStatus) const
+                                       bool wantStatus,
+                                       double deckBeatOffset) const
 {
     Plan plan;
     plan.masterBpm = transport.bpm > 1.0 ? transport.bpm : 120.0;
@@ -111,7 +112,8 @@ WarpEngine::Plan WarpEngine::makePlan (const TransportSync::Snapshot& transport,
                                                        sourceSampleRate > 0.0 ? sourceSampleRate : 44100.0,
                                                        juce::jmax (0.0, sourceLengthSamples),
                                                        beatSyncEnabled,
-                                                       wantStatus);
+                                                       wantStatus,
+                                                       deckBeatOffset);
 
     plan.deck.sourceBpm = plan.beatSync.sourceBpm;
     // deck.beatGrid is UI/status-only (the audio path uses plan.beatSync). Copying

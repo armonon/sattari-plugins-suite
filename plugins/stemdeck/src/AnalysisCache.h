@@ -44,9 +44,11 @@ public:
     static uint64_t hashFile64 (const juce::File& audioFile);
     static uint64_t hashToUint64 (const juce::String& contentHash);
 
-    // Returns true and fills `out` on a hit. analysisVersion 0 means "the highest
-    // version stored"; any other value asks for that EXACT analysis, which is what a
-    // replay does — it must not silently get a newer, different one (§6.2).
+    // Returns true and fills `out` on a hit. analysisVersion 0 is a new load: the
+    // highest version measured by the CURRENT method (TrackAnalysis::kMethod), so a
+    // song last analysed by older code misses and is analysed again. Any other value
+    // asks for that EXACT analysis, whatever method made it, which is what a replay
+    // does — it must not silently get a newer, different one (§6.2).
     bool lookup (const juce::String& contentHash, TrackAnalysis& out,
                  uint32_t analysisVersion = 0) const;
 
@@ -54,8 +56,25 @@ public:
     // result does NOT destroy the earlier one a captured session may depend on.
     void store (const juce::String& contentHash, const TrackAnalysis& analysis);
 
-    // Highest analysisVersion stored for this hash, or 0 if none.
+    // Store `analysis` beside whatever is there, never over it, and set its
+    // analysisVersion: the version that already holds this exact result, else the next
+    // free one (at least `atLeast`). One transaction, so two loads of one song cannot
+    // both take the same number.
+    void storeAsNextVersion (const juce::String& contentHash, TrackAnalysis& analysis,
+                             uint32_t atLeast = 1);
+
+    // Highest analysisVersion stored for this hash by any method, or 0 if none.
     uint32_t latestVersion (const juce::String& contentHash) const;
+
+    // The stored version whose content equals `analysis` in every field the cache
+    // keeps (its own analysisVersion ignored), newest first; 0 if none. The neural
+    // pass reruns on every load and used to store each identical answer as a new
+    // version, one row per load. Reusing the matching version stops that without
+    // touching any row a captured take may be pinned to.
+    uint32_t findMatchingVersion (const juce::String& contentHash,
+                                  const TrackAnalysis& analysis) const;
+    // True when the cache would store `a` and `b` as the same row content.
+    static bool sameStoredContent (const TrackAnalysis& a, const TrackAnalysis& b);
 
     int64_t count() const;
 

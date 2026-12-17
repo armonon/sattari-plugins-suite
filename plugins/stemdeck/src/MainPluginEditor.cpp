@@ -461,10 +461,8 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         };
         deckControls[(size_t) i].aiStems.onClick = [this, i]
         {
-            if (processorRef.getDeckStemSeparationProgress (i) < 0.999f)
-                processorRef.cancelDeckAiStems (i);
-            else
-                processorRef.requestDeckAiStemsAsync (i);
+            if (processorRef.getDeckStemReadiness (i).working) processorRef.cancelDeckAiStems (i);
+            else                                               requestStems (i);
         };
         // Compact display order mirrors the vertical performance waveform rather
         // than the processor's storage order (drums, bass, other, vocals).
@@ -1042,7 +1040,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     // Widen these readouts so "120.0 BPM" / "-60.0 dB" fit without truncation.
     masterBpm.setSliderStyle (juce::Slider::IncDecButtons);
     masterBpm.setIncDecButtonsMode (juce::Slider::incDecButtonsDraggable_Vertical);
-    masterBpm.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 88, 28);
+    masterBpm.setTextBoxStyle (juce::Slider::TextBoxLeft, false, stemdeck::tokens::tempoReadoutWidth, stemdeck::tokens::hitMin);
     masterBpm.setTooltip ("Project tempo - type a BPM, drag vertically, use +/- or scroll");
     // The master row is 24 px tall. A 16 px below-track box left 8 px for the
     // track, so "100%" sat on top of the thumb (seen in the 1280x800 render).

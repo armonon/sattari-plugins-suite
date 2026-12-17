@@ -1,0 +1,125 @@
+StemDeck live stem tier: fast DSP stems on the source timeline, and time to neural stems
+2026-12-13. Material: MUSDB18-HQ test set (20 full-length songs, 44.1 kHz, true stems),
+validation/separation/musdb18hq-test/ (gitignored, non-commercial research licence, internal).
+Tool: StemDeckSeparationCheck (manual, not in ctest). SDR: museval BSS Eval v4, 1 s frames,
+median per track, then median over tracks. The Mac (8 cores) was shared with other sessions'
+builds the whole time: load is given beside every time figure.
+
+WHAT CHANGED
+- SpectralStemSeparator (RealTimeStemSeparator.h/.cpp): STFT 2048/512, harmonic/percussive
+  medians (8 frames before and 8 after the centre), bass and vocal bands, a centre (mid) test for
+  vocals. Music = input minus the other three, so the four lanes sum to the input exactly.
+- It does NOT run on the audio thread and adds NOTHING to getLatencySamples(). StemProvider runs it
+  on a worker over the SOURCE file in 4 s regions (under the playhead, up to 6 ahead, 1 behind) and
+  publishes them as ProgressiveStemBuffer windows marked fast. Neural windows win where both exist;
+  the deck blends them (150 ms S curve at a neural run's edge, 30 ms at publication).
+- Each region is a bit-exact slice of one whole-track run, so the same region computed again (a
+  non-realtime render, a print) is identical: DeckPlayer::fillFastTierOffline does that when
+  setOfflineReads is on.
+- Takes: the stem tier at take start is logged (perflog "stem_tier"); neural windows are held for
+  the whole take (StemProvider::setNeuralHold, closed against in-flight deliveries), the cached full
+  set is deferred, and a replay can pin the tier (MainPluginProcessor::pinDeckStemTier).
+- NeuralStemEngine::separateStreaming now aims each window at where the playhead WILL be when it
+  lands (measured seconds per window x measured playhead speed). Not yet measured (see below).
+- The old live splitter (RTSS v3) is unchanged and still plays when no AI split was asked for.
+
+FAST TIER, SDR dB (median over tracks)
+                                           drums   bass   other  vocals |  avg
+ 20 tracks, default (8 back, 8 ahead)        1.61  -0.99   1.01   2.44  | 1.02
+ 10 tracks NOT used for tuning                2.32  -1.73   1.01   2.01  | 0.90
+ 20 tracks, first version (8 back, 1 ahead)  1.34  -1.10   0.76   2.36  | 0.84
+ old live splitter, crossover-matched refs                                0.02
+ old live splitter, raw                                                  -2.01
+ neural (ONNX / demucs / SCNet), for scale                         8.42 / 8.50 / 8.69
+- Tuning was done on tracks 1-10 (14 variants, 2 sweeps); the best moved the average about
+  +0.2 dB. Masks this cheap top out near 1-2 dB here. The fast tier is a stopgap, not stems.
+- Bass is the weak stem: about 7 dB too loud (least-squares fit gain), because the bass band
+  also takes other low instruments. 26 of 80 stems match another source better than their own.
+- Sum of the four lanes against the mix: 155 dB SNR (float rounding) on every track.
+
+COST
+- Worker thread, one 4 s region: 0.24 s at load ~56 (whole 210 s track in 14.3 s; regions and
+  the whole-track run identical, largest difference 0). About 6% of one core while it is busy.
+- Audio thread: reads only (two windowed sinc reads per lane where fast and neural overlap).
+  No STFT, no allocation. Added latency: 0 samples. StemDeckRtSafety: see TESTS.
+
+SEAM (fast <-> neural), track 1 (AM Contra), worst case: the "neural" window is the TRUE stems,
+further from the fast estimate than any model. Measure: second-difference (high-frequency) energy
+in 5 ms frames; blended render minus the louder of fast-only and neural-only at the same frames.
+0 dB or below = the seam adds nothing.
+                       into neural   back to fast   published mid-play (real time)
+ vocals cut              -0.4 dB       -0.6 dB         0.0 dB
+ drums cut                0.0 dB       -0.4 dB        -5.7 dB
+ only vocals              0.0 dB        0.0 dB        -8.9 dB
+One track only; numbers, not ears.
+
+TIME TO NEURAL STEMS (track 1, 210 s)
+ SCNet, Core ML (the app's native path; timed with the stemlab CLI on the same model), load 50-100:
+   model warm-up 2.7 s (once), first region (3.9 s of audio) 2.7 s later, then 2.1 s per region:
+   0.54x real time, whole track 112 s. Keeps ahead of a playing deck.
+ ONNX htdemucs, CPU fp32, 2 threads:
+   load 60-80:   about 50-60 s per window (7.8 s of audio); 2 windows in 120 s.
+   load 150-240: 47-59 s per window; never under a playing playhead in 120 s.
+   quiet Mac (earlier, alone on track 1): 0.9x real time.
+   This is the machine: 8 cores at load 60-240 against 2 CPU threads. SCNet runs on GPU/ANE and
+   did not slow down the same way.
+- A smaller first window does not help: htdemucs ONNX has a fixed 343,980-sample input, so a
+  shorter one is zero-padded and costs the same.
+- Both neural paths already go playhead-first and follow jumps. Hot cues and loops are NOT in the
+  order yet. The aim-ahead change could not be shown working: under this load ONNX never landed a
+  window under the playhead, and the test's jump ran off the end of the track. Re-measure on a
+  quiet Mac.
+
+SHARE OF A 2-HOUR SESSION ON FAST STEMS: a model, NOT a measured session.
+ Assumptions: 4-minute songs, ~30 per 2 hours, each loaded at least 30 s before it is heard, about
+ 5 jumps per song to places not yet separated.
+ - SCNet (0.54x): a whole song is neural ~2 min after load. Fast only after a jump in that time,
+   ~2 s each: under 1% of the session. A song played the moment it loads: ~5 s fast.
+ - ONNX on a quiet Mac (0.9x): playhead-first stays just ahead; ~1-3%.
+ - ONNX on this loaded Mac: neural rarely catches up; most of the session would be fast stems.
+
+TESTS (2026-12-13)
+ StemDeckStemPrint: plain, quick-split, effects, hosted-insert, hosted-sattari pass. "stretched"
+   failed on time (128 s of stems took 476 s at this load) and "fast-tier" (the stem-print
+   session's new case, built mid-edit) failed; neither is this change.
+ Gate run, 2026-12-13 02:10, load 105-140, built with every change above:
+   ctest -R "RtSafety|ReplayHash|LoadLatency|StemFx|StemDeckBlocks": 21 of 21 passed
+   (StemDeckRtSafety, StemDeckReplayHash, StemDeckLoadLatency, StemDeckStemFx with the progressive
+   and native progressive contracts, StemDeckBlocks, StemDeckBlocks_* at 1024/1280/1680).
+ Seam and region checks: StemDeckSeparationCheck --tier-seam-check / --region-check.
+
+NOT DONE / OPEN
+- No listening test.
+- Hot cues/loops in the neural and fast order.
+- Aim-ahead measured on a quiet Mac.
+- A take that played fast stems prints them (stem-print session, in progress).
+- Neural windows already present at take start (tier "neural partial") replay on the full set:
+  not exact.
+
+CORE ML (SCNet) IN THE DESKTOP APP, ONNX AS FALLBACK (2026-12-13, later)
+Build: build/stemdeck with -DSTEMDECK_NATIVE_COREML=ON (deployment target 14.0 in that build
+dir only; the CMake default stays OFF, a release decision). Needs Xcode installed: the model is
+compiled with coremlcompiler, which the Command Line Tools lack; NativeStems.cmake now finds it
+in /Applications/Xcode*.app when xcode-select points at the CLT.
+- StemProvider prefers Core ML. If the model will not load, or a job fails before its first region,
+  the provider marks native unusable and the same job runs the ONNX path (demucs CLI after that).
+- Hot cues and the loop start are in all three orders, right after the playhead's surroundings
+  (fast tier: under the playhead and the next region; ONNX: the playhead's window and the next;
+  Core ML: the next 6 s). Each Core ML region is computed once.
+Test: StemDeckNativeStems (manual), through MainPluginProcessor, track 1 (AM Contra, 210 s,
+MUSDB18-HQ test), load 34-62:
+  fast stems under the playhead                      0.23 s after the request
+  Core ML stems under the playhead                  10.2 s after the request (cold model load included)
+  after a jump to a place not yet separated          7.0 s
+  hot cue at 179 s (playhead at 95 s)               7.0 s later; 126 s (between) not yet separated
+  whole song separated, full set loaded             162 s (0.77x real time)
+  processor destroyed mid-separation                3.7 s, no crash; a new processor separates after
+  Core ML model broken -> ONNX                       fast 0.36 s, ONNX under the playhead 33.5 s later
+Gates with Core ML ON, 03:34-03:47, load 80-124: StemDeckRtSafety, StemDeckReplayHash,
+StemDeckLoadLatency, StemDeckStemFx, StemDeckStemCancelSmoke, StemDeckBlocks, StemDeckBlocksArrange,
+StemDeckBlocksArrangeSmall and all StemDeckBlocks_* render tests: 22 of 22 passed.
+Standalone app bundle: scnet_coreml.mlmodelc and the licences are in Resources; Swift from
+/usr/lib/swift. `codesign --verify --deep --strict` reports nested code modified: the known JUCE
+ad-hoc quirk (re-sign before validating, see plugins/stemdeck/CLAUDE.md).
+Not done: no listening; one track; a late Core ML failure (after regions were published) stays a
+failure with retry rather than switching engines mid-song.

@@ -30,6 +30,7 @@
 #include "MasterFx.h"
 #include "MasterMonitor.h"
 #include "MasterLimiter.h"
+#include "CueDelay.h"
 #include "SmartMaster.h"
 #include "LiveLoudnessMeter.h"
 #include "StemGain.h"
@@ -285,7 +286,10 @@ public:
     void tapTempo();
 
     bool beginMasterRecording (const juce::File& destinationFile);
-    juce::File stopMasterRecording();
+    // waitForMasterTail: when the audio callback is running on another thread, wait
+    // (a few ms) for the master's delayed tail to come out live and record it. False
+    // when callbacks are known to have stopped (prepareToPlay).
+    juce::File stopMasterRecording (bool waitForMasterTail = true);
     bool isMasterRecording() const noexcept { return recordingSessionActive.load (std::memory_order_acquire); }
     juce::File getMasterRecordingTarget() const { return masterRecorder.getTargetFile(); }
     juce::File getMicRecordingTarget() const { return micRecorder.getTargetFile(); }
@@ -405,6 +409,20 @@ public:
     // Replay: publish exactly this cached analysis version for the loaded track,
     // and drop any waiting result. False when the cache has no such version.
     bool pinDeckAnalysisVersion (int deckIndex, uint32_t analysisVersion);
+    // Replay: call with the stream's header before its first event, so a take from
+    // before 2026-12-17 starts its synced tracks the way it was heard. A take recorded
+    // afterwards says which rule it used.
+    void adoptStreamRules (const stemdeck::events::Header& header);
+    bool landsOnGrid() const noexcept { return syncLandsOnGrid.load (std::memory_order_acquire); }
+    // At take start: a trackLoad event per loaded channel (content hash + analysis
+    // version) into the intent stream. Replaying it pins that version; live it is a
+    // no-op. Called by beginMasterRecording; tests that capture directly call it too.
+    void recordDeckAnalysisVersions (int onlyDeck = -1);
+    void applyTrackLoadEvent (const stemdeck::events::Event& e);
+    void applyStemTierEvent (const stemdeck::events::Event& e);
+    // Replays that could not reproduce a take's stem tier (e.g. fast tier off in this
+    // build, or the event arrived on a realtime thread). They play what is available.
+    int getStemTierReplayMisses() const noexcept { return stemTierReplayMisses.load(); }
 
     // The TrackDeck bound to permanent parameter slot `deckSlot`.
     // Legacy deckA..deckD APIs are slot-addressed; dynamic UI rows translate their
@@ -517,7 +535,17 @@ public:
     ParamMapping mapApvtsId (const juce::String& apvtsId) const;
     juce::String apvtsIdFor (const stemdeck::events::Event& e) const;
 
-    std::atomic<bool> applyingEvent { false };
+    // Per THREAD (2026-12-13). It was one flag for all threads, so while the UI applied
+    // a move, host automation arriving on the audio thread at that moment was taken
+    // for the echo of that apply and never captured: heard live, missing on replay.
+    // The echo it guards against always comes back on the thread that wrote it.
+    struct ThreadFlag
+    {
+        static bool& flag() noexcept { thread_local bool on = false; return on; }
+        void store (bool v, std::memory_order = std::memory_order_seq_cst) noexcept { flag() = v; }
+        bool load (std::memory_order = std::memory_order_seq_cst) const noexcept { return flag(); }
+    };
+    ThreadFlag applyingEvent;
     bool isChannelMuted (int index) const;
     bool isChannelSoloed (int index) const;
     int          getNumTrackDecks() const;   // leading TrackDeck channels (the deck row)
@@ -572,7 +600,8 @@ public:
         float progress = 0.0f;
         bool sourcePlayable = false;
         bool controlsReady = false;
-        bool canPrepare = false;
+        bool canPrepare = false;   // some separator exists on this Mac
+        bool working = false;      // a separation job is queued or running now
         bool originalMixPlayback = false;
         bool hasStemAudio = false;
         double readyAheadSeconds = 0.0;
@@ -618,6 +647,7 @@ public:
     int getChainPluginCount (int chainIndex) const { return hostGraph.getChainPluginCount ((HostGraph::Chain) chainIndex); }
     juce::String getChainPluginName (int chainIndex, int i) const { return hostGraph.getChainPluginName ((HostGraph::Chain) chainIndex, i); }
     juce::AudioProcessor* getChainPluginProcessor (int chainIndex, int i) const { return hostGraph.getChainPluginProcessor ((HostGraph::Chain) chainIndex, i); }
+    int getChainLockMisses (int chainIndex) const noexcept { return hostGraph.getChainLockMisses ((HostGraph::Chain) chainIndex); }
     void removeChainPlugin (int chainIndex, int i)
     {
         hostGraph.removeChainPlugin ((HostGraph::Chain) chainIndex, i);
@@ -700,6 +730,10 @@ public:
     double getLiveTruePeakMaxDb()  const noexcept { return liveLoudness.getTruePeakMaxDb(); }
     float  getLiveTruePeakNow (int ch) const noexcept { return liveLoudness.getTruePeakNow (ch); }
     int    getMasterLimiterLatency() const noexcept { return outputLimiter.getLatencySamples(); }
+    // How late the master leaves after the channel mix: master-chain plug-ins plus
+    // the limiter. The recorded master is shifted back by this; the cue is held by it.
+    int    getMasterOutputDelaySamples() const noexcept
+    { return masterChainLatencyCached.load (std::memory_order_relaxed) + outputLimiter.getLatencySamples(); }
     juce::int64 getMasterLimiterGuardClips() const noexcept { return outputLimiter.clippedSamples(); }
     // Export loudness target (message thread). Choice 0 as performed, 1 -16, 2 -14,
     // 3 -9 LUFS; saved with the project on the state tree, not a host parameter.
@@ -727,6 +761,18 @@ public:
     // True when neural (demucs-cached) stem files are loaded on this deck.
     bool deckHasNeuralStems (int deckIndex) const;
     void setDeckRtssSensitivity (int deckIndex, float sensitivity);   // 0..1
+
+    // Stem tier a channel plays: what a take must replay (2026-12-12). Recorded at
+    // take start into the intent stream; a replay pins it, so a take that played the
+    // fast DSP tier replays the fast tier even once the full set is cached.
+    //   0 full set (cached or imported), 1 fast DSP tier only,
+    //   2 neural windows partly ready (replays on the full set: not exact),
+    //   3 no stems (the live splitter)
+    enum StemTier { stemTierFull = 0, stemTierFast = 1, stemTierNeuralPartial = 2, stemTierNone = 3 };
+    int  getDeckStemTier (int deckIndex) const;
+    void pinDeckStemTier (int deckIndex, int tier);   // -1 releases the pin; a new load releases it too
+    int  getPinnedDeckStemTier (int deckIndex) const noexcept
+    { return juce::isPositiveAndBelow (deckIndex, kMaxChannels) ? pinnedStemTier[(size_t) deckIndex].load() - 1 : -1; }
 
     // Hardware MIDI controller mapping (learn + apply).
     MidiMappingManager& getMidiMapping() noexcept { return midiMapping; }
@@ -842,6 +888,32 @@ private:
     // allocate a juce::String on every call.
     float getFloatParam (juce::StringRef id) const;
     bool getBoolParam (juce::StringRef id) const;
+    // Every parameter is copied once at the top of each block, and reads inside the
+    // block come from that copy (2026-12-13). So a UI move landing while a block
+    // renders first sounds in the next block, exactly where its event is stamped.
+    void buildParamSnapshotIndex();
+    void captureParamSnapshot (int numSamples) noexcept;
+    bool prepareBlockEvent (const stemdeck::events::Event& e, stemdeck::events::Dispatcher::LatchContext& context);
+    void applyBlockEvent (const stemdeck::events::Event& e, const stemdeck::events::Dispatcher::LatchContext& context) noexcept;
+    void applyDeckTransport (int slot, const stemdeck::events::Event& e, double bpm, double sourceRate) noexcept;
+    void writeParamFromEvent (juce::RangedAudioParameter& p, float normalised);
+    void announceParam (const juce::String& id) noexcept;
+    bool applyChannelState (Channel* target, int slot, const stemdeck::events::Event& e) noexcept;
+    std::atomic<int> latchedNotApplied { 0 };                // must stay 0: see applyBlockEvent
+    float readParam (const std::atomic<float>* p) const noexcept;
+    std::vector<std::atomic<float>*> snapshotSources;        // every parameter, sorted by address
+    std::array<std::vector<float>, 2> snapshotValues;
+    // A host, a JUCE attachment or mapped MIDI writes a parameter BEFORE the dispatcher
+    // hears of it. During a take the copy keeps such a value back until it is announced
+    // (microseconds later), so it too sounds where it is stamped. At most kMaxHold blocks.
+    static constexpr int kMaxHold = 8;
+    std::unique_ptr<std::atomic<std::uint32_t>[]> snapshotAnnounced;
+    std::vector<std::uint32_t> snapshotAnnouncedCopy, snapshotAnnouncedSeen;
+    std::vector<std::uint8_t> snapshotHeld;
+    int snapshotFront = 0;
+    bool snapshotReady = false;
+    std::uint32_t snapshotHeard = 0;                          // newest UI write the copy holds
+    int snapshotFallbacks = 0;                                // blocks that played the previous copy
     TrackAnalysis getDeckLiveAnalysisFromAtomics (int deckIndex) const;
     void applyLimiter (juce::AudioBuffer<float>& buffer, float ceilingDb);
     void initialisePerformanceCaptureState();
@@ -1065,8 +1137,24 @@ private:
     // The master file must line up with the channel files although the limiter
     // delays the master: skip its first `latency` samples, close it with the tail.
     int  masterCaptureSkip = 0;      // audio thread (or message thread under the callback lock)
+    int  masterCaptureDelay = 0;     // the skip set at take start: master chain + limiter
     bool masterCaptureOpen = false;
     float lastLimiterCeilingDb = -1.0f;
+    // Master-chain plug-in latency, cached on the message thread (asking the graph
+    // takes a lock), read on the audio thread.
+    std::atomic<int> masterChainLatencyCached { 0 };
+    // After a take stops, the master's last `delay` samples are still inside the
+    // master chain and limiter; the audio thread records them as they come out.
+    std::atomic<int> masterTailRemaining { 0 };
+    // Who ran the last callback, and when: stopMasterRecording waits for the tail
+    // only when callbacks are running on another thread.
+    std::atomic<juce::int64> lastCallbackTicks { 0 };
+    std::atomic<juce::Thread::ThreadID> lastCallbackThread { nullptr };
+    // Headphone cue, held back so it stays in time with the master (CueDelay.h).
+    // Per-slot delays are set each block on the audio thread, before the taps run.
+    stemdeck::CueDelay cueDelay;
+    std::array<int, kMaxChannels> cuePreFaderDelay {};   // a track's pre-fader tap
+    std::array<int, kMaxChannels> cuePostChainDelay {};  // a channel's post-chain tap
 
     // Talkover ducking state (audio-thread + message-thread atomics)
     std::atomic<bool>  talkoverEnabled      { false };
@@ -1189,6 +1277,7 @@ private:
     // thread and atomically publishes them to TrackDeckBody.
     std::array<std::atomic<bool>, kMaxChannels> gridPublishNeeded {};
     std::array<std::atomic<int>, kMaxChannels> warpMarkerRevision {};
+    std::atomic<bool> syncLandsOnGrid { true };   // see adoptStreamRules
     juce::UndoManager beatGridUndo;
     void cacheDeckParamIds();
     std::vector<BeatSyncEngine::WarpMarker> warpMarkersForGrid (int deckIndex) const;
@@ -1252,6 +1341,15 @@ private:
     // Audio-thread mirror of the persisted deck<N>CfSide properties.
     std::array<std::atomic<int>, numDecks> cfSideCache {};
     std::unique_ptr<stemdeck::events::Dispatcher> eventDispatcher;
+
+    // Pinned stem tier per channel, stored as tier + 1 (0 = not pinned). Set by replay.
+    std::array<std::atomic<int>, kMaxChannels> pinnedStemTier {};
+    // Hot cues and loop start per channel, seconds, for the stem separators' order
+    // (read on their workers). Refreshed on the message thread at 30 Hz; <= 0 unset.
+    std::array<std::array<std::atomic<double>, numHotCues + 1>, kMaxChannels> stemFocusSeconds {};
+    void refreshStemFocusPoints();
+    std::atomic<int> stemTierReplayMisses { 0 };
+    void installFastStemLanes (int deckIndex);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainPluginProcessor)
 };

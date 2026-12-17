@@ -24,7 +24,7 @@ void MainPluginEditor::showAddChannelMenu (juce::Component* target)
     m.addSectionHeader ("Add source");
     m.addItem (3, "Mic     Sing or speak through a microphone");
     m.addItem (4, "Input     Guitar, synth or audio interface");
-    m.addItem (1, "Track     Load music onto a channel", hasFreeDeckSlot);
+    m.addItem (1, "Song     Choose a music file", hasFreeDeckSlot);
     m.addSeparator();
     juce::PopupMenu more;
     more.addItem (2, "Software instrument");
@@ -66,6 +66,9 @@ void MainPluginEditor::showAddChannelMenu (juce::Component* target)
                 safe->refreshFxScopes();
                 safe->resized();
                 safe->repaint();
+                // A first-time user clicks the empty board with no file to drag:
+                // revealing another empty drop target left them where they started.
+                safe->openDeckChooser (deck);
                 return;
             }
 

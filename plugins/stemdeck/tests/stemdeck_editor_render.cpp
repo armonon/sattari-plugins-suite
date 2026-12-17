@@ -13,6 +13,14 @@
 
 // Arranger internals for the session-take scenarios (friend of the editor and
 // of ArrangementRecorderView).
+// A failed check must leave the way success does (std::_Exit). std::exit runs static
+// destructors while main's processor, editor and their worker threads are still alive
+// (locals are never destroyed by exit), so a neural job still running then aborts on a
+// destroyed mutex: "mutex lock failed: Invalid argument". That masked the real failure
+// message and read as a teardown crash. Real processor teardown mid-refinement is
+// tested in StemDeckAnalysisHold (part G) and StemDeckReplayHash.
+[[noreturn]] static void failExit() { std::cout.flush(); std::cerr.flush(); std::_Exit (2); }
+
 struct StemDeckArrangementTestAccess
 {
     static void loadLastTake (MainPluginEditor& e) { e.loadLastArrangementIntoView ("Session take"); }
@@ -39,10 +47,20 @@ struct StemDeckArrangementTestAccess
     // Until 2026-12-11 it ignored the crossfader, mute and solo, and read the fader
     // as a gain knob (full fader played 9.5 dB hot). Returns an empty string, or what
     // went wrong.
+    // Each run writes several hundred MB of takes and prints. Delete them when the
+    // check ends: they piled up to 22 GB in ~/Library/Caches and filled the disk
+    // (2026-12-12). Deleting files a channel still has open is safe on macOS.
+    struct DeleteOnExit
+    {
+        juce::File dir;
+        ~DeleteOnExit() { dir.deleteRecursively(); }
+    };
+
     static juce::String channelArrange (MainPluginProcessor& proc, MainPluginEditor& e)
     {
         const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("songboard-channel-arrange", "", false);
         dir.createDirectory();
+        const DeleteOnExit cleanup { dir };
         auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
         auto set = [&] (const juce::String& id, float v) { if (auto* q = proc.parameters().getParameter (id)) q->setValueNotifyingHost (q->convertTo0to1 (v)); };
         for (int d = 0; d < 2; ++d)
@@ -141,6 +159,7 @@ struct StemDeckArrangementTestAccess
     {
         const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("songboard-blocks-arrange", "", false);
         dir.createDirectory();
+        const DeleteOnExit cleanup { dir };
         auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
         auto set = [&] (const juce::String& id, float v) { if (auto* q = proc.parameters().getParameter (id)) q->setValueNotifyingHost (q->convertTo0to1 (v)); };
         const char* titles[] { "Night Ferry", "Glass Harbour" };
@@ -417,7 +436,7 @@ int main (int argc, char** argv)
             if (auto writer = wav.createWriterFor (os, options))
                 writer->writeFromAudioSampleBuffer (buf, 0, buf.getNumSamples());
         }
-        if (scenario == "blocks" || scenario == "channel" || scenario == "mixer")
+        if (scenario == "blocks" || scenario == "blocks-grid" || scenario == "channel" || scenario == "mixer")
         {
             // Tracks with a beat and a chord, or tempo, key and beat have nothing to
             // show. Four kicks to the bar, a clap on 2 and 4, hats between.
@@ -559,10 +578,10 @@ int main (int argc, char** argv)
     // One message pass so async layout / initial timers settle before we paint.
     juce::MessageManager::getInstance()->runDispatchLoopUntil (tempWav.existsAsFile() ? 2500 : 200);
     // Analysis takes as long as the machine lets it; a fixed wait tested the machine.
-    if (scenario == "blocks" || scenario == "channel" || scenario == "mixer")
+    if (scenario == "blocks" || scenario == "blocks-grid" || scenario == "channel" || scenario == "mixer")
         for (int tries = 0; tries < 240 && (proc.getDeckBeatGridLines (0).empty() || proc.getDeckBeatGridLines (1).empty()); ++tries)
             juce::MessageManager::getInstance()->runDispatchLoopUntil (250);
-    if (scenario == "blocks" || scenario == "channel" || scenario == "mixer")
+    if (scenario == "blocks" || scenario == "blocks-grid" || scenario == "channel" || scenario == "mixer")
     {
         juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
         for (int d = 0; d < 2; ++d)
@@ -589,6 +608,7 @@ int main (int argc, char** argv)
             const auto takeDir = juce::File::getSpecialLocation (juce::File::tempDirectory)
                                      .getNonexistentChildFile ("stemdeck-render-session-take", "", false);
             takeDir.createDirectory();
+            const StemDeckArrangementTestAccess::DeleteOnExit cleanup { takeDir };
             proc.setNonRealtime (true);
             if (proc.beginMasterRecording (takeDir.getChildFile ("take.wav")))
             {
@@ -623,7 +643,7 @@ int main (int argc, char** argv)
             if (const auto problem = StemDeckArrangementTestAccess::channelArrange (proc, *mpe); problem.isNotEmpty())
             {
                 std::cerr << "Channel arrange: " << problem << std::endl;
-                std::exit (2);
+                failExit();
             }
 
     if (scenario == "blocks-arrange")
@@ -631,7 +651,7 @@ int main (int argc, char** argv)
             if (const auto problem = StemDeckArrangementTestAccess::blocksArrange (proc, *mpe); problem.isNotEmpty())
             {
                 std::cerr << "Blocks arrange: " << problem << std::endl;
-                std::exit (2);
+                failExit();
             }
 
     if (scenario == "focus-c")
@@ -689,7 +709,7 @@ int main (int argc, char** argv)
         if (auto* mpe = dynamic_cast<MainPluginEditor*> (ed.get()))
         {
             using Page = stemdeck::blocks::BlocksSourceView;
-            auto fail = [] (const juce::String& why) { std::cerr << "Source page: " << why << "\n"; std::exit (2); };
+            auto fail = [] (const juce::String& why) { std::cerr << "Source page: " << why << "\n"; failExit(); };
             auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
             const auto wanted = scenario == "source-input" ? ChannelType::input : ChannelType::midiInstrument;
             int idx = -1;
@@ -746,12 +766,90 @@ int main (int argc, char** argv)
             pump (300);
         }
 
+    // The "new grid" chip: the neural pass parks a newer grid while a channel plays.
+    // Tapping it applies it; during a take the tap is refused and the bar says why.
+    // The PNG is taken mid-take, with the chip and that sentence showing.
+    if (scenario == "blocks-grid")
+    {
+        auto* board = dynamic_cast<stemdeck::blocks::BlocksPerformView*> (ed->findChildWithID ("blocks-perform"));
+        auto fail = [] (const juce::String& why) { std::cerr << "Grid chip: " << why << "\n"; failExit(); };
+        auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+        if (board == nullptr || ! board->isVisible() || board->getModel().channels.size() != 2) fail ("board with two channels not shown");
+        for (int d = 0; d < 2; ++d) proc.cancelDeckAiStems (d);
+        // The groove files are the same bytes every run, so the cache already holds their
+        // neural answer and nothing new would wait (the cache reuses the version). Load
+        // a copy with bytes no earlier run wrote, so a newer grid really arrives.
+        const auto stamp = juce::Time::currentTimeMillis();
+        for (int d = 0; d < 2; ++d)
+            {
+                const auto src = juce::File (proc.getDeckPath (d));
+                for (const auto& old : src.getParentDirectory().findChildFiles (juce::File::findFiles, false, src.getFileNameWithoutExtension() + "-grid*.wav"))
+                    old.deleteFile();
+                const auto copy = src.getSiblingFile (src.getFileNameWithoutExtension() + "-grid.wav");
+                juce::AudioFormatManager fm; fm.registerBasicFormats();
+                if (std::unique_ptr<juce::AudioFormatReader> r { fm.createReaderFor (src) })
+                {
+                    juce::AudioBuffer<float> buf ((int) r->numChannels, (int) r->lengthInSamples);
+                    r->read (&buf, 0, buf.getNumSamples(), 0, true, true);
+                    buf.applyGain (0.99f - 0.00001f * (float) (stamp % 997));   // bytes of this run only
+                    juce::WavAudioFormat wav;
+                    if (std::unique_ptr<juce::OutputStream> os = copy.createOutputStream())
+                        if (auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (r->sampleRate).withNumChannels ((int) r->numChannels).withBitsPerSample (16)))
+                            w->writeFromAudioSampleBuffer (buf, 0, buf.getNumSamples());
+                }
+                proc.loadDeckFileAsync (d, copy);
+                for (int tries = 0; tries < 240 && juce::File (proc.getDeckPath (d)) != copy; ++tries) pump (50);
+                proc.cancelDeckAiStems (d);
+                if (auto* play = proc.parameters().getParameter (d == 0 ? "deckAPlay" : "deckBPlay")) play->setValueNotifyingHost (1.0f);
+            }
+        // Waits on the condition; the ceiling (10 min) is only for a machine that never gets there.
+        for (int tries = 0; tries < 2400 && ! (proc.hasWaitingDeckAnalysis (0) && proc.hasWaitingDeckAnalysis (1)); ++tries)
+        {
+            pump (250);
+            if (tries % 40 == 0)
+                for (int d = 0; d < 2; ++d)
+                    std::cerr << "  t=" << tries / 4 << "s channel " << d << ": refining " << proc.isDeckAnalysisRefining (d)
+                              << ", waiting " << proc.hasWaitingDeckAnalysis (d) << ", playing "
+                              << proc.parameters().getRawParameterValue (d == 0 ? "deckAPlay" : "deckBPlay")->load()
+                              << ", version " << proc.getDeckActiveAnalysis (d).analysisVersion << ", " << proc.getDeckPath (d) << "\n";
+        }
+        if (! proc.hasWaitingDeckAnalysis (0) || ! proc.hasWaitingDeckAnalysis (1)) fail ("no new grid waited while the channels played");
+        pump (400);
+        for (int c = 0; c < 2; ++c)
+        {
+            auto* chip = board->gridChip (c);
+            if (chip == nullptr || ! chip->isVisible() || chip->getWidth() < 60 || chip->getHeight() < 20
+                || ! board->getLocalBounds().contains (chip->getBounds())) fail ("chip missing, tiny or clipped on channel " + juce::String (c));
+            const auto r = board->readouts (c);
+            for (juce::Component* other : { (juce::Component*) r.tempo, (juce::Component*) r.key, (juce::Component*) r.beats })
+                if (other != nullptr && other->isVisible() && other->getBounds().intersects (chip->getBounds())) fail ("chip overlaps tempo, key or beat");
+        }
+        // Not in a take: the tap applies it, and the chip goes.
+        const auto before = proc.getDeckAnalysisStamp (1);
+        board->gridChip (1)->triggerClick(); pump (400);
+        if (proc.hasWaitingDeckAnalysis (1) || proc.getDeckAnalysisStamp (1) == before) fail ("the tap did not apply the new grid");
+        if (board->gridChip (1)->isVisible()) fail ("the chip stayed after its grid was applied");
+        // In a take: refused, said in plain words, and still waiting.
+        const auto take = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("stemdeck-grid-chip-take.wav");
+        for (const auto& stale : take.getParentDirectory().findChildFiles (juce::File::findFiles, false, take.getFileNameWithoutExtension() + "*"))
+            stale.deleteFile();
+        if (! proc.beginMasterRecording (take)) fail ("the take did not start");
+        pump (300);
+        const auto held = proc.getDeckAnalysisStamp (0);
+        board->gridChip (0)->triggerClick(); pump (300);
+        if (! proc.hasWaitingDeckAnalysis (0) || proc.getDeckAnalysisStamp (0) != held) fail ("the tap changed the grid mid-take");
+        if (! board->gridChip (0)->isVisible()) fail ("the chip went away mid-take");
+        if (! board->barSentence().detail.contains ("take")) fail ("the refusal was not explained: " + board->barSentence().detail);
+        std::cerr << "grid chip: applied on B, refused mid-take on A: \"" << board->barSentence().headline << ". "
+                  << board->barSentence().detail << "\"\n";
+    }
+
     // The board itself: real controls, driven by real clicks, checked against the
     // processor rather than against what was drawn.
     if (scenario == "blocks")
     {
         auto* board = dynamic_cast<stemdeck::blocks::BlocksPerformView*> (ed->findChildWithID ("blocks-perform"));
-        auto fail = [] (const char* why) { std::cerr << "Blocks board: " << why << "\n"; std::exit (2); };
+        auto fail = [] (const char* why) { std::cerr << "Blocks board: " << why << "\n"; failExit(); };
         if (board == nullptr || ! board->isVisible()) fail ("not shown");
         if (board->getModel().channels.size() != 2) fail ("expected two loaded channels");
         for (int channel = 0; channel < 2; ++channel)
@@ -866,7 +964,7 @@ int main (int argc, char** argv)
     // One channel opened up from the board's own "More" path.
     if (scenario == "channel")
     {
-        auto fail = [] (const char* why) { std::cerr << "Channel page: " << why << "\n"; std::exit (2); };
+        auto fail = [] (const char* why) { std::cerr << "Channel page: " << why << "\n"; failExit(); };
         auto settle = [] (int ms = 700) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
         auto value = [&] (const char* id) { return proc.parameters().getRawParameterValue (id)->load(); };
         auto* board = dynamic_cast<stemdeck::blocks::BlocksPerformView*> (ed->findChildWithID ("blocks-perform"));
@@ -908,7 +1006,7 @@ int main (int argc, char** argv)
     // The mixer moves the same level as Perform, plus the stem levels and gain.
     if (scenario == "mixer")
     {
-        auto fail = [] (const char* why) { std::cerr << "Mixer: " << why << "\n"; std::exit (2); };
+        auto fail = [] (const char* why) { std::cerr << "Mixer: " << why << "\n"; failExit(); };
         auto settle = [] (int ms = 700) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
         auto* mixer = dynamic_cast<MixerView*> (ed->findChildWithID ("mixer-workspace"));
         auto* board = dynamic_cast<stemdeck::blocks::BlocksPerformView*> (ed->findChildWithID ("blocks-perform"));
@@ -954,7 +1052,7 @@ int main (int argc, char** argv)
     // ones pressed and checked against the processor.
     if (scenario == "master-dock" || scenario == "master-output")
     {
-        auto fail = [] (const juce::String& why) { std::cerr << "Master pages: " << why << "\n"; std::exit (2); };
+        auto fail = [] (const juce::String& why) { std::cerr << "Master pages: " << why << "\n"; failExit(); };
         auto value = [&proc] (const char* id) { return proc.parameters().getRawParameterValue (id)->load(); };
         auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
         pump (300);
@@ -969,6 +1067,8 @@ int main (int argc, char** argv)
                     fail (page->getChildComponent (i)->getTitle() + " overlaps " + page->getChildComponent (j)->getTitle());
         if (auto* m = dynamic_cast<stemdeck::blocks::BlocksMasterView*> (page))
         {
+            // A finished mix must be reachable from the master page, not only the gear menu.
+            if (m->findChildWithID ("master-export") == nullptr) fail ("no Export mix on the master page");
             const double before = m->stemSlider (0).getValue();
             m->stemSlider (0).setValue (0.8, juce::sendNotificationSync);
             if (value ("masterStemVocalsGain") <= 101.0f) fail ("vocals level does not reach the mix");
@@ -1010,7 +1110,7 @@ int main (int argc, char** argv)
     if (scenario == "detail")
     {
         using Page = stemdeck::blocks::BlocksTrackToolsView;
-        auto fail = [] (const juce::String& why) { std::cerr << "Channel tools: " << why << "\n"; std::exit (2); };
+        auto fail = [] (const juce::String& why) { std::cerr << "Channel tools: " << why << "\n"; failExit(); };
         auto value = [&proc] (const char* id) { return proc.parameters().getRawParameterValue (id)->load(); };
         auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
         auto* page = dynamic_cast<Page*> (ed->findChildWithID ("blocks-track-tools"));
@@ -1057,15 +1157,15 @@ int main (int argc, char** argv)
                 ++navigationCount;
                 if (! component->isVisible() || component->getWidth() < 44
                     || component->getHeight() < 44 || component->getBottom() > headerBottom)
-                { std::cerr << "Navigation tab missing or clipped\n"; std::exit (2); }
+                { std::cerr << "Navigation tab missing or clipped\n"; failExit(); }
             }
         if (component->isVisible()
             && (component->getComponentID() == "arrange-workspace"
                 || component->getComponentID() == "mixer-workspace")
             && component->getY() < headerBottom)
-        { std::cerr << "Primary surface overlaps the header\n"; std::exit (2); }
+        { std::cerr << "Primary surface overlaps the header\n"; failExit(); }
     }
-    if (navigationCount != 3) { std::cerr << "Expected three workspace destinations\n"; std::exit (2); }
+    if (navigationCount != 3) { std::cerr << "Expected three workspace destinations\n"; failExit(); }
 
     // Global transport must survive every surface and the minimum working size.
     // Check the actual assembled components, not only the layout helper's math.
@@ -1079,11 +1179,11 @@ int main (int argc, char** argv)
         ++transportCount;
         if (! control->isVisible() || control->getWidth() < 90 || control->getHeight() < 40
             || ! ed->getLocalBounds().contains (control->getBounds()))
-        { std::cerr << "Global transport missing or clipped: " << id << "\n"; std::exit (2); }
+        { std::cerr << "Global transport missing or clipped: " << id << "\n"; failExit(); }
         transportBounds[id == "global-play" ? 0 : 1] = control->getBounds();
     }
     if (transportCount != 2 || transportBounds[0].intersects (transportBounds[1]))
-    { std::cerr << "Global play/record overlap or are missing\n"; std::exit (2); }
+    { std::cerr << "Global play/record overlap or are missing\n"; failExit(); }
 
     // An expanded deck keeps its transport before the waveform at every tested
     // size. Check the assembled UI so future visual passes cannot bury it again.
@@ -1098,9 +1198,9 @@ int main (int argc, char** argv)
         for (auto* control : { play, cue })
             if (control == nullptr || ! control->isVisible() || control->getWidth() < 40
                 || control->getHeight() < 26 || control->getBottom() > wave->getY())
-            { std::cerr << "Deck transport is missing or below its waveform: " << prefix << "\n"; std::exit (2); }
+            { std::cerr << "Deck transport is missing or below its waveform: " << prefix << "\n"; failExit(); }
         if (play->getBounds().intersects (cue->getBounds()))
-        { std::cerr << "Deck Play/Cue overlap: " << prefix << "\n"; std::exit (2); }
+        { std::cerr << "Deck Play/Cue overlap: " << prefix << "\n"; failExit(); }
     }
 
     juce::Image img (juce::Image::ARGB, W, H, true);

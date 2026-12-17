@@ -4,10 +4,12 @@
 #include "TrackAnalysis.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <vector>
 
 static juce::AudioBuffer<float> makeClickTrack (double bpm, double sr, double durSec)
 {
@@ -149,6 +151,22 @@ int main (int argc, char** argv)
         if (! ok) ++fails;
         std::cout << "ramp 120->132: curve " << juce::String (startBpm, 1) << " -> " << juce::String (endBpm, 1)
                   << " (" << a.tempoCurve.size() << " pts)  " << (ok ? "OK" : "FAIL") << "\n";
+    }
+    // Beats sit on the hits at every sample rate. The correction is in samples (one hop
+    // plus half the window, 1536), so in ms it must shrink as the rate rises; a fixed
+    // 35 ms would be 19 ms off at 96 kHz.
+    for (double rate : { 44100.0, 48000.0, 88200.0, 96000.0 })
+    {
+        const auto buf = makeClickTrack (120.0, rate, 20.0);
+        const auto a = TrackAnalyzer::analyze (buf, rate);
+        std::vector<double> off;
+        for (double beat : a.beatGridSamples) { const double s = beat / rate; off.push_back ((s - 0.25 * std::round (s / 0.25)) * 1000.0); }   // a kick or a hat every 0.25 s
+        std::sort (off.begin(), off.end());
+        const double mid = off.empty() ? 999.0 : off[off.size() / 2];
+        const bool ok = std::abs (mid) <= 10.0;
+        if (! ok) ++fails;
+        std::cout << "beats against the hits at " << rate << " Hz: " << juce::String (mid, 1) << " ms (uncorrected "
+                  << juce::String (mid - 1536000.0 / rate, 1) << ")  " << (ok ? "OK" : "FAIL") << "\n";
     }
     // Meter: 3/4 waltz should report beatsPerBar = 3.
     {

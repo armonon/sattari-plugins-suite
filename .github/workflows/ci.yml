@@ -146,6 +146,13 @@ jobs:
       - name: Fetch vendored ONNX Runtime
         run: scripts/fetch_onnxruntime.sh
 
+      # Native Core ML stems are on by default in a neural macOS build, and the
+      # model package is not in git. The fetcher pins its size and SHA-256.
+      - name: Fetch pinned Core ML stem model
+        run: |
+          test -s plugins/stemdeck/native/Models/scnet_coreml.mlpackage/Manifest.json \
+            || python3 plugins/stemdeck/native/fetch_model.py
+
       # models/ is gitignored (the beat model alone is 87 MB), so without an
       # archive the neural smoke test skips and CI proves only that the neural
       # code COMPILES — which is already more than it did before, but it does not
@@ -196,26 +203,26 @@ jobs:
             SattariStemDeck_Standalone SattariStemDeck_AU SattariStemDeck_VST3 -j3
           release="build/stemdeck/SattariStemDeck_artefacts/Release"
           for bundle in \
-            "$release/Standalone/Sattari StemDeck.app" \
-            "$release/AU/Sattari StemDeck.component" \
-            "$release/VST3/Sattari StemDeck.vst3"; do
+            "$release/Standalone/Sattari Songboard.app" \
+            "$release/AU/Sattari Songboard.component" \
+            "$release/VST3/Sattari Songboard.vst3"; do
             scripts/selfcontain_onnx.sh "$bundle"
             codesign --verify --deep --strict --verbose=2 "$bundle"
           done
           scripts/validate_stemdeck_app_bundle.sh \
-            "$release/Standalone/Sattari StemDeck.app"
+            "$release/Standalone/Sattari Songboard.app"
           mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
-          ditto "$release/AU/Sattari StemDeck.component" \
-            "$HOME/Library/Audio/Plug-Ins/Components/Sattari StemDeck.component"
+          ditto "$release/AU/Sattari Songboard.component" \
+            "$HOME/Library/Audio/Plug-Ins/Components/Sattari Songboard.component"
           auval -v aumu Sd01 Satr | tee build/stemdeck/auval.log
           params="$(sed -n 's/.*# # # \([0-9][0-9]*\) Global Scope Parameters:.*/\1/p' build/stemdeck/auval.log | head -1)"
           test -n "$params" && test "$params" -le 330
           mkdir -p build/stemdeck/validated
           ditto -c -k --sequesterRsrc --keepParent \
-            "$release/Standalone/Sattari StemDeck.app" \
-            build/stemdeck/validated/Sattari-StemDeck-app.zip
-          shasum -a 256 build/stemdeck/validated/Sattari-StemDeck-app.zip \
-            > build/stemdeck/validated/Sattari-StemDeck-app.zip.sha256
+            "$release/Standalone/Sattari Songboard.app" \
+            build/stemdeck/validated/Sattari-Songboard-app.zip
+          shasum -a 256 build/stemdeck/validated/Sattari-Songboard-app.zip \
+            > build/stemdeck/validated/Sattari-Songboard-app.zip.sha256
 
       - uses: actions/upload-artifact@v4
         with:

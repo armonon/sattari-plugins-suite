@@ -72,6 +72,12 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
         refreshLatencyCompensation();
         return;
     }
+    if (e.type == EventType::trackLoad)
+    {
+        // Pins the analysis version the take ran on (MainPluginProcessor_Loading.cpp).
+        applyTrackLoadEvent (e);
+        return;
+    }
     if (e.type == EventType::channelRemove)
     {
         const int index = channelIndexForId (
@@ -111,60 +117,16 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
         if (! juce::isPositiveAndBelow (transportSlot, numDecks))
             return;
 
-        const auto loaded = deckAt (transportSlot).getLoadedAudio();
-        const double sourceRate = loaded != nullptr ? loaded->sourceSampleRate : 0.0;
-        const double bpm = juce::jmax (1.0, (double) getFloatParam (
-            deckIds[(size_t) transportSlot].bpm));
-        const auto secondsForBeat = [bpm] (double beat) { return beat * 60.0 / bpm; };
-        const auto seekSecondsDirect = [this, transportSlot, sourceRate] (double seconds)
+        if (e.transport.action == TransportAction::play || e.transport.action == TransportAction::stop)
         {
-            if (sourceRate > 0.0)
-                deckAt (transportSlot).seekToSamples (
-                    juce::jmax (0.0, seconds) * sourceRate);
-        };
-
-        switch (e.transport.action)
-        {
-            case TransportAction::play:
-            case TransportAction::stop:
-                if (auto* p = apvts.getParameter (deckIds[(size_t) transportSlot].play))
-                {
-                    applyingEvent.store (true, std::memory_order_release);
-                    p->setValueNotifyingHost (
-                        e.transport.action == TransportAction::play ? 1.0f : 0.0f);
-                    applyingEvent.store (false, std::memory_order_release);
-                }
-                break;
-            case TransportAction::cue:         seekSecondsDirect (0.0); break;
-            case TransportAction::cueRelease:  break;
-            case TransportAction::seek:
-                seekSecondsDirect (secondsForBeat (e.transport.positionBeats));
-                break;
-            case TransportAction::beatJump:
-                seekSecondsDirect (getDeckPlayheadSeconds (transportSlot)
-                    + secondsForBeat (e.transport.lengthBeats));
-                break;
-            case TransportAction::loopSet:
-                if (sourceRate > 0.0)
-                {
-                    const double start = secondsForBeat (e.transport.positionBeats)
-                                       * sourceRate;
-                    const double end = secondsForBeat (
-                        e.transport.positionBeats + e.transport.lengthBeats)
-                                     * sourceRate;
-                    deckAt (transportSlot).setLoopRegion (start, end);
-                }
-                break;
-            case TransportAction::loopOn:      deckAt (transportSlot).setLoopActive (true); break;
-            case TransportAction::loopOff:     deckAt (transportSlot).setLoopActive (false); break;
-            case TransportAction::loopClear:   deckAt (transportSlot).clearLoopRegion(); break;
-            case TransportAction::loopRollOn:
-                deckAt (transportSlot).beginLoopRoll (
-                    secondsForBeat (e.transport.lengthBeats));
-                break;
-            case TransportAction::loopRollOff: deckAt (transportSlot).endLoopRoll(); break;
-            case TransportAction::count:       break;
+            if (auto* p = apvts.getParameter (deckIds[(size_t) transportSlot].play))
+                writeParamFromEvent (*p, e.transport.action == TransportAction::play ? 1.0f : 0.0f);
+            return;
         }
+        const auto loaded = deckAt (transportSlot).getLoadedAudio();
+        applyDeckTransport (transportSlot, e,
+                            juce::jmax (1.0, (double) getFloatParam (deckIds[(size_t) transportSlot].bpm)),
+                            loaded != nullptr ? loaded->sourceSampleRate : 0.0);
         return;
     }
     if (e.type == EventType::marker)
@@ -205,42 +167,11 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
     // A move on a stem's hosted chain during a take: the stem print replays it.
     if (positionalInsertScope && driveLog.isLogging())
         noteStemInsertMove (slot, e);
-    // Input strips share the same captured EQ/FX parameter language as decks,
-    // but their DSP belongs to the body, not an unused deck parameter bank.
-    if (e.scope.kind == ScopeKind::channel && targetChannel != nullptr)
-        if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(targetChannel->getBody()))
-        {
-            switch(e.param.id)
-            {
-                case ParamId::eqLow:instrument->setLowDb((float)e.param.value);return;
-                case ParamId::eqMid:instrument->setMidDb((float)e.param.value);return;
-                case ParamId::eqHigh:instrument->setHighDb((float)e.param.value);return;
-                case ParamId::filter:instrument->setFilter((1.f-(float)e.param.value)*.5f);return;
-                default:break;
-            }
-        }
-    if (e.scope.kind == ScopeKind::channel && targetChannel != nullptr)
-        if (auto* input = dynamic_cast<InputBody*> (targetChannel->getBody()))
-        {
-            const float value = (float) e.param.value;
-            switch (e.param.id)
-            {
-                case ParamId::eqLow: input->setLowDb (value); return;
-                case ParamId::eqMid: input->setMidDb (value); return;
-                case ParamId::eqHigh: input->setHighDb (value); return;
-                case ParamId::filter: input->setFilter ((1.0f - value) * 0.5f); return;
-                case ParamId::reverbMix: input->setReverbMix (value); return;
-                case ParamId::echoMix: input->setEchoMix (value); return;
-                default: break;
-            }
-        }
+    // Body and channel state outside the parameters: shared with the in-block path.
+    if (applyChannelState (targetChannel.get(), slot, e))
+        return;
     switch (e.param.id)
     {
-        case ParamId::originalMixPlayback:
-            if (targetChannel != nullptr && targetChannel->type() == ChannelType::trackDeck
-                && juce::isPositiveAndBelow (slot, numDecks))
-                deckAt (slot).setOriginalMixPlayback (e.param.value > 0.5);
-            break;
         case ParamId::musicalSceneQueue:
             if(e.param.stableId!=0)
             {
@@ -272,6 +203,9 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
             else if (juce::isPositiveAndBelow (slot, kMaxChannels))
                 sessionClips.queueStop (slot, (int) e.param.value);
             break;
+        case ParamId::stemTier:
+            applyStemTierEvent (e);
+            break;
         case ParamId::sessionClipRelease:
             if (juce::isPositiveAndBelow (slot, kMaxChannels))
                 sessionClips.releaseChannel (slot);
@@ -279,31 +213,6 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
         case ParamId::musicalSceneCancel:
             if(e.param.index>=numMusicalScenes) musicalScenes.stop();
             else musicalScenes.cancel((int)e.param.index); break;
-        case ParamId::channelCue:
-            if(juce::isPositiveAndBelow(slot,kMaxChannels))channelCue[(size_t)slot].store(e.param.value>.5);break;
-        case ParamId::channelSend:
-            if(juce::isPositiveAndBelow(slot,kMaxChannels))channelSend[(size_t)slot].store(std::isfinite(e.param.value)?juce::jlimit(0.f,1.f,(float)e.param.value):0.f);break;
-        case ParamId::sendReturn:
-            sendReturnLevel.store(std::isfinite(e.param.value)?juce::jlimit(0.f,1.f,(float)e.param.value):0.f);break;
-        case ParamId::samplerRoot:
-            if(auto* sampler=targetChannel?dynamic_cast<SamplerBody*>(targetChannel->getBody()):nullptr)
-            {
-                if(isMasterRecording()&&sampler->getRootNote()!=juce::jlimit(0,127,(int)e.param.value))midiRoutingPrinted[(size_t)slot].store(true);
-                sampler->setRootNote((int)e.param.value);
-            }
-            break;
-        case ParamId::performanceTransport:
-            performanceTransportRunning.store(e.param.value>.5);musicalScenes.setRunning(e.param.value>.5);break;
-        case ParamId::channelMute:
-            if (targetChannel != nullptr)
-                targetChannel->setMuted (e.param.value > 0.5);
-            break;
-
-        case ParamId::channelSolo:
-            if (targetChannel != nullptr)
-                targetChannel->setSoloed (e.param.value > 0.5);
-            break;
-
         case ParamId::stemMute:
         case ParamId::stemSolo:
         {
@@ -322,11 +231,7 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
             auto writeGain = [this, &parameterFor] (int s, float percent)
             {
                 if (auto* p = parameterFor (s))
-                {
-                    applyingEvent.store (true, std::memory_order_release);
-                    p->setValueNotifyingHost (p->convertTo0to1 (percent));
-                    applyingEvent.store (false, std::memory_order_release);
-                }
+                    writeParamFromEvent (*p, p->convertTo0to1 (percent));
             };
 
             constexpr float muteEpsilon = 0.5f;
@@ -368,72 +273,6 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
             if (slot >= 0) applyDeckCfSide (slot, (int) e.param.value);
             break;
 
-        case ParamId::slipMode:
-            if (slot >= 0)
-                deckAt (slot).setSlipEnabled (e.param.value > 0.5);
-            break;
-
-        case ParamId::padTrigger:
-            if (juce::isPositiveAndBelow ((int) e.param.index, PadBank::numPads))
-                padBank.triggerPad ((int) e.param.index);
-            break;
-        case ParamId::padStop:
-            if (juce::isPositiveAndBelow ((int)e.param.index,PadBank::numPads))
-                padBank.stopPad((int)e.param.index);
-            break;
-
-        // ── Input / instrument channels ──────────────────────────────────────
-        // No APVTS parameter behind these: they live on the channel BODY, so they
-        // are applied directly here rather than through the bridge.
-        case ParamId::inputGain:
-        case ParamId::inputMonitor:
-        case ParamId::inputSource:
-        case ParamId::inputArmed:
-        case ParamId::inputLowLatency:
-            if (auto* in = targetChannel != nullptr
-                               ? dynamic_cast<InputBody*> (
-                                     targetChannel->getBody())
-                               : nullptr)
-            {
-                if (e.param.id == ParamId::inputGain)         in->setInputGain ((float) e.param.value);
-                else if (e.param.id == ParamId::inputMonitor) in->setMonitorEnabled (e.param.value > 0.5);
-                else if (e.param.id == ParamId::inputArmed) in->setRecordArmed (e.param.value > 0.5);
-                else if (e.param.id == ParamId::inputLowLatency) in->setLowLatency (e.param.value > 0.5);
-                else                                          in->setSourceChannel ((int) e.param.value);
-            }
-            break;
-
-        case ParamId::inputCompThreshold:
-        case ParamId::inputCompRatio:
-        case ParamId::inputCompAttack:
-        case ParamId::inputCompRelease:
-            if (auto* input = targetChannel != nullptr ? dynamic_cast<InputBody*>(targetChannel->getBody()) : nullptr)
-            {
-                const float value=(float)e.param.value;
-                if(e.param.id==ParamId::inputCompThreshold) input->setCompThreshold(value);
-                else if(e.param.id==ParamId::inputCompRatio) input->setCompRatio(value);
-                else if(e.param.id==ParamId::inputCompAttack) input->setCompAttack(value);
-                else input->setCompRelease(value);
-            }
-            break;
-
-        case ParamId::instGain:
-        case ParamId::instMidiChannel:
-            if(isMasterRecording()&&e.param.id==ParamId::instMidiChannel&&juce::isPositiveAndBelow(slot,kMaxChannels))midiRoutingPrinted[(size_t)slot].store(true);
-            if (auto* mi = targetChannel != nullptr
-                               ? dynamic_cast<MidiInstrumentBody*> (
-                                     targetChannel->getBody())
-                               : nullptr)
-            {
-                if (e.param.id == ParamId::instGain) mi->setGain ((float) e.param.value);
-                else                                 mi->setMidiChannel ((int) e.param.value);
-            }
-            else if(auto* sampler=targetChannel?dynamic_cast<SamplerBody*>(targetChannel->getBody()):nullptr)
-            {
-                if(e.param.id==ParamId::instGain)sampler->setGain((float)e.param.value);
-                else sampler->setMidiChannel((int)e.param.value);
-            }
-            break;
 
         // ── FX insert bypass ─────────────────────────────────────────────────
         // Scope carries the chain in `channel` and the insert POSITION in `index`,
@@ -454,14 +293,6 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
                     = (float) e.param.value;
             break;
         }
-
-        case ParamId::chainMix:
-            if (slot >= 0) hostGraph.setChainMix ((HostGraph::Chain) slot, (float) e.param.value);
-            break;
-
-        case ParamId::chainBypass:
-            if (slot >= 0) hostGraph.setChainBypassed ((HostGraph::Chain) slot, e.param.value > 0.5);
-            break;
 
         case ParamId::gainStem:
         case ParamId::channelGain:
@@ -521,16 +352,278 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
             const auto apvtsId = apvtsIdFor (e);
             if (apvtsId.isNotEmpty())
                 if (auto* p = apvts.getParameter (apvtsId))
-                {
-                    applyingEvent.store (true, std::memory_order_release);
-                    p->setValueNotifyingHost (p->convertTo0to1 ((float) e.param.value));
-                    applyingEvent.store (false, std::memory_order_release);
-                }
+                    writeParamFromEvent (*p, p->convertTo0to1 ((float) e.param.value));
             break;
         }
 
         case ParamId::count:
             break;
+    }
+}
+
+// The ONE write of a parameter from an event. The guard stops its echo being
+// dispatched again; the announcement lets the next block's copy take it.
+void MainPluginProcessor::writeParamFromEvent (juce::RangedAudioParameter& p, float normalised)
+{
+    applyingEvent.store (true, std::memory_order_release);
+    p.setValueNotifyingHost (normalised);
+    applyingEvent.store (false, std::memory_order_release);
+    announceParam (p.getParameterID());
+}
+
+// Deck transport other than play/stop (those are a parameter). RT-safe: atomic stores,
+// with the tempo and source rate looked up by the caller.
+void MainPluginProcessor::applyDeckTransport (int slot, const stemdeck::events::Event& e, double bpm, double sourceRate) noexcept
+{
+    using namespace stemdeck::events;
+    if (! juce::isPositiveAndBelow (slot, numDecks)) return;
+    auto& deck = deckAt (slot);
+    const auto secondsForBeat = [bpm] (double beat) { return beat * 60.0 / bpm; };
+    const auto seekSeconds = [&deck, sourceRate] (double seconds)
+    {
+        if (sourceRate > 0.0) deck.seekToSamples (juce::jmax (0.0, seconds) * sourceRate);
+    };
+    switch (e.transport.action)
+    {
+        case TransportAction::cue:  seekSeconds (0.0); break;
+        case TransportAction::seek: seekSeconds (secondsForBeat (e.transport.positionBeats)); break;
+        case TransportAction::beatJump:
+            if (sourceRate > 0.0)
+                deck.jumpToSamples (juce::jmax (0.0, deck.getPlayheadReferenceSamples()
+                                                     + secondsForBeat (e.transport.lengthBeats) * sourceRate),
+                                    e.transport.lengthBeats);
+            break;
+        case TransportAction::loopSet:
+            if (sourceRate > 0.0)
+                deck.setLoopRegion (secondsForBeat (e.transport.positionBeats) * sourceRate,
+                                    secondsForBeat (e.transport.positionBeats + e.transport.lengthBeats) * sourceRate);
+            break;
+        case TransportAction::loopOn:      deck.setLoopActive (true); break;
+        case TransportAction::loopOff:     deck.setLoopActive (false); break;
+        case TransportAction::loopClear:   deck.clearLoopRegion(); break;
+        case TransportAction::loopRollOn:  deck.beginLoopRoll (secondsForBeat (e.transport.lengthBeats), sourceRate); break;
+        case TransportAction::loopRollOff: deck.endLoopRoll(); break;
+        case TransportAction::play: case TransportAction::stop:
+        case TransportAction::cueRelease: case TransportAction::count: break;
+    }
+}
+
+// Message thread, during a take. True: this UI move waits for the block that plays it
+// (EventDispatcher::setBlockLatch). These are the moves on state outside the parameters
+// that are plain atomic stores. Does the message-thread-only half of the move here.
+bool MainPluginProcessor::prepareBlockEvent (const stemdeck::events::Event& e, stemdeck::events::Dispatcher::LatchContext& context)
+{
+    using namespace stemdeck::events;
+    if (e.type == EventType::transport)
+    {
+        if (e.transport.action == TransportAction::play || e.transport.action == TransportAction::stop) return false;
+        context.slot = channelSlotForId ((ChannelID) e.scope.channel);
+        if (! juce::isPositiveAndBelow (context.slot, numDecks)) return false;
+        context.bpm = juce::jmax (1.0, (double) getFloatParam (deckIds[(size_t) context.slot].bpm));
+        if (const auto loaded = deckAt (context.slot).getLoadedAudio()) context.sourceRate = loaded->sourceSampleRate;
+        return true;
+    }
+    if (e.type != EventType::param) return false;
+    switch (e.param.id)
+    {
+        case ParamId::channelCue: case ParamId::channelSend: case ParamId::sendReturn:
+        case ParamId::samplerRoot: case ParamId::channelMute: case ParamId::channelSolo:
+        case ParamId::inputGain: case ParamId::inputMonitor: case ParamId::inputSource:
+        case ParamId::inputArmed: case ParamId::inputLowLatency:
+        case ParamId::inputCompThreshold: case ParamId::inputCompRatio:
+        case ParamId::inputCompAttack: case ParamId::inputCompRelease:
+        case ParamId::instGain: case ParamId::instMidiChannel:
+        case ParamId::originalMixPlayback: case ParamId::slipMode: case ParamId::performanceTransport:
+        case ParamId::padTrigger: case ParamId::padStop:
+            return true;
+        case ParamId::cfSide:
+        {
+            // The saved project state is the message thread's; the mix reads the cache.
+            context.slot = channelSlotForId ((ChannelID) e.scope.channel);
+            if (! juce::isPositiveAndBelow (context.slot, numDecks)) return false;
+            apvts.state.setProperty (deckPrefix (context.slot) + "CfSide", juce::jlimit (0, 2, (int) e.param.value), nullptr);
+            return true;
+        }
+        case ParamId::chainMix: case ParamId::chainBypass:
+            if (e.scope.kind != ScopeKind::insert) return false;
+            // The print's log takes a lock, so it is written here, at the sample the
+            // move will sound.
+            if (driveLog.isLogging()) noteStemInsertMove ((int) e.scope.channel, e);
+            return true;
+        // EQ, filter and effect sends are parameters on a track, but body state on an
+        // input or instrument channel; latch them only there (message thread: the
+        // channel list may be read with ownership).
+        case ParamId::eqLow: case ParamId::eqMid: case ParamId::eqHigh: case ParamId::filter:
+        case ParamId::reverbMix: case ParamId::echoMix:
+        {
+            if (e.scope.kind != ScopeKind::channel) return false;
+            const auto graph = channelGraph.current();
+            for (const auto& channel : graph->channels)
+                if (channel != nullptr && channel->id == (ChannelID) e.scope.channel)
+                {
+                    if (dynamic_cast<InputBody*> (channel->getBody()) != nullptr) return true;
+                    return dynamic_cast<MidiInstrumentBody*> (channel->getBody()) != nullptr
+                        && (e.param.id != ParamId::reverbMix && e.param.id != ParamId::echoMix);
+                }
+            return false;
+        }
+        default:
+            return false;
+    }
+}
+
+// Audio thread, block start: the latched moves. RT-safe: the channel list is read
+// through readForAudio (no lock, no ownership change), the rest are atomic stores.
+// An EQ or filter move on a track channel is a parameter and goes the usual way.
+void MainPluginProcessor::applyBlockEvent (const stemdeck::events::Event& e,
+                                           const stemdeck::events::Dispatcher::LatchContext& context) noexcept
+{
+    using namespace stemdeck::events;
+    if (e.type == EventType::transport)
+    {
+        applyDeckTransport (context.slot, e, context.bpm, context.sourceRate);
+        return;
+    }
+    if (e.param.id == ParamId::cfSide)
+    {
+        if (juce::isPositiveAndBelow (context.slot, numDecks))
+            cfSideCache[(size_t) context.slot].store (juce::jlimit (0, 2, (int) e.param.value), std::memory_order_relaxed);
+        return;
+    }
+    const auto graph = channelGraph.readForAudio();
+    Channel* target = nullptr;
+    if (e.scope.kind != ScopeKind::master && e.scope.kind != ScopeKind::insert)
+        for (const auto& channel : graph->channels)
+            if (channel != nullptr && channel->id == (ChannelID) e.scope.channel) { target = channel.get(); break; }
+    const int slot = e.scope.kind == ScopeKind::insert ? (int) e.scope.channel
+                   : target != nullptr ? target->slotIndex : -1;
+    if (applyChannelState (target, slot, e))
+        return;
+    // The channel went away between the move and this block, or (from the message
+    // thread, when no audio runs) anything isBlockLatchedEvent let through: apply it
+    // the usual way where that is safe, otherwise count it.
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        applyEvent (e);
+    else
+        ++latchedNotApplied;
+}
+
+// The shared part of applyEvent and applyBlockEvent. True when handled.
+bool MainPluginProcessor::applyChannelState (Channel* targetChannel, int slot, const stemdeck::events::Event& e) noexcept
+{
+    using namespace stemdeck::events;
+    if (e.type != EventType::param) return false;
+    const auto id = e.param.id;
+    const float value = (float) e.param.value;
+    if (e.scope.kind == ScopeKind::channel && targetChannel != nullptr)
+    {
+        if (auto* instrument = dynamic_cast<MidiInstrumentBody*> (targetChannel->getBody()))
+            switch (id)
+            {
+                case ParamId::eqLow:  instrument->setLowDb (value); return true;
+                case ParamId::eqMid:  instrument->setMidDb (value); return true;
+                case ParamId::eqHigh: instrument->setHighDb (value); return true;
+                case ParamId::filter: instrument->setFilter ((1.0f - value) * 0.5f); return true;
+                default: break;
+            }
+        if (auto* input = dynamic_cast<InputBody*> (targetChannel->getBody()))
+            switch (id)
+            {
+                case ParamId::eqLow:     input->setLowDb (value); return true;
+                case ParamId::eqMid:     input->setMidDb (value); return true;
+                case ParamId::eqHigh:    input->setHighDb (value); return true;
+                case ParamId::filter:    input->setFilter ((1.0f - value) * 0.5f); return true;
+                case ParamId::reverbMix: input->setReverbMix (value); return true;
+                case ParamId::echoMix:   input->setEchoMix (value); return true;
+                default: break;
+            }
+    }
+    switch (id)
+    {
+        case ParamId::originalMixPlayback:
+            if (targetChannel != nullptr && targetChannel->type() == ChannelType::trackDeck
+                && juce::isPositiveAndBelow (slot, numDecks))
+                deckAt (slot).setOriginalMixPlayback (e.param.value > 0.5);
+            return true;
+        case ParamId::slipMode:
+            if (juce::isPositiveAndBelow (slot, numDecks)) deckAt (slot).setSlipEnabled (e.param.value > 0.5);
+            return true;
+        case ParamId::performanceTransport:
+            performanceTransportRunning.store (e.param.value > .5);
+            musicalScenes.setRunning (e.param.value > .5);
+            return true;
+        case ParamId::padTrigger: padBank.triggerPad ((int) e.param.index); return true;   // both range-check
+        case ParamId::padStop:    padBank.stopPad ((int) e.param.index); return true;
+        case ParamId::chainMix:
+            if (slot >= 0) hostGraph.setChainMix ((HostGraph::Chain) slot, value);
+            return true;
+        case ParamId::chainBypass:
+            if (slot >= 0) hostGraph.setChainBypassed ((HostGraph::Chain) slot, e.param.value > 0.5);
+            return true;
+        case ParamId::channelCue:
+            if (juce::isPositiveAndBelow (slot, kMaxChannels)) channelCue[(size_t) slot].store (e.param.value > .5);
+            return true;
+        case ParamId::channelSend:
+            if (juce::isPositiveAndBelow (slot, kMaxChannels))
+                channelSend[(size_t) slot].store (std::isfinite (e.param.value) ? juce::jlimit (0.f, 1.f, value) : 0.f);
+            return true;
+        case ParamId::sendReturn:
+            sendReturnLevel.store (std::isfinite (e.param.value) ? juce::jlimit (0.f, 1.f, value) : 0.f);
+            return true;
+        case ParamId::samplerRoot:
+            if (auto* sampler = targetChannel != nullptr ? dynamic_cast<SamplerBody*> (targetChannel->getBody()) : nullptr)
+            {
+                if (isMasterRecording() && sampler->getRootNote() != juce::jlimit (0, 127, (int) e.param.value)
+                    && juce::isPositiveAndBelow (slot, kMaxChannels))
+                    midiRoutingPrinted[(size_t) slot].store (true);
+                sampler->setRootNote ((int) e.param.value);
+            }
+            return true;
+        case ParamId::channelMute:
+            if (targetChannel != nullptr) targetChannel->setMuted (e.param.value > 0.5);
+            return true;
+        case ParamId::channelSolo:
+            if (targetChannel != nullptr) targetChannel->setSoloed (e.param.value > 0.5);
+            return true;
+        // No APVTS parameter behind these: they live on the channel BODY.
+        case ParamId::inputGain: case ParamId::inputMonitor: case ParamId::inputSource:
+        case ParamId::inputArmed: case ParamId::inputLowLatency:
+            if (auto* in = targetChannel != nullptr ? dynamic_cast<InputBody*> (targetChannel->getBody()) : nullptr)
+            {
+                if (id == ParamId::inputGain)            in->setInputGain (value);
+                else if (id == ParamId::inputMonitor)    in->setMonitorEnabled (e.param.value > 0.5);
+                else if (id == ParamId::inputArmed)      in->setRecordArmed (e.param.value > 0.5);
+                else if (id == ParamId::inputLowLatency) in->setLowLatency (e.param.value > 0.5);
+                else                                     in->setSourceChannel ((int) e.param.value);
+            }
+            return true;
+        case ParamId::inputCompThreshold: case ParamId::inputCompRatio:
+        case ParamId::inputCompAttack: case ParamId::inputCompRelease:
+            if (auto* input = targetChannel != nullptr ? dynamic_cast<InputBody*> (targetChannel->getBody()) : nullptr)
+            {
+                if (id == ParamId::inputCompThreshold)   input->setCompThreshold (value);
+                else if (id == ParamId::inputCompRatio)  input->setCompRatio (value);
+                else if (id == ParamId::inputCompAttack) input->setCompAttack (value);
+                else                                     input->setCompRelease (value);
+            }
+            return true;
+        case ParamId::instGain:
+        case ParamId::instMidiChannel:
+            if (isMasterRecording() && id == ParamId::instMidiChannel && juce::isPositiveAndBelow (slot, kMaxChannels))
+                midiRoutingPrinted[(size_t) slot].store (true);
+            if (auto* mi = targetChannel != nullptr ? dynamic_cast<MidiInstrumentBody*> (targetChannel->getBody()) : nullptr)
+            {
+                if (id == ParamId::instGain) mi->setGain (value);
+                else                         mi->setMidiChannel ((int) e.param.value);
+            }
+            else if (auto* sampler = targetChannel != nullptr ? dynamic_cast<SamplerBody*> (targetChannel->getBody()) : nullptr)
+            {
+                if (id == ParamId::instGain) sampler->setGain (value);
+                else                         sampler->setMidiChannel ((int) e.param.value);
+            }
+            return true;
+        default:
+            return false;
     }
 }
 
@@ -831,7 +924,14 @@ void MainPluginProcessor::parameterChanged (const juce::String& parameterID, flo
 
     const auto m = mapApvtsId (parameterID);
     if (! m.valid || eventDispatcher == nullptr)
+    {
+        announceParam (parameterID);   // no event will follow: do not hold it back
         return;
+    }
+    // The audio thread (host automation): announced and recorded before its next block.
+    // The message thread announces inside its write, in writeParamFromEvent.
+    if (! juce::MessageManager::existsAndIsCurrentThread())
+        announceParam (parameterID);
 
     // Beat-grid controls invalidate a vector-owning render plan. Never rebuild it
     // from this callback: DAWs are allowed to invoke parameter listeners on their
@@ -852,7 +952,7 @@ void MainPluginProcessor::parameterChanged (const juce::String& parameterID, flo
     }
 
     eventDispatcher->dispatchParam (m.scope, m.id, (double) newValue,
-                                    stemdeck::events::GestureFlag::none, m.index);
+                                    stemdeck::events::GestureFlag::none, m.index, 0, true);
 }
 
 void MainPluginProcessor::handleAsyncUpdate()
@@ -891,7 +991,8 @@ void MainPluginProcessor::handleAsyncUpdate()
             (int) std::round (getFloatParam (ids.tempoInterp)),
             (int) std::round (getFloatParam (ids.syncMode)),
             warpMarkersForGrid (deck),
-            warpMarkerRevision[(size_t) deck].load (std::memory_order_relaxed));
+            warpMarkerRevision[(size_t) deck].load (std::memory_order_relaxed),
+            ! landsOnGrid());
     }
 }
 

@@ -1,5 +1,6 @@
 #include "DeckPlayer.h"
 #include "Interpolation.h"
+#include "RealTimeStemSeparator.h"
 
 juce::String DeckPlayer::stemLaneId (int laneIndex)
 {
@@ -71,6 +72,7 @@ void DeckPlayer::reset()
     pendingSeekSamples.store (-1.0, std::memory_order_relaxed);
     manualSyncOffsetSamples = 0.0;
     publicSyncOffsetSamples.store (0.0);
+    syncOffsetBeats.store (0.0, std::memory_order_relaxed);
     eq.reset();
     filter.reset();
 #if SATTARI_STEMDECK_HAS_RUBBERBAND
@@ -153,14 +155,18 @@ void DeckPlayer::seekStart()
     pendingSeekSamples.store (-1.0, std::memory_order_relaxed);
     manualSyncOffsetSamples = 0.0;
     publicSyncOffsetSamples.store (0.0);
+    syncOffsetBeats.store (0.0, std::memory_order_relaxed);
 #if SATTARI_STEMDECK_HAS_RUBBERBAND
     rubberBandSourceReadSamples = 0.0;
     resetRubberBand();
 #endif
 }
 
-void DeckPlayer::seekToSamples (double referenceSamples)
+void DeckPlayer::seekToSamples (double referenceSamples) { queueSeek (referenceSamples, 0.0); }
+
+void DeckPlayer::queueSeek (double referenceSamples, double jumpBeats)
 {
+    pendingJumpBeats.store (jumpBeats, std::memory_order_release);
     const double target = juce::jmax (0.0, referenceSamples);
     stemPreparationSamples.store (target, std::memory_order_relaxed);
     pendingSeekSamples.store (target, std::memory_order_release);
@@ -168,6 +174,20 @@ void DeckPlayer::seekToSamples (double referenceSamples)
     // is intentionally not entered, but the waveform/timer must still retain the
     // user's scrub position instead of repainting from the previous playhead.
     publicPlayheadSamples.store (target, std::memory_order_release);
+}
+
+double DeckPlayer::peekSeek (const BeatSyncEngine::PlaybackPlan& plan) const noexcept
+{
+    const double waiting = pendingSeekSamples.load (std::memory_order_acquire);
+    return plan.seekPlaced && waiting != plan.placedSeekSamples ? -1.0 : waiting;
+}
+
+double DeckPlayer::takeSeek (const BeatSyncEngine::PlaybackPlan& plan) noexcept
+{
+    if (! plan.seekPlaced) return pendingSeekSamples.exchange (-1.0, std::memory_order_acq_rel);
+    double placed = plan.placedSeekSamples;
+    return placed >= 0.0 && pendingSeekSamples.compare_exchange_strong (placed, -1.0, std::memory_order_acq_rel)
+         ? plan.placedSeekSamples : -1.0;
 }
 
 void DeckPlayer::resumeAt (double referenceSamples, double syncOffset) noexcept
@@ -199,15 +219,13 @@ void DeckPlayer::setLoopActive (bool active)
     loopActiveFlag.store (active, std::memory_order_relaxed);
 }
 
-void DeckPlayer::beginLoopRoll (double loopLengthSeconds) noexcept
+void DeckPlayer::beginLoopRoll (double loopLengthSeconds, double sourceRate) noexcept
 {
     const double pos = publicPlayheadSamples.load (std::memory_order_relaxed);
     // The loop region lives in reference (source) sample coordinates — same space
     // as setDeckLoopSeconds — so the length must convert with the source SR, not
     // the device SR, otherwise the roll is off-length when device SR != source SR.
-    auto audio = getLoadedAudio();
-    const double refSr = (audio != nullptr && audio->sourceSampleRate > 0.0) ? audio->sourceSampleRate
-                                                                             : currentSampleRate;
+    const double refSr = sourceRate > 0.0 ? sourceRate : currentSampleRate;
     const double loopLenSamples = loopLengthSeconds * refSr;
     setLoopRegion (pos, pos + loopLenSamples);
     setLoopActive (true);
@@ -320,9 +338,9 @@ float DeckPlayer::previewDryWeight (const LoadedAudio& mix, double position, dou
         if (! audio || ! audio->progressive || audio->progressive->directStemPlayback
             || gains[(size_t) lane] >= 1.0f) continue;
         const auto p = position * audio->sourceSampleRate / mix.sourceSampleRate;
-        const auto* window = audio->progressive->find (p);
-        if (! window) return 0.0f;
-        weight = juce::jmin (weight, audio->progressive->weight (*window, p, nowMs));
+        const auto blend = audio->progressive->blendAt (p, nowMs);
+        if (blend.n == nullptr && blend.f == nullptr) return 0.0f;
+        weight = juce::jmin (weight, blend.cover);
     }
     return weight;
 }
@@ -333,20 +351,31 @@ float DeckPlayer::readInterpolated (const LoadedAudio& audio, int channel, doubl
     if (audio.progressive)
     {
         if (audio.progressive->directStemPlayback)
-            return audio.progressive->sampleAt (audio.progressiveStem, channel, position, audio.numSourceSamples());
-        const auto* window = audio.progressive->find (position);
-        if (! window) return 0.0f; // no correction outside prepared coverage
-        float value = ProgressiveStemBuffer::sample (*window, audio.progressiveStem, channel, position);
+            return audio.progressive->sampleAt (audio.progressiveStem, channel, position, audio.numSourceSamples(), nowMs);
+        const auto blend = audio.progressive->blendAt (position, nowMs);
+        if (blend.n == nullptr && blend.f == nullptr) return 0.0f; // no correction outside prepared coverage
         // Put the model's reconstruction residual in Music so muting all four
         // components removes the original too, rather than leaving ghost audio.
-        if (audio.progressiveStem == 2 && audio.originalMix)
+        // The residual is linear, so a neural window blended over a fast one
+        // still leaves the four lanes summing to the original.
+        const bool residual = audio.progressiveStem == 2 && audio.originalMix;
+        const float original = residual ? readInterpolated (*audio.originalMix, channel,
+            position * audio.originalMix->sourceSampleRate / audio.sourceSampleRate, nowMs) : 0.0f;
+        auto component = [&] (const ProgressiveStemBuffer::Window& window)
         {
-            value += readInterpolated (*audio.originalMix, channel,
-                position * audio.originalMix->sourceSampleRate / audio.sourceSampleRate, nowMs);
-            for (int stem = 0; stem < 4; ++stem)
-                value -= ProgressiveStemBuffer::sample (*window, stem, channel, position);
-        }
-        return value * audio.progressive->weight (*window, position, nowMs);
+            float v = ProgressiveStemBuffer::sample (window, audio.progressiveStem, channel, position);
+            if (residual)
+            {
+                v += original;
+                for (int stem = 0; stem < 4; ++stem)
+                    v -= ProgressiveStemBuffer::sample (window, stem, channel, position);
+            }
+            return v;
+        };
+        float value = 0.0f;
+        if (blend.n != nullptr && blend.a > 0.0f) value += blend.a * component (*blend.n);
+        if (blend.f != nullptr && blend.a < 1.0f) value += (1.0f - blend.a) * component (*blend.f);
+        return value * blend.cover;
     }
     if (audio.streamed != nullptr)
     {
@@ -529,7 +558,7 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
     // the granular seek-consume block, so otherwise a hot-cue/beat jump would be
     // dropped and fire stale later. seekTarget is in reference samples.
     {
-        const double seekTarget = pendingSeekSamples.exchange (-1.0, std::memory_order_acq_rel);
+        const double seekTarget = takeSeek (beatSyncPlan);
         consumedSeekSamples = seekTarget;
         if (seekTarget >= 0.0)
         {
@@ -745,6 +774,9 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
     if (! shouldPlay || ! hasAnyAudio)
         return;
 
+    if (offlineReads.load (std::memory_order_relaxed))
+        fillFastTierOffline (laneAudio);   // non-realtime only: allocates and reads the file
+
     renderTimestampMs = juce::Time::getMillisecondCounterHiRes();
 
     const float preFaderGain =
@@ -790,7 +822,7 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
                                 - beatSyncPlan.lockedSourcePositionSamples;
 
     StreamReadViews readViews;
-    const double requestedSeek = pendingSeekSamples.load (std::memory_order_acquire);
+    const double requestedSeek = peekSeek (beatSyncPlan);
     double readPosition = requestedSeek >= 0.0 ? requestedSeek
         : beatSyncPlan.syncEnabled && beatSyncPlan.hasLockedSourcePosition
             ? beatSyncPlan.lockedSourcePositionSamples + manualSyncOffsetSamples
@@ -851,7 +883,7 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
     // playhead runs in loop-output coordinates (source ≈ playhead × tempoRatio,
     // see the grain read below), so convert the same way line ~503 does.
     {
-        const double seekTarget = pendingSeekSamples.exchange (-1.0, std::memory_order_acq_rel);
+        const double seekTarget = takeSeek (beatSyncPlan);
         consumedSeekSamples = seekTarget;
         if (seekTarget >= 0.0)
         {
@@ -1121,4 +1153,63 @@ void DeckPlayer::finishStemMix (juce::AudioBuffer<float>& mix, int numSamples, f
             mix.setSample (ch, i, gain * (mix.getNumChannels() == 1 || ch > 1
                 ? 0.5f * (left + right) : ch == 0 ? left : right));
     }
+}
+
+void DeckPlayer::fillFastTierOffline (std::array<std::shared_ptr<const LoadedAudio>, numStemLanes>& laneAudio)
+{
+    std::shared_ptr<const ProgressiveStemBuffer> buffer;
+    std::shared_ptr<const LoadedAudio> original;
+    for (int lane = drumsStem; lane <= vocalsStem; ++lane)
+        if (const auto& audio = laneAudio[(size_t) lane]; audio && audio->progressive && audio->progressive->fastTier)
+        { buffer = audio->progressive; original = audio->originalMix; break; }
+    if (buffer == nullptr || original == nullptr || original->path.isEmpty()) return;
+
+    if (offlineFastReader == nullptr || offlineFastReaderPath != original->path)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        offlineFastReader.reset (formats.createReaderFor (juce::File (original->path)));
+        offlineFastReaderPath = original->path;
+    }
+    auto* reader = offlineFastReader.get();
+    if (reader == nullptr || std::abs (reader->sampleRate - buffer->sampleRate) > 0.01) return;
+
+    const auto total = reader->lengthInSamples;
+    const int region = SpectralStemSeparator::tierRegionFrames (reader->sampleRate);
+    const auto position = (juce::int64) std::floor (publicPlayheadSamples.load (std::memory_order_relaxed)
+                                                    * buffer->sampleRate / juce::jmax (1.0, laneAudio[(size_t) fullMixStem]
+                                                        ? laneAudio[(size_t) fullMixStem]->sourceSampleRate : buffer->sampleRate));
+    const auto centre = juce::jlimit<juce::int64> (0, juce::jmax<juce::int64> (0, (total - 1) / region), position / region);
+    std::vector<std::shared_ptr<const ProgressiveStemBuffer::Window>> added;
+    for (auto k : { centre, centre + 1, centre - 1 })
+    {
+        if (k < 0 || k * region >= total) continue;
+        bool have = false;
+        for (const auto& w : buffer->windows) have = have || (w->fast && w->start == k * region);
+        if (have) continue;
+        auto window = std::make_shared<ProgressiveStemBuffer::Window>();
+        window->start = k * region;
+        window->fast = true;
+        window->publishedMs = 0.0;   // fully faded in: a render has no publication moment
+        const int length = (int) juce::jmin<juce::int64> (region, total - window->start);
+        SpectralStemSeparator::renderRegion ({}, reader->sampleRate, [reader] (float* l, float* r, juce::int64 start, int n)
+        {
+            float* channels[2] { l, r };
+            juce::AudioBuffer<float> view (channels, 2, n);
+            reader->read (&view, 0, n, start, true, true);
+        }, total, window->start, length, window->stems);
+        added.push_back (std::move (window));
+    }
+    if (added.empty()) return;
+    auto next = std::make_shared<ProgressiveStemBuffer> (*buffer);
+    next->windows.insert (next->windows.end(), added.begin(), added.end());
+    next->finalise();
+    for (int lane = drumsStem; lane <= vocalsStem; ++lane)
+        if (const auto& audio = laneAudio[(size_t) lane]; audio && audio->progressive == buffer)
+        {
+            auto copy = std::make_shared<LoadedAudio> (*audio);
+            copy->progressive = next;
+            laneAudio[(size_t) lane] = copy;
+            setStemAudio (lane, std::move (copy));
+        }
 }

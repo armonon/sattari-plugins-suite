@@ -1,4 +1,5 @@
 #include "MusicLibraryView.h"
+#include "LayoutStack.h"
 #include <sattari_audio_core/SattariBranding.h>
 
 namespace
@@ -179,7 +180,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     previewPosition.setSliderStyle (juce::Slider::LinearHorizontal);
     previewPosition.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     previewPosition.setRange (0.0, 1.0, 0.001);
-    previewPosition.setColour (juce::Slider::trackColourId, tokens::c (tokens::deckA));
+    previewPosition.setColour (juce::Slider::trackColourId, tokens::c (tokens::blockInk));   // not a channel/stem colour
     previewPosition.setColour (juce::Slider::backgroundColourId, tokens::c (tokens::bgControl));
     previewPosition.setColour (juce::Slider::thumbColourId, tokens::c (tokens::fgPrimary));
     previewPosition.onDragEnd = [this]
@@ -202,9 +203,13 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     previewTime.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (previewTime);
 
-    countLabel.setFont (tokens::ui (tokens::tSmall));
-    countLabel.setColour (juce::Label::textColourId, tokens::c (tokens::fgTertiary));
+    countLabel.setFont (tokens::ui (tokens::tBody));
+    countLabel.setColour (juce::Label::textColourId, tokens::c (tokens::barTextDim));   // on the black bar
     addAndMakeVisible (countLabel);
+    // The actions on the selected track live in the black bar, as on every Blocks page.
+    for (auto* b : { &previewButton, &stopPreviewButton, &queueButton })
+        b->getProperties().set ("buttonRole", "bar");
+    loadButton.getProperties().set ("buttonRole", "barPrimary");
 
     favouriteButton.setTooltip ("Mark the selected track as a favourite");
     favouriteButton.onClick = [this] { saveSelectedPreparationMetadata(); };
@@ -1692,7 +1697,20 @@ void MusicLibraryView::saveCrateList()
 void MusicLibraryView::resized()
 {
     using namespace stemdeck;
-    auto area = getLocalBounds().reduced (12);
+    namespace L = stemdeck::layout;
+    auto area = getLocalBounds();
+    actionBarBounds = area.removeFromBottom (tokens::actionBarHeight);
+    {
+        // Count on the left, then the actions on the selected track; Load is the
+        // primary one, last, like Export mix on Arrange and the master page.
+        const auto bar = L::columns (actionBarBounds.reduced (tokens::pageMargin, tokens::gap8),
+            { L::Item::flexible (120, 400, 1.0f, 5, tokens::gap6), L::Item::fixed (96, 8, tokens::gap5),
+              L::Item::fixed (72, 7, tokens::gap6), L::Item::fixed (132, 9, tokens::gap5), L::Item::fixed (140, 10, 0) });
+        countLabel.setBounds (bar[0]);
+        previewButton.setBounds (bar[1]); stopPreviewButton.setBounds (bar[2]);
+        queueButton.setBounds (bar[3]); loadButton.setBounds (bar[4]);
+    }
+    area = area.reduced (tokens::pageMargin, 0).withTrimmedTop (tokens::gap9).withTrimmedBottom (tokens::gap10);
 
     headerBounds = area.removeFromTop (58);
     area.removeFromTop (tokens::gap5);
@@ -1824,14 +1842,6 @@ void MusicLibraryView::resized()
     queueEmptyLabel.setVisible (playQueue.empty());
     }
 
-    auto footer = area.removeFromBottom (32);
-    loadButton.setBounds (footer.removeFromRight (126));
-    footer.removeFromRight (tokens::gap5);
-    queueButton.setBounds (footer.removeFromRight (118));
-    footer.removeFromRight (tokens::gap5);
-    countLabel.setBounds (footer);
-    area.removeFromBottom (tokens::gap6);
-
     auto prep = area.removeFromBottom (30);
     favouriteButton.setBounds (prep.removeFromLeft (120));
     prep.removeFromLeft (tokens::gap4);
@@ -1840,17 +1850,13 @@ void MusicLibraryView::resized()
     tagsBox.setBounds (prep);
     area.removeFromBottom (tokens::gap5);
 
-    auto previewArea = area.removeFromBottom (54);
+    // What is being heard, and where in it. Preview and Stop are in the bar.
+    auto previewArea = area.removeFromBottom (48);
     auto previewHeading = previewArea.removeFromTop (19);
     previewTime.setBounds (previewHeading.removeFromRight (100));
     previewHeading.removeFromRight (tokens::gap4);
     previewTitle.setBounds (previewHeading);
-
     previewArea.removeFromTop (3);
-    previewButton.setBounds (previewArea.removeFromLeft (76));
-    previewArea.removeFromLeft (tokens::gap4);
-    stopPreviewButton.setBounds (previewArea.removeFromLeft (50));
-    previewArea.removeFromLeft (tokens::gap5);
     previewPosition.setBounds (previewArea);
     area.removeFromBottom (tokens::gap6);
     tableBounds = area;
@@ -1959,9 +1965,9 @@ void MusicLibraryView::itemDropped (const SourceDetails& details)
 void MusicLibraryView::paint (juce::Graphics& g)
 {
     using namespace stemdeck;
-    const auto panel = getLocalBounds().toFloat();
-    g.setColour (tokens::c (tokens::bgPanel));
-    g.fillRoundedRectangle (panel, tokens::radiusPanel);
+    g.fillAll (tokens::c (tokens::bgApp));            // the Blocks white ground
+    g.setColour (tokens::c (tokens::barFace));
+    g.fillRect (actionBarBounds);
 
     if (! preparationBounds.isEmpty())
     {
@@ -2038,7 +2044,7 @@ void MusicLibraryView::paint (juce::Graphics& g)
         g.fillRoundedRectangle (queueBounds.toFloat(), tokens::radiusWell);
         if (queueDragOver)
         {
-            g.setColour (tokens::c (tokens::deckA).withAlpha (0.16f));
+            g.setColour (tokens::c (tokens::blockInk).withAlpha (0.08f));
             g.fillRoundedRectangle (queueBounds.toFloat(), tokens::radiusWell);
         }
         if (playQueue.empty())
@@ -2060,8 +2066,7 @@ void MusicLibraryView::paint (juce::Graphics& g)
         if (juce::isPositiveAndBelow (deckDragOver, 4))
         {
             const auto target = deckTargetBounds[(size_t) deckDragOver].toFloat().expanded (2.0f);
-            const auto colour = tokens::deckAccent (deckDragOver);
-            g.setColour (colour.withAlpha (0.24f));
+            g.setColour (tokens::c (tokens::blockInk).withAlpha (0.12f));
             g.fillRoundedRectangle (target, tokens::radiusControl);
         }
     }
@@ -2104,7 +2109,7 @@ void MusicLibraryView::paint (juce::Graphics& g)
     if (fileDragOver)
     {
         auto target = getLocalBounds().reduced (8).toFloat();
-        g.setColour (tokens::c (tokens::deckA).withAlpha (0.16f));
+        g.setColour (tokens::c (tokens::blockInk).withAlpha (0.06f));
         g.fillRoundedRectangle (target, tokens::radiusPanel);
         g.setColour (tokens::c (tokens::fgPrimary));
         g.setFont (tokens::display (20.0f));

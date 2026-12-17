@@ -17,6 +17,8 @@
 #include "BlocksModel.h"
 #include <cmath>
 #include <iostream>
+#include <atomic>
+#include <thread>
 
 namespace sp = stemdeck::stemprint;
 namespace
@@ -240,6 +242,68 @@ void take (const juce::File& dir, const juce::String& name, bool stretched, bool
     check (std::abs (sp::levelAt (pulled, vocals->end + 3.0) - sp::levelAt (vocals->curve, vocals->end - 1.0)) < 0.01f, "a pulled-out vocal keeps its level");
     const auto text = sp::toText (*drums); const auto back = sp::fromText (text);
     check (back != nullptr && back->curve.size() == drums->curve.size() && back->until == drums->until, "a block survives saving");
+}
+
+// A channel that played the DSP fast-tier stems (what plays while neural separation
+// is still running) is printed from the fast tier, regenerated from the song, not
+// from neural stems or the quick split. Until 2026-12-13 it fell back to the quick
+// split, or to neural stems that arrived later, so the print was not what was heard.
+void fastTierTake (const juce::File& dir, const juce::String& name)
+{
+    std::cout << name << std::endl;
+    const auto a = makeTrack (dir, name + "-a", 40.0, 44100.0, 1.0);
+    MainPluginProcessor p;
+    p.setStemPrintingEnabled (true);
+    p.prepareToPlay (kRate, kBlock);
+    load (p, 0, a, false);
+    // The replay pin is the deterministic way to put a channel on the fast tier: the
+    // lanes it installs are the ones StemProvider's fast tier publishes live.
+    p.pinDeckStemTier (0, MainPluginProcessor::stemTierFast);
+    set (p, "beatSync", 0.0f); set (p, "hostSync", 0.0f); set (p, "deckAKeyLock", 0.0f); set (p, "deckASync", 0.0f);
+    // The full-mix gain stays at unity: fast-tier lanes are corrections over the song,
+    // not stems played beside it (the app only zeroes it for native, direct regions).
+    pump (200);
+    check (p.getDeckStemTier (0) == MainPluginProcessor::stemTierFast, "the channel plays the fast-tier stems");
+
+    p.setNonRealtime (true);
+    juce::AudioBuffer<float> audio (2, kBlock); juce::MidiBuffer midi;
+    for (int i = 0; i < 40; ++i) { audio.clear(); p.processBlock (audio, midi); }
+    const auto master = dir.getChildFile (name + ".wav");
+    check (p.beginMasterRecording (master), "recording starts");
+    for (int block = 0; block < 1100; ++block)
+    {
+        if (block == 20)   set (p, "deckAPlay", 1.0f);
+        if (block == 500)  p.setStemMutedDispatched (0, stemdeck::blocks::kDisplayToProcessorStem[0], true);   // vocals off
+        if (block == 1000) set (p, "deckAPlay", 0.0f);
+        audio.clear(); p.processBlock (audio, midi);
+        if (block % 64 == 63) p.serviceDeferredActions();
+    }
+    p.stopMasterRecording();
+    p.setNonRealtime (false);
+    for (int i = 0; i < kPrintWaitSteps && p.getStemPrintStatus (master) != nullptr
+                    && p.getStemPrintStatus (master)->state == MainPluginProcessor::StemPrintState::printing; ++i) pump (10);
+    const auto* channels = p.getStemPrints (master);
+    check (channels != nullptr && channels->size() == 1, "the channel is printed");
+    if (channels == nullptr || channels->size() != 1)
+    {
+        const auto* st = p.getStemPrintStatus (master);
+        std::cout << "  ..   print status " << (st == nullptr ? juce::String ("none") : juce::String ((int) st->state) + ": " + st->message)
+                  << ", channels " << (channels == nullptr ? -1 : (int) channels->size()) << std::endl;
+        return;
+    }
+    const auto& c = channels->front();
+    check (c.fastTier && ! c.separated, "the print says it is the fast tier");
+    std::vector<juce::AudioBuffer<float>> prints;
+    for (const auto& f : c.files) prints.push_back (readAll (f));
+    const auto source = readAll (dir.getChildFile (name + "-deck-A-source.wav"));
+    check (source.getNumSamples() > 0 && prints[0].getNumSamples() == source.getNumSamples(), "prints are as long as the take");
+    const double whole = residual (source, prints, { 0, 1, 2, 3 }, at (60), at (490));
+    const double muted = residual (source, prints, { 1, 2, 3 }, at (520), at (990));
+    const double vocalShare = rms (prints[0], at (200), at (490));
+    std::cout << "  ..   residual " << juce::String (whole, 1) << " dB whole, " << juce::String (muted, 1) << " dB with vocals off" << std::endl;
+    check (whole < -80.0, "the four fast-tier prints add up to what was heard");
+    check (muted < -80.0, "with vocals off, the other three do");
+    check (vocalShare > 0.001, "the fast-tier vocal print is not empty");
 }
 
 // The filter and send a stem had live have to be in its print. The clean recording is
@@ -470,17 +534,30 @@ void dryPathAlignment()
     expected.clear();
     for (int c = 0; c < 2; ++c) expected.copyFrom (c, L, input, c, 0, length - L);
 
-    // The moves: half mix, bypass, un-bypass, bypass at half mix, back on at full.
-    struct Move { int block; bool bypassed; float mix; };
-    const std::vector<Move> moves { { 50, false, 0.5f }, { 90, true, 0.5f }, { 110, false, 0.5f },
-                                    { 130, true, 1.0f }, { 150, false, 1.0f }, { 170, false, 0.25f } };
+    // The moves: half mix, chain bypass, un-bypass, chain bypass at half mix, back on,
+    // quarter mix, then the INSERT's own bypass (PureDelay has no bypass parameter,
+    // so JUCE would call its default processBlockBypassed, which does not delay).
+    enum class Kind { mix, chainBypass, insertBypass };
+    struct Move { int block; Kind kind; float value; };
+    const std::vector<Move> moves { { 50, Kind::mix, 0.5f }, { 90, Kind::chainBypass, 1 }, { 110, Kind::chainBypass, 0 },
+                                    { 120, Kind::chainBypass, 1 }, { 130, Kind::mix, 1.0f }, { 150, Kind::chainBypass, 0 },
+                                    { 170, Kind::mix, 0.25f }, { 180, Kind::mix, 1.0f }, { 185, Kind::insertBypass, 1 },
+                                    { 192, Kind::insertBypass, 0 } };
+    // One block where the audio thread misses the chain lock (a graph edit in flight).
+    constexpr int kMissBlock = 30, kMissFade = 64;
+    const int missStart = kMissBlock * kBlock;
 
-    auto error = [&] (const juce::AudioBuffer<float>& got, int from, int to)
+    // A missed lock also means the insert never saw that block, so for its latency
+    // after the miss its own output is from before the gap. processChain plays the
+    // delayed dry signal over that stretch; it is measured on its own.
+    const int afterMiss = missStart + kBlock + L;
+    auto error = [&] (const juce::AudioBuffer<float>& got, int from, int to, int skipFrom, int skipTo)
     {
         double diff = 0.0, ref = 0.0;
         for (int c = 0; c < 2; ++c)
             for (int i = from * kBlock; i < to * kBlock; ++i)
             {
+                if (i >= skipFrom && i < skipTo) continue;
                 const double e = (double) got.getSample (c, i) - expected.getSample (c, i);
                 diff += e * e; ref += (double) expected.getSample (c, i) * expected.getSample (c, i);
             }
@@ -495,25 +572,55 @@ void dryPathAlignment()
     check (host.getChainLatencySamples (chain) == L, "the chain reports its latency");
     juce::AudioBuffer<float> live (2, length);
     juce::MidiBuffer midi;
-    bool latencyHeldWhileBypassed = true;
+    bool latencyHeld = true;
     for (int b = 0; b < blocks; ++b)
     {
         for (const auto& m : moves)
-            if (m.block == b) { host.setChainBypassed (chain, m.bypassed); host.setChainMix (chain, m.mix); }
-        if (host.isChainBypassed (chain) && host.getChainLatencySamples (chain) != L) latencyHeldWhileBypassed = false;
+            if (m.block == b)
+            {
+                if (m.kind == Kind::mix) host.setChainMix (chain, m.value);
+                if (m.kind == Kind::chainBypass) host.setChainBypassed (chain, m.value > 0.5f);
+                if (m.kind == Kind::insertBypass) host.setChainPluginBypassed (chain, 0, m.value > 0.5f);
+            }
+        if (host.getChainLatencySamples (chain) != L) latencyHeld = false;
         juce::AudioBuffer<float> block (2, kBlock);
         for (int c = 0; c < 2; ++c) block.copyFrom (c, 0, input, c, b * kBlock, kBlock);
         midi.clear();
-        host.processChain (chain, block, midi);
+        if (b == kMissBlock)
+        {
+            std::atomic<int> stage { 0 };
+            std::thread holder ([&]
+            {
+                const juce::ScopedLock held (host.chainLockForTesting (chain));
+                stage = 1;
+                while (stage.load() == 1) std::this_thread::yield();
+            });
+            while (stage.load() == 0) std::this_thread::yield();
+            host.processChain (chain, block, midi);
+            stage = 2;
+            holder.join();
+        }
+        else host.processChain (chain, block, midi);
         for (int c = 0; c < 2; ++c) live.copyFrom (c, b * kBlock, block, c, 0, kBlock);
     }
-    const double liveHalf = error (live, 52, 90), liveBypass = error (live, 90, 150), liveAll = error (live, 1, blocks);
-    std::cout << "  ..   live: half mix " << juce::String (liveHalf, 1) << " dB, bypass on/off "
-              << juce::String (liveBypass, 1) << " dB, whole run " << juce::String (liveAll, 1) << " dB from the delayed input" << std::endl;
+    const double liveHalf = error (live, 52, 90, 0, 0), liveBypass = error (live, 90, 150, 0, 0),
+                 liveInsert = error (live, 184, 196, 0, 0),
+                 liveMiss = error (live, kMissBlock, kMissBlock + 1, missStart, missStart + kMissFade),
+                 liveGap = error (live, kMissBlock + 1, kMissBlock + 2, afterMiss, (kMissBlock + 2) * kBlock),
+                 liveAll = error (live, 1, blocks, missStart, missStart + kMissFade);
+    std::cout << "  ..   live, against the input delayed by " << L << ": half mix " << juce::String (liveHalf, 1)
+              << " dB, chain bypass on/off " << juce::String (liveBypass, 1) << " dB, insert bypass on/off "
+              << juce::String (liveInsert, 1) << " dB, lock-miss block after its " << kMissFade << "-sample fade "
+              << juce::String (liveMiss, 1) << " dB, whole run " << juce::String (liveAll, 1) << " dB" << std::endl
+              << "  ..   after the missed block, the insert's own output for its " << L << " samples of latency: "
+              << juce::String (liveGap, 1) << " dB (the delayed dry signal plays until it has caught up)" << std::endl;
     check (liveHalf < -100.0, "live, half mix through a latency insert does not comb filter");
     check (liveBypass < -100.0, "live, bypassing the chain keeps it on the same delay, toggles included");
-    check (liveAll < -100.0, "live, every mix and bypass move stays aligned sample for sample");
-    check (latencyHeldWhileBypassed, "live, the latency the stem compensation reads does not change with bypass");
+    check (liveInsert < -100.0, "live, bypassing an insert that does not delay in its own bypass keeps its latency");
+    check (liveMiss < -100.0, "live, a block that misses the chain lock still plays on the chain's delay");
+    check (liveGap < -100.0, "live, after a missed block the stale insert output is not heard");
+    check (liveAll < -100.0, "live, every move stays aligned sample for sample");
+    check (latencyHeld, "live, the latency the stem compensation reads never changes");
 
     // The print's copy of the chain, driven by the same moves as logged moves.
     sp::InsertChain print;
@@ -530,10 +637,11 @@ void dryPathAlignment()
         for (const auto& m : moves)
             if (m.block == b)
             {
-                sp::InsertMove bypass {}, mix {};
-                bypass.kind = sp::InsertMove::Kind::chainBypass; bypass.value = m.bypassed ? 1.0f : 0.0f;
-                mix.kind = sp::InsertMove::Kind::chainMix;       mix.value = m.mix;
-                print.apply (bypass); print.apply (mix);
+                sp::InsertMove move {};
+                move.kind = m.kind == Kind::mix ? sp::InsertMove::Kind::chainMix
+                          : m.kind == Kind::chainBypass ? sp::InsertMove::Kind::chainBypass : sp::InsertMove::Kind::insertBypass;
+                move.value = m.value;
+                print.apply (move);
             }
         juce::AudioBuffer<float> block (2, kBlock);
         for (int c = 0; c < 2; ++c) block.copyFrom (c, 0, input, c, b * kBlock, kBlock);
@@ -542,9 +650,11 @@ void dryPathAlignment()
     }
     float most = 0.0f;
     for (int c = 0; c < 2; ++c)
-        for (int i = 0; i < length; ++i) most = juce::jmax (most, std::abs (printed.getSample (c, i) - live.getSample (c, i)));
-    check (error (printed, 1, blocks) < -100.0, "print, every mix and bypass move stays aligned sample for sample");
-    check (most == 0.0f, "the print equals the live chain bit for bit");
+        for (int i = 0; i < length; ++i)
+            if (i < missStart || i >= afterMiss + kMissFade)   // the print never misses a lock
+                most = juce::jmax (most, std::abs (printed.getSample (c, i) - live.getSample (c, i)));
+    check (error (printed, 1, blocks, 0, 0) < -100.0, "print, every move stays aligned sample for sample");
+    check (most == 0.0f, "the print equals the live chain bit for bit (outside the lock-miss block)");
 }
 
 enum class Insert { builtIn, goneAtPrint, sattari };
@@ -661,6 +771,24 @@ void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
                   << " samples, level " << juce::String (fit.gain, 3) << " (a dry print: " << juce::String (dryFit.db, 1) << " dB)" << std::endl;
         if (juce::String (what) == "the whole take")
         {
+            // Where the print and the take differ most, at the whole take's lag, and
+            // whether the chain missed its lock during the take (a missed block plays dry).
+            double worst = -400.0; int worstAt = 0;
+            for (int w = 40; w < 890; w += 10)
+            {
+                double e = 0.0, h2 = 1.0e-12;
+                for (int c = 0; c < 2; ++c)
+                    for (int i = (int) (at (w) * kRate); i < (int) (at (w + 10) * kRate) && i + fit.lag < heard.getNumSamples(); ++i)
+                    {
+                        double sum = 0.0;
+                        for (const auto& pr : prints) sum += pr.getSample (c, i) / sp::kHeadroom;
+                        const double h = heard.getSample (c, i + fit.lag), d = h - fit.gain * sum;
+                        e += d * d; h2 += h * h;
+                    }
+                if (const double db = 10.0 * std::log10 (juce::jmax (1.0e-30, e) / h2); db > worst) { worst = db; worstAt = w; }
+            }
+            std::cout << "  ..   worst stretch: " << juce::String (worst, 1) << " dB in blocks " << worstAt << "-" << worstAt + 10
+                      << "; the chain missed its lock in " << p.getChainLockMisses (chain) << " blocks" << std::endl;
             const double bound = -70.0;
             check (fit.db < bound, "the print equals what was heard, within " + juce::String (bound, 0) + " dB, " + insertName);
             check (dryFit.db > fit.db + 20.0, "and a dry print would not have");
@@ -693,16 +821,30 @@ void curves()
 }
 }
 
-int main()
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("songboard-stem-print", "", false);
+    const auto temp = juce::File::getSpecialLocation (juce::File::tempDirectory);
+    // Folders a killed run (a ctest timeout) left behind, an hour or more old.
+    for (const auto& old : temp.findChildFiles (juce::File::findDirectories, false, "songboard-stem-print*"))
+        if (old.getLastModificationTime() < juce::Time::getCurrentTime() - juce::RelativeTime::hours (1)) old.deleteRecursively();
+    const auto dir = temp.getNonexistentChildFile ("songboard-stem-print", "", false);
     dir.createDirectory();
+    // By hand: `StemDeckStemPrint fast-tier` runs that one case (ctest runs them all).
+    if (argc > 1 && juce::String (argv[1]) == "fast-tier")
+    {
+        fastTierTake (dir, "fast-tier");
+        if (failures == 0) dir.deleteRecursively();
+        else std::cout << "  ..   kept the takes for a look: " << dir.getFullPathName() << std::endl;
+        std::cout << (failures == 0 ? "STEM_PRINT_OK" : "STEM_PRINT_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
     curves();
     dryPathAlignment();
     take (dir, "plain", false, true);
     take (dir, "stretched", true, true);
     take (dir, "quick-split", false, false);
+    fastTierTake (dir, "fast-tier");
     stemEffects (dir, "effects", true);
     stemEffects (dir, "effects-quick-split", false);
     hostedInsert (dir, "hosted-insert", Insert::builtIn);
@@ -721,7 +863,9 @@ int main()
         if (planted) otherPedal.deleteFile();
     }
     else std::cout << "hosted-sattari\n  ..   no Sattari VST3 installed here: the built-in test insert stands in" << std::endl;
-    dir.deleteRecursively();
+    // Takes and prints run to gigabytes over many runs: keep them only to look at a failure.
+    if (failures == 0) dir.deleteRecursively();
+    else std::cout << "  ..   kept the takes for a look: " << dir.getFullPathName() << std::endl;
     std::cout << (failures == 0 ? "STEM_PRINT_OK" : "STEM_PRINT_FAILED") << std::endl;
     return failures == 0 ? 0 : 1;
 }

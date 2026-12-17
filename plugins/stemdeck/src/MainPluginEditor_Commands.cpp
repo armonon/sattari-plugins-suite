@@ -4,6 +4,7 @@
 #include "MainPluginEditor.h"
 #include "ChannelNaming.h"
 #include "MainPluginEditorInternal.h"
+#include "ModelAvailability.h"
 #include "LayoutStack.h"
 #include "StructureAnalysis.h"
 #include "KeyChroma.h"
@@ -403,7 +404,7 @@ void MainPluginEditor::showQuickInspector()
         juce::MessageManager::callAsync ([safe]
         {
             if (safe != nullptr)
-                safe->processorRef.requestDeckAiStemsAsync (safe->focusedDeck);
+                safe->requestStems (safe->focusedDeck);
         });
     };
     panelPtr->onSync = [safe, dismissInspector]
@@ -429,6 +430,16 @@ void MainPluginEditor::showQuickInspector()
     juce::CallOutBox::launchAsynchronously (std::move (panel), anchor, this);
 }
 
+// Ask for AI stems, or say why there are none to get.
+void MainPluginEditor::requestStems (int deckIndex)
+{
+    const auto stems = processorRef.getDeckStemReadiness (deckIndex);
+    if (stems.sourcePlayable && ! stems.canPrepare)
+        recordStatus.setText (stemdeck::noAiStemsWords() + " Using the quick stems.", juce::dontSendNotification);
+    else
+        processorRef.requestDeckAiStemsAsync (deckIndex);
+}
+
 void MainPluginEditor::performCommand (int commandId)
 {
     switch (commandId)
@@ -440,7 +451,7 @@ void MainPluginEditor::performCommand (int commandId)
         case 5:  selectPrimarySurface (PrimarySurface::files); break;
         case 6:  selectPrimarySurface (PrimarySurface::session); break;
         case 10: openDeckChooser (focusedDeck); break;
-        case 11: processorRef.requestDeckAiStemsAsync (focusedDeck); break;
+        case 11: requestStems (focusedDeck); break;
         case 12: setFocusMode (! focusMode); break;
         case 13: syncBpmAll(); break;
         case 14: syncKeyAll(); break;

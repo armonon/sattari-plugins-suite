@@ -88,11 +88,17 @@ the refined one. The beat lines, warp markers and arranger tempo all read the wr
 one until 2026-12-10, so beat lines could be missing or disagree with the sound.
 
 **The master output is delayed by the limiter's lookahead** (`MasterLimiter.h`,
-since 2026-12-11): 119 samples at 44.1 kHz, 127 at 48 kHz, reported through
+since 2026-12-11): 119 samples at 44.1 kHz, 127 at 48 kHz, plus any master-chain
+plug-in latency (`getMasterOutputDelaySamples()`), reported through
 `getLatencySamples()`. A test that compares `processBlock` output with a reference
 must shift by `p.getLatencySamples()`. The recorded master file is NOT shifted: the
-processor drops the first `latency` samples of a take and appends the limiter's
-tail in `stopMasterRecording`, so it lines up with the channel files. Below the
+processor drops the first `delay` samples of a take, and after the stop the audio
+thread records the next `delay` samples (the take's tail), so it lines up with the
+channel files. `stopMasterRecording` waits a few ms for that when callbacks run on
+another thread; called from the thread that drives `processBlock`, it writes the
+limiter's held samples and silence for what a master plug-in held. The headphone cue
+is held back to the master's timing (`CueDelay.h`), so a cue output is late by the
+same amount. `StemDeckMasterAlignment` checks both. Below the
 ceiling the limiter passes audio bit for bit. `LoudnessMeter.h` holds the one
 BS.1770-4 analyser that the live meter (`LiveLoudnessMeter`), exports and tests all
 use; `StemDeckLoudnessTest` checks it against the EBU Tech 3341/3342 cases.

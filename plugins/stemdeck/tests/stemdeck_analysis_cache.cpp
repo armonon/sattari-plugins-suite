@@ -241,6 +241,50 @@ int main()
     juce::File (dbFile.getFullPathName() + "-wal").deleteFile();
     juce::File (dbFile.getFullPathName() + "-shm").deleteFile();
 
+    // ── Analysis method ──────────────────────────────────────────────────────
+    // A file written before the method column: its rows are method 1. A new load must
+    // miss them (the song is analysed again), a pinned take must still get them, and
+    // the new result must go beside them.
+    {
+        sqlite3* old = nullptr;
+        sqlite3_open (dbFile.getFullPathName().toRawUTF8(), &old);
+        sqlite3_exec (old,
+            "CREATE TABLE analysis (hash TEXT, avers INTEGER, version INTEGER, sr REAL, dur REAL, rms REAL, bpm REAL, "
+            "downbeat REAL, bpb INTEGER, key_pc INTEGER, key_min INTEGER, key_conf REAL, "
+            "grid BLOB, transients BLOB, tempo BLOB, created INTEGER, prov INTEGER, alt_bpm REAL, PRIMARY KEY (hash, avers));"
+            "INSERT INTO analysis (hash,avers,version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,created,prov,alt_bpm) "
+            "VALUES ('song', 1, 1, 44100.0, 180.0, -12.0, 126.0, 77.0, 4, 5, 1, 0.8, 0, 0, 0.0),"
+            "       ('song', 2, 1, 44100.0, 180.0, -12.0, 126.5, 78.0, 3, 5, 1, 0.8, 0, 1, 0.0);",
+            nullptr, nullptr, nullptr);
+        sqlite3_close (old);
+
+        AnalysisCache cache (dbFile);
+        TrackAnalysis got;
+        check (! cache.lookup ("song", got), "method: a new load does not get an old method's result");
+        check (cache.lookup ("song", got, 1) && got.method == 1 && got.downbeatSample == 77.0, "method: a take pinned to old v1 still gets it");
+        check (cache.lookup ("song", got, 2) && got.method == 1 && got.beatsPerBar == 3, "method: a take pinned to old v2 still gets it");
+
+        auto fresh = makeAnalysis();
+        cache.storeAsNextVersion ("song", fresh);
+        check (fresh.analysisVersion == 3, "method: the new result goes beside the old ones, as v3");
+        check (cache.lookup ("song", got) && got.analysisVersion == 3 && got.method == TrackAnalysis::kMethod, "method: a new load now gets v3");
+        check (cache.lookup ("song", got, 1) && got.downbeatSample == 77.0 && cache.lookup ("song", got, 2) && got.downbeatSample == 78.0,
+               "method: the old rows are untouched");
+        auto again = makeAnalysis();
+        cache.storeAsNextVersion ("song", again);
+        check (again.analysisVersion == 3 && cache.count() == 3, "method: the same result again adds no row");
+        auto oldCopy = got; oldCopy.method = TrackAnalysis::kMethod;   // same numbers, measured now
+        cache.storeAsNextVersion ("song", oldCopy);
+        check (oldCopy.analysisVersion == 4 && cache.lookup ("song", got) && got.analysisVersion == 4,
+               "method: equal numbers from the old method do not stand in for a new result");
+        auto first = makeAnalysis();
+        cache.storeAsNextVersion ("other", first);
+        check (first.analysisVersion == 1, "method: a song never seen before starts at v1");
+    }
+    dbFile.deleteFile();
+    juce::File (dbFile.getFullPathName() + "-wal").deleteFile();
+    juce::File (dbFile.getFullPathName() + "-shm").deleteFile();
+
     // The 64-bit id used in the event stream must agree with the text key.
     {
         const auto a = AnalysisCache::hashToUint64 ("abc");

@@ -94,9 +94,18 @@ public:
         namespace T = stemdeck::tokens;
         auto r = juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (0.5f);
         const bool focused = box.hasKeyboardFocus (true);
-        g.setColour (box.findColour (juce::ComboBox::backgroundColourId)
-                        .withMultipliedAlpha (box.isEnabled() ? 1.0f : 0.4f));
-        g.fillRoundedRectangle (r, T::radiusControl);
+        if (box.isEnabled())
+        {
+            g.setColour (box.findColour (juce::ComboBox::backgroundColourId));
+            g.fillRoundedRectangle (r, T::radiusControl);
+        }
+        else
+        {
+            // Disabled like a disabled button: an outline, words drawn by drawLabel
+            // in muted ink at full strength.
+            g.setColour (T::c (T::borderSubtle));
+            g.drawRoundedRectangle (r.reduced (0.5f), T::radiusControl, 1.0f);
+        }
         // Flat: no resting outline; keyboard focus still gets a clear ring.
         if (focused)
         {
@@ -108,10 +117,31 @@ public:
         chevron.startNewSubPath (cx - 3.0f, cy - 1.5f);
         chevron.lineTo (cx, cy + 1.5f);
         chevron.lineTo (cx + 3.0f, cy - 1.5f);
-        g.setColour (box.findColour (juce::ComboBox::arrowColourId)
-                        .withMultipliedAlpha (box.isEnabled() ? (down ? 1.0f : 0.8f) : 0.4f));
+        g.setColour (box.isEnabled() ? box.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (down ? 1.0f : 0.8f)
+                                     : T::c (T::fgMuted));
         g.strokePath (chevron, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
+    }
+
+    // A disabled dropdown's words: JUCE fades a disabled label to 50%, which put
+    // "Unrated" near 2:1. Muted ink at full strength is about 7:1 on white (AA).
+    void drawLabel (juce::Graphics& g, juce::Label& label) override
+    {
+        namespace T = stemdeck::tokens;
+        if (label.isEnabled() || label.isBeingEdited()
+            || dynamic_cast<juce::ComboBox*> (label.getParentComponent()) == nullptr)
+        {
+            juce::LookAndFeel_V4::drawLabel (g, label);
+            return;
+        }
+        g.fillAll (label.findColour (juce::Label::backgroundColourId));
+        const auto font = getLabelFont (label);
+        const auto area = getLabelBorderSize (label).subtractedFrom (label.getLocalBounds());
+        g.setColour (T::c (T::fgMuted));
+        g.setFont (font);
+        g.drawFittedText (label.getText(), area, label.getJustificationType(),
+                          juce::jmax (1, (int) ((float) area.getHeight() / font.getHeight())),
+                          label.getMinimumHorizontalScale());
     }
 
     juce::Font getComboBoxFont (juce::ComboBox& box) override
@@ -321,8 +351,21 @@ public:
         // Record is always the one solid red control, armed or not.
         if (isRecord) face = juce::Colour (T::recordFill).darker (shouldDrawHighlighted ? 0.08f : 0.0f);
         if (isDanger && shouldDrawHighlighted) face = semantic.withAlpha (0.16f);
+        // Buttons in the black action bar (Blocks): grey face, or white for the one
+        // primary action.
+        const bool isBar = role == "bar", isBarPrimary = role == "barPrimary";
+        if (isBar)        face = juce::Colour (T::barControl).brighter (shouldDrawHighlighted ? 0.12f : 0.0f);
+        if (isBarPrimary) face = juce::Colour (T::barText).darker (shouldDrawHighlighted ? 0.06f : 0.0f);
         if (shouldDrawDown) face = face.darker (0.16f);
-        if (! b.isEnabled()) face = face.withMultipliedAlpha (0.4f);
+        if (! b.isEnabled())
+        {
+            // Disabled reads as an outline with muted words: clearly off, still AA.
+            // A 40% fade put the words near 2:1.
+            g.setColour (juce::Colour ((isBar || isBarPrimary) ? T::barControl : T::borderSubtle));
+            g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
+            drawFocusRing (g, b, r);
+            return;
+        }
         g.setColour (face);
         g.fillRoundedRectangle (r, corner);
         // Flat: the face's tone step separates it from its parent — no edge.
@@ -471,7 +514,12 @@ public:
         else if (on || isRecord || isPrimary || isDanger || isPositive || isSync || isAuto || isSafe)
             text = isRecord ? juce::Colours::white.withAlpha (0.96f) : T::emphasise (semantic, 0.12f);
         if (isPrimary) text = juce::Colour (T::bgApp);
-        text = text.withMultipliedAlpha (b.isEnabled() ? (over || down ? 1.0f : 0.94f) : 0.38f);
+        if (role == "bar")        text = juce::Colour (T::barText);
+        if (role == "barPrimary") text = juce::Colour (T::blockInk);
+        if (! b.isEnabled())
+            text = juce::Colour ((role == "bar" || role == "barPrimary") ? T::barTextDim : T::fgMuted);
+        else
+            text = text.withMultipliedAlpha (over || down ? 1.0f : 0.94f);
         auto textBounds = b.getLocalBounds().reduced (8, 0);
         if (down) textBounds.translate (0, 1);
         g.setColour (text);

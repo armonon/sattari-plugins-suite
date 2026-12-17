@@ -126,7 +126,9 @@ int main()
 
     for (size_t i = 0; i < params.size(); ++i)
     {
-        const std::int64_t expected = (std::int64_t) gestureBlocks[i] * kBlockSize;
+        // Made after block b has played, so it first sounds in block b+1. (Until
+        // 2026-12-13 it was stamped at b, one block before it was heard.)
+        const std::int64_t expected = (std::int64_t) (gestureBlocks[i] + 1) * kBlockSize;
         check (params[i].atSample == expected,
                "gesture after block " + juce::String (gestureBlocks[i])
                    + " is stamped at sample " + juce::String (expected)

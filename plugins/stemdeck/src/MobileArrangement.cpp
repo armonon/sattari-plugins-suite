@@ -761,6 +761,17 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
         const auto& m=u.model.capturedMaster;master.gainAutomation=m.gainDb;master.fxXAutomation=m.fxX;master.fxYAutomation=m.fxY;master.smartAmountAutomation=m.smartAmount;master.smartModeAutomation=m.smartMode;master.smartOnAutomation=m.smartOn;master.limiterAutomation=m.limiterCeilingDb;
     }
     else{master.gainDb=0;master.fxX=.5f;master.fxY=0;master.smartOn=false;master.smartAmount=0;master.limiterCeilingDb=0;}
+    // Master page > Export loudness, as on the desktop: an edited mix is aimed at the
+    // chosen LUFS through the lookahead limiter. Aiming needs the limiter, so a mix
+    // made from the printed master gets it too (it only acts above the ceiling).
+    // Aligned tracks keep their original levels.
+    if(!aligned)
+    {
+        master.targetLufs=u.processor.getExportLoudnessTarget();
+        if(master.targetLufs<0.0&&master.limiterCeilingDb>=0.0f)
+        {auto* p=u.processor.parameters().getRawParameterValue("limiterCeiling");master.limiterCeilingDb=p?p->load():-1.0f;}
+    }
+    auto loudness=std::make_shared<ArrangementMixdownJob::LoudnessReport>();
     double commonLength=u.length();
     if(!allMidi.notes.empty())
     {
@@ -799,8 +810,8 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
         const auto out=aligned?target.getChildFile(juce::File::createLegalFileName(name)+".wav"):target;
         pending->lanes.push_back({name,out,laneColour(entry.first),entry.first==Impl::Model::masterLane||!u.model.laneAudible(entry.first)});
         auto midi=entry.first==Impl::Model::masterLane?Impl::MidiSequence{}:u.midiSequence(aligned?entry.first:-1,aligned);
-        u.jobs.addJob(new ArrangementMixdownJob(out,rate,std::move(entry.second),std::move(midi.notes),u.model.snapBpm,gains,master,
-            [safe=juce::Component::SafePointer<MobileArrangementView>(this),pending,target,aligned,ableton](bool ok,juce::File file,float)
+        auto* job=new ArrangementMixdownJob(out,rate,std::move(entry.second),std::move(midi.notes),u.model.snapBpm,gains,master,
+            [safe=juce::Component::SafePointer<MobileArrangementView>(this),pending,target,aligned,ableton,loudness](bool ok,juce::File file,float)
             {if(!safe)return;auto& ui=*safe->impl;if(!ok){pending->failed=true;file.deleteFile();}else if(!aligned)ui.library.addFile(file,"set");
              if(--pending->left==0)
              {
@@ -822,8 +833,18 @@ void MobileArrangementView::exportAudio(bool aligned, bool ableton)
                          {if(!safe)return;safe->impl->exporting=false;safe->impl->say(result.wasOk()?(ableton?"Ableton project exported with aligned audio":"Aligned tracks exported as a ZIP"):result.getErrorMessage());safe->impl->refresh();if(result.wasOk()&&safe->onExport)safe->onExport(archive);});
                      }));
                  }
-                 else{ui.exporting=false;ui.say(pending->failed?"Export failed. Original recordings are safe.":aligned?"Aligned tracks exported with original levels":"Edited mix exported to Bounce");ui.refresh();if(!pending->failed&&safe->onExport)safe->onExport(target);}
+                 else
+                 {
+                     // The written file's loudness and true peak, measured by the job.
+                     juce::String done=aligned?"Aligned tracks exported with original levels":"Edited mix exported to Bounce";
+                     if(!aligned&&loudness->integratedLufs>-70.0)
+                         done<<juce::String::fromUTF8("  \xe2\x80\xa2  ")<<juce::String(loudness->integratedLufs,1)<<" LUFS, "<<juce::String(loudness->truePeakDb,1)<<" dBTP";
+                     ui.exporting=false;ui.say(pending->failed?"Export failed. Original recordings are safe.":done);ui.refresh();if(!pending->failed&&safe->onExport)safe->onExport(target);
+                 }
              }},
-            aligned?commonLength:0.0,aligned,std::move(midi.expression),0.0,0.0,std::move(midi.instruments),std::move(midi.automation)),true);
+            aligned?commonLength:0.0,aligned,std::move(midi.expression),0.0,0.0,std::move(midi.instruments),std::move(midi.automation));
+        // Runs on the message thread before the completion callback above.
+        if(!aligned)job->onLoudness=[loudness](const ArrangementMixdownJob::LoudnessReport& r){*loudness=r;};
+        u.jobs.addJob(job,true);
     }
 }

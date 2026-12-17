@@ -16,6 +16,13 @@ constexpr std::array<const char*, 12> noteNames { "C", "C#/Db", "D", "D#/Eb", "E
 // across bins with a low(kick)/high(hat)-emphasising band weighting. Far more
 // robust to timbre than the old mono energy difference — captures kick and hat
 // onsets that a single broadband energy measure smears together.
+constexpr int kOnsetFftOrder = 11;              // 2048-point
+// Where value i of the envelope is in the audio: the centre of the window it was
+// measured in, less i hops. Value 0 is the second window (flux needs one before it).
+// Positions used to be plain i * hop, so every DSP beat came out early: 23-37 ms
+// against the attacks in real songs (30 FMAK songs), 42 ms on a click track.
+constexpr int onsetTimeOffset (int hopSize) { return hopSize + (1 << kOnsetFftOrder) / 2; }
+
 std::vector<float> makeOnsetEnvelope (const juce::AudioBuffer<float>& audio, int hopSize)
 {
     std::vector<float> envelope;
@@ -23,7 +30,7 @@ std::vector<float> makeOnsetEnvelope (const juce::AudioBuffer<float>& audio, int
     if (n <= hopSize || audio.getNumChannels() <= 0)
         return envelope;
 
-    constexpr int fftOrder = 11;              // 2048-point
+    constexpr int fftOrder = kOnsetFftOrder;
     constexpr int fftSize  = 1 << fftOrder;
     const int     numBins  = fftSize / 2 + 1;
     juce::dsp::FFT fft (fftOrder);
@@ -588,6 +595,10 @@ TrackAnalysis TrackAnalyzer::analyze (const juce::AudioBuffer<float>& audio, dou
     // downbeat detection. Falls back to an even grid if tracking is thin.
     result.tempoCurve = makeTempoCurve (onsetEnvelope, sampleRate, onsetHopSize, result.detectedBpm);
     auto trackedBeats = trackBeatsVariable (onsetEnvelope, sampleRate, onsetHopSize, result.tempoCurve, result.detectedBpm);
+    // From envelope positions to audio positions.
+    const double shift = onsetTimeOffset (onsetHopSize), lengthSamples = (double) audio.getNumSamples();
+    for (auto& anchor : result.transientAnchorSamples) anchor += shift;
+    for (auto& point : result.tempoCurve) point.first += shift;
     const double firstTransient = result.transientAnchorSamples.empty() ? 0.0 : result.transientAnchorSamples.front();
     if (trackedBeats.size() >= 6)
     {
@@ -597,6 +608,8 @@ TrackAnalysis TrackAnalyzer::analyze (const juce::AudioBuffer<float>& audio, dou
         result.beatGridSamples = std::move (trackedBeats);
         int downbeatIndex = 0;
         result.beatsPerBar    = detectMeter (result.beatGridSamples, onsetEnvelope, onsetHopSize, downbeatIndex);
+        for (auto& beat : result.beatGridSamples) beat += shift;
+        while (result.beatGridSamples.size() > 1 && result.beatGridSamples.back() >= lengthSamples) result.beatGridSamples.pop_back();
         result.downbeatSample = result.beatGridSamples[(size_t) juce::jlimit (0, (int) result.beatGridSamples.size() - 1, downbeatIndex)];
     }
     else

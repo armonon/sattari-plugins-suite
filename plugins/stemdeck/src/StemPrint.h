@@ -101,6 +101,9 @@ public:
     // Message thread. The chain on each stem as the take began, and what changed it.
     void noteChainAtStart (int deck, int displayStem, HostGraph::PrintChain);
     void noteInsert (int deck, int displayStem, InsertMove);
+    // Message thread, at take start: the stem tier (MainPluginProcessor::StemTier) the
+    // channel plays and the song it plays it for. Neural windows are held to the take's end.
+    void noteStemTier (int deck, int tier, const juce::String& path);
     bool isLogging() const noexcept { return logging.load (std::memory_order_acquire); }
     struct StemChain
     {
@@ -112,6 +115,8 @@ public:
         std::array<std::vector<DriveRecord>, kDecks> decks;
         std::map<std::uint32_t, juce::String> tracks;                // identity -> path
         std::array<std::array<StemChain, kStems>, kDecks> chains;
+        std::array<int, kDecks> tierAtStart { -1, -1, -1, -1, -1, -1, -1, -1 };
+        std::array<juce::String, kDecks> tierPath;                   // the song tierAtStart is for
         bool complete = true;                                        // false: the log overflowed
     };
     Take finish();
@@ -152,6 +157,7 @@ public:
 private:
     juce::AudioProcessorGraph graph;
     std::vector<juce::AudioProcessorGraph::Node::Ptr> nodes;
+    std::vector<juce::AudioProcessorGraph::Node::Ptr> taps;     // one BypassTap per insert
     juce::AudioBuffer<float> dry;
     HostGraph::DryDelay dryDelay;
     juce::MidiBuffer midi;
@@ -183,7 +189,16 @@ float levelAt (const Curve&, double seconds, float fallback = 1.0f);
 // Straight lines between points: a step after a long hold needs a point just before it.
 void appendStep (Curve&, double seconds, float value, double glideSeconds = 0.03);
 
-struct TrackFiles { juce::File original; std::array<juce::File, kStems> stems; bool separated = false; };
+struct TrackFiles
+{
+    juce::File original;
+    std::array<juce::File, kStems> stems;
+    bool separated = false;
+    // The take played the DSP fast-tier stems (StemProvider's fast tier): the print
+    // regenerates them from `original` as DeckPlayer::fillFastTierOffline does, so it
+    // has what was heard, not the neural stems that may exist by now.
+    bool fastTier = false;
+};
 
 struct Channel
 {
@@ -191,6 +206,7 @@ struct Channel
     juce::String letter;
     std::array<juce::File, kStems> files;
     bool separated = true;                // every track used real stems, not the quick split
+    bool fastTier = false;                // some track was printed from the fast-tier stems it played
     bool stemPluginsUsed = false;         // some hosted plug-in is NOT in these prints
     std::array<juce::String, kStems> pluginsLeftOut;   // per stem: which, and why
     std::array<bool, kStems> pluginsPrinted {};        // per stem: its chain is in the print

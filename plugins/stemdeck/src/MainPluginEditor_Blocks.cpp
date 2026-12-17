@@ -192,19 +192,23 @@ blk::ChannelView MainPluginEditor::modelChannel (int channel) const
         v.keyUnsure = key.valid() && ((facts.keyUnsure && juce::roundToInt (raw (prefix + "KeyTarget", 0.0f)) == 0)
                                       || std::abs (manual - std::round (manual)) > 0.2f || std::abs (drift) > 0.3);
         v.beatsPerBar = facts.grid.meter;
-        v.hasBeats = facts.grid.seconds.size() > 1;
+        v.hasBeats = facts.grid.seconds.size() > 1;        // The neural pass parks a newer grid instead of moving the beats under the user.
+        v.gridWaiting = processorRef.hasWaitingDeckAnalysis (slot);
+        v.gridHeldByTake = v.gridWaiting && (processorRef.isMasterRecording() || processorRef.isIntentCaptureActive());
     }
     v.positionSeconds = processorRef.getDeckPlayheadSeconds (slot);
     v.totalSeconds = processorRef.getDeckTotalSeconds (slot);
 
     using RS = MainPluginProcessor::StemReadinessState;
     const auto ready = processorRef.getDeckStemReadiness (slot);
-    v.separated = ready.hasStemAudio;
+    v.separated = deckHasWholeStems (slot);   // until then the blocks show the song's picture, dimmed
     const juce::String transport = v.mix.muted ? "Muted" : v.mix.playing ? "Playing" : v.positionSeconds > 0.05 ? "Paused" : "Ready";
     if (! v.mix.loaded)                                   v.stateLine = "Drop a track here";
-    else if (ready.state == RS::preparing || ready.state == RS::partial || ready.state == RS::buffering)
+    else if (ready.working || (ready.state == RS::buffering && ready.canPrepare))
         v.stateLine = transport + ", separating " + juce::String (juce::roundToInt (ready.progress * 100.0f)) + "%";
-    else if (! ready.hasStemAudio)                        v.stateLine = transport + ", quick stems";
+    else if (! ready.hasStemAudio || (! ready.canPrepare && ready.progress < 0.999f))
+        v.stateLine = transport + ", quick stems";         // nothing better is coming until the user asks, if ever
+    else if (ready.progress < 0.999f)                     v.stateLine = transport + ", stems not finished";
     else                                                  v.stateLine = transport;
     return v;
 }
@@ -608,6 +612,11 @@ void MainPluginEditor::wireChannelBoard()
     cb.onKey = [this, slotOf, channelOf] (int column)
     {
         if (const int slot = slotOf (column); slot >= 0) { setFocusedChannel (channelOf (column)); showCamelotWheel (slot); }
+    };
+    cb.onApplyGrid = [this, slotOf] (int column)
+    {
+        const int slot = slotOf (column);
+        return slot >= 0 && processorRef.applyWaitingDeckAnalysis (slot);   // refused while a take runs
     };
     cb.onCrossfade = [setParam] (float norm) { setParam ("crossfader", norm); };
     cb.onLineUp = [this]

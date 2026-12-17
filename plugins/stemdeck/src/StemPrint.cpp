@@ -122,6 +122,13 @@ void DriveLog::noteChainAtStart (int deck, int displayStem, HostGraph::PrintChai
         collected.chains[(size_t) deck][(size_t) displayStem].atStart = std::move (chain);
 }
 
+void DriveLog::noteStemTier (int deck, int tier, const juce::String& path)
+{
+    if (! juce::isPositiveAndBelow (deck, kDecks)) return;
+    collected.tierAtStart[(size_t) deck] = tier;
+    collected.tierPath[(size_t) deck] = path;
+}
+
 void DriveLog::noteInsert (int deck, int displayStem, InsertMove move)
 {
     if (! isLogging() || ! juce::isPositiveAndBelow (deck, kDecks) || ! juce::isPositiveAndBelow (displayStem, kStems)) return;
@@ -308,23 +315,24 @@ bool InsertChain::prepare (std::vector<std::unique_ptr<juce::AudioProcessor>> pr
     using IO = juce::AudioProcessorGraph::AudioGraphIOProcessor;
     constexpr int channels = 2;
     graph.setPlayConfigDetails (channels, channels, sampleRate, blockSize);
-    std::vector<juce::AudioProcessorGraph::Node::Ptr> series;
-    series.push_back (graph.addNode (std::make_unique<IO> (IO::audioInputNode)));
+    const auto input = graph.addNode (std::make_unique<IO> (IO::audioInputNode));
     for (size_t i = 0; i < processors.size(); ++i)
     {
         if (processors[i] == nullptr) return false;
         processors[i]->setNonRealtime (true);
         auto node = graph.addNode (std::move (processors[i]));
         if (node == nullptr) return false;
-        node->setBypassed (i < chain.inserts.size() && chain.inserts[i].bypassed);
+        // Bypass goes through a tap, as live, never the plug-in's own bypass.
+        auto tap = std::make_unique<HostGraph::BypassTap> (channels);
+        tap->setBypassed (i < chain.inserts.size() && chain.inserts[i].bypassed);
+        auto tapNode = graph.addNode (std::move (tap));
+        if (tapNode == nullptr) return false;
         nodes.push_back (node);
-        series.push_back (node);
+        taps.push_back (tapNode);
     }
-    series.push_back (graph.addNode (std::make_unique<IO> (IO::audioOutputNode)));
-    for (const auto& node : series) if (node == nullptr) return false;
-    for (size_t i = 0; i + 1 < series.size(); ++i)
-        for (int c = 0; c < channels; ++c)
-            graph.addConnection ({ { series[i]->nodeID, c }, { series[i + 1]->nodeID, c } });
+    const auto output = graph.addNode (std::make_unique<IO> (IO::audioOutputNode));
+    if (input == nullptr || output == nullptr) return false;
+    HostGraph::wireChain (graph, input, nodes, taps, output, channels);
     graph.setNonRealtime (true);
     graph.prepareToPlay (sampleRate, blockSize);
     latency = juce::jmax (0, graph.getLatencySamples());
@@ -344,7 +352,12 @@ void InsertChain::apply (const InsertMove& move)
     if (move.kind == Kind::chainBypass) { bypassed = move.value > 0.5f; return; }
     if (! juce::isPositiveAndBelow (move.insert, (int) nodes.size()) || nodes[(size_t) move.insert] == nullptr) return;
     auto& node = *nodes[(size_t) move.insert];
-    if (move.kind == Kind::insertBypass) { node.setBypassed (move.value > 0.5f); return; }
+    if (move.kind == Kind::insertBypass)
+    {
+        if (auto* tap = dynamic_cast<HostGraph::BypassTap*> (taps[(size_t) move.insert]->getProcessor()))
+            tap->setBypassed (move.value > 0.5f);
+        return;
+    }
     // The same lookup HostGraph::setPluginParameterByStableId does live.
     auto* processor = node.getProcessor();
     if (processor == nullptr) return;
@@ -465,6 +478,13 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
 
     DeckPlayer player;
     player.prepare (spec.sampleRate, kBlock, 2);
+    // Fast tier only. Its lanes are corrections over the song (DeckPlayer::
+    // playbackLaneGain: song + (gain - 1) x component), so no setting plays one stem
+    // alone. The print plays the song with this stem's lane at gain 2 and subtracts
+    // the song at unity (an exact bypass) from a second player driven the same way.
+    DeckPlayer reference;
+    bool fastTier = false;
+    juce::AudioBuffer<float> referenceSink (2, kBlock), referenceClean (2, kBlock);
     RealTimeStemSeparator splitter;
     splitter.prepare (spec.sampleRate, kBlock);
     MasterFx effects;                                      // the filter and send a stem had live
@@ -502,16 +522,47 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
             {
                 loadedTrack = r.track;
                 haveTrack = false;
-                for (int lane = 0; lane < DeckPlayer::numStemLanes; ++lane) player.setStemAudio (lane, nullptr);
+                for (int lane = 0; lane < DeckPlayer::numStemLanes; ++lane) { player.setStemAudio (lane, nullptr); reference.setStemAudio (lane, nullptr); }
+                fastTier = false;
                 if (const auto it = spec.tracks.find (r.track); it != spec.tracks.end())
                 {
                     const auto& files = it->second;
-                    useSplit = ! files.separated;
-                    auto audio = decode (formats, useSplit ? files.original : files.stems[(size_t) stem]);
+                    useSplit = ! files.separated && ! files.fastTier;
+                    auto audio = decode (formats, files.separated ? files.stems[(size_t) stem] : files.original);
                     if (audio == nullptr) return false;
                     referenceRate = audio->sourceSampleRate;
                     sourceLength = (double) audio->numSourceSamples();
                     if (useSplit) { player.setLoadedAudio (audio); splitter.reset(); }
+                    else if (files.fastTier)
+                    {
+                        // The fast tier as the deck had it (MainPluginProcessor::
+                        // installFastStemLanes): empty fast-tier lanes over the song. The
+                        // player fills the windows near its playhead from the file
+                        // (fillFastTierOffline), with the function live playback used.
+                        player.setLoadedAudio (audio);
+                        if (! fastTier) reference.prepare (spec.sampleRate, kBlock, 2);
+                        reference.setLoadedAudio (audio);
+                        fastTier = true;
+                        auto buffer = std::make_shared<ProgressiveStemBuffer>();
+                        buffer->sampleRate = audio->sourceSampleRate;
+                        buffer->fastTier = true;
+                        buffer->finalise();
+                        for (int lane = DeckPlayer::drumsStem; lane < DeckPlayer::numStemLanes; ++lane)
+                        {
+                            auto empty = std::make_shared<DeckPlayer::LoadedAudio>();
+                            empty->audio.setSize (2, 1); empty->audio.clear();
+                            empty->logicalLengthSamples = audio->numSourceSamples();
+                            empty->sourceSampleRate = audio->sourceSampleRate;
+                            empty->progressive = buffer;
+                            empty->progressiveStem = lane - 1;
+                            empty->originalMix = audio;
+                            empty->displayName = DeckPlayer::stemLaneLabel (lane);
+                            player.setStemAudio (lane, empty);
+                            reference.setStemAudio (lane, std::move (empty));
+                        }
+                        player.setOfflineReads (true);
+                        reference.setOfflineReads (true);
+                    }
                     else
                     {
                         // The player's clock is the ORIGINAL file's rate and length. Stand in
@@ -529,13 +580,20 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
                     haveTrack = true;
                 }
             }
-            player.setLoopRegion (r.loopIn, r.loopOut);
-            player.setLoopActive (r.loopOn);
-            player.setSlipEnabled (r.slip);
+            for (auto* pl : { &player, &reference })
+            {
+                if (pl == &reference && ! fastTier) continue;
+                pl->setLoopRegion (r.loopIn, r.loopOut);
+                pl->setLoopActive (r.loopOn);
+                pl->setSlipEnabled (r.slip);
+            }
             if (starting || (! r.synced && r.seek < 0.0
                              && std::abs (player.getPlayheadReferenceSamples() - r.position) > referenceRate * 0.03))
+            {
                 player.resumeAt (r.position, r.syncOffset);
-            if (r.seek >= 0.0) player.seekToSamples (r.seek);
+                if (fastTier) reference.resumeAt (r.position, r.syncOffset);
+            }
+            if (r.seek >= 0.0) { player.seekToSamples (r.seek); if (fastTier) reference.seekToSamples (r.seek); }
             cur = r; running = true; freeRunning = false;
         }
 
@@ -559,9 +617,22 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
             std::array<float, DeckPlayer::numStemLanes> gains {}, pitches {};
             gains[(size_t) (useSplit ? (int) DeckPlayer::fullMixStem : kPlayerLane[(size_t) stem])] = 1.0f;
             if (! useSplit) pitches = cur.stemPitch;
+            if (fastTier)
+            {
+                // Song + this component, minus the song: the component, through the same path.
+                std::array<float, DeckPlayer::numStemLanes> unity {};
+                unity.fill (1.0f);
+                gains = unity;
+                gains[(size_t) kPlayerLane[(size_t) stem]] = 2.0f;
+                referenceSink.clear(); referenceClean.clear();
+                reference.process (referenceSink, 0, n, true, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f,
+                                   decision, unity, pitches, plan, &referenceClean);
+            }
             sink.clear(); clean.clear();
             player.process (sink, 0, n, true, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f,
                             decision, gains, pitches, plan, &clean);
+            if (fastTier)
+                for (int c = 0; c < 2; ++c) clean.addFrom (c, 0, referenceClean, c, 0, n, -1.0f);
             if (useSplit)
             {
                 float* out[8];

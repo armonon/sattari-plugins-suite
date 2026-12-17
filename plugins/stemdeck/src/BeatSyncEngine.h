@@ -66,6 +66,7 @@ public:
         // or slows down, and is therefore the correct modulus for anchor/groove
         // sync.  A zero value means "fall back to the nominal length".
         double projectLengthBeats = 0.0;
+        double detectedDownbeatSample = 0.0;   // the analysis' downbeat
         // Strict sync's map, project beat -> source sample: a steady grid plus the
         // music's smoothed drift from it (see makeGrid). Follows a song's slow drift (and a tempo read a
         // fraction of a BPM off) without chasing beat-to-beat jitter or single hits.
@@ -88,6 +89,10 @@ public:
         float tempoRatio = 1.0f;
         double lockedSourcePositionSamples = 0.0;
         bool hasLockedSourcePosition = false;
+        // Set by a live deck (TrackDeckBody): the locked position already includes the
+        // deck's beat offset, and the seek to take this block is this one (-1 = none).
+        bool seekPlaced = false;
+        double placedSeekSamples = -1.0;
         juce::String statusLabel;
     };
 
@@ -96,7 +101,10 @@ public:
                                    float manualGridCorrectionBeats,
                                    float downbeatPositionBeats,
                                    TempoInterpretation interpretation,
-                                   SyncMode syncMode);
+                                   SyncMode syncMode,
+                                   // Beat map spaced by the tempo knob, as takes from before
+                                   // 2026-12-17 were played (see kFlagLandsOnGrid).
+                                   bool oldMapSpacing = false);
 
     // Merge user corrections into the analysed map. A user marker replaces the
     // analysed marker at the same project beat, so every consumer (audio, UI,
@@ -118,7 +126,28 @@ public:
                                           double referenceSampleRate,
                                           double sourceLengthSamples,
                                           bool globalBeatSyncEnabled,
-                                          bool wantStatus = true);   // false on the audio thread — skip String build
+                                          bool wantStatus = true,    // false on the audio thread — skip String build
+                                          double deckBeatOffset = 0.0);
+
+    // ── Where a deck sits against the project grid ──────────────────────────
+    // A deck cued anywhere in its song plays a whole number of beats away from
+    // the project's own position (plus the song's first-beat phase). That
+    // distance is kept in BEATS and goes through the map above. Kept in samples,
+    // the map was read at the wrong place in the song, so a deck drifted off the
+    // grid whenever the song's tempo moved. All three are audio-thread safe.
+    static double beatOffsetForSample (const TransportSync::Snapshot& transport, const TrackBeatGrid& grid,
+                                       double referenceSampleRate, double sourceLengthSamples, double sourceSample);
+    // How far (-0.5..0.5 beat) a deck at `deckBeatOffset` is from having its beats
+    // on the project's beats. Where the mode does not follow every beat (Groove, and
+    // Strict on a song it plays straight), the beats around `nearSample` decide.
+    static double landingPhase (const TrackBeatGrid& grid, double referenceSampleRate,
+                                double sourceLengthSamples, double deckBeatOffset,
+                                double nearSample);
+    // The nearest offset whose beats land `phase` beats from the project's beats.
+    // `cued`: never start before the song's first sample.
+    static double snapBeatOffset (const TransportSync::Snapshot& transport, const TrackBeatGrid& grid,
+                                  double referenceSampleRate, double sourceLengthSamples,
+                                  double deckBeatOffset, double phase, bool cued, double nearSample);
 
     static TempoInterpretation tempoInterpretationFromChoice (int choiceIndex) noexcept;
     static SyncMode syncModeFromChoice (int choiceIndex) noexcept;

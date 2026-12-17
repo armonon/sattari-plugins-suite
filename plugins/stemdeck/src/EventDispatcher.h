@@ -20,8 +20,15 @@
 // honestly on how far that has got rather than implying it is finished.
 
 #include "EventStream.h"
+#if JUCE_MODULE_AVAILABLE_juce_events
+ #include <juce_events/juce_events.h>
+#endif
+#include <array>
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 namespace stemdeck::events
@@ -36,34 +43,96 @@ public:
 
     explicit Dispatcher (Apply apply) : applyFn (std::move (apply)) {}
 
+    // State that is not a parameter (a channel body's level, mute, send, a deck's seek
+    // or loop...) cannot be in the block-start parameter copy. During a take, a UI move
+    // on it is not applied at once: it waits here and the audio thread applies it at
+    // the start of a block (applyLatched), so it too first sounds where it is stamped.
+    // `prepareLatch` (message thread) says which events take this route and fills in
+    // what the audio thread may not look up; `applyInBlock` must be RT-safe for them.
+    struct LatchContext { int slot = -1; double bpm = 0.0, sourceRate = 0.0; };
+    using LatchApply = std::function<void (const Event&, const LatchContext&)>;
+    void setBlockLatch (std::function<bool (const Event&, LatchContext&)> prepareLatch, LatchApply applyInBlock)
+    {
+        latchPrepare = std::move (prepareLatch);
+        latchApply = std::move (applyInBlock);
+    }
+    // Audio thread, block start. beginLatched before the parameter copy; false (never a
+    // wait) means the message thread is applying the queue, so keep the previous copy.
+    // Then applyLatched with the write the copy holds: every UI move, parameter or not,
+    // has one number, and a block plays exactly the moves up to its number. So "seek,
+    // then Play" can never be split over two blocks.
+    bool beginLatched() noexcept { return ! latchConsumer.test_and_set (std::memory_order_acquire); }
+    void applyLatched (std::uint32_t uiWritesHeard) noexcept
+    {
+        Queued q;
+        while (toAudio.pop (q, [uiWritesHeard] (const Queued& next) { return uiWritesHeard - (std::uint32_t) next.ticket < 0x80000000u; }))
+            if (latchApply) latchApply (q.e, q.context);
+    }
+    void endLatched() noexcept { latchConsumer.clear (std::memory_order_release); }
+
     // ── Live path ────────────────────────────────────────────────────────────
     // Stamps the ordering fields, records if capturing, then applies. Host automation
     // can enter here on the audio thread while UI dispatches on the message thread.
-    void dispatch (Event e)
+    // `alreadyApplied`: the caller is a parameter listener, so the value is in place.
+    void dispatch (Event e, bool alreadyApplied = false)
     {
-        e.atSample = clockSamples.load (std::memory_order_relaxed);
-        e.seq      = nextSeq.fetch_add (1, std::memory_order_relaxed);
-        if (capturing.load (std::memory_order_acquire))
+        e.seq = nextSeq.fetch_add (1, std::memory_order_relaxed);
+        if (inAudioBlock() || ! isMessageThread())
         {
-            const std::lock_guard<std::mutex> lock (recordMutex);
-            // Stop may have won the mutex after our optimistic read.
-            if (capturing.load (std::memory_order_relaxed))
-            {
-                // Capture was pre-reserved at take start. Never grow here: host
-                // automation may enter through parameterChanged on the audio thread.
-                if (recorded.size() < recorded.capacity())
-                    recorded.push_back (e);
-                else
-                    droppedEvents.fetch_add (1, std::memory_order_relaxed);
-            }
+            // The audio thread (inside a block, or host automation between blocks) and
+            // any other worker. Never waits: the event goes into a preallocated
+            // lock-free queue that the message thread drains into the take.
+            // Inside a block it sounds in that block; between blocks, at the next.
+            // Between blocks (host automation) it is heard by the next block whose
+            // parameter copy is kept; that is resolved like a UI move, below.
+            e.atSample = (inAudioBlock() ? clockSamples : soundingSamples).load (std::memory_order_relaxed);
+            const auto needCopy = inAudioBlock() ? 0 : copiesKept.load (std::memory_order_acquire) + 1;
+            if (capturing.load (std::memory_order_acquire) && ! rtQueue.push ({ e, needCopy, {} }))
+                droppedEvents.fetch_add (1, std::memory_order_relaxed);
+            // Applying again would only rewrite the value, and looks channels up under
+            // a lock this thread must not wait for.
+            if (applyFn && ! alreadyApplied) applyFn (e);
+            return;
         }
-        if (applyFn) applyFn (e);
+
+        // The message thread (the UI). The audio thread reads its parameters once, at
+        // the start of a block (MainPluginProcessor's parameter snapshot), so a UI move
+        // first sounds at the first block whose snapshot contains it. The apply runs
+        // inside a seqlock: a snapshot taken while it is half-written is thrown away.
+        // Each block records the newest UI write it holds (markBlock), and the event's
+        // atSample is resolved to that block's start when the take is read. Until
+        // 2026-12-13 UI moves were stamped at the start of the block BEFORE the one that
+        // played them, so a replay played them a block early, or, for a move landing
+        // while a block rendered, wherever the channel happened to read it.
+        const bool outer = uiApplyDepth()++ == 0;
+        if (outer)
+        {
+            uiSeq.store (uiSeq.load (std::memory_order_relaxed) + 1, std::memory_order_relaxed);   // odd: writing
+            std::atomic_thread_fence (std::memory_order_release);
+        }
+        // The number this move completes at (nested: the outer move's).
+        const std::uint32_t written = (uiSeq.load (std::memory_order_relaxed) | 1u) + 1u;
+        LatchContext context;
+        // With no audio running there is no block to wait for: apply it here and now.
+        const bool latched = capturing.load (std::memory_order_relaxed) && latchPrepare && ! audioIdle()
+                          && latchPrepare (e, context) && toAudio.push ({ e, written, context });
+        if (! latched && applyFn) applyFn (e);
+        if (outer) uiSeq.store (written, std::memory_order_release);                               // even: done
+        --uiApplyDepth();
+        if (! capturing.load (std::memory_order_acquire)) return;
+        e.atSample = soundingSamples.load (std::memory_order_relaxed);   // provisional, resolved below
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        if (! capturing.load (std::memory_order_relaxed)) return;
+        drainLocked();
+        recorded.push_back (e);                         // the message thread may grow it
+        pending.push_back ({ recorded.size() - 1, written, 0 });
+        resolveLocked();
     }
 
     // Convenience for the overwhelmingly common case.
     void dispatchParam (Scope scope, ParamId id, double value,
                         GestureFlag gesture = GestureFlag::none, std::uint32_t index = 0,
-                        std::uint64_t stableId = 0)
+                        std::uint64_t stableId = 0, bool alreadyApplied = false)
     {
         Event e;
         e.type  = EventType::param;
@@ -73,7 +142,7 @@ public:
         e.param.gesture = gesture;
         e.param.index   = index;
         e.param.stableId = stableId;
-        dispatch (std::move (e));
+        dispatch (std::move (e), alreadyApplied);
     }
 
     // ── Replay path ──────────────────────────────────────────────────────────
@@ -92,7 +161,10 @@ public:
     void beginCapture()
     {
         const std::lock_guard<std::mutex> lock (recordMutex);
+        Queued discard;
+        while (rtQueue.pop (discard)) {}
         recorded.clear();
+        pending.clear();
         droppedEvents.store (0, std::memory_order_relaxed);
         recorded.reserve (131072);
         capturing.store (true, std::memory_order_release);
@@ -101,24 +173,43 @@ public:
     {
         const std::lock_guard<std::mutex> lock (recordMutex);
         capturing.store (false, std::memory_order_release);
+        drainLocked();
+        resolveLocked();
+        applyLatchedHere();   // nothing waiting may be lost when the take stops
     }
     bool isCapturing() const noexcept
     { return capturing.load (std::memory_order_acquire); }
+
+    // Message thread, about 30 times a second: moves queued audio-thread events into
+    // the take and resolves UI stamps, so neither the queue nor the block history
+    // can overflow during a long take.
+    void service()
+    {
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        drainLocked();
+        resolveLocked();
+        // Audio stopped with a move still waiting: apply it, so it is never stuck. It
+        // sounds at the next block.
+        if (audioIdle()) applyLatchedHere();
+    }
 
     std::vector<Event> takeRecorded() const
     {
         std::vector<Event> out;
         {
             const std::lock_guard<std::mutex> lock (recordMutex);
+            drainLocked();
+            resolveLocked();
             out = recorded;
         }
-        std::stable_sort (out.begin(), out.end());   // concurrent producers may acquire the mutex out of seq order
+        std::stable_sort (out.begin(), out.end());   // (atSample, seq): producers interleave
         return out;
     }
 
     std::size_t recordedEventCount() const
     {
         const std::lock_guard<std::mutex> lock (recordMutex);
+        drainLocked();
         return recorded.size();
     }
 
@@ -129,8 +220,72 @@ public:
 
     // The master clock position events are stamped with. The audio thread advances it;
     // the message thread reads it when stamping.
-    void setClockSamples (std::int64_t s) noexcept { clockSamples = s; }
+    // Take start (nothing rendered yet): both clocks are s.
+    void setClockSamples (std::int64_t s) noexcept { clockSamples = s; soundingSamples = s; }
     std::int64_t getClockSamples() const noexcept { return clockSamples; }
+    // The processor calls this at the top of each block: events dispatched outside the
+    // block are stamped start + numSamples, where they first sound.
+    void beginBlock (std::int64_t start, int numSamples) noexcept
+    {
+        clockSamples.store (start, std::memory_order_relaxed);
+        soundingSamples.store (start + numSamples, std::memory_order_relaxed);
+    }
+    std::int64_t getSoundingSamples() const noexcept { return soundingSamples; }
+
+    // ── The audio thread's side of the UI seqlock ────────────────────────────
+    // Call readBegin, copy the parameters, then readValid with its result: false means
+    // a UI apply overlapped the copy (discard it). Then markBlock with the newest UI
+    // write the block plays (the accepted readBegin value, or the last accepted one).
+    std::uint32_t readBegin() const noexcept { return uiSeq.load (std::memory_order_acquire); }
+    bool readValid (std::uint32_t begin) const noexcept
+    {
+        std::atomic_thread_fence (std::memory_order_acquire);
+        return (begin & 1u) == 0 && uiSeq.load (std::memory_order_relaxed) == begin;
+    }
+    // `kept`: whether this block's copy was kept (else it plays the previous one).
+    // The block's start is the sounding clock, i.e. where the dispatcher says this
+    // block begins (the processor's recording clock, or a test's setClockSamples).
+    void markBlock (std::uint32_t uiWritesHeard, bool kept) noexcept
+    {
+        if (kept) copiesKept.fetch_add (1, std::memory_order_release);
+        const auto n = historyCount.load (std::memory_order_relaxed);
+        auto& slot = history[(size_t) (n % kHistory)];
+        slot.start.store (soundingSamples.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        slot.heard.store (uiWritesHeard, std::memory_order_relaxed);
+        slot.copy.store (copiesKept.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        historyCount.store (n + 1, std::memory_order_release);
+    }
+
+    // Marks the calling thread as rendering a block for as long as it lives, so its
+    // dispatches keep the exact block sample. RT-safe (a thread_local bool).
+    struct AudioBlockScope
+    {
+        explicit AudioBlockScope (Dispatcher* d) noexcept : owner (d)
+        {
+            inAudioBlock() = true;
+            if (owner != nullptr) owner->rendering.store (true);   // seq_cst: before any read of uiSeq
+        }
+        ~AudioBlockScope()
+        {
+            inAudioBlock() = false;
+            if (owner == nullptr) return;
+            owner->lastBlockMs.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
+            owner->rendering.store (false);
+        }
+        AudioBlockScope (const AudioBlockScope&) = delete;
+        AudioBlockScope& operator= (const AudioBlockScope&) = delete;
+    private:
+        Dispatcher* owner;
+    };
+    static bool& inAudioBlock() noexcept { thread_local bool on = false; return on; }
+    static bool isMessageThread() noexcept
+    {
+       #if JUCE_MODULE_AVAILABLE_juce_events
+        return juce::MessageManager::existsAndIsCurrentThread();
+       #else
+        return true;   // no message loop in this build: a plain data tool, nothing realtime
+       #endif
+    }
 
     // ── Conversion progress (§11 phase 3) ────────────────────────────────────
     static bool ownsParam (ParamId id) noexcept
@@ -156,10 +311,126 @@ public:
 private:
     Apply applyFn;
     std::atomic<std::int64_t> clockSamples { 0 };
+    std::atomic<std::int64_t> soundingSamples { 0 };
+    std::atomic<bool> rendering { false };
+    std::atomic<std::uint32_t> lastBlockMs { 0 };
+    // Message thread: no block is rendering, and none has for 200 ms (or ever).
+    bool audioIdle() const noexcept
+    {
+        return ! rendering.load() && (historyCount.load (std::memory_order_acquire) == 0
+               || juce::Time::getMillisecondCounter() - lastBlockMs.load (std::memory_order_relaxed) > 200u);
+    }
+
+    // Bounded lock-free multi-producer queue (Vyukov), preallocated: audio-thread and
+    // worker events wait here for the message thread. Full = a counted drop.
+    // `ticket`: the copy (rtQueue) or UI write (toAudio) a block must hold to play it.
+    struct Queued { Event e; std::uint64_t ticket = 0; LatchContext context; };
+    class RtQueue
+    {
+    public:
+        RtQueue() : cells (new Cell[kCap])
+        { for (std::uint64_t i = 0; i < kCap; ++i) cells[i].turn.store (i, std::memory_order_relaxed); }
+        bool push (const Queued& q) noexcept
+        {
+            auto pos = head.load (std::memory_order_relaxed);
+            for (;;)
+            {
+                auto& c = cells[pos & (kCap - 1)];
+                const auto turn = c.turn.load (std::memory_order_acquire);
+                const auto diff = (std::int64_t) turn - (std::int64_t) pos;
+                if (diff == 0)
+                {
+                    if (head.compare_exchange_weak (pos, pos + 1, std::memory_order_relaxed)) { c.q = q; c.turn.store (pos + 1, std::memory_order_release); return true; }
+                }
+                else if (diff < 0) return false;
+                else pos = head.load (std::memory_order_relaxed);
+            }
+        }
+        bool pop (Queued& out) noexcept { return pop (out, [] (const Queued&) { return true; }); }
+        // One consumer at a time (recordMutex / latchConsumer). Leaves the next entry if not `ready`.
+        template <typename Ready> bool pop (Queued& out, Ready ready) noexcept
+        {
+            auto& c = cells[tail & (kCap - 1)];
+            if (c.turn.load (std::memory_order_acquire) != tail + 1) return false;
+            if (! ready (c.q)) return false;
+            out = c.q;
+            c.turn.store (tail + kCap, std::memory_order_release);
+            ++tail;
+            return true;
+        }
+    private:
+        static constexpr std::uint64_t kCap = 16384;
+        struct Cell { std::atomic<std::uint64_t> turn { 0 }; Queued q; };
+        std::unique_ptr<Cell[]> cells;
+        std::atomic<std::uint64_t> head { 0 };
+        std::uint64_t tail = 0;
+    };
+    mutable RtQueue rtQueue;
+    RtQueue toAudio;                                   // latched UI moves, for the audio thread
+    std::function<bool (const Event&, LatchContext&)> latchPrepare;
+    LatchApply latchApply;
+    std::atomic_flag latchConsumer = ATOMIC_FLAG_INIT;
+    void applyLatchedHere()
+    {
+        while (latchConsumer.test_and_set (std::memory_order_acquire)) std::this_thread::yield();   // the audio thread holds it for one block start
+        Queued q;
+        while (toAudio.pop (q))
+            if (latchApply) latchApply (q.e, q.context);
+        latchConsumer.clear (std::memory_order_release);
+    }
+
+    // UI seqlock and the per-block record of which UI writes each block played.
+    std::atomic<std::uint32_t> uiSeq { 0 };
+    static int& uiApplyDepth() noexcept { thread_local int depth = 0; return depth; }
+    struct BlockMark { std::atomic<std::int64_t> start { 0 }; std::atomic<std::uint32_t> heard { 0 }; std::atomic<std::uint64_t> copy { 0 }; };
+    std::atomic<std::uint64_t> copiesKept { 0 };
+    static constexpr std::uint64_t kHistory = 8192;   // about 95 s of 512-sample blocks
+    std::unique_ptr<BlockMark[]> history { new BlockMark[kHistory] };   // heap: keeps a Dispatcher small
+    std::atomic<std::uint64_t> historyCount { 0 };
+    // A UI event waits for a block that heard its write (written); an audio-thread
+    // event from between blocks waits for a block that plays a later copy (needCopy).
+    struct Pending { std::size_t index; std::uint32_t written; std::uint64_t needCopy; };
+    mutable std::vector<Pending> pending;
+
+    void drainLocked() const
+    {
+        Queued q;
+        while (rtQueue.pop (q))
+        {
+            recorded.push_back (q.e);
+            if (q.ticket != 0) pending.push_back ({ recorded.size() - 1, 0, q.ticket });
+        }
+    }
+    // A UI event sounds at the first block that heard its write.
+    void resolveLocked() const
+    {
+        if (pending.empty()) return;
+        const auto n = historyCount.load (std::memory_order_acquire);
+        const std::uint64_t first = n > kHistory - 2 ? n - (kHistory - 2) : 0;   // skip the slot being written
+        std::vector<Pending> left;
+        for (const auto& p : pending)
+        {
+            bool found = false;
+            for (auto i = first; i < n; ++i)
+            {
+                const auto& m = history[(size_t) (i % kHistory)];
+                const bool heard = p.needCopy != 0 ? m.copy.load (std::memory_order_relaxed) >= p.needCopy
+                                                   : m.heard.load (std::memory_order_relaxed) - p.written < 0x80000000u;   // >= (wrapping)
+                if (heard)
+                {
+                    recorded[p.index].atSample = m.start.load (std::memory_order_relaxed);
+                    found = true;
+                    break;
+                }
+            }
+            if (! found) left.push_back (p);
+        }
+        pending.swap (left);
+    }
     std::atomic<std::uint32_t> nextSeq { 0 };
     std::atomic<bool> capturing { false };
     std::atomic<int> droppedEvents { 0 };
-    std::vector<Event> recorded;
+    mutable std::vector<Event> recorded;
     mutable std::mutex recordMutex;
 };
 

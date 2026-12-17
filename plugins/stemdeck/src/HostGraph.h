@@ -2,6 +2,8 @@
 
 #include <JuceHeader.h>
 #include <array>
+#include <atomic>
+#include <thread>
 #include <functional>
 #include <map>
 #include <vector>
@@ -116,6 +118,12 @@ public:
     // Latency this chain's loaded plugins introduce, in samples. Drives plugin delay
     // compensation so channels with FX stay phase-aligned with those without (§3.3).
     int getChainLatencySamples (Chain chain) const;
+    // Blocks of this chain that missed the chain lock since it was created. Each one
+    // plays the dry signal for that block, so a print of a take with a miss differs
+    // from what was heard there.
+    int getChainLockMisses (Chain chain) const noexcept { return stateFor (chain).lockMisses.load (std::memory_order_relaxed); }
+    // Tests only: hold this from another thread to make processChain miss its lock.
+    juce::CriticalSection& chainLockForTesting (Chain chain) noexcept { return stateFor (chain).graphLock; }
     juce::String getChainPluginName (Chain chain, int index) const;
     juce::AudioProcessor* getChainPluginProcessor (Chain chain, int index) const;
     void removeChainPlugin (Chain chain, int index);
@@ -147,6 +155,97 @@ public:
                                        float normalizedValue);
 
     // ── Stem prints (StemPrint.h) ─────────────────────────────────────────────
+    // Bypass for one insert, done by the chain rather than by the plug-in. A tap sits
+    // after every insert. Its first `channels` inputs are the insert's output, the
+    // rest are the insert's own input. AudioProcessorGraph delays that second path by
+    // the insert's latency to line the two up, so bypass picks an input that is
+    // already on the same grid. A plug-in that reports latency but does not delay
+    // in its own bypass (JUCE's default processBlockBypassed) cannot shift its stem,
+    // the insert keeps running so it does not jump when turned back on, and toggling
+    // is an atomic flag: nothing is rebuilt. A switch is a linear blend over one block.
+    class BypassTap final : public juce::AudioProcessor
+    {
+    public:
+        explicit BypassTap (int numChannels)
+            : AudioProcessor (BusesProperties()
+                  .withInput ("In", juce::AudioChannelSet::discreteChannels (2 * juce::jmax (1, numChannels)))
+                  .withOutput ("Out", juce::AudioChannelSet::discreteChannels (juce::jmax (1, numChannels)))),
+              channels (juce::jmax (1, numChannels)) {}
+        void setBypassed (bool b) noexcept { bypassed.store (b, std::memory_order_release); }
+        bool isBypassed() const noexcept { return bypassed.load (std::memory_order_acquire); }
+        int getChannels() const noexcept { return channels; }
+        const juce::String getName() const override { return "Insert bypass"; }
+        void prepareToPlay (double, int) override { smoothed = isBypassed() ? 1.0f : 0.0f; }
+        void releaseResources() override {}
+        bool isBusesLayoutSupported (const BusesLayout&) const override { return true; }
+        void processBlock (juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override
+        {
+            const float target = isBypassed() ? 1.0f : 0.0f, from = smoothed;
+            const int n = audio.getNumSamples();
+            if (audio.getNumChannels() >= 2 * channels && (from > 0.0f || target > 0.0f))
+                for (int c = 0; c < channels; ++c)
+                {
+                    auto* out = audio.getWritePointer (c);
+                    const auto* dry = audio.getReadPointer (channels + c);
+                    if (from >= 1.0f && target >= 1.0f) { juce::FloatVectorOperations::copy (out, dry, n); continue; }
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float m = from + (target - from) * (float) (i + 1) / (float) n;
+                        out[i] = out[i] * (1.0f - m) + dry[i] * m;
+                    }
+                }
+            smoothed = target;
+        }
+        double getTailLengthSeconds() const override { return 0.0; }
+        bool acceptsMidi() const override { return false; }
+        bool producesMidi() const override { return false; }
+        juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+        bool hasEditor() const override { return false; }
+        int getNumPrograms() override { return 1; }
+        int getCurrentProgram() override { return 0; }
+        void setCurrentProgram (int) override {}
+        const juce::String getProgramName (int) override { return {}; }
+        void changeProgramName (int, const juce::String&) override {}
+        void getStateInformation (juce::MemoryBlock&) override {}
+        void setStateInformation (const void*, int) override {}
+    private:
+        const int channels;
+        std::atomic<bool> bypassed { false };
+        float smoothed = 0.0f;   // audio thread
+    };
+
+    // input -> insert -> tap -> insert -> tap ... -> output, the insert's input also
+    // feeding its tap. Used by the live chains and by the stem print's copy.
+    static void wireChain (juce::AudioProcessorGraph& graph,
+                           const juce::AudioProcessorGraph::Node::Ptr& input,
+                           const std::vector<juce::AudioProcessorGraph::Node::Ptr>& inserts,
+                           const std::vector<juce::AudioProcessorGraph::Node::Ptr>& taps,
+                           const juce::AudioProcessorGraph::Node::Ptr& output,
+                           int channels)
+    {
+        for (const auto& c : graph.getConnections()) graph.removeConnection (c);
+        if (input == nullptr || output == nullptr) return;
+        auto previous = input;
+        for (size_t i = 0; i < inserts.size(); ++i)
+        {
+            const auto& insert = inserts[i];
+            if (insert == nullptr) continue;
+            const auto tap = i < taps.size() ? taps[i] : nullptr;
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                graph.addConnection ({ { previous->nodeID, ch }, { insert->nodeID, ch } });
+                if (tap != nullptr)
+                {
+                    graph.addConnection ({ { insert->nodeID, ch }, { tap->nodeID, ch } });
+                    graph.addConnection ({ { previous->nodeID, ch }, { tap->nodeID, channels + ch } });
+                }
+            }
+            previous = tap != nullptr ? tap : insert;
+        }
+        for (int ch = 0; ch < channels; ++ch)
+            graph.addConnection ({ { previous->nodeID, ch }, { output->nodeID, ch } });
+    }
+
     // The dry side of a chain, delayed by the chain's latency. Used by processChain
     // and by the stem print's copy of a chain, so the two cannot drift apart.
     // The dry signal must be delayed for two reasons. With chain mix below 1, the
@@ -160,15 +259,37 @@ public:
         juce::AudioBuffer<float> line;
         int write = 0;
 
-        // Message thread. Never shrinks, so a buffer in use stays valid in size.
+        // The audio thread also uses the line WITHOUT the chain lock, when it misses
+        // that lock (processUnlocked). So a resize first takes the line away
+        // (ready = false) and waits for the audio thread to leave it (busy). Only the
+        // message thread ever waits, and only for the rest of one block.
+        std::atomic<bool> ready { false }, busy { false };
+
+        // Message thread. Never shrinks.
         void reserve (int channels, int latencySamples, int blockSize)
         {
             const int needed = juce::jmax (kMinimumCapacity,
                                            juce::nextPowerOfTwo (latencySamples + blockSize + 1));
-            if (line.getNumChannels() >= channels && line.getNumSamples() >= needed) return;
+            if (line.getNumChannels() >= channels && line.getNumSamples() >= needed)
+            {
+                ready.store (true);
+                return;
+            }
+            ready.store (false);
+            while (busy.load()) std::this_thread::yield();
             line.setSize (juce::jmax (channels, line.getNumChannels()),
                           juce::jmax (needed, line.getNumSamples()), false, true, false);
             write = 0;
+            ready.store (true);
+        }
+        // Audio thread, without the chain lock. False if the line was being resized.
+        bool processUnlocked (juce::AudioBuffer<float>& dry, int channels, int n, int latency) noexcept
+        {
+            busy.store (true);
+            const bool usable = ready.load();
+            if (usable) process (dry, channels, n, latency);
+            busy.store (false);
+            return usable;
         }
         int capacity() const noexcept { return line.getNumSamples(); }
         // Replaces the first n samples of `dry` with the same signal `latency`
@@ -250,6 +371,7 @@ private:
         // amplitude is automatically bypassed for the rest of the session.
         juce::AudioBuffer<float> safetyBuffer;
         DryDelay dryDelay;   // sized under graphLock on the message thread
+        int lastLatency = 0;  // audio thread: the latency of the last locked block
         std::atomic<bool> outputFaulted { false };
         std::atomic<bool> chainBypassed { false };
         std::atomic<float> chainMix { 1.0f };
@@ -259,6 +381,10 @@ private:
         // over 64 samples so a lock miss cannot become a full-scale click.
         std::array<float, 16> lastOutputSample {};
         bool resumeFromDry = false;
+        // After a missed block the inserts' first `latency` samples are from before the
+        // gap, so the delayed dry signal plays until then. Counts up from -latency.
+        int sinceResume = 0;   // audio thread
+        std::atomic<int> lockMisses { 0 };
         // One helper per untrusted insert: a crash only removes that effect and
         // never takes the host or its sibling inserts with it.
         std::vector<std::unique_ptr<PluginSandboxClient>> sandboxes;
@@ -266,6 +392,8 @@ private:
         std::vector<bool> sandboxBypassed; // guarded by graphLock
         // Built-in processors by node, so a stem print can make its own copy.
         std::map<juce::uint32, ProcessorFactory> builtInFactories; // guarded by graphLock
+        // The bypass tap after each insert, by the insert's node uid. Guarded by graphLock.
+        std::map<juce::uint32, juce::AudioProcessorGraph::Node::Ptr> taps;
     };
 
     juce::AudioPluginFormat* findFormatByName (const juce::String& formatName) const;
@@ -274,6 +402,8 @@ private:
     void initialiseGraph (ChainState& state);
     void rebuildChainConnections (ChainState& state);   // input -> plugins... -> output
     void sizeDryDelay (ChainState& state);              // under graphLock, message thread
+    juce::AudioProcessorGraph::Node::Ptr tapFor (ChainState& state, const juce::AudioProcessorGraph::Node::Ptr& insert);
+    static bool insertBypassed (const ChainState& state, const juce::AudioProcessorGraph::Node::Ptr& insert);
     static int chainLatencyLocked (const ChainState& state);
     bool standaloneHostingEnabled() const noexcept;
     juce::File getLoadDeadMansPedalFile() const;

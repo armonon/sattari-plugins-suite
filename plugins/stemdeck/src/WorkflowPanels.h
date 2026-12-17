@@ -321,21 +321,23 @@ public:
     void paint (juce::Graphics& g) override
     {
         static const char* titles[] = {
-            "Connect your sound", "Prepare a set",
-            "Perform and capture", "Perfect the replay"
+            "Connect your sound", "Load your music",
+            "Perform and record", "Fix it, then export"
         };
+        // Names only what is on screen today: Perform, Arrange, Library, Tools, the
+        // master page. The old text sent people to "Sets", "Replay" and a "deck".
         static const char* bodies[] = {
-            "Choose your audio device and start at a 256-sample buffer. Add an Input channel for a mic or guitar, or a MIDI Instrument channel for a controller.",
-            "Open Sets, add a music folder, then double-click or drag a track into the focused deck. Songboard analyzes tempo, key, phrases, and stems in the background.",
-            "Open Perform and follow the objective bar. Cues, Loop, Stems, and FX always control the focused deck. Press R or Record before the set; every musical move is captured.",
-            "Open Replay to edit the recorded lanes, tighten timing, automate the mix, and export. Use Tools only when you need the deeper DAW controls. Command-K finds any action."
+            "Pick your speakers in Tools, Audio setup. A 256-sample buffer is a good start. For a mic, guitar or MIDI keyboard, click the empty part of the board and choose it.",
+            "Open Library and choose a music folder, or click the board and choose a song. Songboard finds each song's tempo and key, and splits it into vocals, drums, bass and other.",
+            "Each channel is a row of stems: tap one to switch it on or off. The crossfader is in the black bar. Press Record before you start; every move is kept, so you can change it later.",
+            "Arrange shows your take as blocks: run a vocal 8 bars longer, fade an end, hand over sooner. When it sounds right, press Export mix there or on the master page."
         };
         workflow_detail::drawPanelBackground (
             g, getLocalBounds(), "Welcome to Sattari Songboard",
             "Step " + juce::String (page + 1) + " of 4");
         auto area = getLocalBounds().reduced (42);
         area.removeFromTop (102);
-        g.setColour (tokens::deckAccent (page));
+        g.setColour (tokens::c (tokens::fgPrimary));   // channel colours are stem colours: not here
         g.fillRoundedRectangle (area.removeFromTop (5).toFloat(), 2.5f);
         area.removeFromTop (25);
         g.setColour (tokens::c (tokens::fgPrimary));
@@ -349,7 +351,7 @@ public:
                           juce::Justification::topLeft, 5);
         g.setColour (tokens::c (tokens::fgMuted));
         g.setFont (juce::FontOptions (11.0f));
-        g.drawText ("You can reopen this guide from Settings at any time.",
+        g.drawText ("You can open this guide again from Tools, Guide.",
                     area.removeFromBottom (35), juce::Justification::centredLeft);
     }
 

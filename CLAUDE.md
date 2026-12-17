@@ -156,12 +156,23 @@ order of steps. `StemDeckStemPrint` (`dryPathAlignment`, generated test signal, 
 300-sample pure-delay insert, moves to half mix, bypass, un-bypass, bypass at half mix
 and quarter mix): live output against the input delayed by 300 samples is -334 dB at
 half mix and -336 dB through the bypass toggles, i.e. float rounding. The reported latency does not
-change while bypassed. The print's chain equals the live one bit for bit. Not
-covered: a lock miss on the audio thread still plays one block of undelayed dry
-signal, with the existing 64-sample fade. Bypassing ONE insert (not the chain) is up to
-the plug-in: JUCE's default bypass does not delay, so an insert that reports latency
-but does not delay in bypass still shifts that stem. A bypassed chain now costs the
-same CPU as a running one.
+change while bypassed. The print's chain equals the live one bit for bit.
+
+**Bypassing one insert and a missed lock keep it aligned too (2026-12-13).** Bypassing
+ONE insert used to be up to the plug-in: JUCE's default bypass does not delay, so an
+insert that reports latency but does not delay in bypass shifted that stem. Now every
+insert is followed by a `HostGraph::BypassTap` node: the insert keeps running, and the
+tap picks the insert's output or the graph's latency-compensated copy of its input
+(ramped over one block). The graph's latency stays the same. On a missed chain lock
+the audio thread used to play one block of UNdelayed dry signal. Now it plays the
+delayed dry signal (`DryDelay::processUnlocked`), and goes on playing it for the
+chain's latency afterwards, because the inserts never saw the missed block, so their
+output there is from before the gap. Then a 64-sample fade back.
+`HostGraph::getChainLockMisses` counts the missed blocks. Same test, same generated
+signal: insert bypass on/off -329 dB, the missed block after its fade -318 dB, the
+latency after it -316 dB (was +5.6 dB: the stale insert output). The print never
+misses a lock, so a take with a miss differs from its print in that block and the
+latency after it. A bypassed chain or insert now costs the same CPU as a running one.
 
 **Whole-channel lanes** (a channel with no stems) are recorded before the fader,
 so Arrange rebuilds the level: the channel fader plus a per-block `send` event
@@ -352,6 +363,54 @@ crossover (so the phase shift costs nothing) it is 0.0 dB, i.e. about the same
 as handing each stem the whole mix. 38 of 80 stems match a different source
 better than their own. It is a band split with mid/side and transient gating,
 fine as a fast preview, not a separator. Do not grade or sell it as one.
+It still plays when no AI split was asked for (the quick split, and its prints).
+
+**Fast stems until the neural ones land (2026-12-13).** While a song's AI split
+runs, `StemProvider` also runs `SpectralStemSeparator` (STFT soft masks, in
+`RealTimeStemSeparator.h`) on a worker over the source file, in 4 s regions near
+the playhead, published as `ProgressiveStemBuffer` windows marked `fast`. Neural
+windows win where both exist; the deck blends them (150 ms S curve). Nothing runs
+on the audio thread and nothing is added to the latency; the four lanes sum to
+the input exactly (Music takes the rest). Each region is a bit-exact slice of one
+whole-track run, so a non-realtime render or print recomputes it identically
+(`DeckPlayer::fillFastTierOffline`). Inside a take the tier holds: the tier at take
+start is logged (`stem_tier`), neural windows and the cached set wait for the stop
+(`StemProvider::setNeuralHold`), and a replay can pin it (`pinDeckStemTier`). Report:
+`validation/separation/reports/live-stems-2026-12-13.txt`.
+- **Quality, same 20 MUSDB18-HQ tracks:** 1.02 dB SDR average (drums 1.61, bass
+  -0.99, other 1.01, vocals 2.44); 0.90 dB on the 10 tracks not used for tuning.
+  Better than RTSS (0.02), far below neural (8.4-8.7). It is a stopgap, not stems.
+  Bass is the weak one, about 7 dB too loud.
+- **Cost:** 0.24 s of one worker core per 4 s region at load ~56.
+- **Seam**, track 1, true stems standing in for neural (the worst case): no added
+  high-frequency energy at any seam (-8.9 to 0.0 dB against the louder source).
+- **Time to neural stems, track 1:** SCNet (Core ML, load 50-100) 2.7 s warm-up,
+  first region 2.7 s later, then 0.54x real time. ONNX (CPU, 2 threads) took 47-60 s
+  per 7.8 s window at load 60-240 on this 8-core Mac (0.9x alone, earlier), so on a
+  busy Mac it never catches a playing deck. Windows now aim where the playhead will
+  be when they land; not yet measured working.
+- **Core ML in the desktop app (2026-12-13):** with `-DSTEMDECK_NATIVE_COREML=ON`,
+  `StemProvider` uses SCNet and falls back to ONNX when the model will not load or a
+  job fails before its first region. Hot cues and the loop start come right after the
+  playhead in all three orders. Through the processor (`StemDeckNativeStems`, track 1,
+  load 34-62): Core ML stems under the playhead 10.2 s after the request (cold load),
+  7.0 s after a jump, whole song 162 s; destroyed mid-separation in 3.7 s; a broken
+  model falls back to ONNX.
+  **On by default since 2026-12-17** in any Mac build with
+  ONNX, and the floor stays macOS 13.3. It needs full Xcode and the model package to
+  configure (`-DSTEMDECK_NATIVE_COREML=OFF` opts out). Core ML stems need macOS 14 and
+  Apple silicon, checked at run time; everything else uses ONNX. Never run on a real
+  macOS 13 or Intel Mac. `docs/notes/stemdeck/CORE_ML_FLOOR_2026-12-17.md`.
+- **Fast stems end safely (2026-12-17).** A separation that finishes inside a take waits
+  for its stop and the fast stems keep following the playhead; before, a channel with a
+  cut stem could pause about 30 s later. A cancelled or failed separation goes back to
+  the quick split. With no engine on the Mac at all, the fast stems are the stems.
+  All channels get them at once: until 2026-12-17 a second channel got none while the
+  first one's song was separating. `StemDeckAutoStemLoad` checks all of this.
+- **ONNX stem memory (2026-12-17).** Arena and memory pattern are off and the session
+  closes after each separation. Output is bit-identical. Two FMAK songs in the app, ONNX
+  path, beat model included: peak 7.1 -> 4.8 GB, held after closing 2950 -> 355 MB
+  (part of that from the same setting in the beat model).
 
 **Still open:** listening tests; streamed = one-shot is checked on one track
 only. SCNet was graded through the `stemlab` CLI on the same Core ML model the
@@ -374,10 +433,27 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
   `TruePeak.h`), 2 ms linear attack, 30 ms hold, 180 ms release. It delays the master
   by 119 samples at 44.1 kHz (127 at 48 kHz, about 2.7 ms), reported to the host.
   **Kept on in live use**: 2.7 ms is less than a typical digital DJ mixer adds; a mic
-  heard through the master gets it too. Below the ceiling it is bit-exact. The
-  recorded master is re-timed (first 2.7 ms dropped, the lookahead tail appended at
-  stop) so it still lines up with the channel files. Replay stays sample-identical
-  (`StemDeckReplayHash`).
+  heard through the master gets it too. Below the ceiling it is bit-exact. Replay stays
+  sample-identical (`StemDeckReplayHash`).
+- **The master still lines up with the channels, and so does the cue (2026-12-13).**
+  The master leaves late by its chain's plug-in latency plus the lookahead
+  (`getMasterOutputDelaySamples`). The recorded master drops that many samples at take
+  start, and after the stop the audio thread records the same number as they come
+  out live, so the tail is the take's own end. The headphone cue is held back
+  (`CueDelay.h`, one preallocated ring) by what lies between each tap and the master
+  output: the master delay, plus the channel's compensation, plus for a track's
+  pre-fader tap its stem and channel plug-ins. `StemDeckMasterAlignment`, generated
+  signals, a 300-sample delay insert on the master: master file against the input
+  channel's file, best lag 0, -332 dB left over, with and without the insert, the tail
+  included when the callback runs on its own thread; cue against master, lag 0 for an
+  input and for a track held back 300 samples by another channel's insert (without
+  the hold-back the cue would lead by 427 and 1027 samples). Limits: when no callback
+  comes after the stop (a test or offline render on the same thread, a device that
+  has stopped), the limiter's held samples are written exactly but what a master
+  plug-in still held is written as silence. A master-chain edit mid-take is not
+  followed. A channel with its own plug-in latency keeps the master's channel
+  compensation in the master file, as before. Library preview in the cue is not held
+  back (it is not on the master).
 - `LoudnessMeter.h`: one BS.1770-4 / EBU R128 analyser (momentary, short-term,
   integrated with gating, loudness range, true peak) used by the live meter, export
   and tests. The Blocks master page shows loudness now, last 3 s, whole mix, range,
@@ -394,8 +470,12 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
   level, re-measures through the limiter, and reports LUFS and dBTP of the written
   file. `StemDeckExportLoudness`, generated material: aimed at -14, the file reads
   -14.00 LUFS at -1.12 dBTP; below the ceiling the export is the source unshifted
-  (-138 dBFS, 24-bit rounding). Not tried on a real mix yet. The phone export gets
-  the limiter but not the target.
+  (-138 dBFS, 24-bit rounding). Not tried on a real mix yet. The phone export of an
+  edited mix uses the same target, job and report (2026-12-13); aligned tracks keep
+  their levels. Checked only by compiling `MobileArrangement.cpp` for macOS with the
+  mobile define (syntax only): the iOS build needs the iOS 26.2 platform, not
+  installed, and the phone desktop preview is a separate project not built here, so
+  the phone export has not been run.
 
 **Integration caution:** wire 3–4 inserts first (EQ, Comp, Auto Pitch, one effect), prove hosting + render determinism, then expand.
 
@@ -614,10 +694,41 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
      finished mid-take, the grid did not move, it was applied at the stop, and the
      pinned replay was sample-identical to the take, 6 of 6 runs.
      `StemDeckSessionClips` loads with the neural pass again: 8 of 8 runs. Both use
-     a generated click/tone track. Not built yet: a "new grid ready" chip in the UI,
-     and nothing in Arrange or the app's replay reads `analysis_version` back yet.
-     Each load also adds a cache row, because the neural pass stores a new version
-     every time.
+     a generated click/tone track.
+     - **"New grid" chip:** it shows on the channel while a result waits. Tap to use it;
+       during a take it is refused and the bar says why. `StemDeckBlocks_grid-chip_*`.
+     - **The take's stream carries what it started on:** a `trackLoad` event (analysis
+       version) and a `stemTier` event per loaded channel. `applyEvent` pins both.
+       **The app has no screen that replays a stream yet**; tests do. Arrange plays the
+       take's prints and recordings, so it does not re-analyse and needs no pin.
+     - **No more cache row per load:** a neural result equal to a stored version reuses
+       that version.
+   - **Moves are captured where they are heard, and replay exactly (2026-12-13 to 17).**
+     From the first production clock until 2026-12-13, a UI move was stamped one block
+     before it sounded (11.6 ms at 512 / 44.1 kHz), and a move made while a block
+     rendered could not be stamped right at all. Now a block copies every parameter at
+     its start, other UI moves (seek, loops, mute, sends, input settings, pads, chain
+     mix...) wait for a block start, and each move is stamped at the first block that
+     played it. Capture on the audio thread uses a lock-free queue, not a mutex.
+     Rules, flag and limits: `docs/event-stream-schema.md` §6.
+     - `StemDeckAnalysisHold`, generated click/tone track, 60 s take at real-time pace:
+       4876 host automation events (nearly one per block), 2820 stem switches, 940 direct
+       parameter writes, 219 seek, loop and mute moves: **0 dropped, replay
+       sample-identical.** One machine, one mix of moves. The block copy (339 parameters)
+       costs about 3 us in a standalone copy of the loop.
+     - Contract suite 2026-12-17: 80 of 81. `StemDeckAutoStemLoad` failed and has since been
+       fixed (it passes in a separate build folder); the full suite has not been rerun since.
+     - Old streams replay as they always did, one block early included.
+     - **Reading state back right after a dispatched non-parameter move during a take
+       gives the old value until the next block.** With no audio running it applies at once.
+     - Not exact: hosted plug-in parameters and per-insert bypass, adding or removing a
+       channel or loading a track mid-take, scene and clip launches. Each can sound one
+       block before its stamp.
+     - Two more bugs found this way. The "this is my own echo" flag was shared by all
+       threads, so host automation arriving during a UI move was heard but not captured.
+       And the loudness meter's thread was force-killed at shutdown on a busy Mac and
+       could die holding a lock, which hung the next processor for 70 minutes; it is now
+       asked to stop and waited for.
    - **Not measured:** stem separation quality, and any listening test. These are
      numbers, not ears.
 

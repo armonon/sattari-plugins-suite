@@ -92,6 +92,7 @@ struct AnalysisCache::Impl
             if (db) { sqlite3_close (db); db = nullptr; }
             return;
         }
+        sqlite3_busy_timeout (db, 1000);   // the app and a DAW can share this file
         exec ("PRAGMA journal_mode=WAL;");
         exec ("PRAGMA synchronous=NORMAL;");
         // §6.2: keyed on (hash, avers), NOT hash alone. A background refinement
@@ -106,6 +107,7 @@ struct AnalysisCache::Impl
         bool analysisTableExists = false;
         bool hasAnalysisVersionColumn = false;
         bool hasProvenanceColumns = false;
+        bool hasMethodColumn = false;
         sqlite3_stmt* columns = nullptr;
         if (sqlite3_prepare_v2 (db, "PRAGMA table_info(analysis);", -1,
                                 &columns, nullptr) == SQLITE_OK)
@@ -119,6 +121,8 @@ struct AnalysisCache::Impl
                     || (name != nullptr && std::strcmp (name, "avers") == 0);
                 hasProvenanceColumns = hasProvenanceColumns
                     || (name != nullptr && std::strcmp (name, "prov") == 0);
+                hasMethodColumn = hasMethodColumn
+                    || (name != nullptr && std::strcmp (name, "method") == 0);
             }
         }
         sqlite3_finalize (columns);
@@ -132,7 +136,7 @@ struct AnalysisCache::Impl
               "hash TEXT, avers INTEGER, version INTEGER, sr REAL, dur REAL, rms REAL, bpm REAL, "
               "downbeat REAL, bpb INTEGER, key_pc INTEGER, key_min INTEGER, key_conf REAL, "
               "grid BLOB, transients BLOB, tempo BLOB, created INTEGER, "
-              "prov INTEGER, alt_bpm REAL, "
+              "prov INTEGER, alt_bpm REAL, method INTEGER, "
               "PRIMARY KEY (hash, avers));");
 
         // Provenance (which engine produced the grid and key, the low-confidence
@@ -146,6 +150,10 @@ struct AnalysisCache::Impl
             exec ("ALTER TABLE analysis ADD COLUMN prov INTEGER;");
             exec ("ALTER TABLE analysis ADD COLUMN alt_bpm REAL;");
         }
+        // Same reasoning for the method: NULL is method 1, everything stored before
+        // 2026-12-17, and what an older app sharing this file still writes.
+        if (analysisTableExists && ! hasMethodColumn)
+            exec ("ALTER TABLE analysis ADD COLUMN method INTEGER;");
     }
     ~Impl() { if (db) sqlite3_close (db); }
 
@@ -204,15 +212,16 @@ bool AnalysisCache::lookup (const juce::String& hash, TrackAnalysis& out, uint32
 
     sqlite3_stmt* st = nullptr;
     if (sqlite3_prepare_v2 (impl->db,
-            // wantVersion 0 = newest; otherwise the EXACT analysis asked for. A replay
+            // wantVersion 0 = newest by the current method; otherwise the EXACT analysis asked for. A replay
             // must never be silently handed a newer, different one.
-            "SELECT version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,avers,prov,alt_bpm "
-            "FROM analysis WHERE hash=? AND (?2=0 OR avers=?2) "
+            "SELECT version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,avers,prov,alt_bpm,method "
+            "FROM analysis WHERE hash=? AND (avers=?2 OR (?2=0 AND method=?3)) "
             "ORDER BY avers DESC LIMIT 1;", -1, &st, nullptr) != SQLITE_OK)
         return false;
 
     sqlite3_bind_text (st, 1, hash.toRawUTF8(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_int  (st, 2, (int) wantVersion);
+    sqlite3_bind_int  (st, 3, TrackAnalysis::kMethod);
     bool hit = false;
     if (sqlite3_step (st) == SQLITE_ROW && sqlite3_column_int (st, 0) == kSchemaVersion)
     {
@@ -231,6 +240,7 @@ bool AnalysisCache::lookup (const juce::String& hash, TrackAnalysis& out, uint32
         out.analysisVersion = (uint32_t) sqlite3_column_int (st, 13);
         if (sqlite3_column_type (st, 14) != SQLITE_NULL)
             unpackProvenance (sqlite3_column_int (st, 14), (float) sqlite3_column_double (st, 15), out);
+        out.method = sqlite3_column_type (st, 16) == SQLITE_NULL ? 1 : sqlite3_column_int (st, 16);
         hit = true;
     }
     sqlite3_finalize (st);
@@ -245,8 +255,8 @@ void AnalysisCache::store (const juce::String& hash, const TrackAnalysis& a)
     sqlite3_stmt* st = nullptr;
     if (sqlite3_prepare_v2 (impl->db,
             "INSERT OR REPLACE INTO analysis "
-            "(hash,avers,version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,created,prov,alt_bpm) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);", -1, &st, nullptr) != SQLITE_OK)
+            "(hash,avers,version,sr,dur,rms,bpm,downbeat,bpb,key_pc,key_min,key_conf,grid,transients,tempo,created,prov,alt_bpm,method) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);", -1, &st, nullptr) != SQLITE_OK)
         return;
 
     const auto grid  = packDoubles (a.beatGridSamples);
@@ -271,9 +281,26 @@ void AnalysisCache::store (const juce::String& hash, const TrackAnalysis& a)
     sqlite3_bind_int64  (st, 16, (sqlite3_int64) juce::Time::currentTimeMillis());
     sqlite3_bind_int    (st, 17, packProvenance (a));
     sqlite3_bind_double (st, 18, a.alternateBpm);
+    sqlite3_bind_int    (st, 19, a.method);
 
     sqlite3_step (st);
     sqlite3_finalize (st);
+}
+
+void AnalysisCache::storeAsNextVersion (const juce::String& hash, TrackAnalysis& a, uint32_t atLeast)
+{
+    a.analysisVersion = juce::jmax (1u, atLeast);
+    if (! isOpen() || hash.isEmpty()) return;
+    const juce::ScopedLock sl (impl->lock);   // recursive: the calls below take it too
+    impl->exec ("BEGIN IMMEDIATE;");          // and no other process in between
+    if (const auto same = findMatchingVersion (hash, a); same != 0)
+        a.analysisVersion = same;
+    else
+    {
+        a.analysisVersion = juce::jmax (a.analysisVersion, latestVersion (hash) + 1u);
+        store (hash, a);
+    }
+    impl->exec ("COMMIT;");
 }
 
 uint64_t AnalysisCache::hashToUint64 (const juce::String& contentHash)
@@ -292,6 +319,43 @@ uint64_t AnalysisCache::hashToUint64 (const juce::String& contentHash)
 uint64_t AnalysisCache::hashFile64 (const juce::File& audioFile)
 {
     return hashToUint64 (hashFile (audioFile));
+}
+
+bool AnalysisCache::sameStoredContent (const TrackAnalysis& a, const TrackAnalysis& b)
+{
+    // Exactly the fields store() writes, compared the way they come back: floats
+    // go through double and back exactly, vectors are raw bytes, and provenance is
+    // the packed bitfield (alternateBpm only survives when the tempo is disputed).
+    const auto alt = [] (const TrackAnalysis& t)
+    { return t.tempoCheck == TrackAnalysis::TempoCheck::disputed ? t.alternateBpm : 0.0f; };
+    return a.method == b.method
+        && a.sampleRate == b.sampleRate
+        && a.durationSeconds == b.durationSeconds
+        && a.rmsDb == b.rmsDb
+        && a.detectedBpm == b.detectedBpm
+        && a.downbeatSample == b.downbeatSample
+        && a.beatsPerBar == b.beatsPerBar
+        && a.keyPitchClass == b.keyPitchClass
+        && a.keyIsMinor == b.keyIsMinor
+        && a.keyConfidence == b.keyConfidence
+        && a.beatGridSamples == b.beatGridSamples
+        && a.transientAnchorSamples == b.transientAnchorSamples
+        && a.tempoCurve == b.tempoCurve
+        && packProvenance (a) == packProvenance (b)
+        && alt (a) == alt (b);
+}
+
+uint32_t AnalysisCache::findMatchingVersion (const juce::String& hash,
+                                             const TrackAnalysis& analysis) const
+{
+    for (uint32_t v = latestVersion (hash); v >= 1; --v)
+    {
+        TrackAnalysis stored;
+        if (lookup (hash, stored, v) && stored.analysisVersion == v
+            && sameStoredContent (stored, analysis))
+            return v;
+    }
+    return 0;
 }
 
 uint32_t AnalysisCache::latestVersion (const juce::String& hash) const

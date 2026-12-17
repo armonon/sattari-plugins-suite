@@ -1088,6 +1088,7 @@ private:
     void editBlock (const std::function<bool()>& edit);   // one undo step, heard at once
     void refreshChannelBoard();
     void pushBoardPeaks (int deckSlot);
+    bool deckHasWholeStems (int deckSlot) const;   // finished stems, not pieces or quick stems
     stemdeck::blocks::ChannelView modelChannel (int channelIndex) const;
     void goToPerform();
     // Enforces "one primary surface at a time": blanks the perform screen so an
@@ -1107,6 +1108,16 @@ private:
     void showExportCenter();
     void showPerformanceFlow();
     void exportArrangementMixdown (double targetBpm = 0.0);   // 0 = performed tempo
+    // The same export written to a given file, no chooser: for tools and tests.
+    // laneFilter keeps only the lanes it accepts. False when there is nothing to export.
+    struct ArrangementExportResult { bool ok = false; juce::File file; float peak = 0.0f; double integratedLufs = -100.0, truePeakDb = -100.0; };
+    bool exportArrangementMixdownTo (const juce::File& destination, double targetBpm,
+                                     const std::function<bool (int)>& laneFilter = {},
+                                     std::function<void (const ArrangementExportResult&)> onDone = {});
+    struct ArrangementExportPlan;
+    std::shared_ptr<ArrangementExportPlan> buildArrangementExportPlan (const std::function<bool (int)>& laneFilter);
+    void startArrangementExport (std::shared_ptr<ArrangementExportPlan>, juce::File destination, double targetBpm,
+                                 std::function<void (const ArrangementExportResult&)> onDone);
     void exportArrangementMixdownAtTempo();
     double arrangementPerformedBpm (bool& assumed) const;
     void exportSessionPackage();
@@ -1224,6 +1235,7 @@ private:
     juce::String commandTitle (int commandId) const;
     void showQuickInspector();
     void performCommand (int commandId);
+    void requestStems (int deckIndex);       // asks for AI stems, or says why there are none
     void setFocusMode (bool enabled);
     bool focusMode = false;
     bool cpuPressureMode = false;

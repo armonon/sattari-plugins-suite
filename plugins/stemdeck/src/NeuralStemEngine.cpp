@@ -116,6 +116,70 @@ struct NeuralStemEngine::Impl
         cancellationRequested.store (false, std::memory_order_release);
     }
 
+    // The session is open only while a separation runs: it holds about 1.8 GB, and
+    // opening it again takes about 0.5 s. Operations normally run one at a time, but
+    // the last one out closes it, so overlapping calls are safe too.
+    juce::File loadedModel;
+    std::mutex sessionMutex;
+    int sessionUsers = 0;
+
+    struct Operation
+    {
+        explicit Operation (Impl& i) : impl (i)
+        {
+            impl.beginOperation();
+            const std::lock_guard<std::mutex> lock (impl.sessionMutex);
+            ++impl.sessionUsers;
+            if (impl.session != nullptr) return;
+            try { impl.openSession(); }
+            catch (const std::exception& e) { error = juce::String ("ONNX load failed: ") + e.what(); }
+        }
+        ~Operation()
+        {
+            const std::lock_guard<std::mutex> lock (impl.sessionMutex);
+            if (--impl.sessionUsers == 0) impl.session.reset();
+        }
+        Impl& impl;
+        juce::String error;   // empty: the session is open
+        JUCE_DECLARE_NON_COPYABLE (Operation)
+    };
+
+    void openSession()
+    {
+        Ort::SessionOptions opts;
+        // Automatic preparation shares the machine with playback and plugins.
+        // Keep inference bounded rather than occupying every available core.
+        opts.SetIntraOpNumThreads (juce::jlimit (1, 2, juce::SystemStats::getNumCpus() / 2));
+        opts.AddConfigEntry ("session.intra_op.allow_spinning", "0");
+        opts.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
+        // The arena and the memory plan keep their peak for good: 4.8-5.0 GB with them,
+        // 2.7 GB peak without, and the same output bit for bit (2026-12-17).
+        opts.DisableCpuMemArena();
+        opts.DisableMemPattern();
+        // CoreML runs the graph in fp16 on the ANE/GPU, which overflows the
+        // wide DFT reductions in the STFT/ISTFT and yields NaNs. Default to the
+        // fp32 CPU EP for correctness; CoreML is opt-in once validated per model.
+        usingCpu = true;
+        const auto coreMLMode = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_NEURAL_COREML", {}).trim();
+        const bool wantCoreML = coreMLMode == "1" || coreMLMode == "mlprogram";
+        if (wantCoreML)
+        {
+            try
+            {
+                if (coreMLMode == "mlprogram")
+                    opts.AppendExecutionProvider ("CoreML", {
+                        { "ModelFormat", "MLProgram" }, { "MLComputeUnits", "ALL" },
+                        { "RequireStaticInputShapes", "1" },
+                        { "AllowLowPrecisionAccumulationOnGPU", "0" } });
+                else
+                    Ort::ThrowOnError (OrtSessionOptionsAppendExecutionProvider_CoreML (opts, 0));
+                usingCpu = false;
+            }
+            catch (...) { usingCpu = true; }
+        }
+        session = std::make_unique<Ort::Session> (env, loadedModel.getFullPathName().toRawUTF8(), opts);
+    }
+
     bool load (const juce::File& modelFile, juce::String& message)
     {
         ready = false;
@@ -127,35 +191,9 @@ struct NeuralStemEngine::Impl
         }
         try
         {
-            Ort::SessionOptions opts;
-            // Automatic preparation shares the machine with playback and plugins.
-            // Keep inference bounded rather than occupying every available core.
-            opts.SetIntraOpNumThreads (juce::jlimit (1, 2, juce::SystemStats::getNumCpus() / 2));
-            opts.AddConfigEntry ("session.intra_op.allow_spinning", "0");
-            opts.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
-            // CoreML runs the graph in fp16 on the ANE/GPU, which overflows the
-            // wide DFT reductions in the STFT/ISTFT and yields NaNs. Default to the
-            // fp32 CPU EP for correctness; CoreML is opt-in once validated per model.
-            usingCpu = true;
-            const auto coreMLMode = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_NEURAL_COREML", {}).trim();
-            const bool wantCoreML = coreMLMode == "1" || coreMLMode == "mlprogram";
-            if (wantCoreML)
-            {
-                try
-                {
-                    if (coreMLMode == "mlprogram")
-                        opts.AppendExecutionProvider ("CoreML", {
-                            { "ModelFormat", "MLProgram" }, { "MLComputeUnits", "ALL" },
-                            { "RequireStaticInputShapes", "1" },
-                            { "AllowLowPrecisionAccumulationOnGPU", "0" } });
-                    else
-                        Ort::ThrowOnError (OrtSessionOptionsAppendExecutionProvider_CoreML (opts, 0));
-                    usingCpu = false;
-                }
-                catch (...) { usingCpu = true; }
-            }
-
-            session = std::make_unique<Ort::Session> (env, modelFile.getFullPathName().toRawUTF8(), opts);
+            const std::lock_guard<std::mutex> lock (sessionMutex);
+            loadedModel = modelFile;
+            openSession();
 
             {
                 auto in  = session->GetInputNameAllocated (0, alloc);
@@ -326,7 +364,8 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>& input, double s
         outVocals = stemdeck::convertStemRate (v, 44100.0, sampleRate, input.getNumSamples());
         return true;
     }
-    impl->beginOperation();
+    const Impl::Operation operation (*impl);
+    if (operation.error.isNotEmpty()) { message = operation.error; return false; }
 
     const int total = input.getNumSamples();
     if (total < 16) { message = "Input too short"; return false; }
@@ -424,12 +463,14 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
                                           const std::function<void(float)>& onProgress,
                                           juce::String& message,
                                           std::function<bool()> shouldCancel,
-                                          std::function<int64_t()> currentPlayhead)
+                                          std::function<int64_t()> currentPlayhead,
+                                          std::function<std::vector<int64_t>()> focusPoints)
 {
     if (! isAvailable()) { message = "Neural engine has no model loaded"; return false; }
     if (std::abs (sampleRate - 44100.0) > 0.01 || ! std::isfinite (sampleRate))
     { message = "Progressive preview requires 44.1 kHz; use resampled full preparation"; return false; }
-    impl->beginOperation();
+    const Impl::Operation operation (*impl);
+    if (operation.error.isNotEmpty()) { message = operation.error; return false; }
 
     const int64_t total = input.getNumSamples();
     if (total < 16) { message = "Input too short"; return false; }
@@ -469,6 +510,9 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
     std::map<int64_t, Slice> tails;   // window k over tile k+1's head, until k+1 has used it
     std::map<int64_t, Slice> heads;   // window k over its own head, while window k-1 is pending
     std::vector<char> done ((size_t) numSegs, 0);
+    double secondsPerWindow = 0.0;   // running estimate; 0 until the first window is timed
+    double playheadSpeed = 0.0, lastPlayheadMs = 0.0;   // source samples per wall sample
+    int64_t lastPlayhead = 0;
 
     std::vector<float> interleaved ((size_t) (2 * win));
     std::array<std::vector<float>, 4> outWin;
@@ -517,11 +561,35 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
             if (shouldCancel && shouldCancel()) { message = "Neural streaming separation cancelled"; return false; }
             // A cue jump changes the next job, not only the initial ordering.
             // Already completed segments are not recomputed by this pass.
+            // Aim at where the playhead will be when this window lands, not where it
+            // is now: when a window takes longer than the audio it covers (a busy
+            // machine), aiming at "now" never lands under the playhead at all.
+            // The playhead's speed is read from successive positions: a paused deck
+            // gets no lead (its own segment next), one that jumped counts as playing.
             if (currentPlayhead)
             {
-                const auto wanted = juce::jlimit<int64_t> (0, numSegs - 1, currentPlayhead() / hop);
+                const auto position = currentPlayhead();
+                const double wallNow = juce::Time::getMillisecondCounterHiRes();
+                if (lastPlayheadMs > 0.0)
+                {
+                    const double elapsed = 0.001 * (wallNow - lastPlayheadMs) * sampleRate;
+                    const double moved = (double) (position - lastPlayhead);
+                    playheadSpeed = elapsed <= 0.0 ? playheadSpeed
+                                  : (moved < 0.0 || moved > 2.0 * elapsed) ? 1.0
+                                  : juce::jlimit (0.0, 1.5, moved / elapsed);
+                }
+                lastPlayhead = position; lastPlayheadMs = wallNow;
+                const auto lead = (int64_t) (playheadSpeed * secondsPerWindow * sampleRate);
+                auto wanted = juce::jlimit<int64_t> (0, numSegs - 1, (position + lead) / hop);
+                // The playhead's window and the one after it done: hot cues and loop
+                // starts come next, before the rest of the song.
+                if (focusPoints && done[(size_t) wanted] && done[(size_t) juce::jmin (numSegs - 1, wanted + 1)])
+                    for (const auto point : focusPoints())
+                        if (const auto seg = juce::jlimit<int64_t> (0, numSegs - 1, point / hop); ! done[(size_t) seg])
+                        { wanted = seg; break; }
                 stemdeck::prioritizeStemSegment (order, k, wanted, numSegs);
             }
+            const double windowStartMs = juce::Time::getMillisecondCounterHiRes();
             const int64_t seg = order[k];
             const int64_t segStart = seg * hop;
             const int64_t n = tileEnd (seg) - segStart;
@@ -538,6 +606,10 @@ bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>& input,
                 message = ((shouldCancel && shouldCancel()) || impl->cancellationRequested.load (std::memory_order_acquire))
                         ? "Neural separation cancelled" : "Inference failed";
                 return false;
+            }
+            {
+                const double took = 0.001 * (juce::Time::getMillisecondCounterHiRes() - windowStartMs);
+                secondsPerWindow = secondsPerWindow <= 0.0 ? took : 0.5 * secondsPerWindow + 0.5 * took;
             }
 
             // The tile: window k alone, in separate()'s single-window form (w x) * (1 / w).
@@ -625,7 +697,8 @@ bool NeuralStemEngine::separate (const juce::AudioBuffer<float>&, double,
 bool NeuralStemEngine::separateStreaming (const juce::AudioBuffer<float>&, double, int64_t,
                                           const SegmentCallback&,
                                           const std::function<void(float)>&, juce::String& message,
-                                          std::function<bool()>, std::function<int64_t()>)
+                                          std::function<bool()>, std::function<int64_t()>,
+                                          std::function<std::vector<int64_t>()>)
 { message = "Built without ONNX Runtime"; return false; }
 void NeuralStemEngine::cancelPending() noexcept {}
 

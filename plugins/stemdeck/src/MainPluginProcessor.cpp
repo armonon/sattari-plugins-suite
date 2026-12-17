@@ -25,6 +25,8 @@ MainPluginProcessor::MainPluginProcessor()
     // processor's whole lifetime and is the same callable live and on replay.
     eventDispatcher = std::make_unique<stemdeck::events::Dispatcher> (
         [this] (const stemdeck::events::Event& e) { applyEvent (e); });
+    eventDispatcher->setBlockLatch ([this] (const stemdeck::events::Event& e, stemdeck::events::Dispatcher::LatchContext& c) { return prepareBlockEvent (e, c); },
+                                    [this] (const stemdeck::events::Event& e, const stemdeck::events::Dispatcher::LatchContext& c) { applyBlockEvent (e, c); });
 
     // Listen to the full stable parameter surface. mapApvtsId() decides at change
     // time whether the bank currently belongs to a channel. Registering only the
@@ -150,9 +152,10 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
             {
                 // Track cue is true pre-fader audition: turning the channel
                 // fader down must not prevent preparation in headphones.
-                if(currentCueOutput&&channelCue[(size_t)deckSlot].load()&&!musicalScenes.ownsChannel(deckSlot))
-                    for(int c=0;c<juce::jmin(source.getNumChannels(),currentCueOutput->getNumChannels());++c)
-                        currentCueOutput->addFrom(c,0,source,c,0,numSamples,.7f);
+                // Held back to the master's timing (CueDelay.h).
+                if(currentCueOutput&&channelCue[(size_t)deckSlot].load()&&!musicalScenes.ownsChannel(deckSlot)
+                   &&juce::isPositiveAndBelow(deckSlot,kMaxChannels))
+                    cueDelay.add(source,numSamples,cuePreFaderDelay[(size_t)deckSlot],.7f);
                 if (captureCurrentBlock && juce::isPositiveAndBelow (deckSlot, kMaxChannels))
                     deckSourceRecorders[(size_t) deckSlot].captureBlock (source, false, numSamples);
             };
@@ -196,8 +199,7 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
         if (i < kMaxChannels)
         {
             if (currentCueOutput != nullptr && channelCue[(size_t)i].load() && (type!=ChannelType::trackDeck||phrase))
-                for(int c=0;c<juce::jmin(currentCueOutput->getNumChannels(),buf.getNumChannels());++c)
-                    currentCueOutput->addFrom(c,0,buf,c,0,numSamples,.7f);
+                cueDelay.add (buf, numSamples, cuePostChainDelay[(size_t) i], .7f);
             const float send=channelSend[(size_t)i].load()*currentSendGain[(size_t)i];
             if(send>0 && sendBus.getNumSamples()>=numSamples)
                 for(int c=0;c<juce::jmin(sendBus.getNumChannels(),buf.getNumChannels());++c)
@@ -389,6 +391,7 @@ void MainPluginProcessor::refreshLatencyCompensation()
     // Report to the host. Body (time-stretch) latency varies with key-lock, so the
     // reported figure is the stable chain+master part.
     const int masterLat = hostGraph.getChainLatencySamples (HostGraph::Chain::master);
+    masterChainLatencyCached.store (masterLat, std::memory_order_relaxed);
     // The master limiter looks ahead (MasterLimiter.h); its delay is on every output.
     setLatencySamples (maxChainLatency + masterLat + outputLimiter.getLatencySamples());
 }
@@ -811,10 +814,14 @@ void MainPluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     // may still own queued buffers. Finalise the old take using its original
     // clock before rebuilding pools or changing sample-rate metadata.
     if (masterRecorder.isRecording())
-        stopMasterRecording();
+        stopMasterRecording (false);   // callbacks have stopped: do not wait for them
     currentSampleRate = sampleRate;
     preparedBlockSize = samplesPerBlock;
     outputLimiter.prepare (sampleRate);
+    // Cue hold-back: channel compensation (up to 0.5 s, Channel.h), master-chain
+    // plug-ins and the limiter. 1.5 s covers them; longer is clamped.
+    cueDelay.prepare (2, (int) std::ceil (sampleRate * 1.5) + outputLimiter.getLatencySamples(),
+                      juce::jmax (1, samplesPerBlock));
     // Internal live processing and all recorders target the main bus only. The
     // optional cue bus is monitoring-only and must never inflate deck buffers or
     // become part of the printed master.
@@ -851,6 +858,7 @@ void MainPluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     masterFx.prepare (sampleRate, samplesPerBlock, outputChannels);
     smartMaster.prepare (sampleRate);
     liveLoudness.prepare (sampleRate, 2);
+    buildParamSnapshotIndex();
     arrangementPlayer.prepare (sampleRate, samplesPerBlock);
     midiClipPlayer.prepare (sampleRate, samplesPerBlock);
     metronome.prepare (sampleRate);
@@ -892,22 +900,118 @@ juce::AudioProcessorEditor* MainPluginProcessor::createEditor()
 float MainPluginProcessor::getFloatParam (juce::StringRef id) const
 {
     if (auto* value = apvts.getRawParameterValue (id))
-        return value->load();
+        return readParam (value);
     return 0.0f;
 }
 
 bool MainPluginProcessor::getBoolParam (juce::StringRef id) const
 {
     if (auto* value = apvts.getRawParameterValue (id))
-        return value->load() > 0.5f;
+        return readParam (value) > 0.5f;
     return false;
+}
+
+// Inside a block: the value at the block's start. Anywhere else: the live value.
+float MainPluginProcessor::readParam (const std::atomic<float>* p) const noexcept
+{
+    if (p == nullptr) return 0.0f;
+    if (snapshotReady && stemdeck::events::Dispatcher::inAudioBlock())
+    {
+        const auto it = std::lower_bound (snapshotSources.begin(), snapshotSources.end(), p,
+                                          [] (const std::atomic<float>* a, const std::atomic<float>* b) { return a < b; });
+        if (it != snapshotSources.end() && *it == p)
+            return snapshotValues[(size_t) snapshotFront][(size_t) (it - snapshotSources.begin())];
+    }
+    return p->load (std::memory_order_relaxed);
+}
+
+// Message thread, before audio runs (prepareToPlay): the list never changes after.
+void MainPluginProcessor::buildParamSnapshotIndex()
+{
+    if (! snapshotSources.empty()) return;
+    for (auto* param : getParameters())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (param))
+            if (auto* raw = apvts.getRawParameterValue (ranged->getParameterID()))
+                snapshotSources.push_back (raw);
+    std::sort (snapshotSources.begin(), snapshotSources.end());
+    snapshotSources.erase (std::unique (snapshotSources.begin(), snapshotSources.end()), snapshotSources.end());
+    for (auto& v : snapshotValues) v.assign (snapshotSources.size(), 0.0f);
+    snapshotAnnounced = std::make_unique<std::atomic<std::uint32_t>[]> (snapshotSources.size());
+    snapshotAnnouncedCopy.assign (snapshotSources.size(), 0);
+    snapshotAnnouncedSeen.assign (snapshotSources.size(), 0);
+    snapshotHeld.assign (snapshotSources.size(), 0);
+}
+
+// The dispatcher has (or is getting) this parameter's event: blocks may play it.
+void MainPluginProcessor::announceParam (const juce::String& id) noexcept
+{
+    const auto* raw = apvts.getRawParameterValue (id);
+    const auto it = std::lower_bound (snapshotSources.begin(), snapshotSources.end(), raw,
+                                      [] (const std::atomic<float>* a, const std::atomic<float>* b) { return a < b; });
+    if (it != snapshotSources.end() && *it == raw)
+        snapshotAnnounced[(size_t) (it - snapshotSources.begin())].fetch_add (1, std::memory_order_relaxed);
+}
+
+// Audio thread, first thing in a block. RT-safe: fixed-size copies, no locks.
+// The copy is kept only if no UI apply overlapped it (the dispatcher's seqlock);
+// otherwise the block plays the previous copy and the move waits one block.
+void MainPluginProcessor::captureParamSnapshot (int numSamples) noexcept
+{
+    if (eventDispatcher == nullptr) return;
+    if (snapshotSources.empty()) return;
+    // A UI apply takes microseconds, so a copy it overlaps is retried a few times
+    // before the block falls back to the previous one.
+    bool kept = false;
+    auto& back = snapshotValues[(size_t) (1 - snapshotFront)];
+    const bool ownsLatched = eventDispatcher->beginLatched();
+    for (int attempt = 0; attempt < 16 && ownsLatched && ! kept; ++attempt)
+    {
+        const auto begin = eventDispatcher->readBegin();
+        for (size_t i = 0; i < snapshotSources.size(); ++i)
+        {
+            back[i] = snapshotSources[i]->load (std::memory_order_relaxed);
+            snapshotAnnouncedCopy[i] = snapshotAnnounced[i].load (std::memory_order_relaxed);
+        }
+        if (eventDispatcher->readValid (begin))
+        {
+            const auto& front = snapshotValues[(size_t) snapshotFront];
+            const bool mayHold = snapshotReady && eventDispatcher->isCapturing();
+            for (size_t i = 0; i < snapshotSources.size(); ++i)
+            {
+                if (mayHold && back[i] != front[i] && snapshotAnnouncedCopy[i] == snapshotAnnouncedSeen[i]
+                    && snapshotHeld[i] < kMaxHold)
+                {
+                    back[i] = front[i];
+                    ++snapshotHeld[i];
+                    continue;
+                }
+                snapshotAnnouncedSeen[i] = snapshotAnnouncedCopy[i];
+                snapshotHeld[i] = 0;
+            }
+            snapshotFront = 1 - snapshotFront;
+            snapshotHeard = begin;
+            snapshotReady = kept = true;
+        }
+    }
+    if (! kept) ++snapshotFallbacks;
+    else eventDispatcher->applyLatched (snapshotHeard);   // the non-parameter moves up to the same point
+    if (ownsLatched) eventDispatcher->endLatched();
+    juce::ignoreUnused (numSamples);
+    // The block's start is the dispatcher's sounding clock (the previous block's end, or
+    // the take start); beginBlock below in processBlock then moves the clocks on.
+    eventDispatcher->markBlock (snapshotHeard, kept);
 }
 
 void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, juce::MidiBuffer& midi)
 {
     processedAudioBlockCount.fetch_add (1, std::memory_order_relaxed);
     const auto cpuStartTicks = juce::Time::getHighResolutionTicks();
+    lastCallbackTicks.store (cpuStartTicks, std::memory_order_relaxed);
+    lastCallbackThread.store (juce::Thread::getCurrentThreadId(), std::memory_order_relaxed);
     juce::ScopedNoDenormals noDenormals;
+    // From here on this thread reads parameters from the block-start copy.
+    const stemdeck::events::Dispatcher::AudioBlockScope inBlock (eventDispatcher.get());
+    captureParamSnapshot (deviceBuffer.getNumSamples());
 
     // Work only on the main bus. `deviceBuffer` also contains the optional cue
     // channels when enabled, and treating all of it as one master would leak the
@@ -1023,8 +1127,10 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // origin midiCapture and the performance-capture lanes already stamp against, and it is
     // reset to 0 at record start. Message-thread dispatches read the most recent block start,
     // which is the block they landed in. Store is relaxed and atomic — RT-safe.
+    // UI dispatches made while this block runs are stamped at its end, where they
+    // first sound; dispatches from this thread keep blockRecordingStart.
     if (eventDispatcher != nullptr)
-        eventDispatcher->setClockSamples (blockRecordingStart);
+        eventDispatcher->beginBlock (blockRecordingStart, buffer.getNumSamples());
     if (isCapturingPerformance)
         updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
     const bool safePerformance = performanceSafeMode.load (std::memory_order_acquire);
@@ -1116,7 +1222,18 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // Live device input for Input channels (null when the device has no inputs).
     blockCtx.inputAudio       = micCaptured ? &micInput : nullptr;
 
+    blockCtx.landOnGrid = landsOnGrid();
+
     auto channelSnapshot = channelGraph.readForAudio();
+
+    // A track started this block lands with the synced tracks already playing: on the
+    // project grid, unless every one of them is off it (a freely playing sync leader).
+    for (auto& ch : channelSnapshot->channels)
+        if (double phase = 0.0; ch != nullptr && ch->getBody() != nullptr && ch->getBody()->getSyncLandingPhase (phase))
+        {
+            if (std::abs (phase) < 0.01) { blockCtx.syncLandingPhase = 0.0; break; }
+            if (blockCtx.syncLandingPhase == 0.0) blockCtx.syncLandingPhase = phase;
+        }
 
     const int transitionFrom = juce::jlimit (0, kMaxChannels - 1,
         (int) std::round (getFloatParam ("transitionFrom")));
@@ -1129,15 +1246,15 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     for (int stem = 0; stem < 4; ++stem)
         anyMasterStemSolo = anyMasterStemSolo
                          || (masterStemSoloParams[(size_t) stem] != nullptr
-                             && masterStemSoloParams[(size_t) stem]->load (std::memory_order_relaxed) > 0.5f);
+                             && readParam (masterStemSoloParams[(size_t) stem]) > 0.5f);
     for (int stem = 0; stem < 4; ++stem)
     {
         const bool muted = masterStemMuteParams[(size_t) stem] != nullptr
-                        && masterStemMuteParams[(size_t) stem]->load (std::memory_order_relaxed) > 0.5f;
+                        && readParam (masterStemMuteParams[(size_t) stem]) > 0.5f;
         const bool soloed = masterStemSoloParams[(size_t) stem] != nullptr
-                         && masterStemSoloParams[(size_t) stem]->load (std::memory_order_relaxed) > 0.5f;
+                         && readParam (masterStemSoloParams[(size_t) stem]) > 0.5f;
         const float percent = masterStemGainParams[(size_t) stem] != nullptr
-                            ? masterStemGainParams[(size_t) stem]->load (std::memory_order_relaxed)
+                            ? readParam (masterStemGainParams[(size_t) stem])
                             : stemdeck::stemgain::kUnity;
         masterStemScale[(size_t) stem] = (muted || (anyMasterStemSolo && ! soloed))
                                        ? 0.0f : juce::jlimit (0.0f, 3.0f, percent / 100.0f);
@@ -1157,6 +1274,22 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
             if (ch != nullptr)
                 ch->setCompensationSamples (ch->type() == ChannelType::input || musicalScenes.ownsChannel(ch->slotIndex)
                                             ? 0 : maxLat - ch->getTotalLatencySamples());
+
+        // Headphone cue taps, held back by whatever still lies between the tap and
+        // the master output, so cueing and the master stay in time. A channel's
+        // post-chain tap still has its compensation ahead of it; a track's pre-fader
+        // tap also has its stem and channel plug-ins ahead of it. Then the master
+        // chain and the limiter, for both.
+        const int masterDelay = getMasterOutputDelaySamples();
+        for (auto& ch : channelSnapshot->channels)
+            if (ch != nullptr && juce::isPositiveAndBelow (ch->slotIndex, kMaxChannels))
+            {
+                const auto* body = ch->getBody();
+                const bool bypass = body != nullptr && body->bypassChannelLatency();
+                const int comp = bypass ? 0 : ch->getCompensationSamples();
+                cuePostChainDelay[(size_t) ch->slotIndex] = comp + masterDelay;
+                cuePreFaderDelay[(size_t) ch->slotIndex]  = comp + (bypass ? 0 : ch->getChainLatencySamples()) + masterDelay;
+            }
     }
 
     // Solo is mix-wide: resolve it once here, then every channel just reads the flag.
@@ -1392,7 +1525,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     std::array<float, PadBank::numPads> padGains {};
     for (int i = 0; i < PadBank::numPads; ++i)
         if (auto* p = padGainParams[(size_t) i])          // cached — no RT allocation
-            padGains[(size_t) i] = p->load (std::memory_order_relaxed);
+            padGains[(size_t) i] = readParam (p);
     padBank.process (buffer, 0, buffer.getNumSamples(), padGains);
 
     // Arrangement + piano-roll MIDI share one transport (the arrangement playhead),
@@ -1493,10 +1626,11 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
 
     if (isCapturingPerformance)
     {
-        // The limiter's output lags its input by its latency. Drop that many samples
-        // at the start of a take (they belong before it) so the master file lines up
-        // with the channel files; stopMasterRecording appends the matching tail.
-        if (! masterCaptureOpen) { masterCaptureOpen = true; masterCaptureSkip = outputLimiter.getLatencySamples(); }
+        // The master leaves late by its chain's plug-in latency plus the limiter's
+        // lookahead. Drop that many samples at the start of a take (they belong
+        // before it) so the master file lines up with the channel files; the
+        // matching tail is recorded after the stop (stopMasterRecording).
+        if (! masterCaptureOpen) { masterCaptureOpen = true; masterCaptureSkip = masterCaptureDelay = getMasterOutputDelaySamples(); }
         const int skip = juce::jmin (masterCaptureSkip, buffer.getNumSamples());
         masterCaptureSkip -= skip;
         if (skip == 0)
@@ -1509,7 +1643,25 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         }
     }
     else
+    {
         masterCaptureOpen = false;
+        // A take just stopped: its last samples are coming out of the master chain
+        // and limiter now. Record exactly them (stopMasterRecording is waiting).
+        const int tail = masterTailRemaining.load (std::memory_order_acquire);
+        if (tail > 0)
+        {
+            const int n = buffer.getNumSamples();
+            const int off = juce::jmin (masterCaptureSkip, n);
+            masterCaptureSkip -= off;
+            const int count = juce::jmin (tail, n - off);
+            if (count > 0)
+            {
+                const juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), off, count);
+                masterRecorder.captureBlock (part);
+            }
+            masterTailRemaining.store (tail - count, std::memory_order_release);
+        }
+    }
     retrospectiveRecorder.captureBlock (buffer);
     // Live MIDI played during the take (RT-safe ring; converted to beats on read).
     if (isCapturingPerformance && !capturedTypedMidi)
@@ -1520,6 +1672,8 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
 
     // Browser audition is monitoring-only: add it after every capture tap so
     // previewing a candidate never contaminates the performance or master file.
+    if (cueOutput != nullptr)
+        cueDelay.readAdd (*cueOutput, cueOutput->getNumSamples());
     renderLibraryPreview (cueOutput != nullptr ? *cueOutput : buffer);
     if(cueOutput!=nullptr)
         for(int c=0;c<cueOutput->getNumChannels();++c)

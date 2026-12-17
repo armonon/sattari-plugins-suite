@@ -543,14 +543,31 @@ void MainPluginEditor::exportArrangementMixdownAtTempo()
         }), true);
 }
 
-void MainPluginEditor::exportArrangementMixdown (double targetBpm)
+struct MainPluginEditor::ArrangementExportPlan
+{
+    std::vector<MixdownClip> clips;
+    std::vector<MidiClipPlayer::SourceNote> midiNotes;
+    std::vector<MidiClipPlayer::SourceExpression> midiExpression;
+    std::vector<MidiClipPlayer::LaneInstrument> midiInstruments;
+    std::vector<MidiClipPlayer::LaneAutomation> midiAutomation;
+    std::array<float, MidiClipPlayer::numLanes> midiGains {};
+    double midiBpm = 120.0;
+    MixdownMasterSettings master;
+    bool empty() const { return clips.empty() && midiNotes.empty(); }
+};
+
+// What the export would render now: every audible lane's clips with their fades,
+// gains and automation, MIDI, and the master settings. laneFilter, when given,
+// keeps only the lanes it accepts (a stem soloed for a check, for instance).
+std::shared_ptr<MainPluginEditor::ArrangementExportPlan>
+MainPluginEditor::buildArrangementExportPlan (const std::function<bool (int)>& laneFilter)
 {
     const auto& lanes = arrangementView.getClips();
     std::vector<MixdownClip> clips;
     for (int lane = 0; lane < ArrangementRecorderView::numLanes;
          ++lane)
     {
-        if (! arrangementView.laneAudible (lane))
+        if (! arrangementView.laneAudible (lane) || (laneFilter && ! laneFilter (lane)))
             continue;
         const float laneGain =
             arrangementView.laneGainLinear (lane);
@@ -588,11 +605,12 @@ void MainPluginEditor::exportArrangementMixdown (double targetBpm)
         }
     }
 
-    bool hasEditableMidi=false;for(int lane=0;lane<ArrangementRecorderView::numEditableLanes;++lane)hasEditableMidi|=arrangementView.laneAudible(lane)&&arrangementView.numMidiClips(lane)>0;
+    bool hasEditableMidi=false;for(int lane=0;lane<ArrangementRecorderView::numEditableLanes;++lane)hasEditableMidi|=arrangementView.laneAudible(lane)&&(!laneFilter||laneFilter(lane))&&arrangementView.numMidiClips(lane)>0;
     bool usingPrintedMaster = false;
     if (!hasEditableMidi && clips.empty()
         && arrangementView.laneAudible (
-            ArrangementRecorderView::masterLane))
+            ArrangementRecorderView::masterLane)
+        && (! laneFilter || laneFilter (ArrangementRecorderView::masterLane)))
     {
         const int lane = ArrangementRecorderView::masterLane;
         const float laneGain = arrangementView.laneGainLinear (lane);
@@ -636,7 +654,7 @@ void MainPluginEditor::exportArrangementMixdown (double targetBpm)
     for (int lane = 0;
          lane < ArrangementRecorderView::numEditableLanes; ++lane)
     {
-        if (! arrangementView.laneAudible (lane))
+        if (! arrangementView.laneAudible (lane) || (laneFilter && ! laneFilter (lane)))
         {
             midiGains[(size_t) lane] = 0.0f;
             continue;
@@ -708,7 +726,22 @@ void MainPluginEditor::exportArrangementMixdown (double targetBpm)
     if (mixdownMaster.targetLufs < 0.0 && mixdownMaster.limiterCeilingDb >= 0.0f)
         mixdownMaster.limiterCeilingDb = value ("limiterCeiling", -1.0f);
 
-    if (clips.empty() && midiNotes.empty())
+    auto plan = std::make_shared<ArrangementExportPlan>();
+    plan->clips = std::move (clips);
+    plan->midiNotes = std::move (midiNotes);
+    plan->midiExpression = std::move (midiExpression);
+    plan->midiInstruments = std::move (midiInstruments);
+    plan->midiAutomation = std::move (midiAutomation);
+    plan->midiGains = midiGains;
+    plan->midiBpm = midiBpm;
+    plan->master = mixdownMaster;
+    return plan;
+}
+
+void MainPluginEditor::exportArrangementMixdown (double targetBpm)
+{
+    auto plan = buildArrangementExportPlan ({});
+    if (plan->empty())
     {
         recordStatus.setText (
             juce::String::fromUTF8 ("Nothing to export  \xe2\x80\xa2  record, import, or arrange audio first"),
@@ -728,76 +761,91 @@ void MainPluginEditor::exportArrangementMixdown (double targetBpm)
         juce::FileBrowserComponent::saveMode
             | juce::FileBrowserComponent::canSelectFiles
             | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe = juce::Component::SafePointer<MainPluginEditor> (this),
-         chooser, targetBpm, exportedClips = std::move (clips),
-         exportedMidiNotes = std::move (midiNotes), midiBpm, midiGains, mixdownMaster, midiExpression=std::move(midiExpression), midiInstruments=std::move(midiInstruments), midiAutomation=std::move(midiAutomation)]
+        [safe = juce::Component::SafePointer<MainPluginEditor> (this), chooser, targetBpm, plan]
         (const juce::FileChooser& fc) mutable
         {
             if (safe == nullptr) return;
             auto destination = fc.getResult();
             if (destination == juce::File()) return;
-            destination = destination.withFileExtension ("wav");
-            safe->recordStatus.setText (
-                targetBpm > 0.0 ? juce::String ("Rendering final mix at ") + juce::String (targetBpm, 1) + " BPM (key-locked stretch)..." : juce::String ("Rendering final mix..."),
-                juce::dontSendNotification);
-            bool assumedTempo = false;
-            const double performedBpm = safe->arrangementPerformedBpm (assumedTempo);
-            const juce::String tempoNote =
-                targetBpm > 0.0
-                    ? juce::String::fromUTF8 ("  \xe2\x80\xa2  ") + juce::String (performedBpm, 1)
-                          + " -> " + juce::String (targetBpm, 1) + " BPM, key-locked"
-                          + (assumedTempo ? " (performed tempo assumed)" : "")
-                    : juce::String();
-            auto loudness = std::make_shared<ArrangementMixdownJob::LoudnessReport>();
-            auto* job = new ArrangementMixdownJob (
-                    destination,
-                    safe->processorRef.getRecordingSampleRate(),
-                    std::move (exportedClips),
-                    std::move (exportedMidiNotes),
-                    midiBpm,
-                    midiGains,
-                    mixdownMaster,
-                    [safe, tempoNote, retimed = targetBpm > 0.0, loudness] (bool ok, juce::File file, float peak)
-                    {
-                        if (safe == nullptr) return;
-                        if (ok && loudness->integratedLufs > -70.0)
-                        {
-                            safe->recordStatus.setText ("Exported final mix: " + file.getFileName()
-                                + juce::String::fromUTF8 ("  \xe2\x80\xa2  ") + juce::String (loudness->integratedLufs, 1) + " LUFS, "
-                                + juce::String (loudness->truePeakDb, 1) + " dBTP" + tempoNote, juce::dontSendNotification);
-                            file.revealToUser();
-                            return;
-                        }
-                        safe->recordStatus.setText (
-                            ok
-                                ? "Exported final mix: "
-                                      + file.getFileName()
-                                      + juce::String::fromUTF8 ("  \xe2\x80\xa2  peak ")
-                                      + juce::String (
-                                          juce::Decibels::gainToDecibels (
-                                              juce::jmax (
-                                                  peak, 1.0e-9f)),
-                                          1)
-                                      + " dBFS" + tempoNote
-                                : retimed ? juce::String ("Tempo re-export failed: a clip could not be stretched or written")
-                                          : juce::String ("Final mix export failed"),
-                            juce::dontSendNotification);
-                        if (ok) file.revealToUser();
-                    },0,false,std::move(midiExpression),0,0,std::move(midiInstruments),std::move(midiAutomation));
-            job->onLoudness = [loudness] (const ArrangementMixdownJob::LoudnessReport& r) { *loudness = r; };
-            if (targetBpm > 0.0)
-            {
-                // Use the recorded master-tempo curve when the take has one, so a
-                // take whose tempo moved still lands on one target grid.
-                std::vector<std::pair<double, double>> curve;
-                if (! assumedTempo)
-                    for (const auto& p : safe->arrangementView.capturedMasterAutomation().tempoBpm)
-                        curve.emplace_back (p.first, (double) p.second);
-                if (curve.empty()) curve.emplace_back (0.0, performedBpm);
-                job->setTempoRetime (std::move (curve), targetBpm);
-            }
-            safe->uiWorkPool.addJob (job, true);
+            safe->startArrangementExport (std::move (plan), destination.withFileExtension ("wav"), targetBpm, {});
         });
+}
+
+bool MainPluginEditor::exportArrangementMixdownTo (const juce::File& destination, double targetBpm,
+                                                   const std::function<bool (int)>& laneFilter,
+                                                   std::function<void (const ArrangementExportResult&)> onDone)
+{
+    auto plan = buildArrangementExportPlan (laneFilter);
+    if (plan->empty()) return false;
+    startArrangementExport (std::move (plan), destination, targetBpm, std::move (onDone));
+    return true;
+}
+
+void MainPluginEditor::startArrangementExport (std::shared_ptr<ArrangementExportPlan> plan, juce::File destination,
+                                               double targetBpm, std::function<void (const ArrangementExportResult&)> onDone)
+{
+    auto safe = juce::Component::SafePointer<MainPluginEditor> (this);
+    safe->recordStatus.setText (
+        targetBpm > 0.0 ? juce::String ("Rendering final mix at ") + juce::String (targetBpm, 1) + " BPM (key-locked stretch)..." : juce::String ("Rendering final mix..."),
+        juce::dontSendNotification);
+    bool assumedTempo = false;
+    const double performedBpm = safe->arrangementPerformedBpm (assumedTempo);
+    const juce::String tempoNote =
+        targetBpm > 0.0
+            ? juce::String::fromUTF8 ("  \xe2\x80\xa2  ") + juce::String (performedBpm, 1)
+                  + " -> " + juce::String (targetBpm, 1) + " BPM, key-locked"
+                  + (assumedTempo ? " (performed tempo assumed)" : "")
+            : juce::String();
+    auto loudness = std::make_shared<ArrangementMixdownJob::LoudnessReport>();
+    auto* job = new ArrangementMixdownJob (
+            destination,
+            safe->processorRef.getRecordingSampleRate(),
+            std::move (plan->clips),
+            std::move (plan->midiNotes),
+            plan->midiBpm,
+            plan->midiGains,
+            plan->master,
+            [safe, tempoNote, retimed = targetBpm > 0.0, loudness, onDone] (bool ok, juce::File file, float peak)
+            {
+                if (onDone) onDone ({ ok, file, peak, loudness->integratedLufs, loudness->truePeakDb });
+                if (safe == nullptr) return;
+                if (ok && loudness->integratedLufs > -70.0)
+                {
+                    safe->recordStatus.setText ("Exported final mix: " + file.getFileName()
+                        + juce::String::fromUTF8 ("  \xe2\x80\xa2  ") + juce::String (loudness->integratedLufs, 1) + " LUFS, "
+                        + juce::String (loudness->truePeakDb, 1) + " dBTP" + tempoNote, juce::dontSendNotification);
+                    if (! onDone) file.revealToUser();
+                    return;
+                }
+                safe->recordStatus.setText (
+                    ok
+                        ? "Exported final mix: "
+                              + file.getFileName()
+                              + juce::String::fromUTF8 ("  \xe2\x80\xa2  peak ")
+                              + juce::String (
+                                  juce::Decibels::gainToDecibels (
+                                      juce::jmax (
+                                          peak, 1.0e-9f)),
+                                  1)
+                              + " dBFS" + tempoNote
+                        : retimed ? juce::String ("Tempo re-export failed: a clip could not be stretched or written")
+                                  : juce::String ("Final mix export failed"),
+                    juce::dontSendNotification);
+                if (ok && ! onDone) file.revealToUser();
+            },0,false,std::move(plan->midiExpression),0,0,std::move(plan->midiInstruments),std::move(plan->midiAutomation));
+    job->onLoudness = [loudness] (const ArrangementMixdownJob::LoudnessReport& r) { *loudness = r; };
+    if (targetBpm > 0.0)
+    {
+        // Use the recorded master-tempo curve when the take has one, so a
+        // take whose tempo moved still lands on one target grid.
+        std::vector<std::pair<double, double>> curve;
+        if (! assumedTempo)
+            for (const auto& p : safe->arrangementView.capturedMasterAutomation().tempoBpm)
+                curve.emplace_back (p.first, (double) p.second);
+        if (curve.empty()) curve.emplace_back (0.0, performedBpm);
+        job->setTempoRetime (std::move (curve), targetBpm);
+    }
+    safe->uiWorkPool.addJob (job, true);
 }
 
 void MainPluginEditor::exportSessionPackage()

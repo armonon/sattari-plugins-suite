@@ -112,7 +112,7 @@ public:
         const auto rows = L::rows (area, { L::Item::fixed (compact ? 44 : 56, 10, T::gap5), L::Item::fixed (kTitle, 6, T::gap5),
                                            L::Item::flexible (220, 420, 1.0f, 9, 0) });
         auto top = rows[0];
-        close.setBounds (top.removeFromRight (104).withSizeKeepingCentre (104, 36));
+        placeBack (close, top);
         heading = top.withTrimmedRight (T::gap10);
         const auto halves = [&] (juce::Rectangle<int> r) { return L::columns (r, { L::Item::flexible (420, 620, 1.3f, 10, 24), L::Item::flexible (320, 440, 1.0f, 9, 0) }); };
         const auto names = halves (rows[1]), body = halves (rows[2]);
@@ -169,7 +169,7 @@ public:
 private:
     static constexpr int kTitle = 22;
     Facts facts;
-    BlockButton close { "Board", BlockButton::Style::control };
+    BlockButton close { backLabel ("Board"), BlockButton::Style::control };
     std::array<Fill, numTones> tones;
     std::array<std::unique_ptr<BlockButton>, numActs> buttons;
     juce::Rectangle<int> heading;

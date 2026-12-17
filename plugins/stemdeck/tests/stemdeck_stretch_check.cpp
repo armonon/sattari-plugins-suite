@@ -22,6 +22,7 @@
 // Songs are read from disk and never written.
 #include "MainPluginProcessor.h"
 #include "OfflineStretch.h"
+#include "NeuralBeatEngine.h"
 #include <cmath>
 #include <iostream>
 #include <numeric>
@@ -39,6 +40,37 @@ void set (MainPluginProcessor& p, const juce::String& id, float v)
     q->setValueNotifyingHost (q->convertTo0to1 (v));
 }
 
+// Level (dB) of the mono waveform in 4 ms windows, every 2 ms.
+std::vector<float> attackLevels (const Buffer& b, double rate)
+{
+    const int hop = (int) (rate * 0.002), win = 2 * hop; std::vector<float> out;
+    for (int at = 0; at + win <= b.getNumSamples(); at += hop)
+    {
+        double e = 1e-10; for (int i = at; i < at + win; ++i) { const double v = 0.5 * (b.getSample (0, i) + b.getSample (1, i)); e += v * v; }
+        out.push_back ((float) (10.0 * std::log10 (e / win)));
+    }
+    return out;
+}
+// Median time from a beat to the nearest clear attack (a rise of 8 dB or more within
+// 10 ms, the largest in +-80 ms), timed at half the rise. 999 with under 30 of them.
+double attackOffsetMs (const std::vector<float>& level, double rate, const std::vector<double>& beats)
+{
+    const double hop = (int) (rate * 0.002); std::vector<double> off;
+    for (const double beat : beats)
+    {
+        const int c = (int) (beat / hop); if (c < 48 || c + 48 >= (int) level.size()) continue;
+        int top = -1; float rise = 8.0f;
+        for (int k = c - 40; k <= c + 40; ++k) if (const float r = level[(size_t) (k + 5)] - level[(size_t) k]; r > rise) { rise = r; top = k; }
+        if (top < 0) continue;
+        int k = top; while (k < top + 5 && level[(size_t) k] < level[(size_t) top] + 0.5f * rise) ++k;
+        off.push_back ((k * hop + hop - beat) / rate * 1000.0);   // centre of the 4 ms window
+    }
+    if (off.size() < 30) return 999.0;
+    std::nth_element (off.begin(), off.begin() + (long) off.size() / 2, off.end());
+    return off[off.size() / 2];
+}
+
+double gPlayPpq = 0.0;   // project beat at the first output sample of the last play()
 struct LiveSetup { double speed = 1.0; float pitch = 0.0f; int syncMode = 0; };
 // One whole song through the real processor. Returns the output and the tempo the
 // app settled on (0 if it never analysed the song).
@@ -62,6 +94,7 @@ Buffer play (const juce::File& song, double rate, int length, LiveSetup s, doubl
     Buffer out (2, length); Buffer block (2, kBlock); juce::MidiBuffer midi;
     for (int i = 0; i < 200; ++i) { block.clear(); p.processBlock (block, midi); }
     set (p, "deckAPlay", 1.0f);
+    gPlayPpq = p.getTransportSnapshot().ppqPosition;
     for (int at = 0; at < length; at += kBlock)
     {
         block.clear(); p.processBlock (block, midi);
@@ -430,7 +463,7 @@ Fold fold (const std::vector<float>& d, double rate, double bpm, int a, int b)
 // seen; errors up to a quarter beat read correctly. `harmonic` returns which.
 double beatWander (const std::vector<float>& flux, double rate, double bpm, double speed, int* clearWindows = nullptr,
                    const std::vector<float>* songFlux = nullptr, double songBpm = 0, int* harmonic = nullptr,
-                   int* slips = nullptr, int* slipWindows = nullptr)
+                   int* slips = nullptr, int* slipWindows = nullptr, double* placeMs = nullptr)
 {
     const auto d = hits (flux);
     const auto ref = songFlux != nullptr ? hits (*songFlux) : d;
@@ -473,6 +506,10 @@ double beatWander (const std::vector<float>& flux, double rate, double bpm, doub
         const double c1 = std::atan2 (sy, sx) / juce::MathConstants<double>::twoPi;
         int n = 0; for (auto p : p1) { double e = p - c1; e -= std::round (e); n += std::abs (e) > 0.25 ? 1 : 0; }
         if (slips != nullptr) *slips = n;
+        // Where the beat sits on the project grid (output) or on a steady grid at the
+        // song's tempo (song): the circular mean of those x1 phases, in ms. Frame
+        // start convention, so only differences between songs mean anything.
+        if (placeMs != nullptr) *placeMs = p1.empty() ? std::nan ("") : c1 * 60000.0 / bpm;
         if (slipWindows != nullptr) *slipWindows = (int) p1.size();
     }
     if (phases.size() < 8) return -1.0;
@@ -617,6 +654,146 @@ int main (int argc, char** argv)
         }
         return 0;
     }
+    if (argc > 4 && juce::String (argv[4]) == "barcheck")
+    {   // No labels: does the app's beat list sit on the music's hits, and does its
+        // downbeat sit where the music changes? Per song:
+        //  phase  where hits fall between one beat and the next (0 = on the beat,
+        //         0.5 = between beats), in 16-beat stretches whose hits are clearly
+        //         periodic; read on the low band (kick, 50-125 Hz) and on all bands.
+        //  bar    which place in the bar the sound changes most (mean level vector
+        //         of the bar after against the bar before, and beat after against
+        //         beat before); 0 = the app's downbeat. Chance is 1 in beatsPerBar.
+        NeuralBeatEngine beatEngine; beatEngine.loadDefaultModel();
+        std::cout << "beat model " << (beatEngine.isAvailable() ? "loaded" : "MISSING") << std::endl;
+        std::vector<double> attackDsp, attackNeural;
+        juce::AudioFormatManager fm; fm.registerBasicFormats();
+        int n = 0, phaseOn = 0, phaseOff = 0, phaseMid = 0, phaseNone = 0, lowOn = 0, lowOff = 0, lowMid = 0, lowNone = 0;
+        int barAt[2][8] {}; double chunkAgree = 0; int chunkSongs = 0; std::vector<double> onMs;
+        for (int i = 0; i < juce::jmin (most, songs.size()); ++i)
+        {
+            std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (songs[i])); if (rd == nullptr) continue;
+            Buffer b (2, (int) rd->lengthInSamples); rd->read (&b, 0, b.getNumSamples(), 0, true, true);
+            const double rate = rd->sampleRate; const auto f = features (b, rate);
+            // Both engines run here, fresh: the app's analysis cache would answer with
+            // what an older build stored. Same choice between them as the app makes.
+            auto an = TrackAnalyzer::analyze (b, rate); an.sampleRate = rate;
+            const auto dspBeats = an.beatGridSamples; std::vector<double> neuralBeats;
+            if (const auto nb = beatEngine.detect (b, rate); nb.valid && nb.confidence >= 0.35f && nb.beatGridSamples.size() >= 4)
+            {
+                an.beatSource = TrackAnalysis::Source::neural; an.beatGridSamples = neuralBeats = nb.beatGridSamples;
+                an.downbeatSample = nb.downbeatSample; an.beatsPerBar = nb.beatsPerBar;
+                if (nb.detectedBpm > 1.0f) an.detectedBpm = nb.detectedBpm;
+            }
+            {   // Attacks in the waveform itself, 2 ms steps, against each engine's beats.
+                const auto level = attackLevels (b, rate);
+                const double aDsp = attackOffsetMs (level, rate, dspBeats), aNeural = attackOffsetMs (level, rate, neuralBeats);
+                if (aDsp < 900) attackDsp.push_back (aDsp); if (aNeural < 900) attackNeural.push_back (aNeural);
+                std::cout << "    attack after beat: DSP " << juce::String (aDsp, 1) << " ms, neural " << juce::String (aNeural, 1) << " ms (999 = too few clear attacks)\n";
+            }
+            const auto& bt = an.beatGridSamples;
+            if (bt.size() < 40 || an.detectedBpm < 1.0f) { std::cout << songs[i].getFileNameWithoutExtension() << " too few beats\n"; continue; }
+            ++n;
+            // Hit envelopes: all bands (flux) and the low band (rise of 50-125 Hz level).
+            const auto hAll = hits (f.flux);
+            std::vector<float> lowRise (f.bands.size(), 0.0f);
+            for (size_t k = 1; k < f.bands.size(); ++k)
+            {
+                double now = 0, before = 0;
+                for (int q = 0; q < 4; ++q) { now += std::pow (10.0, f.bands[k][(size_t) q] / 10.0); before += std::pow (10.0, f.bands[k - 1][(size_t) q] / 10.0); }
+                lowRise[k] = (float) juce::jmax (0.0, 10.0 * std::log10 ((now + 1e-9) / (before + 1e-9)));
+            }
+            const auto hLow = hits (lowRise);
+            const double centre = 1024.0;   // a frame's hits belong to its window centre
+            auto frameOf = [&] (double sample) { return (int) std::floor ((sample - centre) / kHop); };
+            // Phase of hits against the beat list, per 16-beat stretch.
+            auto phases = [&] (const std::vector<float>& h, int& on, int& off, int& mid, int& none, std::vector<double>* ms)
+            {
+                int songOn = 0, songOff = 0, songMid = 0, clear = 0; std::vector<double> songMs;
+                for (size_t s0 = 0; s0 + 17 < bt.size(); s0 += 16)
+                {
+                    double cx = 0, cy = 0, tot = 1e-12;
+                    for (size_t j = s0; j < s0 + 16; ++j)
+                        for (int k = juce::jmax (0, frameOf (bt[j])); k < juce::jmin ((int) h.size(), frameOf (bt[j + 1])); ++k)
+                        {
+                            const double u = (k * kHop + centre - bt[j]) / (bt[j + 1] - bt[j]);
+                            cx += h[(size_t) k] * std::cos (juce::MathConstants<double>::twoPi * u);
+                            cy += h[(size_t) k] * std::sin (juce::MathConstants<double>::twoPi * u); tot += h[(size_t) k];
+                        }
+                    const auto fo = fold (h, rate, an.detectedBpm, frameOf (bt[s0]), frameOf (bt[s0 + 16]));
+                    if (fo.strength < kClearRatio * fo.noise) continue;
+                    ++clear;
+                    const double ph = std::atan2 (cy, cx) / juce::MathConstants<double>::twoPi;   // -0.5..0.5
+                    if (std::abs (ph) <= 0.1) { ++songOn; songMs.push_back (ph * 60000.0 / an.detectedBpm); }
+                    else if (std::abs (ph) >= 0.4) ++songOff; else ++songMid;
+                }
+                if (clear == 0) { ++none; return std::string ("no clear stretch"); }
+                // A song counts by where most of its clear stretches sit.
+                if (songOn * 2 > clear) ++on; else if (songOff * 2 > clear) ++off; else ++mid;
+                if (ms != nullptr) for (auto x : songMs) ms->push_back (x);
+                std::sort (songMs.begin(), songMs.end());
+                return std::to_string (songOn) + " on / " + std::to_string (songOff) + " off / " + std::to_string (songMid) + " between of " + std::to_string (clear)
+                     + (songMs.empty() ? std::string() : ", on-beat median " + std::to_string ((int) std::lround (songMs[songMs.size() / 2])) + " ms");
+            };
+            const auto pa = phases (hAll, phaseOn, phaseOff, phaseMid, phaseNone, &onMs);
+            const auto pl = phases (hLow, lowOn, lowOff, lowMid, lowNone, nullptr);
+            // Downbeat: level-vector change at each beat, folded by place in the bar.
+            const int m = juce::jlimit (2, 8, an.beatsPerBar);
+            size_t d0 = 0; { double best = 1e18; for (size_t j = 0; j < bt.size(); ++j) if (std::abs (bt[j] - an.downbeatSample) < best) { best = std::abs (bt[j] - an.downbeatSample); d0 = j; } }
+            auto meanBands = [&] (double a, double z, std::array<double, 28>& out)
+            {
+                out.fill (0.0); int c = 0;
+                for (int k = juce::jmax (0, frameOf (a)); k < juce::jmin ((int) f.bands.size(), frameOf (z)); ++k, ++c)
+                    for (int q = 0; q < 28; ++q) out[(size_t) q] += f.bands[(size_t) k][(size_t) q];
+                if (c > 0) for (auto& x : out) x /= c;
+                return c > 0;
+            };
+            std::string bars;
+            for (int scale = 0; scale < 2; ++scale)
+            {
+                const int span = scale == 0 ? m : 1;   // bar against bar, or beat against beat
+                std::vector<double> sum ((size_t) m, 0.0); std::vector<int> cnt ((size_t) m, 0);
+                std::vector<std::vector<double>> perChunk;   // novelty per place, per 8-bar chunk
+                for (size_t j = (size_t) span; j + (size_t) span < bt.size(); ++j)
+                {
+                    std::array<double, 28> before {}, after {};
+                    if (! meanBands (bt[j - (size_t) span], bt[j], before) || ! meanBands (bt[j], bt[j + (size_t) span], after)) continue;
+                    double d = 0; for (int q = 0; q < 28; ++q) d += (after[(size_t) q] - before[(size_t) q]) * (after[(size_t) q] - before[(size_t) q]);
+                    d = std::sqrt (d);
+                    const int place = (int) ((((long) j - (long) d0) % m + m) % m);
+                    sum[(size_t) place] += d; ++cnt[(size_t) place];
+                    const size_t chunk = j / (size_t) (8 * m);
+                    if (perChunk.size() <= chunk) perChunk.resize (chunk + 1, std::vector<double> ((size_t) m, 0.0));
+                    perChunk[chunk][(size_t) place] += d;
+                }
+                int top = 0; for (int q = 1; q < m; ++q) if (sum[(size_t) q] / juce::jmax (1, cnt[(size_t) q]) > sum[(size_t) top] / juce::jmax (1, cnt[(size_t) top])) top = q;
+                ++barAt[scale][top];
+                int agree = 0, chunks = 0;
+                for (auto& c : perChunk) { int t = 0; for (int q = 1; q < m; ++q) if (c[(size_t) q] > c[(size_t) t]) t = q; ++chunks; if (t == 0) ++agree; }
+                if (scale == 0 && chunks > 0) { chunkAgree += (double) agree / chunks; ++chunkSongs; }
+                bars += std::string (scale == 0 ? " | bar-change peak at " : " | beat-change peak at ") + std::to_string (top) + " (8-bar chunks at 0: " + std::to_string (agree) + "/" + std::to_string (chunks) + ")";
+            }
+            std::cout << songs[i].getFileNameWithoutExtension() << " " << juce::String (an.detectedBpm, 2) << " meter " << m << (an.beatSource == TrackAnalysis::Source::neural ? " neural" : " dsp")
+                      << " | hits: " << pa << " | kick: " << pl << bars << std::endl;
+        }
+        std::sort (onMs.begin(), onMs.end());
+        for (auto* v : { &attackDsp, &attackNeural })
+        {
+            std::sort (v->begin(), v->end());
+            if (! v->empty()) std::cout << "  attack after beat, " << (v == &attackDsp ? "DSP" : "neural") << ": median " << juce::String ((*v)[v->size() / 2], 1) << " ms, 10-90% "
+                << juce::String ((*v)[v->size() / 10], 1) << " .. " << juce::String ((*v)[v->size() * 9 / 10], 1) << " ms, " << (int) v->size() << " songs\n";
+        }
+        std::cout << "songs " << n << "\n  beat phase, all hits: mostly on the beat " << phaseOn << ", mostly off (half a beat) " << phaseOff << ", mixed/between " << phaseMid << ", no clear stretch " << phaseNone
+                  << (onMs.empty() ? std::string() : "; on-beat stretches median " + juce::String (onMs[onMs.size() / 2], 1).toStdString() + " ms, 10-90% " + juce::String (onMs[onMs.size() / 10], 1).toStdString() + " .. " + juce::String (onMs[onMs.size() * 9 / 10], 1).toStdString() + " ms")
+                  << "\n  beat phase, kick band: on " << lowOn << ", off " << lowOff << ", mixed " << lowMid << ", no clear stretch " << lowNone << "\n";
+        for (int scale = 0; scale < 2; ++scale)
+        {
+            std::cout << (scale == 0 ? "  bar-change peak at place:" : "  beat-change peak at place:");
+            for (int q = 0; q < 8; ++q) if (barAt[scale][q] > 0) std::cout << " " << q << "=" << barAt[scale][q];
+            std::cout << "\n";
+        }
+        std::cout << "  8-bar chunks whose bar-change peak is the app's downbeat: " << juce::String (chunkSongs > 0 ? 100.0 * chunkAgree / chunkSongs : 0.0, 1) << "% (song average)\n";
+        return 0;
+    }
     if (argc > 4 && juce::String (argv[4]) == "grade")
     {   // Which songs each beat grader can grade, and what each says about the song itself.
         juce::AudioFormatManager fm; fm.registerBasicFormats();
@@ -669,6 +846,87 @@ int main (int argc, char** argv)
                       << "  [" << st[(size_t) (4 * k)].v.size() << " songs]\n";
         return 0;
     }
+    if (argc > 4 && juce::String (argv[4]) == "cues")
+    {   // Cued in the middle of a song, Play pressed off the beat while the project runs.
+        // Where do the song's own analysed beats fall on the project grid? Read from the
+        // playhead (the sound follows it within 1 ms, measured separately), so this
+        // grades the sync, not the beat finder. Old rule first, then the new one.
+        // Args after the mode: first song, for running a few at a time.
+        const int from = argc > 5 ? juce::String (argv[5]).getIntValue() : 0;
+        for (int i = from; i < juce::jmin (from + most, songs.size()); ++i)
+        {
+            MainPluginProcessor p; constexpr double rate = 48000.0;
+            p.prepareToPlay (rate, kBlock); p.loadDeckFileAsync (0, songs[i], true);
+            for (int k = 0; k < 1500 && p.getDeckPath (0) != songs[i].getFullPathName(); ++k) pump (10);
+            for (int k = 0; k < 24000 && p.getDeckAnalysis (0).tempoCheck == TrackAnalysis::TempoCheck::unchecked; ++k) pump (10);
+            pump (200); p.serviceDeferredActions();
+            const auto an = p.getDeckAnalysis (0); const auto& beats = an.beatGridSamples;
+            juce::String line = songs[i].getFileNameWithoutExtension();
+            if (an.detectedBpm <= 1.0f || beats.size() < 64) { std::cout << line << "  no beats" << std::endl; continue; }
+            const double bpm = an.detectedBpm * speed, beatMs = 60000.0 / bpm;
+            line << " " << juce::String (an.detectedBpm, 2) << (BeatSyncEngine::describeFollow (an, an.detectedBpm).follows ? " follows " : " straight");
+            set (p, "hostSync", 0.0f); set (p, "deckAKeyLock", 1.0f); set (p, "beatSync", 1.0f); set (p, "deckASync", 1.0f);
+            set (p, "masterBpm", (float) bpm); set (p, "deckASyncMode", 0.0f);
+            pump (30); p.setNonRealtime (true);
+            Buffer block (2, kBlock); juce::MidiBuffer midi;
+            const auto run = [&] { block.clear(); p.processBlock (block, midi); };
+            p.setPerformanceTransportPlaying (true); set (p, "deckAPlay", 0.0f); run();
+            for (int rule = 0; rule < 2; ++rule)
+            {
+                stemdeck::events::Header h; if (rule == 1) h.reserved = stemdeck::events::kFlagLandsOnGrid;
+                p.adoptStreamRules (h);
+                line << (rule == 0 ? "  OLD" : "  NEW");
+                int c = 0;
+                for (const double place : { 0.25, 0.5, 0.7 })
+                {
+                    const size_t cue = (size_t) ((double) beats.size() * place);
+                    set (p, "deckAPlay", 0.0f); run();
+                    p.seekDeckSeconds (0, beats[cue] / an.sampleRate); p.serviceDeferredActions();
+                    const double wait = p.getTransportSnapshot().ppqPosition + 8.0 + std::array<double, 3> { 0.37, 0.61, 0.18 }[(size_t) c++];
+                    while (p.getTransportSnapshot().ppqPosition < wait) run();
+                    set (p, "deckAPlay", 1.0f);
+                    std::vector<double> off; double lastSrc = -1, lastPpq = 0; size_t next = cue;
+                    for (int b = 0; b < (int) (40.0 * rate / kBlock); ++b)
+                    {
+                        run();
+                        const double src = p.getDeckPlayheadSeconds (0) * an.sampleRate;
+                        const double ppq = p.getTransportSnapshot().ppqPosition + kBlock / rate * bpm / 60.0;   // both at the block's end
+                        if (lastSrc >= 0 && src > lastSrc)
+                        {
+                            while (next < beats.size() && beats[next] <= lastSrc) ++next;
+                            for (; next < beats.size() && beats[next] <= src; ++next)
+                            { const double at = lastPpq + (ppq - lastPpq) * (beats[next] - lastSrc) / (src - lastSrc); off.push_back ((at - std::round (at)) * beatMs); }
+                        }
+                        lastSrc = src; lastPpq = ppq;
+                        if (b % 256 == 0) p.serviceDeferredActions();
+                    }
+                    if (off.size() < 16)
+                    { line << " -(" << (int) off.size() << " beats, cue " << juce::String (beats[cue] / an.sampleRate, 1) << "s, at "
+                           << juce::String (lastSrc / an.sampleRate, 1) << "s, play " << p.parameters().getRawParameterValue ("deckAPlay")->load() << ")"; continue; }
+                    // How many beats are within 20 ms, and the middle one's place.
+                    int in = 0; for (double o : off) in += std::abs (o) <= 20.0;
+                    auto v = off; std::sort (v.begin(), v.end());
+                    line << " " << juce::String (v[v.size() / 2], 1) << "ms/" << juce::String (100 * in / (int) off.size()) << "%";
+                    if (rule == 0) continue;
+                    // How even the analysed beats are there: the share within 20 ms of a straight
+                    // line through the 16 around each. No smooth speed can place more than that.
+                    int even = 0, seen = 0;
+                    for (size_t b = cue; b < juce::jmin (cue + off.size(), beats.size()); ++b)
+                    {
+                        const size_t lo = b > 8 ? b - 8 : 0, hi = juce::jmin (lo + 17, beats.size());
+                        double mx = 0, my = 0, xy = 0, xx = 0; const double k = (double) (hi - lo);
+                        for (size_t j = lo; j < hi; ++j) { mx += (double) j / k; my += beats[j] / k; }
+                        for (size_t j = lo; j < hi; ++j) { xy += ((double) j - mx) * (beats[j] - my); xx += ((double) j - mx) * ((double) j - mx); }
+                        const double r = (beats[b] - my - xy / xx * ((double) b - mx)) / an.sampleRate * 1000.0 / speed;
+                        even += std::abs (r) <= 20.0; ++seen;
+                    }
+                    line << "(even " << 100 * even / juce::jmax (1, seen) << "%)";
+                }
+            }
+            std::cout << line << std::endl;
+        }
+        return 0;
+    }
     if (argc > 4 && juce::String (argv[4]) == "modes")
     {   // Live tempo change under each sync mode: does the beat stay on the project grid,
         // and are the hits still sharp? Every song is listed; the grid figure needs a
@@ -691,7 +949,7 @@ int main (int argc, char** argv)
             for (int m = 0; m < 4; ++m)
             {
                 if (! which.containsChar ((juce::juce_wchar) ('0' + m))) continue;
-                double bpm = 0; Buffer o;
+                double bpm = 0, ppq0 = std::nan (""); Buffer o;
                 const juce::File cached = cacheDir.isEmpty() ? juce::File() : juce::File (cacheDir).getChildFile (songs[i].getFileNameWithoutExtension()
                                               + "-m" + juce::String (m) + "-x" + juce::String (speed, 6) + ".flac");
                 const juce::File cachedBpm = cached.withFileExtension ("bpm");
@@ -699,13 +957,14 @@ int main (int argc, char** argv)
                 {
                     std::unique_ptr<juce::AudioFormatReader> cr (fm.createReaderFor (cached));
                     if (cr != nullptr) { o.setSize (2, (int) cr->lengthInSamples); cr->read (&o, 0, o.getNumSamples(), 0, true, true);
-                                         bpm = cachedBpm.loadFileAsString().getDoubleValue(); }
+                                         const auto t = juce::StringArray::fromTokens (cachedBpm.loadFileAsString(), " ", "");
+                                         bpm = t[0].getDoubleValue(); if (t.size() > 1) ppq0 = t[1].getDoubleValue(); }
                 }
                 if (bpm <= 1.0)
                 {
                     BeatSyncEngine::strictFollowsBeats = (m != 3);
                     o = play (songs[i], rate, (int) (b.getNumSamples() / speed) - (int) rate, { speed, 0.0f, m == 3 ? 0 : m }, bpm);
-                    BeatSyncEngine::strictFollowsBeats = true;
+                    BeatSyncEngine::strictFollowsBeats = true; ppq0 = gPlayPpq;
                     if (cached != juce::File() && bpm > 1.0)
                     {
                         // 24-bit FLAC: the onset and pitch measures do not need float, and
@@ -715,7 +974,7 @@ int main (int argc, char** argv)
                         if (auto stream = cached.createOutputStream())
                             if (std::unique_ptr<juce::AudioFormatWriter> w (flac.createWriterFor (stream.get(), rate, 2, 24, {}, 0)); w != nullptr)
                             { stream.release(); w->writeFromAudioSampleBuffer (o, 0, o.getNumSamples()); }
-                        cachedBpm.replaceWithText (juce::String (bpm, 6));
+                        cachedBpm.replaceWithText (juce::String (bpm, 6) + " " + juce::String (ppq0, 9));
                     }
                 }
                 if (bpm <= 1.0) { line << "  no tempo"; break; }

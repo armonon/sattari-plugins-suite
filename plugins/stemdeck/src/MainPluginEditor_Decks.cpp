@@ -218,6 +218,14 @@ static std::vector<float> extractFilePeaksBounded (const juce::File& file, int b
     return out;
 }
 
+bool MainPluginEditor::deckHasWholeStems (int slot) const
+{
+    for (int lane = DeckPlayer::drumsStem; lane <= DeckPlayer::vocalsStem; ++lane)
+        if (const auto audio = processorRef.deckAt (slot).getStemAudio (lane); audio != nullptr && audio->progressive == nullptr)
+            return true;
+    return false;
+}
+
 // Extract overview + per-stem peaks for a deck on a worker thread (no blocking work
 // on the UI thread, §8), then push them to the region on the message thread. Stem
 // columns fall back to the full mix when that lane has no separated audio.
@@ -244,7 +252,9 @@ void MainPluginEditor::refreshDeckWaveData (int i)
                       : extractPeaks (full->audio, 2048);
         std::array<std::vector<float>, 4> stemPk;
         for (int l = 0; l < 4; ++l)
-            if (st[(size_t) l] && st[(size_t) l]->numSourceSamples() > 0)
+            // Stems still arriving in pieces (or quick stems) have no whole file to
+            // measure: leave them empty, so the song's own picture is used below.
+            if (st[(size_t) l] && st[(size_t) l]->progressive == nullptr && st[(size_t) l]->numSourceSamples() > 0)
                 stemPk[(size_t) l] = st[(size_t) l]->streamed != nullptr
                     ? extractFilePeaksBounded (juce::File (st[(size_t) l]->path), 2048)
                     : extractPeaks (st[(size_t) l]->audio, 2048);

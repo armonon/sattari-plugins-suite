@@ -67,7 +67,7 @@ public:
         mic.configure ("Microphone", false, 0.5, stemdeck::tokens::blockInk, stemdeck::tokens::barText);
         mic.setTitle ("Microphone level"); mic.setReadoutWidth (66);
         mic.onValueChange = [this] { if (onMicLevel) onMicLevel ((float) mic.getValue()); };
-        close.setTitle ("Back to Perform");
+        close.setTitle ("Back to the board");
         close.onClick = [this] { if (onClose) onClose(); };
         addAndMakeVisible (mic); addAndMakeVisible (close);
     }
@@ -75,6 +75,7 @@ public:
     void setOn (Tool t, bool on) { buttons[(size_t) t]->setOn (on); }
     void setAvailable (Tool t, bool can) { buttons[(size_t) t]->setEnabled (can); }
     void showMic (float norm, const juce::String& text) { mic.show (norm, text); }
+    const juce::String& statusWords() const noexcept { return status; }
     void setStatus (const juce::String& s) { if (s != status) { status = s; repaint(); } }
     juce::Slider& micSlider() { return mic; }
     juce::Button& button (Tool t) { return *buttons[(size_t) t]; }
@@ -88,7 +89,7 @@ public:
         foot = area.removeFromBottom (60);
         area.reduce (kMargin, 0);
         auto top = area.removeFromTop (52);
-        close.setBounds (top.removeFromRight (76).withSizeKeepingCentre (76, 36));
+        placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
 
@@ -143,7 +144,7 @@ private:
 
     std::array<std::unique_ptr<BlockButton>, numTools> buttons;
     Fill mic;
-    BlockButton close { "Close", BlockButton::Style::control };
+    BlockButton close { backLabel ("Board"), BlockButton::Style::control };
     juce::Rectangle<int> heading, foot, footWords, rack;
     std::array<juce::Rectangle<int>, 4> titles;
     juce::String status;

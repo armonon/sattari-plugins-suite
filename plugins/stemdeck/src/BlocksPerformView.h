@@ -42,13 +42,15 @@ struct ChannelView
     float meter = 0.0f;               // live level for inputs/instruments
     double positionSeconds = 0.0, totalSeconds = 0.0;
     std::array<bool, kNumStems> soloed {};
-    bool separated = false;           // real per-stem audio exists; else a live split
+    bool separated = false;           // finished per-stem audio exists; else quick or partial stems
     bool canPlay = true;
     double bpm = 0.0, trackBpm = 0.0;  // as it plays now / as it was made
     bool bpmUnsure = false, keyUnsure = false;
     juce::String key, clashesWith;    // "8A"; letter of a heard channel in a clashing key
     int beatsPerBar = 4;
     bool hasBeats = false;
+    bool gridWaiting = false;         // a newer beat grid is ready for this channel
+    bool gridHeldByTake = false;      // ...and a take is running, so it waits for the stop
 };
 
 struct Crossfade
@@ -236,8 +238,12 @@ public:
         draw (r.withTrimmedLeft (x), T::c (T::blockOff), T::c (T::fgPrimary));
         if (meter > 0.0f)
         {
-            g.setColour (T::c (T::blockBas));
-            g.fillRect (r.withHeight (4.0f).withBottomY (r.getBottom()).withWidth (r.getWidth() * juce::jmin (1.0f, meter)));
+            // Light on the ink part, grey on the rest: never a stem colour.
+            const auto strip = r.withHeight (4.0f).withBottomY (r.getBottom()).withWidth (r.getWidth() * juce::jmin (1.0f, meter));
+            g.setColour (T::c (T::barMeter));
+            g.fillRect (strip.getIntersection (r.withWidth (x)));
+            g.setColour (T::c (T::fgMuted));
+            g.fillRect (strip.getIntersection (r.withTrimmedLeft (x)));
         }
         paintkit::focusRing (g, *this, T::c (T::fgFaint));
     }
@@ -305,14 +311,27 @@ public:
         const bool on = getToggleState();
         auto face = T::c (T::blockOff), text = T::c (T::fgPrimary);
         if ((style == Style::play || style == Style::toggle) && on)  { face = T::c (T::blockInk); text = T::c (T::barText); }
-        if (style == Style::bar)         { face = on ? T::c (T::blockBas) : T::c (T::barControl); text = on ? T::c (T::blockInk) : T::c (T::barText); }
+        if (style == Style::bar)         { face = on ? T::c (T::barMeter) : T::c (T::barControl); text = on ? T::c (T::blockInk) : T::c (T::barText); }
         if (style == Style::bar && accent >= 0 && isEnabled()) { face = T::blockFill (accent); text = T::c (T::blockInk); }
         if (style == Style::barPrimary)  { face = T::c (T::barText); text = T::c (T::blockInk); }
-        const float alpha = isEnabled() ? 1.0f : 0.4f;
-        if (over || down)
+        // Disabled: an outline with muted words. Clearly off, still readable (AA);
+        // the old 40% fade put the words at about 2.6:1.
+        const float alpha = 1.0f;
+        const bool dark = style == Style::bar || style == Style::barPrimary;
+        if (! isEnabled())
+        {
+            face = juce::Colours::transparentBlack;
+            text = T::c (dark ? T::barTextDim : T::fgMuted);
+        }
+        else if (over || down)
             face = face.interpolatedWith (style == Style::bar && ! on && accent < 0 ? T::c (T::barText) : T::c (T::blockInk), down ? 0.16f : 0.08f);
         g.setColour (face.withMultipliedAlpha (alpha));
         g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+        if (! isEnabled())
+        {
+            g.setColour (T::c (dark ? T::barControl : T::borderSubtle));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), T::radiusControl, 1.0f);
+        }
         if (style == Style::play)
         {
             const float side = juce::jmin (14.0f, (float) getHeight() * 0.3f);
@@ -331,6 +350,18 @@ private:
     Style style;
     int accent = -1;
 };
+
+// Every page's way back: top left, one size, "<- Board" / "<- Channel".
+inline juce::String backLabel (const char* destination)
+{
+    return juce::String (juce::CharPointer_UTF8 ("\xe2\x86\x90 ")) + destination;
+}
+inline void placeBack (juce::Component& back, juce::Rectangle<int>& top)
+{
+    namespace T = stemdeck::tokens;
+    back.setBounds (top.removeFromLeft (T::backButtonWidth).withSizeKeepingCentre (T::backButtonWidth, T::backButtonHeight));
+    top.removeFromLeft (T::gap10);
+}
 
 // Tempo and key: what the track plays at now. Click for the full tool.
 class ReadoutButton : public juce::Button
@@ -352,7 +383,7 @@ public:
         g.setColour (face);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
         auto r = getLocalBounds().reduced (T::gap6, 0);
-        g.setColour (T::c (tone == Tone::unsure ? T::warn : tone == Tone::clash ? T::danger : T::fgPrimary));
+        g.setColour (T::c (tone == Tone::unsure ? T::warn : tone == Tone::clash ? T::dangerInk : T::fgPrimary));
         g.setFont (T::display (16.0f));
         const int w = unit.isEmpty() ? r.getWidth() : (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), value)) + T::gap3;
         g.drawText (value, r.removeFromLeft (juce::jmin (w, r.getWidth())), unit.isEmpty() ? juce::Justification::centred : juce::Justification::centredLeft, false);
@@ -535,7 +566,7 @@ public:
             juce::Path clip; clip.addRoundedRectangle (r, T::radiusControl);
             juce::Graphics::ScopedSaveState save (g);
             g.reduceClipRegion (clip);
-            g.setColour (T::c (T::blockBas).withAlpha (0.35f));
+            g.setColour (T::c (T::blockInk).withAlpha (0.14f));
             g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jmin (cx, x), r.getY(), juce::jmax (cx, x), r.getBottom()));
         }
         g.setColour (T::c (T::barText));
@@ -566,6 +597,7 @@ public:
         std::function<void (float norm)>                       onFilter;
         std::function<void()>                                  onToggleLoop, onToggleEcho;
         std::function<void (int channel)>                      onTempo, onKey;
+        std::function<bool (int channel)>                      onApplyGrid;       // false = refused
         std::function<void (float norm)>                       onCrossfade;
         std::function<void (bool right)>                       onPickCrossfade;   // which channel is on that end
         std::function<void()>                                  onLineUp;
@@ -630,6 +662,9 @@ public:
     juce::Slider& crossfader() noexcept { return cross; }
     juce::Button& lineUpButton() noexcept { return lineUp; }
     juce::Button& crossfadeEnd (bool right) noexcept { return right ? crossRight : crossLeft; }
+    juce::Button* gridChip (int channel) const
+    { return juce::isPositiveAndBelow (channel, (int) columns.size()) ? &columns[(size_t) channel]->grid : nullptr; }
+    const MixSentence& barSentence() const noexcept { return sentence; }
     struct Readouts { ReadoutButton* tempo = nullptr; ReadoutButton* key = nullptr; BeatCounter* beats = nullptr; };
     Readouts readouts (int channel) const
     {
@@ -709,7 +744,7 @@ public:
                 const auto r = col.sourcePanel.toFloat();
                 g.setColour (T::c (T::blockOff));
                 g.fillRoundedRectangle (r, T::radiusControl);
-                g.setColour (T::c (T::blockOth));
+                g.setColour (T::c (T::fgMuted));
                 const float lit = r.getHeight() * juce::jlimit (0.0f, 1.0f, c.meter);
                 if (lit > 2.0f) g.fillRoundedRectangle (r.withTop (r.getBottom() - lit), T::radiusControl);
                 g.setColour (T::c (T::fgPrimary));
@@ -735,7 +770,7 @@ public:
         g.setFont (T::display (18.0f));
         const bool tall = words.getHeight() >= 62;          // room for two lines of detail
         g.drawFittedText (sentence.headline, words.removeFromTop (tall ? words.getHeight() * 2 / 5 : words.getHeight() / 2).withTrimmedBottom (-1), juce::Justification::bottomLeft, 1, 0.8f);
-        g.setColour (T::c (sentence.clash ? T::blockVox : T::barTextDim));
+        g.setColour (T::c (sentence.clash ? T::barWarn : T::barTextDim));
         g.setFont (T::ui (T::tBody));
         g.drawFittedText (sentence.detail, words.withTrimmedTop (3), juce::Justification::topLeft, tall ? 2 : 1, 1.0f);
 
@@ -749,7 +784,7 @@ public:
                 const float norm = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
                 g.setColour (T::c (T::barControl));
                 g.fillRect (row);
-                g.setColour (T::c (db > -0.3f ? T::blockVox : T::blockBas));
+                g.setColour (T::c (db > -0.3f ? T::barMeterHot : T::barMeter));
                 g.fillRect (row.withWidth (row.getWidth() * norm));
             }
         }
@@ -814,7 +849,7 @@ private:
                 g.drawFittedText ("Drop a track here", text.removeFromTop (30), juce::Justification::centred, 1);
                 g.setColour (T::c (T::fgMuted));
                 g.setFont (T::ui (T::tBody));
-                g.drawFittedText ("or click to add a mic or instrument", text, juce::Justification::centredTop, 1);
+                g.drawFittedText ("or click to choose a song, a mic or an instrument", text, juce::Justification::centredTop, 1);
             }
             paintkit::focusRing (g, *this, T::c (T::fgPrimary));
         }
@@ -833,9 +868,12 @@ private:
         LevelBar level;
         ReadoutButton tempo, key;
         BeatCounter beats;
+        BlockButton grid { "New grid", BlockButton::Style::toggle };
+        bool gridShown = false, compactLayout = false;
 
         void layout (juce::Rectangle<int> r, bool compact)
         {
+            compactLayout = compact;
             namespace T = stemdeck::tokens;
             namespace L = stemdeck::layout;
             bounds = r;
@@ -858,12 +896,16 @@ private:
             auto place = [] (juce::Component& c, juce::Rectangle<int> b) { c.setVisible (! b.isEmpty()); c.setBounds (b); };
             place (play, isTrack && ! header.isEmpty() ? header.withLeft (header.getRight() - header.getHeight()) : juce::Rectangle<int>());
             place (position, isTrack ? rows[pos] : juce::Rectangle<int>());
+            // The grid chip only takes room while a new grid waits; the beat counter yields to it.
+            const int gridW = gridShown ? 84 : 0;
             const std::vector<L::Item> facts {
                 L::Item::flexible (64, 96, 0.0f, 9, T::gap5),
                 L::Item::flexible (44, 52, 0.0f, 8, T::gap5),
-                L::Item::flexible (56, 56, 1.0f, 6, 0) };
+                L::Item::flexible (gridShown ? 32 : 0, 56, 1.0f, 6, gridShown ? T::gap5 : 0),
+                L::Item::flexible (gridW, gridW, 0.0f, 7, 0) };
             const auto cells = L::columns (isTrack ? rows[info] : juce::Rectangle<int>(), facts);
             place (tempo, cells[0]); place (key, cells[1]); place (beats, cells[2]);
+            place (grid, gridShown ? cells[3] : juce::Rectangle<int>());
             for (int s = 0; s < kNumStems; ++s)
                 if (stems[(size_t) s] != nullptr) place (*stems[(size_t) s], rows[(size_t) (b0 + s)]);
             sourcePanel = isTrack ? juce::Rectangle<int>() : rows[b0];
@@ -886,6 +928,9 @@ private:
             for (auto* comp : { (juce::Component*) &raw->play, (juce::Component*) &raw->more,
                                 (juce::Component*) &raw->position, (juce::Component*) &raw->level,
                                 (juce::Component*) &raw->tempo, (juce::Component*) &raw->key, (juce::Component*) &raw->beats }) addAndMakeVisible (*comp);
+            addChildComponent (raw->grid);
+            raw->grid.setComponentID ("new-grid");
+            raw->grid.onClick = [this, i] { applyGrid (i); };
             raw->play.onClick = [this, i] { if (callbacks.onTogglePlay) callbacks.onTogglePlay (i); };
             raw->more.onClick = [this, i] { if (callbacks.onMore) callbacks.onMore (i); };
             raw->tempo.onClick = [this, i] { if (callbacks.onTempo) callbacks.onTempo (i); };
@@ -923,6 +968,7 @@ private:
             col.level.setMeter (c.mix.isTrack ? 0.0f : c.meter);
             col.position.set (c.positionSeconds, c.totalSeconds);
             if (c.mix.isTrack) showReadouts (col.tempo, col.key, c);
+            showGridChip (col, c);
             const float head = c.totalSeconds > 0.0 ? (float) (c.positionSeconds / c.totalSeconds) : 0.0f;
             for (int s = 0; s < kNumStems; ++s)
                 if (auto* b = col.stems[(size_t) s].get())
@@ -957,7 +1003,12 @@ private:
             headerSignature = signature;
             for (const auto& col : columns) { repaint (col->header); if (! col->isTrack) repaint (col->sourcePanel); }
         }
-        const auto next = describeMix (mixes);
+        auto next = describeMix (mixes);
+        if (notice.headline.isNotEmpty())
+        {
+            if (juce::Time::getMillisecondCounter() < noticeUntil) next = notice;
+            else notice = {};
+        }
         if (next.headline != sentence.headline || next.detail != sentence.detail) { sentence = next; repaint (barBounds); }
         repaint (meterBounds);
 
@@ -975,6 +1026,34 @@ private:
         swap.setEnabled (pair.first >= 0);
         name (swap, pair.first >= 0 ? "Swap " + mixes[(size_t) pair.first].letter + " and " + mixes[(size_t) pair.second].letter : "Swap all stems");
         name (master, model.lufs > -70.0 ? juce::String (model.lufs, 1) + " LUFS" : juce::String ("Master"));
+    }
+
+    // A newer beat grid (the neural pass) is ready. Shown while stopped or mid-take; a take
+    // keeps one grid from start to stop, so mid-take the tap explains instead of applying.
+    void showGridChip (Column& col, const ChannelView& c)
+    {
+        const bool show = c.mix.isTrack && c.mix.loaded && c.gridWaiting;
+        if (show != col.gridShown) { col.gridShown = show; if (! col.bounds.isEmpty()) col.layout (col.bounds, col.compactLayout); }
+        col.grid.setOn (show && ! c.gridHeldByTake);
+        const auto say = c.gridHeldByTake
+            ? "Channel " + c.mix.letter + " has a new beat grid. It is used when the take ends, so this take stays on one grid."
+            : c.mix.playing
+                ? "Channel " + c.mix.letter + " has a new beat grid. Tap to use it now; the beat lines may move a little."
+                : "Channel " + c.mix.letter + " has a new beat grid. Tap to use it.";
+        if (col.grid.getTitle() != say) { col.grid.setTitle (say); col.grid.setTooltip (say); }
+    }
+    void applyGrid (int i)
+    {
+        if (! juce::isPositiveAndBelow (i, (int) model.channels.size())) return;
+        const auto& c = model.channels[(size_t) i];
+        const bool applied = callbacks.onApplyGrid && callbacks.onApplyGrid (i);
+        if (applied) return;
+        notice.headline = c.gridHeldByTake ? "New grid for " + c.mix.letter + " after the take"
+                                           : "New grid for " + c.mix.letter + " not used";
+        notice.detail = c.gridHeldByTake ? juce::String ("A take keeps one grid so it replays exactly. Stop to use the new one.")
+                                         : juce::String ("It no longer matches the track on this channel.");
+        noticeUntil = juce::Time::getMillisecondCounter() + 5000;
+        pushState();
     }
 
     // The model arrives about ten times a second, which is too coarse to show a beat.
@@ -1050,7 +1129,8 @@ private:
     std::vector<std::unique_ptr<Column>> columns;
     int firstColumn = 0, visibleColumns = 0;
     float wheel = 0.0f;
-    MixSentence sentence;
+    MixSentence sentence, notice;
+    juce::uint32 noticeUntil = 0;
     juce::String headerSignature;
     juce::Rectangle<int> barBounds, sentenceBounds, meterBounds;
     AddSlot addColumn;

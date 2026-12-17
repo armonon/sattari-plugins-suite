@@ -182,10 +182,11 @@ void MainPluginEditor::refreshBlocksArrange()
         {
             // Hosted stem plug-ins are printed into the blocks. Only the ones that
             // could not be are named, with the reason.
-            juce::StringArray rough, plugins, unnamed;
+            juce::StringArray rough, fast, plugins, unnamed;
             for (const auto& c : *prints)
             {
-                if (! c.separated) rough.add (c.letter);
+                if (c.fastTier) fast.add (c.letter);
+                else if (! c.separated) rough.add (c.letter);
                 bool named = false;
                 for (int stem = 0; stem < (int) c.pluginsLeftOut.size(); ++stem)
                     if (c.pluginsLeftOut[(size_t) stem].isNotEmpty())
@@ -196,6 +197,9 @@ void MainPluginEditor::refreshBlocksArrange()
                 if (c.stemPluginsUsed && ! named) unnamed.add (c.letter);
             }
             if (! rough.isEmpty()) note = blk::joinWords (rough) + (rough.size() == 1 ? " uses" : " use") + " the quick split, so its stems are rough.";
+            if (! fast.isEmpty())
+                note << (note.isEmpty() ? "" : " ") << blk::joinWords (fast) << " played the quick stems made while the song loaded, so "
+                     << (fast.size() == 1 ? "its blocks are" : "their blocks are") << " those, as heard.";
             if (! plugins.isEmpty()) note << (note.isEmpty() ? "" : " ") << "Left out of these blocks, " << plugins.joinIntoString ("; ") << ".";
             if (! unnamed.isEmpty()) note << (note.isEmpty() ? "" : " ") << "A plug-in used on the stems of " << blk::joinWords (unnamed) << " during the take was removed before it ended, so it is not in these blocks.";
         }

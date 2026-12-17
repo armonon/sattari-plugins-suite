@@ -180,8 +180,8 @@ private:
     juce::TextButton    addFolderButton { "+ Folder" };
     juce::TextButton    removeFolderButton { "Remove" };
     juce::TextButton    clearButton     { "Clean" };
-    juce::TextButton    loadButton      { "Load Selected" };
-    juce::TextButton    queueButton     { "Queue Selected" };
+    juce::TextButton    loadButton      { "Load selected" };
+    juce::TextButton    queueButton     { "Queue selected" };
     juce::TextButton    previewButton   { "Preview" };
     juce::TextButton    stopPreviewButton { "Stop" };
     juce::Slider        previewPosition;
@@ -209,6 +209,7 @@ private:
     std::array<juce::TextButton, 4> deckLoadButtons;
 
     juce::Rectangle<int> headerBounds;
+    juce::Rectangle<int> actionBarBounds;   // the black bar: count, preview, queue, load
     juce::Rectangle<int> tableBounds;
     juce::Rectangle<int> preparationBounds;
     juce::Rectangle<int> queueBounds;

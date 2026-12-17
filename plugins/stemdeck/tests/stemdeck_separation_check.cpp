@@ -35,6 +35,9 @@
 #include <map>
 #include <numeric>
 #include <sstream>
+#include <thread>
+#include <mutex>
+#include <atomic>
 
 namespace
 {
@@ -246,6 +249,78 @@ PathResult runRtss (const Track& t)
     return r;
 }
 
+// v4 spectral separator. Its stems are the input delayed by a fixed latency, so the
+// run feeds latency extra zeros and drops that many samples from the front: the
+// grade then sees the stems on the references' timeline. Each 512-sample block is
+// timed; the note column carries latency and per-block CPU.
+bool applyTune (SpectralStemSeparator::Tuning& t, const juce::String& spec)
+{
+    for (auto kv : juce::StringArray::fromTokens (spec, ",", ""))
+    {
+        const auto k = kv.upToFirstOccurrenceOf ("=", false, false).trim();
+        const auto v = kv.fromFirstOccurrenceOf ("=", false, false).trim();
+        if (k.isEmpty()) continue;
+        if (k == "order") t.fftOrder = v.getIntValue();
+        else if (k == "past") t.pastFrames = v.getIntValue();
+        else if (k == "look") t.lookFrames = v.getIntValue();
+        else if (k == "freqHz") t.freqHalfHz = v.getFloatValue();
+        else if (k == "dpow") t.drumPower = v.getFloatValue();
+        else if (k == "dbias") t.drumBias = v.getFloatValue();
+        else if (k == "bassLo") t.bassLoHz = v.getFloatValue();
+        else if (k == "bassHi") t.bassHiHz = v.getFloatValue();
+        else if (k == "vocLo") t.vocLoHz = v.getFloatValue();
+        else if (k == "vocHi") t.vocHiHz = v.getFloatValue();
+        else if (k == "cLo") t.centreLo = v.getFloatValue();
+        else if (k == "cHi") t.centreHi = v.getFloatValue();
+        else if (k == "vpow") t.vocPower = v.getFloatValue();
+        else if (k == "lowDrum") t.lowDrumMax = v.getFloatValue();
+        else { std::cerr << "unknown tune key " << k << "\n"; return false; }
+    }
+    return true;
+}
+
+PathResult runSpectral (const Track& t, const SpectralStemSeparator::Tuning& tuning)
+{
+    PathResult r;
+    SpectralStemSeparator sep;
+    sep.setTuning (tuning);
+    constexpr int block = 512;
+    sep.prepare (t.rate, block);
+    const int lat = sep.getLatencySamples();
+    const int total = t.length + lat;
+    std::array<Buffer, kStems> raw;
+    for (auto& b : raw) { b.setSize (2, total + block); b.clear(); }
+    Buffer in (2, total + block); in.clear();
+    for (int c = 0; c < 2; ++c) in.copyFrom (c, 0, t.mixture, c, 0, t.length);
+    std::vector<double> blockUs;
+    blockUs.reserve ((size_t) (total / block + 1));
+    const double t0 = now();
+    for (int at = 0; at < total; at += block)
+    {
+        const double b0 = now();
+        sep.process (in.getReadPointer (0, at), in.getReadPointer (1, at), block,
+                     raw[0].getWritePointer (0, at), raw[0].getWritePointer (1, at),
+                     raw[1].getWritePointer (0, at), raw[1].getWritePointer (1, at),
+                     raw[2].getWritePointer (0, at), raw[2].getWritePointer (1, at),
+                     raw[3].getWritePointer (0, at), raw[3].getWritePointer (1, at));
+        blockUs.push_back ((now() - b0) * 1.0e6);
+    }
+    r.seconds = now() - t0;
+    for (int s = 0; s < kStems; ++s)
+    {
+        r.est[(size_t) s].setSize (2, t.length);
+        for (int c = 0; c < 2; ++c) r.est[(size_t) s].copyFrom (c, 0, raw[(size_t) s], c, lat, t.length);
+    }
+    auto sorted = blockUs; std::sort (sorted.begin(), sorted.end());
+    double mean = 0; for (auto v : blockUs) mean += v; mean /= (double) std::max<size_t> (1, blockUs.size());
+    r.message = "latency=" + juce::String (lat) + " (" + juce::String (1000.0 * lat / t.rate, 1) + " ms)"
+              + " cpu_us_per_512: mean " + juce::String (mean, 1)
+              + " p99 " + juce::String (sorted[(size_t) (0.99 * (double) (sorted.size() - 1))], 1)
+              + " max " + juce::String (sorted.back(), 1);
+    r.ok = true;
+    return r;
+}
+
 // RTSS's four outputs add up to an LR4 allpass of its input (by design, so the
 // bass kill is real; see RealTimeStemSeparator.h). SDR is phase-sensitive, so the
 // plain "rtss" row also charges that inaudible phase turn as error. "rtss-ap"
@@ -436,10 +511,13 @@ int summarise (const juce::File& report, const juce::StringArray& tsvs)
       << "SDR: BSS Eval v4 as museval computes it (1 s frames, median per track).\n"
       << "'median' = median over tracks (the published convention); 'mean' = mean over tracks.\n"
       << "'avg' = mean of the four per-stem figures. Ours 'music' is graded against MUSDB 'other'.\n\n";
-    const char* order[] = { "onnx", "stream", "scnet", "demucs", "rtss", "rtss-ap" };
+    std::vector<std::string> order { "onnx", "stream", "scnet", "demucs", "rtss", "rtss-ap" };
+    for (auto& [path, _] : byPath)
+        if (std::find (order.begin(), order.end(), path.toStdString()) == order.end()) order.push_back (path.toStdString());
     o << "path      tracks  drums   bass    other   vocals  | avg     (median over tracks)\n";
-    for (auto* p : order)
+    for (auto& pathName : order)
     {
+        const char* p = pathName.c_str();
         auto it = byPath.find (p); if (it == byPath.end()) continue;
         std::array<std::vector<double>, kStems> v;
         for (auto& [_, r] : it->second) for (int s = 0; s < kStems; ++s) v[(size_t) s].push_back (r.sdr[(size_t) s]);
@@ -449,8 +527,9 @@ int summarise (const juce::File& report, const juce::StringArray& tsvs)
         o << "| " << avg << "\n";
     }
     o << "\npath      tracks  drums   bass    other   vocals  | avg     (mean over tracks)\n";
-    for (auto* p : order)
+    for (auto& pathName : order)
     {
+        const char* p = pathName.c_str();
         auto it = byPath.find (p); if (it == byPath.end()) continue;
         std::array<std::vector<double>, kStems> v;
         for (auto& [_, r] : it->second) for (int s = 0; s < kStems; ++s) v[(size_t) s].push_back (r.sdr[(size_t) s]);
@@ -461,8 +540,9 @@ int summarise (const juce::File& report, const juce::StringArray& tsvs)
     }
     o << "\nSanity per path (means over tracks):\n"
       << "path      RTF     fit-gain dB (d/b/o/v; + = ours too quiet)   sum-vs-mix SNR  stems on wrong source\n";
-    for (auto* p : order)
+    for (auto& pathName : order)
     {
+        const char* p = pathName.c_str();
         auto it = byPath.find (p); if (it == byPath.end()) continue;
         double secs = 0, dur = 0; std::array<std::vector<double>, kStems> g; std::vector<double> rec; int swaps = 0;
         for (auto& [_, r] : it->second)
@@ -484,8 +564,9 @@ int summarise (const juce::File& report, const juce::StringArray& tsvs)
           << " dB, one-shot at the same places " << mean (ctl) << " dB\n";
     }
     o << "\nPer track (museval SDR d/b/o/v, RTF):\n";
-    for (auto* p : order)
+    for (auto& pathName : order)
     {
+        const char* p = pathName.c_str();
         auto it = byPath.find (p); if (it == byPath.end()) continue;
         o << "  [" << p << "]\n";
         for (auto& [name, r] : it->second)
@@ -557,11 +638,307 @@ int selfTest()
 }
 } // namespace
 
+// Regions made in any order must be bit-exact slices of one whole-track run, or
+// the fast tier would seam where regions meet and replays would differ.
+int regionCheck (const juce::File& dir)
+{
+    Track t;
+    if (! loadTrack (dir, t)) { std::cerr << "cannot read " << dir.getFullPathName() << "\n"; return 2; }
+    SpectralStemSeparator::Tuning tu;
+    auto read = [&] (float* l, float* r, juce::int64 start, int n)
+    {
+        juce::FloatVectorOperations::copy (l, t.mixture.getReadPointer (0, (int) start), n);
+        juce::FloatVectorOperations::copy (r, t.mixture.getReadPointer (1, (int) start), n);
+    };
+    std::array<Buffer, kStems> whole;
+    const double t0 = now();
+    SpectralStemSeparator::renderRegion (tu, t.rate, read, t.length, 0, t.length, whole);
+    const double wholeSecs = now() - t0;
+    const int hop = SpectralStemSeparator::regionHop (tu, t.rate);
+    const int region = hop * ((int) (4.0 * t.rate) / hop);
+    std::vector<int> order;
+    for (int k = 0; (juce::int64) k * region < t.length; ++k) order.push_back (k);
+    std::reverse (order.begin(), order.end());
+    std::swap (order[0], order[order.size() / 2]);
+    double worst = 0, worstSum = 0, regionSecs = 0, maxRegion = 0;
+    for (int k : order)
+    {
+        const int start = k * region, len = juce::jmin (region, t.length - start);
+        std::array<Buffer, kStems> part;
+        const double r0 = now();
+        SpectralStemSeparator::renderRegion (tu, t.rate, read, t.length, start, len, part);
+        const double rs = now() - r0; regionSecs += rs; maxRegion = juce::jmax (maxRegion, rs);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < len; ++i)
+            {
+                float sum = 0;
+                for (int s = 0; s < kStems; ++s)
+                {
+                    const float v = part[(size_t) s].getSample (c, i);
+                    worst = juce::jmax (worst, (double) std::abs (v - whole[(size_t) s].getSample (c, start + i)));
+                    sum += v;
+                }
+                worstSum = juce::jmax (worstSum, (double) std::abs (sum - t.mixture.getSample (c, start + i)));
+            }
+    }
+    std::cout << t.name << ": " << order.size() << " regions of " << region << " samples, out of order\n"
+              << "  largest difference from the whole-track run: " << worst << "\n"
+              << "  largest |sum of stems - mix|: " << worstSum << "\n"
+              << "  whole track " << wholeSecs << " s; regions " << regionSecs << " s in all, slowest " << maxRegion << " s\n";
+    return worst == 0.0 ? 0 : 1;
+}
+
+// Seam between the fast tier and neural windows, as the deck plays it. The "neural"
+// windows are the TRUE MUSDB stems: further from the DSP estimate than any model,
+// so the worst case for a seam. A stem is cut, the deck plays across (A) the edges
+// of a neural window over fast windows and (B) a neural window published while the
+// playhead is inside it, played in real time so the 30 ms publication fade happens
+// on the clock. Click measure: energy of the second difference (a high-pass that
+// steps and corners light up) in 5 ms frames; the worst frame within +-20 ms of the
+// seam, against the median frame over the surrounding 2 s, in dB. The same measure
+// on a fast-only render at the same places is the control.
+// Time to neural stems, as a DJ hears them. Runs the real streamed ONNX path
+// (StemProvider::runNeuralSeparationStreaming, playhead-first, following jumps)
+// while a simulated playhead plays in real time from `startFrac` of the track and
+// jumps to `jumpFrac` after `jumpAfter` seconds. Reports: seconds from the call to
+// the first neural window under the playhead; seconds from the jump to a neural
+// window under the new playhead; seconds per window; and the share of the played
+// seconds that had a neural window under them (the rest plays the fast tier).
+int neuralTimingCheck (const juce::File& dir, double startFrac, double jumpAfter, double jumpFrac, double playSeconds)
+{
+    Track t;
+    if (! loadTrack (dir, t)) { std::cerr << "cannot read " << dir.getFullPathName() << "\n"; return 2; }
+    StemProvider p;
+    if (! p.neuralAvailable()) { std::cerr << "ONNX model not available\n"; return 2; }
+    const double sr = t.rate;
+    std::mutex lock;
+    std::vector<std::pair<juce::int64, juce::int64>> covered;   // [start, end) of published neural windows
+    std::vector<double> publishTimes;
+    const double t0 = now();
+    auto playheadAt = [&] (double wall) -> juce::int64
+    {
+        const double el = wall - t0;
+        const double pos = el < jumpAfter ? startFrac * t.length + el * sr
+                                          : jumpFrac * t.length + (el - jumpAfter) * sr;
+        return (juce::int64) juce::jlimit (0.0, (double) t.length - 1, pos);
+    };
+    auto onStem = [&] (int lane, std::shared_ptr<const DeckPlayer::LoadedAudio> snap)
+    {
+        if (lane != DeckPlayer::drumsStem || snap == nullptr || snap->progressive == nullptr) return;
+        const std::lock_guard<std::mutex> g (lock);
+        for (const auto& w : snap->progressive->windows)
+        {
+            const auto span = std::make_pair (w->start, w->end());
+            if (std::find (covered.begin(), covered.end(), span) == covered.end())
+            { covered.push_back (span); publishTimes.push_back (now() - t0); }
+        }
+    };
+    auto coveredAt = [&] (juce::int64 pos)
+    {
+        const std::lock_guard<std::mutex> g (lock);
+        for (const auto& c : covered) if (pos >= c.first && pos < c.second) return true;
+        return false;
+    };
+    std::atomic<bool> finished { false }, stopNow { false };
+    juce::String msg;
+    auto dirOut = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("sd-neural-timing");
+    dirOut.deleteRecursively();
+    std::thread worker ([&]
+    {
+        p.runNeuralSeparationStreaming (t.mixtureFile, dirOut, playheadAt (now()), onStem, msg,
+                                        [&] { return stopNow.load(); },
+                                        [&] { return (int64_t) playheadAt (now()); });
+        finished = true;
+    });
+    double firstAt = -1, afterJump = -1; int playedTicks = 0, neuralTicks = 0;
+    const double tick = 0.01;
+    for (double el = 0; el < playSeconds; el += tick)
+    {
+        while (now() - t0 < el) juce::Thread::sleep (2);
+        const bool n = coveredAt (playheadAt (t0 + el));
+        ++playedTicks; if (n) ++neuralTicks;
+        if (n && firstAt < 0 && el < jumpAfter) firstAt = el;
+        if (n && afterJump < 0 && el >= jumpAfter) afterJump = el - jumpAfter;
+    }
+    stopNow = true;                     // the play is over: no need to finish the track
+    worker.join();
+    dirOut.deleteRecursively();
+    double perWindow = 0;
+    if (publishTimes.size() > 2) perWindow = (publishTimes.back() - publishTimes[1]) / (double) (publishTimes.size() - 2);
+    std::cout << t.name << "  (" << std::fixed << std::setprecision (1) << t.length / sr << " s)\n"
+              << "  first neural under the playhead: " << std::setprecision (2) << firstAt << " s after the request\n"
+              << "  after a jump to " << (int) (jumpFrac * 100) << "%: " << afterJump << " s\n"
+              << "  windows published " << covered.size() << ", about " << perWindow << " s each (window "
+              << (covered.empty() ? 0.0 : (covered[0].second - covered[0].first) / sr) << " s of audio)\n"
+              << "  played " << playSeconds << " s, neural under the playhead for "
+              << std::setprecision (1) << 100.0 * neuralTicks / juce::jmax (1, playedTicks) << "%\n"
+              << "  stopped after " << std::setprecision (2) << (now() - t0) << " s" << "\n";
+    return 0;
+}
+
+int tierSeamCheck (const juce::File& dir)
+{
+    Track t;
+    if (! loadTrack (dir, t)) { std::cerr << "cannot read " << dir.getFullPathName() << "\n"; return 2; }
+    const double sr = t.rate;
+    auto original = std::make_shared<DeckPlayer::LoadedAudio>();
+    original->audio = t.mixture;
+    original->sourceSampleRate = sr;
+    original->path = t.mixtureFile.getFullPathName();
+    auto read = [&] (float* l, float* r, juce::int64 start, int n)
+    {
+        juce::FloatVectorOperations::copy (l, t.mixture.getReadPointer (0, (int) start), n);
+        juce::FloatVectorOperations::copy (r, t.mixture.getReadPointer (1, (int) start), n);
+    };
+    const int region = SpectralStemSeparator::tierRegionFrames (sr);
+    std::vector<std::shared_ptr<const ProgressiveStemBuffer::Window>> fast;
+    for (juce::int64 k = (juce::int64) (40.0 * sr) / region; k * region < (juce::int64) (80.0 * sr) && k * region < t.length; ++k)
+    {
+        auto w = std::make_shared<ProgressiveStemBuffer::Window>();
+        w->start = k * region; w->fast = true;
+        SpectralStemSeparator::renderRegion ({}, sr, read, t.length, w->start,
+                                             (int) juce::jmin<juce::int64> (region, t.length - w->start), w->stems);
+        fast.push_back (w);
+    }
+    const int nStart = (int) (60.0 * sr), nLen = 343980;
+    auto neural = std::make_shared<ProgressiveStemBuffer::Window>();
+    neural->start = nStart;
+    for (int s = 0; s < kStems; ++s)
+    {
+        neural->stems[(size_t) s].setSize (2, nLen);
+        for (int c = 0; c < 2; ++c) neural->stems[(size_t) s].copyFrom (c, 0, t.refs[(size_t) s], c, nStart, nLen);
+    }
+    auto wide = std::make_shared<ProgressiveStemBuffer::Window>();   // true stems over 40-80 s: no edge near the seams
+    wide->start = (juce::int64) (40.0 * sr);
+    for (int s = 0; s < kStems; ++s)
+    {
+        const int len = (int) juce::jmin<juce::int64> ((juce::int64) (40.0 * sr), t.length - wide->start);
+        wide->stems[(size_t) s].setSize (2, len);
+        for (int c = 0; c < 2; ++c) wide->stems[(size_t) s].copyFrom (c, 0, t.refs[(size_t) s], c, (int) wide->start, len);
+    }
+    auto wideBuffer = [&]
+    {
+        auto b = std::make_shared<ProgressiveStemBuffer>();
+        b->sampleRate = sr; b->fastTier = true;
+        b->windows.push_back (wide);
+        b->finalise();
+        return std::shared_ptr<const ProgressiveStemBuffer> (b);
+    };
+    auto makeBuffer = [&] (bool withNeural, double publishedMs)
+    {
+        auto b = std::make_shared<ProgressiveStemBuffer>();
+        b->sampleRate = sr; b->fastTier = true;
+        b->windows = fast;
+        if (withNeural)
+        {
+            auto n = std::make_shared<ProgressiveStemBuffer::Window> (*neural);
+            n->publishedMs = publishedMs;
+            b->windows.push_back (n);
+        }
+        b->finalise();
+        return std::shared_ptr<const ProgressiveStemBuffer> (b);
+    };
+    constexpr int block = 512;
+    auto render = [&] (std::shared_ptr<const ProgressiveStemBuffer> buffer, std::array<float, 5> gains,
+                       double fromSec, double seconds, bool realtime)
+    {
+        DeckPlayer player;
+        player.prepare (sr, block, 2);
+        player.setLoadedAudio (original);
+        for (int lane = 1; lane < 5; ++lane)
+        {
+            auto a = std::make_shared<DeckPlayer::LoadedAudio>();
+            a->audio.setSize (2, 1); a->audio.clear();
+            a->logicalLengthSamples = t.length; a->sourceSampleRate = sr;
+            a->progressive = buffer; a->progressiveStem = lane - 1; a->originalMix = original;
+            player.setStemAudio (lane, a);
+        }
+        player.seekToSamples (fromSec * sr);
+        TimePitchDecision pitch;
+        std::array<float, 5> pitches {};
+        const int total = (int) (seconds * sr);
+        Buffer out (2, total); out.clear();
+        juce::AudioBuffer<float> blockOut (2, block);
+        const double wall0 = juce::Time::getMillisecondCounterHiRes();
+        for (int at = 0; at + block <= total; at += block)
+        {
+            if (realtime)
+                while (juce::Time::getMillisecondCounterHiRes() - wall0 < 1000.0 * at / sr) juce::Thread::sleep (1);
+            blockOut.clear();
+            player.process (blockOut, 0, block, true, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                            1.0f, pitch, gains, pitches, {});
+            for (int c = 0; c < 2; ++c) out.copyFrom (c, at, blockOut, c, 0, block);
+        }
+        return out;
+    };
+    auto frames = [&] (const Buffer& x)
+    {
+        const int f = (int) (0.005 * sr);
+        std::vector<double> e ((size_t) (x.getNumSamples() / f), 0.0);
+        for (int c = 0; c < 2; ++c)
+        {
+            const float* p = x.getReadPointer (c);
+            for (int i = 2; i < x.getNumSamples(); ++i)
+            {
+                const double d = p[i] - 2.0 * p[i - 1] + p[i - 2];
+                if ((size_t) (i / f) < e.size()) e[(size_t) (i / f)] += d * d;
+            }
+        }
+        return e;
+    };
+    // Worst 5 ms frame within +-20 ms of a point, in dB of second-difference energy.
+    auto worstNear = [&] (const std::vector<double>& e, double atSec, double fromSec, double spanSec = 0.02)
+    {
+        const int f = (int) (0.005 * sr);
+        const int centre = (int) ((atSec - fromSec) * sr) / f, near = (int) std::ceil (spanSec / 0.005);
+        double worst = 1e-30;
+        for (int i = centre - near; i <= centre + near; ++i)
+            if (i >= 0 && i < (int) e.size()) worst = juce::jmax (worst, e[(size_t) i]);
+        return 10.0 * std::log10 (worst);
+    };
+    std::cout << t.name << "\n";
+    // A seam adds a click when the blended render has more high-frequency energy
+    // at the seam than BOTH sources have there on their own. Reported: blended
+    // minus the louder source, worst frame within +-20 ms (0 or below = nothing added).
+    struct Cut { const char* name; std::array<float, 5> gains; };
+    for (const Cut& cut : { Cut { "vocals cut", { 1, 1, 1, 1, 0 } }, Cut { "drums cut", { 1, 0, 1, 1, 1 } },
+                           Cut { "only vocals", { 1, 0, 0, 0, 1 } } })
+    {
+        const double from = 58.0, secs = 12.0;
+        const auto mixed = frames (render (makeBuffer (true, 0.0), cut.gains, from, secs, false));
+        const auto fastOnly = frames (render (makeBuffer (false, 0.0), cut.gains, from, secs, false));
+        const auto neuralOnly = frames (render (wideBuffer(), cut.gains, from, secs, false));
+        auto added = [&] (double at, double fromSec, const std::vector<double>& m,
+                          const std::vector<double>& a, const std::vector<double>& b, double span = 0.02)
+        { return worstNear (m, at, fromSec, span) - juce::jmax (worstNear (a, at, fromSec, span), worstNear (b, at, fromSec, span)); };
+        const double inEdge = nStart / sr, outEdge = (nStart + nLen) / sr;
+        std::cout << "  " << cut.name << ": added at fast->neural edge " << std::fixed << std::setprecision (1)
+                  << added (inEdge, from, mixed, fastOnly, neuralOnly) << " dB, at neural->fast edge "
+                  << added (outEdge, from, mixed, fastOnly, neuralOnly) << " dB";
+        // Published while playing inside it, in real time.
+        const double pFrom = 62.0, pSecs = 4.0, publishAt = 2.0;
+        const auto pub = frames (render (makeBuffer (true, juce::Time::getMillisecondCounterHiRes() + 1000.0 * publishAt),
+                                         cut.gains, pFrom, pSecs, true));
+        const auto pubFast = frames (render (makeBuffer (false, 0.0), cut.gains, pFrom, pSecs, false));
+        const auto pubNeural = frames (render (wideBuffer(), cut.gains, pFrom, pSecs, false));
+        std::cout << ", published mid-play " << added (pFrom + publishAt + 0.05, pFrom, pub, pubFast, pubNeural, 0.15) << " dB\n";
+    }
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
     juce::StringArray args; for (int i = 1; i < argc; ++i) args.add (argv[i]);
     if (args.size() == 1 && args[0] == "--selftest") return selfTest();
+    if (args.size() >= 2 && args[0] == "--neural-timing")
+        return neuralTimingCheck (juce::File::getCurrentWorkingDirectory().getChildFile (args[1]),
+                                  args.size() > 2 ? args[2].getDoubleValue() : 0.3, args.size() > 3 ? args[3].getDoubleValue() : 30.0,
+                                  args.size() > 4 ? args[4].getDoubleValue() : 0.75, args.size() > 5 ? args[5].getDoubleValue() : 60.0);
+    if (args.size() == 2 && args[0] == "--tier-seam-check")
+        return tierSeamCheck (juce::File::getCurrentWorkingDirectory().getChildFile (args[1]));
+    if (args.size() == 2 && args[0] == "--region-check")
+        return regionCheck (juce::File::getCurrentWorkingDirectory().getChildFile (args[1]));
     if (args.size() >= 3 && args[0] == "--summarise")
     {
         juce::StringArray tsvs; for (int i = 2; i < args.size(); ++i) tsvs.add (args[i]);
@@ -574,6 +951,7 @@ int main (int argc, char** argv)
     int maxTracks = 1 << 30, shardI = 0, shardN = 1; double playheadFraction = 0.5;
     juce::File work = root.getSiblingFile ("work");
     juce::String scnetCli, scnetModel, only;
+    std::vector<std::pair<juce::String, SpectralStemSeparator::Tuning>> variants;
     for (int i = 2; i < args.size(); ++i)
     {
         const auto& a = args[i]; const auto v = i + 1 < args.size() ? args[i + 1] : juce::String();
@@ -584,6 +962,13 @@ int main (int argc, char** argv)
         else if (a == "--work") { work = juce::File::getCurrentWorkingDirectory().getChildFile (v); ++i; }
         else if (a == "--scnet-cli") { scnetCli = v; ++i; }
         else if (a == "--scnet-model") { scnetModel = v; ++i; }
+        else if (a == "--variant")
+        {
+            // name:key=val,key=val   (repeatable; runs as path "live4:name")
+            SpectralStemSeparator::Tuning tu;
+            if (! applyTune (tu, v.fromFirstOccurrenceOf (":", false, false))) return 2;
+            variants.push_back ({ v.upToFirstOccurrenceOf (":", false, false), tu }); ++i;
+        }
         else if (a == "--stream-playhead") { playheadFraction = juce::jlimit (0.0, 0.99, v.getDoubleValue()); ++i; }
         else { std::cerr << "unknown option " << a << "\n"; return 2; }
     }
@@ -608,12 +993,26 @@ int main (int argc, char** argv)
         trackWork.createDirectory();
         std::cout << "[" << k + 1 << "/" << dirs.size() << "] " << t.name << " (" << juce::String (t.length / t.rate, 1) << " s)\n" << std::flush;
         PathResult oneShot;
+        juce::StringArray runPaths;
         for (const auto& p : paths)
+            if (p == "live4")
+            {
+                if (variants.empty()) runPaths.add ("live4:default");
+                for (auto& [name, _] : variants) runPaths.add ("live4:" + name);
+            }
+            else runPaths.add (p);
+        for (const auto& p : runPaths)
         {
             PathResult r;
             if (p == "onnx") r = runOnnx (provider, t, trackWork);
             else if (p == "stream") r = runStream (provider, t, trackWork, playheadFraction);
             else if (p == "rtss" || p == "rtss-ap") r = runRtss (t);
+            else if (p.startsWith ("live4:"))
+            {
+                SpectralStemSeparator::Tuning tu;
+                for (auto& [name, v] : variants) if ("live4:" + name == p) tu = v;
+                r = runSpectral (t, tu);
+            }
             else if (p == "demucs") r = runDemucs (provider, t, trackWork);
             else if (p == "scnet") r = runScnet (t, trackWork, scnetCli, scnetModel);
             else continue;
@@ -626,6 +1025,7 @@ int main (int argc, char** argv)
                       << "  gain " << row.gainDb[0] << "/" << row.gainDb[1] << "/" << row.gainDb[2] << "/" << row.gainDb[3]
                       << "  sum " << row.reconDb;
             if (std::isfinite (row.vsOneShotDb)) std::cout << "  vs-one-shot " << row.vsOneShotDb << " seam " << row.seamExcessDb << "/" << row.seamControlDb;
+            if (p.startsWith ("live4:")) std::cout << "  " << r.message;
             std::cout << "\n" << std::flush;
             rowsFile.appendText (rowToTsv (row) + "\n");
             if (p == "onnx") oneShot = std::move (r);

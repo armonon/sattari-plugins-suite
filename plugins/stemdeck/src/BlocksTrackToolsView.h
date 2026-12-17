@@ -28,6 +28,7 @@ public:
         std::array<juce::String, numChoices> choice;       // the answer picked, in words
         std::array<float, numDials> dial {};
         std::array<juce::String, numDials> dialText;
+        bool canGetStems = true;                            // false: no stem engine on this Mac
         juce::String stemsWords;                            // what the Get stems button says now
         bool loaded = false, slipOn = false, keyOn = false, introSet = false, outroSet = false, looping = false;
     };
@@ -158,6 +159,7 @@ public:
         }
     }
 
+    const juce::String& statusWords() const noexcept { return facts.status; }
     void setFacts (const Facts& f)
     {
         if (facts.letter != f.letter || facts.title != f.title || facts.status != f.status) repaint (heading);
@@ -177,6 +179,7 @@ public:
         if (acts[getStems]->getButtonText() != f.stemsWords) acts[getStems]->setButtonText (f.stemsWords);
         for (int a = 0; a < numActs; ++a)
             acts[(size_t) a]->setEnabled (f.loaded ? ((a != loopHalf && a != loopDouble) || f.looping) : (a == loadSong || a == channelEffects || a == slip || a == listenForKey));
+        if (! f.canGetStems) acts[getStems]->setEnabled (false);
         for (auto& b : jumps) b.setEnabled (f.loaded);
         for (auto& b : rolls) b.setEnabled (f.loaded);
     }
@@ -200,7 +203,7 @@ public:
                                            L::Item::fixed (strip, 8, T::gap6), L::Item::fixed (strip, 8, T::gap6),
                                            L::Item::fixed (strip, 8, T::gap6), L::Item::fixed (strip, 8, 0) });
         auto top = rows[0];
-        close.setBounds (top.removeFromRight (104).withSizeKeepingCentre (104, 36));
+        placeBack (close, top);
         heading = top.withTrimmedRight (T::gap10);
 
         const auto halves = [&] (juce::Rectangle<int> r) { return L::columns (r, { L::Item::flexible (540, 620, 1.5f, 10, 24), L::Item::flexible (340, 400, 1.0f, 9, 0) }); };
@@ -283,7 +286,7 @@ private:
         juce::Rectangle<int> name;
     };
     Facts facts;
-    BlockButton close { "Channel", BlockButton::Style::control };
+    BlockButton close { backLabel ("Channel"), BlockButton::Style::control };
     std::array<Row, kNumStems> stems;
     std::array<Pad, numChoices> choices;
     std::array<Fill, numDials> dials;

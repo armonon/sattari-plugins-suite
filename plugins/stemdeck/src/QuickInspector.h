@@ -24,7 +24,7 @@ public:
         configure (focus, "Focus");
         configure (load, "Choose Track");
         configure (split, "Create Stems");
-        configure (sync, "Sync Decks");
+        configure (sync, "Sync channels");
         configure (clear, "Clear");
         focus.onClick = [this] { if (onToggleFocus) onToggleFocus(); };
         load.onClick  = [this] { if (onLoad) onLoad(); };

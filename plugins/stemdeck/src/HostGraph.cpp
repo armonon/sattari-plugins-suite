@@ -1,4 +1,5 @@
 #include "HostGraph.h"
+#include <algorithm>
 
 #if JUCE_WINDOWS
  #include <windows.h>
@@ -199,6 +200,7 @@ void HostGraph::initialiseGraph (ChainState& state)
     const juce::ScopedLock lock (state.graphLock);
     state.graph.clear();
     state.pluginNodes.clear();
+    state.taps.clear();
     state.builtInFactories.clear();
     state.pluginCountAtomic.store (0, std::memory_order_relaxed);
     state.inputNode = state.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor>
@@ -239,6 +241,7 @@ void HostGraph::prepare (double sampleRate, int blockSize, int channels)
         {
             const juce::ScopedLock lock (chain.graphLock);
             chain.graph.setPlayConfigDetails (currentChannels, currentChannels, currentSampleRate, currentBlockSize);
+            rebuildChainConnections (chain);   // taps follow a channel-count change
             chain.graph.prepareToPlay (currentSampleRate, currentBlockSize);
             sizeDryDelay (chain);
             chain.safetyBuffer.setSize (currentChannels, currentBlockSize,
@@ -293,6 +296,9 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
     const juce::ScopedTryLock lock (state.graphLock);
     if (! lock.isLocked())
     {
+        // The graph is being changed. Play the dry signal, but delayed by the latency
+        // the chain had, so the stem stays on the grid the compensation expects.
+        state.dryDelay.processUnlocked (audio, audio.getNumChannels(), audio.getNumSamples(), state.lastLatency);
         const int fade = juce::jmin (64, audio.getNumSamples());
         for (int channel = 0; channel < audio.getNumChannels()
                               && channel < (int) state.lastOutputSample.size(); ++channel)
@@ -308,6 +314,8 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
                 state.lastOutputSample[(size_t) channel] = samples[audio.getNumSamples() - 1];
         }
         state.resumeFromDry = true;
+        state.sinceResume = -state.lastLatency;
+        state.lockMisses.fetch_add (1, std::memory_order_relaxed);
         return;
     }
 
@@ -332,8 +340,8 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
     // The dry copy is delayed by the chain's latency, so the dry half of a blend,
     // a bypassed chain and the fault fallback all stay on the same grid as the wet
     // signal and as the other stems (whose compensation counts this latency).
-    state.dryDelay.process (state.safetyBuffer, channelsToCopy, samplesToCopy,
-                            chainLatencyLocked (state));
+    state.lastLatency = chainLatencyLocked (state);
+    state.dryDelay.process (state.safetyBuffer, channelsToCopy, samplesToCopy, state.lastLatency);
 
     // A faulted chain plays its delayed dry signal: still aligned.
     if (! sandboxed && state.outputFaulted.load (std::memory_order_relaxed))
@@ -399,16 +407,21 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
 
     if (state.resumeFromDry)
     {
-        const int fade = juce::jmin (64, samplesToCopy);
+        // Delayed dry until the inserts have seen `latency` samples of new input, then
+        // a 64-sample fade into their output.
+        constexpr int fade = 64;
         for (int channel = 0; channel < channelsToCopy; ++channel)
-            for (int i = 0; i < fade; ++i)
+            for (int i = 0; i < samplesToCopy; ++i)
             {
-                const float t = (float) (i + 1) / (float) fade;
+                const int position = state.sinceResume + i;
+                if (position >= fade) break;
+                const float t = position < 0 ? 0.0f : (float) (position + 1) / (float) fade;
                 audio.setSample (channel, i,
                     state.safetyBuffer.getSample (channel, i) * (1.0f - t)
                     + audio.getSample (channel, i) * t);
             }
-        state.resumeFromDry = false;
+        state.sinceResume += samplesToCopy;
+        if (state.sinceResume >= fade) state.resumeFromDry = false;
     }
     for (int channel = 0; channel < channelsToCopy
                           && channel < (int) state.lastOutputSample.size(); ++channel)
@@ -578,7 +591,7 @@ juce::ValueTree HostGraph::createState() const
             item.setProperty (
                 "state", pluginState.toBase64Encoding(), nullptr);
             item.setProperty (
-                "bypassed", node->isBypassed(), nullptr);
+                "bypassed", insertBypassed (state, node), nullptr);
             root.appendChild (item, nullptr);
         }
         for (int insert = 0; insert < (int) state.sandboxes.size(); ++insert)
@@ -698,8 +711,9 @@ juce::StringArray HostGraph::restoreState (
         const juce::ScopedLock lock (chainState.graphLock);
         if (auto node = chainState.graph.addNode (std::move (instance)))
         {
-            node->setBypassed ((bool) item.getProperty (
-                "bypassed", false));
+            if (auto tap = tapFor (chainState, node))
+                if (auto* bypass = dynamic_cast<BypassTap*> (tap->getProcessor()))
+                    bypass->setBypassed ((bool) item.getProperty ("bypassed", false));
             chainState.pluginNodes.add (node);
             chainState.pluginCountAtomic.store (
                 chainState.pluginNodes.size(),
@@ -982,17 +996,47 @@ HostGraph::ScanResult HostGraph::scanSattariOnly()
 // Wire input -> plugin[0] -> plugin[1] -> ... -> output in series (empty = passthrough).
 void HostGraph::rebuildChainConnections (ChainState& state)
 {
-    for (const auto& c : state.graph.getConnections())
-        state.graph.removeConnection (c);
+    std::vector<juce::AudioProcessorGraph::Node::Ptr> inserts, taps;
+    for (auto& p : state.pluginNodes)
+        if (p != nullptr) { inserts.push_back (p); taps.push_back (tapFor (state, p)); }
+    // Taps whose insert is gone go with it.
+    for (auto it = state.taps.begin(); it != state.taps.end();)
+    {
+        const bool used = std::any_of (inserts.begin(), inserts.end(),
+                                       [&] (const auto& p) { return p->nodeID.uid == it->first; });
+        if (used) { ++it; continue; }
+        if (it->second != nullptr) state.graph.removeNode (it->second->nodeID);
+        it = state.taps.erase (it);
+    }
+    wireChain (state.graph, state.inputNode, inserts, taps, state.outputNode, currentChannels);
+}
 
-    juce::Array<juce::AudioProcessorGraph::Node::Ptr> nodes;
-    if (state.inputNode != nullptr) nodes.add (state.inputNode);
-    for (auto& p : state.pluginNodes) if (p != nullptr) nodes.add (p);
-    if (state.outputNode != nullptr) nodes.add (state.outputNode);
+juce::AudioProcessorGraph::Node::Ptr HostGraph::tapFor (ChainState& state, const juce::AudioProcessorGraph::Node::Ptr& insert)
+{
+    if (insert == nullptr) return nullptr;
+    bool wasBypassed = false;
+    if (const auto it = state.taps.find (insert->nodeID.uid); it != state.taps.end() && it->second != nullptr)
+    {
+        auto* tap = dynamic_cast<BypassTap*> (it->second->getProcessor());
+        if (tap != nullptr && tap->getChannels() == currentChannels) return it->second;
+        wasBypassed = tap != nullptr && tap->isBypassed();
+        state.graph.removeNode (it->second->nodeID);
+        state.taps.erase (it);
+    }
+    auto made = std::make_unique<BypassTap> (currentChannels);
+    made->setBypassed (wasBypassed);
+    auto node = state.graph.addNode (std::move (made));
+    if (node != nullptr) state.taps[insert->nodeID.uid] = node;
+    return node;
+}
 
-    for (int i = 0; i + 1 < nodes.size(); ++i)
-        for (int ch = 0; ch < currentChannels; ++ch)
-            state.graph.addConnection ({ { nodes[i]->nodeID, ch }, { nodes[i + 1]->nodeID, ch } });
+bool HostGraph::insertBypassed (const ChainState& state, const juce::AudioProcessorGraph::Node::Ptr& insert)
+{
+    if (insert == nullptr) return false;
+    const auto it = state.taps.find (insert->nodeID.uid);
+    if (it == state.taps.end() || it->second == nullptr) return false;
+    const auto* tap = dynamic_cast<const BypassTap*> (it->second->getProcessor());
+    return tap != nullptr && tap->isBypassed();
 }
 
 int HostGraph::getChainLatencySamples (Chain chain) const
@@ -1072,10 +1116,14 @@ void HostGraph::setChainPluginBypassed (Chain chain, int index, bool bypassed)
         return;
     }
     if (! juce::isPositiveAndBelow (index, state.pluginNodes.size())) return;
-    // Node-level bypass: the graph keeps the connections and passes audio through, so
-    // this neither reallocates nor rebuilds — safe to toggle while audio is running.
-    if (auto* node = state.pluginNodes[index].get())
-        node->setBypassed (bypassed);
+    // The insert's bypass tap: an atomic flag, so nothing is rebuilt or reallocated
+    // while audio runs (the tap exists from the last rebuild). The insert keeps its
+    // latency through bypass, whatever the plug-in's own bypass does.
+    const auto& node = state.pluginNodes.getReference (index);
+    if (node == nullptr) return;
+    if (const auto it = state.taps.find (node->nodeID.uid); it != state.taps.end() && it->second != nullptr)
+        if (auto* tap = dynamic_cast<BypassTap*> (it->second->getProcessor()))
+            tap->setBypassed (bypassed);
 }
 
 bool HostGraph::isChainPluginBypassed (Chain chain, int index) const
@@ -1086,8 +1134,7 @@ bool HostGraph::isChainPluginBypassed (Chain chain, int index) const
         return juce::isPositiveAndBelow (index, (int) state.sandboxBypassed.size())
             && state.sandboxBypassed[(size_t) index];
     if (! juce::isPositiveAndBelow (index, state.pluginNodes.size())) return false;
-    auto* node = state.pluginNodes[index].get();
-    return node != nullptr && node->isBypassed();
+    return insertBypassed (state, state.pluginNodes.getReference (index));
 }
 
 void HostGraph::setChainBypassed (Chain chain, bool bypassed) noexcept
@@ -1236,7 +1283,7 @@ HostGraph::PrintChain HostGraph::capturePrintChain (Chain chain) const
         if (processor == nullptr) continue;
         PrintInsert insert;
         insert.name = processor->getName();
-        insert.bypassed = node->isBypassed();
+        insert.bypassed = insertBypassed (state, node);
         if (auto* instance = dynamic_cast<juce::AudioPluginInstance*> (processor))
             instance->fillInPluginDescription (insert.description);
         if (const auto it = state.builtInFactories.find (node->nodeID.uid); it != state.builtInFactories.end())

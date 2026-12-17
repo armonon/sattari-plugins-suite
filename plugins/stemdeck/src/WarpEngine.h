@@ -76,7 +76,8 @@ public:
                    float pitchSemitones,
                    bool wantsPitchPreservation,
                    bool beatSyncEnabled,
-                   bool wantStatus = true) const;   // false on the audio thread
+                   bool wantStatus = true,   // false on the audio thread
+                   double deckBeatOffset = 0.0) const;
 
 private:
     std::unique_ptr<TimeStretchBackend> backend;

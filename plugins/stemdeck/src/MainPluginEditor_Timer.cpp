@@ -263,7 +263,7 @@ void MainPluginEditor::timerCallback()
         if (region == nullptr || (! region->isVisible() && ! onBoard)) continue;
         // Reload peaks when the deck's content changes (also picks up stems that
         // finish separating a moment after the full mix loads).
-        const juce::String sig = processorRef.getDeckPath (i) + "|" + juce::String (processorRef.deckHasNeuralStems (i) ? 1 : 0);
+        const juce::String sig = processorRef.getDeckPath (i) + "|" + juce::String (deckHasWholeStems (i) ? 1 : 0);
         const int h = sig.hashCode();
         if (waveDataState[(size_t) i] != h
             && (! cpuPressureMode || uiTimerTick % 3 == 0))
@@ -289,7 +289,9 @@ void MainPluginEditor::timerCallback()
             using RS = MainPluginProcessor::StemReadinessState;
             using Src = stemdeck::WaveformRegion::StemSource;
             const auto readiness = processorRef.getDeckStemReadiness (i);
-            switch (readiness.state)
+            if (readiness.hasStemAudio && ! readiness.canPrepare && readiness.progress < 0.999f)
+                region->setStemSource (Src::live);   // quick stems only: nothing is being prepared
+            else switch (readiness.state)
             {
                 case RS::ready:     region->setStemSource (Src::neural); break;
                 case RS::preparing:
@@ -590,7 +592,7 @@ void MainPluginEditor::timerCallback()
                                                    juce::dontSendNotification);
         deckControls[(size_t) i].stemStatus.setText (processorRef.getDeckStemProviderStatus (i), juce::dontSendNotification);
         const float splitProgress = processorRef.getDeckStemSeparationProgress (i);
-        const bool splitting = splitProgress < 0.999f;
+        const bool splitting = processorRef.getDeckStemReadiness (i).working;
         const auto previewStem = processorRef.deckAt (i).getStemAudio (DeckPlayer::drumsStem);
         const bool livePreview = previewStem && previewStem->progressive;
         deckControls[(size_t) i].aiStems.setButtonText (

@@ -3,6 +3,7 @@
 #include "MainPluginEditor.h"
 #include "MainPluginEditorInternal.h"
 #include "GainScale.h"
+#include "ModelAvailability.h"
 
 using namespace sdedit;
 namespace blk = stemdeck::blocks;
@@ -84,7 +85,9 @@ void MainPluginEditor::refreshMasterPages()
         toolsPage.button (Tools::crossfadeShape).setButtonText ("Crossfader: " + crossfaderCurve.getText());
         toolsPage.showMic (norm ("micGain"), stemdeck::gainscale::percentTextFromDb (raw ("micGain")));
         const auto learning = processorRef.getMidiMapping().isLearning() ? juce::String ("Move a control on your MIDI controller now.") : juce::String();
+        static const auto missing = stemdeck::missingAnalysisWords();
         toolsPage.setStatus (learning.isNotEmpty() ? learning : pluginHostMessage.getText().isNotEmpty() ? pluginHostMessage.getText()
+                             : missing.isNotEmpty() ? missing
                              : juce::String (knownHostPlugins.size()) + (knownHostPlugins.size() == 1 ? " plug-in found" : " plug-ins found"));
         return;
     }
@@ -130,7 +133,8 @@ void MainPluginEditor::refreshMasterPages()
     f.recording = noAudio ? juce::String ("No sound device is running. Open Tools, then Audio setup.")
                 : health.recording ? "Recording take " + juce::String (health.takeNumber) + ", " + juce::String (seconds / 60) + ":" + juce::String (seconds % 60).paddedLeft ('0', 2) + "."
                                    : juce::String ("Not recording.");
-    if (health.droppedBuffers > 0 || health.droppedEvents > 0) f.recording << " " << (health.droppedBuffers + health.droppedEvents) << " pieces of audio were lost.";
+    if (health.droppedBuffers > 0) f.recording << " " << health.droppedBuffers << " pieces of audio were lost.";
+    if (health.droppedEvents > 0) f.recording << " " << health.droppedEvents << " moves were not captured.";
     if (health.cpuLoad > 0.85f) f.recording << " This computer is close to its limit.";
     if (health.diskMinutes >= 0 && (f.recordingWarns || health.recording || health.diskMinutes < 120)) f.recording << " Room for about " << health.diskMinutes << " minutes.";
     masterPage.setFacts (f);
@@ -168,6 +172,7 @@ void MainPluginEditor::wireMasterPages()
     };
     cb.onRestartLoudness = [this] { processorRef.resetMasterMetering(); refreshMasterPages(); };
     cb.onPutBack = [this] { if (resetOutputButton.onClick) resetOutputButton.onClick(); };
+    cb.onExport  = [this] { showExportCenter(); };
     // A double-click goes to the parameter's own resting value, whatever its scale.
     for (int t = 0; t < Page::numTones; ++t)
         if (auto* p = processorRef.parameters().getParameter (kToneIds[t]))

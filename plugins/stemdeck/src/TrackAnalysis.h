@@ -71,13 +71,22 @@ struct TrackAnalysis
     bool tempoDisputed() const noexcept { return tempoCheck == TempoCheck::disputed; }
 
     // ── §6.2 analysis pinning (A1) ───────────────────────────────────────────
-    // Which ANALYSIS of this material this is. 1 = the first-pass DSP result the deck
-    // becomes playable on; each background refinement publishes a higher version.
+    // Which ANALYSIS of this material this is. 1 = the first one ever made of it,
+    // a DSP pass; each refinement, and each pass by a newer method, gets a higher version.
     // A replay must use the version that was in force during the live pass, so the
     // cache stores every version rather than overwriting — refinement lands at an
     // unpredictable moment (measured 0.6-5s), and recomputing makes replay diverge
     // intermittently rather than cleanly.
     uint32_t analysisVersion = 1;
+
+    // Which version of OUR CODE measured this. Raise kMethod whenever a change moves
+    // beats, downbeats, tempo or key, so the cache stops answering new loads with what
+    // the old code found (two songs on different methods would not line up). The old
+    // rows stay, and a take pinned to one still gets it by its analysisVersion.
+    //   1  up to 2026-12-17: DSP beats one hop and half a window early (1536 samples)
+    //   2  DSP beats at the window centre; neural downbeat and meter from the whole song
+    static constexpr int kMethod = 2;
+    int method = kMethod;
 
     bool hasKey() const noexcept { return keyPitchClass >= 0 && keyPitchClass < 12 && keyConfidence > 0.0f; }
     juce::String keyName() const;

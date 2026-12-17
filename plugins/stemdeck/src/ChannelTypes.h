@@ -81,4 +81,12 @@ struct BlockContext
     // non-soloed channel drops out), so it cannot live inside a single channel —
     // the host computes it once per block and every channel reads it here.
     bool anySoloed = false;
+
+    // Where the synced decks that are already playing put their beats, in beats from
+    // the project grid (0 = on it, as every deck started synced is). Only a deck that
+    // was playing freely when it became the sync leader is elsewhere; a deck started
+    // now has to land with it.
+    double syncLandingPhase = 0.0;
+    // False only while a take from before 2026-12-17 is replayed (kFlagLandsOnGrid).
+    bool landOnGrid = true;
 };

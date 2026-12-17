@@ -8,7 +8,15 @@
  * Returns true when the hardware has caught up and the value should be applied.
  * Automatically re-gates if the parameter is moved externally (preset load, automation).
  *
- * Ported from Mixxx's softtakeover.cpp, simplified for JUCE float-param use.
+ * Ported from Mixxx's src/controllers/softtakeover.cpp, simplified for JUCE
+ * float-param use. Changed from the original: one value at a time, no clock.
+ *
+ * Mixxx, Digital DJ'ing software (https://mixxx.org)
+ * Copyright (C) 2001-2026 Mixxx Development Team
+ * Mixxx is free software under the GNU General Public License, version 2 or (at
+ * your option) any later version; used here under version 3 (see /LICENSE).
+ * WITHOUT ANY WARRANTY. A commercial JUCE or Rubber Band licence does not cover
+ * this file: a closed-source build would need it rewritten (/LICENSING.md).
  */
 class SoftTakeover
 {

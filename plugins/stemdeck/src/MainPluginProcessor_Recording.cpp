@@ -96,6 +96,7 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
     performanceRecorder.begin (destinationFile, currentSampleRate);
     midiCapture.beginTake();   // record what gets played, for later piano-roll editing
     initialisePerformanceCaptureState();
+    recordDeckAnalysisVersions();   // each channel's analysis version, for replay
     lastPerformanceEventLogFile = performanceRecorder.getEventLogFile();
     lastArrangementFile = performanceRecorder.getArrangementFile();
     lastIntentStreamFile = destinationFile.getSiblingFile (
@@ -134,35 +135,75 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
     return true;
 }
 
-juce::File MainPluginProcessor::stopMasterRecording()
+juce::File MainPluginProcessor::stopMasterRecording (bool waitForMasterTail)
 {
     // Close all capture taps together, then let an in-flight callback finish
     // before draining writers. Never hold the callback lock during disk flushes.
     recordingSessionActive.store (false, std::memory_order_release);
     int64_t endSample = 0;
+    int tailToCome = 0;
     {
         const juce::ScopedLock callbackBoundary (getCallbackLock());
         captureCurrentBlock = false;
         endSample = recordingSampleCounter.load (std::memory_order_relaxed);
         midiCapture.endTake();
-        // The master limiter still holds the last `latency` samples of the take in
-        // its lookahead. Write them as they would come out (input silent from here),
-        // so the master file is as long as, and lines up with, the channel files.
-        // The audio thread is held off by the callback lock, so this is the only
-        // producer for the recorder right now.
+        // The master chain and the limiter still hold the last samples of the take
+        // (as many as were skipped at its start). The audio thread records them as
+        // they come out, so the master file is as long as, and lines up with, the
+        // channel files.
         if (masterCaptureOpen && masterRecorder.isRecording())
-        {
-            const int latency = outputLimiter.getLatencySamples();
-            if (latency > masterCaptureSkip)
-            {
-                juce::AudioBuffer<float> tail;
-                outputLimiter.renderTail (tail, latency, lastLimiterCeilingDb);
-                const juce::AudioBuffer<float> part (tail.getArrayOfWritePointers(), tail.getNumChannels(),
-                                                     masterCaptureSkip, latency - masterCaptureSkip);
-                masterRecorder.captureBlock (part);
-            }
-        }
+            tailToCome = juce::jmax (0, masterCaptureDelay - masterCaptureSkip);
+        masterTailRemaining.store (tailToCome, std::memory_order_release);
         masterCaptureOpen = false;
+    }
+
+    // Wait for that tail only while callbacks run on another thread: a few ms. A
+    // test or offline render that drives processBlock from this thread, or a device
+    // that has stopped, gets the fallback below instead.
+    if (tailToCome > 0 && waitForMasterTail
+        && lastCallbackThread.load (std::memory_order_relaxed) != juce::Thread::getCurrentThreadId())
+    {
+        const auto ticksPerMs = (double) juce::Time::getHighResolutionTicksPerSecond() / 1000.0;
+        const auto sinceLast = (double) (juce::Time::getHighResolutionTicks()
+                                         - lastCallbackTicks.load (std::memory_order_relaxed)) / ticksPerMs;
+        if (sinceLast < 250.0)
+        {
+            const double rate = currentSampleRate > 0.0 ? currentSampleRate : 44100.0;
+            const double waitMs = juce::jmin (2000.0,
+                1000.0 * (tailToCome + 4 * juce::jmax (1, preparedBlockSize)) / rate + 100.0);
+            const auto until = juce::Time::getMillisecondCounterHiRes() + waitMs;
+            while (masterTailRemaining.load (std::memory_order_acquire) > 0
+                   && juce::Time::getMillisecondCounterHiRes() < until)
+                juce::Thread::sleep (1);
+        }
+    }
+
+    {
+        const juce::ScopedLock callbackBoundary (getCallbackLock());
+        const int remaining = masterTailRemaining.load (std::memory_order_acquire);
+        if (remaining > 0 && masterRecorder.isRecording())
+        {
+            // No callback came. Write what would come out with the input silent from
+            // here: the limiter's held samples are exact; anything still inside a
+            // master-chain plug-in cannot be drawn out without disturbing the live
+            // chain, so it is written as silence. With no master plug-ins this is the
+            // whole tail, exactly. The audio thread is held off by the lock, so this
+            // is the only producer for the recorder right now.
+            const int lim = outputLimiter.getLatencySamples();
+            juce::AudioBuffer<float> held;
+            outputLimiter.renderTail (held, lim, lastLimiterCeilingDb);
+            juce::AudioBuffer<float> part (held.getNumChannels(), remaining);
+            part.clear();
+            for (int k = 0; k < remaining; ++k)
+            {
+                const int at = masterCaptureSkip + k;
+                if (at >= lim) break;
+                for (int c = 0; c < part.getNumChannels(); ++c)
+                    part.setSample (c, k, held.getSample (c, at));
+            }
+            masterRecorder.captureBlock (part);
+        }
+        masterTailRemaining.store (0, std::memory_order_release);
         masterCaptureSkip = 0;
     }
     eventDispatcher->endCapture();
@@ -208,6 +249,8 @@ juce::File MainPluginProcessor::stopMasterRecording()
         header.sampleRate = currentSampleRate;
         header.createdUtc = juce::Time::currentTimeMillis();
         header.blockSize = (std::uint32_t) juce::jmax (1, preparedBlockSize);
+        header.reserved |= stemdeck::events::kFlagSoundingClock;
+        if (landsOnGrid()) header.reserved |= stemdeck::events::kFlagLandsOnGrid;
         stemdeck::events::Writer::write (lastIntentStreamFile, header, eventDispatcher->takeRecorded());
     }
     lastArrangementFile = performanceRecorder.finishAndWrite (
@@ -219,6 +262,9 @@ juce::File MainPluginProcessor::stopMasterRecording()
     auto arrangement=juce::JSON::parse(lastArrangementFile);
     if(auto* object=arrangement.getDynamicObject())
     {
+        // Control moves the take could not keep (queue full): the replay will not
+        // match what was heard if this is above zero.
+        object->setProperty("droppedControlEvents",getDroppedCaptureEventCount());
         juce::Array<juce::var> launches;
         for(const auto& launch:capturedSceneLaunches)
         {
@@ -417,6 +463,9 @@ void MainPluginProcessor::noteStemChainsAtTakeStart()
     for (int deck = 0; deck < HostGraph::kNumDecks && deck < sp::DriveLog::kDecks; ++deck)
         for (int stem = 0; stem < sp::kStems; ++stem)
             driveLog.noteChainAtStart (deck, stem, hostGraph.capturePrintChain (HostGraph::stemChain (deck, sp::hostStemIndex (stem))));
+    // The stem tier each channel plays: a fast-tier take is printed from the fast tier.
+    for (int deck = 0; deck < numDecks && deck < sp::DriveLog::kDecks; ++deck)
+        driveLog.noteStemTier (deck, getDeckStemTier (deck), getDeckPath (deck));
 }
 
 // Message thread (applyEvent). The live chain takes the change at its next block,
@@ -432,7 +481,8 @@ void MainPluginProcessor::noteStemInsertMove (int chainIndex, const stemdeck::ev
     int stem = -1;
     for (int s = 0; s < sp::kStems; ++s) if (sp::hostStemIndex (s) == hostStem) stem = s;
     sp::InsertMove move;
-    move.sample = recordingSampleCounter.load (std::memory_order_relaxed);
+    // Where it first sounds: the next block (between blocks the two clocks agree).
+    move.sample = eventDispatcher->getSoundingSamples();
     move.value = (float) e.param.value;
     switch (e.param.id)
     {
@@ -502,6 +552,22 @@ void MainPluginProcessor::startStemPrint (stemdeck::stemprint::DriveLog::Take ta
                 }
                 files.separated = all;
             }
+        // A song the take played on the fast tier is printed from the fast tier. The tier
+        // is the one at take start (neural windows are held to the end); a song loaded
+        // during the take takes the tier the channel has now.
+        for (auto& [id, files] : spec.tracks)
+        {
+            const auto path = files.original.getFullPathName();
+            const int tier = path == take.tierPath[(size_t) slot] ? take.tierAtStart[(size_t) slot]
+                           : path == getDeckPath (slot)            ? getDeckStemTier (slot) : stemTierFull;
+            if (tier == stemTierFast)
+            {
+                files.fastTier = true;
+                files.separated = false;
+                c.fastTier = true;
+                c.separated = false;
+            }
+        }
         // Hosted plug-ins on the stems: each print gets its own copy of the chain.
         for (int stem = 0; stem < sp::kStems && slot < HostGraph::kNumDecks; ++stem)
         {
@@ -562,7 +628,7 @@ void MainPluginProcessor::resolveStemFiles (StemPrintRun& run, const std::functi
         {
             // A separation already under way is worth a short wait: it is a far better
             // stem than the quick split the performance may have used.
-            for (int tries = 0; ! files.separated && tries < 600 && ! cancelled(); ++tries)
+            for (int tries = 0; ! files.separated && ! files.fastTier && tries < 600 && ! cancelled(); ++tries)
             {
                 const auto cached = stemProvider.inspectCache (files.original);
                 if (cached.allCoreStemsReady)

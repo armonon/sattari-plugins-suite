@@ -1,15 +1,24 @@
 cmake_minimum_required(VERSION 3.22)
-option(STEMDECK_NATIVE_COREML "Use native progressive Core ML stems on Apple platforms" OFF)
-if(STEMDECK_NATIVE_COREML AND APPLE)
-    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET OR CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS "14.0")
-        set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS version" FORCE)
-    endif()
-endif()
 
 # ONNX is an explicit shipping choice.  In particular, merely having Homebrew's
 # onnxruntime installed must not silently make a supposedly portable StemDeck
 # depend on /opt/homebrew (or inherit that dylib's deployment floor).
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariOnnx.cmake)
+
+# ── Native Core ML stems (SCNet) ──────────────────────────────────────────────
+# ON by default in a neural (ONNX) macOS build, whose floor is already 13.3. It does
+# NOT raise that floor: the engine is used at run time on macOS 14+ Apple Silicon
+# (stemdeck::nativeStemsSupportedHere) and StemProvider uses ONNX everywhere else.
+# A build without ONNX keeps its 10.13 floor, so it stays OFF there.
+# Needs Xcode and the model package; NativeStems.cmake says so when one is missing.
+set(_sd_native_default OFF)
+if(APPLE AND SATTARI_USE_ONNX)
+    set(_sd_native_default ON)
+endif()
+option(STEMDECK_NATIVE_COREML "Use native progressive Core ML stems on Apple platforms" ${_sd_native_default})
+if(STEMDECK_NATIVE_COREML AND APPLE AND NOT SATTARI_USE_ONNX AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Minimum macOS version" FORCE)
+endif()
 
 # ── Vendored ONNX Runtime ─────────────────────────────────────────────────────
 # Prefer the vendored universal2 release over whatever Homebrew has. Homebrew's
@@ -84,10 +93,6 @@ endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/SattariDeploymentTarget.cmake)
 project(SATTARI_STEMDECK_PLUGIN VERSION 0.5.0)
-if(STEMDECK_NATIVE_COREML)
-    enable_language(Swift)
-    set(CMAKE_Swift_LINKER_PREFERENCE_PROPAGATES 0)
-endif()
 include(CTest)
 
 # Shared core headers (HpcpChromagram + key profiles). TrackAnalysis.cpp uses them
@@ -1279,11 +1284,20 @@ target_link_libraries(StemDeckDeckStripRender
 # default to keep dev builds fast:
 #     cmake -S plugins/stemdeck -B build/stemdeck -DSTEMDECK_BUNDLE_MODELS=ON
 option(STEMDECK_BUNDLE_MODELS "Copy the ONNX models into the app/plugin bundle Resources" OFF)
+# Which of them (scripts/release_stemdeck.sh --models). The app runs without any:
+# it uses its own signal analysis, or the other stem engine, instead.
+set(STEMDECK_BUNDLE_MODEL_FILES "neural-model.onnx;beat-model.onnx;keynet.onnx" CACHE STRING
+    "The ONNX models STEMDECK_BUNDLE_MODELS copies")
 
 if(STEMDECK_BUNDLE_MODELS)
     set(_sd_model_dir "${CMAKE_CURRENT_LIST_DIR}/../../models")
     set(_sd_models "")
-    foreach(_m "neural-model.onnx" "beat-model.onnx" "keynet.onnx")
+    set(_sd_models_out neural-model.onnx beat-model.onnx keynet.onnx)   # removed if an earlier build copied them
+    foreach(_m IN LISTS STEMDECK_BUNDLE_MODEL_FILES)
+        if(NOT _m IN_LIST _sd_models_out)
+            message(FATAL_ERROR "StemDeck: unknown or repeated model in STEMDECK_BUNDLE_MODEL_FILES: ${_m}")
+        endif()
+        list(REMOVE_ITEM _sd_models_out "${_m}")
         if(EXISTS "${_sd_model_dir}/${_m}")
             list(APPEND _sd_models "${_sd_model_dir}/${_m}")
         else()
@@ -1291,6 +1305,7 @@ if(STEMDECK_BUNDLE_MODELS)
         endif()
     endforeach()
 
+    string(REPLACE ";" "," _sd_models_out_arg "${_sd_models_out}")
     if(_sd_models)
         # Standalone .app — Contents/Resources (what ModelLocator checks first).
         add_custom_command(TARGET SattariStemDeck_Standalone POST_BUILD
@@ -1298,6 +1313,8 @@ if(STEMDECK_BUNDLE_MODELS)
                     "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_sd_models}
                     "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources"
+            COMMAND ${CMAKE_COMMAND} -DDIR=$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_Standalone>/Resources
+                    "-DFILES=${_sd_models_out_arg}" -P ${CMAKE_CURRENT_LIST_DIR}/cmake/RemoveModels.cmake
             COMMENT "StemDeck: bundling ONNX models into the standalone app")
 
         foreach(format VST3 AU)
@@ -1307,6 +1324,8 @@ if(STEMDECK_BUNDLE_MODELS)
                         "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_sd_models}
                         "$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources"
+                COMMAND ${CMAKE_COMMAND} -DDIR=$<TARGET_BUNDLE_CONTENT_DIR:SattariStemDeck_${format}>/Resources
+                        "-DFILES=${_sd_models_out_arg}" -P ${CMAKE_CURRENT_LIST_DIR}/cmake/RemoveModels.cmake
                 COMMENT "StemDeck: bundling ONNX models into ${format}")
           endif()
         endforeach()
@@ -1776,5 +1795,158 @@ if(BUILD_TESTING)
         LABELS "stemdeck;contract" TIMEOUT 300)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckExportLoudness)
+    endif()
+endif()
+# The "new grid" chip on a Blocks channel: shown while a newer beat grid waits, a tap
+# applies it, and mid-take the tap is refused and the bar says why. Both window sizes.
+if(BUILD_TESTING AND TARGET StemDeckEditorRender)
+    foreach(size IN ITEMS "1280 800" "1680 1050")
+        separate_arguments(wh UNIX_COMMAND "${size}")
+        list(GET wh 0 w)
+        add_test(NAME StemDeckBlocks_grid-chip_${w}
+                 COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/blocks-grid-chip-${w}.png ${wh} 4 0 0 1 performance 0 blocks-grid)
+        set_tests_properties(StemDeckBlocks_grid-chip_${w} PROPERTIES
+            LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
+    endforeach()
+endif()
+
+# The Tier-1 demo end to end on two REAL songs (perform, record, print stems, Arrange
+# edits, export at 124 and 128 BPM). Run by hand, not in ctest: it needs the songs
+# (validation/fmak/corpus/audio) and neural separation. See the tool's header.
+add_executable(StemDeckDemoCheck EXCLUDE_FROM_ALL tests/stemdeck_demo_check.cpp)
+target_include_directories(StemDeckDemoCheck PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckDemoCheck PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckDemoCheck
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckDemoCheck)
+sattari_enable_rubberband(StemDeckDemoCheck SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckDemoCheck)
+# The app bundles the Core ML model; a bare tool has to be told where it is, or it
+# silently runs the ONNX separator instead.
+if(STEMDECK_NATIVE_COREML AND TARGET SattariStemDeck_NativeModel)
+    add_dependencies(StemDeckDemoCheck SattariStemDeck_NativeModel)
+    target_compile_definitions(StemDeckDemoCheck PRIVATE
+        STEMDECK_TEST_COREML_MODEL="${CMAKE_CURRENT_BINARY_DIR}/native-model-macOS/scnet_coreml.mlmodelc")
+endif()
+
+# The master leaves late (master-chain plug-ins + limiter lookahead): the recorded
+# master still lines up with the channel files, and the headphone cue is held back
+# to stay in time with the master. Generated material.
+add_executable(StemDeckMasterAlignment EXCLUDE_FROM_ALL tests/stemdeck_master_alignment.cpp)
+target_include_directories(StemDeckMasterAlignment PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckMasterAlignment PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckMasterAlignment
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckMasterAlignment)
+sattari_enable_rubberband(StemDeckMasterAlignment SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckMasterAlignment)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckMasterAlignment COMMAND StemDeckMasterAlignment)
+    set_tests_properties(StemDeckMasterAlignment PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckMasterAlignment)
+    endif()
+endif()
+
+# Native Core ML (SCNet) stems through the desktop processor: time to neural stems,
+# hot cues in the order, teardown mid-separation, fallback to ONNX. Manual, not in
+# ctest: needs a real song (argv[1]) and a -DSTEMDECK_NATIVE_COREML=ON build.
+add_executable(StemDeckNativeStems EXCLUDE_FROM_ALL tests/stemdeck_native_stems.cpp)
+target_include_directories(StemDeckNativeStems PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckNativeStems PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckNativeStems
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckNativeStems)
+sattari_enable_rubberband(StemDeckNativeStems SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckNativeStems)
+if(STEMDECK_NATIVE_COREML AND TARGET SattariStemDeck_NativeModel)
+    add_dependencies(StemDeckNativeStems SattariStemDeck_NativeModel)
+    target_compile_definitions(StemDeckNativeStems PRIVATE
+        STEMDECK_TEST_COREML_MODEL="${CMAKE_CURRENT_BINARY_DIR}/native-model-macOS/scnet_coreml.mlmodelc")
+endif()
+
+# A synced channel lands on the project grid whenever Play is pressed, however long
+# after it was cued, and stays there (DeckPlayer seek consume + BeatSyncEngine phase).
+add_executable(StemDeckSyncedPlay EXCLUDE_FROM_ALL tests/stemdeck_synced_play.cpp)
+target_include_directories(StemDeckSyncedPlay PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckSyncedPlay PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckSyncedPlay
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckSyncedPlay)
+sattari_enable_rubberband(StemDeckSyncedPlay SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckSyncedPlay)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckSyncedPlay COMMAND StemDeckSyncedPlay)
+    set_tests_properties(StemDeckSyncedPlay PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 600 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckSyncedPlay)
+    endif()
+endif()
+
+# The app with an AI model left out of the copy (release_stemdeck.sh --models): no crash,
+# no silent stems, and the screen says what is not available. Generated material.
+add_executable(StemDeckMissingModels EXCLUDE_FROM_ALL tests/stemdeck_missing_models.cpp)
+target_include_directories(StemDeckMissingModels PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckMissingModels PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1
+    STEMDECK_TEST_MODELS_DIR="${CMAKE_CURRENT_LIST_DIR}/../../models")
+target_link_libraries(StemDeckMissingModels
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckMissingModels)
+sattari_enable_rubberband(StemDeckMissingModels SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckMissingModels)
+if(STEMDECK_NATIVE_COREML AND TARGET SattariStemDeck_NativeModel)
+    add_dependencies(StemDeckMissingModels SattariStemDeck_NativeModel)
+    target_compile_definitions(StemDeckMissingModels PRIVATE
+        STEMDECK_TEST_COREML_MODEL="${CMAKE_CURRENT_BINARY_DIR}/native-model-macOS/scnet_coreml.mlmodelc")
+endif()
+if(BUILD_TESTING)
+    foreach(case IN ITEMS all demucs beat key analysis stems nothing)
+        add_test(NAME StemDeckMissingModels_${case} COMMAND StemDeckMissingModels ${case})
+        set_tests_properties(StemDeckMissingModels_${case} PROPERTIES
+            LABELS "stemdeck;contract" TIMEOUT 600 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
+    endforeach()
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckMissingModels)
+    endif()
+endif()
+
+# Takes recorded before synced tracks landed on the grid (2026-12-17) still play as they
+# were heard: streams and block hashes made by the code of commit 239424f, replayed here.
+# Generated click track. Remaking the fixture needs that commit (see the test's header).
+add_executable(StemDeckOldTakes EXCLUDE_FROM_ALL tests/stemdeck_old_takes.cpp)
+target_include_directories(StemDeckOldTakes PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckOldTakes PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckOldTakes
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckOldTakes)
+sattari_enable_rubberband(StemDeckOldTakes SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckOldTakes)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckOldTakes COMMAND StemDeckOldTakes check
+        ${CMAKE_CURRENT_LIST_DIR}/tests/fixtures/old-takes)
+    set_tests_properties(StemDeckOldTakes PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckOldTakes)
     endif()
 endif()

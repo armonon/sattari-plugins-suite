@@ -4,8 +4,10 @@
 //  a 90-dim vector = mean chroma (12) + chroma covariance upper-triangle incl. diag
 //  (78). The covariance encodes note CO-OCCURRENCE (chord / harmonic structure), which
 //  is what lets a learned model beat a fixed key profile on real audio. Output is 24
-//  logits (index = root*2 + minor). Trained on GiantSteps (scripts/train_keynet_cov.py),
-//  exported to keynet.onnx, loaded at runtime next to crepe.onnx.
+//  logits (index = root*2 + minor). keynet.onnx was trained on 1,337 tracks: GiantSteps
+//  Key (500 Beatport previews) plus GTZAN (837), by scripts/build_key_corpus.py and
+//  scripts/train_keynet.py (2026-07-14). That music was not cleared for commercial use:
+//  see docs/release/MODEL-LICENCES.md before shipping the model. Loaded at runtime.
 //
 //  Requires SATTARI_HAS_ONNX (same as the CREPE tracker). Absent a model / ONNX it is
 //  inert (available() == false) and callers fall back to the fixed-profile detector.

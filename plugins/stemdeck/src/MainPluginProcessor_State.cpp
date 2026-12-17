@@ -487,6 +487,28 @@ void MainPluginProcessor::setStateInformation (const void* data, int sizeInBytes
     forceMomentaryParameterOff ("micMonitor");
 
     apvts.replaceState (tree);
+
+    // A host may have written an off-step normalised value into a switch or
+    // choice (automation does; pluginval does on purpose). AudioParameterBool
+    // keeps that raw float (e.g. 0.28) and only snaps it when read as a bool.
+    // replaceState() compares the restored value with the SNAPPED one, sees
+    // them equal and skips the write, so getValue() kept reporting 0.28 after
+    // a restore. Behaviour was right, but hosts display and automate the raw
+    // value. Snap every discrete parameter to its nearest legal step here.
+    // (pluginval strictness 10, "Plugin state restoration": 13 of 339 failed.)
+    for (auto* parameter : getParameters())
+    {
+        if (! parameter->isDiscrete())
+            continue;
+        const int steps = parameter->getNumSteps();
+        if (steps < 2)
+            continue;
+        const float raw = parameter->getValue();
+        const float snapped = std::round (raw * (float) (steps - 1)) / (float) (steps - 1);
+        if (raw != snapped)
+            parameter->setValueNotifyingHost (snapped);
+    }
+
     {const juce::ScopedLock callbackBoundary(getCallbackLock());musicalScenes.reset();sessionClips.reset();}
     for (auto& pending : pendingSessionLoads) pending = {};
     performanceTransportRunning.store(false);
@@ -618,6 +640,10 @@ void MainPluginProcessor::initialisePerformanceCaptureState()
             logPerformanceEvent (sample, "analysis_version", deckName, "full_mix",
                                  juce::String ((int) getDeckAnalysis (i).analysisVersion), path,
                                  "Analysis at take start");
+            // The stem tier the take plays: neural windows that arrive are held to its end.
+            stemProvider.setNeuralHold (true);
+            logPerformanceEvent (sample, "stem_tier", deckName, "stems",
+                                 juce::String (getDeckStemTier (i)), path, "Stem tier at take start");
         }
         logPerformanceEvent (sample, state.play ? stemdeck::perflog::playStart : stemdeck::perflog::playStop, deckName, "play", state.play ? "on" : "off", path);
         logPerformanceEvent (sample, "parameter_change", deckName, "bpm", juce::String (state.bpm, 2));

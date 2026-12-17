@@ -44,7 +44,7 @@ public:
         setWantsKeyboardFocus (true);
         for (auto* b : { &back, &tools, &play, &loopOff, &sync, &keyLock }) addAndMakeVisible (*b);
         for (auto* c : { (juce::Component*) &tempo, (juce::Component*) &key, (juce::Component*) &beats, (juce::Component*) &position }) addAndMakeVisible (*c);
-        back.setTitle ("Back to all channels");
+        back.setTitle ("Back to the board");
         tools.setTooltip ("Every tool for this channel: plugins, effects on single stems, MIDI and beat grid editing");
         sync.setTooltip ("Play this channel at the project tempo");
         keyLock.setTooltip ("Keep the key the same when the tempo changes");
@@ -155,13 +155,13 @@ public:
         const auto rows = L::rows (area, { L::Item::fixed (head, 10, T::gap7), L::Item::fixed (18, 4, T::gap7),
                                            L::Item::flexible (220, 220, 1.0f, 9, compact ? T::gap7 : T::gap10),
                                            L::Item::fixed (pad, 8, T::gap6), L::Item::fixed (pad, 8, 0) });
-        const auto top = L::columns (rows[0], { L::Item::fixed (112, 10, T::gap10), L::Item::flexible (160, 300, 1.0f, 9, T::gap10),
+        const auto top = L::columns (rows[0], { L::Item::fixed (T::backButtonWidth, 10, T::gap10), L::Item::flexible (160, 300, 1.0f, 9, T::gap10),
                                                 L::Item::fixed (96, 8, T::gap5), L::Item::fixed (52, 8, T::gap6), L::Item::flexible (90, 130, 0.0f, 5, T::gap10),
                                                 L::Item::fixed (70, 7, T::gap5), L::Item::fixed (90, 6, T::gap10),
                                                 L::Item::fixed (90, 6, T::gap10), L::Item::fixed (head, 10, 0) });
         auto place = [] (juce::Component& c, juce::Rectangle<int> b, int h = 0)
         { c.setVisible (! b.isEmpty()); c.setBounds (b.isEmpty() || h == 0 ? b : b.withSizeKeepingCentre (b.getWidth(), h)); };
-        place (back, top[0], 36); heading = top[1];
+        place (back, top[0], T::backButtonHeight); heading = top[1];
         place (tempo, top[2], 30); place (key, top[3], 30); place (beats, top[4], 30);
         place (sync, top[5], 36); place (keyLock, top[6], 36); place (tools, top[7], 36); place (play, top[8]);
         place (position, rows[1]);
@@ -222,7 +222,7 @@ private:
 
     ChannelView view;
     juce::Rectangle<int> heading, loopWords;
-    BlockButton back { "All channels", BlockButton::Style::control }, tools { "All tools", BlockButton::Style::control },
+    BlockButton back { backLabel ("Board"), BlockButton::Style::control }, tools { "All tools", BlockButton::Style::control },
                 play { "Play", BlockButton::Style::play }, loopOff { "Stop", BlockButton::Style::control },
                 sync { "Sync", BlockButton::Style::toggle }, keyLock { "Key lock", BlockButton::Style::toggle };
     ReadoutButton tempo, key;

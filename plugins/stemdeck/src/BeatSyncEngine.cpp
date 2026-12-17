@@ -21,7 +21,7 @@ constexpr int kFollowHalfWindow = 32;   // beats each side; 8 followed the track
 constexpr int kFollowMinBeats = 32;
 void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLength,
                      std::vector<double>& followBeat, std::vector<double>& followSample,
-                     BeatSyncEngine::FollowReport* report)
+                     BeatSyncEngine::FollowReport* report, bool oldMapSpacing = false)
 {
     BeatSyncEngine::FollowReport scratch;
     auto& rep = report != nullptr ? *report : scratch;
@@ -135,6 +135,9 @@ void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLe
     // song that follows (112369), which following helps (28 -> 2 ms).
     if (flips > (count + flips) * 0.3) return refuse ("too many beats are off the beat");
     if (rep.worstSpeed > 0.02) return refuse ("the drift would need too much speed");
+    // One project beat per beat of the song, not per beat of the tempo knob: the knob
+    // may be up to 0.1% off here, which ran the map 30 ms a minute off the beats.
+    const double mapBeatLength = userBpm > 1.0f && ! oldMapSpacing ? beatLength * (double) userBpm / (double) analysis.detectedBpm : beatLength;
     followBeat.reserve ((size_t) count);
     followSample.reserve ((size_t) count);
     for (int i = 0; i < count; ++i)
@@ -144,7 +147,7 @@ void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLe
         // takes that grid point to the moved beat.
         const double drift = (smooth[(size_t) i] - smooth[(size_t) reference]) * gap;
         const double moved = beats[(size_t) i] - (phase[(size_t) i] - smooth[(size_t) i]) * gap;
-        const double x = (moved - drift) / beatLength;
+        const double x = (moved - drift) / mapBeatLength;
         // Points left behind by a held flip or a doubled beat would fold back.
         if (! followBeat.empty() && x <= followBeat.back() + 0.25)
             continue;
@@ -248,7 +251,8 @@ BeatSyncEngine::TrackBeatGrid BeatSyncEngine::makeGrid (const TrackAnalysis& ana
                                                         float manualGridCorrectionBeats,
                                                         float downbeatPositionBeats,
                                                         TempoInterpretation interpretation,
-                                                        SyncMode syncMode)
+                                                        SyncMode syncMode,
+                                                        bool oldMapSpacing)
 {
     TrackBeatGrid grid;
     grid.originalDetectedBpm = analysis.detectedBpm;
@@ -259,6 +263,7 @@ BeatSyncEngine::TrackBeatGrid BeatSyncEngine::makeGrid (const TrackAnalysis& ana
     grid.syncMode = syncMode;
     grid.beatGridSamples = analysis.beatGridSamples;
     grid.transientAnchorSamples = analysis.transientAnchorSamples;
+    grid.detectedDownbeatSample = juce::jmax (0.0, analysis.downbeatSample);
 
     const float effectiveBpm = grid.effectiveSourceBpm();
     const double beatLength = analysis.sampleRate > 1.0 && effectiveBpm > 1.0f
@@ -362,7 +367,7 @@ BeatSyncEngine::TrackBeatGrid BeatSyncEngine::makeGrid (const TrackAnalysis& ana
 
     // Strict sync's drift map (see buildFollowMap).
     if (syncMode == SyncMode::strict && strictFollowsBeats.load (std::memory_order_relaxed))
-        buildFollowMap (analysis, userBpm, beatLength, grid.followBeat, grid.followSample, nullptr);
+        buildFollowMap (analysis, userBpm, beatLength, grid.followBeat, grid.followSample, nullptr, oldMapSpacing);
 
     if (grid.warpMarkers.size() >= 2 && analysis.durationSeconds > 0.0
         && analysis.sampleRate > 1.0)
@@ -538,12 +543,72 @@ double BeatSyncEngine::mapBeatThroughWarpMarkers (const TrackBeatGrid& grid,
     return wrapPositive (warpedSample, sourceLengthSamples);
 }
 
+double BeatSyncEngine::beatOffsetForSample (const TransportSync::Snapshot& transport, const TrackBeatGrid& grid,
+    double referenceSampleRate, double sourceLengthSamples, double sourceSample)
+{
+    const double beatLength = referenceSampleRate * 60.0 / (double) juce::jmax (1.0f, grid.effectiveSourceBpm());
+    return projectBeatForSourceSample (grid, sourceSample, beatLength, sourceLengthSamples)
+         - (transport.ppqPosition + (double) grid.manualGridCorrectionBeats - grid.downbeatPositionBeats);
+}
+
+double BeatSyncEngine::landingPhase (const TrackBeatGrid& grid, double referenceSampleRate,
+                                     double sourceLengthSamples, double deckBeatOffset, double nearSample)
+{
+    // With a downbeat set by hand (or imported) the song's beats are whole project
+    // beats from it, so a whole offset lands. A grid nudge moves it by its own amount.
+    if (std::abs (grid.downbeatPositionBeats) > 1.0e-6) return std::remainder (deckBeatOffset, 1.0);
+    // Every point of the beat-following map is a beat, all at one phase.
+    if (grid.syncMode == SyncMode::strict && ! grid.followBeat.empty())
+        return std::remainder (deckBeatOffset - grid.followBeat.front(), 1.0);
+
+    const double beatLength = referenceSampleRate * 60.0 / (double) juce::jmax (1.0f, grid.effectiveSourceBpm());
+    const auto phaseAt = [&] (double sample)
+    { return projectBeatForSourceSample (grid, sample, beatLength, sourceLengthSamples); };
+    double origin = phaseAt (grid.detectedDownbeatSample);
+    // Groove, and Strict at a steady speed, let the song drift: by the middle, its beats
+    // can be far from where the first downbeat would put them (188 ms on a song going
+    // from 120 to 122 BPM). So the 16 beats around the starting place decide; one beat
+    // alone can sit 68 ms off its neighbours. Anchor passes through every beat, where
+    // this gives the same answer. Not with a half or 3:2 tempo reading, whose beats do
+    // not share a phase.
+    const float factor = interpretationFactor (grid.interpretation);
+    const auto& beats = grid.beatGridSamples;
+    if (beats.size() >= 8 && std::abs (factor - std::round (factor)) < 1.0e-6f)
+    {
+        const int at = (int) (std::lower_bound (beats.begin(), beats.end(), nearSample) - beats.begin());
+        const int from = juce::jlimit (0, juce::jmax (0, (int) beats.size() - 16), at - 8);
+        double x = 0.0, y = 0.0;
+        for (int i = from; i < juce::jmin (from + 16, (int) beats.size()); ++i)
+        {
+            const double a = juce::MathConstants<double>::twoPi * phaseAt (beats[(size_t) i]);
+            x += std::cos (a); y += std::sin (a);
+        }
+        if (x * x + y * y > 16.0)   // they agree; otherwise keep the downbeat
+            origin = std::atan2 (y, x) / juce::MathConstants<double>::twoPi;
+    }
+    return std::remainder (deckBeatOffset - origin, 1.0);
+}
+
+double BeatSyncEngine::snapBeatOffset (const TransportSync::Snapshot& transport, const TrackBeatGrid& grid,
+    double referenceSampleRate, double sourceLengthSamples, double deckBeatOffset, double phase, bool cued, double nearSample)
+{
+    double snapped = deckBeatOffset - std::remainder (
+        landingPhase (grid, referenceSampleRate, sourceLengthSamples, deckBeatOffset, nearSample) - phase, 1.0);
+    if (cued)
+    {
+        const double first = beatOffsetForSample (transport, grid, referenceSampleRate, sourceLengthSamples, 0.0);
+        if (snapped < first) snapped += std::ceil (first - snapped);
+    }
+    return snapped;
+}
+
 BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSync::Snapshot& transport,
                                                                const TrackBeatGrid& grid,
                                                                double referenceSampleRate,
                                                                double sourceLengthSamples,
                                                                bool globalBeatSyncEnabled,
-                                                               bool wantStatus)
+                                                               bool wantStatus,
+                                                               double deckBeatOffset)
 {
     PlaybackPlan plan;
     plan.syncMode = grid.syncMode;
@@ -558,9 +623,14 @@ BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSy
         ? referenceSampleRate * 60.0 / (double) plan.sourceBpm
         : 0.0;
 
-    const double correctedProjectBeat = transport.ppqPosition
-                                      + (double) grid.manualGridCorrectionBeats
-                                      - grid.downbeatPositionBeats;
+    double correctedProjectBeat = transport.ppqPosition
+                                + (double) grid.manualGridCorrectionBeats
+                                - grid.downbeatPositionBeats
+                                + deckBeatOffset;
+    // A deck cued on the song's first sample sits a rounding error before it;
+    // wrapping that would play the song's end.
+    if (deckBeatOffset != 0.0 && correctedProjectBeat < 0.0 && correctedProjectBeat > -1.0e-6)
+        correctedProjectBeat = 0.0;
 
     if (plan.syncEnabled && sourceBeatLength > 1.0 && sourceLengthSamples > 1.0)
     {

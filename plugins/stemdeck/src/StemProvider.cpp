@@ -1,4 +1,5 @@
 #include "StemProvider.h"
+#include "AppleStemSupport.h"
 #include <thread>
 #include <atomic>
 #include <limits>
@@ -179,7 +180,8 @@ public:
                 done = onProgressiveStem
                      ? provider.runNeuralSeparationStreaming (sourceFile, result.cacheDirectory, playheadSample,
                                                               onProgressiveStem, message,
-                                                              [this] { return cancelled(); }, currentPlayhead)
+                                                              [this] { return cancelled(); }, currentPlayhead,
+                                                              [this] { return provider.currentFocusPoints (sourceFile); })
                      : provider.runNeuralSeparation (sourceFile, result.cacheDirectory, message,
                                                      [this] { return cancelled(); });
             if (! done && ! cancelled())
@@ -222,8 +224,9 @@ private:
         juce::String message;
         if (! nativeJob)
         {
-            if (! (cacheOnly ? provider.resolveAppleModelIdentity (message) : provider.prepareAppleModel (message))
-                || ! provider.resolveNativeCache (sourceFile, message, [this] { return cancelled(); }))
+            if (! (cacheOnly ? provider.resolveAppleModelIdentity (message) : provider.prepareAppleModel (message)))
+                return cacheOnly ? failNative (message) : fallBackToOnnx (message);
+            if (! provider.resolveNativeCache (sourceFile, message, [this] { return cancelled(); }))
                 return failNative (message);
             auto result = provider.inspectCache (sourceFile);
             if (result.allCoreStemsReady
@@ -247,7 +250,7 @@ private:
             sourceSampleRate = reader->sampleRate;
             stagingDirectory = provider.getCacheRoot().getChildFile ("native-staging-" + juce::Uuid().toString());
             nativeJob = provider.appleEngine.beginJob (sourceFile, stagingDirectory, message, [this] { return cancelled(); });
-            if (! nativeJob) return failNative (message);
+            if (! nativeJob) return fallBackToOnnx (message);
             provider.updateStatus (sourceFile, StemProvider::statusFromResult (result, false, true, true,
                 "Preparing four stems near the playhead; other tracks receive a turn between regions."));
         }
@@ -275,6 +278,17 @@ private:
                     if (covered == nullptr) { priority = cursor; break; }
                     cursor = covered->start + covered->stems[0].getNumSamples();
                 }
+                // The next 6 s are ready: hot cues and loop starts next, each region
+                // computed once (a region already on disk is not asked for again).
+                if (cursor > ahead)
+                    for (const auto focus : provider.currentFocusPoints (sourceFile))
+                    {
+                        const auto frame = juce::jlimit<int64_t> (0, totalNativeFrames - 1,
+                            (int64_t) std::llround ((double) focus * 44100.0 / sourceSampleRate));
+                        if (std::none_of (nativeSeen.begin(), nativeSeen.end(),
+                                          [frame] (const auto& r) { return frame >= r.first && frame < r.second; }))
+                        { priority = frame; break; }
+                    }
             }
         }
         const auto state = nativeJob->step (priority,
@@ -289,7 +303,11 @@ private:
         if (state == AppleStemEngine::StepResult::cancelled)
             return failNative (nativePublicationFailure.isNotEmpty() ? nativePublicationFailure
                 : "Native preparation was interrupted; retry is available.");
-        if (state == AppleStemEngine::StepResult::failed) return failNative (message);
+        // Core ML failing before anything was published: separate with ONNX instead.
+        // After a publication the deck already plays native regions (direct mode),
+        // so a late failure stays a failure, with retry.
+        if (state == AppleStemEngine::StepResult::failed)
+            return nativeSeen.empty() ? fallBackToOnnx (message) : failNative (message);
         if (state != AppleStemEngine::StepResult::complete)
             return jobNeedsRunningAgain; // JUCE rotates this job to the end of the serial queue.
 
@@ -299,6 +317,18 @@ private:
         result.message = result.allCoreStemsReady ? "Native four-stem preparation complete; cached for reuse." : message;
         provider.completeRequest (std::move (result), control);
         return jobHasFinished;
+    }
+
+    JobStatus fallBackToOnnx (const juce::String& message)
+    {
+        if (cancelled()) return jobHasFinished;
+        nativeJob.reset();
+        if (stagingDirectory.isDirectory()) stagingDirectory.deleteRecursively();
+        stagingDirectory = juce::File();
+        provider.markNativeUnusable (message);
+        if (! provider.neuralAvailable() && provider.getSeparatorCommand().trim().isEmpty())
+            return failNative (message);
+        return runJob();   // supportsProgressivePlayback() is false now: the ONNX path runs
     }
 
     JobStatus failNative (const juce::String& message)
@@ -321,6 +351,8 @@ private:
             || region.frameCount > 343980 || region.startFrame < 0
             || region.totalFrames < region.frameCount || region.startFrame > region.totalFrames - region.frameCount)
             return invalid();
+        if (std::none_of (nativeSeen.begin(), nativeSeen.end(), [&] (const auto& r) { return r.first == region.startFrame; }))
+            nativeSeen.emplace_back (region.startFrame, region.startFrame + region.frameCount);
         if (prepared && region.totalFrames == totalNativeFrames)
             if (const auto* existing = prepared->find ((double) region.startFrame))
                 if (existing->start == region.startFrame && existing->stems[0].getNumSamples() == region.frameCount)
@@ -398,6 +430,7 @@ private:
     ProgressiveStemCallback onProgressiveStem;
     std::function<int64_t()> currentPlayhead;
     std::unique_ptr<AppleStemEngine::Job> nativeJob;
+    std::vector<std::pair<int64_t, int64_t>> nativeSeen;   // [start, end) of regions computed, 44.1 kHz frames
     juce::File stagingDirectory;
     double sourceSampleRate = 44100.0;
     std::shared_ptr<ProgressiveStemBuffer> prepared;
@@ -407,17 +440,185 @@ private:
     juce::String nativePublicationFailure;
 };
 
+// ── Fast DSP tier ────────────────────────────────────────────────────────────
+
+struct StemProvider::FastTier
+{
+    juce::File source;
+    std::shared_ptr<JobControl> job;
+    juce::int64 playhead = 0;
+    double rate = 44100.0;
+    juce::int64 total = 0;
+    std::atomic<bool> stop { false };
+
+    std::mutex lock;          // the fields below
+    std::vector<std::shared_ptr<const ProgressiveStemBuffer::Window>> fast;
+    std::shared_ptr<const ProgressiveStemBuffer> neural;   // latest neural publication, if any
+    std::shared_ptr<const ProgressiveStemBuffer> heldNeural; // arrived during a take; applied at its stop
+    std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes> pendingNeural;
+    std::unique_ptr<Result> completed;                       // the job ended during a take; delivered at its stop
+    std::mutex deliver;       // one four-lane publication at a time, neural or fast
+
+    // Neural windows at another rate than the file (native 44.1 kHz over a 48 kHz song)
+    // leave no room for fast windows under them: see merged().
+    bool neuralReplacesFast() const { return neural != nullptr && std::abs (neural->sampleRate - rate) > 0.01; }
+
+    // A buffer holding the latest neural windows and the fast windows under them.
+    std::shared_ptr<const ProgressiveStemBuffer> merged()
+    {
+        auto next = std::make_shared<ProgressiveStemBuffer>();
+        next->sampleRate = rate;
+        next->fastTier = true;
+        if (neural != nullptr)
+        {
+            next->directStemPlayback = neural->directStemPlayback;
+            next->windows = neural->windows;
+            if (neuralReplacesFast())   // e.g. native 44.1 kHz over a 48 kHz file
+            {
+                next->sampleRate = neural->sampleRate;
+                next->fastTier = false;
+                next->finalise();
+                return next;
+            }
+        }
+        next->windows.insert (next->windows.end(), fast.begin(), fast.end());
+        next->finalise();
+        return next;
+    }
+};
+
+SpectralStemSeparator::Tuning StemProvider::fastTierTuning()
+{
+    return {};   // the defaults are the graded setting; DeckPlayer's offline fill uses the same
+}
+
+int StemProvider::fastTierRegionFrames (double sampleRate)
+{
+    return SpectralStemSeparator::tierRegionFrames (sampleRate);
+}
+
+class StemProvider::FastTierJob final : public juce::ThreadPoolJob
+{
+public:
+    FastTierJob (StemProvider& owner, std::shared_ptr<FastTier> t)
+        : ThreadPoolJob ("StemDeck fast stem tier"), provider (owner), tier (std::move (t)) {}
+
+    // One region per call, then back of the queue: one worker serves every channel, so
+    // a song whose separation takes minutes must not keep the others waiting.
+    JobStatus runJob() override
+    {
+        if (reader == nullptr)
+        {
+            juce::AudioFormatManager formats;
+            formats.registerBasicFormats();
+            reader.reset (formats.createReaderFor (tier->source));
+            if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0) return jobHasFinished;
+            tier->rate = reader->sampleRate;
+            tier->total = reader->lengthInSamples;
+        }
+        const auto tuning = StemProvider::fastTierTuning();
+        const int region = StemProvider::fastTierRegionFrames (tier->rate);
+        const juce::int64 regions = (tier->total + region - 1) / region;
+        auto read = [&] (float* l, float* r, juce::int64 start, int n)
+        {
+            float* channels[2] { l, r };
+            juce::AudioBuffer<float> view (channels, 2, n);
+            reader->read (&view, 0, n, start, true, true);
+        };
+        auto stopped = [this] { return shouldExit() || tier->stop.load() || ! provider.isCurrentJob (tier->source, tier->job); };
+
+        if (stopped()) return jobHasFinished;
+        // Next region: the one under each playhead, then up to six ahead, then
+        // one behind, taking the playheads in turn.
+        const auto positions = provider.currentPlayheads (tier->source, tier->playhead);
+        const auto focusPoints = provider.currentFocusPoints (tier->source);
+        juce::int64 next = -1;
+        {
+            std::lock_guard<std::mutex> g (tier->lock);
+            auto have = [&] (juce::int64 k)
+            {
+                for (const auto& w : tier->fast) if (w->start == k * region) return true;
+                return false;
+            };
+            // Under the playhead and the next region, then hot cues and loop
+            // starts, then up to six ahead, then one behind.
+            auto pick = [&] (int step)
+            {
+                for (auto p : positions)
+                {
+                    const auto k = juce::jlimit<juce::int64> (0, regions - 1, p / region) + (step < 7 ? step : -1);
+                    if (k >= 0 && k < regions && ! have (k)) { next = k; return; }
+                }
+            };
+            pick (0);
+            if (next < 0) pick (1);
+            if (next < 0)
+                for (const auto focus : focusPoints)
+                    if (const auto k = juce::jlimit<juce::int64> (0, regions - 1, focus / region); ! have (k)) { next = k; break; }
+            for (int step = 2; step < 8 && next < 0; ++step) pick (step);
+        }
+        if (next < 0) { juce::Thread::sleep (10); return jobNeedsRunningAgain; }
+
+        const auto start = next * region;
+        const int length = (int) juce::jmin<juce::int64> (region, tier->total - start);
+        auto window = std::make_shared<ProgressiveStemBuffer::Window>();
+        window->start = start;
+        window->fast = true;
+        if (! SpectralStemSeparator::renderRegion (tuning, tier->rate, read, tier->total, start, length,
+                                                  window->stems, stopped))
+            return jobHasFinished;
+        window->publishedMs = juce::Time::getMillisecondCounterHiRes();
+        {
+            std::lock_guard<std::mutex> g (tier->lock);
+            tier->fast.push_back (window);
+            // Keep the regions nearest the playheads (current and ahead first).
+            auto score = [&] (const auto& w)
+            {
+                double best = 1.0e18;
+                for (auto p : positions)
+                {
+                    const double d = (double) (w->start - (p / region) * region) / region;
+                    best = juce::jmin (best, d >= 0 ? d : 100.0 - d);
+                }
+                return best;
+            };
+            std::stable_sort (tier->fast.begin(), tier->fast.end(), [&] (const auto& a, const auto& b) { return score (a) < score (b); });
+            const auto cap = juce::jlimit<size_t> (ProgressiveStemBuffer::maxFastWindows, 32,
+                                                   positions.size() * ProgressiveStemBuffer::maxFastWindows);
+            if (tier->fast.size() > cap) tier->fast.resize (cap);
+        }
+        provider.publishFastTier (*tier);
+        return jobNeedsRunningAgain;
+    }
+
+private:
+    StemProvider& provider;
+    std::shared_ptr<FastTier> tier;
+    std::unique_ptr<juce::AudioFormatReader> reader;
+};
+
 StemProvider::StemProvider()
 {
+    fastTierOn = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_FAST_STEMS", "1") != "0";
     appleModelFile = AppleStemEngine::defaultModelFile();
     appleConfigured = AppleStemEngine::isCompiledIn() && appleModelFile.isDirectory();
-    setCacheRoot (juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                    .getChildFile ("Sattari")
-                    .getChildFile ("StemDeck")
-                    .getChildFile ("StemCache"));
+    if (AppleStemEngine::isCompiledIn() && ! stemdeck::nativeStemsSupportedHere())
+        juce::Logger::writeToLog ("StemDeck: native Core ML stems are off on this Mac, falling back.");
+    // SATTARI_STEMDECK_STEM_CACHE: tests separate into a sandbox, not the user's cache.
+    if (const auto root = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_STEM_CACHE", {}).trim();
+        root.isNotEmpty() && juce::File::isAbsolutePath (root))
+        setCacheRoot (juce::File (root));
+    else
+        setCacheRoot (juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                        .getChildFile ("Sattari")
+                        .getChildFile ("StemDeck")
+                        .getChildFile ("StemCache"));
 #if ! JUCE_IOS
     separatorCommand = juce::SystemStats::getEnvironmentVariable ("SATTARI_STEMDECK_SEPARATOR_CMD", {});
-    if (separatorCommand.trim().isEmpty())
+    // "none": no command and no search for one, as on a Mac without demucs (tests).
+    const bool noCommand = separatorCommand.trim().equalsIgnoreCase ("none");
+    if (noCommand) separatorCommand.clear();
+    if (! noCommand && separatorCommand.trim().isEmpty())
     {
         auto configFile = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                             .getChildFile ("Sattari")
@@ -431,7 +632,7 @@ StemProvider::StemProvider()
     // Auto-detect demucs if still not configured. An optional model override
     // (e.g. "htdemucs_ft" — the fine-tuned, higher-quality model) is read from
     // StemProvider/separator-model.txt and passed via demucs' -n flag.
-    if (separatorCommand.trim().isEmpty())
+    if (! noCommand && separatorCommand.trim().isEmpty())
     {
         juce::String modelArgs;
         {
@@ -523,7 +724,7 @@ bool StemProvider::neuralAvailable()
 
 bool StemProvider::supportsProgressivePlayback() const
 {
-    return appleConfigured;
+    return appleConfigured && ! nativeUnusable.load();
 }
 
 bool StemProvider::prepareAppleModel (juce::String& message)
@@ -589,6 +790,32 @@ std::vector<int64_t> StemProvider::currentPlayheads (const juce::File& source, i
     return positions;
 }
 
+std::vector<int64_t> StemProvider::currentFocusPoints (const juce::File& source) const
+{
+    std::vector<FocusCallback> probes;
+    {
+        const juce::ScopedLock lock (statusLock);
+        const auto it = subscribers.find (hashForFile (source));
+        if (it != subscribers.end())
+            for (const auto& subscriber : it->second)
+                if (subscriber.active->load() && subscriber.focus) probes.push_back (subscriber.focus);
+    }
+    std::vector<int64_t> points;
+    for (auto& probe : probes)
+    {
+        try { for (const auto p : probe()) if (p >= 0) points.push_back (p); }
+        catch (...) {}
+    }
+    return points;
+}
+
+void StemProvider::markNativeUnusable (const juce::String& why)
+{
+    if (nativeUnusable.exchange (true)) return;
+    DBG ("StemDeck: native Core ML stems unavailable, falling back: " + why);
+    juce::Logger::writeToLog ("StemDeck: native Core ML stems unavailable, falling back: " + why);
+}
+
 void StemProvider::shutdown()
 {
     {
@@ -605,6 +832,12 @@ void StemProvider::shutdown()
     // A timeout here used to let the owning processor continue tearing down while
     // a provider callback could still enqueue analysis work. Join fully: separation
     // is off the message thread, and lifetime safety takes priority during shutdown.
+    {
+        const juce::ScopedLock lock (statusLock);
+        for (auto& [key, tier] : fastTiers) { juce::ignoreUnused (key); tier->stop.store (true); }
+        fastTiers.clear();
+    }
+    fastPool.removeAllJobs (true, -1);
     pool.removeAllJobs (true, -1);
 }
 
@@ -621,6 +854,8 @@ void StemProvider::cancelPending()
     for (auto& [key, token] : consumerTokens) { juce::ignoreUnused (key); token->store (false); }
     subscribers.clear();
     latestProgressive.clear();
+    for (auto& [key, tier] : fastTiers) { juce::ignoreUnused (key); tier->stop.store (true); }
+    fastTiers.clear();
     for (auto& [hash, status] : statusByHash)
     {
         juce::ignoreUnused (hash);
@@ -657,6 +892,7 @@ void StemProvider::cancelConsumer (const juce::String& consumerId)
             status.headline = "Stem preparation cancelled";
             status.detail = "No channel is using this preparation job; completed caches are preserved.";
             latestProgressive.erase (it->first);
+            stopFastTier (it->first);
             it = subscribers.erase (it);
         }
         else ++it;
@@ -720,7 +956,8 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
                                                  juce::int64 playheadSample,
                                                  const ProgressiveStemCallback& onProgressiveStem, juce::String& message,
                                                  const std::function<bool()>& shouldCancel,
-                                                 std::function<int64_t()> currentPlayhead)
+                                                 std::function<int64_t()> currentPlayhead,
+                                                 std::function<std::vector<int64_t>()> focusPoints)
 {
     if (! neuralEngine.isAvailable()) { message = "neural model not loaded"; return false; }
 
@@ -810,7 +1047,7 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
         statusByHash[hashForFile (sourceFile)].progress = value;
     };
     if (! neuralEngine.separateStreaming (input, sr, playheadSample, onSegment, progress, sepMsg,
-                                          shouldCancel, std::move (currentPlayhead)))
+                                          shouldCancel, std::move (currentPlayhead), std::move (focusPoints)))
     {
         message = sepMsg.isNotEmpty() ? sepMsg : juce::String ("neural streaming separation failed");
         return false;
@@ -1003,15 +1240,17 @@ void StemProvider::requestStemsStreamingAsync (const juce::File& sourceFile,
                                                ProgressiveStemCallback onProgressiveStem,
                                                Callback onComplete,
                                                std::function<int64_t()> currentPlayhead,
-                                               juce::String consumerId)
+                                               juce::String consumerId,
+                                               FocusCallback focusPoints)
 {
     requestStemsInternal (sourceFile, playheadSample, std::move (onProgressiveStem), std::move (onComplete),
-                          std::move (currentPlayhead), std::move (consumerId), false);
+                          std::move (currentPlayhead), std::move (consumerId), false, std::move (focusPoints));
 }
 
 void StemProvider::requestStemsInternal (const juce::File& sourceFile, juce::int64 playheadSample,
                                         ProgressiveStemCallback onProgressiveStem, Callback onComplete,
-                                        std::function<int64_t()> currentPlayhead, juce::String consumerId, bool cacheOnly)
+                                        std::function<int64_t()> currentPlayhead, juce::String consumerId, bool cacheOnly,
+                                        FocusCallback focus)
 {
     if (! sourceFile.existsAsFile())
         return;
@@ -1026,7 +1265,7 @@ void StemProvider::requestStemsInternal (const juce::File& sourceFile, juce::int
     if (consumerId.isNotEmpty()) consumerTokens[consumerId] = token;
     const auto replayCallback = onProgressiveStem;
     subscribers[key].push_back (Subscriber { std::move (consumerId), std::move (onComplete),
-        std::move (onProgressiveStem), currentPlayhead, token });
+        std::move (onProgressiveStem), currentPlayhead, token, std::move (focus) });
     const auto current = activeJobs.find (key);
     if (! cacheOnly && current != activeJobs.end() && current->second->cacheOnly)
         current->second->cancelled.store (true); // A real preparation upgrades a pending cache-only lookup.
@@ -1061,6 +1300,16 @@ void StemProvider::requestStemsInternal (const juce::File& sourceFile, juce::int
     else result = inspectCache (sourceFile);
     statusByHash[key] = statusFromResult (result, true, false, backendConfigured(),
         cacheOnly ? "Checking the saved four-stem cache." : "Automatic four-stem preparation queued.");
+    if (! cacheOnly && progressive && fastTierOn)
+    {
+        stopFastTier (key);
+        auto tier = std::make_shared<FastTier>();
+        tier->source = sourceFile;
+        tier->job = job;
+        tier->playhead = playheadSample;
+        fastTiers[key] = tier;
+        fastPool.addJob (new FastTierJob (*this, std::move (tier)), true);
+    }
     ProgressiveStemCallback publish;
     if (progressive || supportsProgressivePlayback())
         publish = [this, sourceFile, job] (int lane, std::shared_ptr<const DeckPlayer::LoadedAudio> audio)
@@ -1068,8 +1317,127 @@ void StemProvider::requestStemsInternal (const juce::File& sourceFile, juce::int
     pool.addJob (new StemJob (*this, sourceFile, job, playheadSample, std::move (publish), std::move (currentPlayhead), cacheOnly), true);
 }
 
+std::shared_ptr<StemProvider::FastTier> StemProvider::fastTierFor (const juce::File& file) const
+{
+    const juce::ScopedLock lock (statusLock);
+    const auto it = fastTiers.find (hashForFile (file));
+    return it != fastTiers.end() ? it->second : nullptr;
+}
+
+void StemProvider::stopFastTier (const juce::String& key)
+{
+    const auto it = fastTiers.find (key);
+    if (it == fastTiers.end()) return;
+    it->second->stop.store (true);
+    fastTiers.erase (it);
+}
+
+void StemProvider::publishFastTier (FastTier& tier)
+{
+    std::lock_guard<std::mutex> d (tier.deliver);
+    std::shared_ptr<const ProgressiveStemBuffer> buffer;
+    {
+        std::lock_guard<std::mutex> g (tier.lock);
+        buffer = tier.merged();
+    }
+    constexpr int lanes[] { DeckPlayer::drumsStem, DeckPlayer::bassStem, DeckPlayer::musicStem, DeckPlayer::vocalsStem };
+    for (int stem = 0; stem < 4; ++stem)
+    {
+        auto audio = std::make_shared<DeckPlayer::LoadedAudio>();
+        audio->audio.setSize (2, 1); audio->audio.clear();
+        audio->logicalLengthSamples = buffer->directStemPlayback && std::abs (buffer->sampleRate - tier.rate) > 0.01
+            ? (juce::int64) std::llround ((double) tier.total * buffer->sampleRate / tier.rate) : tier.total;
+        audio->sourceSampleRate = buffer->sampleRate;
+        audio->progressive = buffer;
+        audio->progressiveStem = stem;
+        audio->displayName = DeckPlayer::stemLaneLabel (lanes[stem]);
+        deliverProgressive (tier.source, tier.job, lanes[stem], std::move (audio));
+    }
+}
+
 void StemProvider::publishProgressive (const juce::File& file, const std::shared_ptr<JobControl>& job, int lane,
                                       std::shared_ptr<const DeckPlayer::LoadedAudio> audio)
+{
+    const auto tier = fastTierFor (file);
+    if (tier == nullptr || audio == nullptr || audio->progressive == nullptr
+        || lane < DeckPlayer::drumsStem || lane > DeckPlayer::vocalsStem)
+    {
+        deliverProgressive (file, job, lane, std::move (audio));
+        return;
+    }
+    // Neural paths publish drums, bass, music, vocals in turn. Collect them and
+    // deliver the four merged lanes together, so a fast publication on the other
+    // worker can never interleave with them.
+    {
+        std::lock_guard<std::mutex> g (tier->lock);
+        tier->pendingNeural[(size_t) lane] = std::move (audio);
+        if (lane != DeckPlayer::vocalsStem) return;
+    }
+    // The hold is read under the deliver lock: setNeuralHold (true) takes that lock
+    // too, so once it returns no neural delivery is still under way.
+    std::lock_guard<std::mutex> d (tier->deliver);
+    const auto onlyNeural = [&] { std::lock_guard<std::mutex> g (tier->lock); return tier->neuralReplacesFast(); };
+    if (neuralHold.load() && ! onlyNeural())   // with nothing under them, holding the next ones would silence the deck
+    {
+        std::lock_guard<std::mutex> g (tier->lock);
+        tier->heldNeural = tier->pendingNeural[(size_t) DeckPlayer::vocalsStem]->progressive;
+        tier->pendingNeural = {};
+        return;
+    }
+    std::array<std::shared_ptr<const DeckPlayer::LoadedAudio>, DeckPlayer::numStemLanes> lanes;
+    std::shared_ptr<const ProgressiveStemBuffer> buffer;
+    {
+        std::lock_guard<std::mutex> g (tier->lock);
+        lanes = tier->pendingNeural;
+        tier->pendingNeural = {};
+        tier->neural = lanes[(size_t) DeckPlayer::vocalsStem]->progressive;
+        buffer = tier->merged();
+    }
+    for (int l = DeckPlayer::drumsStem; l <= DeckPlayer::vocalsStem; ++l)
+    {
+        if (lanes[(size_t) l] == nullptr) continue;
+        auto copy = std::make_shared<DeckPlayer::LoadedAudio> (*lanes[(size_t) l]);
+        copy->progressive = buffer;
+        deliverProgressive (file, job, l, std::move (copy));
+    }
+}
+
+void StemProvider::setNeuralHold (bool shouldHold)
+{
+    // Called at 30 Hz with the current answer: act only when it changes.
+    const bool wasHeld = neuralHold.exchange (shouldHold);
+    if (wasHeld == shouldHold) return;
+    std::vector<std::shared_ptr<FastTier>> tiers;
+    {
+        const juce::ScopedLock lock (statusLock);
+        for (auto& [key, tier] : fastTiers) { juce::ignoreUnused (key); tiers.push_back (tier); }
+    }
+    if (shouldHold)
+    {
+        // Wait out any neural delivery that read the hold before it was set.
+        for (auto& tier : tiers) std::lock_guard<std::mutex> d (tier->deliver);
+        return;
+    }
+    // Republish every tier: held neural windows join now, and so does anything the
+    // processor turned away during the take.
+    for (auto& tier : tiers)
+    {
+        {
+            std::lock_guard<std::mutex> g (tier->lock);
+            if (tier->heldNeural != nullptr) tier->neural = std::move (tier->heldNeural);
+        }
+        publishFastTier (*tier);
+        std::unique_ptr<Result> completed;
+        {
+            std::lock_guard<std::mutex> g (tier->lock);
+            completed = std::move (tier->completed);
+        }
+        if (completed != nullptr) completeRequest (std::move (*completed), tier->job);
+    }
+}
+
+void StemProvider::deliverProgressive (const juce::File& file, const std::shared_ptr<JobControl>& job, int lane,
+                                       std::shared_ptr<const DeckPlayer::LoadedAudio> audio)
 {
     std::vector<Subscriber> callbacks;
     {
@@ -1117,6 +1485,30 @@ void StemProvider::reportLoadFailure (const juce::File& sourceFile)
 
 void StemProvider::completeRequest (Result result, const std::shared_ptr<JobControl>& job)
 {
+    // No separator on this Mac at all (an ONNX-less build on Intel, no models): the fast
+    // stems are the stems. Keep the request open so they follow the playhead until the
+    // song is replaced or cancelled; nothing better is coming.
+    if (const auto tier = fastTierFor (result.sourceFile); tier != nullptr && tier->job == job
+        && ! result.allCoreStemsReady && ! backendConfigured())
+    {
+        const juce::ScopedLock lock (statusLock);
+        if (isCurrentJob (result.sourceFile, job))
+            statusByHash[hashForFile (result.sourceFile)] = statusFromResult (result, false, false, false,
+                "Quick stems. AI stems are not available on this Mac.");
+        return;
+    }
+    // Finishing (or failing) stops the fast tier, but a take keeps playing it: the new
+    // stems only land at its stop. So during a take the result waits too, or the deck
+    // would run out of stems and go silent wherever a stem is cut.
+    if (const auto tier = fastTierFor (result.sourceFile); tier != nullptr && tier->job == job)
+    {
+        std::lock_guard<std::mutex> g (tier->lock);   // setNeuralHold (false) looks under this lock
+        if (neuralHold.load() && ! tier->stop.load())
+        {
+            tier->completed = std::make_unique<Result> (std::move (result));
+            return;
+        }
+    }
     std::vector<Subscriber> callbacks;
     {
         const juce::ScopedLock lock (statusLock);
@@ -1124,6 +1516,7 @@ void StemProvider::completeRequest (Result result, const std::shared_ptr<JobCont
         const auto key = hashForFile (result.sourceFile);
         activeJobs.erase (key);
         latestProgressive.erase (key);
+        stopFastTier (key);
         statusByHash[key] = statusFromResult (result, false, false, backendConfigured());
         const auto it = subscribers.find (key);
         if (it != subscribers.end())
@@ -1266,7 +1659,11 @@ StemProvider::Status StemProvider::getStatusForSource (const juce::File& sourceF
         const juce::ScopedLock lock (statusLock);
         auto found = statusByHash.find (key);
         if (found != statusByHash.end())
-            return found->second;
+        {
+            auto status = found->second;
+            status.backendConfigured = backendConfigured();   // may have changed since: markNativeUnusable
+            return status;
+        }
     }
 
     if (supportsProgressivePlayback())

@@ -38,11 +38,18 @@ public:
         startThread (juce::Thread::Priority::low);
     }
 
+    // Never kills the thread. stopThread (1500) used to, when the low-priority thread
+    // was starved past 1.5 s on a loaded machine (2026-12-13, under load 80-130): a
+    // thread cancelled in its wait dies holding the event's mutex, and pthread_cancel
+    // is deferred, so it could die after this object was freed and lock a mutex now
+    // owned by a new processor. The next push and the new thread then waited forever
+    // (a 70-minute hang in StemDeckAnalysisHold). run() checks for exit every
+    // kChunk samples, so this wait is bounded by one chunk of analysis.
     void stop()
     {
         signalThreadShouldExit();
         notify();
-        stopThread (1500);
+        waitForThreadToExit (-1);
     }
 
     // Audio thread — RT-safe: no locks, no allocation, just a ring-buffer copy.
@@ -62,7 +69,8 @@ public:
         if (n2 > 0) blit (s2, n1, n2);
         fifo.finishedWrite (n1 + n2);
         if (n1 + n2 < n) dropped.fetch_add (n - n1 - n2, std::memory_order_relaxed);
-        notify();
+        // No notify() here: it locks the event's mutex, which the audio thread must
+        // never do. The analysis thread polls every kPollMs instead.
     }
 
     void resetIntegration() noexcept
@@ -116,12 +124,12 @@ private:
                 // Out of audio: publish the slow figures now, or the last 250 ms of
                 // a run would never reach the page (nothing else wakes the update).
                 if (integratedStale) publishIntegrated (juce::Time::getMillisecondCounterHiRes());
-                wait (30);
+                wait (kPollMs);
                 continue;
             }
 
             int s1, n1, s2, n2;
-            fifo.prepareToRead (ready, s1, n1, s2, n2);
+            fifo.prepareToRead (juce::jmin (ready, kChunk), s1, n1, s2, n2);   // bounded, so exit is prompt
             auto chew = [&] (int src, int cnt)
             {
                 const float* p[2] { ring.getReadPointer (0, src), ring.getReadPointer (1, src) };
@@ -158,6 +166,8 @@ private:
     }
 
     static constexpr int kFifoCap = 1 << 16;   // 65536 samples (~1.5 s at 44.1 kHz)
+    static constexpr int kChunk = 4096;         // most samples analysed between exit checks
+    static constexpr int kPollMs = 10;          // how often the thread looks for new audio
     juce::AbstractFifo fifo { kFifoCap };
     juce::AudioBuffer<float> ring;
     LoudnessAnalyzer analyzer;                 // worker thread only

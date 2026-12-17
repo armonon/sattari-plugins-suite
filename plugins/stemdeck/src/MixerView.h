@@ -31,7 +31,7 @@ public:
         setTitle ("Mixer");
         setDescription ("Level, gain, stem levels, mute and solo for every channel.");
         for (auto* b : { &close, &master }) addAndMakeVisible (*b);
-        close.setTitle ("Back to Perform");
+        close.setTitle ("Back to the board");
         master.setTooltip ("Open the master output controls");
         close.onClick  = [this] { if (callbacks.onClose) callbacks.onClose(); };
         master.onClick = [this] { if (callbacks.onOpenMaster) callbacks.onOpenMaster(); };
@@ -56,7 +56,7 @@ public:
         namespace L = stemdeck::layout;
         auto area = getLocalBounds().reduced (kMargin, 0);
         auto top = area.removeFromTop (52);
-        close.setBounds (top.removeFromRight (76).withSizeKeepingCentre (76, 36));
+        stemdeck::blocks::placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
         masterPanel = area.removeFromRight (juce::jlimit (150, 220, area.getWidth() / 6));
@@ -137,7 +137,7 @@ public:
             auto r = m.removeFromLeft (bar).toFloat(); m.removeFromLeft (T::gap6);
             const float db = juce::Decibels::gainToDecibels (model.masterPeak[(size_t) ch], -60.0f);
             g.setColour (T::c (T::barControl)); g.fillRect (r);
-            g.setColour (T::c (db > -0.3f ? T::blockVox : T::blockBas));
+            g.setColour (T::c (db > -0.3f ? T::barMeterHot : T::barMeter));
             g.fillRect (r.removeFromBottom (r.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f)));
         }
     }
@@ -247,7 +247,7 @@ private:
     int first = 0, visible = 0;
     float wheel = 0.0f;
     juce::String signature;
-    stemdeck::blocks::BlockButton close { "Close", stemdeck::blocks::BlockButton::Style::control },
+    stemdeck::blocks::BlockButton close { stemdeck::blocks::backLabel ("Board"), stemdeck::blocks::BlockButton::Style::control },
                                   master { "Controls", stemdeck::blocks::BlockButton::Style::bar };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MixerView)

@@ -63,7 +63,8 @@ void MainPluginEditor::resized()
             L::Item::flexible (0, 0, 1.0f, /*pri*/ 1, T::gap6),
             // One musical-state capsule: project BPM and key (+ its maj/min mode,
             // which key matching needs), always reachable.
-            L::Item::fixed (246, /*pri*/ 10, T::gap6),
+            L::Item::fixed (T::tempoReadoutWidth + 2 * T::hitMin + T::keyBoxWidth + T::hitMin
+                           + T::gap1 + T::gap4 + T::gap1 + T::gap6 + 2 * T::gap3, /*pri*/ 10, T::gap6),
             L::Item::fixed (0, /*pri*/ 0, 0),
             // Record is a primary stage action, not a tiny health-bar accessory.
             L::Item::fixed (112, /*pri*/ 10, T::gap5),
@@ -210,16 +211,21 @@ void MainPluginEditor::resized()
     // container changed.
     if (! tempoChipBounds.isEmpty())
     {
-        auto musicalState = tempoChipBounds.reduced (4, 10).translated (0, 2);
-        auto bpmCell = musicalState.removeFromLeft (118);
-        musicalState.removeFromLeft (5);
+        namespace T = stemdeck::tokens;
+        // A row of hit-sized controls under one line of labels ("Tempo", "Key").
+        auto musicalState = tempoChipBounds.reduced (T::gap3, 0).withTrimmedTop (T::gap10);
+        musicalState = musicalState.withSizeKeepingCentre (musicalState.getWidth(), T::hitMin);
+        // Readout, then - and + side by side, each a full hit target. Stacked they
+        // were 12 px tall.
+        auto bpmCell = musicalState.removeFromLeft (T::tempoReadoutWidth + 2 * T::hitMin + T::gap1);
+        musicalState.removeFromLeft (T::gap4);
         masterBpm.setVisible (true);
         masterBpm.setBounds (bpmCell);
         masterKey.setVisible (true);
         masterKeyModeButton.setVisible (musicalState.getWidth() >= 80);
         masterKeyModeButton.setBounds (masterKeyModeButton.isVisible()
-                                           ? musicalState.removeFromRight (36).reduced (0, 2) : juce::Rectangle<int>());
-        if (masterKeyModeButton.isVisible()) musicalState.removeFromRight (3);
+                                           ? musicalState.removeFromRight (T::hitMin + T::gap6) : juce::Rectangle<int>());
+        if (masterKeyModeButton.isVisible()) musicalState.removeFromRight (T::gap1);
         masterKey.setBounds (musicalState);
     }
 
@@ -296,7 +302,9 @@ void MainPluginEditor::resized()
         // Sets is a primary workspace. Giving it the whole stage activates its
         // wide preparation table, persistent Up Next rail and explicit A-D live
         // targets instead of leaving most of the window as dead canvas.
-        libraryView->setBounds (area);
+        // Like every Blocks page: everything under the header, edge to edge, so
+        // its black action bar sits on the window's bottom edge.
+        libraryView->setBounds (getLocalBounds().withTop (headerBarBounds.getBottom()));
     }
     else
     {
@@ -1179,7 +1187,9 @@ void MainPluginEditor::resized()
     // Taking it from channel A's panel left a 252px guess when A was not on screen.
     const auto overlay = getLocalBounds().withTop (workspaceTop).reduced (stemdeck::tokens::gap9, 6);
     pianoRoll.setBounds (overlay);
-    mixerView.setBounds (overlay);
+    // The mixer is a Blocks page: edge to edge under the header, so its way back
+    // lines up with every other page's.
+    mixerView.setBounds (getLocalBounds().withTop (headerBarBounds.getBottom()));
     sessionView.setBounds (overlay);
 
     // ── ARRANGER: the arrangement is the surface, not a footer ───────────────
