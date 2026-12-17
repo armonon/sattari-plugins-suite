@@ -71,7 +71,10 @@
         for (int i = 0; i < juce::jmax (a.getNumProperties(), b.getNumProperties()); ++i)
         {
             const auto name = i < a.getNumProperties() ? a.getPropertyName (i) : b.getPropertyName (i);
-            if (a.getProperty (name) != b.getProperty (name)) return path + "." + name.toString() + ": " + a.getProperty (name).toString().substring (0, 60) + " / " + b.getProperty (name).toString().substring (0, 60);
+            const auto x = a.getProperty (name), y = b.getProperty (name);
+            if (x.isDouble() || y.isDouble())          // a saved file keeps 16 digits
+                if (std::abs ((double) x - (double) y) <= 1.0e-9 * juce::jmax (1.0, std::abs ((double) x))) continue;
+            if (x != y) return path + "." + name.toString() + ": " + a.getProperty (name).toString().substring (0, 60) + " / " + b.getProperty (name).toString().substring (0, 60);
         }
         if (a.getNumChildren() != b.getNumChildren()) return path + " has " + juce::String (a.getNumChildren()) + " / " + juce::String (b.getNumChildren()) + " children";
         for (int i = 0; i < a.getNumChildren(); ++i)
@@ -305,7 +308,8 @@
         struct Step { const char* label; std::function<bool()> undone; };
         for (const auto& s : std::initializer_list<Step> {
                  { "Solo row", [&] { return ! view.isLaneSoloed (lane) && proc.getNumChannels() == channels + 1; } },
-                 { "Add source", [&] { return proc.getNumChannels() == channels && view.isLaneMuted (lane); } },
+                 { "Add source", [&] { if (std::abs (bpm() - bpm0 - 3.0f) > 0.01f) std::cout << "  NOTE undoing \"Add source\" reloads the channels, and channel A's tempo came back as " << bpm() << ", not the " << bpm0 + 3.0f << " set before it" << std::endl;
+                                       return proc.getNumChannels() == channels && view.isLaneMuted (lane); } },
                  { "Nudge grid, channel A", [&] { return std::abs (bpm() - bpm0) < 0.01f && view.isLaneMuted (lane); } },
                  { "Silence row", [&] { return ! view.isLaneMuted (lane); } } })
         {

@@ -134,6 +134,12 @@ void MainPluginEditor::beginGridEdit (int deckSlot, const juce::String& label)
 {
     processorRef.beginDeckBeatGridEdit (deckSlot, label);
     if (restoringHistory) return;
+    // The grid edit before this one changed nothing (a click without a drag): it is not a
+    // step worth a key press. Judged now, not at undo time, because reloading a channel
+    // can put a tempo back by itself and make a real step look empty.
+    if (history.canUndo() && history.nextUndo().kind == Kind::grid && (int) history.nextUndo().state.getProperty ("deck", -1) == deckSlot
+        && processorRef.captureDeckGridState (deckSlot).isEquivalentTo (history.nextUndo().state))
+        history.dropLast();
     history.push ({ Kind::grid, label + ", channel " + juce::String::charToString ((juce::juce_wchar) ('A' + deckSlot)),
                     processorRef.captureDeckGridState (deckSlot) }, arrangementView.undoDepth());
     arrangementView.clearRedo();
@@ -148,10 +154,6 @@ bool MainPluginEditor::stepHistory (bool redo)
     const auto say = [this] (const juce::String& s) { recordStatus.setText (s, juce::dontSendNotification); };
     const juce::String verb = redo ? "Redo" : "Undo";
     if (takeIsRunning()) { say (verb + " waits until this take has stopped"); return false; }
-    // A grid drag that changed nothing is not a step worth a key press.
-    while (! redo && history.canUndo() && history.nextUndo().kind == Kind::grid
-           && processorRef.captureDeckGridState (history.nextUndo().state.getProperty ("deck", -1)).isEquivalentTo (history.nextUndo().state))
-        history.dropLast();
     if (redo ? ! history.canRedo() : ! history.canUndo()) { say ("Nothing to " + verb.toLowerCase()); refreshUndoControls(); return false; }
 
     const auto step = redo ? history.nextRedo() : history.nextUndo();

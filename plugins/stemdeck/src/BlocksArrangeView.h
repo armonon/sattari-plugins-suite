@@ -807,7 +807,7 @@ private:
             for (const auto& s : model.songs[i].sections)
             {
                 const int a = xOf (s.start), b = xOf (s.end);
-                if (b <= songBounds.getX() || a >= songBounds.getRight()) { first = false; continue; }
+                if (b <= songBounds.getX() || a >= songBounds.getRight()) continue;     // the first one on screen carries the letter
                 auto r = juce::Rectangle<int> (a, y, juce::jmax (1, b - a - 1), songLineHeight - 2);
                 g.setColour (T::c (T::bgPanel).interpolatedWith (T::c (T::bgWell2), juce::jlimit (0.0f, 1.0f, s.energy)));
                 g.fillRect (r);
