@@ -45,6 +45,12 @@ Real synthesized mouse drags and real button presses through the editor:
   opened by 9e6779b: exported mix byte-identical in both cases.
 - the same within one build with the new fields stripped: identical.
 
+**Old takes replay sample-identical:** this branch applied on top of `51438ae` (it applies
+without conflicts) passes `StemDeckOldTakes check` on all 25 takes recorded by 239424f
+(`OLD_TAKES_OK`), and the full Arrange test passes there too. On this branch alone 5 of
+them fail, as they do at its base 9e6779b: the fix for them ("beat jumps keep the old
+rounding") is in `6de08af`, which the branch does not have yet. Merge it after `6de08af`.
+
 ## Bugs the tests found and fixed
 - Bars were counted before the first song on old takes (bar 1 landed in silence).
 - An empty beat-grid step was dropped at undo time, after a song reload had made a real
