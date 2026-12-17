@@ -31,10 +31,10 @@ class TextRow final : public juce::Component
 {
 public:
     juce::String value;
-    bool heading = false;
+    bool heading = false, good = true;
     void paint (juce::Graphics& g) override
     {
-        g.setColour (heading ? m::text : m::muted); g.setFont (m::font (heading ? 18.0f : 12.5f, heading));
+        g.setColour (! good ? m::danger : heading ? m::text : m::muted); g.setFont (m::font (heading ? 18.0f : 13.0f, heading));
         g.drawFittedText (value, getLocalBounds().reduced (2, 4), juce::Justification::centredLeft, heading ? 1 : juce::jmax(1,getHeight()/17));
     }
 };
@@ -42,6 +42,7 @@ class ControlRow final : public juce::Component
 {
 public:
     juce::Slider slider;
+    double shownScale = 1.0;      // a 0 to 1 control can read in per cent
     juce::String title, suffix;
     std::function<double()> read;
     std::function<void(double)> write;
@@ -67,7 +68,7 @@ public:
         auto row = getLocalBounds().toFloat().withHeight (24);
         auto number = row.removeFromRight (88);
         m::label (g, title, row, 13, m::muted);
-        m::label (g, juce::String (slider.getValue(), decimals) + suffix, number, 13, m::text, false, juce::Justification::centredRight);
+        m::label (g, juce::String (slider.getValue() * shownScale, decimals) + suffix, number, 13, m::text, false, juce::Justification::centredRight);
     }
 };
 class ButtonRow final : public juce::Component
@@ -76,7 +77,7 @@ public:
     std::vector<std::unique_ptr<m::TouchButton>> buttons;
     m::TouchButton& add (juce::String title, std::function<void()> callback)
     {
-        auto button = std::make_unique<m::TouchButton> (title); button->setTitle (title); button->onClick = std::move (callback);
+        auto button = std::make_unique<m::TouchButton> (title); button->setTitle (title); button->setTooltip (title); button->onClick = std::move (callback);
         auto& ref = *button; addAndMakeVisible (ref); buttons.push_back (std::move (button)); return ref;
     }
     void resized() override
@@ -110,10 +111,10 @@ public:
         for (int i=1;i<4;++i) { float x=pad.getX()+pad.getWidth()*i/4, y=pad.getY()+pad.getHeight()*i/4; g.drawVerticalLine((int)x,pad.getY(),pad.getBottom()); g.drawHorizontalLine((int)y,pad.getX(),pad.getRight()); }
         const auto x = pad.getX() + readParameter (processor,"masterFxX") * pad.getWidth();
         const auto y = pad.getBottom() - readParameter (processor,"masterFxY") * pad.getHeight();
-        g.setColour (m::mint.withAlpha (.2f)); g.fillEllipse (x-15,y-15,30,30);
-        g.setColour (m::mint); g.fillEllipse (x-6,y-6,12,12);
-        m::label(g,"SPACE + ECHO",r.withHeight(24),11,m::muted,false,juce::Justification::centred);
-        m::label(g,"HIGH PASS     FILTER     LOW PASS",r.withY(r.getBottom()-24).withHeight(24),10,m::muted,false,juce::Justification::centred);
+        g.setColour (m::ink.withAlpha (.15f)); g.fillEllipse (x-18,y-18,36,36);
+        g.setColour (m::ink); g.fillEllipse (x-8,y-8,16,16);
+        m::label(g,"Up: more space and echo",r.withHeight(24),12,m::muted,false,juce::Justification::centred);
+        m::label(g,"Left: cut lows      Right: cut highs",r.withY(r.getBottom()-24).withHeight(24),12,m::muted,false,juce::Justification::centred);
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
@@ -272,7 +273,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         pendingLoopIn=juce::jmax(0.0,processor.getDeckLoopInSeconds(deck));
         const double existingLoop=processor.getDeckLoopOutSeconds(deck)-pendingLoopIn;
         loopBeats=existingLoop>0?existingLoop/beatSeconds():4;
-        waveform=&add(std::make_unique<WaveformDisplay>(formats,cache,title),184);waveform->setViewportIgnoreDragFlag(true);waveform->setDemoWaveform(false);
+        waveform=&add(std::make_unique<WaveformDisplay>(formats,cache,"Channel "+juce::String::charToString((juce::juce_wchar)('A'+deck))),184);waveform->setViewportIgnoreDragFlag(true);waveform->setDemoWaveform(false);
         anchors["wave"]=waveform;
         waveform->setOnBrowseRequest([this]{importAudioTarget(deck,false);});
         waveform->setOnFileDropped([this](const juce::File& file){importAudioURL(juce::URL(file),deck,false);});
@@ -281,30 +282,30 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         auto& zoom=buttons();zoom.add("Zoom -",[this]{waveZoom=juce::jmax(1.f,waveZoom/2);});zoom.add("Zoom +",[this]{waveZoom=juce::jmin(16.f,waveZoom*2);});
         heading("Hot cues","Cues");
         auto& modes=buttons();for(int i=0;i<3;++i){const char* labels[]={"Play","Save","Clear"};auto& b=modes.add(labels[i],[this,i]{cueMode=i;});refreshers.push_back([this,i,&b]{b.setToggleState(cueMode==i,juce::dontSendNotification);});}
-        for(int row=0;row<2;++row){auto& cues=buttons(52);for(int col=0;col<4;++col){int cue=row*4+col;auto& b=cues.add(juce::String(cue+1),[this,cue]{if(cueMode==1)processor.setHotCue(deck,cue,processor.getDeckPlayheadSeconds(deck));else if(cueMode==2)processor.clearHotCue(deck,cue);else if(processor.getHotCue(deck,cue)>=0)processor.jumpToHotCue(deck,cue);else note("Choose Save, then tap a cue to remember this position.");});b.accent=std::array<juce::Colour,4>{m::coral,m::blue,m::mint,m::lilac}[(size_t)col];refreshers.push_back([this,cue,&b]{b.setToggleState(processor.getHotCue(deck,cue)>=0,juce::dontSendNotification);b.setEnabled(readiness.sourcePlayable);});}}
-        heading("Loop + beat jump","Loop");
+        for(int row=0;row<2;++row){auto& cues=buttons(52);for(int col=0;col<4;++col){int cue=row*4+col;auto& b=cues.add(juce::String(cue+1),[this,cue]{if(cueMode==1)processor.setHotCue(deck,cue,processor.getDeckPlayheadSeconds(deck));else if(cueMode==2)processor.clearHotCue(deck,cue);else if(processor.getHotCue(deck,cue)>=0)processor.jumpToHotCue(deck,cue);else note("Choose Save, then tap a cue to remember this position.");});b.accent=m::ink;refreshers.push_back([this,cue,&b]{b.setToggleState(processor.getHotCue(deck,cue)>=0,juce::dontSendNotification);b.setEnabled(readiness.sourcePlayable);});}}
+        heading("Loops and beat jumps","Loop");
         auto& loop=buttons();loop.add("Set in",[this]{pendingLoopIn=processor.getDeckPlayheadSeconds(deck);note("Loop start set at "+m::time(pendingLoopIn));});loop.add("Set out",[this]{double out=processor.getDeckPlayheadSeconds(deck);if(out>pendingLoopIn+.02){processor.setDeckLoopSeconds(deck,pendingLoopIn,out);processor.setDeckLoopActive(deck,true);loopBeats=(out-pendingLoopIn)/beatSeconds();}else note("Loop end must be after its start.");});
         auto& active=buttons();toggle(active,"Loop",[this]{return processor.isDeckLoopActive(deck);},[this](bool on){if(on&&processor.getDeckLoopOutSeconds(deck)<=processor.getDeckLoopInSeconds(deck))makeLoop(loopBeats);else processor.setDeckLoopActive(deck,on);});active.add("Clear",[this]{processor.clearDeckLoop(deck);});
-        auto& lengths=buttons();for(double beats:{1.0,2.0,4.0,8.0})lengths.add(juce::String((int)beats)+" beats",[this,beats]{makeLoop(beats);});
+        auto& lengths=buttons();for(double beats:{1.0,2.0,4.0,8.0})lengths.add(juce::String((int)beats)+(beats==1?" beat":" beats"),[this,beats]{makeLoop(beats);});
         auto& scale=buttons();scale.add("Half",[this]{makeLoop(loopBeats/2);});scale.add("Double",[this]{makeLoop(loopBeats*2);});
         auto& jumps=buttons();jumps.add("-4 beats",[this]{processor.beatJumpDeck(deck,-1);});jumps.add("+4 beats",[this]{processor.beatJumpDeck(deck,1);});
-        auto& rolls=buttons();for(double beats:{.25,1.0,4.0}){auto& b=rolls.add("Roll "+juce::String(beats,beats<1?2:0),[]{});b.setViewportIgnoreDragFlag(true);b.onStateChange=[this,beats,&b]{if(b.isDown()&&!rolling){processor.beginDeckLoopRoll(deck,beats*beatSeconds());rolling=true;}else if(!b.isDown())releaseRoll();};}
+        auto& rolls=buttons();for(double beats:{.25,1.0,4.0}){auto& b=rolls.add("Roll "+(beats<1?juce::String("1/4"):juce::String((int)beats)),[]{});b.setViewportIgnoreDragFlag(true);b.onStateChange=[this,beats,&b]{if(b.isDown()&&!rolling){processor.beginDeckLoopRoll(deck,beats*beatSeconds());rolling=true;}else if(!b.isDown())releaseRoll();};}
         text("Hold a Roll pad. Release to return to the running track.",36);
-        heading("Channel level","Level");parameter("Channel trim",prefix+"Volume"," dB");parameter("Performance fader",prefix+"Fader",{},1);
+        heading("Channel level","Level");parameter("Trim",prefix+"Volume"," dB");auto& fader=parameter("Channel level",prefix+"Fader","%",1);fader.shownScale=100;fader.decimals=0;
         heading("Channel tone","EQ");
         parameter("Low",prefix+"Low"," dB");parameter("Mid",prefix+"Mid"," dB");parameter("High",prefix+"High"," dB");
-        heading("Filter + space","FX");
+        heading("Filter, echo and reverb","FX");
         parameter("Filter",prefix+"Filter");parameter("Reverb",prefix+"RevMix");parameter("Echo",prefix+"EchoMix");
         heading("Stems");auto& stemActions=buttons();auto& prepare=stemActions.add("Prepare stems",[this]{processor.requestDeckAiStemsAsync(deck);});refreshers.push_back([this,&prepare]{prepare.setEnabled(readiness.canPrepare);});stemActions.add("Restore mix",[this,prefix]{for(int i=0;i<4;++i){processor.setStemMutedDispatched(deck,i,false);processor.setStemSoloedDispatched(deck,i,false);writeParameter(processor,prefix+"Stem"+DeckPlayer::stemLaneId(i+1)+"Gain",100);}});
         for(int lane:{4,1,2,3})
         {
             const int stem=lane-1;const auto id=prefix+"Stem"+DeckPlayer::stemLaneId(lane);
-            auto& gain=parameter(DeckPlayer::stemLaneLabel(lane)+" level",id+"Gain","%",100);gain.decimals=0;
-            refreshers.push_back([this,&gain]{gain.setEnabled(readiness.controlsReady);});
+            auto& gain=parameter((lane==3?juce::String("Other"):DeckPlayer::stemLaneLabel(lane))+" level",id+"Gain","%",100);gain.decimals=0;gain.slider.setColour(juce::Slider::trackColourId,m::stemFill(lane%4));
+            refreshers.push_back([this,&gain]{gain.setEnabled(readiness.controlsReady||!readiness.hasStemAudio);});
             auto& row=buttons();auto& mute=toggle(row,"Mute",[this,stem]{return processor.isStemMuted(deck,stem);},[this,stem](bool on){processor.setStemMutedDispatched(deck,stem,on);});auto& solo=toggle(row,"Solo",[this,stem]{return processor.isStemSoloed(deck,stem);},[this,stem](bool on){processor.setStemSoloedDispatched(deck,stem,on);});
-            refreshers.push_back([this,stem,&mute,&solo]{mute.setEnabled(readiness.controlsReady||processor.isStemMuted(deck,stem));solo.setEnabled(readiness.controlsReady||processor.isStemSoloed(deck,stem));});
+            refreshers.push_back([this,stem,&mute,&solo]{mute.setEnabled(readiness.controlsReady||!readiness.hasStemAudio||processor.isStemMuted(deck,stem));solo.setEnabled(readiness.controlsReady||!readiness.hasStemAudio||processor.isStemSoloed(deck,stem));});
         }
-        heading("Tempo + key","Tempo");parameter("Project tempo","masterBpm"," BPM",120);parameter("Source tempo",prefix+"Bpm"," BPM",120);parameter("Pitch",prefix+"Pitch"," st");
+        heading("Tempo and key","Tempo");parameter("Project tempo","masterBpm"," BPM",120);parameter("Track tempo",prefix+"Bpm"," BPM",120);parameter("Pitch",prefix+"Pitch"," st");
         auto& sync=buttons();parameterToggle(sync,"Key lock",prefix+"KeyLock");parameterToggle(sync,"Project sync",prefix+"Sync");
         auto& lead=buttons();lead.add("Use as leader",[this]{if(processor.matchDecksToLeader(deck,1)){writeParameter(processor,"beatSync",1);note("Other loaded channels now follow this channel.");}else note("Load this channel before matching tempo.");});lead.add("Tap tempo",[this]{processor.tapTempo();});
         parameterChoice("Sync method",prefix+"SyncMode");parameterChoice("Tempo interpretation",prefix+"TempoInterpretation");parameterChoice("Match key",prefix+"KeyTarget");
@@ -315,7 +316,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         auto& markers=buttons();markers.add("Add anchor",[this]{processor.beginDeckBeatGridEdit(deck,"Add phone warp anchor");processor.addDeckUserWarpMarker(deck,processor.getDeckPlayheadSeconds(deck));});markers.add("Clear anchors",[this]{processor.beginDeckBeatGridEdit(deck,"Clear phone warp anchors");processor.clearDeckUserWarpMarkers(deck);});
         auto& undo=buttons();undo.add("Undo grid",[this]{processor.undoDeckBeatGridEdit();});undo.add("Redo grid",[this]{processor.redoDeckBeatGridEdit();});
         auto& dj=buttons();dj.add("Intro end here",[this]{processor.setIntroEnd(deck,processor.getDeckPlayheadSeconds(deck));});dj.add("Outro here",[this]{processor.setOutroStart(deck,processor.getDeckPlayheadSeconds(deck));});
-        heading("Output + sends","Routing");for(int i=0;i<processor.getNumChannels();++i)if(processor.getChannelSlot(i)==deck){buildRouting(i);break;}
+        heading("Output and sends","Routing");for(int i=0;i<processor.getNumChannels();++i)if(processor.getChannelSlot(i)==deck){buildRouting(i);break;}
         finish();
     }
     void requestInput(std::function<void()> action)
@@ -325,7 +326,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     }
     void buildVoice(int index)
     {
-        begin(Page::voice,"Voice + input");channel=index;
+        begin(Page::voice,"Voice and input");channel=index;
         if(input()==nullptr){text("Choose a microphone input channel first.",60);finish();return;}
         voiceNote=&text({},64);anchors["input"]=voiceNote;
         auto& states=buttons();toggle(states,"Monitor",[this]{return input()!=nullptr&&input()->isMonitorEnabled();},[this](bool on){if(on)requestInput([this]{processor.setInputMonitorDispatched(channel,true);});else processor.setInputMonitorDispatched(channel,false);});
@@ -334,7 +335,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         text("Low latency bypasses this input's EQ, effects and channel delay. Device and master latency still apply.",56);
         control("Input gain",0,3,.01,1,[this]{return input()?input()->getInputGain():1;},[this](double v){processor.setInputGainDispatched(channel,(float)v);},"x");
         juce::StringArray sources{"Auto / stereo"};for(int i=0;i<processor.getTotalNumInputChannels();++i)sources.add("Mono input "+juce::String(i+1));
-        auto& source=choice("Audio source",sources,[this]{return input()?input()->getSourceChannel()+1:0;},[this](int v){if(!processor.isMasterRecording())processor.setInputSourceDispatched(channel,v-1);});
+        auto& source=choice("Microphone or line input",sources,[this]{return input()?input()->getSourceChannel()+1:0;},[this](int v){if(!processor.isMasterRecording())processor.setInputSourceDispatched(channel,v-1);});
         refreshers.push_back([this,&source]{source.setEnabled(!processor.isMasterRecording());});
         auto& routes=buttons();auto& device=routes.add("Audio device + buffer",[this]{if(processor.isMasterRecording()){note("Finish recording before changing the audio device.");return;}juce::Component::SafePointer<Impl> safe(this);juce::MessageManager::callAsync([safe]{if(safe)safe->buildDevice();});});
         refreshers.push_back([this,&device]{device.setEnabled(!processor.isMasterRecording());});
@@ -356,7 +357,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         }
         text("Effects reach the monitored mix and printed input channel. The dry microphone safety recording stays separate.",56);
         auto& reset=buttons();reset.add("Reset voice effects",[this]{for(int b=0;b<3;++b)processor.setInputEqDispatched(channel,b,0);processor.setInputFilterDispatched(channel,.5f);processor.setInputReverbDispatched(channel,0);processor.setInputEchoDispatched(channel,0);for(int c=0;c<4;++c)processor.setInputCompressorDispatched(channel,c,std::array<float,4>{-18,1,5,100}[(size_t)c]);});
-        heading("Output + sends","Routing");buildRouting(channel);
+        heading("Output and sends","Routing");buildRouting(channel);
         finish();
     }
     void buildDevice()
@@ -373,24 +374,24 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     }
     void buildInstrument(int index)
     {
-        begin(Page::instrument,"Playable source");channel=index;
-        if(channel<0||channel>=processor.getNumChannels()){text("Choose a source first.");finish();return;}
+        begin(Page::instrument,"Instrument");channel=index;
+        if(channel<0||channel>=processor.getNumChannels()){text("Choose an instrument channel first.");finish();return;}
         const bool sampler=processor.getChannelType(channel)==ChannelType::sampler;
         title=sampler?"Sampler":"Instrument";
-        auto& description=text(sampler?"Load a sample, then play it chromatically.":"Polyphonic instrument / touch keys or connect MIDI",40);anchors["play"]=&description;
+        auto& description=text(sampler?"Load a sample, then play it chromatically.":"Touch the keys, or connect a MIDI keyboard.",40);anchors["play"]=&description;
         if(sampler)refreshers.push_back([this,&description]{const auto path=processor.getSamplerPath(channel);const auto state=processor.getSamplerLoadStatus(channel);description.value=(path.isEmpty()?"Choose a sample to begin.":juce::File(path).getFileNameWithoutExtension())+(state.isEmpty()?juce::String{}:"\n"+state);description.repaint();});
         for(int row=0;row<2;++row)
         {
             auto& keys=buttons(56);
             for(int col=0;col<6;++col)
             {
-                const int semitone=row*6+col;auto& key=keys.add({},[]{});key.setViewportIgnoreDragFlag(true);key.accent=std::array<juce::Colour,4>{m::mint,m::blue,m::lilac,m::coral}[(size_t)(col%4)];
+                const int semitone=row*6+col;auto& key=keys.add({},[]{});key.setViewportIgnoreDragFlag(true);const bool black=juce::MidiMessage::isMidiNoteBlack(semitone);key.accent=m::ink;key.filled=black;
                 key.onStateChange=[this,semitone,&key]{const int noteNumber=juce::jlimit(0,127,12*(octave+1)+semitone);if(key.isDown()&&heldNotes.count(noteNumber)==0){if(processor.queueChannelMidi(channel,juce::MidiMessage::noteOn(1,noteNumber,(juce::uint8)105)))heldNotes.insert(noteNumber);}else if(!key.isDown()&&heldNotes.erase(noteNumber)>0)processor.queueChannelMidi(channel,juce::MidiMessage::noteOff(1,noteNumber));};
                 refreshers.push_back([this,semitone,&key]{const auto name=juce::MidiMessage::getMidiNoteName(12*(octave+1)+semitone,true,true,4);if(key.caption!=name)key.setCaption(name);});
             }
         }
         auto& octaves=buttons();octaves.add("Octave -",[this]{releaseKeys();octave=juce::jmax(0,octave-1);});octaves.add("Octave +",[this]{releaseKeys();octave=juce::jmin(8,octave+1);});octaves.add("All notes off",[this]{releaseKeys();processor.queueChannelMidi(channel,juce::MidiMessage::allNotesOff(1));});
-        heading("Source sound","Sound");
+        heading("Sound");
         if(sampler)
         {
             auto& load=buttons();auto& loadButton=load.add("Load sample from Files",[this]{importSampler();});
@@ -414,7 +415,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     void buildRouting(int index)
     {
         if(processor.getChannelType(index)==ChannelType::sampler||processor.getChannelType(index)==ChannelType::midiInstrument)
-            control("Source gain",0,3,.01,1,[this,index]{auto* body=processor.getChannelBody(index);if(auto* sampler=dynamic_cast<SamplerBody*>(body))return (double)sampler->getGain();if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(body))return (double)instrument->getGain();return 1.;},[this,index](double value){processor.setInstGainDispatched(index,(float)value);});
+            control("Level",0,3,.01,1,[this,index]{auto* body=processor.getChannelBody(index);if(auto* sampler=dynamic_cast<SamplerBody*>(body))return (double)sampler->getGain();if(auto* instrument=dynamic_cast<MidiInstrumentBody*>(body))return (double)instrument->getGain();return 1.;},[this,index](double value){processor.setInstGainDispatched(index,(float)value);});
         auto& route=buttons();auto& cue=toggle(route,"Headphone cue",[this,index]{return processor.isChannelCueEnabled(index);},[this,index](bool on){processor.setChannelCueEnabled(index,on);});
         refreshers.push_back([this,&cue]{cue.setEnabled(processor.hasDedicatedCueOutput());});
         text(processor.hasDedicatedCueOutput()?"Cue uses dedicated output channels 3 / 4.":"Connect an output with channels 3 / 4 to use independent headphone cue.",48);
@@ -442,12 +443,12 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     void importPad(int pad){importAudioTarget(pad,true);}
     void buildPads()
     {
-        begin(Page::pads,"Pads + master effects");heading("Sample pads","Samples");
-        for(int row=0;row<2;++row){auto& pads=buttons(74);for(int col=0;col<4;++col){int index=row*4+col;auto& b=pads.add(juce::String(index+1),[this,index]{selectedPad=index;if(processor.getPadPath(index).isNotEmpty()){processor.stopLibraryPreview();processor.triggerPad(index);}else importPad(index);});b.accent=std::array<juce::Colour,4>{m::coral,m::blue,m::mint,m::lilac}[(size_t)col];refreshers.push_back([this,index,&b]{b.setToggleState(index==selectedPad,juce::dontSendNotification);b.setCaption(juce::String(index+1)+(processor.getPadPath(index).isEmpty()?" +":" Play"));});}}
+        begin(Page::pads,"Pads and master effects");heading("Sample pads","Samples");
+        for(int row=0;row<2;++row){auto& pads=buttons(74);for(int col=0;col<4;++col){int index=row*4+col;auto& b=pads.add(juce::String(index+1),[this,index]{selectedPad=index;if(processor.getPadPath(index).isNotEmpty()){processor.stopLibraryPreview();processor.triggerPad(index);}else importPad(index);});b.accent=m::ink;refreshers.push_back([this,index,&b]{b.setToggleState(index==selectedPad,juce::dontSendNotification);b.setCaption(juce::String(index+1)+(processor.getPadPath(index).isEmpty()?" +":" Play"));});}}
         padNote=&text({},40);auto& load=buttons();load.add("Load selected pad",[this]{importPad(selectedPad);});
         auto& stop=buttons();stop.add("Stop selected",[this]{processor.stopPad(selectedPad);});stop.add("Stop all pads",[this]{for(int pad=0;pad<PadBank::numPads;++pad)processor.stopPad(pad);});
         control("Pad level",-60,stemdeck::gainscale::kMaxDb,.1,0,[this]{return readParameter(processor,"pad"+juce::String(selectedPad+1)+"Gain");},[this](double v){writeParameter(processor,"pad"+juce::String(selectedPad+1)+"Gain",(float)v);}," dB");
-        heading("Master XY","XY");add(std::make_unique<MasterXY>(processor),230);text("Touches shape the full mix and are captured as editable control events.",40);
+        heading("Master XY","XY");add(std::make_unique<MasterXY>(processor),230);text("This shapes the whole mix. Your moves are recorded with it.",40);
         auto& reset=buttons();reset.add("Reset master effects",[this]{writeParameter(processor,"masterFxX",.5f);writeParameter(processor,"masterFxY",0);});
         heading("Musical scenes","Scenes");
         choice("Launch on",{"Now","Next beat","Next bar","Every 2 bars"},[this]{return sceneQuantum==0?0:sceneQuantum==1?1:sceneQuantum==4?2:3;},[this](int value){sceneQuantum=std::array<int,4>{0,1,4,8}[(size_t)juce::jlimit(0,3,value)];});
@@ -459,7 +460,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
                 const int index=row*4+col;auto& button=scenes.add(juce::String(index+1),[this,index]{selectedScene=index;const auto state=processor.getMusicalSceneState(index);
                     if(state.state==MainPluginProcessor::SceneLaunchState::queued){processor.cancelMusicalScene(index);note("Scene launch cancelled.");}
                     else if(!processor.queueMusicalScene(index,sceneQuantum))note(state.detail.isNotEmpty()?state.detail:"Save a section from Edit or store the current tracks first.");});
-                refreshers.push_back([this,index,&button]{const auto state=processor.getMusicalSceneState(index);const bool queued=state.state==MainPluginProcessor::SceneLaunchState::queued,playing=state.state==MainPluginProcessor::SceneLaunchState::playing;button.accent=queued?m::coral:m::mint;button.setToggleState(queued||playing,juce::dontSendNotification);const auto caption=juce::String(index+1)+(queued?" Wait":playing?" Live":"");if(button.caption!=caption)button.setCaption(caption);});
+                refreshers.push_back([this,index,&button]{const auto state=processor.getMusicalSceneState(index);const bool queued=state.state==MainPluginProcessor::SceneLaunchState::queued,playing=state.state==MainPluginProcessor::SceneLaunchState::playing;button.accent=queued?m::danger:m::ink;button.setToggleState(queued||playing,juce::dontSendNotification);const auto caption=juce::String(index+1)+(queued?" Wait":playing?" Live":"");if(button.caption!=caption)button.setCaption(caption);});
             }
         }
         auto& sceneInfo=text({},60);refreshers.push_back([this,&sceneInfo]{const auto state=processor.getMusicalSceneState(selectedScene);sceneInfo.value="Scene "+juce::String(selectedScene+1)+" / "+state.name+"\n"+state.detail;sceneInfo.repaint();});
@@ -487,20 +488,23 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         }
         if(clips.empty()){note("Load a track or send a section from Edit first.");return;}
         if(!processor.storeMusicalScene(selectedScene,"Scene "+juce::String(selectedScene+1),clips,readParameter(processor,"masterBpm"))){note("This scene could not be saved.");return;}
-        note("Preparing scene "+juce::String(selectedScene+1)+" with its source audio.");
+        note("Preparing scene "+juce::String(selectedScene+1)+" with its audio.");
     }
     void buildMaster()
     {
-        begin(Page::master,"Master + recording health");masterNote=&text({},116);
-        heading("Master output","Level");parameter("Master level","master"," dB");parameter("Limiter ceiling","limiterCeiling"," dB",-1);
-        auto& safe=buttons();toggle(safe,"Bypass performance FX",[this]{return processor.isPerformanceSafeMode();},[this](bool on){processor.setPerformanceSafeMode(on);});
-        text("Performance bypass keeps the mix running and releases temporary loops. Restore it to resume effects.",46);
+        begin(Page::master,"Master");masterNote=&text({},150);anchors["level"]=masterNote;
+        parameter("Master level","master"," dB");parameter("Limiter ceiling","limiterCeiling"," dB",-1);
+        choice("Export loudness",{"As performed","-16 LUFS, quiet and open","-14 LUFS, streaming","-9 LUFS, club"},[this]{return processor.getExportLoudnessChoice();},[this](int v){processor.setExportLoudnessChoice(v);});
+        text("Mixes you export are set to this loudness and kept under the limiter ceiling. Separate tracks keep their own levels.",46);
+        auto& again=buttons();again.add("Start the loudness reading again",[this]{processor.resetLiveLoudness();processor.resetMasterMetering();});
+        auto& safe=buttons();toggle(safe,"Pause all effects",[this]{return processor.isPerformanceSafeMode();},[this](bool on){processor.setPerformanceSafeMode(on);});
+        text("The mix keeps playing without effects, and held loops are let go. Turn it off to bring them back.",46);
         heading("Monitor only","Monitor");auto& monitor=buttons();
         toggle(monitor,"Mono",[this]{return processor.isMasterMonitorMono();},[this](bool on){processor.setMasterMonitorMono(on);});
         toggle(monitor,"Dim",[this]{return processor.isMasterMonitorDim();},[this](bool on){processor.setMasterMonitorDim(on);});
         toggle(monitor,"Mute",[this]{return processor.isMasterMonitorMute();},[this](bool on){processor.setMasterMonitorMute(on);});
         text("Monitor controls change what you hear. Recorded audio stays unchanged.",40);
-        text(processor.hasDedicatedCueOutput()?"Source headphone cue uses outputs 3 / 4. Main playback uses outputs 1 / 2.":"Main playback uses outputs 1 / 2. Connect a four-output interface for independent source headphone cue.",56);
+        text(processor.hasDedicatedCueOutput()?"Headphone cue uses outputs 3 / 4. Main playback uses outputs 1 / 2.":"Main playback uses outputs 1 / 2. Connect a four-output interface for a separate headphone cue.",56);
         auto& route=buttons();auto& setup=route.add("Audio output + buffer",[this]{if(!processor.isMasterRecording()){juce::Component::SafePointer<Impl> safe(this);juce::MessageManager::callAsync([safe]{if(safe)safe->buildDevice();});}});
         refreshers.push_back([this,&setup]{setup.setEnabled(!processor.isMasterRecording());});
         heading("Master effects","FX");parameter("Filter","masterFxX",{},.5);parameter("Space + echo","masterFxY");
@@ -528,37 +532,41 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         waveform->setPlaybackState(position,length,readParameter(processor,deckPrefix(deck)+"Play")>.5f);
         waveform->setZoom(waveZoom,length>0?(float)juce::jlimit(0.0,1.0,position/length):0);
         waveform->setLoopRegion(processor.getDeckLoopInSeconds(deck),processor.getDeckLoopOutSeconds(deck),processor.isDeckLoopActive(deck));
-        std::array<WaveformDisplay::HotCue,8> cues;for(int i=0;i<8;++i)cues[(size_t)i]={processor.getHotCue(deck,i),std::array<juce::Colour,4>{m::coral,m::blue,m::mint,m::lilac}[(size_t)i%4]};waveform->setHotCues(cues);
+        std::array<WaveformDisplay::HotCue,8> cues;for(int i=0;i<8;++i)cues[(size_t)i]={processor.getHotCue(deck,i),m::ink};waveform->setHotCues(cues);
         if(ticks%6==0){const auto lines=processor.getDeckBeatGridLines(deck);std::vector<double> beats;int downbeat=0;bool found=false;for(size_t i=0;i<lines.size();++i){beats.push_back(lines[i].sourceSeconds);if(lines[i].downbeat&&!found){downbeat=(int)i;found=true;}}waveform->setBeatGridSeconds(std::move(beats));waveform->setBeatSyncState(processor.getDeckSyncPhase(deck).locked,downbeat);}
         waveform->setIntroEnd(processor.getIntroEnd(deck));waveform->setOutroStart(processor.getOutroStart(deck));
-        if(waveNote){waveNote->value=allStems?"Four real stem waveforms / tap to seek":("Original waveform / "+readiness.detail);waveNote->repaint();}
+        if(waveNote){waveNote->value=allStems?"Four stems. Tap to move.":("Original song. "+readiness.detail);waveNote->repaint();}
     }
     void timerCallback() override
     {
         if(!isShowing()&&!forceRefresh)return;forceRefresh=false;++ticks;
         if(page==Page::deck){readiness=processor.getDeckStemReadiness(deck);updateWaveform();if(syncNote){syncNote->value=processor.getDeckTimePitchStatus(deck)+" / "+processor.getDeckBeatSyncStatus(deck);syncNote->repaint();}}
         for(auto& refresh:refreshers)refresh();
-        if(voiceNote){auto* i=input();voiceNote->value=MobileAudioSession::getRouteDescription()+"\n"+(i?(i->isConnected()?"Input connected":"Input unavailable"):"Input removed")+(i&&i->isClipping()?" / CLIPPING":i?" / "+juce::String(juce::Decibels::gainToDecibels(i->getInputPeak(),-80.f),1)+" dB":"");voiceNote->repaint();}
+        if(voiceNote){auto* i=input();voiceNote->value=MobileAudioSession::getRouteDescription()+"\n"+(i?(i->isConnected()?"Connected":"Input unavailable"):"Input removed")+(i&&i->isClipping()?", too loud":i?", "+juce::String(juce::Decibels::gainToDecibels(i->getInputPeak(),-80.f),1)+" dB":"");voiceNote->repaint();}
         if(padNote){const auto path=processor.getPadPath(selectedPad);padNote->value="Pad "+juce::String(selectedPad+1)+": "+(path.isEmpty()?"Choose a sample":juce::File(path).getFileName());padNote->repaint();}
         if(loopNote){const char* states[]={"Empty","Waiting for bar","Recording","Playing","Overdubbing","Stopped"};loopNote->value=juce::String(states[juce::jlimit(0,5,(int)processor.getLiveLooperState())])+" / "+juce::String(processor.getLiveLoopBars())+" bars / "+juce::String((int)(processor.getLiveLoopProgress()*100))+"%";loopNote->repaint();}
         if(masterNote)
         {
             const auto db=[](double value){return std::isfinite(value)&&value>-80?juce::String(value,1):juce::String("--");};
-            masterNote->value="Peak "+db(processor.getLivePeakDb())+" dB / Limiter "+juce::String(processor.getLimiterGrDb(),1)+" dB\n"
-                +"Integrated "+db(processor.getLiveIntegratedLufs())+" LUFS / Momentary "+db(processor.getLiveMomentaryLufs())+" LUFS\n"
-                +(processor.isMasterRecording()?"Recording / "+m::time(processor.getRecordedSamples()/juce::jmax(1.0,processor.getRecordingSampleRate())):"Recording stopped")
-                +"\nDropped audio blocks "+juce::String(processor.getRecorderDroppedBlockCount())+" / Late callbacks "+juce::String(processor.getAudioDeadlineMissCount())
-                +"\nDropped control events "+juce::String(processor.getDroppedCaptureEventCount());masterNote->repaint();
+const auto range=processor.getLiveLoudnessRange();const double peak=processor.getLiveTruePeakMaxDb();
+            const bool over=std::isfinite(peak)&&peak>readParameter(processor,"limiterCeiling")+.1;
+            const int dropped=processor.getRecorderDroppedBlockCount(),late=processor.getAudioDeadlineMissCount(),lost=processor.getDroppedCaptureEventCount();
+            masterNote->value="Loudness now  "+db(processor.getLiveMomentaryLufs())+" LUFS\nLast 3 seconds  "+db(processor.getLiveShortTermLufs())
+                +" LUFS\nWhole mix  "+db(processor.getLiveIntegratedLufs())+" LUFS, range "+juce::String(range,1)+" LU\nHighest true peak  "+db(peak)+" dBTP"+(over?", over the ceiling":"")
+                +"\nLimiter  "+juce::String(std::abs(processor.getLimiterGrDb()),1)+" dB\n"
+                +(processor.isMasterRecording()?"Recording "+m::time(processor.getRecordedSamples()/juce::jmax(1.0,processor.getRecordingSampleRate())):juce::String("Not recording"))
+                +(dropped+lost>0?", "+juce::String(dropped+lost)+" gaps in this take":juce::String())+(late>0?", "+juce::String(late)+" late blocks":juce::String());
+            masterNote->good=!over&&dropped+lost==0;masterNote->repaint();
         }
         if(page==Page::device)for(auto& section:sections)if(dynamic_cast<juce::AudioDeviceSelectorComponent*>(section.item.get()))section.item->setEnabled(!processor.isMasterRecording());
     }
     void visibilityChanged() override {if(!isShowing()){releaseRoll();releaseKeys();}}
     void resized() override
     {
-        close.setBounds(getWidth()-60,10,48,48);
-        const int header=embedded?0:68;
+        close.setBounds(getWidth()-56,8,44,44);
+        const int header=embedded?0:58;
         const bool hasNavigation=!navigationButtons.empty();navigation.setVisible(hasNavigation);navigation.setBounds(12,header,getWidth()-24,48);
-        int navX=0;for(auto& button:navigationButtons){const int width=juce::jmax(60,button->caption.length()*9+24);button->setBounds(navX,0,width,44);navX+=width+4;}
+        int navX=0;for(auto& button:navigationButtons){const int width=juce::jmax(60,(int)juce::GlyphArrangement::getStringWidth(m::font(14,true),button->caption)+26);button->setBounds(navX,0,width,44);navX+=width+4;}
         navigationContent.setSize(navX,44);
         const int top=header+(hasNavigation?54:0);viewport.setBounds(0,top,getWidth(),juce::jmax(0,getHeight()-top-(status.isEmpty()?0:44)));
         const int width=juce::jmax(0,viewport.getMaximumVisibleWidth()-32);int y=8;
@@ -579,8 +587,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
     }
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(m::bg);if(!embedded){m::label(g,title,{18,10,(float)juce::jmax(0,getWidth()-88),48},20,m::text,true);
-        g.setColour(m::line);g.drawHorizontalLine(66,16.f,(float)getWidth()-16);}
+        g.fillAll(m::bg);if(!embedded){m::label(g,title,{16,8,(float)juce::jmax(0,getWidth()-88),44},22,m::text,true);}
         g.setColour(m::muted);g.setFont(m::font(12));g.drawFittedText(status,getLocalBounds().removeFromBottom(46).reduced(16,4),juce::Justification::centredLeft,2);
     }
 };

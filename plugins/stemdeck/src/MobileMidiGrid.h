@@ -18,7 +18,7 @@ public:
     {
         using namespace stemdeck::mobile;
         for(auto* b:{&close,&previous,&next,&lower,&higher,&shorter,&longer,&remove,&channel,&play,&expressionMode})addAndMakeVisible(*b);
-        addAndMakeVisible(velocity);velocity.setSliderStyle(juce::Slider::LinearHorizontal);velocity.setTextBoxStyle(juce::Slider::TextBoxRight,false,52,32);velocity.setRange(1,127,1);velocity.setTitle("Note velocity");velocity.setViewportIgnoreDragFlag(true);
+        addAndMakeVisible(velocity);velocity.setSliderStyle(juce::Slider::LinearHorizontal);velocity.setTextBoxStyle(juce::Slider::TextBoxRight,false,52,32);velocity.setRange(1,127,1);velocity.setTitle("Note velocity");velocity.setColour(juce::Slider::textBoxTextColourId,text);velocity.setColour(juce::Slider::textBoxOutlineColourId,juce::Colours::transparentBlack);velocity.setViewportIgnoreDragFlag(true);
         close.onClick=[this]{setVisible(false);if(onClose)onClose();};play.onClick=[this]{if(onPlay)onPlay();};
         previous.onClick=[this]{firstBeat=juce::jmax(0.0,firstBeat-4);repaint();};next.onClick=[this]{firstBeat+=4;repaint();};
         lower.onClick=[this]{lowPitch=juce::jmax(0,lowPitch-pitchRows());repaint();};higher.onClick=[this]{lowPitch=juce::jmin(128-pitchRows(),lowPitch+pitchRows());repaint();};
@@ -37,20 +37,20 @@ public:
     void paint(juce::Graphics& g)override
     {
         using namespace stemdeck::mobile;g.fillAll(bg);
-        label(g,"MIDI / tap to add / drag to move",{12,4,(float)getWidth()-(externalTransport?64:112),42},12,text,true);
-        label(g,"BEATS "+juce::String(firstBeat+1,0)+"-"+juce::String(firstBeat+4,0),{76,52,(float)getWidth()-152,44},12,muted,true,juce::Justification::centred);
+        label(g,"Notes. Tap to add, drag to move.",{12,4,(float)getWidth()-(externalTransport?64:112),42},15,text,true);
+        label(g,"Beats "+juce::String(firstBeat+1,0)+"-"+juce::String(firstBeat+4,0),{76,52,(float)getWidth()-152,44},12,muted,true,juce::Justification::centred);
         const int rows=pitchRows();const float rh=grid.getHeight()/rows,bw=grid.getWidth()/4;
-        for(int r=0;r<rows;++r){const int pitch=lowPitch+rows-1-r;auto row=grid.withY(grid.getY()+r*rh).withHeight(rh);g.setColour((pitch%12==1||pitch%12==3||pitch%12==6||pitch%12==8||pitch%12==10)?panel:raised);g.fillRect(row);label(g,juce::MidiMessage::getMidiNoteName(pitch,true,true,3),{2,row.getY(),40,rh},10,muted);}
+        for(int r=0;r<rows;++r){const int pitch=lowPitch+rows-1-r;auto row=grid.withY(grid.getY()+r*rh).withHeight(rh);g.setColour((pitch%12==1||pitch%12==3||pitch%12==6||pitch%12==8||pitch%12==10)?panel:raised);g.fillRect(row);label(g,juce::MidiMessage::getMidiNoteName(pitch,true,true,3),{2,row.getY(),40,rh},11,muted);}
         for(int i=0;i<=16;++i){g.setColour(line.withAlpha(i%4==0?.8f:.3f));g.drawVerticalLine((int)(grid.getX()+i*bw/4),grid.getY(),grid.getBottom());}
         juce::Graphics::ScopedSaveState save(g);g.reduceClipRegion(grid.toNearestInt());
-        for(int i=0;i<(int)notes.size();++i){const auto& n=notes[(size_t)i];if(n.pitch<lowPitch||n.pitch>=lowPitch+pitchRows())continue;auto r=rect(n);g.setColour(i==selected?mint:blue.withAlpha(.7f));g.fillRoundedRectangle(r,4);label(g,juce::String(n.velocity),r.reduced(4,0),10,bg,true);}
+        for(int i=0;i<(int)notes.size();++i){const auto& n=notes[(size_t)i];if(n.pitch<lowPitch||n.pitch>=lowPitch+pitchRows())continue;auto r=rect(n);g.setColour(i==selected?ink:muted);g.fillRoundedRectangle(r,4);label(g,juce::String(n.velocity),r.reduced(4,0),11,onInk,true);}
     }
     void resized()override
     {
         auto r=getLocalBounds().reduced(8,4);auto title=r.removeFromTop(44);close.setBounds(title.removeFromRight(44));if(!externalTransport)play.setBounds(title.removeFromRight(44));r.removeFromTop(4);
         auto bars=r.removeFromTop(44);previous.setBounds(bars.removeFromLeft(60));next.setBounds(bars.removeFromRight(60));
         auto controls=r.removeFromBottom(44);for(auto* b:{&shorter,&longer,&remove,&channel}){b->setBounds(controls.removeFromLeft((getWidth()-16)/4).reduced(2,0));}
-        auto vel=r.removeFromBottom(48);expressionMode.setBounds(vel.removeFromLeft(88));velocity.setBounds(vel);
+        auto vel=r.removeFromBottom(48);expressionMode.setBounds(vel.removeFromLeft(88).reduced(2));velocity.setBounds(vel);
         auto pitches=r.removeFromBottom(48);lower.setBounds(pitches.removeFromLeft(pitches.getWidth()/2).reduced(2));higher.setBounds(pitches.reduced(2));
         grid=r.reduced(0,6).withTrimmedLeft(36).toFloat();
     }
@@ -73,8 +73,8 @@ private:
     double beat(float x)const{return juce::jmax(0.0,firstBeat+std::floor((x-grid.getX())/grid.getWidth()*16)/4);}
     int pitch(float y)const{return juce::jlimit(0,127,lowPitch+pitchRows()-1-(int)((y-grid.getY())/grid.getHeight()*pitchRows()));}
     juce::Rectangle<float> rect(const Note& n)const{return {grid.getX()+(float)(n.start-firstBeat)*grid.getWidth()/4,grid.getY()+(lowPitch+pitchRows()-1-n.pitch)*grid.getHeight()/pitchRows()+1,juce::jmax(4.0f,(float)n.length*grid.getWidth()/4-2),grid.getHeight()/pitchRows()-2};}
-    void refresh(){adjusting=true;velocity.setEnabled(valid());const char* names[]={"Velocity","Bend","Pressure","Mod","Sustain"};expressionMode.setButtonText(names[valueMode]);velocity.setTitle(juce::String(names[valueMode])+" at selected note start");velocity.setRange(valueMode==1?-8192:valueMode==0?1:0,valueMode==1?8191:127,1);
-        if(valid()){const auto& n=notes[(size_t)selected];int value=valueMode==0?n.velocity:0;double latest=-1;for(const auto& e:expression)if(matches(e,n.channel)&&e.timeBeats<=n.start+.00001&&e.timeBeats>=latest){latest=e.timeBeats;value=valueMode==1?(e.data1+(e.data2<<7))-8192:valueMode==2?e.data1:e.data2;}velocity.setValue(value,juce::dontSendNotification);}channel.setButtonText(valid()?"Ch "+juce::String(notes[(size_t)selected].channel):"Channel");for(auto* b:{&shorter,&longer,&remove,&channel})b->setEnabled(valid());adjusting=false;repaint();}
+    void refresh(){adjusting=true;velocity.setEnabled(valid());const char* names[]={"Velocity","Bend","Pressure","Mod","Sustain"};expressionMode.setCaption(names[valueMode]);velocity.setTitle(juce::String(names[valueMode])+" at selected note start");velocity.setRange(valueMode==1?-8192:valueMode==0?1:0,valueMode==1?8191:127,1);
+        if(valid()){const auto& n=notes[(size_t)selected];int value=valueMode==0?n.velocity:0;double latest=-1;for(const auto& e:expression)if(matches(e,n.channel)&&e.timeBeats<=n.start+.00001&&e.timeBeats>=latest){latest=e.timeBeats;value=valueMode==1?(e.data1+(e.data2<<7))-8192:valueMode==2?e.data1:e.data2;}velocity.setValue(value,juce::dontSendNotification);}channel.setCaption(valid()?"Ch "+juce::String(notes[(size_t)selected].channel):"Ch");for(auto* b:{&shorter,&longer,&remove,&channel})b->setEnabled(valid());adjusting=false;repaint();}
     bool matches(const stemdeck::midi::Expression& e,int ch)const {return (e.status&15)==ch-1&&(valueMode==1?(e.status&0xf0)==0xe0:valueMode==2?(e.status&0xf0)==0xd0:valueMode>2?(e.status&0xf0)==0xb0&&e.data1==(valueMode==3?1:64):false);}
     void commitValue()
     {

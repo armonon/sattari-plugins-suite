@@ -57,6 +57,8 @@ public:
     void showTakes();
     void exportAudio (bool alignedTracks = false, bool abletonArchive = false);
     bool isExporting() const;
+    // What the last finished mix export measured in its file, or empty.
+    juce::String getExportReport() const;
     void resized() override;
     void paint (juce::Graphics&) override;
 
