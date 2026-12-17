@@ -8,6 +8,7 @@
 #include "BeatSyncEngine.h"
 #include "BlocksPerformView.h"
 #include "ChannelNaming.h"
+#include "MobileBarGrid.h"
 #include "KeyMatch.h"
 #include "InputBody.h"
 #include "MobileDesignTokens.h"
@@ -187,28 +188,7 @@ private:
         auto& track = tracks[(size_t) slot];
         if (stamp == track.stamp) return track;
         const auto analysis = processor.getDeckActiveAnalysis (slot);
-        track = { stamp, {}, analysis.detectedBpm, analysis.tempoDisputed(), analysis.keyLowConfidence };
-        int first = -1, second = -1;
-        const auto lines = processor.getDeckBeatGridLines (slot);
-        for (int i = 0; i < (int) lines.size(); ++i)
-        {
-            track.grid.seconds.push_back (lines[(size_t) i].sourceSeconds);
-            if (lines[(size_t) i].downbeat) { if (first < 0) first = i; else if (second < 0) second = i; }
-        }
-        track.grid.firstDownbeat = juce::jmax (0, first);
-        track.grid.meter = second > first && first >= 0 ? second - first : juce::jlimit (1, 12, analysis.beatsPerBar);
-        // With no downbeat set by hand the grid lines count from the song's first beat,
-        // but lining up (matchDecksToLeader) counts from the detected downbeat. Count
-        // like the line-up does, or it lands on the bar and the screen says it did not.
-        const auto audio = processor.getDeckLoadedAudio (slot);
-        if (audio != nullptr && audio->sourceSampleRate > 0.0 && ! track.grid.seconds.empty()
-            && std::abs (readValue (processor, prefix + "Downbeat")) < 1.0e-6f && std::abs (readValue (processor, prefix + "BeatOffset")) < 1.0e-6f)
-        {
-            const double downbeat = analysis.downbeatSample / audio->sourceSampleRate;
-            const auto& beats = track.grid.seconds;
-            const auto nearest = std::min_element (beats.begin(), beats.end(), [downbeat] (double a, double b) { return std::abs (a - downbeat) < std::abs (b - downbeat); });
-            track.grid.firstDownbeat = (int) (nearest - beats.begin()) % track.grid.meter;
-        }
+        track = { stamp, barGridFor (processor, slot), analysis.detectedBpm, analysis.tempoDisputed(), analysis.keyLowConfidence };
         return track;
     }
     MainPluginProcessor& processor;

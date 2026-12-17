@@ -28,9 +28,11 @@ The phone build has no ONNX, so the DSP grid is what a phone uses too.
 | True peak, ceiling -1 | -1.03 dBTP | -1.03 dBTP | -1.03 dBTP |
 
 **Open: lining up real songs.** This branch has the older `matchDecksToLeader`. The timing
-work in the main checkout replaces it with `getDeckBarGrid`. After the merge:
-make `ChannelFacts::refresh` in `MobileChannelCard.h` read `getDeckBarGrid`, drop its own
-downbeat rule, and run the flow on the two FMAK pairs again. Do not call phone sync
+work in the main checkout replaces it with one shared count, `getDeckBarGrid` (`BarGrid.h`).
+After the merge: fill `barGridFor` in `MobileBarGrid.h` from it and delete the rest of that
+file. It is the only place the phone counts bars (board, beat message, wave page). Until then
+it numbers the marked beats one by one, so bars are off after a half-time stretch, where the
+grid has a line only every second beat. Then run the flow on the two FMAK pairs again. Do not call phone sync
 good on real songs before that.
 
 ## What was wrong and is fixed

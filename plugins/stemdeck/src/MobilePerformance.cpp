@@ -1,6 +1,7 @@
 #include "MobilePerformance.h"
 #include "MainPluginProcessor.h"
 #include "MobileAudioSession.h"
+#include "MobileBarGrid.h"
 #include "MobileDesignTokens.h"
 #include "MobileLibrary.h"
 #include "SamplerBody.h"
@@ -533,7 +534,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         waveform->setZoom(waveZoom,length>0?(float)juce::jlimit(0.0,1.0,position/length):0);
         waveform->setLoopRegion(processor.getDeckLoopInSeconds(deck),processor.getDeckLoopOutSeconds(deck),processor.isDeckLoopActive(deck));
         std::array<WaveformDisplay::HotCue,8> cues;for(int i=0;i<8;++i)cues[(size_t)i]={processor.getHotCue(deck,i),m::ink};waveform->setHotCues(cues);
-        if(ticks%6==0){const auto lines=processor.getDeckBeatGridLines(deck);std::vector<double> beats;int downbeat=0;bool found=false;for(size_t i=0;i<lines.size();++i){beats.push_back(lines[i].sourceSeconds);if(lines[i].downbeat&&!found){downbeat=(int)i;found=true;}}waveform->setBeatGridSeconds(std::move(beats));waveform->setBeatSyncState(processor.getDeckSyncPhase(deck).locked,downbeat);}
+        if(ticks%6==0){auto bars=m::barGridFor(processor,deck);waveform->setBeatGridSeconds(std::move(bars.seconds));waveform->setBeatSyncState(processor.getDeckSyncPhase(deck).locked,bars.firstDownbeat);}
         waveform->setIntroEnd(processor.getIntroEnd(deck));waveform->setOutroStart(processor.getOutroStart(deck));
         if(waveNote){waveNote->value=allStems?"Four stems. Tap to move.":("Original song. "+readiness.detail);waveNote->repaint();}
     }

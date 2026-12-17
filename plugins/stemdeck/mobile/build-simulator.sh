@@ -27,7 +27,8 @@ if [ ! -f "$build/build.ninja" ]; then
     -DSTEMDECK_MOBILE_NATIVE_QA="${STEMDECK_IOS_NATIVE_QA:-OFF}" ${launcher[@]+"${launcher[@]}"}
 fi
 cmake --build "$build" --target StemDeckNativeMobile_Standalone -- -j"${JOBS:-3}"
-app="$(find "$build" -maxdepth 6 -name '*.app' -type d | grep -v juce/tools | head -1)"
+app="$(find "$build" -maxdepth 6 -name 'Sattari Songboard.app' -type d | head -1)"
+[ -n "$app" ] || { echo "no app was built"; exit 1; }
 plist="$app/Info.plist"
 pb=/usr/libexec/PlistBuddy
 "$pb" -c 'Delete :UILaunchStoryboardName' "$plist" 2>/dev/null || true
