@@ -124,7 +124,7 @@
             if (std::abs (t - 2.0 * (bar - 1)) > 0.03) fail ("bar " + juce::String (bar) + " is written at " + juce::String (t, 3) + " s");
 
         const auto original = state(), asPerformed = view.toState();
-        const auto untouched = exportMix (e, dir.getChildFile ("untouched.wav"));
+        const auto untouched = exportMix (e, dir.getChildFile ("check-untouched.wav"));
         if (untouched.getNumSamples() < 48000 * 150) return "the mix did not export";
 
         // ── A take and a project from an older version ───────────────────────
@@ -267,7 +267,7 @@
 
         // ── Undo everything, redo everything, save, open ─────────────────────
         const auto edited = state();
-        const auto changed = exportMix (e, dir.getChildFile ("edited.wav"));
+        const auto changed = exportMix (e, dir.getChildFile ("check-edited.wav"));
         if (juce::SystemStats::getEnvironmentVariable ("ARRANGE_KEEP", {}).isNotEmpty()) keepProject (e, dir, "edited");
         if (apart (untouched, changed) < -20.0) fail ("the edits are not in the exported audio");
         auto* undo = button ("arrange-undo"); auto* redo = button ("arrange-redo");

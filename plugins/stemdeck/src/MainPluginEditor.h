@@ -1209,6 +1209,12 @@ private:
     juce::ValueTree beforeTake;                                  // set when recording clears the board
     void beginGridEdit (int deckSlot, const juce::String& label);   // call before changing the grid
     stemdeck::EditHistory history;
+    // Undoing or redoing a project step reloads the songs, and a song that finishes
+    // loading sets its channel's tempo from its analysis. The grid the step restored
+    // is put back over that, for a while, until the next step or grid edit.
+    juce::Array<juce::ValueTree> gridsAfterRestore;
+    double gridsAfterRestoreUntilMs = 0.0;
+    void holdRestoredGrids();
     bool restoringHistory = false;       // a step is being performed: nothing it causes is a new step
     static juce::File sessionSnapshotsDirectory();
     juce::ValueTree makeProjectState() const;

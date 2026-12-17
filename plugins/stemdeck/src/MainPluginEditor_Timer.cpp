@@ -83,6 +83,7 @@ void MainPluginEditor::updateAutomixRamp()
 void MainPluginEditor::timerCallback()
 {
     ++uiTimerTick;
+    holdRestoredGrids();
     const double heartbeatNowMs = juce::Time::getMillisecondCounterHiRes();
     const auto audioBlocks = processorRef.getProcessedAudioBlockCount();
     if (audioBlocks != lastAudioBlockCount)

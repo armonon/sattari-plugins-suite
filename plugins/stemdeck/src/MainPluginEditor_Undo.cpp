@@ -25,6 +25,7 @@ void MainPluginEditor::wireHistory()
 {
     arrangementView.onEditCommitted = [this] (const juce::String& label)
     {
+        if (! restoringHistory) gridsAfterRestore.clear();
         if (! restoringHistory) history.push ({ Kind::arrangement, label, {} }, arrangementView.undoDepth());
         refreshUndoControls();
     };
@@ -60,6 +61,7 @@ void MainPluginEditor::checkpointSessionUndo (const juce::String& label)
 {
     if (restoringHistory) return;
     // Any arrangement steps older than the oldest project kept go with it.
+    gridsAfterRestore.clear();
     const int dropped = history.push ({ Kind::session, label, makeProjectState() }, arrangementView.undoDepth());
     arrangementView.clearRedo();
     arrangementView.dropOldestUndo (dropped);
@@ -117,6 +119,7 @@ void MainPluginEditor::showTakeState (const juce::ValueTree& state)
 void MainPluginEditor::pushTakeStep (const juce::String& label, juce::ValueTree before)
 {
     if (restoringHistory) return;
+    gridsAfterRestore.clear();
     const int dropped = history.push ({ Kind::take, label, std::move (before) }, arrangementView.undoDepth());
     arrangementView.clearRedo();
     arrangementView.dropOldestUndo (dropped);
@@ -140,6 +143,7 @@ void MainPluginEditor::beginGridEdit (int deckSlot, const juce::String& label)
     if (history.canUndo() && history.nextUndo().kind == Kind::grid && (int) history.nextUndo().state.getProperty ("deck", -1) == deckSlot
         && processorRef.captureDeckGridState (deckSlot).isEquivalentTo (history.nextUndo().state))
         history.dropLast();
+    gridsAfterRestore.clear();
     history.push ({ Kind::grid, label + ", channel " + juce::String::charToString ((juce::juce_wchar) ('A' + deckSlot)),
                     processorRef.captureDeckGridState (deckSlot) }, arrangementView.undoDepth());
     arrangementView.clearRedo();
@@ -172,6 +176,8 @@ bool MainPluginEditor::stepHistory (bool redo)
             case Kind::session:
                 now = makeProjectState();
                 restoreProjectState (step.state, (redo ? "redo: " : "undo: ") + step.label);
+                for (int d = 0; d < MainPluginProcessor::numDecks; ++d) gridsAfterRestore.add (processorRef.captureDeckGridState (d));
+                gridsAfterRestoreUntilMs = juce::Time::getMillisecondCounterHiRes() + 30000.0;
                 // That project is older than the takes just undone. They are recordings:
                 // they stay in the list whatever is edited next.
                 if (! redo)
@@ -201,4 +207,25 @@ bool MainPluginEditor::stepHistory (bool redo)
     refreshBlocksArrange();
     if (blocksArrange.isVisible()) blocksArrange.peaksChanged();
     return true;
+}
+
+void MainPluginEditor::holdRestoredGrids()
+{
+    if (gridsAfterRestore.isEmpty()) return;
+    if (takeIsRunning() || juce::Time::getMillisecondCounterHiRes() > gridsAfterRestoreUntilMs) { gridsAfterRestore.clear(); return; }
+    const juce::ScopedValueSetter<bool> quiet (restoringHistory, true);
+    for (int i = gridsAfterRestore.size(); --i >= 0;)
+    {
+        const auto grid = gridsAfterRestore[i];
+        const int deck = grid.getProperty ("deck", -1);
+        if (processorRef.captureDeckGridState (deck).isEquivalentTo (grid)) continue;      // not loaded yet
+        // Changed: put the step's grid back only when the change is the load setting the
+        // analysed tempo. Anything else is the user's own move, and it stands.
+        const auto* bpm = processorRef.parameters().getParameter ("deck" + juce::String::charToString ((juce::juce_wchar) ('A' + deck)) + "Bpm");
+        const float analysed = processorRef.getDeckAnalysis (deck).detectedBpm;
+        if (bpm != nullptr && analysed > 1.0f
+            && std::abs (bpm->convertFrom0to1 (bpm->getValue()) - juce::jlimit (40.0f, 240.0f, analysed)) < 0.005f)
+            processorRef.restoreDeckGridState (grid);
+        gridsAfterRestore.remove (i);
+    }
 }
