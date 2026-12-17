@@ -166,7 +166,7 @@ int main()
         bool apart = true; for (size_t i = 1; i < lines.size(); ++i) apart = apart && lines[i].seconds - lines[i - 1].seconds > 0.15;
         check (apart, "no two beat lines fall on top of each other at the change");
         const auto old = G::fromTempo ({ { 0.0, 120.0f } }, 3.0, 100.0, 120.0);
-        check (old.isEstimated() && near (old.timeAtBar (0), 3.0) && near (old.timeAtBar (1), 5.0), "without a clock, bar 1 is where the first song starts, and says it is an estimate");
+        check (old.isEstimated() && near (old.timeAtBar (0), 3.0) && near (old.timeAtBar (1), 5.0) && old.name (1.0) == "Before bar 1", "without a clock, bar 1 is where the first song starts, and says it is an estimate");
         check (near (G::fromTempo ({}, 0.0, 100.0, 120.0).timeAtBar (1), 2.4), "without any tempo either, the fallback tempo counts");
         check (G::fromClock ({ { std::nan (""), 0.0, 120.0 }, { 1.0, 0.0, 0.0 } }, std::nan ("")).getLines().size() > 2, "damaged anchors still give a grid");
     }

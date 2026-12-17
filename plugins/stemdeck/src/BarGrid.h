@@ -114,7 +114,9 @@ private:
         {
             const auto& a = anchors[i];
             const double length = 60.0 / sane (a.bpm);
-            const double from = i == 0 ? -0.02 : a.seconds - 0.01;       // a line a hair before its anchor still counts
+            // The beat stands still until something plays, so nothing is counted before the
+            // first anchor. A line a hair before its anchor still counts.
+            const double from = a.seconds - 0.01;
             const double to = i + 1 < anchors.size() ? anchors[i + 1].seconds - 0.01 : juce::jmax (end, a.seconds) + 8.0 * length;
             for (double k = std::ceil (a.beat + (from - a.seconds) / length - 1.0e-6);; k += 1.0)
             {
