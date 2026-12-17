@@ -19,6 +19,7 @@ jobs:
     runs-on: macos-14
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
+      STEMDECK_RELEASE_CCACHE: "ON"
     permissions:
       contents: read
     steps:
