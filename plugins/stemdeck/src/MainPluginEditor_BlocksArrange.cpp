@@ -348,6 +348,8 @@ void MainPluginEditor::refreshBlocksArrange()
     m.emptyDetail = m.recording ? "Your mix lands here as blocks when you finish."
                                 : "Record a mix and it lands here as blocks you can pull longer, fade and hand over.";
     m.words.headline = ! m.hasTake ? juce::String ("Arrange") : m.recording ? juce::String ("Recording") : juce::String ("Pick a block");
+    if (m.hasTake && grid.isEstimated())
+        note << (note.isEmpty() ? "" : " ") << "Bar numbers are estimated from the tempo: this mix has no clock of its own.";
     m.words.detail = note.isNotEmpty() ? note : m.hasTake ? juce::String ("Click one to change where it ends, or drag its edge.") : juce::String();
     if (handoverSelected >= 0)
     {

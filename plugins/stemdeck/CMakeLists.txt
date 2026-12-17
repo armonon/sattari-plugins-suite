@@ -183,6 +183,7 @@ sattari_add_plugin(
         src/MainPluginProcessor_Transport.cpp
         src/MainPluginProcessor_Recording.cpp
         src/MainPluginProcessor_Analysis.cpp
+        src/MainPluginProcessor_GridState.cpp
         src/MainPluginProcessor_State.cpp
         src/MasterRecorder.cpp
         src/MixerSection.cpp

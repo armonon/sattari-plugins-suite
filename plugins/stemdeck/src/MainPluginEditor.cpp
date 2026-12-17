@@ -1957,6 +1957,7 @@ void MainPluginEditor::showMasterDeckMenu()
 
 void MainPluginEditor::loadLastArrangementIntoView (juce::String statusLine)
 {
+    if (! restoringHistory) { landTake ([&] { loadLastArrangementIntoView (statusLine); }); return; }
     const auto masterRec = processorRef.getMasterRecordingTarget();
     const auto canonicalArrangement = processorRef.getLastArrangementFile();
     std::array<juce::File, MainPluginProcessor::numDecks> decks;

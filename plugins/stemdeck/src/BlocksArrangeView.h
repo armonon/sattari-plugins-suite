@@ -321,6 +321,15 @@ public:
                     g.setFont (T::display (15.0f));
                     g.drawText (juce::String (bar), r, juce::Justification::bottomLeft, false);
                 }
+            if (nameWidth() > 0)
+            {
+                const bool about = model.grid != nullptr && model.grid->isEstimated();
+                auto r = juce::Rectangle<int> (kMargin, ruler.getY() + 1, nameWidth() - 4, ruler.getHeight() - 3);
+                g.setFont (T::ui (T::tLabel)); g.setColour (T::c (T::fgMuted));
+                g.drawText (about ? "estimated" : "time", r.removeFromBottom (13), juce::Justification::centredLeft, false);
+                g.setFont (T::ui (T::tSmall)); g.setColour (T::c (T::fgSecondary));
+                g.drawText ("Bars", r, juce::Justification::bottomLeft, false);
+            }
             paintSongs (g);
             if (! pillBounds.isEmpty() && nameWidth() > 0 && shownRows >= (int) model.rows.size())
             {

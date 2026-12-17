@@ -1199,6 +1199,14 @@ private:
     void wireHistory();
     void refreshUndoControls();
     juce::String undoStepName (bool redo) const;
+    // A take recorded or switched to is one step: undo shows the arrangement from before
+    // it again. The recording itself stays in the list of takes.
+    juce::ValueTree captureTakeState() const;
+    void showTakeState (const juce::ValueTree&);
+    void replaceArrangement (const std::function<void()>&);      // keeps the steps recorded before it
+    void landTake (const std::function<void()>& load);
+    void pushTakeStep (const juce::String& label, juce::ValueTree before);
+    juce::ValueTree beforeTake;                                  // set when recording clears the board
     void beginGridEdit (int deckSlot, const juce::String& label);   // call before changing the grid
     stemdeck::EditHistory history;
     bool restoringHistory = false;       // a step is being performed: nothing it causes is a new step

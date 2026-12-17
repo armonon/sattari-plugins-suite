@@ -3,10 +3,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // EditHistory — the order things were really done in, across the app.
 //
-// Three kinds of step exist and each keeps its own way back: an arrangement edit (a
-// snapshot on the arranger's own stack), a session change (a whole project) and a
-// beat-grid edit (one channel's grid). This holds the order and the names; for the
-// last two it holds the state as well. The editor pops a step and performs it.
+// Four kinds of step exist and each keeps its own way back: an arrangement edit (a
+// snapshot on the arranger's own stack), a session change (a whole project), a
+// beat-grid edit (one channel's grid) and a take recorded or switched (the arrangement
+// that was showing). This holds the order and the names; for all but the first it holds
+// the state as well. The editor pops a step and performs it.
 //
 // Rule that keeps it honest: arrangement steps here match the arranger's stacks one
 // for one. Whenever an old step has to go, everything older goes too, because undoing
@@ -23,7 +24,7 @@ namespace stemdeck
 class EditHistory
 {
 public:
-    enum class Kind { arrangement, session, grid };
+    enum class Kind { arrangement, session, grid, take };
     struct Step { Kind kind = Kind::arrangement; juce::String label; juce::ValueTree state; };
     static constexpr int kMaxSessionSteps = 24;          // each one is a whole project
 
@@ -51,6 +52,7 @@ public:
     void undoneWith (juce::ValueTree now) { undone.push_back ({ done.back().kind, done.back().label, std::move (now) }); done.pop_back(); }
     void redoneWith (juce::ValueTree now) { done.push_back ({ undone.back().kind, undone.back().label, std::move (now) }); undone.pop_back(); }
     int count (Kind k) const { int n = 0; for (const auto& s : done) n += s.kind == k ? 1 : 0; return n; }
+    const std::vector<Step>& undoneSteps() const noexcept { return undone; }
     int size() const noexcept { return (int) done.size(); }
 
 private:

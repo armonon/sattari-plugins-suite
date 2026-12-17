@@ -2,6 +2,7 @@
 // channels "Swap all stems" acts on, how a block is described, and which blocks share
 // a strip. Pure logic: no editor, no processor, no audio.
 #include "BlocksModel.h"
+#include "BarGrid.h"
 #include <iostream>
 
 namespace
@@ -137,6 +138,56 @@ int main()
     check (strips ({ { 0, 40 }, { 20, 80 } }).first == 2, "blocks that play together never cover each other");
     check (strips ({ { 0, 100 }, { 10, 90 }, { 20, 80 } }).first == 3, "three at once take three strips");
     { const auto [n, v] = strips ({ { 0, 40 }, { 20, 60 }, { 60, 80 } }); check (n == 2 && v[2].strip == 0, "a free strip is used again"); }
+
+    std::cout << "where the bars fall\n";
+    {
+        using G = BarGrid; using U = G::Unit;
+        const auto near = [] (double x, double y) { return std::abs (x - y) < 1.0e-6; };
+        const auto g = G::fromClock ({ { 0.0, 0.0, 120.0 } }, 300.0);
+        check (near (g.timeAtBar (0), 0.0) && near (g.timeAtBar (48), 96.0), "bar 49 of a 120 BPM take starts at 96 s");
+        says (g.name (96.0), "Bar 49");
+        says (g.name (97.0), "Bar 49, beat 3");
+        check (near (g.snap (96.9, U::bar), 96.0) && near (g.snap (96.9, U::beat), 97.0) && near (g.snap (96.9, U::none), 96.9), "snaps to the bar, the beat, or not at all");
+        check (near (g.moved (33.3, 8.0, U::bar), 49.3), "8 bars on keeps the place inside the bar");
+        says (g.distance (96.0, 102.0), "3 bars later");
+        says (g.distance (96.0, 93.0), "1 bar 2 beats earlier");
+        says (g.distance (96.0, 96.34), "0.34 s later");
+        says (g.distance (96.0, 96.0), "where it was");
+        check (! g.isEstimated(), "a logged clock is not an estimate");
+        // The take began on beat 3 of a bar: the first whole bar is bar 1.
+        const auto mid = G::fromClock ({ { 0.0, 2.0, 120.0 } }, 120.0);
+        check (near (mid.timeAtBar (0), 1.0), "a take started mid-bar counts from the first bar line");
+        says (mid.name (0.2), "Before bar 1");
+        // 120 for 10 s, then 150: 20 beats in, then 0.4 s each.
+        const auto faster = G::fromClock ({ { 0.0, 0.0, 120.0 }, { 10.0, 0.0, 150.0 } }, 120.0);
+        check (near (faster.timeAtBar (5), 10.0) && near (faster.timeAtBar (6), 11.6), "a tempo change moves the lines after it");
+        check (near (faster.moved (8.0, 2.0, U::bar), 11.6), "moving across a tempo change counts bars, not seconds");
+        const auto& lines = faster.getLines();
+        bool apart = true; for (size_t i = 1; i < lines.size(); ++i) apart = apart && lines[i].seconds - lines[i - 1].seconds > 0.15;
+        check (apart, "no two beat lines fall on top of each other at the change");
+        const auto old = G::fromTempo ({ { 0.0, 120.0f } }, 3.0, 100.0, 120.0);
+        check (old.isEstimated() && near (old.timeAtBar (0), 3.0) && near (old.timeAtBar (1), 5.0), "without a clock, bar 1 is where the first song starts, and says it is an estimate");
+        check (near (G::fromTempo ({}, 0.0, 100.0, 120.0).timeAtBar (1), 2.4), "without any tempo either, the fallback tempo counts");
+        check (G::fromClock ({ { std::nan (""), 0.0, 120.0 }, { 1.0, 0.0, 0.0 } }, std::nan ("")).getLines().size() > 2, "damaged anchors still give a grid");
+    }
+
+    std::cout << "sliding part of a curve\n";
+    {
+        const TimedCurve c { { 0.0, 1.0f }, { 10.0, 1.0f }, { 14.0, 0.0f }, { 20.0, 0.0f } };
+        const auto same = [] (float a, float b) { return std::abs (a - b) < 1.0e-5f; };
+        bool ok = true;
+        for (double t = 0.0; t <= 24.0; t += 0.25) ok = ok && same (curveAt (slideAfter (c, 8.0, 4.0), t), curveAt (c, t <= 8.0 ? t : t <= 12.0 ? 8.0 : t - 4.0));
+        check (ok, "later: the fade keeps its shape and the level before it is held");
+        ok = true; const auto early = slideAfter (c, 8.0, -4.0);
+        for (double t = 0.0; t <= 20.0; t += 0.25) ok = ok && same (curveAt (early, t), curveAt (c, t < 4.0 ? t : t + 4.0));
+        check (ok, "earlier: the fade lands sooner and what it covers is gone");
+        const TimedCurve in { { 0.0, 0.0f }, { 4.0, 1.0f }, { 20.0, 1.0f } };
+        ok = true;
+        for (double t = 0.0; t <= 20.0; t += 0.25) ok = ok && same (curveAt (slideBefore (in, 6.0, 4.0), t), curveAt (in, t < 10.0 ? t - 4.0 : t));
+        check (ok, "a fade in slides the same way, and the rest of the song stays");
+        bool sorted = true; for (const double by : { -4.0, -0.5, 0.5, 4.0 }) for (const auto& r : { slideAfter (c, 8.0, by), slideBefore (in, 6.0, by) }) for (size_t i = 1; i < r.size(); ++i) sorted = sorted && r[i].first >= r[i - 1].first;
+        check (sorted, "points stay in order");
+    }
 
     std::cout << (failures == 0 ? "BLOCKS_OK" : "BLOCKS_FAILED") << std::endl;
     return failures == 0 ? 0 : 1;

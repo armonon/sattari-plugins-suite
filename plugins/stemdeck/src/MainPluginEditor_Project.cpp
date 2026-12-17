@@ -149,17 +149,13 @@ void MainPluginEditor::restoreProjectState (const juce::ValueTree& root,
         }
     }
 
+    // Loading empties the arranger's stacks. The edits before this are still steps in
+    // the app's history (undoing this one leads back to them), so keep their snapshots.
+    replaceArrangement ([&]
     {
-        // Loading empties the arranger's stacks. The edits before this are still steps in
-        // the app's history (undoing this one leads back to them), so keep their snapshots.
-        const juce::ScopedValueSetter<bool> keep (restoringHistory, true);
-        auto stacks = arrangementView.takeUndoStacks();
         arrangementView.fromState (
             resolvedRoot.getChildWithName ("ARRANGEMENT"));
-        arrangementView.setUndoStacks (std::move (stacks));
-    }
-    takeGrid = nullptr;
-    blockLane = blockClip = handoverSelected = -1;
+    });
     performanceTakeHistory.clear();
     selectedPerformanceTake = -1;
     if (const auto takes = resolvedRoot.getChildWithName ("TAKE_HISTORY");

@@ -6,7 +6,8 @@
 // order they were really done in; each step still goes back by its own means.
 //
 // A running take is never touched: steps are refused while one records. A finished take
-// starts a new history, because going back past it would take it off the screen.
+// is a step like any other. Undoing it shows the arrangement from before it, with every
+// edit made there still undoable, and the recording stays in the list of takes.
 #include "MainPluginEditor.h"
 #include "MainPluginEditorInternal.h"
 
@@ -65,6 +66,70 @@ void MainPluginEditor::checkpointSessionUndo (const juce::String& label)
     refreshUndoControls();
 }
 
+namespace
+{
+// Which recording an arrangement belongs to: the file on its master lane.
+juce::String takeFileOf (const juce::ValueTree& arrangement)
+{
+    for (const auto& lane : arrangement)
+        if (lane.getProperty ("role").toString() == "master_reference")
+            if (const auto clip = lane.getChildWithName ("CLIP"); clip.isValid()) return clip.getProperty ("file").toString();
+    return {};
+}
+}
+
+void MainPluginEditor::replaceArrangement (const std::function<void()>& change)
+{
+    const juce::ScopedValueSetter<bool> keep (restoringHistory, true);
+    auto stacks = arrangementView.takeUndoStacks();
+    change();
+    arrangementView.setUndoStacks (std::move (stacks));
+    blockLane = blockClip = handoverSelected = -1;
+    handoverDrag = {};
+    takeGrid = nullptr;
+}
+
+juce::ValueTree MainPluginEditor::captureTakeState() const
+{
+    juce::ValueTree state ("TAKE");
+    state.setProperty ("selected", selectedPerformanceTake, nullptr);
+    if (arrangementView.hasArrangement()) state.appendChild (arrangementView.toState(), nullptr);
+    return state;
+}
+
+void MainPluginEditor::showTakeState (const juce::ValueTree& state)
+{
+    syncCurrentTakeToHistory();              // what is leaving the screen stays in the list
+    const auto arrangement = state.getChildWithName ("ARRANGEMENT");
+    replaceArrangement ([&] { if (arrangement.isValid()) arrangementView.fromState (arrangement); else arrangementView.clearArrangement(); });
+    int at = state.getProperty ("selected", -1);
+    const auto file = takeFileOf (arrangement);
+    const auto belongs = [&] (int i) { return juce::isPositiveAndBelow (i, (int) performanceTakeHistory.size()) && takeFileOf (performanceTakeHistory[(size_t) i]) == file; };
+    if (! belongs (at))                      // the list changed since: go by the recording, not the number
+    {
+        at = -1;
+        for (int i = 0; i < (int) performanceTakeHistory.size() && file.isNotEmpty(); ++i) if (belongs (i)) at = i;
+    }
+    selectedPerformanceTake = arrangement.isValid() ? at : -1;
+    refreshMixArrangement();
+}
+
+void MainPluginEditor::pushTakeStep (const juce::String& label, juce::ValueTree before)
+{
+    if (restoringHistory) return;
+    const int dropped = history.push ({ Kind::take, label, std::move (before) }, arrangementView.undoDepth());
+    arrangementView.clearRedo();
+    arrangementView.dropOldestUndo (dropped);
+    refreshUndoControls();
+}
+
+void MainPluginEditor::landTake (const std::function<void()>& load)
+{
+    auto before = beforeTake.isValid() ? std::exchange (beforeTake, {}) : captureTakeState();
+    replaceArrangement (load);
+    pushTakeStep ("Record take " + juce::String (juce::jmax (1, (int) performanceTakeHistory.size())), std::move (before));
+}
+
 void MainPluginEditor::beginGridEdit (int deckSlot, const juce::String& label)
 {
     processorRef.beginDeckBeatGridEdit (deckSlot, label);
@@ -91,6 +156,7 @@ bool MainPluginEditor::stepHistory (bool redo)
 
     const auto step = redo ? history.nextRedo() : history.nextUndo();
     juce::ValueTree now;
+    juce::String more;
     {
         const juce::ScopedValueSetter<bool> quiet (restoringHistory, true);
         switch (step.kind)
@@ -104,6 +170,21 @@ bool MainPluginEditor::stepHistory (bool redo)
             case Kind::session:
                 now = makeProjectState();
                 restoreProjectState (step.state, (redo ? "redo: " : "undo: ") + step.label);
+                // That project is older than the takes just undone. They are recordings:
+                // they stay in the list whatever is edited next.
+                if (! redo)
+                    for (const auto& later : history.undoneSteps())
+                        if (const auto take = later.state.getChildWithName ("ARRANGEMENT"); later.kind == Kind::take && take.isValid())
+                            if (const auto file = takeFileOf (take); file.isNotEmpty()
+                                && std::none_of (performanceTakeHistory.begin(), performanceTakeHistory.end(), [&] (const auto& t) { return takeFileOf (t) == file; }))
+                                performanceTakeHistory.push_back (take.createCopy());
+                break;
+            case Kind::take:
+                now = captureTakeState();
+                showTakeState (step.state);
+                arrangementView.reloadClipThumbs();
+                restartArrangementIfPlaying();
+                if (! redo && step.label.startsWith ("Record")) more = ". The recording is kept in the list of takes";
                 break;
             case Kind::grid:
                 now = processorRef.captureDeckGridState (step.state.getProperty ("deck", -1));
@@ -113,7 +194,7 @@ bool MainPluginEditor::stepHistory (bool redo)
     }
     if (redo) history.redoneWith (now); else history.undoneWith (now);
     handoverDrag = {};
-    say (verb + ": " + step.label);
+    say (verb + ": " + step.label + more);
     refreshUndoControls();
     refreshBlocksArrange();
     if (blocksArrange.isVisible()) blocksArrange.peaksChanged();
