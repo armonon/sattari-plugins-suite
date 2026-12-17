@@ -706,7 +706,7 @@ void MainPluginEditor::showFollowActionMenu (int laneIndex, int clipIndex)
                 case 5: lane2[(size_t) clipIndex].followAction = ArrangementRecorderView::FollowAction::Stop; break;
                 default: break;
             }
-            safe->arrangementView.commitEdit (snap);
+            safe->arrangementView.commitEdit (snap, "What plays next");
         }
     });
 }

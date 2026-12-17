@@ -163,6 +163,7 @@ sattari_add_plugin(
         src/MainPluginEditor_SourcePage.cpp
         src/MainPluginEditor_ArrangementStems.cpp
         src/MainPluginEditor_Workflows.cpp
+        src/MainPluginEditor_Undo.cpp
         src/MainPluginEditor_Channels.cpp
         src/MainPluginEditor_Recording.cpp
         src/MainPluginEditor_Project.cpp
@@ -182,6 +183,7 @@ sattari_add_plugin(
         src/MainPluginProcessor_Transport.cpp
         src/MainPluginProcessor_Recording.cpp
         src/MainPluginProcessor_Analysis.cpp
+        src/MainPluginProcessor_GridState.cpp
         src/MainPluginProcessor_State.cpp
         src/MasterRecorder.cpp
         src/MixerSection.cpp

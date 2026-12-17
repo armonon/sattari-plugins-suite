@@ -53,7 +53,7 @@ struct StemDeckArrangementTestAccess
     struct DeleteOnExit
     {
         juce::File dir;
-        ~DeleteOnExit() { dir.deleteRecursively(); }
+        ~DeleteOnExit() { if (dir != juce::File()) dir.deleteRecursively(); }
     };
 
     static juce::String channelArrange (MainPluginProcessor& proc, MainPluginEditor& e)
@@ -152,14 +152,45 @@ struct StemDeckArrangementTestAccess
         return problems;
     }
 
+    // Files made by one version and opened by another. ARRANGE_KEEP=<folder> keeps the
+    // blocks-arrange take and saves its project with the mix it exports. The compat-open
+    // scenario opens <folder>/<name>.stemdeck and exports it again. Both use only what
+    // commit 9e6779b already had, so the same lines run in an older build.
+    static bool keepProject (MainPluginEditor& e, const juce::File& dir, const juce::String& name, const juce::String& suffix = {})
+    {
+        if (suffix.isEmpty()) dir.getChildFile (name + ".stemdeck").replaceWithText (e.makeProjectState().toXmlString());
+        bool done = false, ok = false;
+        if (! e.exportArrangementMixdownTo (dir.getChildFile (name + suffix + ".wav"), 0.0, {}, [&] (const auto& r) { ok = r.ok; done = true; })) return false;
+        for (int i = 0; i < 6000 && ! done; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        return ok;
+    }
+    static juce::String compatOpen (MainPluginEditor& e)
+    {
+        const juce::File dir (juce::SystemStats::getEnvironmentVariable ("ARRANGE_KEEP", {}));
+        for (const juce::String name : { "untouched", "edited" })
+        {
+            const auto project = dir.getChildFile (name + ".stemdeck");
+            if (! project.existsAsFile()) continue;
+            e.restoreProjectState (juce::ValueTree::fromXml (project.loadFileAsString()), name, project);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (1500);
+            if (! e.arrangementView.hasStemBlocks()) return name + " has no stem blocks";
+            if (! keepProject (e, dir, name, "-opened")) return name + " did not export";
+        }
+        return {};
+    }
+
+#include "arrange_edits_contract.h"
+
     // blocks-arrange: perform two generated tracks, switch vocals over, fade one out, let
     // the take split into stems, then drive the Arrange screen's own buttons and check
     // the clips. Returns an empty string, or what went wrong.
     static juce::String blocksArrange (MainPluginProcessor& proc, MainPluginEditor& e)
     {
-        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("songboard-blocks-arrange", "", false);
+        const auto kept = juce::SystemStats::getEnvironmentVariable ("ARRANGE_KEEP", {});    // see compatOpen
+        const auto dir = kept.isNotEmpty() ? juce::File (kept)
+                                           : juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("songboard-blocks-arrange", "", false);
         dir.createDirectory();
-        const DeleteOnExit cleanup { dir };
+        const DeleteOnExit cleanup { kept.isNotEmpty() ? juce::File() : dir };
         auto pump = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
         auto set = [&] (const juce::String& id, float v) { if (auto* q = proc.parameters().getParameter (id)) q->setValueNotifyingHost (q->convertTo0to1 (v)); };
         const char* titles[] { "Night Ferry", "Glass Harbour" };
@@ -265,10 +296,10 @@ struct StemDeckArrangementTestAccess
         auto* block = board.blockComponent (lane, 0);
         if (block == nullptr || ! block->isVisible()) return "the first vocal block is not on screen";
         board.callbacks.onSelect (lane, 0);
-        auto press = [&] (const juce::String& text) -> bool
+        auto press = [&] (const juce::String& text) -> bool       // by label, or by ID: Undo names its step
         {
             for (auto* c : board.getChildren())
-                if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getButtonText() == text && b->isVisible() && b->isEnabled())
+                if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && (b->getButtonText() == text || b->getComponentID() == "arrange-" + text.toLowerCase()) && b->isVisible() && b->isEnabled())
                 { b->triggerClick(); pump (300); return true; }
             return false;
         };
@@ -319,6 +350,9 @@ struct StemDeckArrangementTestAccess
             const double solo = compare ("one track", 20.0, 40.0), blend = compare ("in the blend", 68.0, 96.0), after = compare ("after it", 110.0, 130.0);
             if (solo > -30.0 || blend > -30.0 || after > -30.0) return "the blocks do not play back as performed";
         }
+        if (kept.isNotEmpty()) keepProject (e, dir, "untouched");
+        if (const auto problem = arrangeEdits (proc, e, dir, lane); problem.isNotEmpty()) return problem;
+        board.callbacks.onSelect (lane, 0);
         const auto a0 = view.getClips()[(size_t) lane][0], b0 = view.getClips()[(size_t) lane][1];
         if (! press ("8 bars longer")) return "no working '8 bars longer' button";
         const auto a1 = view.getClips()[(size_t) lane][0], b1 = view.getClips()[(size_t) lane][1];
@@ -643,6 +677,14 @@ int main (int argc, char** argv)
             if (const auto problem = StemDeckArrangementTestAccess::channelArrange (proc, *mpe); problem.isNotEmpty())
             {
                 std::cerr << "Channel arrange: " << problem << std::endl;
+                failExit();
+            }
+
+    if (scenario == "compat-open")
+        if (auto* mpe = dynamic_cast<MainPluginEditor*> (ed.get()))
+            if (const auto problem = StemDeckArrangementTestAccess::compatOpen (*mpe); problem.isNotEmpty())
+            {
+                std::cerr << "Opening a kept project: " << problem << std::endl;
                 failExit();
             }
 

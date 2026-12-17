@@ -290,6 +290,31 @@ void MainPluginProcessor::drainSessionCaptureLog()
                              getDeckPath (rec.slot), clipName);
     }
     sessionCaptureRead.store (r, std::memory_order_release);
+
+    auto c = clockNotesRead.load (std::memory_order_relaxed);
+    const auto clockEnd = clockNotesWrite.load (std::memory_order_acquire);
+    for (; c != clockEnd; ++c)
+    {
+        const auto& note = clockNotes[c % clockNotes.size()];
+        logPerformanceEvent (note.sample, "parameter_change", {}, "master_clock",
+                             juce::String (note.beat, 6) + " " + juce::String (note.bpm, 6));
+    }
+    clockNotesRead.store (c, std::memory_order_release);
+}
+
+void MainPluginProcessor::noteMasterClock (std::int64_t blockStart, const TransportSync::Snapshot& clock) noexcept
+{
+    if (clockNoted)
+    {
+        const double expected = lastClockNote.beat + (double) (blockStart - lastClockNote.sample) / currentSampleRate * lastClockNote.bpm / 60.0;
+        if (std::abs (expected - clock.ppqPosition) < 0.004 && std::abs (clock.bpm - lastClockNote.bpm) < 0.0005) return;
+    }
+    const auto w = clockNotesWrite.load (std::memory_order_relaxed);
+    if (w - clockNotesRead.load (std::memory_order_acquire) >= clockNotes.size()) return;   // full: the next block tries again
+    lastClockNote = { blockStart, clock.ppqPosition, clock.bpm };
+    clockNoted = true;
+    clockNotes[w % clockNotes.size()] = lastClockNote;
+    clockNotesWrite.store (w + 1, std::memory_order_release);
 }
 
 void MainPluginProcessor::serviceSessionLaunches()

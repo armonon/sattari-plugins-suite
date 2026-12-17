@@ -394,7 +394,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         };
         deckWaveRegions[(size_t) i]->onBeginWarpEdit = [this, i]
         {
-            processorRef.beginDeckBeatGridEdit (i, "warp correction");
+            beginGridEdit (i, "Warp correction");
         };
         deckWaveRegions[(size_t) i]->onAddWarpMarkerNorm = [this, i] (float norm)
         {
@@ -1178,10 +1178,10 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     nextTakeButton.onClick = [this] { selectPerformanceTake (1); };
     addAndMakeVisible (nextTakeButton);
     setupButton (undoButton);
-    undoButton.onClick = [this] { arrangementView.undo(); };
+    undoButton.onClick = [this] { undoLastAction(); };
     addAndMakeVisible (undoButton);
     setupButton (redoButton);
-    redoButton.onClick = [this] { arrangementView.redo(); };
+    redoButton.onClick = [this] { redoLastAction(); };
     addAndMakeVisible (redoButton);
     setupButton (arrZoomOutButton);
     arrZoomOutButton.setTooltip ("Zoom out");
@@ -1584,6 +1584,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     addAndMakeVisible (launchAllButton);
 
     // Wire follow-action popup request from ArrangementRecorderView
+    wireHistory();
     arrangementView.onFollowActionRequest = [this] (int lane, int clip) { showFollowActionMenu (lane, clip); };
     arrangementView.onRouteRequest = [this] (int lane)
     {
@@ -1663,8 +1664,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     };
     recordingHealthBar.onUndo = [this]
     {
-        if (arrangementView.canUndo())
-            arrangementView.undo();
+        undoLastAction();
     };
     recordingHealthBar.onClearClip = [this]
     {
@@ -1957,6 +1957,7 @@ void MainPluginEditor::showMasterDeckMenu()
 
 void MainPluginEditor::loadLastArrangementIntoView (juce::String statusLine)
 {
+    if (! restoringHistory) { landTake ([&] { loadLastArrangementIntoView (statusLine); }); return; }
     const auto masterRec = processorRef.getMasterRecordingTarget();
     const auto canonicalArrangement = processorRef.getLastArrangementFile();
     std::array<juce::File, MainPluginProcessor::numDecks> decks;
