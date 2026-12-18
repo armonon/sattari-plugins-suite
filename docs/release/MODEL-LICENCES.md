@@ -182,25 +182,51 @@ it is still commercial use.
 
 Selling without step 3 is a risk only the owner can accept.
 
-## Choosing which models ship
+## The four release choices
 
-One switch on the release script, with any of `demucs`, `scnet`, `beat`, `key`, or `none`:
+The app works with each one, and one option on the release script makes it:
+`scripts/release_stemdeck.sh --choice a` (or b, c, d). Without the option, all four models
+go in. Which to use is the owner's decision.
 
-```bash
-scripts/release_stemdeck.sh --models scnet,beat,key
-```
+| Choice | Models inside | Open licence questions left | Installer, Apple-silicon-only test build |
+|---|---|---|---|
+| **a** | all four | Demucs (its author says no commercial licence), SCNet, keynet, beat_this | 952 MB |
+| **b** | no Demucs | SCNet, keynet, beat_this | 437 MB |
+| **c** | no Demucs, no keynet | SCNet, beat_this: one lawyer's answer covers both | 437 MB |
+| **d** | none | none about models | 95 MB |
 
-The default is still all four. A model left out is not copied or built in, its licence
-text is dropped, the read-me says what that means for the buyer, and the script stops if
-the model turns up in the bundle anyway.
+"Uncleared" in **d** means: any model whose licence or training music is in doubt. Today that
+is all four. A key model [retrained on cleared songs](keynet-retraining-plan.md) could
+join choice d (`--models key`).
 
-| Left out | What the user gets |
+**What the user loses, next to a:**
+
+| | a | b | c | d |
+|---|---|---|---|---|
+| **Stems**, Apple silicon with macOS 14 or later | AI, 8.7 dB | same as a | same as a | quick stems, 1.0 dB |
+| **Stems**, Intel or macOS 13 | AI, 8.4 dB, slow | **quick stems, 1.0 dB** | quick stems, 1.0 dB | quick stems, 1.0 dB |
+| **Tempo** right, 657 EDM previews | 87.7% | 87.7% | 87.7% | **80.4%** |
+| **Key** exactly right, 30 songs | 80.0% | 80.0% | **63.3%** | 63.3% |
+
+Stems are the average score over 20 test songs, higher is better. Quick stems are a
+rough split: a cut vocal stays partly audible, and bass is about 7 dB too loud. Everything else
+(mixing, Arrange, export) is the same in all four.
+
+In **d**, also: with the "Keep tracks in time" default, beats come from the basic analysis,
+and tracks are stretched to a straight grid instead of following their own beats. The
+timing figures in our reports were made with the beat model, so they do not cover d.
+
+**What the app says on screen**
+
+| Where | Words |
 |---|---|
-| `demucs` | Apple silicon with macOS 14 or later: no change. **Intel and macOS 13: no AI stems**, the rough quick stems for the whole song |
-| `scnet` | AI stems from Demucs, slower |
-| both | Quick stems on every Mac |
-| `beat` | Tempo and beats from our own analysis. On 657 EDM tracks it was right on 80.4%, against 87.7% with the model |
-| `key` | Key from our own analysis. On 30 songs it was right on 63.3%, against 80.0% with the model |
+| A channel, All tools | b or c on Intel or macOS 13: "AI stems need an Apple silicon Mac with macOS 14 or later." In d: "This copy has no AI stems." Both add that switches use the quick stems. "Get stems" is greyed out |
+| The channel on the board | "quick stems" |
+| Tools, bottom line | c: "Key comes from the basic analysis: the AI model is not in this copy." d: the same for tempo, beats and key |
+| Installer and Read Me | Which models are inside, and what that means |
+
+For other mixes use `--models`, with any of `demucs`, `scnet`, `beat`, `key`, or `none`.
+The script stops if a left-out model turns up in a bundle anyway.
 
 One limit: the app also looks in the user's own Library folder for models, and for a
 `demucs` command the user installed. Someone who has those still gets those stems. We

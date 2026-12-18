@@ -5,6 +5,7 @@
 // The black bar says what is happening: progress and Cancel, then what was written
 // and a button that shows it. The editor pushes Facts; the page owns no export state.
 #include "BlocksFill.h"
+#include "PlatformSupport.h"
 
 namespace stemdeck::blocks
 {
@@ -57,7 +58,7 @@ public:
             { package,       "Whole session",    "Export the whole session",       "A folder with the project and every file it uses" },
             { saveProject,   "Save project",     "Save the project",               "Save this mix so you can come back to it" },
             { bounce,        "Bounce edits",     "Bounce the arrangement edits",   "Write each edited channel as a new audio file" },
-            { lastRecording, "Last recording",   "Show the last recording",        "Show the last recorded take in the Finder" } };
+            { lastRecording, "Last recording",   "Show the last recording",        "" } };  // tooltip set below: it names the file manager
         static_assert (std::size (entries) == numActions);
         for (const auto& e : entries)
         {
@@ -68,6 +69,7 @@ public:
             addAndMakeVisible (*b);
             buttons[(size_t) e.id] = std::move (b);
         }
+        buttons[(size_t) lastRecording]->setTooltip (juce::String ("Show the last recorded take in ") + stemdeck::platform::fileManagerName);
         static constexpr const char* names[] { "As is", "-16", "-14", "-9" };
         static constexpr const char* hints[] { "The mix keeps the level you performed at. The limiter still holds the ceiling.",
             "The mix is turned up or down to -16 LUFS", "The mix is turned up or down to -14 LUFS, what most streaming services use", "The mix is turned up or down to -9 LUFS, club level" };
@@ -86,7 +88,8 @@ public:
             addChildComponent (b);
         };
         bar (cancel, "Cancel the export", "Stop now. Nothing unfinished is left behind.", &Callbacks::onCancel);
-        bar (show, "Show the exported files", "Show what was just exported in the Finder", &Callbacks::onShow);
+        bar (show, "Show the exported files", "Show what was just exported", &Callbacks::onShow);
+        show.setTooltip (juce::String ("Show what was just exported in ") + stemdeck::platform::fileManagerName);
         bar (close, "Back", "Back to where you were. A running export carries on.", &Callbacks::onClose);
         close.setVisible (true);
         cancel.setComponentID ("export-cancel"); show.setComponentID ("export-show"); close.setComponentID ("export-close");

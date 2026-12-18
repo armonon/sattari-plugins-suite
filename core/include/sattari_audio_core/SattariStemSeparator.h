@@ -24,6 +24,7 @@
 
 #if SATTARI_HAS_ONNX
  #include <onnxruntime_cxx_api.h>
+ #include "SattariOnnxPath.h"
 #endif
 
 namespace sattari::ml
@@ -79,7 +80,7 @@ public:
             opts.SetIntraOpNumThreads (4);
             opts.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
             // On Apple silicon, append the CoreML EP here for acceleration.
-            session = std::make_unique<Ort::Session> (*env, onnxModelPath.c_str(), opts);
+            session = std::make_unique<Ort::Session> (*env, onnxPath (onnxModelPath).c_str(), opts);
             return session != nullptr;
         }
         catch (...) { session.reset(); return false; }

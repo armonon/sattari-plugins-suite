@@ -102,7 +102,7 @@ bool MainPluginEditor::ArrangementRecorderView::importAudioFiles (
             setTrackName (lane, defaultTrackName (trackStates[(size_t) lane].type,
                                                   lane + 1));
         mode = Mode::Finished;
-        commitEdit (std::move (before));
+        commitEdit (std::move (before), "Add audio");
     }
     repaint();
     return added;
@@ -292,7 +292,7 @@ MainPluginEditor::ArrangementRecorderView::captureFullState() const
     return s;
 }
 
-void MainPluginEditor::ArrangementRecorderView::commitEdit (LaneSnapshot before)
+void MainPluginEditor::ArrangementRecorderView::commitEdit (LaneSnapshot before, const juce::String& label)
 {
     if (! before.full && before.lane < 0) return;
     constexpr size_t maxUndoEntries = 256;
@@ -301,17 +301,13 @@ void MainPluginEditor::ArrangementRecorderView::commitEdit (LaneSnapshot before)
     undoStack.push_back (std::move (before));
     redoStack.clear();
     asCaptured = false;
+    if (onEditCommitted) onEditCommitted (label);
 }
 
-void MainPluginEditor::ArrangementRecorderView::undo()
+void MainPluginEditor::ArrangementRecorderView::restoreSnapshot (const LaneSnapshot& entry)
 {
-    if (undoStack.empty()) return;
-    auto entry = std::move (undoStack.back());
-    undoStack.pop_back();
-    LaneSnapshot redoEntry;
     if (entry.full)
     {
-        redoEntry = captureFullState();
         clips     = entry.allState;
         capturedDsp = entry.allCapturedDsp;
         capturedMaster = entry.allCapturedMaster;
@@ -334,12 +330,17 @@ void MainPluginEditor::ArrangementRecorderView::undo()
         loopEndSeconds = entry.savedLoopEnd;
         loopEnabled = entry.savedLoopEnabled;
     }
-    else
-    {
-        redoEntry.lane = entry.lane;
-        redoEntry.state = clips[(size_t) entry.lane];
+    else if (juce::isPositiveAndBelow (entry.lane, numEditableLanes))
         clips[(size_t) entry.lane] = entry.state;
-    }
+}
+
+void MainPluginEditor::ArrangementRecorderView::stepHistory (std::vector<LaneSnapshot>& from, std::vector<LaneSnapshot>& to)
+{
+    if (from.empty()) return;
+    const auto entry = std::move (from.back());
+    from.pop_back();
+    to.push_back (entry.full ? captureFullState() : captureLaneState (entry.lane));
+    restoreSnapshot (entry);
     if (! entry.full)
         mode = Mode::Idle;
     selectedLane = -1;
@@ -351,7 +352,6 @@ void MainPluginEditor::ArrangementRecorderView::undo()
         }
     if (mode == Mode::Idle)
         status = "Record a performance or drop audio here to begin arranging.";
-    redoStack.push_back (std::move (redoEntry));
     selectedClip = -1;
     if (onLaneMixChanged) onLaneMixChanged();
     if (onLoopChanged) onLoopChanged (
@@ -359,61 +359,8 @@ void MainPluginEditor::ArrangementRecorderView::undo()
     repaint();
 }
 
-void MainPluginEditor::ArrangementRecorderView::redo()
-{
-    if (redoStack.empty()) return;
-    auto entry = std::move (redoStack.back());
-    redoStack.pop_back();
-    LaneSnapshot undoEntry;
-    if (entry.full)
-    {
-        undoEntry = captureFullState();
-        clips     = entry.allState;
-        capturedDsp = entry.allCapturedDsp;
-        capturedMaster = entry.allCapturedMaster;
-        midiClips = entry.allMidi;
-        for (int i = 0; i < numLanes; ++i)
-        {
-            editAuto[(size_t) i].curves = entry.allAutoPoints[(size_t) i];
-            editAuto[(size_t) i].visible = entry.allAutoVisible[(size_t) i];
-            editAuto[(size_t) i].target = entry.allAutoTarget[(size_t) i];
-        }
-        laneMuted = entry.allMuted;
-        laneSoloed = entry.allSoloed;
-        laneGainDb = entry.allGainDb;
-        trackStates = entry.allTracks;
-        visibleLanes = juce::jlimit (1, numLanes, entry.savedVisibleLanes);
-        mode = entry.savedMode;
-        for (int lane = 0; lane < numLanes; ++lane)
-            laneDisplayNames[(size_t) lane] = trackStates[(size_t) lane].name;
-        loopStartSeconds = entry.savedLoopStart;
-        loopEndSeconds = entry.savedLoopEnd;
-        loopEnabled = entry.savedLoopEnabled;
-    }
-    else
-    {
-        undoEntry.lane = entry.lane;
-        undoEntry.state = clips[(size_t) entry.lane];
-        clips[(size_t) entry.lane] = entry.state;
-    }
-    if (! entry.full)
-        mode = Mode::Idle;
-    selectedLane = -1;
-    for (int lane = 0; lane < numEditableLanes; ++lane)
-        if (! clips[(size_t) lane].empty() || ! midiClips[(size_t) lane].empty())
-        {
-            mode = Mode::Finished;
-            if (selectedLane < 0) selectedLane = lane;
-        }
-    if (mode == Mode::Idle)
-        status = "Record a performance or drop audio here to begin arranging.";
-    undoStack.push_back (std::move (undoEntry));
-    selectedClip = -1;
-    if (onLaneMixChanged) onLaneMixChanged();
-    if (onLoopChanged) onLoopChanged (
-        loopStartSeconds, loopEndSeconds, loopEnabled);
-    repaint();
-}
+void MainPluginEditor::ArrangementRecorderView::undo() { stepHistory (undoStack, redoStack); }
+void MainPluginEditor::ArrangementRecorderView::redo() { stepHistory (redoStack, undoStack); }
 
 // ── Clip launcher (beat-quantized slot triggers) ──────────────────────────────
 
@@ -499,7 +446,7 @@ void MainPluginEditor::ArrangementRecorderView::splitClipAt (int laneIndex, int 
     clip.selected  = false;
 
     laneClips.insert (laneClips.begin() + clipIndex + 1, right);
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Split clip");
     repaint();
 }
 
@@ -512,7 +459,7 @@ void MainPluginEditor::ArrangementRecorderView::deleteClip (int laneIndex, int c
     laneClips.erase (laneClips.begin() + clipIndex);
     if (selectedLane == laneIndex)
         selectedClip = -1;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Delete block");
     repaint();
 }
 
@@ -532,7 +479,7 @@ void MainPluginEditor::ArrangementRecorderView::duplicateClip (int laneIndex, in
     copy.timelineStartSeconds = vec[(size_t) clipIndex].timelineEndSeconds();   // place right after the original
     copy.selected = false;
     vec.push_back (copy);
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Duplicate clip");
     repaint();
 }
 
@@ -560,7 +507,7 @@ void MainPluginEditor::ArrangementRecorderView::setClipActive (
     if (vec[(size_t) clipIndex].active == shouldBeActive) return;
     auto before = captureLaneState (laneIndex);
     vec[(size_t) clipIndex].active = shouldBeActive;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), shouldBeActive ? "Switch clip on" : "Switch clip off");
     repaint();
 }
 
@@ -574,7 +521,7 @@ void MainPluginEditor::ArrangementRecorderView::setClipGainDb (
     if (std::abs (vec[(size_t) clipIndex].gainDb - clamped) < 1.0e-6f) return;
     auto before = captureLaneState (laneIndex);
     vec[(size_t) clipIndex].gainDb = clamped;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Clip level");
     repaint();
 }
 
@@ -585,7 +532,7 @@ void MainPluginEditor::ArrangementRecorderView::setClipLabel (int laneIndex, int
     if (! juce::isPositiveAndBelow (clipIndex, (int) vec.size())) return;
     auto before = captureLaneState (laneIndex);
     vec[(size_t) clipIndex].label = label;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Rename clip");
     repaint();
 }
 
@@ -596,7 +543,7 @@ void MainPluginEditor::ArrangementRecorderView::setClipColour (int laneIndex, in
     if (! juce::isPositiveAndBelow (clipIndex, (int) vec.size())) return;
     auto before = captureLaneState (laneIndex);
     vec[(size_t) clipIndex].colourArgb = argb;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Clip colour");
     repaint();
 }
 
@@ -607,7 +554,7 @@ void MainPluginEditor::ArrangementRecorderView::setClipLocked (int laneIndex, in
     if (! juce::isPositiveAndBelow (clipIndex, (int) vec.size())) return;
     auto before = captureLaneState (laneIndex);
     vec[(size_t) clipIndex].locked = shouldLock;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), shouldLock ? "Lock clip" : "Unlock clip");
     repaint();
 }
 
@@ -652,7 +599,7 @@ bool MainPluginEditor::ArrangementRecorderView::relinkClip (
         masterFile = replacement;
     else
         deckFiles[(size_t) laneIndex] = replacement;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Relink file");
     repaint();
     return true;
 }
@@ -687,7 +634,7 @@ bool MainPluginEditor::ArrangementRecorderView::compClipFromTakeState (
     replacement.sourceTake = takeIndex;
     replacement.label = "T" + juce::String (takeIndex + 1) + " Comp";
     ensureClipThumb (source.file);
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Use another take");
     repaint();
     return true;
 }
@@ -705,7 +652,7 @@ void MainPluginEditor::ArrangementRecorderView::resetClipEdits (int laneIndex)
     // Collapse splits and edits back to a single full-length clip.
     laneClips.assign (1, LaneClip { file, dur, 0.0, dur, 0.0, 0.0, 0.0, false });
     selectedClip = -1;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Reset edits");
     repaint();
 }
 
@@ -731,7 +678,7 @@ bool MainPluginEditor::ArrangementRecorderView::copyClip (int sourceLane, int de
         deckFiles[(size_t) destLane] = src.front().file;
     if (auto* thumb = thumbForLane (destLane))
         loadThumbnail (*thumb, src.front().file);
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Copy track");
     repaint();
     return true;
 }

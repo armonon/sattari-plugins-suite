@@ -1,14 +1,13 @@
 #include "StemProvider.h"
 #include "AppleStemSupport.h"
+#include "PlatformSupport.h"
 #include <thread>
 #include <atomic>
 #include <limits>
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstring>
-#if JUCE_MAC || JUCE_IOS
- #include <CommonCrypto/CommonDigest.h>
-#endif
 
 namespace
 {
@@ -24,41 +23,7 @@ juce::var objectWith (std::initializer_list<std::pair<juce::Identifier, juce::va
 
 // Full-content hashing is deliberately confined to the serial worker. UI status
 // lookups use a cheap request key and never scan a song or model directory.
-class ContentDigest
-{
-public:
-    ContentDigest()
-    {
-#if JUCE_MAC || JUCE_IOS
-        CC_SHA256_Init (&context);
-#endif
-    }
-    void append (const void* data, size_t bytes)
-    {
-#if JUCE_MAC || JUCE_IOS
-        CC_SHA256_Update (&context, data, (CC_LONG) bytes);
-#else
-        const auto* p = static_cast<const uint8_t*> (data);
-        for (size_t i = 0; i < bytes; ++i) { fallback ^= p[i]; fallback *= 1099511628211ULL; }
-#endif
-    }
-    juce::String finish()
-    {
-#if JUCE_MAC || JUCE_IOS
-        unsigned char bytes[CC_SHA256_DIGEST_LENGTH];
-        CC_SHA256_Final (bytes, &context);
-        return juce::String::toHexString (bytes, sizeof (bytes), 0);
-#else
-        return juce::String::toHexString ((juce::int64) fallback).paddedLeft ('0', 16);
-#endif
-    }
-private:
-#if JUCE_MAC || JUCE_IOS
-    CC_SHA256_CTX context {};
-#else
-    uint64_t fallback = 1469598103934665603ULL;
-#endif
-};
+using ContentDigest = stemdeck::platform::Sha256;
 
 bool appendFile (ContentDigest& digest, const juce::File& file, const std::function<bool()>& cancelled)
 {
@@ -93,15 +58,31 @@ juce::String modelContentHash (const juce::File& directory)
     ContentDigest digest;
     for (const auto& file : files)
     {
-        const auto name = file.getRelativePathFrom (directory).toUTF8();
+        // File names are left out, and must stay out: this fingerprint is part of the stem
+        // cache key. Until 2026-12-17 the name was read after it was freed. macOS clears freed
+        // memory, so it counted as empty, except when another thread had reused it: then the
+        // app took the model for changed and switched AI stems off.
         const auto size = file.getSize();
-        const auto nameBytes = (uint64_t) std::strlen (name.getAddress());
+        constexpr uint64_t nameBytes = 0;
         digest.append (&nameBytes, sizeof (nameBytes));
-        digest.append (name.getAddress(), (size_t) nameBytes);
         digest.append (&size, sizeof (size));
         if (! appendFile (digest, file, {})) return {};
     }
     return digest.finish();
+}
+
+// A read can fail for a moment on a busy Mac. That is not a changed model.
+juce::String steadyModelHash (const juce::File& directory)
+{
+    for (int attempt = 0; attempt < 5; ++attempt)
+    {
+        errno = 0;
+        if (const auto hash = modelContentHash (directory); hash.isNotEmpty()) return hash;
+        const juce::String why (std::strerror (errno));
+        juce::Logger::writeToLog ("StemDeck: could not read the native stem model (" + why + "), trying again.");
+        juce::Thread::sleep (100 << attempt);
+    }
+    return {};
 }
 
 bool validateNativeFiles (const juce::File& source, const juce::File& folder, juce::String& message)
@@ -157,6 +138,8 @@ public:
     {
         if (cancelled())
             return jobHasFinished;
+        if (! started && ! cacheOnly) provider.retryNativeIfAllowed();
+        started = true;
 
         if (provider.supportsProgressivePlayback())
             return runNativeStep();
@@ -206,7 +189,13 @@ public:
                 return jobHasFinished;
 
             if (done)
+            {
+                {
+                    const juce::ScopedLock lock (provider.statusLock);
+                    provider.separatedWithoutNative.insert (hashForFile (sourceFile));
+                }
                 result = provider.inspectCache (sourceFile);
+            }
 
             if (message.isNotEmpty())
                 result.message = message + u8 (" \xe2\x80\xa2 ") + result.message;
@@ -225,7 +214,7 @@ private:
         if (! nativeJob)
         {
             if (! (cacheOnly ? provider.resolveAppleModelIdentity (message) : provider.prepareAppleModel (message)))
-                return cacheOnly ? failNative (message) : fallBackToOnnx (message);
+                return cacheOnly ? failNative (message) : fallBackToOnnx (message, provider.appleModelCheckFailed);
             if (! provider.resolveNativeCache (sourceFile, message, [this] { return cancelled(); }))
                 return failNative (message);
             auto result = provider.inspectCache (sourceFile);
@@ -319,13 +308,13 @@ private:
         return jobHasFinished;
     }
 
-    JobStatus fallBackToOnnx (const juce::String& message)
+    JobStatus fallBackToOnnx (const juce::String& message, bool retryNextTime = false)
     {
         if (cancelled()) return jobHasFinished;
         nativeJob.reset();
         if (stagingDirectory.isDirectory()) stagingDirectory.deleteRecursively();
         stagingDirectory = juce::File();
-        provider.markNativeUnusable (message);
+        provider.markNativeUnusable (message, retryNextTime);
         if (! provider.neuralAvailable() && provider.getSeparatorCommand().trim().isEmpty())
             return failNative (message);
         return runJob();   // supportsProgressivePlayback() is false now: the ONNX path runs
@@ -436,7 +425,7 @@ private:
     std::shared_ptr<ProgressiveStemBuffer> prepared;
     int64_t totalNativeFrames = 0;
     size_t nextConsumer = 0;
-    bool cacheOnly = false;
+    bool cacheOnly = false, started = false;
     juce::String nativePublicationFailure;
 };
 
@@ -647,42 +636,12 @@ StemProvider::StemProvider()
             }
         }
 
-        const juce::StringArray candidatePaths {
-            "/Users/" + juce::SystemStats::getLogonName() + "/Library/Python/3.9/bin/demucs",
-            "/Users/" + juce::SystemStats::getLogonName() + "/Library/Python/3.10/bin/demucs",
-            "/Users/" + juce::SystemStats::getLogonName() + "/Library/Python/3.11/bin/demucs",
-            "/usr/local/bin/demucs",
-            "/opt/homebrew/bin/demucs",
-            "/opt/homebrew/opt/demucs/bin/demucs",
-        };
-        for (const auto& path : candidatePaths)
-        {
-            if (juce::File (path).existsAsFile())
-            {
-                separatorCommand = path + modelArgs + " --out {output} {input}";
-                break;
-            }
-        }
-        // Also search PATH directly. Spawning `which` from every processor
-        // constructor was surprisingly expensive in DAWs restoring several
-        // StemDeck instances and could block behind shell/process pressure. PATH is
-        // already authoritative here, and direct file probes are deterministic.
-        if (separatorCommand.trim().isEmpty())
-        {
-            const auto pathValue = juce::SystemStats::getEnvironmentVariable ("PATH", {});
-            juce::StringArray pathEntries;
-            pathEntries.addTokens (pathValue, ":", "");
-            for (const auto& entry : pathEntries)
-            {
-                const auto executable = juce::File (entry.trim()).getChildFile ("demucs");
-                if (executable.existsAsFile())
-                {
-                    separatorCommand = executable.getFullPathName()
-                                     + modelArgs + " --out {output} {input}";
-                    break;
-                }
-            }
-        }
+        // The usual install folders, then PATH. File probes only: spawning `which` from
+        // every processor constructor was surprisingly expensive in DAWs restoring
+        // several StemDeck instances and could block behind process pressure.
+        if (const auto demucs = stemdeck::platform::findPythonTool ("demucs"); demucs != juce::File())
+            separatorCommand = stemdeck::platform::quotedForCommand (demucs)
+                             + modelArgs + " --out {output} {input}";
     }
 
 #endif
@@ -727,27 +686,43 @@ bool StemProvider::supportsProgressivePlayback() const
     return appleConfigured && ! nativeUnusable.load();
 }
 
+juce::String StemProvider::modelFingerprint (const juce::File& directory) { return modelContentHash (directory); }
+
+bool StemProvider::usesNativeCache (const juce::File& source) const
+{
+    if (! supportsProgressivePlayback()) return false;
+    const juce::ScopedLock lock (statusLock);
+    return separatedWithoutNative.count (hashForFile (source)) == 0;
+}
+
 bool StemProvider::prepareAppleModel (juce::String& message)
 {
     if (! resolveAppleModelIdentity (message)) return false;
     if (! alive->load()) { message = "Native preparation cancelled during shutdown."; return false; }
-    const bool wasAvailable = appleEngine.isAvailable();
     if (! appleEngine.prepare (appleModelFile, message)) return false;
-    if (! wasAvailable)
+    if (! appleModelVerified)
     {
-        const auto afterLoad = modelContentHash (appleModelFile);
-        if (afterLoad.isEmpty() || appleModelIdentity != AppleStemEngine::backendIdentity() + ":" + afterLoad)
+        const auto same = [this] (const juce::String& hash) { return appleModelIdentity == AppleStemEngine::backendIdentity() + ":" + hash; };
+        const auto afterLoad = steadyModelHash (appleModelFile);
+        const auto again = afterLoad.isEmpty() || same (afterLoad) ? afterLoad : steadyModelHash (appleModelFile);
+        // Only a model that reads the same twice, and not as before, has changed. Any other
+        // mismatch is a failed check, and the next separation checks again.
+        appleModelCheckFailed = again.isEmpty() || (! same (again) && again != afterLoad);
+        if (appleModelCheckFailed) { message = "The native stem model could not be read."; return false; }
+        if (! same (again))
         {
             appleModelChangedWhileLoading = true;
             message = "The native model changed while it was loading; restart after the model update finishes.";
             return false;
         }
+        appleModelVerified = true;
     }
     return true;
 }
 
 bool StemProvider::resolveAppleModelIdentity (juce::String& message)
 {
+    appleModelCheckFailed = false;
     if (appleModelChangedWhileLoading)
     {
         message = "The native model changed while it was loading; restart after the model update finishes.";
@@ -755,8 +730,9 @@ bool StemProvider::resolveAppleModelIdentity (juce::String& message)
     }
     if (appleModelIdentity.isEmpty())
     {
-        const auto fingerprint = modelContentHash (appleModelFile);
-        if (fingerprint.isEmpty()) { message = "Could not fingerprint the native stem model."; return false; }
+        const auto fingerprint = steadyModelHash (appleModelFile);
+        appleModelCheckFailed = fingerprint.isEmpty();
+        if (appleModelCheckFailed) { message = "Could not fingerprint the native stem model."; return false; }
         appleModelIdentity = AppleStemEngine::backendIdentity() + ":" + fingerprint;
     }
     return true;
@@ -809,8 +785,18 @@ std::vector<int64_t> StemProvider::currentFocusPoints (const juce::File& source)
     return points;
 }
 
-void StemProvider::markNativeUnusable (const juce::String& why)
+void StemProvider::retryNativeIfAllowed()
 {
+    // Worker only, before a separation starts: a job under way never changes engine here.
+    if (! nativeRetries.load()) return;
+    nativeUnusable.store (false);
+    nativeRetries.store (false);
+    juce::Logger::writeToLog ("StemDeck: trying the native Core ML stems again.");
+}
+
+void StemProvider::markNativeUnusable (const juce::String& why, bool retryNextTime)
+{
+    nativeRetries.store (retryNextTime);
     if (nativeUnusable.exchange (true)) return;
     DBG ("StemDeck: native Core ML stems unavailable, falling back: " + why);
     juce::Logger::writeToLog ("StemDeck: native Core ML stems unavailable, falling back: " + why);
@@ -1116,7 +1102,7 @@ juce::String StemProvider::hashForFile (const juce::File& sourceFile)
 
 juce::File StemProvider::getCacheDirectoryForSource (const juce::File& sourceFile) const
 {
-    if (supportsProgressivePlayback())
+    if (usesNativeCache (sourceFile))
     {
         const juce::ScopedLock lock (statusLock);
         const auto it = nativeCacheKeys.find (hashForFile (sourceFile));
@@ -1136,6 +1122,7 @@ bool StemProvider::resolveNativeCache (const juce::File& source, juce::String& m
     key.append (identity.toRawUTF8(), (size_t) identity.getNumBytesAsUTF8());
     const auto request = hashForFile (source);
     const juce::ScopedLock lock (statusLock);
+    separatedWithoutNative.erase (request);
     nativeCacheKeys[request] = "native-v3-" + key.finish();
     sourceFingerprints[request] = sourceHash;
     nativeBackendIdentities[request] = appleModelIdentity;
@@ -1469,7 +1456,7 @@ void StemProvider::deliverProgressive (const juce::File& file, const std::shared
 
 bool StemProvider::backendConfigured() const
 {
-    return supportsProgressivePlayback() || (NeuralStemEngine::isCompiledIn() && neuralModelFile.existsAsFile())
+    return supportsProgressivePlayback() || nativeRetries.load() || (NeuralStemEngine::isCompiledIn() && neuralModelFile.existsAsFile())
         || getSeparatorCommand().trim().isNotEmpty();
 }
 
@@ -1494,7 +1481,7 @@ void StemProvider::completeRequest (Result result, const std::shared_ptr<JobCont
         const juce::ScopedLock lock (statusLock);
         if (isCurrentJob (result.sourceFile, job))
             statusByHash[hashForFile (result.sourceFile)] = statusFromResult (result, false, false, false,
-                "Quick stems. AI stems are not available on this Mac.");
+                "Quick stems. AI stems are not available on this " + juce::String (stemdeck::platform::computerName) + ".");
         return;
     }
     // Finishing (or failing) stops the fast tier, but a take keeps playing it: the new
@@ -1542,7 +1529,7 @@ StemProvider::Result StemProvider::inspectCache (const juce::File& sourceFile) c
     result.cacheDirectory = getCacheDirectoryForSource (sourceFile);
     result.cacheDirectory.createDirectory();
 
-    const bool native = supportsProgressivePlayback();
+    const bool native = usesNativeCache (sourceFile);
     bool nativeValid = false;
     juce::var manifest;
     juce::String validationMessage;

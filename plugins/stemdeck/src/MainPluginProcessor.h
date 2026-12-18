@@ -713,6 +713,11 @@ public:
     void beginDeckBeatGridEdit (int deckIndex, const juce::String& description);
     bool undoDeckBeatGridEdit();
     bool redoDeckBeatGridEdit();
+    // One channel's own beat-grid work (anchors and grid settings) as a value, for an
+    // undo history that spans more than grid edits. Restoring goes through the
+    // parameters, like any other grid edit. Message thread.
+    juce::ValueTree captureDeckGridState (int deckIndex) const;
+    void restoreDeckGridState (const juce::ValueTree&);
     bool canUndoDeckBeatGridEdit() const { return beatGridUndo.canUndo(); }
     bool canRedoDeckBeatGridEdit() const { return beatGridUndo.canRedo(); }
 
@@ -989,6 +994,15 @@ private:
     std::atomic<size_t> sessionCaptureRead { 0 }, sessionCaptureWrite { 0 };
     std::atomic<int> sessionCaptureDropped { 0 };
     void drainSessionCaptureLog();
+    // Where the master clock was during a take, so Arrange can draw the take's own bar
+    // lines. One note when the clock first runs and one each time it stops following
+    // from the last note. Same ring as above: audio thread in, message thread out.
+    struct ClockNote { std::int64_t sample = 0; double beat = 0.0, bpm = 120.0; };
+    std::array<ClockNote, 1024> clockNotes {};
+    std::atomic<size_t> clockNotesRead { 0 }, clockNotesWrite { 0 };
+    ClockNote lastClockNote;                   // audio thread; reset with the callback held
+    bool clockNoted = false;
+    void noteMasterClock (std::int64_t blockStart, const TransportSync::Snapshot&) noexcept;
     std::array<unsigned int,numMusicalScenes> musicalSceneGeneration{};
     std::array<juce::String,numMusicalScenes> musicalSceneDetails;
     std::vector<stemdeck::MusicalSceneEngine::Launch> capturedSceneLaunches;

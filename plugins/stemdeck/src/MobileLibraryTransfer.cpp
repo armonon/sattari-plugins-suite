@@ -224,5 +224,5 @@ juce::Result MobileLibraryStore::importPortableProject (const juce::URL& source,
         if (indexed.failed() && catalogError.isEmpty()) catalogError = indexed.getErrorMessage();
     }
     notifyLater();
-    return catalogError.isEmpty() ? juce::Result::ok() : juce::Result::fail ("The project and audio were imported safely, but Bounce could not index every file. " + catalogError);
+    return catalogError.isEmpty() ? juce::Result::ok() : juce::Result::fail ("The project and audio were imported safely, but your library could not index every file. " + catalogError);
 }

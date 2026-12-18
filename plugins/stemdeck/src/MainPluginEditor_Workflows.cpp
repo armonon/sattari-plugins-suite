@@ -1,4 +1,7 @@
 #include "MainPluginEditor.h"
+#include "Interpolation.h"
+#include "PlatformSupport.h"
+#include "ArrangementMixdownJob.h"
 #include <algorithm>
 
 namespace
@@ -150,51 +153,6 @@ juce::String MainPluginEditor::buildDiagnosticsReport() const
            << "Missing session media: " << missingMedia << "\n"
            << "Master recording active: " << (processorRef.isMasterRecording() ? "Yes" : "No") << "\n";
     return report;
-}
-
-void MainPluginEditor::checkpointSessionUndo (const juce::String& label)
-{
-    if (restoringSessionUndo)
-        return;
-    auto state = makeProjectState();
-    state.setProperty ("undoLabel", label, nullptr);
-    sessionUndoStack.push_back (std::move (state));
-    if (sessionUndoStack.size() > 24)
-        sessionUndoStack.erase (sessionUndoStack.begin());
-    sessionRedoStack.clear();
-}
-
-void MainPluginEditor::undoSessionAction()
-{
-    if (sessionUndoStack.empty())
-    {
-        recordStatus.setText ("Nothing else to undo", juce::dontSendNotification);
-        return;
-    }
-    auto current = makeProjectState();
-    auto target = sessionUndoStack.back();
-    sessionUndoStack.pop_back();
-    sessionRedoStack.push_back (std::move (current));
-    const auto label = target.getProperty ("undoLabel", "session change").toString();
-    restoringSessionUndo = true;
-    restoreProjectState (target, "undo: " + label);
-    restoringSessionUndo = false;
-}
-
-void MainPluginEditor::redoSessionAction()
-{
-    if (sessionRedoStack.empty())
-    {
-        recordStatus.setText ("Nothing else to redo", juce::dontSendNotification);
-        return;
-    }
-    auto current = makeProjectState();
-    auto target = sessionRedoStack.back();
-    sessionRedoStack.pop_back();
-    sessionUndoStack.push_back (std::move (current));
-    restoringSessionUndo = true;
-    restoreProjectState (target, "redo session change");
-    restoringSessionUndo = false;
 }
 
 void MainPluginEditor::showSessionHistory()
@@ -394,7 +352,7 @@ void MainPluginEditor::showOnboarding (bool force)
             box->dismiss();
         if (safe != nullptr)
             safe->recordStatus.setText (
-                juce::String::fromUTF8 ("Welcome guide complete  \xe2\x80\xa2  press Command-K for any action"),
+                juce::String::fromUTF8 ("Welcome guide complete  \xe2\x80\xa2  press ") + stemdeck::platform::commandKeyName + "-K for any action",
                 juce::dontSendNotification);
     };
     juce::CallOutBox::launchAsynchronously (

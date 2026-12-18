@@ -1,45 +1,15 @@
 #include "HostGraph.h"
 #include <algorithm>
 
-#if JUCE_WINDOWS
- #include <windows.h>
-#else
- #include <cerrno>
- #include <csignal>
- #include <unistd.h>
-#endif
+#include "PlatformSupport.h"
 
-namespace
-{
 // The load dead man's pedal is per process (load_pedal-<pid>.txt). It used to be
 // one shared load_pedal.txt, so any second process that started while another was
 // opening a plug-in (the app and the plug-in in a DAW, or two tests under ctest -j2)
 // read the in-flight load as a crash and quarantined that plug-in for good. Found
 // 2026-12-12: Morph EQ was quarantined during a parallel contract run.
-long currentProcessId() noexcept
-{
-   #if JUCE_WINDOWS
-    return (long) ::GetCurrentProcessId();
-   #else
-    return (long) ::getpid();
-   #endif
-}
-
-bool processIsRunning (long pid) noexcept
-{
-    if (pid <= 0) return false;
-   #if JUCE_WINDOWS
-    const auto handle = ::OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid);
-    if (handle == nullptr) return false;
-    DWORD code = 0;
-    const bool running = ::GetExitCodeProcess (handle, &code) && code == STILL_ACTIVE;
-    ::CloseHandle (handle);
-    return running;
-   #else
-    return ::kill ((pid_t) pid, 0) == 0 || errno == EPERM;
-   #endif
-}
-}
+using stemdeck::platform::currentProcessId;
+using stemdeck::platform::processIsRunning;
 
 namespace
 {
@@ -955,12 +925,7 @@ HostGraph::ScanResult HostGraph::scanSattariOnly()
         pedal.deleteFile();
     }
 
-    const juce::File dirs[] = {
-        juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Plug-Ins/VST3"),
-        juce::File ("/Library/Audio/Plug-Ins/VST3")
-    };
-
-    for (const auto& d : dirs)
+    for (const auto& d : stemdeck::platform::vst3Folders())
     {
         if (! d.isDirectory()) continue;
         for (const auto& entry : juce::RangedDirectoryIterator (d, false, "*.vst3",

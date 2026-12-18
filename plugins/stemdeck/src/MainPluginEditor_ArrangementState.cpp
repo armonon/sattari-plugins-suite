@@ -70,6 +70,11 @@ void MainPluginEditor::ArrangementRecorderView::ensureClipThumb (const juce::Fil
     clipThumbs[key] = std::move (t);
 }
 
+void MainPluginEditor::ArrangementRecorderView::reloadClipThumbs()
+{
+    for (const auto& lane : clips) for (const auto& c : lane) ensureClipThumb (c.file);
+}
+
 juce::ValueTree MainPluginEditor::ArrangementRecorderView::toState() const
 {
     juce::ValueTree root ("ARRANGEMENT");
@@ -127,6 +132,10 @@ juce::ValueTree MainPluginEditor::ArrangementRecorderView::toState() const
             {
                 ct.setProperty ("stemBlock", stemdeck::stemprint::toText (*c.performed), nullptr);
                 ct.setProperty ("stemChannel", c.sourceChannel, nullptr);
+                juce::StringArray shifts;
+                for (const auto& s : c.toneShifts)
+                    shifts.add (juce::String (s.at, 6) + " " + juce::String (s.by, 9) + (s.after ? " after" : " before") + (s.movedEnd ? " end" : ""));
+                if (! shifts.isEmpty()) ct.setProperty ("handoverMoves", shifts.joinIntoString ("|"), nullptr);
             }
             if (c.loopPeriodSeconds > 0.0)
             {
@@ -239,6 +248,8 @@ juce::ValueTree MainPluginEditor::ArrangementRecorderView::toState() const
         append ("smart_on", capturedMaster.smartOn);
         append ("limiter", capturedMaster.limiterCeilingDb);
         append ("tempo", capturedMaster.tempoBpm);
+        append ("clock_beat", capturedMaster.clockBeat);
+        append ("clock_bpm", capturedMaster.clockBpm);
         root.appendChild (masterAutomation, nullptr);
     }
     return root;
@@ -325,6 +336,8 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
             else if (id == "smart_on") destination = &capturedMaster.smartOn;
             else if (id == "limiter") destination = &capturedMaster.limiterCeilingDb;
             else if (id == "tempo") destination = &capturedMaster.tempoBpm;
+            else if (id == "clock_beat") destination = &capturedMaster.clockBeat;
+            else if (id == "clock_bpm") destination = &capturedMaster.clockBpm;
             if (destination == nullptr) continue;
             for (int point = 0; point < lane.getNumChildren(); ++point)
             {
@@ -363,6 +376,8 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
     sanitisePoints (capturedMaster.smartOn, 0.0f, 1.0f);
     sanitisePoints (capturedMaster.limiterCeilingDb, -24.0f, 0.0f);
     sanitisePoints (capturedMaster.tempoBpm, 20.0f, 400.0f);
+    sanitisePoints (capturedMaster.clockBeat, 0.0f, 4.0f);
+    sanitisePoints (capturedMaster.clockBpm, 20.0f, 400.0f);
 
     const int schemaVersion = juce::jmax (
         1, (int) root.getProperty ("schemaVersion", 3));
@@ -448,6 +463,14 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
             if (! c.canLoopExtend()) c.loopPeriodSeconds = 0.0;
             c.performed = stemdeck::stemprint::fromText (ct.getProperty ("stemBlock").toString());
             c.sourceChannel = juce::jlimit (-1, numPerformanceLanes - 1, (int) ct.getProperty ("stemChannel", -1));
+            if (c.performed != nullptr)
+                for (const auto& move : juce::StringArray::fromTokens (ct.getProperty ("handoverMoves").toString(), "|", {}))
+                {
+                    const auto parts = juce::StringArray::fromTokens (move, " ", {});
+                    if (parts.size() < 3) continue;
+                    const double at = parts[0].getDoubleValue(), by = parts[1].getDoubleValue();
+                    if (std::isfinite (at) && std::isfinite (by)) c.toneShifts.push_back ({ at, by, parts[2] == "after", parts.contains ("end") });
+                }
             ensureClipThumb (c.file);
             clips[(size_t) lane].push_back (c);
             if (lane < numLanes && deckFiles[(size_t) lane] == juce::File())
@@ -582,6 +605,7 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
     }
     undoStack.clear();
     redoStack.clear();
+    if (onHistoryCleared) onHistoryCleared();
     selectedLane = -1;
     if (mode == Mode::Finished)
         for (int lane = 0; lane < numEditableLanes; ++lane)
@@ -634,7 +658,7 @@ int MainPluginEditor::ArrangementRecorderView::addMidiClip (int lane, double tim
     mc.timelineStartSeconds = juce::jmax (0.0, snapTime (timeSec));
     midiClips[(size_t) lane].push_back (std::move (mc));
     mode = Mode::Finished;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Add MIDI clip");
     repaint();
     return (int) midiClips[(size_t) lane].size() - 1;
 }
@@ -658,13 +682,13 @@ void MainPluginEditor::ArrangementRecorderView::setMidiClipNotes (int lane, int 
     auto before = captureFullState();
     activateMidiClip(lane,idx);
     midiClips[(size_t) lane][(size_t) idx].notes = std::move (notes);
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Edit notes");
     repaint();
 }
 
 void MainPluginEditor::ArrangementRecorderView::setMidiClipData(int lane,int index,MidiClipData data)
 {
-    if(!midiClipData(lane,index))return;auto before=captureFullState();midiClips[(size_t)lane][(size_t)index]=std::move(data);commitEdit(std::move(before));repaint();
+    if(!midiClipData(lane,index))return;auto before=captureFullState();midiClips[(size_t)lane][(size_t)index]=std::move(data);commitEdit(std::move(before),"Edit MIDI clip");repaint();
 }
 
 bool MainPluginEditor::ArrangementRecorderView::activateMidiClip(int lane,int index)

@@ -1,41 +1,56 @@
 #pragma once
 
+// The phone's skin over stemdeck::tokens: the same Blocks look as the desktop (white
+// ground, ink type, one flat colour per stem, a black action bar). No colour is
+// defined here. A stem colour means that stem and nothing else, so selection,
+// meters, channels and cues are ink, grey or the danger red.
 #include <JuceHeader.h>
+#include "DesignTokens.h"
 
 namespace stemdeck::mobile
 {
-inline const juce::Colour bg       { 0xff0d1010 };
-inline const juce::Colour panel    { 0xff191d1d };
-inline const juce::Colour raised   { 0xff232727 };
-inline const juce::Colour line     { 0xff343a38 };
-inline const juce::Colour text     { 0xfff6f3ed };
-inline const juce::Colour muted    { 0xffa3aaa6 };
-inline const juce::Colour mint     { 0xff95e9cd };
-inline const juce::Colour coral    { 0xffff7971 };
-inline const juce::Colour blue     { 0xff79a7fa };
-inline const juce::Colour lilac    { 0xffb5a3f3 };
-inline const juce::Colour amber    { 0xfff0c173 };
+namespace T = stemdeck::tokens;
+inline const juce::Colour bg       { T::bgApp };
+inline const juce::Colour panel    { T::bgPanel };
+inline const juce::Colour raised   { T::blockOff };       // a control's face
+inline const juce::Colour well     { T::bgWell2 };
+inline const juce::Colour line     { T::borderSubtle };
+inline const juce::Colour text     { T::fgPrimary };
+inline const juce::Colour muted    { T::fgMuted };
+inline const juce::Colour ink      { T::blockInk };       // selected, primary, focus
+inline const juce::Colour onInk    { T::barText };
+inline const juce::Colour danger   { T::danger };         // record, clip, playhead
+inline const juce::Colour warning  { T::warn };
+// The action bar along the bottom edge: the one dark surface.
+inline const juce::Colour bar        { T::barFace };
+inline const juce::Colour barControl { T::barControl };
+inline const juce::Colour barMuted   { T::barTextDim };
 inline constexpr int minimumTouch = 44;
-inline constexpr float radius = 16.0f;
+inline constexpr float radius = T::radiusControl;
+
+// Stems in display order: 0 vocals, 1 drums, 2 bass, 3 other.
+inline juce::Colour stemFill (int displayStem) { return T::blockFill (displayStem); }
+// A colour for a track of the timeline or an exported lane. Never a stem fill.
+inline juce::Colour trackColour (int lane) { return T::deckAccent (juce::jmax (0, lane)); }
 
 inline juce::Font font (float size, bool bold = false)
 {
-    return juce::Font (juce::FontOptions (size, bold ? juce::Font::bold : juce::Font::plain));
+    return bold ? T::display (size) : T::ui (size);
 }
+// One line of text. It shrinks a little, then ends in "...", and is never drawn
+// smaller than the phone's smallest readable size.
 inline void label (juce::Graphics& g, const juce::String& value, juce::Rectangle<float> area,
                    float size = 14.0f, juce::Colour colour = text, bool bold = false,
                    juce::Justification align = juce::Justification::centredLeft)
 {
-    g.setColour (colour); g.setFont (font (size, bold));
-    g.drawFittedText (value, area.toNearestInt(), align, 1);
+    g.setColour (colour); g.setFont (font (juce::jmax (size, 11.0f), bold));
+    g.drawFittedText (value, area.toNearestInt(), align, 1, 0.85f);
 }
 inline void card (juce::Graphics& g, juce::Rectangle<float> area, float corner = radius,
                   juce::Colour colour = panel)
 {
-    g.setGradientFill (juce::ColourGradient (colour.brighter (0.035f), area.getTopLeft(),
-                                           colour, area.getBottomRight(), false));
+    g.setColour (colour);
     g.fillRoundedRectangle (area, corner);
-    g.setColour (line.withAlpha (0.85f)); g.drawRoundedRectangle (area.reduced (0.5f), corner, 1.0f);
 }
 inline juce::String time (double seconds)
 {
@@ -102,39 +117,61 @@ public:
         : juce::Button (title), caption (std::move(title)), icon (symbol) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
     juce::String caption;
     Icon icon = Icon::none;
-    juce::Colour accent = mint;
+    juce::Colour accent = ink;      // the face when filled or selected
     bool filled = false, stacked = false, circular = false, quiet = false, navigation = false, segment = false;
+    bool onBar = false;             // sits on the black action bar
     void setCaption (const juce::String& value) { caption=value;setName(value);setTitle(value);repaint(); }
-    void paintButton (juce::Graphics& g, bool hover, bool down) override
+    void paintButton (juce::Graphics& g, bool, bool down) override
     {
-        auto a=getLocalBounds().toFloat().reduced(1.0f);
+        auto a=getLocalBounds().toFloat();
         const bool selected=getToggleState();
         if(navigation)
         {
             const bool compact=a.getHeight()<50;
-            if(selected){g.setColour(accent);g.fillRoundedRectangle(a.getCentreX()-20,a.getY()+1,40,3,1.5f);}
-            if(down){g.setColour(raised);g.fillRoundedRectangle(a.reduced(4),12);}
-            drawIcon(g,icon,{a.getCentreX()-(compact?9.f:12.f),a.getY()+(compact?5.f:11.f),compact?18.f:24.f,compact?18.f:24.f},selected?accent:muted);
-            label(g,caption,{a.getX(),a.getY()+(compact?25.f:39.f),a.getWidth(),compact?16.f:18.f},compact?10.f:12.f,selected?accent:muted,selected,juce::Justification::centred);
+            const auto colour=selected?ink:muted;
+            if(selected){g.setColour(ink);g.fillRect(a.getCentreX()-20,a.getY(),40.f,3.f);}
+            if(down){g.setColour(raised);g.fillRoundedRectangle(a.reduced(4),radius);}
+            drawIcon(g,icon,{a.getCentreX()-12.f,a.getY()+(compact?5.f:10.f),24.f,compact?18.f:24.f},colour);
+            label(g,caption,{a.getX(),a.getY()+(compact?26.f:37.f),a.getWidth(),compact?16.f:18.f},compact?11.f:12.f,colour,selected,juce::Justification::centred);
             return;
         }
-        if(segment)
+        const bool on=filled||selected;
+        auto face=on?accent:onBar?barControl:raised;
+        // White or black words, whichever reads on this face.
+        auto fg=face.getPerceivedBrightness()>.55f?ink:onInk;
+        const bool bare=(quiet||segment)&&!on;
+        if(bare)fg=onBar?onInk:ink;
+        if(!isEnabled()){fg=onBar?barMuted:muted;}
+        const float corner=circular?a.getHeight()/2:radius;
+        if(!isEnabled())
         {
-            if(selected||down){g.setGradientFill(juce::ColourGradient(raised.brighter(.11f),a.getTopLeft(),raised,a.getBottomLeft(),false));g.fillRoundedRectangle(a,11);g.setColour(line.brighter(.15f));g.drawRoundedRectangle(a.reduced(.5f),11,1);}
-            label(g,caption,a,14,selected?stemdeck::mobile::text:muted,selected,juce::Justification::centred);
-            return;
+            // Off, and still readable: an outline with muted words, as on the desktop.
+            if(!bare){g.setColour(onBar?barControl:line);g.drawRoundedRectangle(a.reduced(.5f),corner,1);}
         }
-        const auto fg=(filled || selected) ? bg : (quiet ? muted : stemdeck::mobile::text);
-        auto fill=(filled || selected) ? accent : raised;
-        if(down)fill=fill.brighter(0.1f);
-        if(!isEnabled())g.beginTransparencyLayer(.43f);
-        if(!quiet || selected || hover){g.setColour(fill);g.fillRoundedRectangle(a,circular?a.getHeight()/2:12.0f);g.setColour((selected||filled)?accent:line);g.drawRoundedRectangle(a,circular?a.getHeight()/2:12.0f,1);}
-        if(stacked){drawIcon(g,icon,a.removeFromTop(a.getHeight()*.58f).withSizeKeepingCentre(24,24),selected?bg:accent);label(g,caption,a,12,fg,selected,juce::Justification::centred);}
-        else if(icon!=Icon::none && caption.isEmpty())drawIcon(g,icon,a.withSizeKeepingCentre(24,24),fg);
-        else if(icon!=Icon::none){auto content=a.reduced(12,0);drawIcon(g,icon,content.removeFromLeft(24),fg);content.removeFromLeft(9);label(g,caption,content,14,fg,filled||selected);}
-        else label(g,caption,a.reduced(5,0),14,fg,filled||selected,juce::Justification::centred);
-        if(hasKeyboardFocus(true)){g.setColour(mint);g.drawRoundedRectangle(a.reduced(2),10,2);}
-        if(!isEnabled())g.endTransparencyLayer();
+        else if(!bare||down){g.setColour(down?face.interpolatedWith(fg,.16f):face);g.fillRoundedRectangle(a,corner);}
+        if(stacked)
+        {
+            const bool tight=a.getHeight()<54;
+            auto words=a.removeFromBottom(tight?18.f:24.f).reduced(2,0);
+            drawIcon(g,icon,a.withTrimmedTop(tight?2.f:4.f),fg);
+            label(g,caption,words.withTrimmedBottom(tight?2.f:6.f),12,fg,false,juce::Justification::centred);
+        }
+        else if(icon!=Icon::none && caption.isEmpty())drawIcon(g,icon,a,fg);
+        else if(icon!=Icon::none)
+        {
+            // Icon and words centred as one group; the icon goes first when space is short.
+            const auto f=font(14,true);const float words=juce::GlyphArrangement::getStringWidth(f,caption);
+            auto content=a.reduced(6,0);
+            if(words+32<=content.getWidth()){auto group=content.withSizeKeepingCentre(words+33,a.getHeight());drawIcon(g,icon,group.removeFromLeft(24),fg);group.removeFromLeft(8);label(g,caption,group,14,fg,true);}
+            else label(g,caption,content,14,fg,true,juce::Justification::centred);
+        }
+        else
+        {
+            // One size for buttons; the smaller one only where the words need it.
+            const bool fits=juce::GlyphArrangement::getStringWidth(font(14,true),caption)<=a.getWidth()-8;
+            label(g,caption,a.reduced(3,0),fits?14.f:12.f,fg,true,juce::Justification::centred);
+        }
+        if(hasKeyboardFocus(true)){g.setColour(on?onInk:(onBar?onInk:ink));g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(2),radius,2);}
     }
 };
 
@@ -143,31 +180,51 @@ class LookAndFeel : public juce::LookAndFeel_V4
 public:
     LookAndFeel()
     {
+        setColour(juce::ResizableWindow::backgroundColourId,bg);
         setColour(juce::TextEditor::backgroundColourId,raised);setColour(juce::TextEditor::textColourId,text);
-        setColour(juce::TextEditor::outlineColourId,line);setColour(juce::TextEditor::focusedOutlineColourId,mint);
-        setColour(juce::TextEditor::highlightColourId,mint.withAlpha(.25f));
-        setColour(juce::Slider::thumbColourId,mint);setColour(juce::Slider::trackColourId,mint);
-        setColour(juce::Slider::backgroundColourId,line);setColour(juce::Label::textColourId,text);
-        setColour(juce::PopupMenu::backgroundColourId,panel);setColour(juce::PopupMenu::textColourId,text);
-        setColour(juce::PopupMenu::highlightedBackgroundColourId,raised);setColour(juce::PopupMenu::highlightedTextColourId,mint);
+        setColour(juce::TextEditor::outlineColourId,line);setColour(juce::TextEditor::focusedOutlineColourId,ink);
+        setColour(juce::TextEditor::highlightColourId,ink.withAlpha(.16f));setColour(juce::TextEditor::highlightedTextColourId,text);
+        setColour(juce::CaretComponent::caretColourId,ink);
+        setColour(juce::Slider::thumbColourId,ink);setColour(juce::Slider::trackColourId,ink);
+        setColour(juce::Slider::backgroundColourId,well);setColour(juce::Label::textColourId,text);
+        setColour(juce::Slider::textBoxTextColourId,text);setColour(juce::Slider::textBoxOutlineColourId,juce::Colours::transparentBlack);
+        setColour(juce::PopupMenu::backgroundColourId,bg);setColour(juce::PopupMenu::textColourId,text);
+        setColour(juce::PopupMenu::headerTextColourId,muted);
+        setColour(juce::PopupMenu::highlightedBackgroundColourId,ink);setColour(juce::PopupMenu::highlightedTextColourId,onInk);
+        setColour(juce::ComboBox::backgroundColourId,raised);setColour(juce::ComboBox::textColourId,text);
+        setColour(juce::ComboBox::outlineColourId,juce::Colours::transparentBlack);setColour(juce::ComboBox::arrowColourId,text);
+        setColour(juce::TextButton::buttonColourId,raised);setColour(juce::TextButton::buttonOnColourId,ink);
+        setColour(juce::TextButton::textColourOffId,text);setColour(juce::TextButton::textColourOnId,onInk);
+        setColour(juce::ToggleButton::textColourId,text);setColour(juce::ToggleButton::tickColourId,text);setColour(juce::ToggleButton::tickDisabledColourId,muted);
+        setColour(juce::ListBox::backgroundColourId,bg);setColour(juce::ListBox::textColourId,text);setColour(juce::ListBox::outlineColourId,line);
+        setColour(juce::ScrollBar::thumbColourId,muted);
+        setColour(juce::AlertWindow::backgroundColourId,bg);setColour(juce::AlertWindow::textColourId,text);setColour(juce::AlertWindow::outlineColourId,line);
     }
+    // Every menu row is a full touch target, whoever opens the menu.
+    void getIdealPopupMenuItemSize (const juce::String& words,bool separator,int standard,int& width,int& height) override
+    {
+        LookAndFeel_V4::getIdealPopupMenuItemSize(words,separator,standard,width,height);
+        if(!separator)height=juce::jmax(height,minimumTouch);
+    }
+    juce::Font getPopupMenuFont() override { return font(15); }
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return font(14,true); }
     void drawLinearSlider (juce::Graphics& g,int x,int y,int width,int height,float pos,float minPos,float maxPos,
                            juce::Slider::SliderStyle style,juce::Slider& slider) override
     {
         const float cy=(float)y+(float)height/2, left=(float)x+4, right=(float)(x+width)-4;
         const bool two=style==juce::Slider::TwoValueHorizontal;
-        if(slider.getName()=="Crossfader")
+        if(slider.getName()=="Crossfader")                 // on the black bar
         {
-            auto rail=juce::Rectangle<float>(left,cy-16,right-left,32);
-            g.setColour(raised);g.fillRoundedRectangle(rail,16);g.setColour(line);g.drawRoundedRectangle(rail,16,1);
-            for(int i=1;i<12;++i){const float at=left+(right-left)*i/12;g.setColour(line.brighter(i==6?.25f:.07f));g.drawVerticalLine((int)at,cy-4,cy+4);}
-            g.setColour(text);g.fillRoundedRectangle(pos-4,cy-21,8,42,3);return;
+            g.setColour(barControl);g.fillRoundedRectangle(left,cy-4,right-left,8,4);
+            g.setColour(barMuted);g.fillRect((left+right)/2-1,cy-8,2.f,16.f);
+            g.setColour(onInk);g.fillRoundedRectangle(juce::jlimit(left,right-14,pos-7),cy-14,14,28,3);return;
         }
-        g.setColour(line);g.fillRoundedRectangle(left,cy-3,juce::jmax(1.f,right-left),6,3);
-        g.setColour(slider.findColour(juce::Slider::trackColourId));
+        const float alpha=slider.isEnabled()?1.f:.35f;
+        g.setColour(well);g.fillRoundedRectangle(left,cy-3,juce::jmax(1.f,right-left),6,3);
+        g.setColour(slider.findColour(juce::Slider::trackColourId).withAlpha(alpha));
         const float begin=two?minPos:left,end=two?maxPos:pos;
         g.fillRoundedRectangle(begin,cy-3,juce::jmax(0.f,end-begin),6,3);
-        auto thumb=[&](float at){g.setColour(slider.findColour(juce::Slider::thumbColourId));g.fillEllipse(at-10,cy-10,20,20);};
+        auto thumb=[&](float at){g.setColour(slider.findColour(juce::Slider::thumbColourId).interpolatedWith(bg,1-alpha));g.fillEllipse(at-11,cy-11,22,22);};
         if(two){thumb(minPos);thumb(maxPos);}else thumb(pos);
     }
 };

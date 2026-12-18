@@ -136,6 +136,9 @@ std::vector<Scenario> scenarios()
         { "no-key-lock",     28, 0, false, with ({ { 9.0, [] (P& p) { p.beatJumpDeck (0, 1.0); } }, { 16.0, [] (P& p) { play (p, false); } }, { 19.3, [] (P& p) { play (p, true); } } }) },
         { "stem-pitch",      24, 0, true, with ({ { 9.0, [] (P& p) { p.beatJumpDeck (0, 1.0); } } }), [] (P& p) { set (p, "deckAStemVocalsPitch", 2.0f); } },
         { "two-channels",    30, 0, true, with ({ { 6.0, [] (P& p) { p.seekDeckSeconds (1, beatAt (80)); } }, { 8.7, [] (P& p) { set (p, "deckBPlay", 1.0f); } } }), {}, true },
+        { "loop-roll",       26, 0, true, with ({ { 8.0, [] (P& p) { p.beginDeckLoopRoll (0, 0.25); } }, { 10.1, [] (P& p) { p.endDeckLoopRoll (0); } },
+                                                  { 16.0, [] (P& p) { p.beginDeckLoopRoll (0, 1.0); } }, { 19.4, [] (P& p) { p.endDeckLoopRoll (0); } } }) },
+        { "hot-cues",        24, 0, true, with ({ { 5.0, [] (P& p) { p.setHotCue (0, 1, beatAt (70) + 0.05); } }, { 9.0, [] (P& p) { p.jumpToHotCue (0, 1); } }, { 15.0, [] (P& p) { p.rewindDeck (0); } } }) },
         { "take-starts-playing", 20, 0, true, { { 8.0, [] (P& p) { p.beatJumpDeck (0, -1.0); } } },
           [] (P& p) { p.setPerformanceTransportPlaying (true); } },
     };

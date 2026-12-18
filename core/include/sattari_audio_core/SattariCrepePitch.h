@@ -32,6 +32,7 @@
 
 #if SATTARI_HAS_ONNX
  #include <onnxruntime_cxx_api.h>
+ #include "SattariOnnxPath.h"
 #endif
 
 namespace sattari::dsp
@@ -133,7 +134,7 @@ public:
             Ort::SessionOptions opts;
             opts.SetIntraOpNumThreads (1);
             opts.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
-            session = std::make_unique<Ort::Session> (*env, onnxModelPath.c_str(), opts);
+            session = std::make_unique<Ort::Session> (*env, onnxPath (onnxModelPath).c_str(), opts);
             return session != nullptr;
         }
         catch (...) { session.reset(); return false; }

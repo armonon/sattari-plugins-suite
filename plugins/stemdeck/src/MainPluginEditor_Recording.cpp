@@ -51,6 +51,8 @@ void MainPluginEditor::toggleRecording()
         }
 
         recordStatus.setText (savedMsg, juce::dontSendNotification);
+        landTake ([&]
+        {
         loadLastArrangementIntoView (savedMsg);
 
         // Armed arranger tracks turn Record into a non-destructive overdub. Keep
@@ -102,6 +104,7 @@ void MainPluginEditor::toggleRecording()
                       + (addedLayers == 1 ? " armed track" : " armed tracks");
             recordStatus.setText (savedMsg, juce::dontSendNotification);
         }
+        });
         // Recording is the handoff boundary: put the completed take directly in
         // front of the artist, ready to trim, arrange, mix, and export.
         selectPrimarySurface (PrimarySurface::arranger);
@@ -240,12 +243,15 @@ void MainPluginEditor::selectPerformanceTake (int delta)
         recordStatus.setText ("No alternate takes yet", juce::dontSendNotification);
         return;
     }
-    syncCurrentTakeToHistory();
-    selectedPerformanceTake = juce::jlimit (
+    const int wanted = juce::jlimit (
         0, (int) performanceTakeHistory.size() - 1,
         juce::jmax (0, selectedPerformanceTake) + delta);
-    arrangementView.fromState (
-        performanceTakeHistory[(size_t) selectedPerformanceTake]);
+    if (takeIsRunning()) { recordStatus.setText ("Takes can be switched once this one has stopped", juce::dontSendNotification); return; }
+    syncCurrentTakeToHistory();
+    if (wanted != selectedPerformanceTake) pushTakeStep ("Switch to take " + juce::String (wanted + 1), captureTakeState());
+    selectedPerformanceTake = wanted;
+    // Edits to the take being left stay in the history, behind the switch.
+    replaceArrangement ([this] { arrangementView.fromState (performanceTakeHistory[(size_t) selectedPerformanceTake]); });
     recordStatus.setText ("Take " + juce::String (selectedPerformanceTake + 1)
                           + " of " + juce::String ((int) performanceTakeHistory.size()),
                           juce::dontSendNotification);
@@ -322,8 +328,9 @@ void MainPluginEditor::startRecordingNow (const juce::File& file)
         return;
     }
 
+    beforeTake = captureTakeState();
     if (! overdubbing)
-        arrangementView.clearArrangement();
+        replaceArrangement ([this] { arrangementView.clearArrangement(); });
     revealRecordingButton.setEnabled (false);
     reloadIntoDecksButton.setEnabled (false);
     bounceEditsButton.setEnabled (false);

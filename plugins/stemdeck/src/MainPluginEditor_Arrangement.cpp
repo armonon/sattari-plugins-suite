@@ -95,7 +95,7 @@ int MainPluginEditor::ArrangementRecorderView::addTrack (TrackType type,
     status = "Track ready - drop audio, create a MIDI clip, or choose an input.";
     selectedLane = lane;
     selectedClip = -1;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Add track");
     repaint();
     return lane;
 }
@@ -136,7 +136,7 @@ bool MainPluginEditor::ArrangementRecorderView::removeTrack (int lane)
     laneDisplayNames[(size_t) last] = trackStates[(size_t) last].name;
     selectedLane = juce::jmin (lane, visibleLanes - 1);
     selectedClip = -1;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Remove track");
     if (onLaneMixChanged) onLaneMixChanged();
     repaint();
     return true;
@@ -150,7 +150,7 @@ void MainPluginEditor::ArrangementRecorderView::setTrackName (int lane,
     auto before = captureFullState();
     trackStates[(size_t) lane].name = name.trim();
     laneDisplayNames[(size_t) lane] = trackStates[(size_t) lane].name;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Rename track");
     repaint();
 }
 
@@ -161,7 +161,7 @@ void MainPluginEditor::ArrangementRecorderView::setTrackInputRoute (int lane,
     if (trackStates[(size_t) lane].inputRoute == route) return;
     auto before = captureFullState();
     trackStates[(size_t) lane].inputRoute = std::move (route);
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Change input");
     if (onTrackStateChanged) onTrackStateChanged (lane);
     repaint();
 }
@@ -173,7 +173,7 @@ void MainPluginEditor::ArrangementRecorderView::setTrackOutputRoute (int lane,
     if (trackStates[(size_t) lane].outputRoute == route) return;
     auto before = captureFullState();
     trackStates[(size_t) lane].outputRoute = std::move (route);
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Change output");
     if (onTrackStateChanged) onTrackStateChanged (lane);
     repaint();
 }
@@ -187,7 +187,7 @@ void MainPluginEditor::ArrangementRecorderView::setTrackRecordArmed (int lane,
     if (trackStates[(size_t) lane].recordArmed == armed) return;
     auto before = captureFullState();
     trackStates[(size_t) lane].recordArmed = armed;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Arm track");
     if (onTrackStateChanged) onTrackStateChanged (lane);
     repaint();
 }
@@ -200,7 +200,7 @@ void MainPluginEditor::ArrangementRecorderView::setTrackMonitoring (int lane,
     if (trackStates[(size_t) lane].monitoring == monitoring) return;
     auto before = captureFullState();
     trackStates[(size_t) lane].monitoring = monitoring;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Monitoring");
     if (onTrackStateChanged) onTrackStateChanged (lane);
     repaint();
 }
@@ -324,6 +324,7 @@ void MainPluginEditor::ArrangementRecorderView::setArrangement (const juce::File
     activeDrag = {};
     undoStack.clear();
     redoStack.clear();
+    if (onHistoryCleared) onHistoryCleared();
     dragReadout.clear();
     repaint();
 }
@@ -363,6 +364,7 @@ bool MainPluginEditor::ArrangementRecorderView::setArrangementFromCapture (
     activeDrag = {};
     undoStack.clear();
     redoStack.clear();
+    if (onHistoryCleared) onHistoryCleared();
     dragReadout.clear();
     for (auto& lane : clips) lane.clear();
     for (auto& midi : midiClips) midi.clear();
@@ -489,6 +491,12 @@ bool MainPluginEditor::ArrangementRecorderView::setArrangementFromCapture (
                             else if (parameter == "master_bpm") destination = &capturedMaster.tempoBpm;
                             if (destination != nullptr)
                                 destination->emplace_back (time, value);
+                            if (parameter == "master_clock")     // "<beat> <tempo>"
+                            {
+                                const double beat = text.getDoubleValue();
+                                capturedMaster.clockBeat.emplace_back (time, (float) (beat - std::floor (beat / 4.0) * 4.0));
+                                capturedMaster.clockBpm.emplace_back (time, (float) text.fromFirstOccurrenceOf (" ", false, false).getDoubleValue());
+                            }
                         }
             const double duration = durationFor (masterFile);
             if (duration > 0.0)
@@ -968,6 +976,7 @@ void MainPluginEditor::ArrangementRecorderView::clearArrangement()
     pendingEditSnapshot = {};
     undoStack.clear();
     redoStack.clear();
+    if (onHistoryCleared) onHistoryCleared();
     dragReadout.clear();
     if (masterThumb != nullptr)
         masterThumb->clear();

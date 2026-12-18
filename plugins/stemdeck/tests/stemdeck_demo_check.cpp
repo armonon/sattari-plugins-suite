@@ -1231,7 +1231,7 @@ int kickPair (const juce::StringArray& songs)
             size_t cue = down % (size_t) perBar;
             while (cue + (size_t) perBar < a.beatGridSamples.size() && a.beatGridSamples[cue] / a.sampleRate < starts[d]) cue += (size_t) perBar;
             proc.seekDeckSeconds (d, a.beatGridSamples[cue] / a.sampleRate);
-            note ("channel " + juce::String (d == 0 ? "A" : "B") + ": " + f2 (a.bpm) + " BPM from " + (a.beatSource == TrackAnalysis::Source::neural ? "the neural model" : "DSP")
+            note ("channel " + juce::String (d == 0 ? "A" : "B") + ": " + f2 (a.detectedBpm) + " BPM from " + (a.beatSource == TrackAnalysis::Source::neural ? "the neural model" : "DSP")
                   + ", " + juce::String (a.beatsPerBar) + " per bar, cued at " + f2 (a.beatGridSamples[cue] / a.sampleRate) + " s");
         }
         pump (300);
@@ -1299,7 +1299,7 @@ int beatsVersusHits (const juce::StringArray& songs)
         const auto kicks = kickTimes (audio, rate);
         const auto scan = scanKicks (kicks, audio.getNumSamples() / rate);
         std::vector<double> beats; for (const auto v : an.beatGridSamples) beats.push_back ((double) v / an.sampleRate);
-        std::cout << file.getFileName() << ": " << f2 (an.bpm) << " BPM, " << (int) beats.size() << " beats, " << an.beatsPerBar << " per bar, from "
+        std::cout << file.getFileName() << ": " << f2 (an.detectedBpm) << " BPM, " << (int) beats.size() << " beats, " << an.beatsPerBar << " per bar, from "
                   << (an.beatSource == TrackAnalysis::Source::neural ? "the neural model" : "DSP") << "; kick rule: " << (scan.qualifies ? "clear" : "not clear")
                   << ", " << scan.good << " of " << scan.windows << " windows" << std::endl;
         if (beats.size() < 32) continue;
