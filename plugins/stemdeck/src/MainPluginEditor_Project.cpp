@@ -208,7 +208,7 @@ void MainPluginEditor::createSessionSnapshot()
     auto xml = makeProjectState().createXml();
     if (xml == nullptr)
     {
-        recordStatus.setText ("Could not create a session snapshot",
+        recordStatus.setText ("Could not keep a version of the project",
                               juce::dontSendNotification);
         return;
     }
@@ -240,11 +240,11 @@ void MainPluginEditor::createSessionSnapshot()
             for (int i = 20; i < snapshots.size(); ++i)
                 snapshots.getReference (i).deleteFile();
 
-            juce::MessageManager::callAsync ([safe, ok, name = file.getFileNameWithoutExtension()]
+            juce::MessageManager::callAsync ([safe, ok]
             {
                 if (safe != nullptr)
                     safe->recordStatus.setText (
-                        ok ? "Created " + name : "Session snapshot failed",
+                        ok ? juce::String ("Kept a version. Earlier versions lists it") : juce::String ("Could not keep a version of the project"),
                         juce::dontSendNotification);
             });
             return juce::ThreadPoolJob::jobHasFinished;
@@ -263,18 +263,18 @@ void MainPluginEditor::restoreLatestSnapshot()
                });
     if (snapshots.isEmpty())
     {
-        recordStatus.setText ("No session snapshots yet", juce::dontSendNotification);
+        recordStatus.setText ("No versions kept yet", juce::dontSendNotification);
         return;
     }
 
     if (auto xml = juce::XmlDocument::parse (snapshots.getFirst()))
     {
-        checkpointSessionUndo ("Restore latest snapshot");
+        checkpointSessionUndo ("Go back to the last version");
         restoreProjectState (juce::ValueTree::fromXml (*xml),
                              snapshots.getFirst().getFileNameWithoutExtension());
     }
     else
-        recordStatus.setText ("Latest snapshot could not be read",
+        recordStatus.setText ("The last version could not be read",
                               juce::dontSendNotification);
 }
 

@@ -211,41 +211,41 @@ public:
             report.findings.push_back ({ severity, std::move (title), std::move (action) });
         };
         if (! in.audioCallbackHealthy)
-            add (FindingSeverity::critical, 45, "Audio output is offline",
-                 "Open Audio/MIDI Setup and choose an active output device.");
+            add (FindingSeverity::critical, 45, "No sound is coming out",
+                 "Open Audio setup and choose your speakers or headphones.");
         if (in.missingMedia)
-            add (FindingSeverity::critical, 35, "Project media is missing",
-                 "Run Repair Missing Files before the show.");
+            add (FindingSeverity::critical, 35, "Some songs are missing",
+                 "Use Find missing files before you play.");
         if (in.pluginFaults > 0)
-            add (FindingSeverity::warning, 15, juce::String (in.pluginFaults) + " plugin helper fault(s)",
-                 "The affected insert is dry-bypassed; rescan or replace it before stage time.");
+            add (FindingSeverity::warning, 15, juce::String (in.pluginFaults) + " plug-in stopped working",
+                 "Its stem plays without it. Find plug-ins again, or take it off.");
         if (in.droppedBuffers > 0)
-            add (FindingSeverity::critical, 30, "Audio deadline misses detected",
-                 "Increase the buffer or enable Performance Safe Mode.");
+            add (FindingSeverity::critical, 30, "The sound dropped out",
+                 "Raise the buffer in Audio setup, or use Safe sound.");
         if (in.cpuLoad > 0.85f)
-            add (FindingSeverity::warning, 18, "CPU headroom is low",
-                 "Freeze heavy processing or increase the audio buffer.");
+            add (FindingSeverity::warning, 18, "The computer is close to its limit",
+                 "Take off heavy plug-ins, or raise the buffer in Audio setup.");
         if (in.masterPeak > 0.995f)
-            add (FindingSeverity::warning, 10, "Master is repeatedly touching the ceiling",
-                 "Lower the master or stem buses and inspect limiter gain reduction.");
+            add (FindingSeverity::warning, 10, "The mix keeps hitting the ceiling",
+                 "Turn the master or the loudest stems down a little.");
         if (in.loadedDecks < 2)
-            add (FindingSeverity::info, 5, "No transition pair is prepared",
-                 "Load or queue a second track.");
+            add (FindingSeverity::info, 5, "Only one song is ready",
+                 "Load a second song, or put one in Up next.");
         if (in.loadedDecks > 0 && in.analyzedDecks < in.loadedDecks)
-            add (FindingSeverity::warning, 10, "Some tracks lack complete grid/key analysis",
-                 "Let Sets finish analysis or correct the beat grid manually.");
+            add (FindingSeverity::warning, 10, "Some songs are still being read",
+                 "Wait for tempo and key in the Library, or set the beats by hand.");
         if (in.storedScenes == 0)
-            add (FindingSeverity::info, 4, "No recovery scene is stored",
-                 "Shift-click S1 to capture a known-good mix state.");
+            add (FindingSeverity::info, 4, "No mix scene is saved",
+                 "Save one in Tools, Mix scenes, so you can go back to a good mix.");
         if (in.looperArmedWithoutSignal)
-            add (FindingSeverity::warning, 6, "Looper is armed while the mix is silent",
-                 "Start the source or cancel the pending capture.");
+            add (FindingSeverity::warning, 6, "The looper is waiting but nothing is playing",
+                 "Play a channel, or cancel the loop.");
         if (! in.hasRecordingDestination)
-            add (FindingSeverity::warning, 8, "Recording destination is not confirmed",
-                 "Start a short test capture before performing.");
+            add (FindingSeverity::warning, 8, "Recording is not tried yet",
+                 "Record a few seconds to check before you play.");
         if (report.findings.empty())
-            report.findings.push_back ({ FindingSeverity::info, "Show path looks ready",
-                                         "Run one full transition and a short recording check." });
+            report.findings.push_back ({ FindingSeverity::info, "Everything looks ready",
+                                         "Try one transition and a short recording." });
         return report;
     }
 };
@@ -280,18 +280,18 @@ public:
         if (in.pluginFaults > 0)
         {
             result.pluginDryFallback = true;
-            result.reason = "A crashed plugin helper was replaced by its dry path";
+            result.reason = "A plug-in stopped, so its stem plays without it";
         }
         if (! automaticEnabled) return result;
         if (newDrops >= 2 || overloadStreak >= 3)
         {
             result.engageSafeMode = true;
-            result.reason = "Performance Safe Mode engaged after repeated audio overloads";
+            result.reason = "Safe sound is on: the sound dropped out more than once";
         }
         else if (offlineStreak >= 2)
         {
             result.engageSafeMode = true;
-            result.reason = "Output disappeared; the returning device will resume on the dry safe path";
+            result.reason = "The speakers went away. When they come back, sound plays safe, without effects";
         }
         return result;
     }
