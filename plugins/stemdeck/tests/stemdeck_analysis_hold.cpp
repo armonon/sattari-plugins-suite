@@ -244,9 +244,69 @@ int freshLoads (int argc, char** argv)
     return failures == 0 ? 0 : 1;
 }
 
+// --bars-probe: the generated song StemDeckPerformSurface draws (kicks every 0.5 s,
+// 64 bars), loaded the same way with no models, and what the bar grid makes of it.
+int barsProbe()
+{
+    for (const char* id : { "SATTARI_STEMDECK_NEURAL_MODEL", "SATTARI_STEMDECK_BEAT_MODEL", "SATTARI_STEMDECK_KEY_MODEL" })
+        setenv (id, "/nonexistent/model.onnx", 1);
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("bars-probe", "", false);
+    dir.createDirectory();
+    const int sr = 44100, bars = 64;
+    juce::AudioBuffer<float> b (2, sr * 2 * bars);
+    juce::Random random (11);
+    const double pi2 = juce::MathConstants<double>::twoPi, hz = 220.0;
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const double t = (double) i / sr, in = std::fmod (t, 0.5), off = std::fmod (t + 0.25, 0.5);
+        const int beat = (int) (t * 2.0), bar = beat / 4;
+        const bool full = (bar >= 16 && bar < 32) || (bar >= 40 && bar < 56);
+        double s = (beat % 4 == 0 ? 0.5 : 0.4) * std::exp (-in * 22.0) * std::sin (pi2 * (52.0 * in + 4.0 * (1.0 - std::exp (-in * 40.0))));
+        if (beat % 2 == 1) s += 0.12 * std::exp (-in * 30.0) * (random.nextDouble() * 2.0 - 1.0);
+        s += 0.04 * std::exp (-off * 70.0) * (random.nextDouble() * 2.0 - 1.0);
+        for (const double f : { hz, hz * 1.26, hz * 1.5 }) s += (full ? 0.15 : beat % 4 == 0 ? 0.02 : 0.01) * std::sin (pi2 * f * t);
+        for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, (float) juce::jlimit (-1.0, 1.0, s));
+    }
+    const auto file = dir.getChildFile ("song.wav");
+    {
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::OutputStream> os = file.createOutputStream();
+        if (auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (16)))
+            w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+    MainPluginProcessor proc;
+    proc.setPlayConfigDetails (2, 2, 44100.0, 512);
+    proc.setNonRealtime (true);
+    proc.prepareToPlay (44100.0, 512);
+    proc.loadDeckFileAsync (0, file);
+    waitFor ([&] { return proc.getDeckBeatGridLines (0).size() > 8; }, 60000.0);
+    proc.cancelDeckAiStems (0);
+    for (int i = 0; i < 20; ++i) { pump (20); proc.serviceDeferredActions(); }
+    const auto a = proc.getDeckAnalysis (0);
+    auto param = [&] (const char* id) { auto* p = proc.parameters().getParameter (id); return p != nullptr ? juce::String (p->getCurrentValueAsText()) + " (" + juce::String (p->getValue(), 4) + ")" : juce::String ("-"); };
+    info ("analysis " + juce::String (a.detectedBpm, 3) + " BPM, " + juce::String ((int) a.beatGridSamples.size()) + " beats, per bar "
+          + juce::String (a.beatsPerBar) + ", downbeat " + juce::String (a.downbeatSample / a.sampleRate, 3) + " s, rate " + juce::String (a.sampleRate));
+    juce::String first; for (size_t i = 0; i < 12 && i < a.beatGridSamples.size(); ++i) first << juce::String (a.beatGridSamples[i] / a.sampleRate, 3) << " ";
+    info ("analysed beats: " + first);
+    for (const char* id : { "deckABpm", "deckATempoInterpretation", "deckASyncMode", "deckADownbeat", "deckABeatOffset", "deckASync", "masterBpm" })
+        info (juce::String (id) + " = " + param (id));
+    const auto rep = BeatSyncEngine::describeFollow (a, (float) proc.parameters().getParameter ("deckABpm")->convertFrom0to1 (proc.parameters().getParameter ("deckABpm")->getValue()));
+    info ("follow: " + juce::String (rep.follows ? "yes" : "no") + ", beats " + juce::String (rep.beats) + ", used " + juce::String (rep.used) + ", " + rep.reason);
+    const auto bg = proc.getDeckBarGrid (0);
+    juce::String bl; for (size_t i = 0; i < 16 && i < bg.seconds.size(); ++i) bl << juce::String (bg.seconds[i], 3) << "/" << juce::String (bg.count[i], 1) << " ";
+    info ("bar grid " + juce::String ((int) bg.seconds.size()) + " lines: " + bl);
+    const auto gl = proc.getDeckBeatGridLines (0);
+    juce::String ll; for (size_t i = 0; i < 16 && i < gl.size(); ++i) ll << juce::String (gl[i].sourceSeconds, 3) << (gl[i].downbeat ? "D " : " ");
+    info ("beat lines " + juce::String ((int) gl.size()) + ": " + ll);
+    dir.deleteRecursively();
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    if (argc > 1 && std::strcmp (argv[1], "--bars-probe") == 0)
+        return barsProbe();
     if (argc > 1 && std::strcmp (argv[1], "--fresh") == 0)
         return freshLoads (argc, argv);
     std::cout << "Neural refinement held back during a take" << std::endl;

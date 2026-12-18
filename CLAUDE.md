@@ -617,6 +617,13 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
    - **Still uncertified:** beat PHASE and downbeat (no labels), meter,
      long-range drift (the previews are 2 minutes), and every genre that is not
      EDM. The anti-alias fix and load-latency figures are still synthetic.
+   - **DSP tempo curve held within 15% of the song tempo (2026-12-18, kMethod 3).**
+     It was 0.6x-1.4x and could lock on 2/3, which put beats 1.5 beats apart on a
+     generated song with off-beat hats. On 30 FMAK + 625 GiantSteps: shown tempo
+     unchanged on all; DSP beats against neural, mean F 0.70 -> 0.77 (FMAK) and
+     0.52 -> 0.57 (GiantSteps). 29 GiantSteps songs regress (22 from on-beat to
+     lost, 7 to the off-beat), and off-beat locks rise among the worsened songs
+     (41 -> 79). A low-band phase pick follows, judged on held-out songs.
 
    **Key held through all of it:** FMAK re-run after the tempo fixes gave 80.0%
    exact / 84.0% MIREX, identical to before.

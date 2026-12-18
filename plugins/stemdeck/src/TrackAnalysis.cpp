@@ -313,7 +313,7 @@ std::vector<double> trackBeats (const std::vector<float>& env, double sampleRate
 
 
 // Local tempo curve: short-window autocorrelation of the onset envelope, searched
-// within +/-40% of the global tempo (so it tracks accel/rit without octave jumps),
+// within 15% of the global tempo (so it tracks accel/rit without octave or 3:2 jumps),
 // then lightly smoothed. Flat for constant-tempo tracks.
 std::vector<std::pair<double, float>> makeTempoCurve (const std::vector<float>& env, double sr, int hop, float globalBpm)
 {
@@ -326,8 +326,13 @@ std::vector<std::pair<double, float>> makeTempoCurve (const std::vector<float>& 
     const int hopFrames = juce::jmax (1, (int) std::round (framesPerSec * 1.0));   // 1 s step
     auto bpmToLag = [&] (double bpm) { return juce::jmax (1, (int) std::round (framesPerSec * 60.0 / bpm)); };
     auto lagToBpm = [&] (int lag)    { return framesPerSec * 60.0 / (double) lag; };
-    const int minLag = bpmToLag ((double) globalBpm * 1.4);
-    const int maxLag = bpmToLag ((double) globalBpm * 0.6);
+    // Within 15% of the song's tempo. The range was 0.6x-1.4x, which takes in 2/3 and
+    // 4/3: on a generated 120 BPM song with off-beat hats (StemDeckPerformSurface,
+    // 2026-12-18) every window picked 80 BPM, so the tracker put a beat every 1.5 beats
+    // while the song read 120, and Strict landed and the bar lines fell between kicks.
+    // The global tempo already settles 3:2 and octave readings (estimateTempoFromOnsets).
+    const int minLag = bpmToLag ((double) globalBpm * 1.15);
+    const int maxLag = bpmToLag ((double) globalBpm / 1.15);
 
     for (int c = 0; c + winFrames / 2 < N; c += hopFrames)
     {

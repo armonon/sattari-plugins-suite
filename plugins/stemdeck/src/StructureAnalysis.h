@@ -21,6 +21,8 @@ struct Section
     float energy = 0.0f;     // 0..1, normalised
 };
 
+inline int barEnergyClass (float x) noexcept { return x >= 0.66f ? 2 : x <= 0.34f ? 0 : 1; }   // 0 low, 1 mid, 2 high
+
 // Sections from loudness alone: one value per step of `beatsPerStep` beats. The same
 // rule whether the steps came from a file or from a take's stem prints.
 inline std::vector<Section> sectionsFromEnergy (std::vector<float> e, double beatsPerStep)
@@ -33,7 +35,7 @@ inline std::vector<Section> sectionsFromEnergy (std::vector<float> e, double bea
 
     // Classify each bar, then merge runs. Labels are contextual: low energy before
     // any drop = INTRO, after = BREAKDOWN; the final low run = OUTRO.
-    auto classify = [] (float x) { return x >= 0.66f ? 2 : x <= 0.34f ? 0 : 1; };   // 0 low, 1 mid, 2 high
+    const auto classify = barEnergyClass;
     bool seenDrop = false;
     int runStart = 0, runClass = classify (e[0]);
     auto emit = [&] (int b0, int b1, int cls, float avg)
@@ -57,6 +59,13 @@ inline std::vector<Section> sectionsFromEnergy (std::vector<float> e, double bea
     if (! out.empty() && seenDrop && out.back().label != "DROP")
         out.back().label = "OUTRO";
     return out;
+}
+
+// One loudness (RMS) per bar. Full-length songs are streamed, so their bars are
+// measured while the waveform is drawn rather than from a whole buffer.
+inline std::vector<Section> segmentBars (std::vector<float> e, int beatsPerBar = 4)
+{
+    return sectionsFromEnergy (std::move (e), (double) beatsPerBar);
 }
 
 inline std::vector<Section> segmentStructure (const juce::AudioBuffer<float>& audio, double sr,
