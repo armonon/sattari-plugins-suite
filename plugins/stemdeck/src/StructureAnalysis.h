@@ -21,34 +21,21 @@ struct Section
     float energy = 0.0f;     // 0..1, normalised
 };
 
-inline std::vector<Section> segmentStructure (const juce::AudioBuffer<float>& audio, double sr,
-                                              double bpm, int beatsPerBar = 4)
+inline int barEnergyClass (float x) noexcept { return x >= 0.66f ? 2 : x <= 0.34f ? 0 : 1; }   // 0 low, 1 mid, 2 high
+
+// The rule itself, on one loudness (RMS) per bar. Full-length songs are streamed, so
+// their bars are measured while the waveform is drawn rather than from a whole buffer.
+inline std::vector<Section> segmentBars (std::vector<float> e, int beatsPerBar = 4)
 {
     std::vector<Section> out;
-    const int n = audio.getNumSamples();
-    if (n <= 0 || sr <= 0.0 || bpm <= 1.0) return out;
-
-    const double barSamples = (double) beatsPerBar * 60.0 / bpm * sr;
-    if (barSamples < 1.0) return out;
-    const int bars = (int) std::floor (n / barSamples);
+    const int bars = (int) e.size();
     if (bars < 2) return out;
-
-    // Per-bar RMS across channels.
-    std::vector<float> e ((size_t) bars, 0.0f);
-    const int ch = juce::jmax (1, audio.getNumChannels());
-    for (int b = 0; b < bars; ++b)
-    {
-        const int s0 = (int) (b * barSamples), s1 = (int) ((b + 1) * barSamples);
-        double sum = 0.0; int cnt = 0;
-        for (int c = 0; c < ch; ++c) { const auto* d = audio.getReadPointer (c); for (int i = s0; i < s1 && i < n; ++i) { sum += (double) d[i] * d[i]; ++cnt; } }
-        e[(size_t) b] = cnt ? (float) std::sqrt (sum / cnt) : 0.0f;
-    }
     float mx = 1.0e-9f; for (float v : e) mx = juce::jmax (mx, v);
     for (float& v : e) v /= mx;   // normalise to peak
 
     // Classify each bar, then merge runs. Labels are contextual: low energy before
     // any drop = INTRO, after = BREAKDOWN; the final low run = OUTRO.
-    auto classify = [] (float x) { return x >= 0.66f ? 2 : x <= 0.34f ? 0 : 1; };   // 0 low, 1 mid, 2 high
+    const auto classify = barEnergyClass;
     bool seenDrop = false;
     int runStart = 0, runClass = classify (e[0]);
     auto emit = [&] (int b0, int b1, int cls, float avg)
@@ -72,6 +59,31 @@ inline std::vector<Section> segmentStructure (const juce::AudioBuffer<float>& au
     if (! out.empty() && seenDrop && out.back().label != "DROP")
         out.back().label = "OUTRO";
     return out;
+}
+
+inline std::vector<Section> segmentStructure (const juce::AudioBuffer<float>& audio, double sr,
+                                              double bpm, int beatsPerBar = 4)
+{
+    std::vector<Section> out;
+    const int n = audio.getNumSamples();
+    if (n <= 0 || sr <= 0.0 || bpm <= 1.0) return out;
+
+    const double barSamples = (double) beatsPerBar * 60.0 / bpm * sr;
+    if (barSamples < 1.0) return out;
+    const int bars = (int) std::floor (n / barSamples);
+    if (bars < 2) return out;
+
+    // Per-bar RMS across channels.
+    std::vector<float> e ((size_t) bars, 0.0f);
+    const int ch = juce::jmax (1, audio.getNumChannels());
+    for (int b = 0; b < bars; ++b)
+    {
+        const int s0 = (int) (b * barSamples), s1 = (int) ((b + 1) * barSamples);
+        double sum = 0.0; int cnt = 0;
+        for (int c = 0; c < ch; ++c) { const auto* d = audio.getReadPointer (c); for (int i = s0; i < s1 && i < n; ++i) { sum += (double) d[i] * d[i]; ++cnt; } }
+        e[(size_t) b] = cnt ? (float) std::sqrt (sum / cnt) : 0.0f;
+    }
+    return segmentBars (std::move (e), beatsPerBar);
 }
 
 } // namespace stemdeck

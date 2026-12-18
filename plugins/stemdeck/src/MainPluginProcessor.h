@@ -681,6 +681,11 @@ public:
     // Per-deck output peak (pre-crossfader) for the console channel meters.
     float getDeckPeak (int deckIndex, int ch) const noexcept
     { return deckPeak[(size_t) juce::jlimit (0, numDecks - 1, deckIndex)][(size_t) juce::jlimit (0, 1, ch)].load (std::memory_order_relaxed); }
+    // The mixer's channel meters, for every channel type: after the level, before the
+    // crossfader. Falls 24 dB a second whatever the block size (deckPeak falls per block,
+    // so with small blocks a screen refresh missed most of it). Lock-free.
+    float getChannelMeter (int slot, int ch) const noexcept
+    { return juce::isPositiveAndBelow (slot, kMaxChannels) ? channelMeter[(size_t) slot][(size_t) juce::jlimit (0, 1, ch)].load (std::memory_order_relaxed) : 0.0f; }
     float getMasterStemPeak (int stemIndex) const noexcept
     { return masterStemPeak[(size_t) juce::jlimit (0, 3, stemIndex)].load (std::memory_order_relaxed); }
     struct DeckBeatGridLine
@@ -1122,6 +1127,7 @@ private:
     std::array<std::atomic<float>, 2> masterPeak { 0.0f, 0.0f };
     // Per-deck peaks (pre-crossfader) for the console channel meters.
     std::array<std::array<std::atomic<float>, 2>, kMaxChannels> deckPeak {};
+    std::array<std::array<std::atomic<float>, 2>, kMaxChannels> channelMeter {};
     // Contribution of each pre-master stem bus (drums/bass/music/vocals). These
     // are telemetry only; the gains below are applied in the render path itself.
     std::array<std::atomic<float>, 4> masterStemPeak {};
