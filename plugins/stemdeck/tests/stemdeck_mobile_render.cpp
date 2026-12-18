@@ -90,6 +90,9 @@ int main (int argc, char** argv)
     editor.setRootTabForPreview(1);editor.setStudioModeForPreview(0);ok &= render("record");
     editor.setStudioModeForPreview(1);ok &= render("mix");
     editor.openStemSheetForPreview(0);ok &= render("stems");
+    editor.revealPerformanceSectionForPreview("Wave");ok &= render("wave");
+    editor.revealPerformanceSectionForPreview("Tempo");ok &= render("tempo");
+    editor.revealPerformanceSectionForPreview("Grid");ok &= render("grid");
     editor.revealPerformanceSectionForPreview("Cues");ok &= render("cues");
     editor.revealPerformanceSectionForPreview("Loop");ok &= render("loops");
     editor.revealPerformanceSectionForPreview("FX");ok &= render("effects");

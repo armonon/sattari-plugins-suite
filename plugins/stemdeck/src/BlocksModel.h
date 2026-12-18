@@ -112,7 +112,8 @@ inline MixSentence describeMix (const std::vector<ChannelMix>& channels)
 }
 
 // ── Beats ───────────────────────────────────────────────────────────────────
-struct BeatGrid { std::vector<double> seconds; int firstDownbeat = 0, meter = 4; };   // ascending
+// ascending; count: each line's beat from a downbeat, where lines can be two beats apart
+struct BeatGrid { std::vector<double> seconds; int firstDownbeat = 0, meter = 4; std::vector<double> count {}; };
 struct BeatNow
 {
     bool known = false;
@@ -131,9 +132,16 @@ inline BeatNow beatAt (const BeatGrid& grid, double t)
     const int i = (int) (it - b.begin()) - 1;
     const double length = it != b.end() ? *it - b[(size_t) i] : b[(size_t) i] - b[(size_t) i - 1];
     if (length <= 0.0 || t >= b[(size_t) i] + length) return {};
-    const int from = i - grid.firstDownbeat;
+    double phase = juce::jlimit (0.0, 1.0, (t - b[(size_t) i]) / length);
+    int from = i - grid.firstDownbeat;
+    if (const auto& n = grid.count; n.size() == b.size())
+    {
+        const size_t next = juce::jmin ((size_t) i + 1, n.size() - 1);
+        const double beat = n[(size_t) i] + phase * (n[next] - n[next - 1]);
+        from = (int) std::floor (beat + 1.0e-9); phase = juce::jlimit (0.0, 1.0, beat - from);
+    }
     const int bar = from >= 0 ? from / grid.meter : -((-from + grid.meter - 1) / grid.meter);
-    return { true, from - bar * grid.meter, bar + 1, juce::jlimit (0.0, 1.0, (t - b[(size_t) i]) / length) };
+    return { true, from - bar * grid.meter, bar + 1, phase };
 }
 
 struct BeatSide { juce::String letter; bool playing = false; double bpm = 0.0; int meter = 4; BeatNow now; };

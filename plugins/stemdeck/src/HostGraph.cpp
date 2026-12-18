@@ -1,45 +1,15 @@
 #include "HostGraph.h"
 #include <algorithm>
 
-#if JUCE_WINDOWS
- #include <windows.h>
-#else
- #include <cerrno>
- #include <csignal>
- #include <unistd.h>
-#endif
+#include "PlatformSupport.h"
 
-namespace
-{
 // The load dead man's pedal is per process (load_pedal-<pid>.txt). It used to be
 // one shared load_pedal.txt, so any second process that started while another was
 // opening a plug-in (the app and the plug-in in a DAW, or two tests under ctest -j2)
 // read the in-flight load as a crash and quarantined that plug-in for good. Found
 // 2026-12-12: Morph EQ was quarantined during a parallel contract run.
-long currentProcessId() noexcept
-{
-   #if JUCE_WINDOWS
-    return (long) ::GetCurrentProcessId();
-   #else
-    return (long) ::getpid();
-   #endif
-}
-
-bool processIsRunning (long pid) noexcept
-{
-    if (pid <= 0) return false;
-   #if JUCE_WINDOWS
-    const auto handle = ::OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid);
-    if (handle == nullptr) return false;
-    DWORD code = 0;
-    const bool running = ::GetExitCodeProcess (handle, &code) && code == STILL_ACTIVE;
-    ::CloseHandle (handle);
-    return running;
-   #else
-    return ::kill ((pid_t) pid, 0) == 0 || errno == EPERM;
-   #endif
-}
-}
+using stemdeck::platform::currentProcessId;
+using stemdeck::platform::processIsRunning;
 
 namespace
 {
@@ -535,6 +505,27 @@ int HostGraph::chainLatencyLocked (const ChainState& state)
         return 0;
     // Serial chain: the graph reports the summed latency of its path.
     return juce::jmax (0, state.graph.getLatencySamples());
+}
+
+bool HostGraph::followLatencyChanges()
+{
+    bool changed = false;
+    for (auto& state : chains)
+    {
+        // pluginNodes is only written on this thread, so reading it needs no lock;
+        // the lock is taken only to rebuild.
+        if (! state.live || state.pluginNodes.isEmpty()) continue;
+        int summed = 0;
+        for (const auto& node : state.pluginNodes)
+            if (node != nullptr && node->getProcessor() != nullptr)
+                summed += juce::jmax (0, node->getProcessor()->getLatencySamples());
+        if (summed == juce::jmax (0, state.graph.getLatencySamples())) continue;
+        const juce::ScopedLock lock (state.graphLock);
+        state.graph.rebuild();
+        sizeDryDelay (state);
+        changed = true;
+    }
+    return changed;
 }
 
 void HostGraph::sizeDryDelay (ChainState& state)
@@ -1058,12 +1049,7 @@ HostGraph::ScanResult HostGraph::scanSattariOnly()
         pedal.deleteFile();
     }
 
-    const juce::File dirs[] = {
-        juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Plug-Ins/VST3"),
-        juce::File ("/Library/Audio/Plug-Ins/VST3")
-    };
-
-    for (const auto& d : dirs)
+    for (const auto& d : stemdeck::platform::vst3Folders())
     {
         if (! d.isDirectory()) continue;
         for (const auto& entry : juce::RangedDirectoryIterator (d, false, "*.vst3",
@@ -1398,6 +1384,7 @@ HostGraph::PrintChain HostGraph::capturePrintChain (Chain chain) const
         if (const auto it = state.builtInFactories.find (node->nodeID.uid); it != state.builtInFactories.end())
             insert.builtIn = it->second;
         processor->getStateInformation (insert.state);
+        insert.latency = processor->getLatencySamples();
         out.inserts.push_back (std::move (insert));
     }
     for (size_t i = 0; i < state.sandboxes.size(); ++i)

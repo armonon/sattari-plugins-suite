@@ -149,8 +149,13 @@ void MainPluginEditor::restoreProjectState (const juce::ValueTree& root,
         }
     }
 
-    arrangementView.fromState (
-        resolvedRoot.getChildWithName ("ARRANGEMENT"));
+    // Loading empties the arranger's stacks. The edits before this are still steps in
+    // the app's history (undoing this one leads back to them), so keep their snapshots.
+    replaceArrangement ([&]
+    {
+        arrangementView.fromState (
+            resolvedRoot.getChildWithName ("ARRANGEMENT"));
+    });
     performanceTakeHistory.clear();
     selectedPerformanceTake = -1;
     if (const auto takes = resolvedRoot.getChildWithName ("TAKE_HISTORY");
@@ -417,7 +422,7 @@ void MainPluginEditor::scheduleRecoveryAutosave()
     intentHeader.createdUtc = juce::Time::currentTimeMillis();
     intentHeader.blockSize = (std::uint32_t) juce::jmax (1, processorRef.getRecordingBlockSize());
     intentHeader.reserved |= stemdeck::events::kFlagSoundingClock;
-    if (processorRef.landsOnGrid()) intentHeader.reserved |= stemdeck::events::kFlagLandsOnGrid;
+    intentHeader.reserved |= processorRef.syncRuleFlags();
     const auto flag = autosaveInFlight;
     autosavePool.addJob (std::function<juce::ThreadPoolJob::JobStatus()> (
         [file, intentFile, text, flag, hasActiveTake,
@@ -521,6 +526,8 @@ void MainPluginEditor::offerRecoveryAutosave()
             if (result == 1)
             {
                 safe->restoreProjectState (snapshot, "autosaved session");
+                safe->history.clear();               // nothing before it belongs to this session
+                safe->arrangementView.setUndoStacks ({});
                 if (takeJournal.existsAsFile())
                 {
                     const auto recovered = stemdeck::takejournal::recover (takeJournal);

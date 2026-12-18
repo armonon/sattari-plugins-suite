@@ -8,6 +8,7 @@
 
 using namespace sdedit;
 namespace sp = stemdeck::stemprint;
+namespace blk = stemdeck::blocks;
 
 namespace
 {
@@ -53,6 +54,9 @@ MainPluginEditor::ArrangementRecorderView::ClipAutomation MainPluginEditor::Arra
         const double shift = clip.timelineStartSeconds - clip.trimStartSeconds;
         for (auto* curve : { &out.low, &out.mid, &out.high, &out.filter, &out.reverb, &out.echo })
         {
+            // A bass cut or filter sweep made in a handover moves with it.
+            for (const auto& s : clip.toneShifts)
+                *curve = s.after ? blk::slideAfter (*curve, s.at, s.by) : blk::slideBefore (*curve, s.at, s.by);
             // A block pulled past where it was performed keeps the tone it had there.
             // What happened to the channel afterwards (a bass cut for the next track)
             // was about the mix it has now outgrown.
@@ -131,8 +135,15 @@ bool MainPluginEditor::ArrangementRecorderView::applyStemPrints (const std::vect
             const double duration = durations[(size_t) region.stem];
             const double end = juce::jmin (region.end, duration);
             if (end - region.start < kMinBlockSeconds) continue;
+            // An edge whose performed curve already reaches silence is the live 30 ms
+            // glide, so it gets no extra fade; any other edge is a hard cut (take start
+            // or end, a track change, a stop, a jump) and keeps kEdgeFade. 0.001 is
+            // StemPrint's kSilent (-60 dB). Blocks printed before the glide fix do not
+            // end in silence and keep the 3 ms fade.
+            const bool silentIn  = region.head > 0.0 && ! region.curve.empty() && region.curve.front().second <= 0.001f;
+            const bool silentOut = region.tail > 0.0 && ! region.curve.empty() && region.curve.back().second  <= 0.001f;
             LaneClip clip { c.files[(size_t) region.stem], duration, region.start, end, region.start,
-                            kEdgeFade, kEdgeFade, false, region.label };
+                            silentIn ? 0.0 : kEdgeFade, silentOut ? 0.0 : kEdgeFade, false, region.label };
             clip.performed = std::make_shared<const sp::Region> (region);
             clip.sourceChannel = c.slot;
             ensureClipThumb (clip.file);
@@ -145,7 +156,7 @@ bool MainPluginEditor::ArrangementRecorderView::applyStemPrints (const std::vect
     visibleLanes = juce::jmax (visibleLanes, first + sp::kStems);
     selectedLane = selectedClip = -1;
     mode = Mode::Finished;
-    commitEdit (std::move (before));
+    commitEdit (std::move (before), "Split into stems");
     if (onLaneMixChanged) onLaneMixChanged();
     repaint();
     return true;
@@ -288,6 +299,208 @@ double MainPluginEditor::ArrangementRecorderView::moveEdge (int lane, int index,
     clip.fadeOutSeconds = juce::jmin (clip.fadeOutSeconds, clip.lengthSeconds() - clip.fadeInSeconds);
     repaint();
     return delta;
+}
+
+// ── Handovers ───────────────────────────────────────────────────────────────
+std::vector<MainPluginEditor::ArrangementRecorderView::SongPass> MainPluginEditor::ArrangementRecorderView::songPasses() const
+{
+    std::vector<SongPass> out;
+    for (int lane = 0; lane < numLanes; ++lane)
+        for (int i = 0; i < (int) clips[(size_t) lane].size(); ++i)
+        {
+            const auto& c = clips[(size_t) lane][(size_t) i];
+            if (! c.active || c.performed == nullptr) continue;
+            const double shift = c.timelineStartSeconds - c.trimStartSeconds;
+            auto at = std::find_if (out.begin(), out.end(), [&] (const SongPass& p)
+            {
+                // A jump inside the song starts a new stretch of it, still the same play.
+                return p.channel == c.sourceChannel && p.title == c.label && std::abs (p.shift - shift) < 0.02
+                    && (std::abs (p.from - c.performed->from) < 0.5
+                        || (c.timelineStartSeconds <= p.end + 2.0 && c.timelineEndSeconds() >= p.start - 2.0));
+            });
+            if (at == out.end())
+            {
+                out.push_back ({ c.sourceChannel, c.label, c.timelineStartSeconds, c.timelineEndSeconds(), c.performed->from, c.performed->until, shift, {} });
+                at = out.end() - 1;
+            }
+            at->start = juce::jmin (at->start, c.timelineStartSeconds);
+            at->end = juce::jmax (at->end, c.timelineEndSeconds());
+            at->from = juce::jmin (at->from, c.performed->from);
+            at->until = juce::jmax (at->until, c.performed->until);
+            at->clips.emplace_back (lane, i);
+        }
+    std::stable_sort (out.begin(), out.end(), [] (const auto& a, const auto& b) { return a.start < b.start; });
+    return out;
+}
+
+std::vector<MainPluginEditor::ArrangementRecorderView::Handover> MainPluginEditor::ArrangementRecorderView::handovers() const
+{
+    // A stem cut or brought in this close to the overlap belongs to the same move.
+    constexpr double kNear = 4.0;
+    std::vector<Handover> out;
+    const auto passes = songPasses();
+    for (size_t a = 0; a < passes.size(); ++a)
+        for (size_t b = 0; b < passes.size(); ++b)
+        {
+            const auto& p = passes[a]; const auto& q = passes[b];
+            if (a == b || q.start <= p.start + 0.05 || q.end <= p.end + 0.05 || q.start > p.end + 2.0) continue;
+            Handover h;
+            h.from = p.channel; h.to = q.channel;
+            const double from = juce::jmin (q.start, p.end), to = juce::jmax (q.start, p.end);
+            h.start = from; h.end = to;
+            const auto add = [&] (const SongPass& pass, bool outgoing)
+            {
+                for (const auto& [lane, index] : pass.clips)
+                {
+                    const auto& c = clips[(size_t) lane][(size_t) index];
+                    Handover::Edge e { lane, index, false, false, outgoing };
+                    const double s = c.timelineStartSeconds, t = c.timelineEndSeconds();
+                    if (outgoing) { e.end = t >= from - kNear; e.start = e.end && s >= from - kNear && s > p.start + 0.05; }
+                    else          { e.start = s <= to + kNear; e.end = e.start && t <= to + 0.05; }
+                    if (! e.start && ! e.end) continue;
+                    if (e.start) { h.start = juce::jmin (h.start, s); h.end = juce::jmax (h.end, s); }
+                    if (e.end)   { h.start = juce::jmin (h.start, t); h.end = juce::jmax (h.end, t); }
+                    h.edges.push_back (e);
+                }
+            };
+            add (p, true); add (q, false);
+            out.push_back (std::move (h));
+            break;      // to the next song in; a third one is the second one's handover
+        }
+    std::stable_sort (out.begin(), out.end(), [] (const auto& a, const auto& b) { return a.start < b.start; });
+    return out;
+}
+
+MainPluginEditor::ArrangementRecorderView::HandoverLimits MainPluginEditor::ArrangementRecorderView::handoverLimits (const Handover& h, bool slide) const
+{
+    HandoverLimits out { -1.0e9, 1.0e9, {}, {} };
+    const auto letter = [] (int channel) { return juce::String::charToString ((juce::juce_wchar) ('A' + juce::jlimit (0, 25, channel))); };
+    const auto early = [&] (double d, const juce::String& why) { if (d > out.earliest) { out.earliest = d; out.early = why; } };
+    const auto late  = [&] (double d, const juce::String& why) { if (d < out.latest)   { out.latest = d;   out.late = why; } };
+    if (slide && takeTempoVaried) return { 0.0, 0.0, "The tempo moves during this take, so songs cannot slide against it.",
+                                                      "The tempo moves during this take, so songs cannot slide against it." };
+    const juce::String fits = "A block would disappear.";
+    for (const auto& e : h.edges)
+    {
+        const auto& c = clips[(size_t) e.lane][(size_t) e.clip];
+        if (c.locked) return { 0.0, 0.0, "A block in it is locked.", "A block in it is locked." };
+        if (slide && ! e.outgoing) { early (-c.timelineStartSeconds, "That is the start of the mix."); continue; }
+        const double from = c.performed != nullptr ? juce::jmax (0.0, c.performed->from) : 0.0;
+        const double until = c.performed != nullptr ? juce::jmin (c.durationSeconds, c.performed->until) : c.durationSeconds;
+        // The fade on the side that stays needs its room.
+        const double fades = c.performed != nullptr ? c.performed->head + c.performed->tail : c.fadeInSeconds + c.fadeOutSeconds;
+        const double spare = juce::jmax (0.0, c.lengthSeconds() - fades - kMinBlockSeconds);
+        if (e.end)   late  (juce::jmax (0.0, until - c.trimEndSeconds), "There is no more of " + letter (c.sourceChannel) + " after this.");
+        if (e.start) early (juce::jmin (0.0, from - c.trimStartSeconds), letter (c.sourceChannel) + " had not started before this. Hold Shift to bring its song along.");
+        if (e.end && ! e.start) early (-spare, fits);
+        if (e.start && ! e.end) late (spare, fits);
+        // A block moved whole must not run over its neighbours from the same song.
+        if (e.start && e.end)
+            for (int i = 0; i < (int) clips[(size_t) e.lane].size(); ++i)
+            {
+                const auto& n = clips[(size_t) e.lane][(size_t) i];
+                if (i == e.clip || ! n.active || n.sourceChannel != c.sourceChannel || n.performed == nullptr) continue;
+                const bool moves = std::any_of (h.edges.begin(), h.edges.end(), [&] (const auto& o) { return o.lane == e.lane && o.clip == i; });
+                if (moves) continue;
+                if (n.timelineEndSeconds() <= c.timelineStartSeconds) early (juce::jmin (0.0, n.timelineEndSeconds() - c.timelineStartSeconds), fits);
+                else if (n.timelineStartSeconds >= c.timelineEndSeconds()) late (juce::jmax (0.0, n.timelineStartSeconds - c.timelineEndSeconds()), fits);
+            }
+    }
+    return out;
+}
+
+void MainPluginEditor::ArrangementRecorderView::moveHandover (const Handover& h, double by, bool slide)
+{
+    if (std::abs (by) < 1.0e-9) return;
+    std::array<std::vector<bool>, numLanes> touched;
+    for (int lane = 0; lane < numLanes; ++lane) touched[(size_t) lane].assign (clips[(size_t) lane].size(), false);
+    for (const auto& e : h.edges)
+    {
+        auto& c = clips[(size_t) e.lane][(size_t) e.clip];
+        if (slide && ! e.outgoing) continue;                     // it slides whole, below
+        touched[(size_t) e.lane][(size_t) e.clip] = true;
+        const double shift = c.timelineStartSeconds - c.trimStartSeconds;
+        if (c.performed != nullptr)
+        {
+            auto r = *c.performed;
+            // Where the moving part begins (outgoing) or stops (incoming), in take time.
+            const double at = e.outgoing ? juce::jmin (h.start - shift, r.end - r.tail) : juce::jmax (h.end - shift, r.start + r.head);
+            if (e.start && e.end) for (auto& p : r.curve) p.first += by;
+            else r.curve = e.outgoing ? blk::slideAfter (r.curve, at, by) : blk::slideBefore (r.curve, at, by);
+            if (e.start) r.start += by;
+            if (e.end)   r.end += by;
+            c.performed = std::make_shared<const sp::Region> (std::move (r));
+            c.toneShifts.push_back ({ at, by, e.outgoing, e.end });
+        }
+        if (e.start) { c.trimStartSeconds += by; c.timelineStartSeconds += by; }
+        if (e.end)   c.trimEndSeconds += by;
+    }
+    if (slide)
+    {
+        for (int lane = 0; lane < numLanes; ++lane)
+        {
+            bool whole = false;
+            for (int i = 0; i < (int) clips[(size_t) lane].size(); ++i)
+            {
+                auto& c = clips[(size_t) lane][(size_t) i];
+                if (touched[(size_t) lane][(size_t) i] || c.timelineStartSeconds < h.start - 1.0e-6) continue;
+                c.timelineStartSeconds = juce::jmax (0.0, c.timelineStartSeconds + by);
+                whole = whole || c.performed == nullptr;
+            }
+            for (auto& m : midiClips[(size_t) lane])
+                if (m.timelineStartSeconds >= h.start - 1.0e-6) m.timelineStartSeconds = juce::jmax (0.0, m.timelineStartSeconds + by);
+            for (auto& curve : editAuto[(size_t) lane].curves) curve = blk::slideAfter (curve, h.start, by);
+            // A stem block carries its channel's tone with it. A whole recording reads it
+            // off the timeline.
+            if (whole && std::none_of (clips[(size_t) lane].begin(), clips[(size_t) lane].end(), [] (const auto& c) { return c.performed != nullptr; }))
+                if (std::any_of (clips[(size_t) lane].begin(), clips[(size_t) lane].end(), [] (const auto& c) { return c.active; }))
+                {
+                    auto& d = capturedDsp[(size_t) lane];
+                    for (auto* curve : { &d.lowDb, &d.midDb, &d.highDb, &d.filter, &d.reverbMix, &d.echoMix }) *curve = blk::slideAfter (*curve, h.start, by);
+                }
+        }
+        for (auto* curve : { &capturedMaster.gainDb, &capturedMaster.fxX, &capturedMaster.fxY, &capturedMaster.smartAmount,
+                             &capturedMaster.smartMode, &capturedMaster.smartOn, &capturedMaster.limiterCeilingDb })
+            *curve = blk::slideAfter (*curve, h.start, by);
+    }
+    repaint();
+}
+
+void MainPluginEditor::ArrangementRecorderView::runInBackground (std::unique_ptr<juce::ThreadPoolJob> job) const
+{
+    if (silencePool == nullptr) silencePool = std::make_unique<juce::ThreadPool> (1);
+    silencePool->addJob (job.release(), true);
+}
+
+juce::String MainPluginEditor::ArrangementRecorderView::barGridKey (double fallbackBpm) const
+{
+    juce::String key;                                    // the take and its clock, then how far the grid reaches
+    const auto add = [&key] (const std::vector<std::pair<double, float>>& c)
+    { key << (int) c.size(); if (! c.empty()) key << ":" << c.front().first << ":" << c.front().second << ":" << c.back().first << ":" << c.back().second; key << ","; };
+    add (capturedMaster.clockBeat); add (capturedMaster.clockBpm); add (capturedMaster.tempoBpm);
+    double first = -1.0;
+    for (const auto& lane : clips) for (const auto& c : lane) if (c.performed != nullptr && (first < 0.0 || c.performed->from < first)) first = c.performed->from;
+    key << first << "," << takePerformedBpm << "," << fallbackBpm << "," << getTakeMaster().getFileName();
+    return key + "|" + juce::String ((int) (contentSeconds() / 120.0));
+}
+
+stemdeck::blocks::BarGrid MainPluginEditor::ArrangementRecorderView::barGrid (double fallbackBpm) const
+{
+    const double end = std::floor (contentSeconds() / 120.0) * 120.0 + 420.0;
+    const auto& beat = capturedMaster.clockBeat; const auto& bpm = capturedMaster.clockBpm;
+    if (! beat.empty() && beat.size() == bpm.size())
+    {
+        std::vector<blk::BarGrid::Anchor> anchors;
+        for (size_t i = 0; i < beat.size(); ++i) anchors.push_back ({ beat[i].first, (double) beat[i].second, (double) bpm[i].second });
+        return blk::BarGrid::fromClock (std::move (anchors), end);
+    }
+    // Before the clock was logged. The beat stands still until something plays, so a take
+    // started on a silent board counts from its first song.
+    double first = -1.0;
+    for (const auto& lane : clips)
+        for (const auto& c : lane)
+            if (c.performed != nullptr && (first < 0.0 || c.performed->from < first)) first = c.performed->from;
+    return blk::BarGrid::fromTempo (capturedMaster.tempoBpm, juce::jmax (0.0, first), takePerformedBpm > 0.0 ? takePerformedBpm : fallbackBpm, end);
 }
 
 double MainPluginEditor::ArrangementRecorderView::endFadeSeconds (int lane, int index) const

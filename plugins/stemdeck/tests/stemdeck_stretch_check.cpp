@@ -677,17 +677,45 @@ int main (int argc, char** argv)
             // Both engines run here, fresh: the app's analysis cache would answer with
             // what an older build stored. Same choice between them as the app makes.
             auto an = TrackAnalyzer::analyze (b, rate); an.sampleRate = rate;
-            const auto dspBeats = an.beatGridSamples; std::vector<double> neuralBeats;
+            const auto dspBeats = an.beatGridSamples; std::vector<double> neuralBeats; std::vector<float> barAct;
             if (const auto nb = beatEngine.detect (b, rate); nb.valid && nb.confidence >= 0.35f && nb.beatGridSamples.size() >= 4)
             {
                 an.beatSource = TrackAnalysis::Source::neural; an.beatGridSamples = neuralBeats = nb.beatGridSamples;
-                an.downbeatSample = nb.downbeatSample; an.beatsPerBar = nb.beatsPerBar;
+                an.downbeatSample = nb.downbeatSample; an.beatsPerBar = nb.beatsPerBar; barAct = nb.downbeatStrength;
                 if (nb.detectedBpm > 1.0f) an.detectedBpm = nb.detectedBpm;
             }
             {   // Attacks in the waveform itself, 2 ms steps, against each engine's beats.
                 const auto level = attackLevels (b, rate);
                 const double aDsp = attackOffsetMs (level, rate, dspBeats), aNeural = attackOffsetMs (level, rate, neuralBeats);
                 if (aDsp < 900) attackDsp.push_back (aDsp); if (aNeural < 900) attackNeural.push_back (aNeural);
+                if (const auto dump = juce::SystemStats::getEnvironmentVariable ("BAR_DUMP", {}); dump.isNotEmpty())
+                {   // The sound around every beat: engine (d/n), band (a all, l under 150 Hz, h over
+                    // 2 kHz), beat sample, then the level in dB every 2 ms from 100 ms before to 100 ms after.
+                    std::unique_ptr<juce::FileOutputStream> out (juce::File (dump).getChildFile (songs[i].getFileNameWithoutExtension() + ".env").createOutputStream());
+                    if (out != nullptr) { out->setPosition (0); out->truncate(); }
+                    const int hop = (int) (rate * 0.002);
+                    for (const char band : { 'a', 'l', 'h' })
+                    {
+                        Buffer part; if (band != 'a') part.makeCopyOf (b);
+                        for (int c = 0; c < part.getNumChannels(); ++c)
+                            for (int pass = 0; pass < 2; ++pass)   // both ways, so nothing is delayed
+                            {
+                                juce::IIRFilter filter;
+                                filter.setCoefficients (band == 'l' ? juce::IIRCoefficients::makeLowPass (rate, 150.0) : juce::IIRCoefficients::makeHighPass (rate, 2000.0));
+                                filter.processSamples (part.getWritePointer (c), part.getNumSamples());
+                                part.reverse (c, 0, part.getNumSamples());
+                            }
+                        const auto lv = band == 'a' ? level : attackLevels (part, rate);
+                        for (const char engine : { 'd', 'n' })
+                            for (const double beat : engine == 'd' ? dspBeats : neuralBeats)
+                            {
+                                const int c = (int) (beat / hop); if (c < 50 || c + 50 >= (int) lv.size()) continue;
+                                juce::String row; row << juce::String::charToString (engine) << " " << juce::String::charToString (band) << " " << juce::String (beat, 1);
+                                for (int k = c - 50; k <= c + 50; ++k) row << " " << juce::roundToInt (lv[(size_t) k]);
+                                if (out != nullptr) out->writeText (row + "\n", false, false, nullptr);
+                            }
+                    }
+                }
                 std::cout << "    attack after beat: DSP " << juce::String (aDsp, 1) << " ms, neural " << juce::String (aNeural, 1) << " ms (999 = too few clear attacks)\n";
             }
             const auto& bt = an.beatGridSamples;
@@ -747,6 +775,25 @@ int main (int argc, char** argv)
                 if (c > 0) for (auto& x : out) x /= c;
                 return c > 0;
             };
+            if (const auto dump = juce::SystemStats::getEnvironmentVariable ("BAR_DUMP", {}); dump.isNotEmpty())
+            {   // One row per beat: sample, model downbeat, change over 4 beats, over 1 beat, over 3 beats, kick rise, loudness.
+                juce::String rows; rows << "# bpm " << an.detectedBpm << " rate " << rate << " meter " << m << " downbeat " << (int) d0 << " neural " << (an.beatSource == TrackAnalysis::Source::neural ? 1 : 0) << "\n";
+                for (size_t j = 0; j < bt.size(); ++j)
+                {
+                    rows << juce::String (bt[j], 1) << " " << juce::String (j < barAct.size() ? barAct[j] : 0.0f, 4);
+                    for (const size_t span : { (size_t) 4, (size_t) 1, (size_t) 3 })
+                    {
+                        std::array<double, 28> before {}, after {}; double d = -1.0;
+                        if (j >= span && j + span < bt.size() && meanBands (bt[j - span], bt[j], before) && meanBands (bt[j], bt[j + span], after))
+                        { d = 0; for (int q = 0; q < 28; ++q) d += (after[(size_t) q] - before[(size_t) q]) * (after[(size_t) q] - before[(size_t) q]); d = std::sqrt (d); }
+                        rows << " " << juce::String (d, 3);
+                    }
+                    float kick = 0, loud = -120; const int c = frameOf (bt[j]);
+                    for (int k = juce::jmax (0, c - 3); k < juce::jmin ((int) lowRise.size(), c + 5); ++k) { kick = juce::jmax (kick, lowRise[(size_t) k]); loud = juce::jmax (loud, f.level[(size_t) k]); }
+                    rows << " " << juce::String (kick, 2) << " " << juce::String (loud, 2) << "\n";
+                }
+                juce::File (dump).getChildFile (songs[i].getFileNameWithoutExtension() + ".txt").replaceWithText (rows);
+            }
             std::string bars;
             for (int scale = 0; scale < 2; ++scale)
             {
@@ -873,7 +920,7 @@ int main (int argc, char** argv)
             p.setPerformanceTransportPlaying (true); set (p, "deckAPlay", 0.0f); run();
             for (int rule = 0; rule < 2; ++rule)
             {
-                stemdeck::events::Header h; if (rule == 1) h.reserved = stemdeck::events::kFlagLandsOnGrid;
+                stemdeck::events::Header h; if (rule == 1) h.reserved = stemdeck::events::kFlagLandsOnGrid | stemdeck::events::kFlagGrooveFollows;
                 p.adoptStreamRules (h);
                 line << (rule == 0 ? "  OLD" : "  NEW");
                 int c = 0;

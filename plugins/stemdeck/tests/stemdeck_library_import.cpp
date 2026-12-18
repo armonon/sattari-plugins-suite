@@ -200,6 +200,148 @@ void writeWav (const juce::File& f, const juce::MemoryBlock& tag)
 }
 }
 
+// Damaged and hostile files, all written here. Whatever a file says, nothing may
+// crash or hang, and nothing a song cannot have may come out.
+namespace
+{
+void checkSane (const stemdeck::djimport::Library& lib, const juce::String& what)
+{
+    auto time = [] (double s) { return std::isfinite (s) && s >= 0.0 && s <= 86400.0; };
+    bool ok = true;
+    for (const auto& t : lib.tracks)
+    {
+        ok = ok && t.path.isNotEmpty() && std::isfinite (t.bpm) && (t.bpm == 0.0f || (t.bpm >= 20.0f && t.bpm <= 999.0f)) && t.keyPitchClass >= -1 && t.keyPitchClass < 12;
+        for (const auto& c : t.cues) ok = ok && time (c.seconds) && c.num >= 0 && c.num < 8 && c.name.length() <= 200 && c.colour <= 0xffffff;
+        for (const auto& c : t.memoryCues) ok = ok && time (c.seconds) && c.num == -1 && c.name.length() <= 200;
+        for (const auto& l : t.loops) ok = ok && time (l.start) && time (l.end) && l.end > l.start && l.num >= -1 && l.num < 8;
+        for (const auto& g : t.grid) ok = ok && time (g.seconds) && std::isfinite (g.bpm) && g.bpm >= 20.0 && g.bpm <= 999.0 && g.beatInBar >= 1 && g.beatInBar <= 4;
+        ok = ok && t.names.title.length() <= 400 && t.names.comment.length() <= 2000 && ! t.names.title.containsChar ('\n');
+    }
+    check (ok, "damaged: only sane values from " + what);
+}
+
+void damagedFiles (const juce::File& dir)
+{
+    using namespace stemdeck::djimport;
+    const auto folder = dir.getChildFile ("damaged"); folder.createDirectory();
+    const auto song = folder.getChildFile ("song.mp3");
+    const auto xml = folder.getChildFile ("bad.xml");
+    auto marks = [] (const char* start, const char* end, const char* num) { return juce::String ("<POSITION_MARK Name=\"x\" Type=\"4\" Start=\"") + start + "\" End=\"" + end + "\" Num=\"" + num + "\"/>"; };
+    xml.replaceWithText ("<DJ_PLAYLISTS><COLLECTION><TRACK TrackID=\"1\" Name=\"A&#10;B\" Artist=\"" + juce::String::repeatedString ("long ", 2000) + "\" AverageBpm=\"1e300\" Tonality=\"99Z\" Location=\"file://localhost/a.mp3\">"
+        + marks ("nan", "nan", "0") + marks ("inf", "inf", "1") + marks ("1e300", "2e300", "2") + marks ("-5", "4", "3") + marks ("10", "5", "4") + marks ("10", "20", "99999999999") + marks ("10", "20", "-1")
+        + "<TEMPO Inizio=\"nan\" Bpm=\"nan\" Battito=\"900\"/></TRACK><TRACK/><TRACK Location=\"\"/></COLLECTION><PLAYLISTS><NODE Type=\"1\" Name=\"loop\"><TRACK Key=\"1\"/><TRACK Key=\"none\"/></NODE></PLAYLISTS></DJ_PLAYLISTS>");
+    const auto odd = read (xml);
+    checkSane (odd, "impossible numbers");
+    check (odd.tracks.size() == 1 && odd.tracks[0].loops.size() == 1 && odd.tracks[0].loops[0].start == 10.0 && odd.tracks[0].grid.empty() && odd.tracks[0].bpm == 0.0f && odd.tracks[0].names.title == "A B",
+           "damaged: the one good loop is kept, the impossible ones are not");
+
+    auto refused = [&] (const juce::String& content, const char* name, const juce::String& what)
+    {
+        const auto f = folder.getChildFile (name); f.replaceWithText (content);
+        const auto lib = read (f);
+        check (lib.problem.isNotEmpty() && lib.tracks.empty(), "damaged: refused with a reason: " + what);
+    };
+    refused (juce::String::repeatedString ("<NODE>", 200000), "deep.xml", "200,000 nested nodes");
+    refused ("<NML>" + juce::String::repeatedString ("<SUBNODES>", 200000), "deep.nml", "200,000 nested nodes (Traktor)");
+    refused ("<!DOCTYPE x [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;\">]><DJ_PLAYLISTS>&b;</DJ_PLAYLISTS>", "entity.xml", "entity expansion");
+    refused ("", "empty.xml", "an empty file"); refused ("<DJ_PLAYLISTS><COLLECTION><TRACK Location=", "cut.xml", "a file cut short"); refused ("\x01\x02\x03", "bin.nml", "not text");
+    check (read (folder.getChildFile ("not there.xml")).problem.isNotEmpty(), "damaged: a missing file");
+
+    // Every container, cut at every length and with bytes flipped, 60 ways each. The
+    // lengths inside then point anywhere at all.
+    const auto marker = markers2Payload ({ { 0, 1000, 0xff0000, "One" }, { 7, 2000, 0x00ff00, "Two" } }, { { 1, 5000, 9000, 0x00ffffff, "L" } });
+    const auto grid = beatGridPayload ({ { 0.5f, 32.0f }, { 16.5f, 120.0f } });
+    const std::initializer_list<std::pair<const char*, juce::MemoryBlock>> frames { { "Serato Markers2", marker }, { "Serato BeatGrid", grid } };
+    const auto mp3 = folder.getChildFile ("x.mp3"), flac = folder.getChildFile ("x.flac"), m4a = folder.getChildFile ("x.m4a"), aiff = folder.getChildFile ("x.aiff"), wav = folder.getChildFile ("x.wav");
+    writeMp3 (mp3, id3Tag (frames)); writeAiff (aiff, id3Tag (frames)); writeWav (wav, id3Tag (frames));
+    writeFlac (flac, { { "TITLE", "T" }, { "SERATO_MARKERS_V2", geobBodyBase64 ("Serato Markers2", marker) }, { "SERATO_BEATGRID", geobBodyBase64 ("Serato BeatGrid", grid) } });
+    writeMp4 (m4a, { { "markersv2", geobBodyBase64 ("Serato Markers2", marker) }, { "beatgrid", geobBodyBase64 ("Serato BeatGrid", grid) } });
+    juce::Random random (7);
+    int reads = 0;
+    for (const auto& original : { mp3, flac, m4a, aiff, wav })
+    {
+        juce::MemoryBlock good; original.loadFileAsData (good);
+        check (serato::markersFromFile (original).cues.size() == 2, "damaged: the undamaged " + original.getFileExtension() + " reads");
+        const auto bad = folder.getChildFile ("bad" + original.getFileExtension());
+        auto tryOne = [&] (const juce::MemoryBlock& data)
+        {
+            bad.replaceWithData (data.getData(), data.getSize());
+            auto m = serato::markersFromFile (bad); Library lib; Track t; t.path = "/x";
+            t.cues = m.cues; t.loops = m.loops; t.grid = m.grid; t.names = m.names; lib.tracks.push_back (t);
+            checkSane (cleaned (lib), original.getFileExtension()); ++reads;
+        };
+        const size_t interesting = juce::jmin (good.getSize(), (size_t) 900);
+        for (size_t cut = 0; cut < interesting; cut += 7) tryOne (juce::MemoryBlock (good.getData(), cut));
+        for (int i = 0; i < 300; ++i)
+        {
+            auto data = good;
+            for (int k = 0; k < 1 + i % 6; ++k) data[(size_t) random.nextInt ((int) interesting)] = (char) (i % 3 == 0 ? 0xff : random.nextInt (256));
+            tryOne (data);
+        }
+    }
+    // And Serato's own files.
+    const auto seratoDir = folder.getChildFile ("_Serato_"); seratoDir.getChildFile ("Subcrates").createDirectory();
+    juce::MemoryOutputStream db, track;
+    putTag (track, "pfil", utf16 ("music/a.mp3")); putTag (track, "tbpm", utf16 ("nan")); putTag (track, "tsng", utf16 ("Song"));
+    putTag (db, "vrsn", utf16 ("2.0")); for (int i = 0; i < 4; ++i) putTag (db, "otrk", block (track));
+    const auto good = block (db);
+    for (int i = 0; i < 400; ++i)
+    {
+        auto data = i < 100 ? juce::MemoryBlock (good.getData(), (size_t) i * good.getSize() / 100) : good;
+        if (i >= 100) for (int k = 0; k < 1 + i % 4; ++k) data[(size_t) random.nextInt ((int) data.getSize())] = (char) random.nextInt (256);
+        seratoDir.getChildFile ("database V2").replaceWithData (data.getData(), data.getSize());
+        seratoDir.getChildFile ("Subcrates/x.crate").replaceWithData (data.getData(), data.getSize());
+        checkSane (readSerato (seratoDir), "a Serato database"); ++reads;
+    }
+    std::cout << "damaged files: " << reads << " read without trouble\n";
+}
+
+// Title, artist, album, genre, comment: from the other app's library and from the file.
+void songNames (const juce::File& dir)
+{
+    using namespace stemdeck::djimport;
+    const auto folder = dir.getChildFile ("names"); folder.createDirectory();
+    auto same = [] (const Names& n, const char* t, const char* a, const char* al, const char* g, const char* c)
+    { return n.title == juce::String::fromUTF8 (t) && n.artist == a && n.album == al && n.genre == g && n.comment == c; };
+    const auto rb = folder.getChildFile ("r.xml");
+    rb.replaceWithText ("<DJ_PLAYLISTS><COLLECTION><TRACK Location=\"file://localhost/a.mp3\" Name=\"T\" Artist=\"A\" Album=\"L\" Genre=\"G\" Comments=\"C\"/></COLLECTION></DJ_PLAYLISTS>");
+    const auto r = read (rb); check (r.tracks.size() == 1 && same (r.tracks[0].names, "T", "A", "L", "G", "C"), "names: rekordbox");
+    const auto tk = folder.getChildFile ("t.nml");
+    tk.replaceWithText ("<NML><COLLECTION><ENTRY TITLE=\"T\" ARTIST=\"A\"><LOCATION VOLUME=\"\" DIR=\"/:m/:\" FILE=\"a.mp3\"/><ALBUM TITLE=\"L\"/><INFO GENRE=\"G\" COMMENT=\"C\"/></ENTRY></COLLECTION></NML>");
+    const auto t = read (tk); check (t.tracks.size() == 1 && same (t.tracks[0].names, "T", "A", "L", "G", "C"), "names: Traktor");
+    const auto sd = folder.getChildFile ("_Serato_"); sd.createDirectory();
+    {
+        juce::MemoryOutputStream db, tr;
+        putTag (tr, "pfil", utf16 ("a.mp3")); putTag (tr, "tsng", utf16 ("T")); putTag (tr, "tart", utf16 ("A")); putTag (tr, "talb", utf16 ("L")); putTag (tr, "tgen", utf16 ("G")); putTag (tr, "tcom", utf16 ("C"));
+        putTag (db, "vrsn", utf16 ("2.0")); putTag (db, "otrk", block (tr)); sd.getChildFile ("database V2").replaceWithData (db.getData(), db.getDataSize());
+    }
+    const auto s = read (sd); check (s.tracks.size() == 1 && same (s.tracks[0].names, "T", "A", "L", "G", "C"), "names: Serato");
+
+    // ID3v2.3 the way iTunes and Windows write it: UTF-16 with a byte order mark, a
+    // numbered genre, and an iTunes-only comment that is not the comment.
+    auto tag23 = [] (bool unsynchronised)
+    {
+        juce::MemoryOutputStream f;
+        auto frame = [&] (const char* id, const juce::MemoryBlock& body) { f.write (id, 4); f.writeIntBigEndian ((int) body.getSize()); f.writeShort (0); f.write (body.getData(), body.getSize()); };
+        auto wide = [] (const char* text) { juce::MemoryBlock b; b.append ("\x01\xff\xfe", 3); for (auto c : juce::String::fromUTF8 (text)) { const char u[2] { (char) (c & 0xff), (char) (c >> 8) }; b.append (u, 2); } return b; };
+        frame ("TIT2", wide ("T\xc3\xa9")); frame ("TPE1", wide ("A")); frame ("TALB", wide ("L")); frame ("TCON", juce::MemoryBlock ("\0(35)", 5));
+        frame ("COMM", juce::MemoryBlock ("\0engiTunNORM\0 0001", 18)); frame ("COMM", juce::MemoryBlock ("\0eng\0C", 6));
+        auto body = f.getMemoryBlock();
+        if (unsynchronised) { juce::MemoryOutputStream u; for (size_t i = 0; i < body.getSize(); ++i) { u.writeByte (body[i]); if (body[i] == (char) 0xff) u.writeByte (0); } body = u.getMemoryBlock(); }
+        juce::MemoryOutputStream tag; tag.write ("ID3\x03\0", 5); tag.writeByte ((char) (unsynchronised ? 0x80 : 0)); syncsafe (tag, (uint32_t) body.getSize()); tag.write (body.getData(), body.getSize());
+        return tag.getMemoryBlock();
+    };
+    const auto mp3 = folder.getChildFile ("n.mp3");
+    for (const bool u : { false, true })
+    { writeMp3 (mp3, tag23 (u)); const auto n = readFileNames (mp3); check (same (n, "T\xc3\xa9", "A", "L", "House", "C"), juce::String ("names: ID3v2.3") + (u ? ", unsynchronised" : "") + ": " + n.title + "|" + n.artist + "|" + n.album + "|" + n.genre + "|" + n.comment); }
+    { juce::MemoryBlock b (4000, true); juce::MemoryBlock v1 (128, true); v1.copyFrom ("TAG", 0, 3); v1.copyFrom ("T", 3, 1); v1.copyFrom ("A", 33, 1); v1.copyFrom ("L", 63, 1); v1.copyFrom ("C", 97, 1); v1[127] = 18; b.append (v1.getData(), 128);
+      mp3.replaceWithData (b.getData(), b.getSize()); check (same (readFileNames (mp3), "T", "A", "L", "Techno", "C"), "names: ID3v1"); }
+    const auto flac = folder.getChildFile ("n.flac");
+    writeFlac (flac, { { "title", "Second" }, { "ARTIST", "A" }, { "Album", "L" }, { "GENRE", "G" }, { "DESCRIPTION", "C" } });
+    { const auto n = readFileNames (flac); check (same (n, "Glass", "A", "L", "G", "C"), "names: FLAC, the first title, any case: " + n.title + "|" + n.artist + "|" + n.album + "|" + n.genre + "|" + n.comment); }
+}
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -490,6 +632,9 @@ int main (int argc, char** argv)
         addToStore (store, rekordboxLib);
         check (! store[a.getFullPathName()].useGrid, "store: importing again goes back to our analysis");
     }
+
+    damagedFiles (dir);
+    songNames (dir);
 
     {
         const auto junk = dir.getChildFile ("junk.xml"); junk.replaceWithText ("<NML/>");

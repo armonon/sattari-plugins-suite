@@ -97,7 +97,7 @@ endif()
 if(STEMDECK_MOBILE_ONNX)
     set(ORT_ROOT "${STEMDECK_ROOT}/third_party/onnxruntime-ios-1.24.2")
     if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-        if(CMAKE_OSX_SYSROOT MATCHES "simulator")
+        if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
             set(ORT_SLICE "ios-arm64_x86_64-simulator")
         else()
             set(ORT_SLICE "ios-arm64")
@@ -143,6 +143,7 @@ else()
         "StemDeckMobileArrangementContract|stemdeck_mobile_arrangement.cpp"
         "StemDeckMobileVoiceFx|stemdeck_mobile_voice_fx.cpp"
         "StemDeckMobileWorkflow|stemdeck_mobile_workflow.cpp"
+        "StemDeckMobileFlow|stemdeck_mobile_flow.cpp"
         "StemDeckRecordingHealth|stemdeck_recording_health.cpp"
         "StemDeckChannelIdentity|stemdeck_channel_identity.cpp"
         "StemDeckLoadLatency|stemdeck_loadlatency.cpp"

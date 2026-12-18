@@ -339,6 +339,10 @@ void MainPluginProcessor::serviceDeferredActions()
     serviceSceneLaunches();
     serviceSessionLaunches();
     applyWaitingDeckAnalyses();
+    // An insert changed its latency: re-compensate, but not inside a take. There the
+    // stem keeps the compensation it started with, which is what its print does too
+    // (the print drops the take-start latency throughout), so the two stay alike.
+    if (! isMasterRecording() && ! isIntentCaptureActive() && hostGraph.followLatencyChanges()) refreshLatencyCompensation();
     if (eventDispatcher != nullptr) eventDispatcher->service();   // drain audio-thread events, resolve UI stamps
     const auto now = juce::Time::currentTimeMillis();
     std::erase_if (retiredLibraryPreviews,
@@ -550,20 +554,9 @@ bool MainPluginProcessor::matchDecksToLeader (int leaderIndex, int quantumBeats,
     // pending seeks. Source BPMs, analysis and user warp modes are never copied.
     const juce::ScopedLock lock (getCallbackLock());
     const auto leaderGrid = deckGridWithUserMarkers (leaderIndex, getDeckActiveAnalysis (leaderIndex));
-    const double leaderPos = deckAt (leaderIndex).getPlayheadReferenceSamples();
-    const double leaderBeatLength = leaderAudio->sourceSampleRate * 60 / leaderGrid.effectiveSourceBpm();
-    const double leaderBeat = BeatSyncEngine::projectBeatForSourceSample (leaderGrid, leaderPos,
-        leaderBeatLength, (double) leaderAudio->numSourceSamples());
-    auto gridOrigin = [] (const auto& grid, const auto& analysis, double beatLength, double length)
-    {
-        if (std::abs (grid.manualGridCorrectionBeats) > 1e-6 || std::abs (grid.downbeatPositionBeats) > 1e-6)
-            return (double) grid.manualGridCorrectionBeats - grid.downbeatPositionBeats;
-        return BeatSyncEngine::projectBeatForSourceSample (grid, analysis.downbeatSample, beatLength, length);
-    };
-    const double leaderOrigin = gridOrigin (leaderGrid, getDeckActiveAnalysis (leaderIndex),
-        leaderBeatLength, (double) leaderAudio->numSourceSamples());
-    const double quantum = quantumBeats == 4 ? 4.0 : 1.0;
-    const double phase = (leaderBeat - leaderOrigin) - quantum * std::floor ((leaderBeat - leaderOrigin) / quantum);
+    const auto leaderBars = getDeckBarGrid (leaderIndex);
+    if (! leaderBars.valid()) return false;
+    const double leaderBeat = leaderBars.countAt (deckAt (leaderIndex).getPlayheadReferenceSamples() / leaderAudio->sourceSampleRate);
     const bool alreadyMatched = getBoolParam (deckPrefix (leaderIndex) + "Play")
         && getBoolParam ("beatSync")
         && getBoolParam (deckPrefix (leaderIndex) + "Sync");
@@ -577,27 +570,25 @@ bool MainPluginProcessor::matchDecksToLeader (int leaderIndex, int quantumBeats,
         if (onlyFollower >= 0 && d != leaderIndex && d != onlyFollower) continue;
         const auto audio = deckAt (d).getLoadedAudio();
         if (! audio) continue;
-        const auto analysis = getDeckActiveAnalysis (d);
-        const auto grid = deckGridWithUserMarkers (d, analysis);
-        const double beatLength = audio->sourceSampleRate * 60 / grid.effectiveSourceBpm();
-        const double length = (double) audio->numSourceSamples();
-        const double current = deckAt (d).getPlayheadReferenceSamples();
-        double target = current;
+        double target = deckAt (d).getPlayheadReferenceSamples() / audio->sourceSampleRate;
         if (d != leaderIndex)
         {
-            const double beat = BeatSyncEngine::projectBeatForSourceSample (grid, current, beatLength, length);
-            const double origin = gridOrigin (grid, analysis, beatLength, length);
-            double aligned = origin + phase + quantum * std::round ((beat - origin - phase) / quantum);
-            if (aligned < 0) aligned += quantum * std::ceil (-aligned / quantum);
-            auto t = TransportSync::Snapshot { bpm, true,
-                aligned - grid.manualGridCorrectionBeats + grid.downbeatPositionBeats };
-            const auto plan = BeatSyncEngine::makePlaybackPlan (t, grid, audio->sourceSampleRate, length, true, false);
-            target = plan.hasLockedSourcePosition ? plan.lockedSourcePositionSamples : aligned * beatLength;
+            // The nearest place on the same beat (4: the same beat of the bar, if both
+            // songs have bars of one length).
+            const auto bars = getDeckBarGrid (d);
+            if (! bars.valid()) continue;
+            const double quantum = quantumBeats == 4 && bars.meter == leaderBars.meter ? (double) bars.meter : 1.0;
+            const double length = (double) audio->numSourceSamples() / audio->sourceSampleRate;
+            const double beat = bars.countAt (target);
+            double aligned = beat + std::remainder (leaderBeat - beat, quantum);
+            for (int i = 0; i < 64 && bars.secondsAt (aligned) < 0.0; ++i) aligned += quantum;
+            if (bars.secondsAt (aligned) >= length && bars.secondsAt (aligned - quantum) >= 0.0) aligned -= quantum;
+            target = bars.secondsAt (aligned);
         }
         if (auto* p = apvts.getParameter (deckPrefix (d) + "Sync")) p->setValueNotifyingHost (1);
         // Include the leader at its UNCHANGED position to establish its offset
         // from the project clock; do not jump it to the project clock's origin.
-        seekDeckSeconds (d, target / audio->sourceSampleRate);
+        seekDeckSeconds (d, target);
     }
     return true;
 }

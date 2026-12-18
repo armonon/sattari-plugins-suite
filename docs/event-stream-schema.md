@@ -357,6 +357,10 @@ every event at the start of the first block that actually played it.
   first event; the old rule is kept in the code for that. A take also writes the flag
   for the rule it ran under, so replaying an old take and recording it again stays
   marked as old.
+- **How Groove follows (2026-12-17).** `kFlagGrooveFollows` (bit 2) says Groove followed
+  the song's tempo over about 16 beats. Without it Groove held the average tempo and
+  drifted on songs that speed up or slow down. Same `adoptStreamRules` call. Fixtures
+  `old-takes` (no flags) and `old-takes-6de08af` (bit 1 only) hold both older rules.
 - **Capture never waits on the audio thread.** (Host automation there still builds
   a few strings to look the parameter up; that is older and not fixed here.) Events from the audio thread or any
   other worker go into a preallocated lock-free queue (16384 events). The message

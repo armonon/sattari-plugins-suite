@@ -205,9 +205,50 @@ Hasher renderReplay (const juce::File& track, const juce::File& takeDir,
 }
 } // namespace
 
-int main()
+// --fresh <song>...: load each song as a user import, wait for the neural pass and
+// apply it, then say which engine the channel's beats came from. Run it with
+// CFFIXED_USER_HOME set to an empty folder for an empty analysis cache. That moves
+// ~/Library, so the beat and key models are not found there either: name them with
+// SATTARI_STEMDECK_BEAT_MODEL / SATTARI_STEMDECK_KEY_MODEL, or the run says so.
+int freshLoads (int argc, char** argv)
+{
+    const auto beatModel = NeuralBeatEngine::defaultModelFile();
+    const bool haveModel = NeuralBeatEngine::isCompiledIn() && beatModel.existsAsFile();
+    info ("analysis cache " + AnalysisCache::defaultDbFile().getFullPathName()
+          + (AnalysisCache::defaultDbFile().existsAsFile() ? " (exists)" : " (new)"));
+    info ("beat model " + beatModel.getFullPathName() + (haveModel ? " (found)" : " (NOT FOUND)"));
+    for (int i = 2; i < argc; ++i)
+    {
+        const juce::File song (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i]));
+        MainPluginProcessor proc;
+        proc.prepareToPlay (kRate, kBlock);
+        proc.setNonRealtime (true);
+        proc.loadDeckFileAsync (0, song);   // a user import: neural pass on
+        const bool dsp = waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 120000.0);
+        proc.cancelDeckAiStems (0);
+        const auto first = proc.getDeckAnalysis (0);
+        const bool queued = proc.isDeckAnalysisRefining (0);
+        waitFor ([&] { proc.serviceDeferredActions();
+                       return ! proc.isDeckAnalysisRefining (0) && ! proc.hasWaitingDeckAnalysis (0); }, 600000.0);
+        for (int k = 0; k < 5; ++k) { pump (20); proc.serviceDeferredActions(); }
+        const auto end = proc.getDeckAnalysis (0);
+        info (song.getFileName() + ": load " + gridSummary (first) + " v" + juce::String ((int) first.analysisVersion)
+              + ", neural pass " + (queued ? "queued" : "NOT queued")
+              + "; ends " + gridSummary (end) + " v" + juce::String ((int) end.analysisVersion));
+        check (dsp, song.getFileName() + ": analysis published");
+        if (haveModel)
+            check (end.beatSource == TrackAnalysis::Source::neural,
+                   song.getFileName() + ": ends on neural beats (model present)");
+    }
+    std::cout << (failures == 0 ? "FRESH_OK" : "FRESH_FAILED") << std::endl;
+    return failures == 0 ? 0 : 1;
+}
+
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    if (argc > 1 && std::strcmp (argv[1], "--fresh") == 0)
+        return freshLoads (argc, argv);
     std::cout << "Neural refinement held back during a take" << std::endl;
 
     if (! (NeuralBeatEngine::isCompiledIn() && NeuralBeatEngine::defaultModelFile().existsAsFile()))
@@ -338,6 +379,8 @@ int main()
         info ("deck now on " + gridSummary (after));
         check (appliedVersion > takeVersion && sameGrid (after, appliedAnalysis),
                "the deck now reads the neural version");
+        check (after.beatSource == TrackAnalysis::Source::neural,
+               "a fresh load (empty cache row) ends on neural beats");
         // The audio thread picks it up from the published grid, without rebuilding.
         buf.clear(); proc.processBlock (buf, midi);
         check (proc.getDeckBeatGridLines (0).size() > 0, "grid lines available after the swap");
@@ -499,6 +542,7 @@ int main()
                        == stemdeck::events::LoadResult::ok, "fast-tier take stream reads back");
             check ((header.reserved & stemdeck::events::kFlagSoundingClock) != 0, "a new take is marked as stamped where events sound");
             check ((header.reserved & stemdeck::events::kFlagLandsOnGrid) != 0, "a new take is marked as landing on the grid");
+            check ((header.reserved & stemdeck::events::kFlagGrooveFollows) != 0, "a new take is marked with the Groove rule it was heard with");
             int tiers = 0, fast = 0;
             for (const auto& e : stream)
                 if (isStemTier (e)) { ++tiers; fast += juce::roundToInt (e.param.value) == MainPluginProcessor::stemTierFast; }
@@ -805,6 +849,35 @@ int main()
         watchdog.join();
         info ("24 processors closed with a full loudness backlog, slowest close " + juce::String (worst, 0) + " ms");
         check (worst < 15000.0, "every close finished promptly");
+    }
+
+    // ── Reopening a project keeps its tempo ─────────────────────────────────
+    std::cout << "Reopening a project keeps a nudged tempo" << std::endl;
+    for (const float nudge : { 0.0f, 0.7f })
+    {
+        juce::MemoryBlock saved;
+        float analysed = 0.0f, set = 0.0f;
+        {
+            MainPluginProcessor proc;
+            proc.prepareToPlay (kRate, kBlock);
+            proc.loadDeckFileAsync (0, track);
+            waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr && ! proc.isDeckAnalysisRefining (0); }, 120000.0);
+            proc.serviceDeferredActions(); pump (50);
+            proc.cancelDeckAiStems (0);
+            analysed = proc.getDeckAnalysis (0).detectedBpm;
+            set = juce::jlimit (40.0f, 240.0f, analysed) + nudge;
+            setFloat (proc, "deckABpm", set);
+            proc.getStateInformation (saved);
+        }
+        MainPluginProcessor proc;
+        proc.prepareToPlay (kRate, kBlock);
+        proc.setStateInformation (saved.getData(), (int) saved.getSize());
+        waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
+        pump (200);
+        const float now = proc.parameters().getRawParameterValue ("deckABpm")->load();
+        info ("analysed " + juce::String (analysed, 3) + ", saved " + juce::String (set, 3) + ", after reopening " + juce::String (now, 3));
+        check (std::abs (now - set) < 0.01f, nudge > 0.0f ? "a nudged tempo survives reopening" : "an untouched tempo survives reopening");
+        proc.cancelDeckAiStems (0);
     }
 
     work.deleteRecursively();

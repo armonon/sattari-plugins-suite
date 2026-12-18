@@ -42,6 +42,14 @@ public:
         freeDrift
     };
 
+    // Which sync rules a take was heard with (EventStream.h flags). Live: current.
+    enum class Rules
+    {
+        current = 0,
+        driftingGroove,   // 2026-12-17 only: lands on the grid; Groove holds the average tempo
+        original          // before that: also the beat map spaced by the tempo knob
+    };
+
     struct WarpMarker
     {
         double projectBeat = 0.0;
@@ -73,6 +81,10 @@ public:
         // Empty when there are too few beats, or the user set the tempo by hand:
         // Strict then plays at one fixed speed, as it always did.
         std::vector<double> followBeat, followSample;
+        // Groove since kFlagGrooveFollows: plays a line like Strict's, but one that
+        // follows the song over about 16 beats instead of 65.
+        bool grooveFollows = false;
+        bool playsLine() const noexcept { return syncMode == SyncMode::strict || (syncMode == SyncMode::groove && grooveFollows); }
 
         float effectiveSourceBpm() const noexcept;
         juce::String interpretationLabel() const;
@@ -102,9 +114,7 @@ public:
                                    float downbeatPositionBeats,
                                    TempoInterpretation interpretation,
                                    SyncMode syncMode,
-                                   // Beat map spaced by the tempo knob, as takes from before
-                                   // 2026-12-17 were played (see kFlagLandsOnGrid).
-                                   bool oldMapSpacing = false);
+                                   Rules rules = Rules::current);
 
     // Merge user corrections into the analysed map. A user marker replaces the
     // analysed marker at the same project beat, so every consumer (audio, UI,
@@ -174,6 +184,7 @@ public:
         int used = 0;             // on the beat (within 0.15 of a beat of the expected phase)
         double jitterBeats = 0;   // median distance of used beats from the smoothed phase
         double worstSpeed = 0;    // largest speed change the smoothed map needs over 65 beats
+        bool uneven = false;      // not followed because its beats wander too much: it may drift
         juce::String reason;      // why not, in plain words; empty when it follows
     };
     static FollowReport describeFollow (const TrackAnalysis& analysis, float userBpm);

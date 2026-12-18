@@ -121,6 +121,11 @@ public:
     // Blocks of this chain that missed the chain lock since it was created. Each one
     // plays the dry signal for that block, so a print of a take with a miss differs
     // from what was heard there.
+    // Message thread. A plug-in may change its latency after it was wired in (one whose
+    // latency follows a setting reports it when it next runs), and the graph sums
+    // latencies only when rebuilt. Rebuilds any chain whose inserts no longer add up to
+    // its latency; returns true when one did, so the caller re-publishes compensation.
+    bool followLatencyChanges();
     int getChainLockMisses (Chain chain) const noexcept { return stateFor (chain).lockMisses.load (std::memory_order_relaxed); }
 
     // ── Insert moves stamped where they are heard ────────────────────────────────
@@ -354,6 +359,7 @@ public:
         juce::String name;
         juce::PluginDescription description;
         juce::MemoryBlock state;                 // getStateInformation at take start
+        int latency = -1;                        // what it reported at take start
         bool bypassed = false;
         bool sandboxed = false;                  // lives in a helper process
         ProcessorFactory builtIn;                // set for a built-in processor

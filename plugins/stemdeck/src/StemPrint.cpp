@@ -2,6 +2,7 @@
 #include "StemPrint.h"
 #include "RealTimeStemSeparator.h"
 #include "MasterFx.h"
+#include "TimePitchEngine.h"
 #include <cmath>
 #include <cstring>
 
@@ -165,9 +166,26 @@ void appendStep (Curve& c, double t, float value, double glide)
     c.emplace_back (t, value);
 }
 
+// A stem's level as live plays it: a change told at t glides there linearly over
+// DeckPlayer::kStemGainGlideSeconds, starting at t (the block it lands in).
+static void appendGlide (Curve& c, double t, float value)
+{
+    constexpr double glide = DeckPlayer::kStemGainGlideSeconds;
+    if (! c.empty())
+    {
+        if (std::abs (c.back().second - value) < 1.0e-6f) return;
+        // Start from where the last glide had got to by t, so a change mid-glide is exact.
+        const float now = levelAt (c, t);
+        while (! c.empty() && c.back().first > t) c.pop_back();
+        if (c.empty() || c.back().first < t) c.emplace_back (t, now);
+    }
+    c.emplace_back (t + glide, value);
+}
+
 std::vector<Region> regionsFor (const std::vector<DriveRecord>& drive, const std::map<std::uint32_t, juce::String>& tracks,
                                 double sampleRate, juce::int64 length)
 {
+    constexpr double kGlide = DeckPlayer::kStemGainGlideSeconds;
     std::vector<Region> out;
     if (sampleRate <= 0.0) return out;
     // Moments the material itself breaks: a new track, a (re)start, or a jump.
@@ -181,11 +199,14 @@ std::vector<Region> regionsFor (const std::vector<DriveRecord>& drive, const std
         std::vector<Region> found;
         std::uint32_t openTrack = 0;
         double silentSince = -1.0;
+        bool silentWhilePlaying = false;   // switched off mid-play: live glided out
         bool open = false;
-        auto close = [&] (double t)
+        std::vector<bool> glidedOut;       // per found region
+        auto close = [&] (double t, bool glided)
         {
             if (! open) return;
-            found.back().end = t;
+            found.back().end = glided ? juce::jmin (t + kGlide, (double) length / sampleRate) : t;
+            glidedOut.back() = glided;
             open = false; silentSince = -1.0;
         };
         for (size_t i = 0; i < drive.size(); ++i)
@@ -196,28 +217,36 @@ std::vector<Region> regionsFor (const std::vector<DriveRecord>& drive, const std
             const float level = r.stemLevel (stem);
             const bool heard = level > kSilent;
             if (open && silentSince >= 0.0 && (! heard || t - silentSince > kMergeGapSeconds) && t - silentSince > kMergeGapSeconds)
-                close (silentSince);
-            if (open && r.track != openTrack) close (silentSince >= 0.0 ? silentSince : t);
+                close (silentSince, silentWhilePlaying);
+            if (open && r.track != openTrack) close (silentSince >= 0.0 ? silentSince : t, false);
             if (heard && ! open)
             {
                 Region region; region.stem = stem; region.start = t;
                 if (const auto it = tracks.find (r.track); it != tracks.end())
                     region.label = juce::File (it->second).getFileNameWithoutExtension();
+                // Switched on mid-play (the same track was playing, the stem silent): live
+                // glided in from nothing. A start, a load or a jump does not glide.
+                const bool glidesIn = i > 0 && r.play && drive[i - 1].play && drive[i - 1].track == r.track
+                                      && r.seek < 0.0 && drive[i - 1].stemLevel (stem) <= kSilent;
+                if (glidesIn) region.curve.emplace_back (t, drive[i - 1].stemLevel (stem));
                 found.push_back (std::move (region));
+                glidedOut.push_back (false);
                 openTrack = r.track; open = true; silentSince = -1.0;
             }
             if (open)
             {
-                appendStep (found.back().curve, t, level);
-                if (! heard && silentSince < 0.0) silentSince = t;
+                appendGlide (found.back().curve, t, level);
+                if (! heard && silentSince < 0.0) { silentSince = t; silentWhilePlaying = r.play; }
                 if (heard) silentSince = -1.0;
             }
         }
         const double end = (double) length / sampleRate;
-        close (silentSince >= 0.0 ? silentSince : end);
+        close (silentSince >= 0.0 ? silentSince : end, silentSince >= 0.0 && silentWhilePlaying);
 
-        for (auto& r : found)
+        for (size_t n = 0; n < found.size(); ++n)
         {
+            auto& r = found[n];
+            const bool glided = glidedOut[n];
             if (r.end - r.start < kMinRegionSeconds) continue;
             r.from = r.start; r.until = r.end;
             for (const double b : breaks) { if (b <= r.start + 1.0e-6) r.from = juce::jmin (r.start, b);
@@ -226,8 +255,9 @@ std::vector<Region> regionsFor (const std::vector<DriveRecord>& drive, const std
             // Keep only what belongs to the block, and leave its edges at the level it
             // really had: the block's own edge is the cut, so a hard stop must not
             // also carry a 30 ms slide to nothing.
+            // A stem switched off mid-play keeps the glide live played, to the block's end.
             const bool endsSilent = ! c.empty() && c.back().second <= kSilent;
-            while (c.size() > 1 && c.back().first >= r.end) c.pop_back();
+            while (c.size() > 1 && c.back().first > r.end + (glided ? 1.0e-6 : -1.0e-9)) c.pop_back();
             if (c.size() > 1 && endsSilent && r.end - c.back().first > 0.05) c.emplace_back (r.end, c.back().second);
 
             float held = 0.0f;
@@ -240,8 +270,11 @@ std::vector<Region> regionsFor (const std::vector<DriveRecord>& drive, const std
             t = r.start;
             for (const auto& p : c) if (p.second >= held * 0.9f) { t = p.first; break; }
             r.head = juce::jmax (0.0, t - r.start);
-            if (r.tail < 0.05) r.tail = 0.0;
-            if (r.head < 0.05) r.head = 0.0;
+            // Fades shorter than 50 ms are not kept as performed fades, except the live
+            // glide of a switch, which an extended block carries to its new end.
+            const bool glidedIn = c.size() > 1 && c.front().first <= r.start + 1.0e-9 && c.front().second <= kSilent;
+            if (r.tail < 0.05 && ! glided) r.tail = 0.0;
+            if (r.head < 0.05 && ! glidedIn) r.head = 0.0;
             if (r.head + r.tail > r.end - r.start) r.head = juce::jmax (0.0, r.end - r.start - r.tail);
             out.push_back (std::move (r));
         }
@@ -336,7 +369,30 @@ bool InsertChain::prepare (std::vector<std::unique_ptr<juce::AudioProcessor>> pr
     HostGraph::wireChain (graph, input, nodes, taps, output, channels);
     graph.setNonRealtime (true);
     graph.prepareToPlay (sampleRate, blockSize);
+    // A plug-in whose latency follows its settings may report it only once it runs: a
+    // fresh copy with the take-start state restored can still report its default. Run
+    // silence until each insert reports what it did live at take start (up to 2 s), then
+    // let the graph follow, so the print is delayed and compensated as the take was.
+    const auto behind = [this, &chain]
+    {
+        for (size_t i = 0; i < nodes.size() && i < chain.inserts.size(); ++i)
+            if (chain.inserts[i].latency >= 0 && nodes[i]->getProcessor()->getLatencySamples() != chain.inserts[i].latency) return true;
+        return false;
+    };
+    if (behind())
+    {
+        juce::AudioBuffer<float> silence (channels, blockSize);
+        juce::MidiBuffer none;
+        for (int block = 0; block * blockSize < (int) (2.0 * sampleRate) && behind(); ++block)
+        {
+            silence.clear();
+            graph.processBlock (silence, none);
+        }
+        graph.rebuild();
+        latencyWarmed = true;
+    }
     latency = juce::jmax (0, graph.getLatencySamples());
+    latencyMatches = ! behind();
     maxBlock = blockSize;
     dry.setSize (channels, blockSize);
     dryDelay.reserve (channels, latency, blockSize);
@@ -502,8 +558,11 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
     // A hosted chain delays the stem by its latency. Live, the other stems wait for it;
     // here the print runs that much past the take and drops the front, so it stays on
     // the take's grid with the dry stems and the clean recording.
-    auto* inserts = spec.inserts[(size_t) stem].chain.get();
-    const auto& moves = spec.inserts[(size_t) stem].moves;
+    const bool whole = stem == kWholeChannel;
+    if (! whole && ! juce::isPositiveAndBelow (stem, kStems)) return false;
+    static const std::vector<InsertMove> noMoves;
+    auto* inserts = whole ? nullptr : spec.inserts[(size_t) stem].chain.get();
+    const auto& moves = whole ? noMoves : spec.inserts[(size_t) stem].moves;
     size_t nextMove = 0;
     const juce::int64 latency = inserts != nullptr ? inserts->latencySamples() : 0;
     const juce::int64 total = spec.length + latency;
@@ -517,6 +576,16 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
         for (; next < spec.drive.size() && spec.drive[next].sample <= pos; ++next)
         {
             const auto& r = spec.drive[next];
+            if (r.continued)
+            {
+                // Re-drive: the master tempo stepped inside a block. Same instruction, new speed.
+                if (running && ! freeRunning && r.track == cur.track)
+                {
+                    cur.tempo = r.tempo; cur.pitch = r.pitch; cur.rate = r.rate; cur.keepPitch = r.keepPitch;
+                    cur.locked = r.locked; cur.lockedRate = r.lockedRate; cur.sample = r.sample;
+                }
+                continue;
+            }
             if (! r.play) { if (running) freeRunning = true; continue; }
             const bool starting = ! running || freeRunning || r.track != loadedTrack;
             if (r.track != loadedTrack)
@@ -528,6 +597,25 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
                 if (const auto it = spec.tracks.find (r.track); it != spec.tracks.end())
                 {
                     const auto& files = it->second;
+                    if (whole)
+                    {
+                        // The channel as the deck had it: the song, and every stem on its lane.
+                        if (! files.separated || files.fastTier) return false;
+                        auto song = decode (formats, files.original);
+                        if (song == nullptr) return false;
+                        referenceRate = song->sourceSampleRate;
+                        sourceLength = (double) song->numSourceSamples();
+                        player.setLoadedAudio (song);
+                        for (int s = 0; s < kStems; ++s)
+                        {
+                            auto lane = decode (formats, files.stems[(size_t) s]);
+                            if (lane == nullptr) return false;
+                            player.setStemAudio (kPlayerLane[(size_t) s], lane);
+                        }
+                        useSplit = false;
+                    }
+                    else
+                    {
                     useSplit = ! files.separated && ! files.fastTier;
                     auto audio = decode (formats, files.separated ? files.stems[(size_t) stem] : files.original);
                     if (audio == nullptr) return false;
@@ -578,6 +666,7 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
                         player.setLoadedAudio (clock);
                         player.setStemAudio (kPlayerLane[(size_t) stem], audio);
                     }
+                    }
                     haveTrack = true;
                 }
             }
@@ -616,8 +705,20 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
             decision.tempoRatio = cur.tempo; decision.pitchRatio = cur.pitch;
             decision.sourceRateMultiplier = cur.rate; decision.pitchPreservingActive = cur.keepPitch;
             std::array<float, DeckPlayer::numStemLanes> gains {}, pitches {};
-            gains[(size_t) (useSplit ? (int) DeckPlayer::fullMixStem : kPlayerLane[(size_t) stem])] = 1.0f;
-            if (! useSplit) pitches = cur.stemPitch;
+            float trimDb = 0.0f;
+            if (whole)
+            {
+                // The lane gains the deck had (DriveRecord::stemLevel's rules), and its trim:
+                // the clean recording is taken after the trim.
+                const float full = cur.stemGain[DeckPlayer::fullMixStem];
+                if (cur.original) gains[DeckPlayer::fullMixStem] = 1.0f;
+                else if (cur.directStems) gains = cur.stemGain;
+                else for (const int lane : kPlayerLane) gains[(size_t) lane] = full * cur.stemGain[(size_t) lane];
+                pitches = cur.stemPitch;
+                trimDb = juce::Decibels::gainToDecibels (cur.trim, -60.0f);
+            }
+            else gains[(size_t) (useSplit ? (int) DeckPlayer::fullMixStem : kPlayerLane[(size_t) stem])] = 1.0f;
+            if (! useSplit && ! whole) pitches = cur.stemPitch;
             if (fastTier)
             {
                 // Song + this component, minus the song: the component, through the same path.
@@ -630,7 +731,7 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
                                    decision, unity, pitches, plan, &referenceClean);
             }
             sink.clear(); clean.clear();
-            player.process (sink, 0, n, true, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f,
+            player.process (sink, 0, n, true, trimDb, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f, 1.0f,
                             decision, gains, pitches, plan, &clean);
             if (fastTier)
                 for (int c = 0; c < 2; ++c) clean.addFrom (c, 0, referenceClean, c, 0, n, -1.0f);
@@ -644,6 +745,7 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
                                   out[0], out[1], out[2], out[3], out[4], out[5], out[6], out[7]);
             }
             else for (int c = 0; c < 2; ++c) output.copyFrom (c, 0, clean, c, 0, n);
+            if (! whole)
             {
                 const auto lane = (size_t) kPlayerLane[(size_t) stem];
                 juce::AudioBuffer<float> view (output.getArrayOfWritePointers(), 2, n);
@@ -670,6 +772,54 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
 }
 
 // ── One block's performed level, as text inside the project ──────────────────
+std::shared_ptr<const ChannelTake> channelTakeFor (const std::vector<DriveRecord>& drive, const std::vector<Region>& regions,
+                                                   const juce::File& source, double sampleRate, juce::int64 length)
+{
+    if (sampleRate <= 0.0 || ! source.existsAsFile()) return {};
+    auto out = std::make_shared<ChannelTake>();
+    out->source = source.getFullPathName();
+    const double end = (double) length / sampleRate;
+    double plainFrom = 0.0;
+    bool plain = true;
+    for (const auto& r : drive)
+    {
+        if (r.sample >= length) break;
+        const double t = (double) r.sample / sampleRate;
+        appendStep (out->level, t, r.level);   // the same glide the stem blocks get
+        // The same test TrackDeckBody makes before it runs the stem effects.
+        bool effects = r.play && ! r.original && r.stemPlugins;
+        for (size_t lane = DeckPlayer::drumsStem; lane < r.stemFilter.size() && r.play && ! r.original; ++lane)
+            effects = effects || std::abs (r.stemFilter[lane] - 0.5f) > 0.005f || r.stemSend[lane] > 0.0005f;
+        if (plain && effects) { if (t > plainFrom) out->plain.emplace_back (plainFrom, t); plain = false; }
+        if (! plain && ! effects) { plainFrom = t; plain = true; }
+    }
+    if (plain && end > plainFrom) out->plain.emplace_back (plainFrom, end);
+    for (const auto& r : regions)
+        if (juce::isPositiveAndBelow (r.stem, kStems)) out->performed[(size_t) r.stem].emplace_back (r.start, r.end);
+    for (auto& spans : out->performed) std::sort (spans.begin(), spans.end());
+    return out;
+}
+
+namespace
+{
+juce::var spansToVar (const Spans& spans)
+{
+    juce::Array<juce::var> a;
+    for (const auto& [from, to] : spans) { a.add (from); a.add (to); }
+    return a;
+}
+Spans spansFromVar (const juce::var& v)
+{
+    Spans out;
+    if (const auto* a = v.getArray())
+        for (int i = 0; i + 1 < a->size(); i += 2)
+            if (const double from = (*a)[i], to = (*a)[i + 1]; std::isfinite (from) && std::isfinite (to) && to > from && from >= 0.0)
+                out.emplace_back (from, to);
+    std::sort (out.begin(), out.end());
+    return out;
+}
+}
+
 juce::String toText (const Region& r)
 {
     juce::Array<juce::var> points;
@@ -681,6 +831,22 @@ juce::String toText (const Region& r)
     o->setProperty ("head", r.head);   o->setProperty ("tail", r.tail);
     o->setProperty ("from", r.from);   o->setProperty ("until", r.until);
     o->setProperty ("label", r.label); o->setProperty ("level", points);
+    if (r.channel != nullptr)
+    {
+        auto* c = new juce::DynamicObject();
+        const juce::var channel (c);
+        juce::Array<juce::var> level;
+        for (const auto& [t, v] : r.channel->level) { level.add (t); level.add ((double) v); }
+        c->setProperty ("version", kChannelTakeVersion);
+        c->setProperty ("source", r.channel->source);
+        c->setProperty ("level", level);
+        c->setProperty ("plain", spansToVar (r.channel->plain));
+        juce::Array<juce::var> performed;
+        for (const auto& spans : r.channel->performed) performed.add (spansToVar (spans));
+        c->setProperty ("performed", performed);
+        if (r.channel->redriveFile.isNotEmpty()) c->setProperty ("redrive", r.channel->redriveFile);
+        o->setProperty ("channel", channel);
+    }
     return juce::JSON::toString (holder, true);
 }
 
@@ -703,6 +869,274 @@ std::shared_ptr<const Region> fromText (const juce::String& text)
             if (const double t = (*points)[i], g = (*points)[i + 1]; std::isfinite (t) && std::isfinite (g))
                 r->curve.emplace_back (t, juce::jlimit (0.0f, 8.0f, (float) g));
     std::stable_sort (r->curve.begin(), r->curve.end(), [] (const auto& x, const auto& y) { return x.first < y.first; });
+    // A block saved before 2026-12-17 has no "channel": it exports from its prints, as
+    // it always did. A version this build does not know is ignored the same way.
+    if (const auto c = v.getProperty ("channel", {}); c.isObject() && (int) c.getProperty ("version", 0) == kChannelTakeVersion
+                                                       && c.getProperty ("source", {}).toString().isNotEmpty())
+    {
+        auto channel = std::make_shared<ChannelTake>();
+        channel->source = c.getProperty ("source", {}).toString();
+        if (const auto* points = c.getProperty ("level", {}).getArray())
+            for (int i = 0; i + 1 < points->size(); i += 2)
+                if (const double t = (*points)[i], g = (*points)[i + 1]; std::isfinite (t) && std::isfinite (g))
+                    channel->level.emplace_back (t, juce::jlimit (0.0f, 8.0f, (float) g));
+        std::stable_sort (channel->level.begin(), channel->level.end(), [] (const auto& x, const auto& y) { return x.first < y.first; });
+        channel->plain = spansFromVar (c.getProperty ("plain", {}));
+        channel->redriveFile = c.getProperty ("redrive", {}).toString();
+        if (const auto* performed = c.getProperty ("performed", {}).getArray())
+            for (int s = 0; s < kStems && s < performed->size(); ++s) channel->performed[(size_t) s] = spansFromVar ((*performed)[s]);
+        r->channel = std::move (channel);
+    }
+    return r;
+}
+
+// ── Re-drive ─────────────────────────────────────────────────────────────────
+bool Redrive::wholeAvailable() const
+{
+    if (tracks.empty()) return false;
+    for (const auto& [id, files] : tracks)
+        if (! files.separated || files.fastTier) return false;
+    return true;
+}
+
+namespace
+{
+// d(out)/d(in) at t: the map is straight between tempo steps, so a step just after t
+// reads the segment t is in.
+double slopeAt (const offline::TempoTimeMap& m, double t)
+{
+    constexpr double h = 1.0e-4;
+    return juce::jmax (1.0e-6, (m.map (t + h) - m.map (t)) / h);
+}
+DriveRecord retimedRecord (DriveRecord r, const offline::TempoTimeMap& m, double sampleRate)
+{
+    const double t = (double) r.sample / sampleRate;
+    const double slope = slopeAt (m, t);
+    // The pitch as heard: key-locked, its pitch setting; at tape speed, its speed.
+    const double heard = r.keepPitch ? (double) r.pitch : (double) r.rate;
+    TimePitchRequest request;
+    request.tempoRatio = (float) ((double) r.tempo / slope);
+    request.pitchSemitones = (float) (12.0 * std::log2 (juce::jmax (1.0e-6, heard)));
+    request.wantsPitchPreservation = true;
+    const auto decision = TimePitchEngine::decide (request);
+    r.tempo = decision.tempoRatio;
+    r.pitch = decision.pitchRatio;
+    r.rate = decision.sourceRateMultiplier;
+    r.keepPitch = decision.pitchPreservingActive;
+    r.lockedRate /= slope;
+    r.sample = (juce::int64) std::llround (m.map (t) * sampleRate);
+    return r;
+}
+}
+
+std::vector<DriveRecord> retimed (const std::vector<DriveRecord>& in, const offline::TempoTimeMap& m, double sampleRate)
+{
+    std::vector<DriveRecord> out;
+    out.reserve (in.size());
+    for (size_t i = 0; i < in.size(); ++i)
+    {
+        out.push_back (retimedRecord (in[i], m, sampleRate));
+        // A master tempo step between two instructions: the deck's speed changes there.
+        const double from = (double) in[i].sample / sampleRate;
+        const double to = i + 1 < in.size() ? (double) in[i + 1].sample / sampleRate : 1.0e12;
+        for (const double step : m.breakpointsIn (from, to))
+        {
+            auto r = in[i];
+            const auto at = (juce::int64) std::llround (step * sampleRate);
+            r.locked += r.lockedRate * (double) (at - r.sample);
+            r.sample = at;
+            r.seek = -1.0;
+            r.continued = true;
+            out.push_back (retimedRecord (r, m, sampleRate));
+        }
+    }
+    return out;
+}
+
+std::vector<InsertMove> retimed (const std::vector<InsertMove>& in, const offline::TempoTimeMap& m, double sampleRate)
+{
+    auto out = in;
+    for (auto& move : out) move.sample = (juce::int64) std::llround (m.map ((double) move.sample / sampleRate) * sampleRate);
+    return out;
+}
+
+RenderSpec redriveSpec (HostGraph& host, const Redrive& source, int stem, const offline::TempoTimeMap& m, juce::String& why)
+{
+    RenderSpec spec;
+    why = {};
+    spec.sampleRate = source.sampleRate;
+    spec.drive = retimed (source.drive, m, source.sampleRate);
+    spec.tracks = source.tracks;
+    spec.length = (juce::int64) std::llround (m.map ((double) source.length / source.sampleRate) * source.sampleRate);
+    if (stem == kWholeChannel)
+    {
+        if (! source.wholeAvailable()) why = "the channel played stems made from the mix";
+        return spec;
+    }
+    if (! juce::isPositiveAndBelow (stem, kStems)) { why = "no such stem"; return spec; }
+    const auto& chain = source.chains[(size_t) stem];
+    if (source.chainPrinted[(size_t) stem] && ! chain.atStart.inserts.empty())
+    {
+        DriveLog::StemChain moved { chain.atStart, retimed (chain.moves, m, source.sampleRate) };
+        why = prepareInserts (host, moved, chain.atStart, source.sampleRate, spec.inserts[(size_t) stem]);
+    }
+    return spec;
+}
+
+namespace
+{
+juce::var floats (const float* v, size_t n) { juce::Array<juce::var> a; for (size_t i = 0; i < n; ++i) a.add ((double) v[i]); return a; }
+template <size_t N> void readFloats (const juce::var& v, std::array<float, N>& out)
+{
+    if (const auto* a = v.getArray()) for (size_t i = 0; i < N && (int) i < a->size(); ++i) out[i] = (float) (double) (*a)[(int) i];
+}
+juce::var chainToVar (const HostGraph::PrintChain& c)
+{
+    auto* o = new juce::DynamicObject(); const juce::var holder (o);
+    o->setProperty ("mix", (double) c.mix); o->setProperty ("bypassed", c.bypassed);
+    juce::Array<juce::var> inserts;
+    for (const auto& i : c.inserts)
+    {
+        auto* e = new juce::DynamicObject(); const juce::var insert (e);
+        e->setProperty ("name", i.name);
+        if (auto xml = i.description.createXml()) e->setProperty ("description", xml->toString (juce::XmlElement::TextFormat().singleLine()));
+        e->setProperty ("state", i.state.toBase64Encoding());
+        e->setProperty ("latency", i.latency); e->setProperty ("bypassed", i.bypassed); e->setProperty ("sandboxed", i.sandboxed);
+        e->setProperty ("builtIn", (bool) i.builtIn);
+        inserts.add (insert);
+    }
+    o->setProperty ("inserts", inserts);
+    return holder;
+}
+HostGraph::PrintChain chainFromVar (const juce::var& v)
+{
+    HostGraph::PrintChain c;
+    c.mix = (float) (double) v.getProperty ("mix", 1.0); c.bypassed = v.getProperty ("bypassed", false);
+    if (const auto* a = v.getProperty ("inserts", {}).getArray())
+        for (const auto& e : *a)
+        {
+            HostGraph::PrintInsert i;
+            i.name = e.getProperty ("name", {}).toString();
+            if (auto xml = juce::parseXML (e.getProperty ("description", {}).toString())) i.description.loadFromXml (*xml);
+            i.state.fromBase64Encoding (e.getProperty ("state", {}).toString());
+            i.latency = e.getProperty ("latency", -1); i.bypassed = e.getProperty ("bypassed", false); i.sandboxed = e.getProperty ("sandboxed", false);
+            // A built-in processor is code, not a file: after a reload it cannot be made
+            // again, so the stem is re-driven dry and named (createPrintInstance fails).
+            if ((bool) e.getProperty ("builtIn", false)) i.sandboxed = true;
+            c.inserts.push_back (std::move (i));
+        }
+    return c;
+}
+}
+
+bool saveRedrive (const Redrive& r, const juce::File& file)
+{
+    auto* o = new juce::DynamicObject(); const juce::var holder (o);
+    o->setProperty ("version", kRedriveVersion);
+    o->setProperty ("rate", r.sampleRate); o->setProperty ("length", (juce::int64) r.length);
+    juce::Array<juce::var> drive;
+    for (const auto& d : r.drive)
+    {
+        auto* e = new juce::DynamicObject(); const juce::var record (e);
+        e->setProperty ("s", (juce::int64) d.sample); e->setProperty ("t", (juce::int64) d.track);
+        int flags = 0;
+        for (const bool b : { d.play, d.keepPitch, d.synced, d.loopOn, d.slip, d.original, d.directStems, d.stemPlugins, d.continued }) flags = flags * 2 + (b ? 1 : 0);
+        e->setProperty ("f", flags);
+        e->setProperty ("tempo", (double) d.tempo); e->setProperty ("pitch", (double) d.pitch); e->setProperty ("rate", (double) d.rate);
+        e->setProperty ("pos", d.position); e->setProperty ("seek", d.seek); e->setProperty ("locked", d.locked);
+        e->setProperty ("lockedRate", d.lockedRate); e->setProperty ("syncOffset", d.syncOffset);
+        e->setProperty ("loopIn", d.loopIn); e->setProperty ("loopOut", d.loopOut);
+        e->setProperty ("stemPitch", floats (d.stemPitch.data(), d.stemPitch.size()));
+        e->setProperty ("stemGain", floats (d.stemGain.data(), d.stemGain.size()));
+        e->setProperty ("stemFilter", floats (d.stemFilter.data(), d.stemFilter.size()));
+        e->setProperty ("stemSend", floats (d.stemSend.data(), d.stemSend.size()));
+        e->setProperty ("trim", (double) d.trim); e->setProperty ("level", (double) d.level);
+        drive.add (record);
+    }
+    o->setProperty ("drive", drive);
+    juce::Array<juce::var> tracks;
+    for (const auto& [id, f] : r.tracks)
+    {
+        auto* e = new juce::DynamicObject(); const juce::var track (e);
+        e->setProperty ("id", (juce::int64) id); e->setProperty ("original", f.original.getFullPathName());
+        juce::Array<juce::var> stems; for (const auto& s : f.stems) stems.add (s.getFullPathName());
+        e->setProperty ("stems", stems); e->setProperty ("separated", f.separated); e->setProperty ("fastTier", f.fastTier);
+        tracks.add (track);
+    }
+    o->setProperty ("tracks", tracks);
+    juce::Array<juce::var> chains;
+    for (int s = 0; s < kStems; ++s)
+    {
+        auto* e = new juce::DynamicObject(); const juce::var chain (e);
+        e->setProperty ("printed", r.chainPrinted[(size_t) s]);
+        e->setProperty ("atStart", chainToVar (r.chains[(size_t) s].atStart));
+        juce::Array<juce::var> moves;
+        for (const auto& m : r.chains[(size_t) s].moves)
+        {
+            moves.add ((juce::int64) m.sample); moves.add ((int) m.kind); moves.add (m.insert); moves.add (m.fallbackParameter);
+            moves.add (juce::String::toHexString ((juce::int64) m.stableId)); moves.add ((double) m.value);
+        }
+        e->setProperty ("moves", moves);
+        chains.add (chain);
+    }
+    o->setProperty ("chains", chains);
+    return file.replaceWithText (juce::JSON::toString (holder, true));
+}
+
+std::shared_ptr<const Redrive> loadRedrive (const juce::File& file)
+{
+    if (! file.existsAsFile()) return {};
+    const auto v = juce::JSON::parse (file);
+    if (! v.isObject() || (int) v.getProperty ("version", 0) != kRedriveVersion) return {};
+    auto r = std::make_shared<Redrive>();
+    r->sampleRate = v.getProperty ("rate", 48000.0);
+    r->length = (juce::int64) v.getProperty ("length", 0);
+    if (! (r->sampleRate > 0.0) || r->length <= 0) return {};
+    if (const auto* a = v.getProperty ("drive", {}).getArray())
+        for (const auto& e : *a)
+        {
+            DriveRecord d;
+            d.sample = (juce::int64) e.getProperty ("s", 0); d.track = (std::uint32_t) (juce::int64) e.getProperty ("t", 0);
+            int flags = e.getProperty ("f", 0);
+            for (bool* b : { &d.continued, &d.stemPlugins, &d.directStems, &d.original, &d.slip, &d.loopOn, &d.synced, &d.keepPitch, &d.play })
+            { *b = (flags & 1) != 0; flags >>= 1; }
+            d.tempo = (float) (double) e.getProperty ("tempo", 1.0); d.pitch = (float) (double) e.getProperty ("pitch", 1.0);
+            d.rate = (float) (double) e.getProperty ("rate", 1.0);
+            d.position = e.getProperty ("pos", 0.0); d.seek = e.getProperty ("seek", -1.0); d.locked = e.getProperty ("locked", 0.0);
+            d.lockedRate = e.getProperty ("lockedRate", 0.0); d.syncOffset = e.getProperty ("syncOffset", 0.0);
+            d.loopIn = e.getProperty ("loopIn", -1.0); d.loopOut = e.getProperty ("loopOut", -1.0);
+            readFloats (e.getProperty ("stemPitch", {}), d.stemPitch); readFloats (e.getProperty ("stemGain", {}), d.stemGain);
+            readFloats (e.getProperty ("stemFilter", {}), d.stemFilter); readFloats (e.getProperty ("stemSend", {}), d.stemSend);
+            d.trim = (float) (double) e.getProperty ("trim", 1.0); d.level = (float) (double) e.getProperty ("level", 1.0);
+            r->drive.push_back (d);
+        }
+    if (const auto* a = v.getProperty ("tracks", {}).getArray())
+        for (const auto& e : *a)
+        {
+            TrackFiles f;
+            f.original = juce::File (e.getProperty ("original", {}).toString());
+            if (const auto* stems = e.getProperty ("stems", {}).getArray())
+                for (int s = 0; s < kStems && s < stems->size(); ++s) f.stems[(size_t) s] = juce::File ((*stems)[s].toString());
+            f.separated = e.getProperty ("separated", false); f.fastTier = e.getProperty ("fastTier", false);
+            r->tracks[(std::uint32_t) (juce::int64) e.getProperty ("id", 0)] = f;
+        }
+    if (const auto* a = v.getProperty ("chains", {}).getArray())
+        for (int s = 0; s < kStems && s < a->size(); ++s)
+        {
+            const auto& e = (*a)[s];
+            r->chainPrinted[(size_t) s] = e.getProperty ("printed", false);
+            r->chains[(size_t) s].atStart = chainFromVar (e.getProperty ("atStart", {}));
+            if (const auto* m = e.getProperty ("moves", {}).getArray())
+                for (int i = 0; i + 5 < m->size(); i += 6)
+                {
+                    InsertMove move;
+                    move.sample = (juce::int64) (*m)[i]; move.kind = (InsertMove::Kind) (int) (*m)[i + 1];
+                    move.insert = (*m)[i + 2]; move.fallbackParameter = (*m)[i + 3];
+                    move.stableId = (std::uint64_t) (*m)[i + 4].toString().getHexValue64(); move.value = (float) (double) (*m)[i + 5];
+                    r->chains[(size_t) s].moves.push_back (move);
+                }
+        }
+    if (r->drive.empty() || r->tracks.empty()) return {};
     return r;
 }
 } // namespace stemdeck::stemprint

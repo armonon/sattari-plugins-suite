@@ -14,6 +14,7 @@
 
 #include <JuceHeader.h>
 #include "TransportSync.h"
+#include "BeatSyncEngine.h"
 
 // Hard cap on simultaneous channels. Drives the fixed APVTS "slot pool" (each slot
 // carries one channel's automatable param bank) so host automation keeps a fixed
@@ -89,4 +90,5 @@ struct BlockContext
     double syncLandingPhase = 0.0;
     // False only while a take from before 2026-12-17 is replayed (kFlagLandsOnGrid).
     bool landOnGrid = true;
+    BeatSyncEngine::Rules syncRules = BeatSyncEngine::Rules::current;
 };

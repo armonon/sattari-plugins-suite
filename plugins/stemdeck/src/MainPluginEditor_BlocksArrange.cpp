@@ -2,6 +2,7 @@
 // tick and turns each gesture into one undoable edit on them.
 #include "MainPluginEditor.h"
 #include "MainPluginEditorInternal.h"
+#include "StructureAnalysis.h"
 
 using namespace sdedit;
 namespace blk = stemdeck::blocks;
@@ -65,11 +66,11 @@ void MainPluginEditor::serviceStemPrints()
     if (arrangementView.applyStemPrints (*prints)) syncCurrentTakeToHistory();
 }
 
-void MainPluginEditor::editBlock (const std::function<bool()>& edit)
+void MainPluginEditor::editBlock (const juce::String& label, const std::function<bool()>& edit)
 {
     auto before = arrangementView.captureFullState();
     if (! edit()) return;
-    arrangementView.commitEdit (std::move (before));
+    arrangementView.commitEdit (std::move (before), label);
     restartArrangementIfPlaying();
     refreshBlocksArrange();
 }
@@ -80,6 +81,125 @@ void MainPluginEditor::restartArrangementIfPlaying()
     if (! processorRef.isArrangementPlaying()) return;
     arrangementCursorSeconds = processorRef.getArrangementPositionSeconds();
     startArrangementPlayback();
+}
+
+// ── Bars ────────────────────────────────────────────────────────────────────
+const blk::BarGrid& MainPluginEditor::refreshTakeGrid()
+{
+    bool assumed = false;
+    const double bpm = arrangementPerformedBpm (assumed);
+    if (const auto key = arrangementView.barGridKey (bpm); takeGrid == nullptr || key != takeGridKey)
+    {
+        takeGridKey = key;
+        takeGrid = std::make_shared<const blk::BarGrid> (arrangementView.barGrid (bpm));
+    }
+    return *takeGrid;
+}
+
+// ── Handovers ───────────────────────────────────────────────────────────────
+juce::String MainPluginEditor::handoverName (const ArrangementRecorderView::Handover& h) const
+{ return letterFor (h.from) + " to " + letterFor (h.to); }
+
+// Moves it, from where it stands, by whole bars or beats (the cut keeps its place in the
+// bar, so what was on the beat stays on it) and says where it landed.
+juce::String MainPluginEditor::moveHandoverTo (const ArrangementRecorderView::Handover& h, double wanted, blk::BarGrid::Unit unit, bool slide)
+{
+    const auto& grid = refreshTakeGrid();
+    const auto limits = arrangementView.handoverLimits (h, slide);
+    if (slide && unit == blk::BarGrid::Unit::none) unit = blk::BarGrid::Unit::beat;    // songs stay in time with each other
+    double by = juce::jlimit (limits.earliest, limits.latest, wanted);
+    if (unit != blk::BarGrid::Unit::none)
+    {
+        double n = std::round (grid.unitsBetween (h.start, h.start + wanted, unit));
+        const auto at = [&] (double count) { return grid.moved (h.start, count, unit) - h.start; };
+        while (n > 0.0 && at (n) > limits.latest + 1.0e-6) n -= 1.0;
+        while (n < 0.0 && at (n) < limits.earliest - 1.0e-6) n += 1.0;
+        by = n == 0.0 ? 0.0 : at (n);
+    }
+    arrangementView.moveHandover (h, by, slide);
+    handoverDrag.by = by;
+    auto words = std::abs (by) < 1.0e-9 ? juce::String() : grid.name (h.start + by) + ", " + grid.distance (h.start, h.start + by);
+    const auto why = wanted > limits.latest + 1.0e-6 ? limits.late : wanted < limits.earliest - 1.0e-6 ? limits.early : juce::String();
+    if (words.isEmpty()) return why.isNotEmpty() ? why : grid.name (h.start) + ", where it was";
+    return words + (why.isNotEmpty() ? ". " + why : juce::String());
+}
+
+// ── Sections ────────────────────────────────────────────────────────────────
+// Loudness per bar of the song's own stems over the stretch that was performed, read
+// once on a worker, then named by the same rule as a channel's sections.
+void MainPluginEditor::addSongSections (blk::ArrangeModel& m, const blk::BarGrid& grid)
+{
+    struct Job : juce::ThreadPoolJob
+    {
+        Job() : ThreadPoolJob ("sections") {}
+        JobStatus runJob() override
+        {
+            juce::AudioFormatManager formats; formats.registerBasicFormats();
+            std::vector<double> sum (edges.size() - 1, 0.0);
+            juce::AudioBuffer<float> block (2, 1 << 15);
+            for (const auto& file : files)
+            {
+                std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+                if (reader == nullptr || reader->sampleRate <= 0.0) continue;
+                for (size_t b = 0; b + 1 < edges.size(); ++b)
+                {
+                    const auto end = juce::jmin (reader->lengthInSamples, (juce::int64) (edges[b + 1] * reader->sampleRate));
+                    double total = 0.0; juce::int64 counted = 0;
+                    for (auto at = (juce::int64) (edges[b] * reader->sampleRate); at < end; at += block.getNumSamples())
+                    {
+                        if (shouldExit()) return jobHasFinished;
+                        const int n = (int) juce::jmin ((juce::int64) block.getNumSamples(), end - at);
+                        if (! reader->read (&block, 0, n, at, true, true)) break;
+                        for (int ch = 0; ch < 2; ++ch) { const double rms = block.getRMSLevel (ch, 0, n); total += rms * rms * n; }
+                        counted += 2 * n;
+                    }
+                    if (counted > 0) sum[b] += total / (double) counted;       // stems add as power
+                }
+            }
+            for (const double s : sum) result->bars.push_back ((float) std::sqrt (s));
+            result->ready.store (true);
+            return jobHasFinished;
+        }
+        std::vector<juce::File> files; std::vector<double> edges; std::shared_ptr<SongEnergy> result;
+    };
+    constexpr double kGroup = 4.0;                       // bars per reading: songs change in fours
+    const auto* prints = processorRef.getStemPrints (arrangementView.getTakeMaster());
+    const auto& clips = arrangementView.getClips();
+    for (const auto& pass : arrangementView.songPasses())
+    {
+        const double first = std::ceil (grid.barPosition (pass.from) - 0.05);
+        std::vector<double> edges;
+        for (double bar = first; grid.timeAtBar (bar) < pass.until - 0.5 && edges.size() < 2000; bar += kGroup) edges.push_back (juce::jmax (0.0, grid.timeAtBar (bar)));
+        edges.push_back (pass.until);
+        if (edges.size() < 3) continue;
+        juce::StringArray names;
+        for (const auto& [lane, clip] : pass.clips) names.addIfNotAlreadyThere (clips[(size_t) lane][(size_t) clip].file.getFullPathName());
+        if (prints != nullptr)                           // stems switched off all the way through have no block
+            for (const auto& c : *prints)
+                if (std::any_of (c.files.begin(), c.files.end(), [&] (const auto& f) { return names.contains (f.getFullPathName()); }))
+                    for (const auto& f : c.files) if (f.existsAsFile()) names.addIfNotAlreadyThere (f.getFullPathName());
+        names.sort (false);
+        auto& known = songEnergies[names.joinIntoString ("|") + juce::String (edges.front(), 3) + " " + juce::String (pass.until, 3) + " " + takeGridKey.upToFirstOccurrenceOf ("|", false, false)];
+        if (known == nullptr)
+        {
+            known = std::make_shared<SongEnergy>();
+            auto job = std::make_unique<Job>();
+            for (const auto& n : names) job->files.emplace_back (n);
+            job->edges = edges; job->result = known;
+            arrangementView.runInBackground (std::move (job));
+        }
+        if (! known->ready.load()) continue;
+        const auto sections = stemdeck::sectionsFromEnergy (known->bars, 1.0);
+        if (sections.size() < 2) continue;               // one even stretch says nothing
+        blk::ArrangeSong song;
+        song.letter = letterFor (pass.channel); song.title = pass.title; song.start = pass.start; song.end = pass.end;
+        for (const auto& s : sections)
+        {
+            const double a = juce::jmax (pass.start, edges[(size_t) s.startBeat] + pass.shift), b = juce::jmin (pass.end, edges[(size_t) s.endBeat] + pass.shift);
+            if (b - a > 0.05) song.sections.push_back ({ s.label.substring (0, 1) + s.label.substring (1).toLowerCase(), a, b, s.energy });
+        }
+        if (! song.sections.empty()) { song.sections.front().start = pass.start; m.songs.push_back (std::move (song)); }
+    }
 }
 
 void MainPluginEditor::refreshBlocksArrange()
@@ -97,7 +217,10 @@ void MainPluginEditor::refreshBlocksArrange()
     m.recording = processorRef.isMasterRecording();
     m.playing = processorRef.isArrangementPlaying();
     m.seconds = view.contentSeconds();
-    m.canUndo = view.canUndo();
+    m.canUndo = history.canUndo() && ! takeIsRunning(); m.undoStep = history.undoLabel();
+    m.canRedo = history.canRedo() && ! takeIsRunning(); m.redoStep = history.redoLabel();
+    const auto& grid = refreshTakeGrid();
+    m.grid = takeGrid;
     const bool stems = view.hasStemBlocks();
 
     auto addRow = [&] (int lane)
@@ -204,13 +327,49 @@ void MainPluginEditor::refreshBlocksArrange()
             if (! unnamed.isEmpty()) note << (note.isEmpty() ? "" : " ") << "A plug-in used on the stems of " << blk::joinWords (unnamed) << " during the take was removed before it ended, so it is not in these blocks.";
         }
 
+    if (m.hasTake && stems)
+    {
+        if (! handoverDrag.active) blockHandovers = view.handovers();
+        if (! juce::isPositiveAndBelow (handoverSelected, (int) blockHandovers.size())) handoverSelected = -1;
+        for (int i = 0; i < (int) blockHandovers.size(); ++i)
+        {
+            const auto& h = blockHandovers[(size_t) i];
+            // The list stands still under a drag; only its place moves.
+            const double by = handoverDrag.active && (i == handoverSelected || (handoverDrag.slide && h.start > handoverDrag.what.start)) ? handoverDrag.by : 0.0;
+            m.handovers.push_back ({ i, handoverName (h), h.start + by, h.end + by });
+        }
+        addSongSections (m, grid);
+    }
+    else { blockHandovers.clear(); handoverSelected = -1; }
+    m.selectedHandover = handoverSelected;
+
     // ── The selected block ───────────────────────────────────────────────────
     m.emptyTitle = m.recording ? "Recording" : "No take yet";
     m.emptyDetail = m.recording ? "Your mix lands here as blocks when you finish."
                                 : "Record a mix and it lands here as blocks you can pull longer, fade and hand over.";
     m.words.headline = ! m.hasTake ? juce::String ("Arrange") : m.recording ? juce::String ("Recording") : juce::String ("Pick a block");
+    if (m.hasTake && grid.isEstimated())
+        note << (note.isEmpty() ? "" : " ") << "Bar numbers are estimated from the tempo: this mix has no clock of its own.";
     m.words.detail = note.isNotEmpty() ? note : m.hasTake ? juce::String ("Click one to change where it ends, or drag its edge.") : juce::String();
-    const bool valid = juce::isPositiveAndBelow (blockLane, View::numEditableLanes)
+    if (handoverSelected >= 0)
+    {
+        const auto& h = blockHandovers[(size_t) handoverSelected];
+        const auto& shown = m.handovers[(size_t) handoverSelected];
+        const auto room = view.handoverLimits (h, false), slide = view.handoverLimits (h, true);
+        m.words.headline = "Handover, " + shown.name;
+        m.words.detail = grid.name (shown.start) + " to " + grid.name (shown.end).toLowerCase() + ". Every stem in it moves together.";
+        if (! handoverDrag.active)
+        {
+            const bool earlier = room.earliest < -0.01, later = room.latest > 0.01;
+            if (! earlier) m.words.detail << " " << room.early;
+            if (! later)   m.words.detail << " " << room.late;
+            m.canLonger  = ! m.recording && (later || slide.latest > 0.01);
+            m.canShorter = ! m.recording && (earlier || slide.earliest < -0.01);
+        }
+        else m.canLonger = m.canShorter = true;
+        m.longerLabel = "8 bars later"; m.shorterLabel = "8 bars earlier";
+    }
+    const bool valid = handoverSelected < 0 && juce::isPositiveAndBelow (blockLane, View::numEditableLanes)
                     && juce::isPositiveAndBelow (blockClip, (int) clips[(size_t) blockLane].size())
                     && clips[(size_t) blockLane][(size_t) blockClip].active;
     if (valid)
@@ -225,6 +384,7 @@ void MainPluginEditor::refreshBlocksArrange()
         f.performed = c.performed != nullptr;
         f.start = c.timelineStartSeconds; f.end = c.timelineEndSeconds();
         f.movedEnd = f.performed ? c.trimEndSeconds - c.performed->end : 0.0;
+        for (const auto& s : c.toneShifts) if (s.movedEnd) f.movedEnd += s.by;    // moved with its handover
         const auto limits = view.edgeLimits (blockLane, blockClip, true);
         f.more = juce::jmax (0.0, limits.getEnd() - f.end);
         const auto& lane = clips[(size_t) blockLane];
@@ -259,11 +419,12 @@ void MainPluginEditor::wireBlocksArrange()
     processorRef.setStemPrintingEnabled (true);
     auto& cb = blocksArrange.callbacks;
     auto barSeconds = [this] { return blocksArrange.getModel().barSeconds; };
+    using Unit = blk::BarGrid::Unit;
 
     cb.onSelect = [this] (int lane, int clip)
     {
         if (clip >= kMidiBlock) { openPianoRollForClip (lane, clip - kMidiBlock); return; }
-        blockLane = lane; blockClip = clip;
+        blockLane = lane; blockClip = clip; handoverSelected = -1;
         refreshBlocksArrange();
     };
     cb.onDelete = [this] (int lane, int clip)
@@ -281,40 +442,103 @@ void MainPluginEditor::wireBlocksArrange()
         refreshBlocksArrange();
     };
     cb.onSeek = [this] (double seconds) { arrangementView.onSeek (seconds); refreshBlocksArrange(); };
-    cb.onDragBegin = [this] (int, int) { blockDragApplied = 0.0; blockDragBefore = arrangementView.captureFullState(); };
-    cb.onDrag = [this, barSeconds] (int lane, int clip, bool endEdge, double seconds, bool alone)
+    // Every move of a drag starts again from the state it began in, so the result depends
+    // on where the pointer is and not on the way there.
+    cb.onDragBegin = [this] (int lane, int clip, bool endEdge)
     {
-        // Move in whole beats, counted from where the edge was: a performed cut that sat
-        // on the beat stays on it.
-        const double beat = barSeconds() / 4.0;
-        const double wanted = std::round (seconds / beat) * beat;
-        blockDragApplied += arrangementView.moveEdge (lane, clip, endEdge, wanted - blockDragApplied, ! alone);
+        blockDragBefore = arrangementView.captureFullState();
+        blockLane = lane; blockClip = clip; handoverSelected = -1; blockDragEnd = endEdge; blockDragMoved = false;
+        const auto& row = arrangementView.getClips()[(size_t) lane];
+        blockDragFrom = endEdge ? row[(size_t) clip].timelineEndSeconds() : row[(size_t) clip].timelineStartSeconds;
+    };
+    cb.onDrag = [this] (double seconds, Unit snap, bool alone) -> juce::String
+    {
+        if (! blockDragBefore.full) return {};
+        const auto& grid = refreshTakeGrid();
+        const double wanted = std::abs (seconds) < 1.0e-9 ? blockDragFrom : juce::jmax (0.0, grid.snap (blockDragFrom + seconds, snap));
+        arrangementView.restoreSnapshot (blockDragBefore);
+        const double moved = arrangementView.moveEdge (blockLane, blockClip, blockDragEnd, wanted - blockDragFrom, ! alone);
+        blockDragMoved = std::abs (moved) > 1.0e-6;
         refreshBlocksArrange();
+        const double now = blockDragFrom + moved;
+        auto words = grid.name (now) + ", " + grid.distance (blockDragFrom, now);
+        if (std::abs (now - wanted) > 0.005) words << (wanted > now ? ". It cannot go later." : ". It cannot go earlier.");
+        return words;
     };
     cb.onDragEnd = [this]
     {
-        if (std::abs (blockDragApplied) < 1.0e-6) return;
-        arrangementView.commitEdit (std::exchange (blockDragBefore, {}));
+        auto before = std::exchange (blockDragBefore, {});
+        if (! blockDragMoved || ! before.full) return;
+        arrangementView.commitEdit (std::move (before), blockDragEnd ? "Move block end" : "Move block start");
         restartArrangementIfPlaying();
         refreshBlocksArrange();
     };
-    cb.onResize = [this, barSeconds] (double bars)
+    cb.onResize = [this] (double bars)
     {
-        editBlock ([&] { return std::abs (arrangementView.moveEdge (blockLane, blockClip, true, bars * barSeconds(), true)) > 1.0e-6; });
+        editBlock (bars < 0.0 ? "Shorten block" : "Lengthen block", [&]
+        {
+            if (! juce::isPositiveAndBelow (blockLane, ArrangementRecorderView::numEditableLanes)
+                || ! juce::isPositiveAndBelow (blockClip, (int) arrangementView.getClips()[(size_t) blockLane].size())) return false;
+            const double end = arrangementView.getClips()[(size_t) blockLane][(size_t) blockClip].timelineEndSeconds();
+            return std::abs (arrangementView.moveEdge (blockLane, blockClip, true, refreshTakeGrid().moved (end, bars, Unit::bar) - end, true)) > 1.0e-6;
+        });
+    };
+    cb.onSelectHandover = [this] (int index) { handoverSelected = index; blockLane = blockClip = -1; refreshBlocksArrange(); };
+    cb.onHandoverBegin = [this] (int index)
+    {
+        if (! juce::isPositiveAndBelow (index, (int) blockHandovers.size())) return;
+        handoverSelected = index; blockLane = blockClip = -1;
+        blockDragBefore = arrangementView.captureFullState();
+        handoverDrag = { true, blockHandovers[(size_t) index], 0.0, false };
+    };
+    cb.onHandoverDrag = [this] (double seconds, Unit snap, bool slide) -> juce::String
+    {
+        if (! handoverDrag.active || ! blockDragBefore.full) return {};
+        arrangementView.restoreSnapshot (blockDragBefore);
+        handoverDrag.slide = slide;
+        const auto words = moveHandoverTo (handoverDrag.what, seconds, snap, slide);
+        refreshBlocksArrange();
+        return words;
+    };
+    cb.onHandoverEnd = [this]
+    {
+        auto before = std::exchange (blockDragBefore, {});
+        const auto drag = std::exchange (handoverDrag, {});
+        if (drag.active && before.full && std::abs (drag.by) > 1.0e-6)
+        {
+            arrangementView.commitEdit (std::move (before), "Move handover " + handoverName (drag.what));
+            restartArrangementIfPlaying();
+        }
+        refreshBlocksArrange();
+    };
+    cb.onHandoverNudge = [this] (int index, double bars, bool slide)
+    {
+        if (! juce::isPositiveAndBelow (index, (int) blockHandovers.size())) return;
+        handoverSelected = index; blockLane = blockClip = -1;
+        const auto h = blockHandovers[(size_t) index];
+        juce::String words;
+        editBlock ("Move handover " + handoverName (h), [&]
+        {
+            words = moveHandoverTo (h, refreshTakeGrid().moved (h.start, bars, Unit::bar) - h.start, Unit::bar, slide);
+            return std::abs (std::exchange (handoverDrag, {}).by) > 1.0e-6;
+        });
+        recordStatus.setText (words, juce::dontSendNotification);
+        refreshBlocksArrange();
     };
     cb.onFade = [this, barSeconds]
     {
-        editBlock ([&]
+        editBlock ("Fade", [&]
         {
             const bool faded = arrangementView.endFadeSeconds (blockLane, blockClip) >= barSeconds() * 0.25;
             arrangementView.setEndFade (blockLane, blockClip, faded ? 0.0 : 4.0 * barSeconds());
             return true;
         });
     };
-    cb.onGive = [this] { editBlock ([this] { return arrangementView.handOverAt (blockLane, blockClip, blocksArrange.getModel().position); }); };
+    cb.onGive = [this] { editBlock ("Hand over", [this] { return arrangementView.handOverAt (blockLane, blockClip, blocksArrange.getModel().position); }); };
     cb.onPlay = [this] { toggleArrangementPlayback(); refreshBlocksArrange(); };
     cb.onRecord = [this] { if (arrRecordButton.onClick) arrRecordButton.onClick(); };
-    cb.onUndo = [this] { arrangementView.undo(); refreshBlocksArrange(); blocksArrange.peaksChanged(); };
+    cb.onUndo = [this] { undoLastAction(); };
+    cb.onRedo = [this] { redoLastAction(); };
     cb.onAllTracks = [this] { showArrangeDetail (true); };
     cb.onTempo = [this] { exportArrangementMixdownAtTempo(); };
     cb.onExport = [this] { exportArrangementMixdown(); };

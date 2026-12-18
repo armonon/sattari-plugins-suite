@@ -115,6 +115,8 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         // play_stop, so the builder sees Session take the channel over.
         sessionCaptureRead.store (sessionCaptureWrite.load());
         sessionCaptureDropped.store (0);
+        clockNotesRead.store (clockNotesWrite.load());
+        clockNoted = false;
         for (int slot = 0; slot < numDecks; ++slot)
             if (channelIdForSlot (slot) >= 0 && sessionClips.uiOwned (slot))
             {
@@ -258,7 +260,7 @@ juce::File MainPluginProcessor::stopMasterRecording (bool waitForMasterTail)
         header.createdUtc = juce::Time::currentTimeMillis();
         header.blockSize = (std::uint32_t) juce::jmax (1, preparedBlockSize);
         header.reserved |= stemdeck::events::kFlagSoundingClock;
-        if (landsOnGrid()) header.reserved |= stemdeck::events::kFlagLandsOnGrid;
+        header.reserved |= syncRuleFlags();
         stemdeck::events::Writer::write (lastIntentStreamFile, header, eventDispatcher->takeRecorded());
     }
     lastArrangementFile = performanceRecorder.finishAndWrite (
@@ -533,6 +535,7 @@ struct MainPluginProcessor::StemPrintRun
     juce::File master;
     std::vector<stemdeck::stemprint::Channel> channels;
     std::vector<stemdeck::stemprint::RenderSpec> specs;     // one per channel
+    std::vector<std::array<stemdeck::stemprint::DriveLog::StemChain, stemdeck::stemprint::kStems>> chains;   // one per channel
     std::vector<std::atomic<float>> progress;               // one per file
     std::atomic<int> remaining { 0 };
     std::atomic<bool> cancelled { false }, failed { false }, waiting { false };
@@ -618,6 +621,8 @@ void MainPluginProcessor::startStemPrint (stemdeck::stemprint::DriveLog::Take ta
         c.letter = juce::String::charToString ((juce_wchar) ('A' + slot));
         c.regions = sp::regionsFor (drive, take.tracks, currentSampleRate, length);
         if (c.regions.empty()) continue;
+        if (const auto channel = sp::channelTakeFor (drive, c.regions, lastDeckSourceTargets[(size_t) slot], currentSampleRate, length))
+            for (auto& region : c.regions) region.channel = channel;
         static const char* names[] { "vocals", "drums", "bass", "other" };
         for (int stem = 0; stem < sp::kStems; ++stem)
             c.files[(size_t) stem] = base.getSiblingFile (base.getFileName() + "-deck-" + c.letter + "-" + names[stem] + ".flac");
@@ -674,6 +679,7 @@ void MainPluginProcessor::startStemPrint (stemdeck::stemprint::DriveLog::Take ta
         if (hostedLive && std::none_of (c.pluginsPrinted.begin(), c.pluginsPrinted.end(), [] (bool b) { return b; }))
             c.stemPluginsUsed = true;
         spec.drive = std::move (drive);
+        run->chains.push_back (take.chains[(size_t) slot]);
         run->channels.push_back (std::move (c));
         run->specs.push_back (std::move (spec));
     }
@@ -742,7 +748,41 @@ void MainPluginProcessor::resolveStemFiles (StemPrintRun& run, const std::functi
 
 void MainPluginProcessor::finishStemPrint (StemPrintRun& run)
 {
+    namespace sp = stemdeck::stemprint;
+    if (! run.failed.load())
+    {
+        // What each channel was told, kept beside the take: a tempo re-export renders
+        // the channel again from its source at the new tempo (sp::Redrive).
+        const auto base = run.master.getSiblingFile (run.master.getFileNameWithoutExtension());
+        for (size_t i = 0; i < run.channels.size() && i < run.specs.size(); ++i)
+        {
+            auto& c = run.channels[i];
+            auto redrive = std::make_shared<sp::Redrive>();
+            redrive->drive = run.specs[i].drive;
+            redrive->tracks = run.specs[i].tracks;
+            redrive->sampleRate = run.specs[i].sampleRate;
+            redrive->length = run.specs[i].length;
+            if (i < run.chains.size()) redrive->chains = run.chains[i];
+            redrive->chainPrinted = c.pluginsPrinted;
+            const auto file = base.getSiblingFile (base.getFileName() + "-deck-" + c.letter + ".drive.json");
+            const bool saved = sp::saveRedrive (*redrive, file);
+            std::shared_ptr<const sp::ChannelTake> updated;
+            for (auto& region : c.regions)
+            {
+                if (region.channel == nullptr) continue;
+                if (updated == nullptr)
+                {
+                    auto copy = std::make_shared<sp::ChannelTake> (*region.channel);
+                    copy->redrive = redrive;
+                    if (saved) copy->redriveFile = file.getFullPathName();
+                    updated = std::move (copy);
+                }
+                region.channel = updated;
+            }
+        }
+    }
     run.specs.clear();
+    run.chains.clear();
     if (! run.failed.load()) { run.status.state = StemPrintState::ready; return; }
     for (const auto& c : run.channels) for (const auto& f : c.files) f.deleteFile();
     run.status.state = StemPrintState::failed;

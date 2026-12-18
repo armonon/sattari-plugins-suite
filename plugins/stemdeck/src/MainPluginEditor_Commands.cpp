@@ -118,8 +118,8 @@ std::vector<stemdeck::CommandPalette::Command> MainPluginEditor::buildCommandLis
         ,{ 25, "Export Center",       "Preflight and package the current session",       "" }
         ,{ 26, "Diagnostics",         "Copy a privacy-safe troubleshooting report",      "" }
         ,{ 27, "Welcome Guide",       "Review the four-step getting-started guide",      "" }
-        ,{ 28, "Undo Session Change", "Undo a channel add, remove, or destructive clear", "" }
-        ,{ 29, "Redo Session Change", "Redo the last session-level change",               "" }
+        ,{ 28, "Undo", "Take back the last change, wherever you made it", "" }
+        ,{ 29, "Redo", "Bring back the change you just undid",               "" }
         ,{ 30, "Keep Last 60 Seconds", "Recover master audio captured before Record was armed", "" }
         ,{ 31, "Previous Performance Take", "Open the previous captured take in Replay", "" }
         ,{ 32, "Next Performance Take", "Open the next captured take in Replay", "" }
@@ -469,12 +469,10 @@ void MainPluginEditor::performCommand (int commandId)
         case 26: showDiagnostics(); break;
         case 27: showOnboarding (true); break;
         case 28:
-            if (pianoRollButton.getToggleState() && arrangementView.canUndo()) arrangementView.undo();
-            else undoSessionAction();
+            undoLastAction();
             break;
         case 29:
-            if (pianoRollButton.getToggleState() && arrangementView.canRedo()) arrangementView.redo();
-            else redoSessionAction();
+            redoLastAction();
             break;
         case 30: keepRetrospectiveAudio(); break;
         case 31: selectPerformanceTake (-1); break;

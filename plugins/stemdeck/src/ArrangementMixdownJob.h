@@ -13,13 +13,28 @@
 #include "MidiClipPlayer.h"
 #include "OfflineStretch.h"
 #include "TempoTimeMap.h"
+#include <map>
+#include <memory>
 #include "MasterLimiter.h"
 #include "LoudnessMeter.h"
 #include <algorithm>
+#include <atomic>
 #include <limits>
 
 namespace stemdeck::offline
 {
+// A clip that can be rendered again from its source at the export tempo, instead of
+// stretching its file (StemPrint's re-drive). The render is in exported time: what
+// sat at performed time t in the clip's file sits at map(t) in the render.
+struct MixdownRedrive
+{
+    virtual ~MixdownRedrive() = default;
+    virtual juce::String key() const = 0;   // clips with the same key share one render
+    // Worker thread. False on cancel or failure.
+    virtual bool render (const juce::File& destination, const std::function<bool()>& cancelled,
+                         const std::function<void (float)>& progress) = 0;
+};
+
 struct MixdownClip
 {
     juce::File file;
@@ -36,6 +51,9 @@ struct MixdownClip
     std::vector<std::pair<double, float>> filterAutomation;
     std::vector<std::pair<double, float>> reverbAutomation;
     std::vector<std::pair<double, float>> echoAutomation;
+    // Used only for a tempo re-export: the clip's material at the new tempo, rendered
+    // from the source in one stretch. Without it the file is stretched (R3).
+    std::shared_ptr<MixdownRedrive> redrive;
 };
 
 struct MixdownMasterSettings
@@ -61,6 +79,19 @@ struct MixdownMasterSettings
     std::vector<std::pair<double, float>> smartModeAutomation;
     std::vector<std::pair<double, float>> smartOnAutomation;
     std::vector<std::pair<double, float>> limiterAutomation;
+};
+
+// One export as the window sees it: how far it is, what it is doing, and a way to
+// stop it. Shared by the worker and the message thread.
+struct ExportControl
+{
+    std::atomic<float> progress { 0.0f };       // 0 to 1
+    std::atomic<bool> cancelled { false };
+    void setStage (const juce::String& s) { const juce::ScopedLock l (lock); stage = s; }
+    juce::String getStage() const { const juce::ScopedLock l (lock); return stage; }
+private:
+    juce::CriticalSection lock;
+    juce::String stage;
 };
 
 class ArrangementMixdownJob final : public juce::ThreadPoolJob
@@ -109,6 +140,20 @@ public:
         juce::int64 limiterGuardClips = 0;   // should be 0
     };
     std::function<void (const LoudnessReport&)> onLoudness;
+    // Message thread: how far the tempo re-export's re-drives are (0..1), a few times a second.
+    std::function<void (float)> onRedriveProgress;
+    int redrivesRendered() const noexcept { return rendered; }
+
+    // Optional. This render reports into `control` between the two fractions and
+    // stops when it is cancelled. `alsoStopWhen` is for a render run inside another job.
+    void setControl (std::shared_ptr<ExportControl> c, float from = 0.0f, float to = 1.0f, std::function<bool()> alsoStopWhen = {})
+    { control = std::move (c); progressFrom = from; progressTo = to; outerStop = std::move (alsoStopWhen); }
+
+    // The result, for a caller that runs runJob() itself instead of using callbacks.
+    bool succeeded() const noexcept { return wasOk; }
+    juce::int64 renderedSamples() const noexcept { return writtenSamples; }
+    float renderedPeak() const noexcept { return writtenPeak; }
+    const LoudnessReport& loudness() const noexcept { return report; }
 
     // Tempo re-export. The arrangement was performed at `performedBpm`; render it
     // at `targetBpm` with pitch unchanged. Every clip's source segment goes through
@@ -235,7 +280,7 @@ public:
             totalSamples = firstOutputSample + (juce::int64) std::llround (renderDuration * sampleRate);
 
         if ((runtime.empty() && midiNotes.empty())
-            || totalSamples <= firstOutputSample || shouldExit())
+            || totalSamples <= firstOutputSample || stopping())
             return finish (false, 0.0f);
 
         juce::AudioBuffer<float> block (2, blockSize);
@@ -450,6 +495,16 @@ public:
         // latency; output is re-timed here so the file starts on the first sample and
         // the tail held in the lookahead is flushed at the end.
         float peak = 0.0f;
+        // Loudness aiming usually takes four passes: measure, limit, correct, write.
+        const int plannedPasses = aim ? 4 : (! limit && ! floatOutput) ? 2 : 1;
+        int passesDone = 0;
+        auto showProgress = [&] (juce::int64 pos)
+        {
+            if (control == nullptr) return;
+            const float done = ((float) juce::jmin (passesDone, plannedPasses - 1) + (float) pos / (float) totalSamples) / (float) plannedPasses;
+            const float now = progressFrom + (progressTo - progressFrom) * juce::jlimit (0.0f, 1.0f, done);
+            if (now > control->progress.load()) control->progress = now;
+        };
         auto pass = [&] (float gain, bool useLimiter, juce::AudioFormatWriter* out) -> bool
         {
             limiter.reset();
@@ -467,7 +522,7 @@ public:
             };
             for (juce::int64 pos = 0; pos < totalSamples; pos += blockSize)
             {
-                if (shouldExit()) return false;
+                if (stopping()) return false;
                 const int count = (int) juce::jmin<juce::int64> (blockSize, totalSamples - pos);
                 renderBlock (pos, count);
                 if (gain != 1.0f) block.applyGain (0, count, gain);
@@ -477,6 +532,7 @@ public:
                     limiter.processRaw (d, 2, count, ceilingAt (pos));
                 }
                 if (! emit (pos - delay, count)) return false;
+                showProgress (pos);
             }
             if (delay > 0)
             {
@@ -486,6 +542,7 @@ public:
                 if (! emit (totalSamples - delay, delay)) return false;
             }
             meter.finish();
+            ++passesDone;
             return true;
         };
 
@@ -509,6 +566,7 @@ public:
                 }
                 outputGain = (float) juce::Decibels::decibelsToGain (gainDb);
             }
+            passesDone = plannedPasses - 1;
             resetDsp();
         }
         else if (! limit && ! floatOutput)
@@ -517,9 +575,10 @@ public:
             // file would clip. (Unchanged from before the limiter came to export.)
             for (juce::int64 pos = 0; pos < totalSamples; pos += blockSize)
             {
-                if (shouldExit()) return finish (false, peak);
+                if (stopping()) return finish (false, peak);
                 const int count = (int) juce::jmin<juce::int64> (blockSize, totalSamples - pos);
                 renderBlock (pos, count);
+                showProgress (pos);
                 const int offset = (int) juce::jlimit<juce::int64> (0, count, firstOutputSample - pos);
                 for (int sample = offset; sample < count; ++sample)
                 {
@@ -528,12 +587,15 @@ public:
                     if (magnitude > ceiling) outputGain = juce::jmin (outputGain, ceiling / magnitude);
                 }
             }
+            ++passesDone;
             resetDsp();
         }
 
         destination.getParentDirectory().createDirectory();
-        destination.deleteFile();
-        std::unique_ptr<juce::OutputStream> stream = destination.createOutputStream();
+        // Written beside the destination and moved into place when it is whole, so a
+        // cancelled or failed export leaves an existing file as it was.
+        juce::TemporaryFile temporary (destination);
+        std::unique_ptr<juce::OutputStream> stream = temporary.getFile().createOutputStream();
         if (stream == nullptr)
             return finish (false, peak);
         auto* fileStream = static_cast<juce::FileOutputStream*> (stream.get());
@@ -563,7 +625,8 @@ public:
         fileStream->flush();
         const bool writeFinished = headerWritten && fileStream->getStatus().wasOk();
         writer.reset();
-        if (! writeFinished) return finish (false, peak);
+        if (! writeFinished || ! temporary.overwriteTargetFileWithTemporary()) return finish (false, peak);
+        writtenSamples = totalSamples - firstOutputSample;
         return finish (destination.existsAsFile(), peak);
     }
 
@@ -589,10 +652,57 @@ private:
             for (auto& p : points) p.first = m.map (p.first);
         };
 
+        // Re-drives first: one render per key, shared by every clip that names it.
+        std::map<juce::String, juce::File> redrives;
+        {
+            std::vector<MixdownRedrive*> wanted;
+            for (const auto& clip : clips)
+                if (clip.redrive != nullptr && redrives.count (clip.redrive->key()) == 0)
+                {
+                    redrives[clip.redrive->key()] = juce::File();
+                    wanted.push_back (clip.redrive.get());
+                }
+            double lastReport = 0.0;
+            for (size_t i = 0; i < wanted.size(); ++i)
+            {
+                const auto out = retimeDir.getChildFile ("redrive-" + juce::String ((int) i) + ".flac");
+                const auto total = (float) wanted.size();
+                const auto report = [this, i, total, &lastReport] (float p)
+                {
+                    const double now = juce::Time::getMillisecondCounterHiRes();
+                    if (! onRedriveProgress || now - lastReport < 250.0) return;
+                    lastReport = now;
+                    juce::MessageManager::callAsync ([f = onRedriveProgress, v = ((float) i + p) / total] { f (v); });
+                };
+                if (! wanted[i]->render (out, [this] { return stopping(); }, report))
+                    return false;
+                redrives[wanted[i]->key()] = out;
+                ++rendered;
+            }
+        }
+
         int index = 0;
         for (auto& clip : clips)
         {
-            if (shouldExit()) return false;
+            if (stopping()) return false;
+            if (clip.redrive != nullptr)
+            {
+                // Already at the new tempo: place it, do not stretch it.
+                const auto file = redrives[clip.redrive->key()];
+                const double inStart = clip.timelineStart, inEnd = clip.timelineStart + clip.length;
+                const double outStart = m.map (inStart), outEnd = m.map (inEnd);
+                clip.file = file;
+                clip.sourceStart = m.map (clip.sourceStart);
+                clip.fadeIn = clip.fadeIn > 0.0 ? m.map (inStart + clip.fadeIn) - outStart : 0.0;
+                clip.fadeOut = clip.fadeOut > 0.0 ? outEnd - m.map (inEnd - clip.fadeOut) : 0.0;
+                clip.length = outEnd - outStart;
+                clip.timelineStart = outStart;
+                for (auto* points : { &clip.gainAutomation, &clip.lowAutomation, &clip.midAutomation,
+                                      &clip.highAutomation, &clip.filterAutomation, &clip.reverbAutomation,
+                                      &clip.echoAutomation })
+                    scale (*points);
+                continue;
+            }
             std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (clip.file));
             if (reader == nullptr || reader->sampleRate <= 0.0 || clip.length <= 0.0)
                 continue;   // runJob skips these too
@@ -686,9 +796,17 @@ private:
         retimeDir = juce::File();
     }
 
+    bool stopping() const
+    {
+        return shouldExit() || (control != nullptr && control->cancelled.load()) || (outerStop && outerStop());
+    }
+
     JobStatus finish (bool ok, float peak)
     {
         removeRetimeFiles();
+        wasOk = ok;
+        writtenPeak = peak;
+        if (completion == nullptr && onLoudness == nullptr) return jobHasFinished;
         juce::MessageManager::callAsync (
             [callback = completion, ok, file = destination, peak, loudness = onLoudness, r = report]
             {
@@ -718,5 +836,12 @@ private:
     TempoTimeMap timeMap;   // identity = no re-time
     LoudnessReport report;
     juce::File retimeDir;
+    int rendered = 0;
+    std::shared_ptr<ExportControl> control;
+    float progressFrom = 0.0f, progressTo = 1.0f;
+    std::function<bool()> outerStop;
+    bool wasOk = false;
+    juce::int64 writtenSamples = 0;
+    float writtenPeak = 0.0f;
 };
 } // namespace stemdeck::offline

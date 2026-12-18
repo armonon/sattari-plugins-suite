@@ -342,7 +342,7 @@ BeatSyncEngine::TrackBeatGrid MainPluginProcessor::deckGridWithUserMarkers (
         BeatSyncEngine::tempoInterpretationFromChoice ((int) std::round (
             getFloatParam (deck + "TempoInterpretation"))),
         BeatSyncEngine::syncModeFromChoice ((int) std::round (
-            getFloatParam (deck + "SyncMode"))), ! landsOnGrid());
+            getFloatParam (deck + "SyncMode"))), syncRules());
     BeatSyncEngine::applyUserWarpMarkers (grid, warpMarkersForGrid (deckIndex));
     return grid;
 }
@@ -372,22 +372,28 @@ MainPluginProcessor::getDeckBeatGridLines (int deckIndex) const
 
     if (! lines.empty())
     {
-        const auto deck = deckPrefix (deckIndex);
-        const double bpm = juce::jmax (1.0f, grid.effectiveSourceBpm());
-        const double target = juce::jlimit (
-            0.0, getDeckTotalSeconds (deckIndex),
-            -(double) getFloatParam (deck + "Downbeat") * 60.0 / bpm);
-        int downbeatIndex = 0;
-        double nearest = std::numeric_limits<double>::infinity();
-        for (int i = 0; i < (int) lines.size(); ++i)
-            if (const double distance = std::abs (lines[(size_t) i].sourceSeconds - target);
-                distance < nearest)
-            { nearest = distance; downbeatIndex = i; }
-        const int meter = juce::jlimit (1, 12, analysis.beatsPerBar);
-        for (int i = 0; i < (int) lines.size(); ++i)
-            lines[(size_t) i].downbeat = ((i - downbeatIndex) % meter) == 0;
+        // The same bars Line up and the beat counter use (see DeckBarGrid.h).
+        const auto bars = stemdeck::DeckBarGrid::make (grid, analysis.beatsPerBar, audio->sourceSampleRate, (double) audio->numSourceSamples());
+        const double shift = grid.manualGridCorrectionBeats * 60.0 / juce::jmax (1.0f, grid.effectiveSourceBpm());
+        const double step = BeatSyncEngine::interpretationFactor (grid.interpretation);
+        const double near = std::abs (step - std::round (step)) < 1.0e-6 ? 0.5 : 0.26;   // half or 3:2: some lines fall between beats
+        for (auto& line : lines)
+        {
+            const double beat = bars.countAt (line.sourceSeconds + shift), whole = std::round (beat);
+            line.downbeat = bars.valid() && std::abs (beat - whole) <= near && std::fmod (whole, (double) bars.meter) == 0.0;
+        }
     }
     return lines;
+}
+
+stemdeck::DeckBarGrid MainPluginProcessor::getDeckBarGrid (int deckIndex) const
+{
+    if (! juce::isPositiveAndBelow (deckIndex, numDecks)) return {};
+    const auto audio = deckAt (deckIndex).getLoadedAudio();
+    if (audio == nullptr) return {};
+    const auto analysis = getDeckAnalysis (deckIndex);
+    return stemdeck::DeckBarGrid::make (deckGridWithUserMarkers (deckIndex, analysis), analysis.beatsPerBar,
+                                    audio->sourceSampleRate, (double) audio->numSourceSamples());
 }
 
 std::vector<double> MainPluginProcessor::getDeckBeatGridSeconds (int deckIndex) const
@@ -789,11 +795,34 @@ float MainPluginProcessor::getDeckStemSeparationProgress (int deckIndex) const
     return getDeckStemReadiness (deckIndex).progress;
 }
 
-// How a synced track starts (EventStream.h, kFlagLandsOnGrid). Message thread.
+bool MainPluginProcessor::isDeckTempoUneven (int deckIndex) const
+{
+    if (! juce::isPositiveAndBelow (deckIndex, numDecks)) return false;
+    const auto refined = deckAt (deckIndex).getRefinedAnalysis();
+    if (refined == nullptr) return false;
+    // Asked on every page refresh: worked out once per analysis and tempo.
+    const float bpm = getFloatParam (deckPrefix (deckIndex) + "Bpm");
+    auto& known = unevenTempo[(size_t) deckIndex];
+    if (known.analysis != refined || ! juce::exactlyEqual (known.bpm, bpm))
+        known = { refined, bpm, BeatSyncEngine::describeFollow (*refined, bpm).uneven };
+    return known.uneven;
+}
+
+std::uint16_t MainPluginProcessor::syncRuleFlags() const noexcept
+{
+    using namespace stemdeck::events;
+    return (std::uint16_t) ((landsOnGrid() ? kFlagLandsOnGrid : 0)
+                          | (syncRules() == BeatSyncEngine::Rules::current ? kFlagGrooveFollows : 0));
+}
+
+// How a synced track starts and how Groove follows (EventStream.h flags). Message thread.
 void MainPluginProcessor::adoptStreamRules (const stemdeck::events::Header& header)
 {
-    const bool lands = (header.reserved & stemdeck::events::kFlagLandsOnGrid) != 0;
-    if (syncLandsOnGrid.exchange (lands, std::memory_order_acq_rel) == lands) return;
+    using Rules = BeatSyncEngine::Rules;
+    const auto has = [&] (std::uint16_t flag) { return (header.reserved & flag) != 0; };
+    const int rules = (int) (! has (stemdeck::events::kFlagLandsOnGrid) ? Rules::original
+                             : has (stemdeck::events::kFlagGrooveFollows) ? Rules::current : Rules::driftingGroove);
+    if (syncRulesNow.exchange (rules, std::memory_order_acq_rel) == rules) return;
     for (auto& needed : gridPublishNeeded) needed.store (true, std::memory_order_release);
     triggerAsyncUpdate();
     handleUpdateNowIfNeeded();   // the beat grids must be ready before the next block

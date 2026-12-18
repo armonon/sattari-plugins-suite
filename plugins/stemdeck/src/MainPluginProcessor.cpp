@@ -1155,6 +1155,9 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         eventDispatcher->beginBlock (blockRecordingStart, buffer.getNumSamples());
     if (isCapturingPerformance)
         updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
+    if (isCapturingPerformance && (syncSnapshot.hostPlaying || performanceTransportRunning.load() || anyDeckPlaying
+                                    || (musicalScenes.hasActivity() && musicalScenes.isRunning()) || sessionClips.hasActivity()))
+        noteMasterClock (blockRecordingStart, syncSnapshot);
     const bool safePerformance = performanceSafeMode.load (std::memory_order_acquire);
     musicalScenes.beginBlock(buffer.getNumSamples(),currentSampleRate,syncSnapshot.bpm,syncSnapshot.ppqPosition,
                              transportSampleCounter,blockRecordingStart,isCapturingPerformance);
@@ -1244,7 +1247,8 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // Live device input for Input channels (null when the device has no inputs).
     blockCtx.inputAudio       = micCaptured ? &micInput : nullptr;
 
-    blockCtx.landOnGrid = landsOnGrid();
+    blockCtx.syncRules = syncRules();
+    blockCtx.landOnGrid = blockCtx.syncRules != BeatSyncEngine::Rules::original;
 
     auto channelSnapshot = channelGraph.readForAudio();
 

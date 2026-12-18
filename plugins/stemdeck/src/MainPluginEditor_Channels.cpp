@@ -642,14 +642,6 @@ void MainPluginEditor::applyExtractedMelody (int deckIndex, const std::vector<Me
 
 namespace
 {
-// Everything an import brought beyond hot cue positions (names, colours, memory
-// cues, loops, beat grids) and the per-import grid choice. One per app, on disk.
-stemdeck::djimport::Store& djImportStore()
-{
-    static auto store = stemdeck::djimport::loadStore();
-    return store;
-}
-
 juce::String plural (int n, const char* one, const char* many)
 {
     return juce::String (n) + " " + (n == 1 ? one : many);
@@ -677,12 +669,6 @@ juce::String MainPluginEditor::importDjLibrary (const juce::File& chosen)
             ++cueTracks;
         }
         RekordboxIO::saveCueStore (importedCues);
-        auto& store = djImportStore();
-        dj::addToStore (store, *lib);   // grids go back to "ours" for this import's tracks
-        dj::saveStore (store);
-        for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
-            applyImportedCues (d);
-
         std::vector<MusicLibraryView::ImportedCrate> crates;
         MusicLibraryView::ImportedCrate all { lib->source + ": all tracks", {} };
         for (const auto& t : lib->tracks) all.paths.add (t.path);
@@ -690,7 +676,13 @@ juce::String MainPluginEditor::importDjLibrary (const juce::File& chosen)
         for (const auto& p : lib->playlists)
             crates.push_back ({ lib->source + ": " + p.name, p.paths });
         if (libraryView != nullptr)
+        {
             libraryView->addImportedCrates (crates);
+            libraryView->addImportedLibrary (*lib);   // grids go back to "ours" for this import's tracks
+        }
+
+        for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
+            applyImportedCues (d);
 
         // What came over, in the order a DJ checks it.
         const int grids = lib->gridsFound();
@@ -700,7 +692,7 @@ juce::String MainPluginEditor::importDjLibrary (const juce::File& chosen)
                + juce::String (lib->colouredCuesFound()) + " coloured). ";
         if (lib->memoryCuesFound() + lib->loopsFound() > 0)
             status << plural (lib->memoryCuesFound(), "memory cue", "memory cues") << " and "
-                   << plural (lib->loopsFound(), "loop", "loops") << " kept with the tracks (a hot loop's start is on its pad). ";
+                   << plural (lib->loopsFound(), "loop", "loops") << " are with the song in the Library (a hot loop's start is on its pad). ";
         if (grids > 0)
             status << plural (grids, "beat grid", "beat grids") << ": our analysis stands"
                    << (grids > usableGrids ? " (" + juce::String (grids - usableGrids) + " change tempo and are not offered)" : juce::String()) << ". ";
@@ -723,9 +715,7 @@ juce::String MainPluginEditor::importDjLibrary (const juce::File& chosen)
                     [safe = juce::Component::SafePointer<MainPluginEditor> (this), lib, usableGrids, base = status] (int result)
                     {
                         if (safe == nullptr || result == 0) return;
-                        auto& store = djImportStore();
-                        dj::setUseLibraryGrids (store, *lib, true);
-                        dj::saveStore (store);
+                        if (safe->libraryView != nullptr) safe->libraryView->setUseImportedGrids (*lib, true);
                         for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
                             safe->applyImportedCues (d);
                         safe->recordStatus.setText (base + " Using " + lib->source + "'s beat grids on "
@@ -757,8 +747,8 @@ void MainPluginEditor::applyImportedCues (int deckIndex)
     // tempo when it does), then either put the library's grid on through the
     // channel's captured parameters, if the user chose that for this import, or
     // say where the library's tempo and ours disagree.
-    const auto stored = djImportStore().find (path);
-    if (stored == djImportStore().end() || stored->second.grid.empty())
+    const auto* stored = libraryView != nullptr ? libraryView->findImported (path) : nullptr;
+    if (stored == nullptr || stored->grid.empty())
         return;
     auto watch = std::make_shared<std::function<void (int, int)>>();
     std::weak_ptr<std::function<void (int, int)>> weak = watch;
@@ -781,11 +771,11 @@ void MainPluginEditor::applyImportedCues (int deckIndex)
                     juce::Timer::callAfterDelay (250, [self, tries, seen] { (*self) (tries + 1, seen); });
             return;
         }
-        const auto it = djImportStore().find (path);
-        if (it == djImportStore().end() || it->second.grid.empty())
+        const auto* it = safe->libraryView != nullptr ? safe->libraryView->findImported (path) : nullptr;
+        if (it == nullptr || it->grid.empty())
             return;
         namespace dj = stemdeck::djimport;
-        const auto& entry = it->second;
+        const auto entry = *it;
         const auto g = dj::gridSettings (entry.grid);
         const double ours = analysis.detectedBpm;
         const auto label = stemdeck::channelLetterLabel (deckIndex);
@@ -804,6 +794,67 @@ void MainPluginEditor::applyImportedCues (int deckIndex)
             safe->recordStatus.setText (text, juce::dontSendNotification);
     };
     (*watch) (0, 0);
+}
+
+// A memory cue or loop start from the Library's song details, onto a pad of the
+// channel that has the song. It stays with the song: the pad is set again next time
+// it is loaded, and keeps its name and colour (MusicLibraryView::getPadLabel).
+void MainPluginEditor::putSavedCueOnPad (const juce::File& song, const stemdeck::djimport::Cue& cue, int pad)
+{
+    int deck = -1;
+    for (int d = 0; d < MainPluginProcessor::numDecks && deck < 0; ++d)
+        if (processorRef.getDeckPath (d) == song.getFullPathName()) deck = d;
+    if (deck < 0) { libraryView->showStatus ("Load this song onto a channel first, then put the cue on a pad"); return; }
+    const auto channel = "channel " + juce::String::charToString ((juce::juce_wchar) ('A' + deck));
+    for (int p = 0; p < MainPluginProcessor::numHotCues; ++p)
+        if (const double at = processorRef.getHotCue (deck, p); at >= 0.0 && std::abs (at - cue.seconds) < 0.02 && pad < 0)
+        { libraryView->showStatus ("Already on pad " + juce::String (p + 1) + " of " + channel); return; }
+    for (int p = 0; p < MainPluginProcessor::numHotCues && pad < 0; ++p)
+        if (processorRef.getHotCue (deck, p) < 0.0) pad = p;
+    if (pad < 0)
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Every pad is in use. Replace which one?");
+        for (int p = 0; p < MainPluginProcessor::numHotCues; ++p)
+        {
+            const double at = processorRef.getHotCue (deck, p);
+            const auto label = libraryView->getPadLabel (song, p, at).name;
+            menu.addItem (p + 1, "Pad " + juce::String (p + 1) + "  " + juce::String ((int) at / 60) + ":" + juce::String ((int) at % 60).paddedLeft ('0', 2)
+                                 + (label.isNotEmpty() ? "  " + label : juce::String()));
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (libraryView.get()),
+            [safe = juce::Component::SafePointer<MainPluginEditor> (this), song, cue] (int choice)
+            { if (safe != nullptr && choice > 0) safe->putSavedCueOnPad (song, cue, choice - 1); });
+        return;
+    }
+    processorRef.setHotCue (deck, pad, cue.seconds);
+    libraryView->rememberPad (song, pad, cue);
+    auto& cues = importedCues[song.getFullPathName()];
+    std::erase_if (cues, [pad] (const auto& c) { return c.num == pad; });
+    cues.push_back ({ pad, cue.seconds });
+    if (processorRef.wrapperType != juce::AudioProcessor::wrapperType_Undefined) RekordboxIO::saveCueStore (importedCues);
+    refreshHotCueButtonColours (deck);
+    updateWaveformHotCues (deck);
+    libraryView->showStatus ((cue.name.isNotEmpty() ? cue.name : juce::String ("Cue")) + " is on pad " + juce::String (pad + 1) + " of " + channel);
+}
+
+void MainPluginEditor::useSavedLoop (const juce::File& song, const stemdeck::djimport::Loop& loop)
+{
+    int deck = -1;
+    for (int d = 0; d < MainPluginProcessor::numDecks && deck < 0; ++d)
+        if (processorRef.getDeckPath (d) == song.getFullPathName()) deck = d;
+    if (deck < 0) { libraryView->showStatus ("Load this song onto a channel first, then use the loop"); return; }
+    const auto channel = "channel " + juce::String::charToString ((juce::juce_wchar) ('A' + deck));
+    // Switching a loop on jumps back if the song is already past its end. Never do
+    // that to a song people are hearing: the loop is set, and switched on by hand.
+    const bool playing = processorRef.parameters().getRawParameterValue (deckPrefix (deck) + "Play")->load() > 0.5f;
+    const bool past = playing && processorRef.getDeckPlayheadSeconds (deck) >= loop.end;
+    if (past) processorRef.setDeckLoopActive (deck, false);
+    processorRef.setDeckLoopSeconds (deck, loop.start, loop.end);
+    if (! past) processorRef.setDeckLoopActive (deck, true);
+    const auto name = loop.name.isNotEmpty() ? loop.name : juce::String ("The loop");
+    libraryView->showStatus (past ? name + " is set on " + channel + " but off: the song is already past it"
+                                  : name + " is on, on " + channel);
 }
 
 void MainPluginEditor::applyExtractedDrums (int deckIndex, const std::vector<MelodyExtractor::Note>& hits)

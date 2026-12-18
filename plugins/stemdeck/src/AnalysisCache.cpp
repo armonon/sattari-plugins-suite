@@ -1,5 +1,9 @@
 #include "AnalysisCache.h"
-#include <sqlite3.h>
+#if STEMDECK_USE_WINSQLITE
+ #include <winsqlite/winsqlite3.h>   // SQLite as Windows 10 and later ship it
+#else
+ #include <sqlite3.h>
+#endif
 #include <cstring>
 #include <vector>
 

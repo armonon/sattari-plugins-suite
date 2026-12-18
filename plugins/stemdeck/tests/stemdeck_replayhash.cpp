@@ -16,6 +16,7 @@
 //     with, not whatever refinement happens to have landed by then (§6.2)
 //
 //   StemDeckReplayHash [blocks]      default: 600
+#include "TestPlatform.h"
 #include "MainPluginProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
@@ -33,12 +34,7 @@ int failures = 0;
 
 void setBeatModelEnvironment (const char* value)
 {
-   #if JUCE_WINDOWS
-    _putenv_s ("SATTARI_STEMDECK_BEAT_MODEL", value != nullptr ? value : "");
-   #else
-    if (value != nullptr) setenv ("SATTARI_STEMDECK_BEAT_MODEL", value, 1);
-    else                  unsetenv ("SATTARI_STEMDECK_BEAT_MODEL");
-   #endif
+    testplatform::setEnvironment ("SATTARI_STEMDECK_BEAT_MODEL", value);
 }
 
 void check (bool ok, const juce::String& what)

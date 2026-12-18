@@ -224,15 +224,10 @@ void MainPluginEditor::refreshBoardTrack (int slot)
     if (stamp == facts.stamp) return;
     const auto analysis = processorRef.getDeckActiveAnalysis (slot);
     facts = { stamp, {}, analysis.detectedBpm, analysis.tempoDisputed(), analysis.keyLowConfidence };
-    const auto lines = processorRef.getDeckBeatGridLines (slot);
-    int first = -1, second = -1;
-    for (int i = 0; i < (int) lines.size(); ++i)
-    {
-        facts.grid.seconds.push_back (lines[(size_t) i].sourceSeconds);
-        if (lines[(size_t) i].downbeat) { if (first < 0) first = i; else if (second < 0) second = i; }
-    }
-    facts.grid.firstDownbeat = juce::jmax (0, first);
-    facts.grid.meter = second > first && first >= 0 ? second - first : juce::jlimit (1, 12, analysis.beatsPerBar);
+    // The grid Line up moves by, so the message under the crossfader clears when it has.
+    if (processorRef.getDeckBeatGridLines (slot).empty()) return;
+    auto bars = processorRef.getDeckBarGrid (slot);
+    facts.grid = { std::move (bars.seconds), 0, bars.meter, std::move (bars.count) };
 }
 
 juce::Rectangle<int> MainPluginEditor::boardReadoutBounds (int slot, bool key) const

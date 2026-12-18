@@ -110,6 +110,19 @@ FLACs beside the take. Switched-off stems are printed too, which is what makes
 "run the vocal 8 bars longer" possible after the fact. The files are a rendering,
 not the source of truth. The stem filter, echo and pitch are in them. They cost disk space.
 
+**Stem prints and export, 2026-12-17.** A hosted plug-in whose latency changes after
+load (a setting) used to leave its stem early until the graph was rebuilt:
+`HostGraph::followLatencyChanges` now rebuilds it, and holds the change until a take
+stops (print matches the take at -110.5 dB across a 116 -> 186 move). Stem switches in
+Arrange now glide over the same 30 ms as live, from the switch (was a 3 ms fade ending at
+it; the prints export was -25.5 dB against live at a switch). **Export at a new tempo
+re-drives from the source** (`MainPluginEditor_Redrive.cpp`): one stretch at the export
+tempo, the channel's summed stems where no stem was edited, per stem where one was. Before,
+it stretched the prints again (a second stretch). 128 against 124, FMAK 123563 -> 115680:
+level -0.45 dB -> +0.10 dB; GiantSteps 4565270 -> 633082: -0.65 -> -0.03 dB. Per-stem
+prints under key lock stay about 0.5 dB under the channel (stretching each stem alone loses
+shared content); that is a known limit of prints, not of the export.
+
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
 chain mix). Insert moves applied during the take (`insertParam`, `insertBypass`,
@@ -122,10 +135,10 @@ whole take, against the channel recording at the best lag and level:
 | Insert on the vocal stem | left over | lag | a dry print would leave |
 |---|---|---|---|
 | built-in test insert (state, smoothed gain, filter, echo tail, 96-sample latency; param move, bypass, half mix in the take) | **-101.5 dB** | 96 = its latency | -8.5 dB |
-| Morph EQ (the real Sattari VST3 installed on this Mac; param move, bypass, half mix) | **-110.2 dB** | its reported latency (49 in one run, 31 in another) | -8.8 to -11.9 dB |
+| Morph EQ (Minimal Audio's VST3, `com.Minimal.morph_eq`, installed on this Mac; not a Sattari plug-in; param move, bypass, half mix) | **-110.2 dB** | its reported latency (49 in one run, 31 in another) | -8.8 to -11.9 dB |
 
 The channel recording carries the chain latency and the print does not, which is
-how it should be. The Morph EQ case runs only where a Sattari VST3 is installed. CI
+how it should be. The Morph EQ case runs only where that plug-in is installed. CI
 has the built-in insert alone. **Still printed dry, and named per stem in Arrange
 (`Channel::pluginsLeftOut`):** inserts in the sandbox helper (its real-time ring
 falls back to dry when it runs late, so a print through it would not repeat exactly), plug-ins that are
@@ -662,7 +675,8 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
      |---|---|---|---|---|
      | Strict, follows the beats (default) | **11.1 ms** | **24 / 28** | **55 / 935** | 0.985 |
      | Strict, straight | 20.0 ms | 15 / 28 | 143 / 935 | 0.985 |
-     | Groove | 15.8 ms | 15 / 28 | 152 / 935 | 0.965 |
+     | Groove (2026-12-17: follows tempo too, now the default Groove) | 11.1 ms | 24 / 28 | 54 / 935 | 0.982 |
+     | Groove before 2026-12-17 | 15.8 ms | 15 / 28 | 152 / 935 | 0.965 |
      | Anchor | 20.0 ms | 14 / 28 | 60 / 935 | 0.913 |
 
      The songs at their own tempo: 21.1 ms typical, 141 slips. Strict stays the
@@ -716,7 +730,22 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
        parameter writes, 219 seek, loop and mute moves: **0 dropped, replay
        sample-identical.** One machine, one mix of moves. The block copy (339 parameters)
        costs about 3 us in a standalone copy of the loop.
-     - Contract suite 2026-12-17, 12:17: 87 of 87.
+     - Contract suite 2026-12-17, 12:17: 87 of 87. 20:10, with the Groove and stem-print
+       work below: 92 of 92, both old-take sets (`StemDeckOldTakes` from 239424f,
+       `StemDeckOldTakes_6de08af`, 25 takes each) sample-identical.
+     - **Groove follows the tempo (2026-12-17).** Its beat filter fell up to 0.15 beat behind
+       on a song whose tempo moves, so it dropped the last beats (22 ms on the contract's
+       120 -> 124 song, now 0.43). New Groove takes carry `kFlagGrooveFollows`; older ones
+       replay on the old rule. Strict has the same weakness on songs whose tempo moves more
+       than about 1.5% and is NOT changed yet (it would change new Strict takes).
+     - **Line up and the bar message use one count** (`DeckBarGrid.h`, `getDeckBarGrid`).
+       The "Bars are N beats apart" message used to count from the song's first beat while
+       Line up used the downbeat, so it could stay after a correct line-up. 192 starting
+       places, 0 wrong. Reopening a project keeps a nudged tempo (it used to reset).
+     - **Sync against the actual kicks, not our own beats (2026-12-17):** GiantSteps
+       clear-kick pairs, 1 of 5 within 10 ms typical, attacks 2-13 ms apart, and some
+       pairs drift 14-25 ms inside one take. A per-song beat offset was designed and tested
+       on held-out songs; it gained about 1 ms and was not shipped. The drift is open.
      - Old streams replay as they always did, one block early included. `StemDeckOldTakes`:
        25 takes recorded by the code at `239424f` (generated click track, fixed grid, all four
        sync modes, jumps, loops, cues, nudges, two channels) replay sample-identical. Not
