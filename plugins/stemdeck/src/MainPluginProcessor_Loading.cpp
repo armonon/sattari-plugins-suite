@@ -2,6 +2,9 @@
 #include "MainPluginProcessorInternal.h"
 #include "PerformanceLogTypes.h"
 #include "ChannelNaming.h"
+#if JUCE_MAC || JUCE_IOS
+ #include <malloc/malloc.h>
+#endif
 
 using namespace stemdeck::processor_detail;
 
@@ -440,6 +443,21 @@ void MainPluginProcessor::clearDeck (int deckIndex)
         setStatePathProperty (deckStemPathProperty (deckIndex, lane), {});
     logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
                          stemdeck::perflog::trackCleared, deckNameFor (deckIndex), "full_mix", "cleared");
+    releaseFreedMemorySoon();
+}
+
+void MainPluginProcessor::releaseFreedMemorySoon()
+{
+    if (memoryReleaseQueued.exchange (true)) return;
+    juce::Timer::callAfterDelay (500, [this, alive = aliveFlag]
+    {
+        if (! alive->load()) return;
+        memoryReleaseQueued = false;
+        for (int deck = 0; deck < numDecks; ++deck) deckAt (deck).collectRetired();
+       #if JUCE_MAC || JUCE_IOS
+        malloc_zone_pressure_relief (nullptr, 0);   // message thread; returns free pages
+       #endif
+    });
 }
 
 namespace
@@ -1174,6 +1192,7 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
             }
         }
         setStatePathProperty (deckStemPathProperty (deckIndex, stemLaneIndex), path);
+        releaseFreedMemorySoon();   // the song this replaced
         logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), stemdeck::perflog::trackLoaded,
                              deckNameFor (deckIndex), DeckPlayer::stemLaneId (stemLaneIndex), audio->displayName,
                              path, "Audio loaded into " + DeckPlayer::stemLaneLabel (stemLaneIndex));

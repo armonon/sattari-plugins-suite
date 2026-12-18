@@ -67,6 +67,10 @@ public:
     void setLoadedAudio (std::shared_ptr<const LoadedAudio> newAudio);
     std::shared_ptr<const LoadedAudio> getLoadedAudio() const;
     void setStemAudio (int laneIndex, std::shared_ptr<const LoadedAudio> newAudio);
+    // Message thread: frees retired audio and analyses the audio thread no longer
+    // holds. Without it the last song a lane played stayed in memory until the next
+    // publication when the audio thread still held it at the swap.
+    void collectRetired();
     std::shared_ptr<const LoadedAudio> getStemAudio (int laneIndex) const;
     juce::String getPath() const;
     juce::String getStemPath (int laneIndex) const;

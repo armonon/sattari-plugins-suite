@@ -2001,6 +2001,20 @@ if(BUILD_TESTING)
     endif()
 endif()
 
+# Memory with everything cleared over load / take / print / clear cycles (manual,
+# needs a song): StemDeckMemoryCycle <song> [load|take|arrange] [cycles].
+add_executable(StemDeckMemoryCycle EXCLUDE_FROM_ALL tests/stemdeck_memory_cycle.cpp)
+target_include_directories(StemDeckMemoryCycle PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckMemoryCycle PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckMemoryCycle
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckMemoryCycle)
+sattari_enable_rubberband(StemDeckMemoryCycle SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckMemoryCycle)
+
 # Long-mix soak (manual, needs real songs): 65 minutes of performance on four channels,
 # watched for memory, threads, open files, drops and missed locks. See the test's header.
 add_executable(StemDeckSoak EXCLUDE_FROM_ALL tests/stemdeck_soak.cpp)

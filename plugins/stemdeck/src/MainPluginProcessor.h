@@ -291,6 +291,11 @@ public:
     // (a few ms) for the master's delayed tail to come out live and record it. False
     // when callbacks are known to have stopped (prepareToPlay).
     juce::File stopMasterRecording (bool waitForMasterTail = true);
+    // The last stop: samples of the master's tail still to come at the stop, and how
+    // many of them no callback delivered, so they were written by the fallback (the
+    // limiter's held samples exact, a master plug-in's held samples as silence).
+    int getLastMasterTailToCome() const noexcept { return lastMasterTailToCome; }
+    int getLastMasterTailFallback() const noexcept { return lastMasterTailFallback; }
     bool isMasterRecording() const noexcept { return recordingSessionActive.load (std::memory_order_acquire); }
     juce::File getMasterRecordingTarget() const { return masterRecorder.getTargetFile(); }
     juce::File getMicRecordingTarget() const { return micRecorder.getTargetFile(); }
@@ -444,6 +449,11 @@ public:
     // (its files and stream are laid out per channel), so both are refused mid-take.
     juce::String whyChannelCannotBeAdded (ChannelType type = ChannelType::trackDeck) const;
     juce::String whyChannelCannotBeRemoved (int index) const;
+    // Half a second after a channel is cleared or a song replaced: frees retired audio
+    // and hands the freed pages back to the OS. macOS malloc keeps large freed blocks
+    // dirty for reuse, and they count in the process footprint (1.5 GB of a 2.0 GB
+    // footprint with every channel cleared, StemDeckMemoryCycle, 2026-12-17).
+    void releaseFreedMemorySoon();
     // ── Live MIDI capture (edit what you played, after you played it) ────────
     // Runs alongside master recording; notes are timestamped in samples and
     // converted to beats on read, so a later tempo change re-renders correctly.
@@ -1066,6 +1076,8 @@ private:
     // down; this flag (kept alive by each closure's shared_ptr copy) is cleared FIRST in
     // the destructor so a late closure skips instead of touching freed state.
     std::shared_ptr<std::atomic<bool>> aliveFlag { std::make_shared<std::atomic<bool>> (true) };
+    std::atomic<bool> memoryReleaseQueued { false };
+    int lastMasterTailToCome = 0, lastMasterTailFallback = 0;
 
     ArrangementPlayer arrangementPlayer;
     MidiClipPlayer    midiClipPlayer;
