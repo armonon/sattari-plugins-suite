@@ -85,7 +85,8 @@ struct TrackAnalysis
     // rows stay, and a take pinned to one still gets it by its analysisVersion.
     //   1  up to 2026-12-17: DSP beats one hop and half a window early (1536 samples)
     //   2  DSP beats at the window centre; neural downbeat and meter from the whole song
-    static constexpr int kMethod = 2;
+    //   3  2026-12-18: the DSP tempo curve stays within 15% of the song's tempo
+    static constexpr int kMethod = 3;
     int method = kMethod;
 
     bool hasKey() const noexcept { return keyPitchClass >= 0 && keyPitchClass < 12 && keyConfidence > 0.0f; }
