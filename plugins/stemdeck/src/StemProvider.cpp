@@ -1,3 +1,4 @@
+#include "LargeAudioBuffer.h"
 #include "StemProvider.h"
 #include "AppleStemSupport.h"
 #include <thread>
@@ -394,7 +395,7 @@ private:
                 || reader->bitsPerSample != 32 || ! reader->usesFloatingPointData
                 || reader->lengthInSamples != region.frameCount) return invalid();
             auto& audio = window->stems[(size_t) stem];
-            audio.setSize (2, region.frameCount);
+            stemdeck::largebuf::allocate (audio, window->stemPages[(size_t) stem], 2, region.frameCount);
             if (! reader->read (&audio, 0, region.frameCount, 0, true, true)) return invalid();
             for (int channel = 0; channel < 2; ++channel)
                 for (int sample = 0; sample < region.frameCount; ++sample)
@@ -1043,7 +1044,8 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
     const int laneOf[4] = { DeckPlayer::drumsStem, DeckPlayer::bassStem,
                             DeckPlayer::musicStem, DeckPlayer::vocalsStem };
     std::array<juce::AudioBuffer<float>, 4> acc;
-    for (auto& a : acc) { a.setSize (2, juce::jmax (1, len)); a.clear(); }
+    std::array<std::shared_ptr<void>, 4> accPages;   // full-length: on pages of their own (zeroed)
+    for (size_t s = 0; s < acc.size(); ++s) stemdeck::largebuf::allocate (acc[s], accPages[s], 2, juce::jmax (1, len));
     auto prepared = std::make_shared<ProgressiveStemBuffer>();
     prepared->sampleRate = sr;
 
@@ -1058,7 +1060,12 @@ bool StemProvider::runNeuralSeparationStreaming (const juce::File& sourceFile, c
         auto window = std::make_shared<ProgressiveStemBuffer::Window>();
         window->start = start;
         window->publishedMs = juce::Time::getMillisecondCounterHiRes();
-        for (int s = 0; s < 4; ++s) window->stems[(size_t) s] = *segs[s];
+        for (int s = 0; s < 4; ++s)
+        {
+            auto& dst = window->stems[(size_t) s];
+            stemdeck::largebuf::allocate (dst, window->stemPages[(size_t) s], segs[s]->getNumChannels(), segs[s]->getNumSamples());
+            for (int c = 0; c < segs[s]->getNumChannels(); ++c) dst.copyFrom (c, 0, *segs[s], c, 0, segs[s]->getNumSamples());
+        }
         auto next = std::make_shared<ProgressiveStemBuffer> (*prepared);
         next->windows.push_back (std::move (window));
         if (next->windows.size() > ProgressiveStemBuffer::maxWindows)

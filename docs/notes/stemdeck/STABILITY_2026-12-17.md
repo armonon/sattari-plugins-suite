@@ -158,9 +158,41 @@ test runs the audio on for 2 s and waits until live malloc holds still for 1 s
 - The load run's slope comes from one allocator step (1262 at cycle 3 to 1583 at cycle
   5, then 1583.3 for six cycles running). It fails the rule as written and is reported
   as a fail. It is malloc's high-water mark, not held objects.
-- About 1.2-1.5 GB of the cleared footprint is still freed memory macOS malloc keeps;
-  `malloc_zone_pressure_relief` frees 0 more by then. Taking that down needs large
-  audio buffers allocated outside malloc (mmap). Not done.
+- **Load, 20 cycles (2026-12-18):** cleared 609, then 1338-1471 from cycle 2 on
+  (two dips, 1052 and 1109). Slope over cycles 6-20: **-6.4 MB/cycle, a pass** by
+  the rule set for this run (flat after the one step). The 10-cycle "rise" check reads
+  +832 MB there only because cycle 1 came out unusually low.
+
+**Big buffers on their own pages (2026-12-18).** `LargeAudioBuffer.h`
+(`stemdeck::largebuf::allocate`): a buffer of 1 MB or more is mmapped and unmapped
+when its owner goes, so it never enters malloc's cache. Used for the decoded song
+(`_Loading`), the song a print reads back (`StemPrint::decode`, one line), the tempo
+export's song (`_Transport`, one line), the chunked reader's cache, AI stem regions
+and their accumulators (`StemProvider`). Heap fallback on Windows and on a failed map.
+Nothing on the audio thread allocates. Same song, same modes, 10 cycles:
+
+| cleared footprint | before (after fix 1) | with mmap buffers |
+|---|---|---|
+| load | 1262-1583 MB | 1327-1373 MB (dips 999, 1330; one 1567), slope -27.9 ok |
+| take + prints | 1692-1743 MB | 1343-1605 MB (two at 1016), slope -42.7 ok |
+| take + Arrange | 1554-1887 MB | 1353-1366 MB (one 1028), slope **+21.0 FAIL** |
+
+- The gain is 100-400 MB, not the 1.2 GB hoped for. The Arrange fail is one low
+  cycle 2 (1028); cycles 3-10 go 1366 -> 1353.
+- **What is left is still malloc's freed-block cache, from buffers not on this list.**
+  Take mode, 3 cycles, `vmmap`: `MALLOC_LARGE (empty)` 789 MB, live malloc 283 MB,
+  footprint 1.0 GB. The same run with `MallocLargeCache=0` (an environment switch, set
+  before launch): **cleared 237 MB** (352 on one cycle), peak 1.6 -> 1.1 GB. So it is
+  not held memory, and it is reused next load. Which allocations fill that cache is
+  not yet known (candidates: analysis and waveform vectors, the fast-stem whole-track
+  run, print output blocks, recorders). Finding them needs malloc stack logging and
+  touches files beyond the buffer owners; stopped there as asked.
+- The switch cannot be set by a plug-in. For the stand-alone app it could go in the
+  bundle's `LSEnvironment`; not done, and its CPU cost is not measured.
+- Checks after the change: `StemDeckStemPrint` STEM_PRINT_OK, `StemDeckReplayHash`
+  REPLAYHASH_OK, `StemDeckLongAudioTest` LONG_AUDIO_STREAM_OK, Blocks Arrange
+  (`StemDeckEditorRender ... arranger 0 blocks-arrange`) exit 0, -112.8 dB after the
+  blend. Generated audio except the memory runs.
 - The 4.9 GB the soak saw after cycle 2 (4 channels) was before this fix; the soak has
   not been rerun.
 

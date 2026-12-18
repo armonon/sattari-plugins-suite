@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LargeAudioBuffer.h"
 #include <JuceHeader.h>
 #include <atomic>
 #include "BeatSyncEngine.h"
@@ -38,6 +39,7 @@ public:
         // Names this load across threads without sharing ownership (StemPrint's log).
         std::uint32_t identity = nextIdentity();
         juce::AudioBuffer<float> audio;
+        std::shared_ptr<void> audioPages;   // owns `audio`'s samples when large (LargeAudioBuffer.h)
         std::shared_ptr<ChunkedAudioFile> streamed;
         std::shared_ptr<const ProgressiveStemBuffer> progressive;
         std::shared_ptr<const LoadedAudio> originalMix;

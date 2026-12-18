@@ -1,3 +1,4 @@
+#include "LargeAudioBuffer.h"
 #include "StemPrint.h"
 #include "RealTimeStemSeparator.h"
 #include "MasterFx.h"
@@ -449,7 +450,7 @@ std::shared_ptr<DeckPlayer::LoadedAudio> decode (juce::AudioFormatManager& forma
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
     if (reader == nullptr || reader->lengthInSamples < 2 || reader->lengthInSamples > std::numeric_limits<int>::max()) return {};
     auto audio = std::make_shared<DeckPlayer::LoadedAudio>();
-    audio->audio.setSize ((int) juce::jmin (2u, reader->numChannels), (int) reader->lengthInSamples);
+    stemdeck::largebuf::allocate (audio->audio, audio->audioPages, (int) juce::jmin (2u, reader->numChannels), (int) reader->lengthInSamples);
     if (! reader->read (&audio->audio, 0, (int) reader->lengthInSamples, 0, true, true)) return {};
     audio->sourceSampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
     audio->logicalLengthSamples = reader->lengthInSamples;

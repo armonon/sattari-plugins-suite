@@ -1,4 +1,5 @@
 // Audio decode, deck/stem/pad loading, library preview, AI stems and analysis refinement.
+#include "LargeAudioBuffer.h"
 #include "MainPluginProcessorInternal.h"
 #include "PerformanceLogTypes.h"
 #include "ChannelNaming.h"
@@ -82,7 +83,7 @@ std::shared_ptr<DeckPlayer::LoadedAudio> MainPluginProcessor::decodeAudioFile (c
     }
     else
     {
-        loaded->audio.setSize (sourceChannels, (int) reader->lengthInSamples);
+        stemdeck::largebuf::allocate (loaded->audio, loaded->audioPages, sourceChannels, (int) reader->lengthInSamples);
         if (! reader->read (&loaded->audio, 0, (int) reader->lengthInSamples, 0, true, true))
             return {};
     }

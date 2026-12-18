@@ -1,4 +1,5 @@
 // Arrangement playback, MIDI/sampler, slip, automix, seek, cues, markers, loops, tap tempo.
+#include "LargeAudioBuffer.h"
 #include "MainPluginProcessorInternal.h"
 #include "PerformanceLogTypes.h"
 #include "ChannelNaming.h"
@@ -310,7 +311,7 @@ void MainPluginProcessor::loadSamplerFileAsync(int index,const juce::File& file)
         if(reader&&reader->sampleRate>0&&reader->lengthInSamples>1&&reader->lengthInSamples/reader->sampleRate<=60
            &&reader->lengthInSamples*2*sizeof(float)<=64*1024*1024)
         {
-            audio=std::make_shared<DeckPlayer::LoadedAudio>();audio->audio.setSize(2,(int)reader->lengthInSamples);
+            audio=std::make_shared<DeckPlayer::LoadedAudio>();stemdeck::largebuf::allocate(audio->audio,audio->audioPages,2,(int)reader->lengthInSamples);
             audio->sourceSampleRate=reader->sampleRate;audio->path=file.getFullPathName();audio->displayName=file.getFileNameWithoutExtension();
             if(!reader->read(&audio->audio,0,audio->audio.getNumSamples(),0,true,true))audio.reset();
         }
