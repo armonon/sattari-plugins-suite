@@ -78,7 +78,12 @@ void MainPluginEditor::ArrangementRecorderView::reloadClipThumbs()
 juce::ValueTree MainPluginEditor::ArrangementRecorderView::toState() const
 {
     juce::ValueTree root ("ARRANGEMENT");
-    root.setProperty ("schemaVersion", 4, nullptr);
+    // 5 (2026-12-17): a row may carry a pitch ("pitchSt"), and its stem blocks name the
+    // pitched render as "file" and the print as "printFile". Written only then, so an
+    // arrangement without a pitched row stays byte for byte what 4 wrote. A version-4
+    // build reads 5: it plays the pitched renders, and does not know the row's pitch.
+    const bool pitched = std::any_of (lanePitch.begin(), lanePitch.end(), [] (int st) { return st != 0; });
+    root.setProperty ("schemaVersion", pitched ? 5 : 4, nullptr);
     root.setProperty ("mode", (int) mode, nullptr);
     root.setProperty ("visibleLanes", visibleLanes, nullptr);
     root.setProperty ("overlapMode", (int) overlapMode, nullptr);
@@ -106,10 +111,15 @@ juce::ValueTree MainPluginEditor::ArrangementRecorderView::toState() const
         lt.setProperty ("muted",  laneMuted[(size_t) lane],  nullptr);
         lt.setProperty ("soloed", laneSoloed[(size_t) lane], nullptr);
         lt.setProperty ("gainDb", (double) laneGainDb[(size_t) lane], nullptr);
+        // Added 2026-12-17, written only when set: older builds ignore it and play the row
+        // at the pitch it was performed in.
+        if (lanePitch[(size_t) lane] != 0) lt.setProperty ("pitchSt", lanePitch[(size_t) lane], nullptr);
         for (const auto& c : clips[(size_t) lane])
         {
             juce::ValueTree ct ("CLIP");
-            ct.setProperty ("file",      c.file.getFullPathName(), nullptr);
+            const auto played = playedFile (lane, c);
+            ct.setProperty ("file",      played.getFullPathName(), nullptr);
+            if (played != c.file) ct.setProperty ("printFile", c.file.getFullPathName(), nullptr);
             ct.setProperty ("dur",       c.durationSeconds,        nullptr);
             ct.setProperty ("trimStart", c.trimStartSeconds,       nullptr);
             ct.setProperty ("trimEnd",   c.trimEndSeconds,         nullptr);
@@ -270,6 +280,7 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
     laneMuted.fill (false);
     laneSoloed.fill (false);
     laneGainDb.fill (0.0f);
+    lanePitch.fill (0);
     slotStates.fill (SlotState::Idle);
     launcherClipPerLane.fill (-1);
     for (auto& automation : editAuto) automation = {};
@@ -413,12 +424,13 @@ void MainPluginEditor::ArrangementRecorderView::fromState (const juce::ValueTree
         laneGainDb[(size_t) lane] = juce::jlimit (
             stemdeck::gainscale::kMinDb, stemdeck::gainscale::kMaxDb,
             (float) finiteOr ((double) lt.getProperty ("gainDb", 0.0), 0.0));
+        lanePitch[(size_t) lane] = juce::jlimit (-12, 12, (int) lt.getProperty ("pitchSt", 0));
         for (int j = 0; j < lt.getNumChildren(); ++j)
         {
             const auto ct = lt.getChild (j);
             if (! ct.hasType ("CLIP")) continue;
             LaneClip c;
-            c.file                 = juce::File (ct.getProperty ("file").toString());
+            c.file                 = juce::File (ct.getProperty (ct.hasProperty ("printFile") ? "printFile" : "file").toString());
             c.durationSeconds = juce::jmax (
                 0.0, finiteOr ((double) ct.getProperty ("dur", 0.0), 0.0));
             if (c.durationSeconds <= 0.0)

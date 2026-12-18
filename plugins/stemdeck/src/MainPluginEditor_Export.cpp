@@ -69,7 +69,7 @@ bool MainPluginEditor::mixdownClipFor (int lane, const ArrangementRecorderView::
     const double start = juce::jlimit (0.0, clip.durationSeconds, clip.trimStartSeconds);
     const double end = juce::jlimit (start, clip.durationSeconds, clip.trimEndSeconds > 0.0 ? clip.trimEndSeconds : clip.durationSeconds);
     if (end - start <= 0.001) return false;
-    mix.file = clip.file;
+    mix.file = arrangementView.playedFile (lane, clip);      // a pitched row plays its re-render
     mix.timelineStart = clip.timelineStartSeconds;
     mix.sourceStart = start;
     mix.length = end - start;
@@ -158,7 +158,7 @@ MainPluginEditor::buildArrangementExportPlan (const std::function<bool (int)>& l
                 printed.push_back ({ clips.size(), lane, &clip });
                 if (redriveFor)
                 {
-                    mix.redrive = redriveFor (*clip.performed->channel, clip.performed->stem);
+                    mix.redrive = redriveFor (*clip.performed->channel, clip.performed->stem, arrangementView.getLanePitch (lane));
                     ++(mix.redrive != nullptr ? lastRedrivenClips : lastStretchedPrintClips);
                 }
             }
@@ -311,6 +311,7 @@ bool MainPluginEditor::exportArrangementMixdownTo (const juce::File& destination
                                                    const std::function<bool (int)>& laneFilter,
                                                    std::function<void (const ArrangementExportResult&)> onDone)
 {
+    if (juce::String pitching; rowPitchPending (pitching)) return false;      // the row would export unpitched
     auto plan = buildArrangementExportPlan (laneFilter, targetBpm);
     if (plan->empty() || activeExport != nullptr) return false;
     startArrangementExport (std::move (plan), destination, targetBpm, std::move (onDone));
@@ -422,6 +423,14 @@ juce::File MainPluginEditor::exportFolderSuggestion() const
 
 bool MainPluginEditor::exportIsBusy()
 {
+    // A row being pitched plays its print until the render lands; an export now would
+    // not have the pitch in it.
+    if (juce::String pitching; activeExport == nullptr && rowPitchPending (pitching))
+    {
+        showExportResult ("Wait a moment: " + pitching + ". The export starts once it is done.", true);
+        recordStatus.setText (pitching + ". Export when it is done.", juce::dontSendNotification);
+        return true;
+    }
     if (activeExport == nullptr) return false;
     showExportResult ("Wait for the export that is running, or cancel it first.", true);
     return true;

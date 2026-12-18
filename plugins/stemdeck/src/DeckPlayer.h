@@ -74,6 +74,11 @@ public:
     // The host is rendering offline: wait for the disk instead of printing silence.
     void setOfflineReads (bool shouldWait) noexcept { offlineReads.store (shouldWait, std::memory_order_relaxed); }
     std::atomic<bool> offlineReads { false };
+    // A render of one stem alone (a stem print, a row-pitch re-drive: StemPrint.cpp).
+    // When only one lane sounds and it is pitched, Rubber Band plays it at its own pitch
+    // (the channel's times the stem's). Live playback is unchanged.
+    void setStemAloneRender (bool alone) noexcept { stemAloneRender.store (alone, std::memory_order_relaxed); }
+    std::atomic<bool> stemAloneRender { false };
     // Non-realtime only: compute fast-tier windows a progressive lane is missing
     // near the playhead, from the source file, with the worker's own function, so
     // a replay or bounce plays the windows live playback had (or would have had).

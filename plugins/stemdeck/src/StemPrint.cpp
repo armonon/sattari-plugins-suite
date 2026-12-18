@@ -558,6 +558,7 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
     // here the print runs that much past the take and drops the front, so it stays on
     // the take's grid with the dry stems and the clean recording.
     const bool whole = stem == kWholeChannel;
+    player.setStemAloneRender (! whole);   // one stem: its pitch through Rubber Band (DeckPlayer.cpp)
     if (! whole && ! juce::isPositiveAndBelow (stem, kStems)) return false;
     static const std::vector<InsertMove> noMoves;
     auto* inserts = whole ? nullptr : spec.inserts[(size_t) stem].chain.get();

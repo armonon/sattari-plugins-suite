@@ -122,6 +122,7 @@ bool MainPluginEditor::ArrangementRecorderView::applyStemPrints (const std::vect
         editAuto[(size_t) lane] = {};
         laneMuted[(size_t) lane] = laneSoloed[(size_t) lane] = false;
         laneGainDb[(size_t) lane] = 0.0f;
+        lanePitch[(size_t) lane] = 0;
     }
     for (const auto& c : channels)
     {

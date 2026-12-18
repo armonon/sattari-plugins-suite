@@ -32,6 +32,19 @@ struct StemRedrive final : stemdeck::offline::MixdownRedrive
     { return sp::renderStem (spec, stem, destination, cancelled, progress); }
 };
 
+} // namespace
+
+// A row's pitch on one stem of a re-drive: added to the stem's own pitch at every
+// instruction, as if its pitch knob had been there all through the take.
+void MainPluginEditor::addStemPitch (stemdeck::stemprint::RenderSpec& spec, int stem, int semitones)
+{
+    if (semitones == 0 || ! juce::isPositiveAndBelow (stem, sp::kStems)) return;
+    const auto lane = (size_t) sp::kPlayerLane[(size_t) stem];
+    for (auto& d : spec.drive) d.stemPitch[lane] = juce::jlimit (-12.0f, 12.0f, d.stemPitch[lane] + (float) semitones);
+}
+
+namespace
+{
 // Linear between points, held past the ends; 1 when there are none. As the mixdown reads it.
 float pointAt (const Points& p, double t)
 {
@@ -76,7 +89,7 @@ MainPluginEditor::RedriveFor MainPluginEditor::makeRedriveFor (double targetBpm)
         {
             auto loaded = std::make_shared<std::map<juce::String, std::shared_ptr<const sp::Redrive>>>();
             auto made = std::make_shared<std::map<juce::String, std::shared_ptr<StemRedrive>>>();
-            redriveFor = [this, map, loaded, made] (const sp::ChannelTake& take, int stem) -> std::shared_ptr<stemdeck::offline::MixdownRedrive>
+            redriveFor = [this, map, loaded, made] (const sp::ChannelTake& take, int stem, int semitones) -> std::shared_ptr<stemdeck::offline::MixdownRedrive>
             {
                 auto source = take.redrive;
                 const auto name = take.redriveFile.isNotEmpty() ? take.redriveFile : take.source;
@@ -86,10 +99,11 @@ MainPluginEditor::RedriveFor MainPluginEditor::makeRedriveFor (double targetBpm)
                     source = (*loaded)[name];
                 }
                 if (source == nullptr) return {};
-                const auto id = name + "#" + juce::String (stem);
+                const auto id = name + "#" + juce::String (stem) + (semitones != 0 ? "@" + juce::String (semitones) : juce::String());
                 if (const auto it = made->find (id); it != made->end()) return it->second;
                 juce::String why;
                 auto spec = processorRef.makeRedriveSpec (*source, stem, *map, why);
+                addStemPitch (spec, stem, semitones);        // the row's pitch, in the same one stretch
                 std::shared_ptr<StemRedrive> r;
                 if (why.isEmpty())
                 {
@@ -148,7 +162,7 @@ void MainPluginEditor::playChannelsWhole (std::vector<MixdownClip>& clips, const
         std::shared_ptr<stemdeck::offline::MixdownRedrive> wholeRedrive;
         if (redriveFor)
         {
-            wholeRedrive = redriveFor (channel, sp::kWholeChannel);
+            wholeRedrive = redriveFor (channel, sp::kWholeChannel, 0);
             if (wholeRedrive == nullptr) continue;
         }
         std::array<sp::Spans, sp::kStems> asPlayed, edited;
@@ -163,7 +177,7 @@ void MainPluginEditor::playChannelsWhole (std::vector<MixdownClip>& clips, const
             bool drawn = false;
             if (automation != nullptr) for (const auto& curve : automation->curves) drawn = drawn || ! curve.empty();
             if (std::abs (clip.timelineStartSeconds - clip.trimStartSeconds) > 1.0e-4 || std::abs (clip.gainDb) > 0.01f
-                || std::abs (arrangementView.getLaneGainDb (b->lane)) > 0.01f || drawn)
+                || std::abs (arrangementView.getLaneGainDb (b->lane)) > 0.01f || arrangementView.getLanePitch (b->lane) != 0 || drawn)
             {
                 e.emplace_back (from, to);   // moved, louder or quieter: all of it
                 continue;

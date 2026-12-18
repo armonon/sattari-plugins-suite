@@ -466,6 +466,7 @@ private:
             std::array<int, numLanes> allAutoTarget {};
             std::array<bool, numEditableLanes> allMuted {}, allSoloed {};
             std::array<float, numEditableLanes> allGainDb {};
+            std::array<int, numEditableLanes> allPitch {};
             std::array<TrackState, numEditableLanes> allTracks {};
             int savedVisibleLanes = 1;
             Mode savedMode = Mode::Idle;
@@ -599,6 +600,22 @@ private:
                        ? juce::Decibels::decibelsToGain (laneGainDb[(size_t) lane]) : 1.0f;
         }
         float getLaneGainDb (int lane) const noexcept { return juce::isPositiveAndBelow (lane, numEditableLanes) ? laneGainDb[(size_t) lane] : 0.0f; }
+        int getLanePitch (int lane) const noexcept { return juce::isPositiveAndBelow (lane, numEditableLanes) ? lanePitch[(size_t) lane] : 0; }
+        // A stem block's print rendered again at the row's pitch, beside the print.
+        static juce::File pitchedFile (const juce::File& print, int semitones)
+        {
+            return semitones == 0 ? print
+                 : print.getSiblingFile (print.getFileNameWithoutExtension() + (semitones > 0 ? ".up" : ".down")
+                                         + juce::String (std::abs (semitones)) + "st.flac");
+        }
+        // The file a clip plays: its pitched render once it exists, else the clip's own.
+        juce::File playedFile (int lane, const LaneClip& c) const
+        {
+            const int st = getLanePitch (lane);
+            if (st == 0 || c.performed == nullptr) return c.file;
+            const auto f = pitchedFile (c.file, st);
+            return f.existsAsFile() ? f : c.file;
+        }
         void  setLaneGainDb (int lane, float db)
         {
             if (! juce::isPositiveAndBelow (lane, numEditableLanes)) return;
@@ -796,6 +813,7 @@ private:
         int  fileDragLane = -1;   // lane currently under a file drag (for highlight)
         std::array<bool, numEditableLanes> laneMuted {}, laneSoloed {};
         std::array<float, numEditableLanes> laneGainDb {};   // 0 dB default
+        std::array<int, numEditableLanes> lanePitch {};      // semitones; a stem row plays a re-render (MainPluginEditor_RowPitch.cpp)
         std::array<TrackState, numEditableLanes> trackStates {};
         std::array<juce::Rectangle<int>, numEditableLanes> muteBtnRects {}, soloBtnRects {},
                                                                armBtnRects {}, monitorBtnRects {},
@@ -1123,6 +1141,12 @@ private:
     void wireMixer();
     void refreshMixer();
     std::pair<int, int> crossfadePair() const;   // slots on the left and right ends
+    // "Match key" (MainPluginEditor_Blocks.cpp): the moving side of the crossfade takes a
+    // key-locked pitch that sits with the other side. Only that channel's Pitch moves.
+    struct KeyMove { bool can = false; int slot = -1, leader = -1; float pitch = 0.0f; juce::String title, said; };
+    KeyMove planKeyMatch (bool moveRight) const;
+    bool matchKeyNow();
+    void pushKeysStep (const juce::String& label, int slot);    // undo step: that channel's key settings
     std::vector<int> boardChannels;             // board column -> channel list index
     bool isPerformSurfaceActive() const;
     bool wantsChannelBoard() const;
@@ -1155,6 +1179,33 @@ private:
     void refreshBlocksArrange();
     void serviceStemPrints();
     void editBlock (const juce::String& label, const std::function<bool()>& edit);   // one undo step, heard at once
+    // One undo step that changes the clips themselves (move, split, delete): a copy of the
+    // whole arrangement is changed and put back, then committed under `label`.
+    bool editClips (const juce::String& label, const std::function<bool (ArrangementRecorderView::LaneSnapshot&)>& change);
+    juce::String blockName (int lane, int clip) const;        // "Vocals, block 2"
+    juce::String rowName (int lane) const;                    // "Vocals"
+    struct Said { stemdeck::blocks::MixSentence words; double until = 0.0; } blockSaid;   // what the last edit did
+    void sayBlocks (const juce::String& headline, const juce::String& detail = "Cmd-Z brings it back.");
+    double blockMoveFrom = 0.0;                 // where a moved block started
+    float rowLevelFrom = 0.0f;                  // a row level drag's starting value
+    ArrangementRecorderView::LaneSnapshot rowLevelBefore;
+    // Row pitch (MainPluginEditor_RowPitch.cpp): a stem row rendered again from its song
+    // at the take's tempo with the row's pitch on that stem. Renders run off the message
+    // thread; the row plays its print until its render lands, and exports wait for it.
+public:
+    // Public only so the render job in MainPluginEditor_RowPitch.cpp can name it.
+    struct RowPitchRender { std::atomic<float> progress { 0.0f }; std::atomic<int> state { 0 }; juce::String why; juce::String row; int semitones = 0; bool announced = false; };
+private:
+    std::map<juce::String, std::shared_ptr<RowPitchRender>> rowPitchRenders;   // by the file it writes
+    std::map<juce::String, std::shared_ptr<const stemdeck::stemprint::Redrive>> rowPitchSources;
+    std::unique_ptr<juce::ThreadPool> rowPitchPool;
+    juce::String rowPitchWhy (int lane) const;                // empty: this row can be pitched
+    juce::String rowPitchBusy (int lane) const;               // "Pitching bass, 40%" while it renders
+    void setRowPitch (int lane, int semitones);
+    void ensureRowPitchRenders();                             // start any render a row's pitch needs
+    bool rowPitchPending (juce::String& what) const;
+    void serviceRowPitch();                                   // UI tick: a finished render is heard
+    static void addStemPitch (stemdeck::stemprint::RenderSpec&, int stem, int semitones);
     void refreshChannelBoard();
     void pushBoardPeaks (int deckSlot);
     bool deckHasWholeStems (int deckSlot) const;   // finished stems, not pieces or quick stems
@@ -1211,7 +1262,8 @@ private:
     // targetBpm as in startArrangementExport (0 = performed tempo).
     std::shared_ptr<ArrangementExportPlan> buildArrangementExportPlan (const std::function<bool (int)>& laneFilter, double targetBpm = 0.0);
     struct PrintedBlockRef { size_t mix; int lane; const ArrangementRecorderView::LaneClip* clip; };
-    using RedriveFor = std::function<std::shared_ptr<stemdeck::offline::MixdownRedrive> (const stemdeck::stemprint::ChannelTake&, int stem)>;
+    // semitones: the row's pitch, added to the stem's own (0 for a whole channel).
+    using RedriveFor = std::function<std::shared_ptr<stemdeck::offline::MixdownRedrive> (const stemdeck::stemprint::ChannelTake&, int stem, int semitones)>;
     // redriveFor set: a tempo re-export, where the channel is rendered again from its source.
     void playChannelsWhole (std::vector<stemdeck::offline::MixdownClip>&, const std::vector<PrintedBlockRef>&, const RedriveFor& redriveFor);
     std::vector<std::pair<double, double>> exportTempoCurve (double& performedBpm, bool& assumed) const;
@@ -1480,6 +1532,14 @@ private:
     // Enable/disable the +CH / -CH buttons at the pool limits and show the count.
     void refreshChannelButtons();
     void openDeckChooser (int deckIndex);
+    // The first song into an empty project sets the project tempo, rounded to 0.01, and
+    // follows its neural refinement, until anything plays, a second song loads, a take
+    // is recorded or the user sets a tempo. Written through the captured parameter.
+    // Done here, on the user's load path, not in the processor: replays and tests that
+    // load through the processor keep the tempo they were recorded at.
+    struct FirstSongTempo { int slot = -1; float wrote = -1.0f; bool settled = false; juce::String stamp; bool analysed = false, lastWrite = false; } firstSongTempo;
+    void noteSongLoadForTempo (int slot);
+    void followFirstSongTempo();
     void requestDeckLoad (int deckIndex, const juce::File& file,
                           std::function<void(bool)> completion = {});
     void requestDeckStemLoad (int deckIndex, int stemLaneIndex, const juce::File& file);

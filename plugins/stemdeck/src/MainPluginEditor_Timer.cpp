@@ -84,6 +84,7 @@ void MainPluginEditor::timerCallback()
 {
     ++uiTimerTick;
     holdRestoredGrids();
+    followFirstSongTempo();
     const double heartbeatNowMs = juce::Time::getMillisecondCounterHiRes();
     const auto audioBlocks = processorRef.getProcessedAudioBlockCount();
     if (audioBlocks != lastAudioBlockCount)
