@@ -258,16 +258,21 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         masterKey.setSelectedId (1, juce::dontSendNotification);
     }
     masterKeyAttachment = std::make_unique<ComboBoxAttachment> (processorRef.parameters(), "masterKey", masterKey);
-    masterKey.setTooltip ("Project key - channels with key MATCH on transpose to sit in key with it");
+    masterKey.setTooltip ("The project key. Channels set to match the key move to it. Off: no channel is moved.");
     setupButton (masterKeyModeButton);
     masterKeyModeButton.setClickingTogglesState (true);
-    masterKeyModeButton.setTooltip ("Project key mode: major or minor (relative keys need no transpose)");
+    masterKeyModeButton.setTooltip ("Major or minor. Choose a project key first.");
+    masterKeyModeButton.setTitle ("Major or minor");
     masterKeyModeButton.onStateChange = [this]
     {
         const auto text = masterKeyModeButton.getToggleState() ? "min" : "maj";
         if (masterKeyModeButton.getButtonText() != text) masterKeyModeButton.setButtonText (text);
     };
     addAndMakeVisible (masterKeyModeButton);
+    // "maj" next to "Off" read as a setting that does something; it does nothing
+    // until a key is chosen, so it is greyed until then.
+    masterKey.onChange = [this] { masterKeyModeButton.setEnabled (masterKey.getSelectedId() > 1); };
+    masterKey.onChange();
     masterKeyModeAttachment = std::make_unique<ButtonAttachment> (processorRef.parameters(), "masterKeyMinor", masterKeyModeButton);
     setupButton (syncAllDecksButton);
     syncAllDecksButton.getProperties().set ("buttonRole", "sync");
