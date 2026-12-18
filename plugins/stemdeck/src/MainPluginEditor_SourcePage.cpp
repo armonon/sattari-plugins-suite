@@ -14,7 +14,6 @@ namespace
 {
 using Page = blk::BlocksSourceView;
 namespace gs = stemdeck::gainscale;
-juce::String dbText (float db) { return std::abs (db) < 0.05f ? juce::String ("0") : (db > 0.0f ? "+" : "") + juce::String (db, 1); }
 // One "Squash" control drives the compressor: off at 0, then a lower threshold and a
 // higher ratio together, up to -30 dB at 6:1.
 float squashRatio (float n)     { return 1.0f + 5.0f * n; }
@@ -58,7 +57,7 @@ void MainPluginEditor::refreshSourcePage()
     f.tone[Page::level] = gs::linearToControlNorm (gain);
     f.toneText[Page::level] = juce::String (juce::roundToInt (gain * 100.0f));
     for (auto [t, db] : { std::pair { Page::low, lo }, std::pair { Page::mid, md }, std::pair { Page::high, hi } })
-    { f.tone[t] = gs::bipolarDbToNorm (db, -24.0f, gs::kMaxDb); f.toneText[t] = dbText (db); }
+    { f.tone[t] = gs::bipolarDbToNorm (db, -24.0f, gs::kMaxDb); f.toneText[t] = gs::percentTextFromDb (db); }   // 100 = flat, as on the channel page and the mixer
     f.tone[Page::filter] = filt;
     f.toneText[Page::filter] = std::abs (filt - 0.5f) < 0.01f ? "Open" : filt < 0.5f ? "Lows" : "Highs";
     f.muteOn = processorRef.isChannelMuted (idx);

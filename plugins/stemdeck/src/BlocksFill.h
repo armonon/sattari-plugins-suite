@@ -168,11 +168,12 @@ public:
         g.setColour (T::c (T::fgMuted));
         g.setFont (T::ui (T::tCaption));
         int last = -100;
+        // Marks with their minus sign: "6" under "0" read as six above it.
         for (const int db : { 0, -6, -12, -24, -36, -48 })
         {
             const int y = yFor (juce::Decibels::decibelsToGain ((float) db));
             if (y - last < 12 || y > getHeight() - 6) continue;
-            g.drawText (juce::String (std::abs (db)), scale.withY (juce::jmax (0, y - 6)).withHeight (12), juce::Justification::centredLeft, false);
+            g.drawText (juce::String (db), scale.withY (juce::jmax (0, y - 6)).withHeight (12), juce::Justification::centredLeft, false);
             last = y;
         }
     }

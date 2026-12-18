@@ -445,10 +445,17 @@ public:
     {
         namespace T = stemdeck::tokens;
         // Not the vocal pink this once used: a stem colour means that stem and nothing else.
-        auto face = tone == Tone::clash ? T::c (T::barText).interpolatedWith (T::c (T::danger), 0.14f) : T::c (T::blockOff);
+        // A clash is said with red ink and a red outline on the plain chip: a pale red
+        // fill still read as the vocals block beside it.
+        auto face = T::c (T::blockOff);
         if (over || down) face = face.darker (down ? 0.10f : 0.04f);
         g.setColour (face);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+        if (tone == Tone::clash)
+        {
+            g.setColour (T::c (T::dangerInk));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), T::radiusControl, 2.0f);
+        }
         auto r = getLocalBounds().reduced (T::gap6, 0);
         g.setColour (T::c (tone == Tone::unsure ? T::warn : tone == Tone::clash ? T::dangerInk : T::fgPrimary));
         g.setFont (T::display (16.0f));
