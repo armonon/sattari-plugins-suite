@@ -631,6 +631,20 @@ target_link_libraries(StemDeckPerformanceFeatures
     PUBLIC juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
            juce::juce_recommended_warning_flags)
 
+# ── Workflow panels draw without hanging (Earlier versions froze on a time format) ──
+add_executable(StemDeckWorkflowPanels EXCLUDE_FROM_ALL
+    tests/stemdeck_workflow_panels.cpp)
+add_dependencies(StemDeckWorkflowPanels SattariStemDeck)
+target_include_directories(StemDeckWorkflowPanels PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckWorkflowPanels PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(StemDeckWorkflowPanels
+    PRIVATE juce::juce_audio_utils
+    PUBLIC juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
+           juce::juce_recommended_warning_flags)
+
 # ── Analysis cache round-trip (SQLite persistence of TrackAnalysis) ────────────
 add_executable(StemDeckAnalysisCacheTest
     EXCLUDE_FROM_ALL
@@ -1639,6 +1653,7 @@ if(BUILD_TESTING)
         StemDeckKeyDetectTest
         StemDeckAutomixTest
         StemDeckPerformanceFeatures
+        StemDeckWorkflowPanels
         StemDeckAnalysisCacheTest
         StemDeckLongAudioTest
         StemDeckSessionTest
