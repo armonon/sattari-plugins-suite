@@ -1,5 +1,9 @@
 #include "LibraryStore.h"
-#include <sqlite3.h>
+#if STEMDECK_USE_WINSQLITE
+ #include <winsqlite/winsqlite3.h>   // SQLite as Windows 10 and later ship it; without FTS5, search looks inside words (slower, and accents must match)
+#else
+ #include <sqlite3.h>
+#endif
 #include <map>
 #include <set>
 
