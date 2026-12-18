@@ -495,12 +495,16 @@ struct StemDeckArrangementTestAccess
         // ── 2. Perform the transition and record it ─────────────────────────
         std::cout << "perform at " << bpm << " BPM" << std::endl;
         set ("hostSync", 0.0f); set ("beatSync", 1.0f); set ("masterBpm", (float) bpm);
+        const float faderTop = std::getenv ("DEMO_FADER") != nullptr ? (float) juce::String (std::getenv ("DEMO_FADER")).getDoubleValue() : 1.0f;
         for (const char* deck : { "deckA", "deckB" })
         {
             const juce::String d (deck);
             // DEMO_NO_KEYLOCK=1: tape speed instead of key lock, to tell the stretcher's part
             // in a print or export difference from everything else.
-            set (d + "Sync", 1.0f); set (d + "KeyLock", std::getenv ("DEMO_NO_KEYLOCK") != nullptr ? 0.0f : 1.0f); set (d + "Fader", 1.0f);
+            set (d + "Sync", 1.0f); set (d + "KeyLock", std::getenv ("DEMO_NO_KEYLOCK") != nullptr ? 0.0f : 1.0f);
+            // DEMO_FADER=0.25: both channel faders down (-12 dB), so the master limiter does not
+            // act: tells a limiter difference from one before it (diagnostic, 2026-12-18).
+            set (d + "Fader", faderTop);
             if (! syncOnly) set (d + "StemFullGain", 0.0f);   // stems are in; with none the mix plays
         }
         set ("crossfader", 0.5f);
@@ -565,9 +569,9 @@ struct StemDeckArrangementTestAccess
                     if (seekAtPlay) proc.seekDeckSeconds (1, startB);
                     proc.setStemMutedDispatched (1, stem (0), true); set ("deckBFader", 0.0f); set ("deckBPlay", 1.0f);
                 }
-                if (t >= bBars * bar && t <= cutBars * bar) set ("deckBFader", (float) ((t - bBars * bar) / ((cutBars - bBars) * bar)));
+                if (t >= bBars * bar && t <= cutBars * bar) set ("deckBFader", faderTop * (float) ((t - bBars * bar) / ((cutBars - bBars) * bar)));
                 if (now (cutBars)) { proc.setStemMutedDispatched (0, stem (0), true); proc.setStemMutedDispatched (1, stem (0), false); }
-                if (t >= cutBars * bar && t <= fadeEndBars * bar) set ("deckAFader", (float) (1.0 - (t - cutBars * bar) / ((fadeEndBars - cutBars) * bar)));
+                if (t >= cutBars * bar && t <= fadeEndBars * bar) set ("deckAFader", faderTop * (float) (1.0 - (t - cutBars * bar) / ((fadeEndBars - cutBars) * bar)));
                 if (now (stopBars)) set ("deckAPlay", 0.0f);
                 audio.clear(); proc.processBlock (audio, midi);
                 if (blk % 188 == 187)   // every 2 s
@@ -686,6 +690,16 @@ struct StemDeckArrangementTestAccess
                                                   { "the whole take", 2.0, endBars * bar - 2.0 } })
             {
                 const auto like = compare (liveMaster, performed, rate, from, to);
+                {   // Diagnostic, 2026-12-18: B alone read 0.5 ms apart on every pair. The exact lag.
+                    const int i0 = (int) (from * rate), i1 = juce::jmin ((int) (to * rate), i0 + (int) (20.0 * rate));
+                    const auto lagFit = bestFit (liveMaster, performed, i0, i1, 96);
+                    note (juce::String ("export against the live master, ") + what + ", sample-accurate: best lag " + juce::String (lagFit.lag)
+                          + " samples, gain " + f2 (db (lagFit.gain)) + " dB, " + f1 (lagFit.leftDb) + " dB left over there (first 20 s)");
+                    juce::String per;
+                    for (double w = from; w + 4.0 <= to; w += 4.0)
+                        per << " " << juce::String (bestFit (liveMaster, performed, (int) (w * rate), (int) ((w + 4.0) * rate), 0).leftDb, 0);
+                    note (juce::String ("  left over per 4 s window from ") + f1 (from) + " s, dB:" + per);
+                }
                 note (juce::String ("export against the live master, ") + what + ": " + describe (like)
                       + (like.matched < like.windows ? "; windows with no clear match:" + unmatchedWindows (liveMaster, performed, rate, from, to) : juce::String()));
                 // Rule of 2026-12-17, set before the run: where nothing was edited the export
@@ -746,8 +760,22 @@ struct StemDeckArrangementTestAccess
             if (na > 0) afterDb /= na;
             note ("lane level against the print: " + f2 (beforeDb) + " dB before the old cut, " + f2 (afterDb) + " dB after, step at the cut "
                   + f2 (step) + " dB, largest 100 ms step " + f2 (worst) + " dB (" + juce::String (nb) + " / " + juce::String (na) + " windows with vocal)");
-            check (nb > 5 && na > 5, "there is vocal on both sides of the old cut to judge by");
-            check (std::abs (afterDb - beforeDb) < 1.0 && std::abs (step) < 1.0, "the vocal is continuous at the old cut: no gap, no level step over 1 dB");
+            // Needs vocal to judge by: more than 5 of the 100 ms steps on each side with the
+            // print over -60 dBFS. Until 2026-12-18 a song with no vocal there FAILED the
+            // first line and PASSED the second on empty averages (0 dB = 0 dB); both are
+            // now NOT GRADED instead (FMAK 121208: 0 / 0 steps; 112315: 3 / 11).
+            const juce::String vocalCount = juce::String (nb) + " steps with vocal before the cut and " + juce::String (na)
+                                          + " after, more than 5 each needed (print over -60 dBFS in a 100 ms step)";
+            if (nb > 5 && na > 5)
+            {
+                check (true, "there is vocal on both sides of the old cut to judge by");
+                check (std::abs (afterDb - beforeDb) < 1.0 && std::abs (step) < 1.0, "the vocal is continuous at the old cut: no gap, no level step over 1 dB");
+            }
+            else
+            {
+                skipped ("there is vocal on both sides of the old cut to judge by", "this song's vocal is (nearly) silent there: " + vocalCount);
+                skipped ("the vocal is continuous at the old cut: no gap, no level step over 1 dB", "nothing to judge by: " + vocalCount);
+            }
             // Sample-level: the largest jump across the cut against the jumps around it.
             double jump = 0.0, typical = 0.0;
             const int c0 = (int) (oldCut * rate);
@@ -793,8 +821,17 @@ struct StemDeckArrangementTestAccess
             const double refPrint = rmsOf (vocalPrintA, (int) (from * rate), (int) (0.5 * rate));
             note (juce::String (others.empty() ? "" : "A's block alone, ") + "at the new end: last 200 ms " + f1 (db (endRms)) + " dBFS, the 0.5 s before the fade " + f1 (db (refRms))
                   + " dBFS; the print there " + f1 (db (endPrint)) + " / " + f1 (db (refPrint)) + " dBFS");
-            check (endRms < 0.1 * refRms + 1.0e-5, "the vocal has faded out at its new end");
-            if (endPrint > 1.0e-4 && refPrint > 1.0e-4)
+            // Same rule as at the cut: the unfaded vocal print must be over -60 dBFS in the
+            // 0.5 s before the fade, or there is no vocal to fade (FMAK 112315: -69.4 dBFS).
+            // NOT GRADED then, never a pass (added 2026-12-18).
+            if (refPrint < 1.0e-3)
+            {
+                const auto why = "this song's vocal print is " + f1 (db (refPrint)) + " dBFS in the 0.5 s before the fade, under -60 dBFS";
+                skipped ("the vocal has faded out at its new end", why);
+                skipped ("against the print, the vocal is faded at its new end", why);
+            }
+            else check (endRms < 0.1 * refRms + 1.0e-5, "the vocal has faded out at its new end");
+            if (refPrint >= 1.0e-3 && endPrint > 1.0e-4)
             {
                 const double gainEnd = endRms / endPrint, gainBefore = refRms / refPrint;
                 note ("the export's gain over the print: " + f1 (db (gainEnd)) + " dB in the last 200 ms, " + f1 (db (gainBefore))
