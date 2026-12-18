@@ -167,10 +167,15 @@ juce::File MainPluginProcessor::stopMasterRecording (bool waitForMasterTail)
         const auto ticksPerMs = (double) juce::Time::getHighResolutionTicksPerSecond() / 1000.0;
         const auto sinceLast = (double) (juce::Time::getHighResolutionTicks()
                                          - lastCallbackTicks.load (std::memory_order_relaxed)) / ticksPerMs;
-        if (sinceLast < 250.0)
+        // Callbacks were running a moment ago: wait for them. A busy Mac can hold an
+        // audio thread back for well over 100 ms, and the old 130 ms wait then wrote
+        // what a master plug-in held as silence (StemDeckMasterAlignment failed under
+        // load, 2026-12-17). The tail normally lands in a few ms; the full wait is
+        // only spent when the audio really has stalled.
+        if (sinceLast < 1000.0)
         {
             const double rate = currentSampleRate > 0.0 ? currentSampleRate : 44100.0;
-            const double waitMs = juce::jmin (2000.0,
+            const double waitMs = juce::jlimit (1000.0, 2000.0,
                 1000.0 * (tailToCome + 4 * juce::jmax (1, preparedBlockSize)) / rate + 100.0);
             const auto until = juce::Time::getMillisecondCounterHiRes() + waitMs;
             while (masterTailRemaining.load (std::memory_order_acquire) > 0
@@ -182,6 +187,8 @@ juce::File MainPluginProcessor::stopMasterRecording (bool waitForMasterTail)
     {
         const juce::ScopedLock callbackBoundary (getCallbackLock());
         const int remaining = masterTailRemaining.load (std::memory_order_acquire);
+        lastMasterTailToCome = tailToCome;
+        lastMasterTailFallback = masterRecorder.isRecording() ? juce::jmax (0, remaining) : 0;
         if (remaining > 0 && masterRecorder.isRecording())
         {
             // No callback came. Write what would come out with the input silent from

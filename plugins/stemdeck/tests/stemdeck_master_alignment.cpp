@@ -130,10 +130,11 @@ double residualDb (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<fl
 
 // An input channel monitored to the master, recorded, with or without a latency insert
 // on the master, driven from this thread or from an audio thread of its own.
-void masterFileCase (const juce::File& dir, bool masterInsert, bool ownAudioThread)
+void masterFileCase (const juce::File& dir, bool masterInsert, bool ownAudioThread, int stallMs = 0)
 {
     const juce::String name = juce::String (masterInsert ? "300-sample insert on the master" : "no master insert")
-                            + (ownAudioThread ? ", audio on its own thread" : ", audio driven by the test");
+                            + (ownAudioThread ? ", audio on its own thread" : ", audio driven by the test")
+                            + (stallMs > 0 ? ", the audio thread stalls " + juce::String (stallMs) + " ms at the stop (a busy Mac)" : juce::String());
     std::cout << name << std::endl;
     MainPluginProcessor p;
     p.setPlayConfigDetails (2, 2, kRate, kBlock);
@@ -165,20 +166,34 @@ void masterFileCase (const juce::File& dir, bool masterInsert, bool ownAudioThre
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < kBlock; ++i) device.setSample (c, i, signalAt (at + i, 0));
         m.clear();
-        p.processBlock (device, m);
+        // Every JUCE host (AudioProcessorPlayer, the AU and VST3 wrappers) holds the
+        // callback lock around processBlock, and stopMasterRecording relies on it to
+        // keep an in-flight block apart from the stop. MA_HOST_LOCK=0 drops it, to show
+        // what happens without (the stop then races a block, and the tail is wrong).
+        static const bool hostLock = juce::SystemStats::getEnvironmentVariable ("MA_HOST_LOCK", "1") != "0";
+        if (hostLock)
+        {
+            const juce::ScopedLock sl (p.getCallbackLock());
+            p.processBlock (device, m);
+        }
+        else
+            p.processBlock (device, m);
         clock.fetch_add (kBlock);
     };
     for (int b = 0; b < 40; ++b) runBlock (midi);
 
-    const auto take = dir.getChildFile (juce::String (masterInsert ? "insert" : "plain") + (ownAudioThread ? "-thread" : "-test") + ".wav");
+    const auto take = dir.getNonexistentChildFile (juce::String (masterInsert ? "insert" : "plain") + (ownAudioThread ? "-thread" : "-test")
+                                                       + (stallMs > 0 ? "-stall" : ""), ".wav", false);
     juce::File masterFile, channelFile;
     if (ownAudioThread)
     {
+        std::atomic<bool> stall { false };
         std::thread audio ([&]
         {
             juce::MidiBuffer m;
             while (running.load())
             {
+                if (stall.exchange (false)) std::this_thread::sleep_for (std::chrono::milliseconds (stallMs));
                 runBlock (m);
                 std::this_thread::sleep_for (std::chrono::microseconds (500));
             }
@@ -191,7 +206,16 @@ void masterFileCase (const juce::File& dir, bool masterInsert, bool ownAudioThre
         waitBlocks (4);
         check (p.beginMasterRecording (take), "recording starts");
         waitBlocks (600);
+        if (stallMs > 0) stall = true;
         masterFile = p.stopMasterRecording();
+        // If the tail had to be written by the fallback, the audio thread did not run
+        // within the stop's wait: say so, rather than report a misaligned master.
+        check (p.getLastMasterTailFallback() == 0,
+               "the take's tail (" + juce::String (p.getLastMasterTailToCome()) + " samples) came from the audio thread"
+                   + (p.getLastMasterTailFallback() > 0
+                          ? " - " + juce::String (p.getLastMasterTailFallback()) + " were written by the fallback: the audio thread "
+                                "did not run for over a second after the stop (a stalled callback, e.g. a very busy Mac)"
+                          : juce::String()));
         waitBlocks (4);
         running.store (false);
         audio.join();
@@ -211,7 +235,16 @@ void masterFileCase (const juce::File& dir, bool masterInsert, bool ownAudioThre
     if (master.getNumSamples() == 0 || channel.getNumSamples() == 0) return;
     check (master.getNumSamples() == channel.getNumSamples(),
            "the master file is as long as the channel file (" + juce::String (master.getNumSamples()) + " / "
-               + juce::String (channel.getNumSamples()) + ")");
+               + juce::String (channel.getNumSamples()) + ", the take ran " + juce::String (p.getRecordedSamples()) + " samples)");
+    {
+        int first = -1;
+        const int m = juce::jmin (master.getNumSamples(), channel.getNumSamples());
+        for (int i = 0; i < m && first < 0; ++i)
+            for (int c = 0; c < 2; ++c)
+                if (std::abs (master.getSample (c, i) - channel.getSample (c, i)) > 1.0e-4f) { first = i; break; }
+        if (first >= 0)
+            std::cout << "  ..   the files first differ at sample " << first << " of " << m << " (" << (m - first) << " from the end)" << std::endl;
+    }
 
     const int n = juce::jmin (master.getNumSamples(), channel.getNumSamples());
     const auto [lag, corr] = bestLag (channel, master, 2000, n - 2000, 1500);
@@ -318,10 +351,26 @@ int main()
     juce::ScopedJuceInitialiser_GUI juce;
     const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("stemdeck-master-alignment", {}, false);
     dir.createDirectory();
+    // MA_REPEAT=n: run the own-thread insert case n times and count failures (it once
+    // failed under load in a suite run).
+    if (const int repeat = juce::SystemStats::getEnvironmentVariable ("MA_REPEAT", "0").getIntValue(); repeat > 0)
+    {
+        int failedRuns = 0;
+        for (int r = 0; r < repeat; ++r)
+        {
+            const int before = failures;
+            masterFileCase (dir, true, true);
+            if (failures > before) ++failedRuns;
+        }
+        std::cout << "REPEAT: " << failedRuns << " of " << repeat << " runs failed" << std::endl;
+        dir.deleteRecursively();
+        return failedRuns == 0 ? 0 : 1;
+    }
     masterFileCase (dir, false, false);
     masterFileCase (dir, false, true);
     masterFileCase (dir, true, true);
     masterFileCase (dir, true, false);
+    masterFileCase (dir, true, true, 300);
     cueCase (false, dir);
     cueCase (true, dir);
     dir.deleteRecursively();
