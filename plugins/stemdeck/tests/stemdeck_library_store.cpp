@@ -6,7 +6,11 @@
 // opened: the data folder is redirected before anything else happens.
 #include "MusicLibraryView.h"
 #include "MainPluginEditor.h"
-#include <sqlite3.h>
+#if STEMDECK_USE_WINSQLITE
+ #include <winsqlite/winsqlite3.h>
+#else
+ #include <sqlite3.h>
+#endif
 #include <iostream>
 
 namespace
