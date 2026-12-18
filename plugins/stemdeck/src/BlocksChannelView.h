@@ -8,7 +8,7 @@
 namespace stemdeck::blocks
 {
 
-class BlocksChannelView : public juce::Component, private juce::Timer
+class BlocksChannelView : public juce::Component
 {
 public:
     enum Tone { low, mid, high, filter, pitch, echo, reverb, numTones };
@@ -35,15 +35,18 @@ public:
         std::function<void (int cue, juce::ModifierKeys)> onCue;
         std::function<void (int beats)>                onLoop;
         std::function<BeatNow()>                       readBeat;
+        std::function<double()>                        readPosition;   // seconds, read every screen refresh
+        std::function<void (int section)>              onSection;
     } callbacks;
 
     BlocksChannelView()
     {
         namespace T = stemdeck::tokens;
         setComponentID ("blocks-channel");
+        setOpaque (true);
         setWantsKeyboardFocus (true);
         for (auto* b : { &back, &tools, &play, &loopOff, &sync, &keyLock }) addAndMakeVisible (*b);
-        for (auto* c : { (juce::Component*) &tempo, (juce::Component*) &key, (juce::Component*) &beats, (juce::Component*) &position }) addAndMakeVisible (*c);
+        for (auto* c : { (juce::Component*) &tempo, (juce::Component*) &key, (juce::Component*) &beats, (juce::Component*) &position, (juce::Component*) &sections }) addAndMakeVisible (*c);
         back.setTitle ("Back to the board");
         tools.setTooltip ("Every tool for this channel: plugins, effects on single stems, MIDI and beat grid editing");
         sync.setTooltip ("Play this channel at the project tempo");
@@ -57,6 +60,7 @@ public:
         keyLock.onClick = [this] { if (callbacks.onToggleKeyLock) callbacks.onToggleKeyLock(); };
         loopOff.onClick = [this] { if (callbacks.onLoopOff) callbacks.onLoopOff(); };
         position.onSeek = [this] (float n) { if (callbacks.onSeek) callbacks.onSeek (n); };
+        position.onSection = sections.onSection = [this] (int i) { if (callbacks.onSection) callbacks.onSection (i); };
 
         static constexpr juce::uint32 colours[] { T::blockVox, T::blockDrm, T::blockBas, T::blockOth };
         for (int s = 0; s < kNumStems; ++s)
@@ -110,8 +114,13 @@ public:
         showReadouts (tempo, key, v);
         play.setOn (v.mix.playing); play.setEnabled (v.canPlay);
         play.setTitle (v.mix.playing ? "Pause" : "Play");
-        position.set (v.positionSeconds, v.totalSeconds);
-        const float head = v.totalSeconds > 0.0 ? (float) (v.positionSeconds / v.totalSeconds) : 0.0f;
+        // While it plays, the screen refresh moves the playhead; the model's own reading,
+        // up to a tenth of a second old, would pull it back.
+        if (! (v.mix.playing && smooth.known && callbacks.readPosition)) smooth.snap (v.positionSeconds);
+        position.set (smooth.shown, v.totalSeconds);
+        position.setSections (v.sections);
+        sections.set (v.sections, v.totalSeconds, v.positionSeconds);
+        const float head = v.totalSeconds > 0.0 ? (float) (smooth.shown / v.totalSeconds) : 0.0f;
         for (size_t s = 0; s < stems.size(); ++s)
         {
             stems[s]->setStemState (v.mix.on[s], v.soloed[s], v.separated, v.mix.letter);
@@ -134,8 +143,8 @@ public:
         for (size_t l = 0; l < loops.size(); ++l) loops[l].setOn (std::abs (f.loopBeats - kLoopBeats[l]) < 1.0e-6);
         loopOff.setEnabled (f.loopBeats > 0.0);
         sync.setOn (f.synced); keyLock.setOn (f.keyLocked);
-        tick();
-        if (keepTicking && v.mix.playing) { if (! isTimerRunning()) startTimerHz (30); } else stopTimer();
+        beats.set (callbacks.readBeat ? callbacks.readBeat() : BeatNow(), view.beatsPerBar, view.hasBeats);
+        frames.setRunning (keepTicking && v.mix.playing);
     }
     void setStemPeaks (int stem, std::vector<float> p) { if (juce::isPositiveAndBelow (stem, kNumStems)) stems[(size_t) stem]->setPeaks (std::move (p)); }
     const ReadoutButton& readout (bool isKey) const noexcept { return isKey ? key : tempo; }
@@ -143,6 +152,7 @@ public:
     juce::Button& loop (int i) noexcept { return loops[(size_t) i]; }
     juce::Slider& tone (Tone t) noexcept { return tones[(size_t) t]; }
     juce::Slider& stemLevel (int s) noexcept { return stemLevels[(size_t) s]; }
+    SectionRow& sectionRow() noexcept { return sections; }
     StemBlock& stem (int s) noexcept { return *stems[(size_t) s]; }
 
     void resized() override
@@ -152,7 +162,7 @@ public:
         const bool compact = getHeight() < 600;
         auto area = getLocalBounds().reduced (24, 0).withTrimmedBottom (compact ? T::gap10 : 24);
         const int head = compact ? 40 : 52, pad = compact ? 38 : 48;
-        const auto rows = L::rows (area, { L::Item::fixed (head, 10, T::gap7), L::Item::fixed (18, 4, T::gap7),
+        const auto rows = L::rows (area, { L::Item::fixed (head, 10, T::gap7), L::Item::fixed (18, 4, T::gap3), L::Item::fixed (T::hitMin, 3, T::gap7),
                                            L::Item::flexible (220, 220, 1.0f, 9, compact ? T::gap7 : T::gap10),
                                            L::Item::fixed (pad, 8, T::gap6), L::Item::fixed (pad, 8, 0) });
         const auto top = L::columns (rows[0], { L::Item::fixed (T::backButtonWidth, 10, T::gap10), L::Item::flexible (160, 300, 1.0f, 9, T::gap10),
@@ -165,8 +175,9 @@ public:
         place (tempo, top[2], 30); place (key, top[3], 30); place (beats, top[4], 30);
         place (sync, top[5], 36); place (keyLock, top[6], 36); place (tools, top[7], 36); place (play, top[8]);
         place (position, rows[1]);
+        place (sections, rows[2]);
 
-        const auto body = L::columns (rows[2], { L::Item::flexible (420, 520, 1.6f, 10, 24), L::Item::flexible (240, 280, 1.0f, 9, 0) });
+        const auto body = L::columns (rows[3], { L::Item::flexible (420, 520, 1.6f, 10, 24), L::Item::flexible (240, 280, 1.0f, 9, 0) });
         const auto even = [] (juce::Rectangle<int> r, int n, int gap, int smallest)
         { return L::rows (r, std::vector<L::Item> ((size_t) n, L::Item::flexible (smallest, smallest, 1.0f, 5, gap))); };
         const auto stemRows = even (body[0], kNumStems, T::gap6, 44);
@@ -182,9 +193,9 @@ public:
 
         auto cells = [] (juce::Rectangle<int> r, int n, int gap)
         { return L::columns (r, std::vector<L::Item> ((size_t) n, L::Item::flexible (44, 44, 1.0f, 5, gap))); };
-        const auto cueCells = cells (rows[3], kCues, T::gap5);
+        const auto cueCells = cells (rows[4], kCues, T::gap5);
         for (size_t c = 0; c < cues.size(); ++c) place (cues[c], cueCells[c]);
-        auto loopRow = rows[4];
+        auto loopRow = rows[5];
         loopWords = loopRow.removeFromLeft (110);
         const auto loopCells = cells (loopRow, kLoops + 1, T::gap5);
         for (size_t l = 0; l < loops.size(); ++l) place (loops[l], loopCells[l]);
@@ -195,6 +206,7 @@ public:
     {
         namespace T = stemdeck::tokens;
         g.fillAll (T::c (T::bgApp));
+        if (! g.clipRegionIntersects (heading) && ! g.clipRegionIntersects (loopWords)) return;
         auto h = heading;
         g.setColour (T::c (view.mix.heard() ? T::fgPrimary : T::fgFaint));
         g.setFont (T::display ((float) h.getHeight() * 1.05f));
@@ -217,8 +229,15 @@ public:
     }
 
 private:
-    void tick() { beats.set (callbacks.readBeat ? callbacks.readBeat() : BeatNow(), view.beatsPerBar, view.hasBeats); }
-    void timerCallback() override { if (isShowing()) tick(); else stopTimer(); }
+    void tick (double elapsed)
+    {
+        beats.set (callbacks.readBeat ? callbacks.readBeat() : BeatNow(), view.beatsPerBar, view.hasBeats);
+        if (! callbacks.readPosition || view.totalSeconds <= 0.0) return;
+        const double rate = view.trackBpm > 1.0 && view.bpm > 1.0 ? view.bpm / view.trackBpm : 1.0;
+        const double at = smooth.advance (callbacks.readPosition(), rate, elapsed, view.mix.playing);
+        position.set (at, view.totalSeconds);                                  // repaints only when it moved
+        for (auto& stem : stems) stem->setPlayheadNorm ((float) (at / view.totalSeconds));
+    }
 
     ChannelView view;
     juce::Rectangle<int> heading, loopWords;
@@ -228,12 +247,15 @@ private:
     ReadoutButton tempo, key;
     BeatCounter beats;
     PositionStrip position;
+    SectionRow sections;
     std::array<std::unique_ptr<StemBlock>, kNumStems> stems;
     std::array<Fill, kNumStems> stemLevels;
     std::array<Fill, numTones> tones;
     struct Pad : BlockButton { Pad() : BlockButton ({}, Style::toggle) {} };
     std::array<Pad, kCues> cues;
     std::array<Pad, kLoops> loops;
+    SmoothHead smooth;
+    FrameClock frames { *this, [this] (double elapsed) { tick (elapsed); } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BlocksChannelView)
 };

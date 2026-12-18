@@ -215,9 +215,12 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
                 else deckPrintedRecorders[(size_t) i].captureBlock (
                     buf, inputBody != nullptr && ! inputBody->isRecordArmed(), numSamples);
             }
+            const float meterFall = std::pow (10.0f, -1.2f * (float) numSamples / (float) juce::jmax (1.0, currentSampleRate));
             for (int c = 0; c < 2 && c < buf.getNumChannels(); ++c)
             {
                 const float blockPeak = buf.getMagnitude (c, 0, numSamples);
+                auto& meter = channelMeter[(size_t) i][(size_t) c];
+                meter.store (juce::jmax (std::isfinite (blockPeak) ? blockPeak : 0.0f, meter.load (std::memory_order_relaxed) * meterFall), std::memory_order_relaxed);
                 const float previous  = deckPeak[(size_t) i][(size_t) c].load (std::memory_order_relaxed);
                 deckPeak[(size_t) i][(size_t) c].store (juce::jmax (blockPeak, previous * 0.86f),
                                                         std::memory_order_relaxed);

@@ -955,7 +955,7 @@ target_include_directories(StemDeckBlocks PRIVATE
     src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
 target_compile_definitions(StemDeckBlocks PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
 target_link_libraries(StemDeckBlocks
-    PRIVATE juce::juce_core
+    PRIVATE juce::juce_core juce::juce_audio_basics
     PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS} juce::juce_recommended_warning_flags)
 
 # ── Stem gain knob render (verify the 0/100/200 arc knob via PNG) ───────────────
@@ -1897,6 +1897,29 @@ if(BUILD_TESTING AND TARGET StemDeckEditorRender)
         set_tests_properties(StemDeckBlocks_grid-chip_${w} PROPERTIES
             LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
     endforeach()
+endif()
+
+# ── The Perform surface and mixer: zoomed waveform, section markers, channel meters, every
+# mixer move in a take. With --measure it opens a window and reports paint times by hand.
+add_executable(StemDeckPerformSurface EXCLUDE_FROM_ALL tests/stemdeck_perform_surface.cpp)
+target_include_directories(StemDeckPerformSurface PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckPerformSurface PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckPerformSurface
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
+            juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckPerformSurface)
+sattari_enable_rubberband(StemDeckPerformSurface SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckPerformSurface)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckPerformSurface COMMAND $<TARGET_FILE:StemDeckPerformSurface>)
+    set_tests_properties(StemDeckPerformSurface PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckPerformSurface)
+    endif()
 endif()
 
 # The Tier-1 demo end to end on two REAL songs (perform, record, print stems, Arrange

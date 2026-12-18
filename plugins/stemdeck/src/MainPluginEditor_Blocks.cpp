@@ -137,7 +137,7 @@ blk::ChannelView MainPluginEditor::modelChannel (int channel) const
         else if (auto* keys = dynamic_cast<MidiInstrumentBody*> (body))
         {
             gain = keys->getGain();
-            v.meter = keys->isActive() ? 0.6f : 0.0f;
+            v.meter = juce::jlimit (0.0f, 1.0f, juce::jmax (processorRef.getChannelMeter (slot, 0), processorRef.getChannelMeter (slot, 1)));
             v.stateLine = v.mix.muted ? "Muted" : "Instrument";
         }
         else v.stateLine = v.mix.muted ? "Muted" : juce::String();
@@ -192,7 +192,10 @@ blk::ChannelView MainPluginEditor::modelChannel (int channel) const
         v.keyUnsure = key.valid() && ((facts.keyUnsure && juce::roundToInt (raw (prefix + "KeyTarget", 0.0f)) == 0)
                                       || std::abs (manual - std::round (manual)) > 0.2f || std::abs (drift) > 0.3);
         v.beatsPerBar = facts.grid.meter;
-        v.hasBeats = facts.grid.seconds.size() > 1;        // The neural pass parks a newer grid instead of moving the beats under the user.
+        v.hasBeats = facts.grid.seconds.size() > 1;
+        v.grid = facts.shared; v.sections = facts.sections;
+        if (const auto& d = boardDetail[(size_t) slot]; d != nullptr && d->path == processorRef.getDeckPath (slot)) v.detail = d;
+        // The neural pass parks a newer grid instead of moving the beats under the user.
         v.gridWaiting = processorRef.hasWaitingDeckAnalysis (slot);
         v.gridHeldByTake = v.gridWaiting && (processorRef.isMasterRecording() || processorRef.isIntentCaptureActive());
     }
@@ -223,11 +226,29 @@ void MainPluginEditor::refreshBoardTrack (int slot)
     auto& facts = boardTracks[(size_t) slot];
     if (stamp == facts.stamp) return;
     const auto analysis = processorRef.getDeckActiveAnalysis (slot);
-    facts = { stamp, {}, analysis.detectedBpm, analysis.tempoDisputed(), analysis.keyLowConfidence };
+    facts = { stamp, {}, analysis.detectedBpm, analysis.tempoDisputed(), analysis.keyLowConfidence, {}, {} };
     // The grid Line up moves by, so the message under the crossfader clears when it has.
     if (processorRef.getDeckBeatGridLines (slot).empty()) return;
     auto bars = processorRef.getDeckBarGrid (slot);
-    facts.grid = { std::move (bars.seconds), 0, bars.meter, std::move (bars.count) };
+    int first = 0;   // the first beat that opens a bar, for the section marks
+    for (int i = 0; i < (int) bars.count.size(); ++i)
+        if (const double c = bars.count[(size_t) i]; c >= 0.0 && std::abs (c - bars.meter * std::round (c / bars.meter)) < 1.0e-6) { first = i; break; }
+    facts.grid = { std::move (bars.seconds), first, bars.meter, std::move (bars.count) };
+    facts.shared = std::make_shared<const blk::BeatGrid> (facts.grid);
+    if (const auto& d = boardDetail[(size_t) slot]; d != nullptr && d->path == processorRef.getDeckPath (slot))
+        if (auto found = blk::songSections (d->power, d->binsPerSecond, facts.grid, d->seconds); ! found.empty())
+            facts.sections = std::make_shared<const std::vector<blk::SongSection>> (std::move (found));
+}
+
+// A section mark was tapped. One dispatched seek, so a take holds it like any other jump.
+void MainPluginEditor::jumpToSection (int slot, int section)
+{
+    if (! juce::isPositiveAndBelow (slot, MainPluginProcessor::numDecks)) return;
+    const auto& facts = boardTracks[(size_t) slot];
+    if (facts.sections == nullptr || ! juce::isPositiveAndBelow (section, (int) facts.sections->size())) return;
+    const bool playing = processorRef.parameters().getRawParameterValue (deckPrefix (slot) + "Play")->load() > 0.5f;
+    processorRef.seekDeckSeconds (slot, blk::sectionJump (facts.grid, (*facts.sections)[(size_t) section].start,
+                                                          processorRef.getDeckPlayheadSeconds (slot), playing));
 }
 
 juce::Rectangle<int> MainPluginEditor::boardReadoutBounds (int slot, bool key) const
@@ -346,6 +367,7 @@ void MainPluginEditor::refreshChannelBoard()
     }
     m.masterPeak = { processorRef.getMasterPeak (0), processorRef.getMasterPeak (1) };
     m.lufs = processorRef.getLiveMomentaryLufs();
+    m.calm = cpuPressureMode;
     blocksView.setModel (std::move (m));
     if (channelPage.isVisible()) refreshChannelPage();
 }
@@ -433,9 +455,11 @@ void MainPluginEditor::wireChannelPage()
         if (! same) deckStrips[(size_t) s]->callbacks.onLoopToggle();      // the lit size again = stop looping
         refreshChannelBoard();
     };
+    cb.onSection = [this, slot] (int section) { jumpToSection (slot(), section); };
     cb.onLoopOff = [this, slot] { processorRef.setDeckLoopActive (slot(), false); refreshChannelBoard(); };
     cb.onToggleSync = [flip] { flip ("Sync"); };
     cb.onToggleKeyLock = [flip] { flip ("KeyLock"); };
+    cb.readPosition = [this, slot] { return processorRef.getDeckPlayheadSeconds (slot()); };
     cb.readBeat = [this, slot] { return blk::beatAt (boardTracks[(size_t) juce::jlimit (0, MainPluginProcessor::numDecks - 1, slot())].grid, processorRef.getDeckPlayheadSeconds (slot())); };
     addChildComponent (channelPage);
 }
@@ -451,7 +475,9 @@ void MainPluginEditor::refreshMixer()
         const int channel = boardChannels[(size_t) i], slot = board.channels[(size_t) i].deckSlot;
         s.muted = processorRef.isChannelMuted (channel);
         s.solo = processorRef.isChannelSoloed (channel);
-        s.peak = processorRef.getChannelActivity (channel);
+        using Mixer = MixerView;
+        auto tone = [&s] (Mixer::Tone t, float norm, const juce::String& text) { s.tone[(size_t) t] = norm; s.toneText[(size_t) t] = text; };
+        auto filterWords = [] (float norm) { return std::abs (norm - 0.5f) < 0.01f ? juce::String ("Open") : norm < 0.5f ? juce::String ("Lows") : juce::String ("Highs"); };
         if (slot >= 0)
         {
             auto read = [this] (const juce::String& id) { auto* p = processorRef.parameters().getParameter (id); return p != nullptr ? p->getValue() : 0.0f; };
@@ -464,6 +490,22 @@ void MainPluginEditor::refreshMixer()
             const auto gain = deckPrefix (slot) + "Volume";
             s.gainNorm = read (gain);
             s.gainText = stemdeck::gainscale::percentTextFromDb (processorRef.parameters().getRawParameterValue (gain)->load());
+            for (const auto& [t, id] : { std::pair { Mixer::high, "High" }, std::pair { Mixer::mid, "Mid" }, std::pair { Mixer::low, "Low" } })
+                tone (t, read (deckPrefix (slot) + id), stemdeck::gainscale::percentTextFromDb (processorRef.parameters().getRawParameterValue (deckPrefix (slot) + id)->load()));
+            const float f = read (deckPrefix (slot) + "Filter");
+            tone (Mixer::filter, f, filterWords (f));
+        }
+        else
+        {
+            auto show = [&] (const auto& body)
+            {
+                for (const auto& [t, db] : { std::pair { Mixer::high, body.getHighDb() }, std::pair { Mixer::mid, body.getMidDb() }, std::pair { Mixer::low, body.getLowDb() } })
+                    tone (t, stemdeck::gainscale::bipolarDbToNorm (db, -24.0f, stemdeck::gainscale::kMaxDb), stemdeck::gainscale::percentTextFromDb (db));
+                tone (Mixer::filter, body.getFilter(), filterWords (body.getFilter()));
+            };
+            auto* body = processorRef.getChannelBody (channel);
+            if (auto* input = dynamic_cast<InputBody*> (body))              show (*input);
+            else if (auto* keys = dynamic_cast<MidiInstrumentBody*> (body)) show (*keys);
         }
         strips.push_back (std::move (s));
     }
@@ -482,6 +524,22 @@ void MainPluginEditor::wireMixer()
         if (auto* p = processorRef.parameters().getParameter (deckPrefix (slot) + id)) p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, norm));
     };
     cb.onLevel = [this] (int strip, float norm) { if (blocksView.callbacks.onLevel) blocksView.callbacks.onLevel (strip, norm); };
+    // Tracks move their captured parameters, inputs and instruments their dispatched
+    // setters: either way the move is in the take.
+    cb.onTone = [this, deckParam, channelOf] (int strip, MixerView::Tone t, float norm)
+    {
+        const auto& channels = blocksView.getModel().channels;
+        if (! juce::isPositiveAndBelow (strip, (int) channels.size())) return;
+        static constexpr const char* ids[] { "High", "Mid", "Low", "Filter" };
+        if (channels[(size_t) strip].deckSlot >= 0) { deckParam (strip, ids[t], norm); return; }
+        const int c = channelOf (strip);
+        if (c < 0) return;
+        if (t == MixerView::filter) processorRef.setInputFilterDispatched (c, norm);
+        else processorRef.setInputEqDispatched (c, t == MixerView::low ? 0 : t == MixerView::mid ? 1 : 2,
+                                                stemdeck::gainscale::normToBipolarDb (norm, -24.0f, stemdeck::gainscale::kMaxDb));
+    };
+    cb.readMeter  = [this] (int strip) { return blocksView.callbacks.readMeter ? blocksView.callbacks.readMeter (strip) : std::array<float, 2> {}; };
+    cb.readMaster = [this] { return std::array<float, 2> { processorRef.getMasterPeak (0), processorRef.getMasterPeak (1) }; };
     cb.onGain  = [deckParam] (int strip, float norm) { deckParam (strip, "Volume", norm); };
     cb.onStemLevel = [deckParam] (int strip, int stem, float norm)
     { deckParam (strip, "Stem" + juce::String (DeckPlayer::stemLaneId (blk::kDisplayToProcessorStem[(size_t) stem] + DeckPlayer::drumsStem)) + "Gain", norm); };
@@ -627,6 +685,16 @@ void MainPluginEditor::wireChannelBoard()
         const int slot = slotOf (column);
         return slot >= 0 ? blk::beatAt (boardTracks[(size_t) slot].grid, processorRef.getDeckPlayheadSeconds (slot)) : blk::BeatNow();
     };
+    cb.readPosition = [this, slotOf] (int column) { const int slot = slotOf (column); return slot >= 0 ? processorRef.getDeckPlayheadSeconds (slot) : 0.0; };
+    cb.readMeter = [this, channelOf] (int column) -> std::array<float, 2>
+    {
+        const int slot = processorRef.getChannelSlot (channelOf (column));
+        if (! audioCallbackHealthy) return {};                // a stopped device leaves its last level behind
+        return { processorRef.getChannelMeter (slot, 0), processorRef.getChannelMeter (slot, 1) };
+    };
+    cb.readMaster = [this]() -> std::array<float, 2> { return { processorRef.getMasterPeak (0), processorRef.getMasterPeak (1) }; };
+    cb.onMove = [this, slotOf] (int column, double seconds) { if (const int slot = slotOf (column); slot >= 0) processorRef.seekDeckSeconds (slot, seconds); };
+    cb.onSection = [this, slotOf] (int column, int section) { jumpToSection (slotOf (column), section); };
     cb.onDropFile = [this, slotOf] (int column, const juce::File& file)
     {
         const int slot = column >= 0 ? slotOf (column) : firstHiddenEmptyDeck();

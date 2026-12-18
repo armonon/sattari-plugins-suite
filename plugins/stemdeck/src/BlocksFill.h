@@ -108,4 +108,81 @@ private:
     float meter = 0.0f;
 };
 
+// A channel's level, left and right, on a dB scale with the last peak held. Read from the
+// audio thread's own atomics; a frame repaints only the part of a bar that moved.
+class ChannelMeter : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    ChannelMeter()
+    {
+        setOpaque (true);
+        setTooltip ("How loud this channel is after its level, before the crossfader. Red is over 0 dB. Click to clear the peak.");
+    }
+    void set (std::array<float, 2> peaks, bool isHeard, double elapsed)
+    {
+        if (isHeard != heard) { heard = isHeard; repaint(); }
+        for (size_t c = 0; c < 2; ++c)
+        {
+            auto& b = bars[c];
+            const int before = yFor (b.now), heldBefore = yFor (b.held);
+            b.now = peaks[c];
+            if (peaks[c] >= b.held) { b.held = peaks[c]; b.age = 0.0; }
+            else if ((b.age += elapsed) > 1.5) b.held = juce::jmax (peaks[c], b.held * (float) std::pow (10.0, -elapsed));   // 20 dB a second
+            if (peaks[c] > 1.0f && ! over) { over = true; repaint(); }
+            const int after = yFor (b.now), heldAfter = yFor (b.held);
+            const auto bar = barBounds ((int) c);
+            if (before != after) repaint (bar.withTop (juce::jmin (before, after) - 1).withBottom (juce::jmax (before, after) + 1));
+            if (heldBefore != heldAfter)
+                for (const int y : { heldBefore, heldAfter }) repaint (bar.withTop (y - 2).withBottom (y + 3));
+        }
+    }
+    float peakShown (int c) const noexcept { return bars[(size_t) c].now; }
+    bool wentOver() const noexcept { return over; }
+    void mouseDown (const juce::MouseEvent&) override { over = false; for (auto& b : bars) b.held = b.now; repaint(); }
+    void paint (juce::Graphics& g) override
+    {
+        namespace T = stemdeck::tokens;
+        g.fillAll (T::c (T::bgApp));
+        const int zero = yFor (1.0f);
+        for (int c = 0; c < 2; ++c)
+        {
+            const auto& b = bars[(size_t) c];
+            const auto r = barBounds (c);
+            if (! g.clipRegionIntersects (r)) continue;
+            g.setColour (T::c (over ? T::meterHot : T::blockOff).withAlpha (over ? 0.35f : 1.0f));
+            g.fillRect (r.withBottom (zero - 1));                     // above 0 dB
+            g.setColour (T::c (T::blockOff));
+            g.fillRect (r.withTop (zero));
+            const int y = yFor (b.now);
+            g.setColour (T::c (heard ? T::blockInk : T::fgFaint));
+            g.fillRect (r.withTop (juce::jmax (zero, y)));
+            if (y < zero - 1) { g.setColour (T::c (T::meterHot)); g.fillRect (r.withTop (y).withBottom (zero - 1)); }
+            if (b.held > 0.0011f)
+            {
+                g.setColour (T::c (b.held > 1.0f ? T::meterHot : T::fgTertiary));
+                g.fillRect (r.withTop (yFor (b.held)).withHeight (2));
+            }
+        }
+        const auto scale = getLocalBounds().withTrimmedLeft (barBounds (1).getRight() + T::gap2);
+        if (scale.getWidth() < 14 || ! g.clipRegionIntersects (scale)) return;
+        g.setColour (T::c (T::fgMuted));
+        g.setFont (T::ui (T::tCaption));
+        int last = -100;
+        for (const int db : { 0, -6, -12, -24, -36, -48 })
+        {
+            const int y = yFor (juce::Decibels::decibelsToGain ((float) db));
+            if (y - last < 12 || y > getHeight() - 6) continue;
+            g.drawText (juce::String (std::abs (db)), scale.withY (juce::jmax (0, y - 6)).withHeight (12), juce::Justification::centredLeft, false);
+            last = y;
+        }
+    }
+    static constexpr int kWidth = 44;
+private:
+    struct Bar { float now = 0.0f, held = 0.0f; double age = 0.0; };
+    int yFor (float peak) const noexcept { return juce::roundToInt ((float) getHeight() * (1.0f - meterNorm (peak))); }
+    juce::Rectangle<int> barBounds (int c) const noexcept { return { c * 13, 0, 11, getHeight() }; }
+    std::array<Bar, 2> bars;
+    bool heard = false, over = false;
+};
+
 } // namespace stemdeck::blocks
