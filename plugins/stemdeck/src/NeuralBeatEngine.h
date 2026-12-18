@@ -53,6 +53,7 @@ public:
         double downbeatSample = 0.0;         // in the INPUT sample rate
         int beatsPerBar = 4;
         std::vector<double> beatGridSamples; // input-rate sample positions
+        std::vector<float> downbeatStrength;  // the model's downbeat activation at each beat
     };
 
     // BLOCKING — background thread only. Resamples to 22.05 kHz, runs the model,

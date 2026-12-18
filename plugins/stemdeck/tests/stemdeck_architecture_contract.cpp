@@ -126,6 +126,44 @@ void expectStrictSyncFollowsDrift()
               << straight << " ms straight (DSP), " << typed << " ms with a typed tempo\n";
 }
 
+// Groove follows a song's tempo over about 16 beats and leaves its feel alone: here the
+// song goes from 120 to 124 BPM and every second beat is played 12 ms late. Until
+// 2026-12-17 Groove held the average tempo, so the song drifted off the grid.
+void expectGrooveFollowsTempoAndKeepsFeel()
+{
+    constexpr double sr = 48000.0, beatMs = 60000.0 / 122.0, beat = sr * 60.0 / 122.0;
+    TrackAnalysis a;
+    a.sampleRate = sr; a.durationSeconds = 180.0; a.detectedBpm = 122.0f; a.beatSource = TrackAnalysis::Source::neural;
+    for (double t = 0.5; t < 178.0; t += 60.0 / (120.0 + 4.0 * t / 180.0))
+        a.beatGridSamples.push_back ((t + (a.beatGridSamples.size() % 2 == 1 ? 0.012 : 0.0)) * sr);
+    a.downbeatSample = a.beatGridSamples.front();
+    const auto spread = [&] (BeatSyncEngine::Rules rules, double& feelMs)
+    {
+        const auto g = BeatSyncEngine::makeGrid (a, a.detectedBpm, 0.0f, 0.0f, BeatSyncEngine::TempoInterpretation::normal,
+                                                 BeatSyncEngine::SyncMode::groove, rules);
+        std::vector<double> at;   // each beat's place against the project's beats
+        for (double s : a.beatGridSamples)
+            at.push_back (BeatSyncEngine::projectBeatForSourceSample (g, s, beat, a.durationSeconds * sr) * beatMs);
+        double lowest = 1.0e9, highest = -1.0e9, feel = 0.0, place = 0.0; int n = 0;
+        for (size_t i = 8; i + 9 < at.size(); i += 2)
+        {
+            const double late = std::remainder (at[i + 1] - at[i], beatMs);
+            place += std::remainder (at[i] - (n == 0 ? at[8] : at[i - 2]), beatMs);   // unwrapped
+            feel += late; ++n;
+            lowest = juce::jmin (lowest, place + 0.5 * late); highest = juce::jmax (highest, place + 0.5 * late);
+        }
+        feelMs = feel / juce::jmax (1, n);
+        return highest - lowest;
+    };
+    double feel = 0.0, oldFeel = 0.0;
+    const double off = spread (BeatSyncEngine::Rules::current, feel), before = spread (BeatSyncEngine::Rules::driftingGroove, oldFeel);
+    std::cout << "Groove on a song that speeds up: beats stay within " << off << " ms (the old rule " << before
+              << " ms), beats 12 ms late are kept at " << feel << " ms (the old rule " << oldFeel << " ms)\n";
+    if (off > 6.0)     fail ("Groove does not follow a gradual tempo change: " + std::to_string (off) + " ms");
+    if (before < 40.0) fail ("the old Groove rule should drift on this song, or the test proves nothing");
+    if (feel < 10.0 || feel > 14.0) fail ("Groove changed the song's feel: beats 12 ms late became " + std::to_string (feel) + " ms");
+}
+
 // A detected tempo that is a simple ratio of the truth (174 BPM read as 116,
 // 87, 348...) must be correctable by TempoInterpretation in EVERY sync mode.
 // Anchor and Groove used to map one analysed beat to one project beat no matter
@@ -608,6 +646,7 @@ int main()
 {
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     expectTempoInterpretationCorrectsTheGrid();
+    expectGrooveFollowsTempoAndKeepsFeel();
     expectStrictSyncFollowsDrift();
     expectWarpEngineContract();
     expectPerformanceRecorderWritesEditableSourceArrangement();

@@ -941,6 +941,16 @@ int main (int argc, char** argv)
             std::cerr << "after: " << board->getModel().crossfade.match.text << "\n";
             if (board->getModel().crossfade.match.state != State::good) fail ("Line up did not line them up");
             if (std::abs (proc.getDeckPlayheadSeconds (0) - leader) > 0.4) fail ("Line up moved the channel people are hearing");
+            // From any place in the bar, and with a detected downbeat that is not the song's
+            // first beat, the message must clear. It once stayed at "Bars are 2 beats apart".
+            for (const double from : { 2.1, 2.6, 3.1, 3.65, 4.3, 5.75, 7.2 })
+            {
+                proc.seekDeckSeconds (0, 6.25); proc.seekDeckSeconds (1, from); run (20);
+                const auto was = board->getModel().crossfade.match.text;
+                if (board->lineUpButton().isEnabled()) { board->lineUpButton().triggerClick(); settle (200); run (20); }
+                std::cerr << "from " << from << " s: " << was << ", then " << board->getModel().crossfade.match.text << "\n";
+                if (board->getModel().crossfade.match.state != State::good) fail ("the message stays after Line up");
+            }
             if (auto* p = proc.parameters().getParameter ("crossfader")) p->setValueNotifyingHost (0.5f);
             proc.seekDeckSeconds (1, 5.2); run (20);                       // leave the button on show
         }

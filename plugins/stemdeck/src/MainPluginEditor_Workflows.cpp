@@ -560,10 +560,14 @@ struct MainPluginEditor::ArrangementExportPlan
 // gains and automation, MIDI, and the master settings. laneFilter, when given,
 // keeps only the lanes it accepts (a stem soloed for a check, for instance).
 std::shared_ptr<MainPluginEditor::ArrangementExportPlan>
-MainPluginEditor::buildArrangementExportPlan (const std::function<bool (int)>& laneFilter)
+MainPluginEditor::buildArrangementExportPlan (const std::function<bool (int)>& laneFilter, double targetBpm)
 {
     const auto& lanes = arrangementView.getClips();
     std::vector<MixdownClip> clips;
+    lastRedrivenClips = lastStretchedPrintClips = 0;
+    lastRedriveNotes = {};
+    const auto redriveFor = makeRedriveFor (targetBpm);   // MainPluginEditor_Redrive.cpp
+    std::vector<PrintedBlockRef> printed;   // stem blocks, for playing their channel as one below
     for (int lane = 0; lane < ArrangementRecorderView::numLanes;
          ++lane)
     {
@@ -601,9 +605,20 @@ MainPluginEditor::buildArrangementExportPlan (const std::function<bool (int)>& l
             mix.filterAutomation = std::move (curves.filter);
             mix.reverbAutomation = std::move (curves.reverb);
             mix.echoAutomation   = std::move (curves.echo);
+            if (clip.performed != nullptr && clip.performed->channel != nullptr)
+            {
+                printed.push_back ({ clips.size(), lane, &clip });
+                if (redriveFor)
+                {
+                    mix.redrive = redriveFor (*clip.performed->channel, clip.performed->stem);
+                    ++(mix.redrive != nullptr ? lastRedrivenClips : lastStretchedPrintClips);
+                }
+            }
+            else if (redriveFor && clip.performed != nullptr) ++lastStretchedPrintClips;
             clips.push_back (std::move (mix));
         }
     }
+    addWholeChannels (clips, printed, laneFilter, targetBpm, redriveFor);   // MainPluginEditor_Redrive.cpp
 
     bool hasEditableMidi=false;for(int lane=0;lane<ArrangementRecorderView::numEditableLanes;++lane)hasEditableMidi|=arrangementView.laneAudible(lane)&&(!laneFilter||laneFilter(lane))&&arrangementView.numMidiClips(lane)>0;
     bool usingPrintedMaster = false;
@@ -740,7 +755,7 @@ MainPluginEditor::buildArrangementExportPlan (const std::function<bool (int)>& l
 
 void MainPluginEditor::exportArrangementMixdown (double targetBpm)
 {
-    auto plan = buildArrangementExportPlan ({});
+    auto plan = buildArrangementExportPlan ({}, targetBpm);
     if (plan->empty())
     {
         recordStatus.setText (
@@ -775,7 +790,7 @@ bool MainPluginEditor::exportArrangementMixdownTo (const juce::File& destination
                                                    const std::function<bool (int)>& laneFilter,
                                                    std::function<void (const ArrangementExportResult&)> onDone)
 {
-    auto plan = buildArrangementExportPlan (laneFilter);
+    auto plan = buildArrangementExportPlan (laneFilter, targetBpm);
     if (plan->empty()) return false;
     startArrangementExport (std::move (plan), destination, targetBpm, std::move (onDone));
     return true;
@@ -836,14 +851,14 @@ void MainPluginEditor::startArrangementExport (std::shared_ptr<ArrangementExport
     job->onLoudness = [loudness] (const ArrangementMixdownJob::LoudnessReport& r) { *loudness = r; };
     if (targetBpm > 0.0)
     {
-        // Use the recorded master-tempo curve when the take has one, so a
-        // take whose tempo moved still lands on one target grid.
-        std::vector<std::pair<double, double>> curve;
-        if (! assumedTempo)
-            for (const auto& p : safe->arrangementView.capturedMasterAutomation().tempoBpm)
-                curve.emplace_back (p.first, (double) p.second);
-        if (curve.empty()) curve.emplace_back (0.0, performedBpm);
-        job->setTempoRetime (std::move (curve), targetBpm);
+        double ignored = 0.0; bool alsoAssumed = false;
+        job->setTempoRetime (safe->exportTempoCurve (ignored, alsoAssumed), targetBpm);
+        job->onRedriveProgress = [safe, targetBpm] (float p)
+        {
+            if (safe != nullptr)
+                safe->recordStatus.setText ("Rendering from the source at " + juce::String (targetBpm, 1) + " BPM: "
+                                            + juce::String (juce::roundToInt (100.0f * p)) + "%", juce::dontSendNotification);
+        };
     }
     safe->uiWorkPool.addJob (job, true);
 }

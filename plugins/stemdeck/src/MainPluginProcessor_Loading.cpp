@@ -973,7 +973,7 @@ void MainPluginProcessor::publishDeckAnalysis (int deckIndex,
                                      warpMarkersForGrid (deckIndex),
                                      warpMarkerRevision[(size_t) deckIndex].load (
                                          std::memory_order_relaxed),
-            ! landsOnGrid());
+            syncRules());
     }
 
     // Atomic publish, picked up on the next block. No audio interruption.
@@ -1201,9 +1201,14 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
                              juce::String ((int) analysis->analysisVersion), path,
                              "Analysis at load");
         recordDeckAnalysisVersions (deckIndex);   // a song loaded mid-take, into the stream
+        // A reopened project keeps the tempo it was saved with, a nudge included; until
+        // 2026-12-17 the analysis landing after the reopen put the analysed tempo back.
+        // Only a knob still at its default (a project saved before the song had a tempo)
+        // takes the analysed one.
         if (analysis->detectedBpm > 1.0f)
             if (auto* bpm = dynamic_cast<juce::AudioParameterFloat*> (apvts.getParameter (deckPrefix (deckIndex) + "Bpm")))
-                bpm->setValueNotifyingHost (bpm->convertTo0to1 (juce::jlimit (40.0f, 240.0f, analysis->detectedBpm)));
+                if (allowNeuralRefinement || std::abs (bpm->get() - bpm->convertFrom0to1 (static_cast<juce::AudioProcessorParameter*> (bpm)->getDefaultValue())) < 1.0e-4f)
+                    bpm->setValueNotifyingHost (bpm->convertTo0to1 (juce::jlimit (40.0f, 240.0f, analysis->detectedBpm)));
 
         // User-initiated imports refine automatically. State restoration deliberately
         // trusts the persisted/cache analysis instead: reopening a set must become

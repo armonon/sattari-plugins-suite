@@ -84,6 +84,32 @@ steps before use; a version it doesn't understand is refused rather than silentl
 misread. This is what lets the format evolve without corrupting old sessions — the
 one-way door has a hinge.
 
+## Stem blocks: channel take and drive file (added 2026-12-17, versioned)
+
+A printed stem block is saved in the arrangement as `stemBlock`, the JSON text of
+`stemprint::Region` (`toText` / `fromText`, `StemPrint.cpp`). Since 2026-12-17 it may
+carry a `channel` object, and a take may have one drive file per channel beside it.
+Both exist only so the export can play what was performed:
+
+- `channel` (`kChannelTakeVersion` = 1): `version`, `source` (the channel's clean
+  recording), `level` (fader x mute/solo x crossfader as time/gain pairs), `plain`
+  (spans with no stem filter, send or plug-in), `performed` (every block of each stem,
+  as spans), `redrive` (path of the drive file). The same object is repeated in every
+  block of that channel and take.
+- `<take>-deck-X.drive.json` (`kRedriveVersion` = 1): `version`, `rate`, `length`,
+  `drive` (every `DriveRecord`: sample, track id, flags, tempo, pitch, rate, positions,
+  loop, per-lane pitch/gain/filter/send, trim, level), `tracks` (id, original file,
+  stem files, separated, fastTier), `chains` (per stem: printed, chain at take start with
+  each insert's description, base64 state, latency, bypass; insert moves).
+
+Readers: a block without `channel`, or with a `version` this build does not know, loads
+exactly as before and exports from its prints (no whole-channel recording, no
+re-drive). A missing or unknown-version drive file means the tempo re-export stretches
+the prints (R3), as before. Inserts that were code in the app (built-in processors)
+cannot be rebuilt from a file: such a stem keeps its stretched print ("kept from
+print"), it is never re-driven without the effect. `StemDeckStemPrint` checks an old
+block, an unknown version and the export of a session without the data.
+
 ## Not in v1 (deliberately deferred, but the schema leaves room)
 
 - Insert-plugin params per stem lane: same `param` event with a namespaced `paramId`

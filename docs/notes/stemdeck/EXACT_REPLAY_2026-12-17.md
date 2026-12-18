@@ -31,6 +31,7 @@ take, G and I closing down. After changing a header others include, rebuild ever
 that uses it: a binary made half from old and half from new headers corrupts memory.
 
 ## State on 2026-12-17
+- Contract suite 20:10, with Groove and stem-print work: 92 of 92, both old-take sets sample-identical.
 - Contract suite at -j2, 12:17, everyone's finished code: 87 of 87, `StemDeckOldTakes`
   (25 takes from `239424f`, sample-identical) included.
 - `StemDeckIntentClock` was changed: it still expected the old stamp, one block early.

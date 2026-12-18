@@ -446,6 +446,27 @@ int HostGraph::chainLatencyLocked (const ChainState& state)
     return juce::jmax (0, state.graph.getLatencySamples());
 }
 
+bool HostGraph::followLatencyChanges()
+{
+    bool changed = false;
+    for (auto& state : chains)
+    {
+        // pluginNodes is only written on this thread, so reading it needs no lock;
+        // the lock is taken only to rebuild.
+        if (! state.live || state.pluginNodes.isEmpty()) continue;
+        int summed = 0;
+        for (const auto& node : state.pluginNodes)
+            if (node != nullptr && node->getProcessor() != nullptr)
+                summed += juce::jmax (0, node->getProcessor()->getLatencySamples());
+        if (summed == juce::jmax (0, state.graph.getLatencySamples())) continue;
+        const juce::ScopedLock lock (state.graphLock);
+        state.graph.rebuild();
+        sizeDryDelay (state);
+        changed = true;
+    }
+    return changed;
+}
+
 void HostGraph::sizeDryDelay (ChainState& state)
 {
     // Room for the chain's latency now, and for every insert's own report in case
@@ -1289,6 +1310,7 @@ HostGraph::PrintChain HostGraph::capturePrintChain (Chain chain) const
         if (const auto it = state.builtInFactories.find (node->nodeID.uid); it != state.builtInFactories.end())
             insert.builtIn = it->second;
         processor->getStateInformation (insert.state);
+        insert.latency = processor->getLatencySamples();
         out.inserts.push_back (std::move (insert));
     }
     for (size_t i = 0; i < state.sandboxes.size(); ++i)

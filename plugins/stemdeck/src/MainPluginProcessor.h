@@ -20,6 +20,7 @@
 #include "RealTimeStemSeparator.h"
 #include "TransportSync.h"
 #include "WarpEngine.h"
+#include "DeckBarGrid.h"
 #include "DeckFX.h"
 #include "Channel.h"
 #include "TrackDeckBody.h"
@@ -413,7 +414,11 @@ public:
     // before 2026-12-17 starts its synced tracks the way it was heard. A take recorded
     // afterwards says which rule it used.
     void adoptStreamRules (const stemdeck::events::Header& header);
-    bool landsOnGrid() const noexcept { return syncLandsOnGrid.load (std::memory_order_acquire); }
+    BeatSyncEngine::Rules syncRules() const noexcept { return (BeatSyncEngine::Rules) syncRulesNow.load (std::memory_order_acquire); }
+    bool landsOnGrid() const noexcept { return syncRules() != BeatSyncEngine::Rules::original; }
+    // The song's beats wander too much for Strict and Groove to follow. Message thread.
+    bool isDeckTempoUneven (int deckIndex) const;
+    std::uint16_t syncRuleFlags() const noexcept;   // for the header of a stream recorded now
     // At take start: a trackLoad event per loaded channel (content hash + analysis
     // version) into the intent stream. Replaying it pins that version; live it is a
     // no-op. Called by beginMasterRecording; tests that capture directly call it too.
@@ -693,6 +698,9 @@ public:
     // include user warp anchors and match the audio engine's Anchor Sync map.
     std::vector<DeckBeatGridLine> getDeckBeatGridLines (int deckIndex) const;
     std::vector<double> getDeckBeatGridSeconds (int deckIndex) const;
+    // Where the channel's beats and bars fall as it is played. Line up moves by this, and
+    // whatever tells the user how two channels sit against each other must read it too.
+    stemdeck::DeckBarGrid getDeckBarGrid (int deckIndex) const;
     struct UserWarpMarker
     {
         int id = 0;
@@ -1217,6 +1225,14 @@ private:
     void noteStemInsertMove (int chainIndex, const stemdeck::events::Event&);
     void resolveStemFiles (StemPrintRun&, const std::function<bool()>& cancelled);
     void finishStemPrint (StemPrintRun&);
+public:
+    // Message thread: a re-drive of one stem (fresh copies of its plug-ins) or of the
+    // whole channel (stemprint::kWholeChannel) at another tempo. `why` names what stops it.
+    stemdeck::stemprint::RenderSpec makeRedriveSpec (const stemdeck::stemprint::Redrive& r, int stem,
+                                                     const stemdeck::offline::TempoTimeMap& map, juce::String& why)
+    { return stemdeck::stemprint::redriveSpec (hostGraph, r, stem, map, why); }
+    int getChainLatencySamples (HostGraph::Chain chain) const { return hostGraph.getChainLatencySamples (chain); }   // message thread
+private:
     std::array<juce::File, kMaxChannels> lastDeckSourceTargets;
     std::array<juce::File, kMaxChannels> lastDeckPrintedTargets;
     // Pre-allocated audio-thread scratch (sized in prepareToPlay) for mic capture.
@@ -1277,7 +1293,9 @@ private:
     // thread and atomically publishes them to TrackDeckBody.
     std::array<std::atomic<bool>, kMaxChannels> gridPublishNeeded {};
     std::array<std::atomic<int>, kMaxChannels> warpMarkerRevision {};
-    std::atomic<bool> syncLandsOnGrid { true };   // see adoptStreamRules
+    struct UnevenTempo { std::shared_ptr<const TrackAnalysis> analysis; float bpm = 0.0f; bool uneven = false; };
+    mutable std::array<UnevenTempo, kMaxChannels> unevenTempo;   // see isDeckTempoUneven
+    std::atomic<int> syncRulesNow { 0 };   // BeatSyncEngine::Rules; see adoptStreamRules
     juce::UndoManager beatGridUndo;
     void cacheDeckParamIds();
     std::vector<BeatSyncEngine::WarpMarker> warpMarkersForGrid (int deckIndex) const;

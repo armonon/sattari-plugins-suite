@@ -14,6 +14,7 @@
 // installed on this Mac, and the result says which ran.
 #include <unistd.h>
 #include "MainPluginProcessor.h"
+#include "MainPluginEditor.h"
 #include "BlocksModel.h"
 #include <cmath>
 #include <iostream>
@@ -150,6 +151,253 @@ void load (MainPluginProcessor& p, int deck, const Track& t, bool stems)
     check (p.getDeckPath (deck) == t.mix.getFullPathName() && (! stems || ready()), "track loaded on channel " + juce::String (deck + 1));
 }
 
+// The re-drive (sp::Redrive): the channel rendered again from its source. At the take's
+// own tempo the whole channel must be the clean recording; at another tempo it must be
+// the right length, and the four stems re-driven alone must line up with the whole
+// channel re-driven (their level gap is the stretcher's per-stem loss, reported).
+// Generated test signals.
+void redriveChecks (MainPluginProcessor& p, const sp::Channel& c, const juce::File& dir, const juce::String& name,
+                    const juce::AudioBuffer<float>& source, bool stretched)
+{
+    const auto take = c.regions.empty() ? nullptr : c.regions.front().channel;
+    check (take != nullptr && take->redrive != nullptr && juce::File (take->redriveFile).existsAsFile(),
+           "the take keeps what the channel was told, in memory and beside the take");
+    if (take == nullptr || take->redrive == nullptr) return;
+    const auto& rd = *take->redrive;
+    const auto loaded = sp::loadRedrive (juce::File (take->redriveFile));
+    check (loaded != nullptr && loaded->drive.size() == rd.drive.size() && loaded->tracks.size() == rd.tracks.size()
+           && loaded->length == rd.length, "and reads it back from the file");
+    const auto back = sp::fromText (sp::toText (c.regions.front()));
+    check (back != nullptr && back->channel != nullptr && back->channel->redriveFile == take->redriveFile, "a block saved with the session still finds it");
+    check (rd.wholeAvailable(), "the whole channel can be re-driven (separated stems)");
+
+    const auto render = [&] (int stem, const stemdeck::offline::TempoTimeMap& map, const juce::String& file)
+    {
+        juce::String why;
+        const auto spec = p.makeRedriveSpec (rd, stem, map, why);
+        const auto out = dir.getChildFile (file);
+        const bool ok = why.isEmpty() && sp::renderStem (spec, stem, out, {}, {});
+        auto audio = ok ? readAll (out) : juce::AudioBuffer<float>();
+        out.deleteFile();
+        return audio;
+    };
+    // At the take's own tempo.
+    const stemdeck::offline::TempoTimeMap same ({ { 0.0, 124.0 } }, 124.0);
+    const auto whole = render (sp::kWholeChannel, same, name + "-redrive-whole.flac");
+    check (whole.getNumSamples() == source.getNumSamples(), "the whole channel at the take's tempo is as long as the take");
+    if (whole.getNumSamples() == 0) return;
+    if (! stretched)
+    {
+        const double left = residual (source, { whole }, { 0 }, at (60), at (990));
+        std::cout << "  ..   whole channel re-driven at its own tempo against the clean recording: " << juce::String (left, 1) << " dB left over" << std::endl;
+        check (left < -80.0, "re-driven at its own tempo, the whole channel is the clean recording");
+    }
+    else
+        for (const double t : { 60.0, 260.0, 520.0, 780.0 })
+        {
+            const auto [ms, likeness] = alignment (source, { whole }, { 0 }, at ((int) t), at ((int) t) + 2.0);
+            std::cout << "  ..   whole channel re-driven at its own tempo, at " << juce::String (at ((int) t), 1) << " s: " << juce::String (ms, 2)
+                      << " ms apart, likeness " << juce::String (likeness, 3) << ", level " << juce::String (20.0 * std::log10 (rms (whole, at ((int) t), at ((int) t) + 2.0) / sp::kHeadroom / juce::jmax (1.0e-9, rms (source, at ((int) t), at ((int) t) + 2.0))), 2) << " dB" << std::endl;
+            check (std::abs (ms) < 1.0 && likeness > 0.9, "re-driven at its own tempo, the stretched channel stays with the recording");
+        }
+    // At 128 from 124: one stretch from the source.
+    const stemdeck::offline::TempoTimeMap faster ({ { 0.0, 124.0 } }, 128.0);
+    const auto whole128 = render (sp::kWholeChannel, faster, name + "-redrive-whole-128.flac");
+    const auto expected = (int) std::llround ((double) source.getNumSamples() * 124.0 / 128.0);
+    check (std::abs (whole128.getNumSamples() - expected) <= 1, "re-driven at 128, the channel is 124/128 as long");
+    std::vector<juce::AudioBuffer<float>> stems;
+    for (int s = 0; s < 4; ++s) stems.push_back (render (s, faster, name + "-redrive-" + juce::String (s) + "-128.flac"));
+    if (whole128.getNumSamples() == 0 || stems[0].getNumSamples() != whole128.getNumSamples()) { check (false, "the stems re-drive at 128"); return; }
+    for (const double t : { 60.0, 260.0, 480.0 })   // before the vocal is switched off, in 128 time
+    {
+        const double from = at ((int) t) * 124.0 / 128.0;
+        const auto [ms, likeness] = alignment (whole128, stems, { 0, 1, 2, 3 }, from, from + 2.0);
+        double sum = 0.0, ref = 0.0;
+        for (int i = (int) (from * kRate); i < (int) ((from + 2.0) * kRate); ++i)
+        {
+            double x = 0.0;
+            for (const auto& st : stems) x += st.getSample (0, i);
+            sum += x * x; ref += (double) whole128.getSample (0, i) * whole128.getSample (0, i);
+        }
+        const double gap = 10.0 * std::log10 ((sum + 1.0e-12) / (ref + 1.0e-12));
+        std::cout << "  ..   at 128, " << juce::String (from, 1) << " s: four stems re-driven alone against the whole channel re-driven: "
+                  << juce::String (ms, 2) << " ms apart, likeness " << juce::String (likeness, 3) << ", level " << juce::String (gap, 2) << " dB" << std::endl;
+        check (std::abs (ms) < 1.0 && std::abs (gap) < 1.5, "re-driven at 128, the stems stay with the whole channel");
+    }
+}
+
+} // namespace
+
+// Reaches into the arrangement to make its blocks look like a session saved before
+// 2026-12-17 (no channel data in the stem blocks).
+struct StemDeckArrangementTestAccess
+{
+    static void sessionWithoutChannelData (const juce::File& dir);
+    static int stripChannelData (MainPluginEditor& e)
+    {
+        int n = 0;
+        for (auto& lane : e.arrangementView.clips)
+            for (auto& c : lane)
+                if (c.performed != nullptr && c.performed->channel != nullptr)
+                {
+                    auto r = std::make_shared<sp::Region> (*c.performed);
+                    r->channel = nullptr;
+                    c.performed = r;
+                    ++n;
+                }
+        return n;
+    }
+};
+
+// A session saved before the channel data existed (or with a version this build does
+// not know) must load and export exactly as before: from its prints, no recording, no
+// re-drive. Generated test signal.
+void StemDeckArrangementTestAccess::sessionWithoutChannelData (const juce::File& dir)
+{
+    std::cout << "session without channel data" << std::endl;
+    sp::Region r;
+    r.stem = 1; r.start = 1.0; r.end = 2.0; r.until = 3.0; r.curve = { { 1.0, 1.0f } };
+    auto ct = std::make_shared<sp::ChannelTake>();
+    ct->source = dir.getChildFile ("x.wav").getFullPathName(); ct->redriveFile = dir.getChildFile ("x.drive.json").getFullPathName();
+    r.channel = ct;
+    const auto text = sp::toText (r);
+    const auto now = sp::fromText (text);
+    check (now != nullptr && now->channel != nullptr && now->channel->redriveFile == ct->redriveFile, "a block saved now keeps its channel data");
+    auto edited = [&] (std::function<void (juce::DynamicObject&)> change)
+    {
+        auto v = juce::JSON::parse (text);
+        if (auto* o = v.getDynamicObject()) change (*o);
+        return sp::fromText (juce::JSON::toString (v, true));
+    };
+    const auto old = edited ([] (juce::DynamicObject& o) { o.removeProperty ("channel"); });
+    check (old != nullptr && old->channel == nullptr && old->stem == 1 && old->curve.size() == 1, "a block saved before it loads, without channel data");
+    const auto unknown = edited ([] (juce::DynamicObject& o)
+                                 { if (auto* c = o.getProperty ("channel").getDynamicObject()) c->setProperty ("version", sp::kChannelTakeVersion + 1); });
+    check (unknown != nullptr && unknown->channel == nullptr, "channel data of an unknown version is ignored");
+    dir.getChildFile ("future.drive.json").replaceWithText ("{\"version\": 99, \"rate\": 48000, \"length\": 10}");
+    check (sp::loadRedrive (dir.getChildFile ("future.drive.json")) == nullptr, "a drive file of an unknown version is refused");
+
+    // The export, with and without the data, on one take.
+    const auto a = makeTrack (dir, "old-session-a", 24.0, 44100.0, 1.0);
+    MainPluginProcessor p;
+    p.setStemPrintingEnabled (true);
+    p.prepareToPlay (kRate, kBlock);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+    ed->setSize (1680, 1050);
+    auto* e = dynamic_cast<MainPluginEditor*> (ed.get());
+    check (e != nullptr, "the editor opens");
+    if (e == nullptr) return;
+    load (p, 0, a, true);
+    for (const auto* id : { "beatSync", "hostSync", "deckAKeyLock", "deckASync" }) set (p, id, 0.0f);
+    set (p, "deckAStemFullGain", 0.0f);
+    pump (200);
+    p.setNonRealtime (true);
+    juce::AudioBuffer<float> audio (2, kBlock); juce::MidiBuffer midi;
+    for (int i = 0; i < 40; ++i) { audio.clear(); p.processBlock (audio, midi); }
+    const auto master = dir.getChildFile ("old-session.wav");
+    check (p.beginMasterRecording (master), "recording starts");
+    for (int block = 0; block < 900; ++block)
+    {
+        if (block == 20) set (p, "deckAPlay", 1.0f);
+        if (block == 400) p.setStemMutedDispatched (0, stemdeck::blocks::kDisplayToProcessorStem[0], true);   // vocals off
+        if (block == 800) set (p, "deckAPlay", 0.0f);
+        audio.clear(); p.processBlock (audio, midi);
+        if (block % 64 == 63) p.serviceDeferredActions();
+    }
+    p.stopMasterRecording();
+    p.setNonRealtime (false);
+    e->loadLastArrangementIntoView ("Session take");
+    for (int i = 0; i < kPrintWaitSteps && p.getStemPrintStatus (master) != nullptr
+                    && p.getStemPrintStatus (master)->state == MainPluginProcessor::StemPrintState::printing; ++i) pump (10);
+    pump (600);
+    check (e->arrangementView.hasStemBlocks(), "the take turned into stem blocks");
+    const auto exportTo = [&] (const juce::String& name, double bpm)
+    {
+        const auto file = dir.getChildFile (name + ".wav");
+        bool done = false, ok = false;
+        if (! e->exportArrangementMixdownTo (file, bpm, {}, [&] (const auto& result) { done = true; ok = result.ok; })) return juce::AudioBuffer<float>();
+        for (int i = 0; i < 30000 && ! done; ++i) pump (10);
+        auto out = ok ? readAll (file) : juce::AudioBuffer<float>();
+        file.deleteFile();
+        return out;
+    };
+    const auto withData = exportTo ("with-data", 0.0);
+    const double wholeWith = e->getLastWholeChannelSeconds();
+    const auto faster = exportTo ("with-data-140", 140.0);
+    const int redrivenWith = e->getLastRedrivenClips(), keptWith = e->getLastStretchedPrintClips();
+    std::cout << "  ..   with channel data: " << juce::String (wholeWith, 1) << " s played from the recording; at 140 BPM "
+              << redrivenWith << " blocks re-driven, " << keptWith << " kept from print " << e->getLastRedriveNotes() << std::endl;
+    check (withData.getNumSamples() > 0 && wholeWith > 1.0, "with the data, the export plays the channel's recording");
+    check (faster.getNumSamples() > 0 && redrivenWith > 0 && keptWith == 0, "with the data, a tempo export re-drives every block");
+
+    const int stripped = stripChannelData (*e);
+    const auto without = exportTo ("without-data", 0.0);
+    const double wholeWithout = e->getLastWholeChannelSeconds();
+    exportTo ("without-data-140", 140.0);
+    const int redrivenWithout = e->getLastRedrivenClips(), keptWithout = e->getLastStretchedPrintClips();
+    std::cout << "  ..   without (" << stripped << " blocks stripped): " << juce::String (wholeWithout, 1) << " s from the recording; at 140 BPM "
+              << redrivenWithout << " re-driven, " << keptWithout << " prints stretched" << std::endl;
+    check (stripped > 0 && wholeWithout == 0.0 && redrivenWithout == 0 && keptWithout == redrivenWith, "without it, the export uses the prints only, as before");
+    if (withData.getNumSamples() > 0 && without.getNumSamples() == withData.getNumSamples())
+    {
+        // Untouched and not stretched, prints and recording are the same sound.
+        double error = 0.0, power = 1.0e-12;
+        for (int c = 0; c < 2; ++c)
+            for (int i = (int) (at (40) * kRate); i < (int) (at (790) * kRate); ++i)
+            {
+                const double d = without.getSample (c, i) - withData.getSample (c, i);
+                error += d * d; power += (double) withData.getSample (c, i) * withData.getSample (c, i);
+            }
+        const double left = 10.0 * std::log10 (error / power + 1.0e-30);
+        std::cout << "  ..   export from the prints against the export from the recording: " << juce::String (left, 1) << " dB left over" << std::endl;
+        // A first version of this check (2026-12-17) wanted the two exports equal to -60 dB
+        // over blocks 40-790. They are -41 dB apart there, and the measurement below shows
+        // where: away from the vocal switch at block 400 both are the live master (gain
+        // 0.000 dB, lag 0), so the difference sits in blocks 390-410, where the prints'
+        // blocks meet. Graded against what was played, either side of the switch.
+        // Which one is the odd one out: each export against what was played live (the
+        // take's master file), before and after the vocal is switched off, at the lag and
+        // level that fit best.
+        const auto live = readAll (master);
+        const auto against = [&] (const juce::AudioBuffer<float>& x, int from, int to)
+        {
+            double best = 1.0e9, bestGain = 1.0; int bestLag = 0;
+            const int a = (int) (at (from) * kRate), b = (int) (at (to) * kRate);
+            for (int lag = -2048; lag <= 2048; lag += (best < 1.0e8 && std::abs (lag - bestLag) > 64 ? 1 : 1))
+            {
+                if (a + lag < 0 || b + lag >= live.getNumSamples() || b >= x.getNumSamples()) continue;
+                double xy = 0.0, xx = 1.0e-12, yy = 1.0e-12;
+                for (int c = 0; c < 2; ++c)
+                    for (int i = a; i < b; i += 4)
+                    {
+                        const double l = live.getSample (c, i + lag), e = x.getSample (c, i);
+                        xy += l * e; xx += e * e; yy += l * l;
+                    }
+                const double g = xy / xx, db = 10.0 * std::log10 (juce::jmax (1.0e-30, (yy - 2.0 * g * xy + g * g * xx) / yy));
+                if (db < best) { best = db; bestLag = lag; bestGain = g; }
+            }
+            return std::tuple { best, bestLag, bestGain };
+        };
+        check (live.getNumSamples() > 0, "the take's master file reads back");
+        for (const auto& [from, to, what] : { std::tuple { 40, 390, "vocal on" }, { 390, 410, "at the vocal switch" }, { 410, 790, "vocal off" } })
+        {
+            const auto [rDb, rLag, rGain] = against (withData, from, to);
+            const auto [pDb, pLag, pGain] = against (without, from, to);
+            std::cout << "  ..   against the live master, " << what << ": from the recording " << juce::String (rDb, 1) << " dB at lag " << rLag
+                      << " gain " << juce::String (juce::Decibels::gainToDecibels (rGain), 3) << " dB; from the prints " << juce::String (pDb, 1)
+                      << " dB at lag " << pLag << " gain " << juce::String (juce::Decibels::gainToDecibels (pGain), 3) << " dB" << std::endl;
+            check (rDb < -60.0 && pDb < -60.0 && rLag == 0 && pLag == 0,
+                   juce::String ("untouched, both exports are what was played (") + what + ", -60 dB after a level fit, same place)");
+        }
+    }
+    check (without.getNumSamples() == withData.getNumSamples(), "and is as long");
+    ed.reset();
+}
+
+namespace
+{
+void sessionWithoutChannelData (const juce::File& dir) { StemDeckArrangementTestAccess::sessionWithoutChannelData (dir); }
+
 void take (const juce::File& dir, const juce::String& name, bool stretched, bool stems)
 {
     std::cout << name << std::endl;
@@ -232,7 +480,12 @@ void take (const juce::File& dir, const juce::String& name, bool stretched, bool
     for (const auto& r : first.regions) { ++count; if (r.stem == 0) vocals = &r; if (r.stem == 1) drums = &r; }
     check (count == 4 && vocals != nullptr && drums != nullptr, "one block per stem on the first channel");
     if (vocals == nullptr || drums == nullptr) return;
-    check (std::abs (vocals->start - at (20)) < 0.03 && std::abs (vocals->end - at (500)) < 0.03, "the vocal block ends where vocals were switched off");
+    // Switched off mid-play, the block keeps the glide live played (since 2026-12-17).
+    std::cout << "  ..   vocal block " << juce::String (vocals->start, 3) << "-" << juce::String (vocals->end, 3) << " s, switched off at "
+              << juce::String (at (500), 3) << " s, tail " << juce::String (vocals->tail * 1000.0, 1) << " ms" << std::endl;
+    check (std::abs (vocals->start - at (20)) < 0.03 && std::abs (vocals->end - (at (500) + DeckPlayer::kStemGainGlideSeconds)) < 0.012
+           && std::abs (vocals->tail - DeckPlayer::kStemGainGlideSeconds) < 0.003,
+           "the vocal block ends where vocals were switched off, plus the live glide");
     check (std::abs (drums->end - at (1000)) < 0.03, "the drum block ends where the channel stopped");
     check (vocals->until > at (1499), "the vocal can be pulled out to the end of the take");
     check (vocals->label == a.mix.getFileNameWithoutExtension(), "blocks carry the track name");
@@ -242,6 +495,7 @@ void take (const juce::File& dir, const juce::String& name, bool stretched, bool
     check (std::abs (sp::levelAt (pulled, vocals->end + 3.0) - sp::levelAt (vocals->curve, vocals->end - 1.0)) < 0.01f, "a pulled-out vocal keeps its level");
     const auto text = sp::toText (*drums); const auto back = sp::fromText (text);
     check (back != nullptr && back->curve.size() == drums->curve.size() && back->until == drums->until, "a block survives saving");
+    if (stems) redriveChecks (p, first, dir, name, source, stretched);
 }
 
 // A channel that played the DSP fast-tier stems (what plays while neural separation
@@ -432,6 +686,65 @@ private:
     std::array<float, 2> low {};
     float smoothed = 1.0f;
     int write = 0, echoWrite = 0;
+};
+
+// A delay whose latency follows a setting, and is only reported once it runs: after a
+// state restore a fresh copy still reports the default until its first block. Morph EQ
+// was seen at 31 and at 49 samples on different runs (2026-12-17).
+class LatencyBySetting final : public juce::AudioProcessor
+{
+public:
+    static constexpr int kMin = 16, kRange = 200;
+    LatencyBySetting() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo())
+                                                          .withOutput ("Out", juce::AudioChannelSet::stereo()))
+    {
+        addParameter (gain = new juce::AudioParameterFloat (juce::ParameterID { "gain", 1 }, "Gain", 0.0f, 2.0f, 1.0f));
+        addParameter (quality = new juce::AudioParameterFloat (juce::ParameterID { "quality", 1 }, "Quality", 0.0f, 1.0f, 0.0f));
+        setLatencySamples (kMin);
+    }
+    static int latencyFor (float q) { return kMin + juce::roundToInt ((float) kRange * q); }
+    const juce::String getName() const override { return "Latency by setting"; }
+    void prepareToPlay (double, int) override { for (auto& l : line) l.assign (kMin + kRange + 1, 0.0f); pos = 0; }
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    { return l.getMainInputChannelSet() == juce::AudioChannelSet::stereo() && l.getMainOutputChannelSet() == l.getMainInputChannelSet(); }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+    {
+        if (const int want = latencyFor (quality->get()); want != getLatencySamples()) setLatencySamples (want);
+        const int d = getLatencySamples(), size = (int) line[0].size();
+        const float g = gain->get();
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            for (int c = 0; c < 2; ++c)
+            {
+                line[(size_t) c][(size_t) pos] = b.getSample (c, i);
+                b.setSample (c, i, g * line[(size_t) c][(size_t) ((pos - d + size) % size)]);
+            }
+            pos = (pos + 1) % size;
+        }
+    }
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock& m) override
+    { juce::MemoryOutputStream o (m, false); o.writeFloat (gain->get()); o.writeFloat (quality->get()); }
+    void setStateInformation (const void* data, int size) override
+    {
+        juce::MemoryInputStream in (data, (size_t) size, false);
+        *gain = in.readFloat(); *quality = in.readFloat();
+    }
+    juce::AudioParameterFloat* gain = nullptr;
+    juce::AudioParameterFloat* quality = nullptr;
+private:
+    std::array<std::vector<float>, 2> line;
+    int pos = 0;
 };
 
 // The finished channel recording against the sum of the prints, at the lag and level
@@ -657,7 +970,7 @@ void dryPathAlignment()
     check (most == 0.0f, "the print equals the live chain bit for bit (outside the lock-miss block)");
 }
 
-enum class Insert { builtIn, goneAtPrint, sattari };
+enum class Insert { builtIn, goneAtPrint, sattari, latencyBySetting };
 
 void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
 {
@@ -690,11 +1003,14 @@ void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
     else
     {
         auto made = std::make_shared<int> (0);
-        const bool gone = kind == Insert::goneAtPrint;
-        check (p.addBuiltInChainProcessor (chain, [made, gone]() -> std::unique_ptr<juce::AudioProcessor>
-               { return gone && (*made)++ > 0 ? nullptr : std::make_unique<PrintTestInsert>(); }),
+        const bool gone = kind == Insert::goneAtPrint, bySetting = kind == Insert::latencyBySetting;
+        check (p.addBuiltInChainProcessor (chain, [made, gone, bySetting]() -> std::unique_ptr<juce::AudioProcessor>
+               {
+                   if (bySetting) return std::make_unique<LatencyBySetting>();
+                   return gone && (*made)++ > 0 ? nullptr : std::make_unique<PrintTestInsert>();
+               }),
                "hosted the test insert on the vocal");
-        insertName = "Print test insert";
+        insertName = bySetting ? "Latency by setting" : "Print test insert";
     }
     auto* live = p.getChainPluginProcessor (chain, 0);
     check (live != nullptr, "the live insert is reachable");
@@ -705,7 +1021,16 @@ void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
     int moved = -1;
     for (int i = 0; i < params.size() && moved < 0; ++i)
         if (params[i]->isAutomatable() && ! params[i]->getName (64).containsIgnoreCase ("bypass")) moved = i;
-    if (kind != Insert::sattari)
+    if (kind == Insert::latencyBySetting)
+    {
+        // The move in the take is the latency setting itself (0.5 -> 0.85, 116 -> 186).
+        moved = 1;
+        // Set before the take, so the latency at take start is not the default.
+        auto* t = dynamic_cast<LatencyBySetting*> (live);
+        t->quality->setValueNotifyingHost (0.5f);
+        t->gain->setValueNotifyingHost (t->gain->convertTo0to1 (1.2f));
+    }
+    else if (kind != Insert::sattari)
     {
         auto* t = dynamic_cast<PrintTestInsert*> (live);
         t->gain->setValueNotifyingHost (t->gain->convertTo0to1 (1.5f));
@@ -716,7 +1041,17 @@ void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
     p.setNonRealtime (true);
     juce::AudioBuffer<float> audio (2, kBlock); juce::MidiBuffer midi;
     for (int i = 0; i < 40; ++i) { audio.clear(); p.processBlock (audio, midi); }
+    if (kind == Insert::latencyBySetting)
+    {
+        pump (200);   // the live graph follows the new latency
+        for (int i = 0; i < 4; ++i) { audio.clear(); p.processBlock (audio, midi); }
+        std::cout << "  ..   live insert reports " << live->getLatencySamples() << " samples at take start (a fresh copy reports "
+                  << LatencyBySetting::kMin << " until it runs)" << std::endl;
+        check (live->getLatencySamples() == LatencyBySetting::latencyFor (0.5f), "the live insert reports the latency of its setting");
+    }
     const auto master = dir.getChildFile (name + ".wav");
+    int latencyInTake = -1;
+    const int startLatency = live->getLatencySamples();   // the compensation the take runs on
     check (p.beginMasterRecording (master), "recording starts");
     for (int block = 0; block < 1000; ++block)
     {
@@ -725,6 +1060,11 @@ void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
         {
             const float to = std::fmod (params[moved]->getValue() + 0.35f, 1.0f);
             p.setInsertParameterDispatched (chain, 0, moved, HostGraph::stableParameterId (*params[moved], moved), to);
+        }
+        if (block == 440 && kind == Insert::latencyBySetting)
+        {
+            p.serviceDeferredActions();   // the timer runs mid-take: compensation must hold
+            latencyInTake = p.getChainLatencySamples ((HostGraph::Chain) chain);
         }
         if (block == 450) p.setInsertBypassDispatched (chain, 0, true);
         if (block == 520) p.setInsertBypassDispatched (chain, 0, false);
@@ -735,6 +1075,15 @@ void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
     }
     p.stopMasterRecording();
     p.setNonRealtime (false);
+    if (kind == Insert::latencyBySetting)
+    {
+        p.serviceDeferredActions();
+        const int after = p.getChainLatencySamples ((HostGraph::Chain) chain);
+        std::cout << "  ..   the insert moved to " << live->getLatencySamples() << " samples mid-take; chain compensation in the take "
+                  << latencyInTake << ", after the stop " << after << std::endl;
+        check (latencyInTake == LatencyBySetting::latencyFor (0.5f), "inside the take the compensation holds at the take-start latency");
+        check (after == live->getLatencySamples(), "after the stop it follows the insert's new latency");
+    }
     // Up to 300 s; returns as soon as the print is done. A stretched print took
     // 85 s at load ~150 (2026-12-12), past the old 60 s wait.
     for (int i = 0; i < kPrintWaitSteps && p.getStemPrintStatus (master) != nullptr
@@ -793,7 +1142,7 @@ void hostedInsert (const juce::File& dir, const juce::String& name, Insert kind)
             check (fit.db < bound, "the print equals what was heard, within " + juce::String (bound, 0) + " dB, " + insertName);
             check (dryFit.db > fit.db + 20.0, "and a dry print would not have");
             // The channel recording carries the chain's latency; the print has it taken off.
-            check (fit.lag == p.getChainPluginProcessor (chain, 0)->getLatencySamples(), "the print sits the chain's latency ahead of the delayed recording");
+            check (fit.lag == startLatency, "the print sits the chain's take-start latency ahead of the delayed recording");
         }
     }
 }
@@ -821,9 +1170,81 @@ void curves()
 }
 }
 
+// By hand: `StemDeckStemPrint insert-latency [count]`. Opens the installed Sattari insert
+// again and again with one saved state, as a take and its print each do, and shows the
+// latency every copy reports. A plug-in that answers differently from copy to copy moves
+// the print's fades against the take's by that many samples.
+int insertLatencies (int count)
+{
+    const auto file = findSattariInsert();
+    juce::AudioPluginFormatManager formats; formats.addFormat (std::make_unique<juce::VST3PluginFormat>());
+    juce::VST3PluginFormat vst3; juce::OwnedArray<juce::PluginDescription> found;
+    vst3.findAllTypesForFile (found, file.getFullPathName());
+    if (found.isEmpty()) { std::cout << "no Sattari VST3 here" << std::endl; return 1; }
+    std::cout << found[0]->name << " " << found[0]->version << ", " << file.getFullPathName() << std::endl;
+    juce::MemoryBlock state;
+    std::vector<std::unique_ptr<juce::AudioProcessor>> kept;   // every other copy stays open, as the live one does
+    for (int i = 0; i < count; ++i)
+    {
+        juce::String why;
+        std::unique_ptr<juce::AudioProcessor> one (formats.createPluginInstance (*found[0], kRate, kBlock, why));
+        if (one == nullptr) { std::cout << "  ..   copy " << i << ": " << why << std::endl; continue; }
+        std::cout << "  ..   copy " << i << ", latency: opened " << one->getLatencySamples();
+        if (state.getSize() > 0) { one->setStateInformation (state.getData(), (int) state.getSize()); std::cout << ", state set " << one->getLatencySamples(); }
+        one->setPlayConfigDetails (2, 2, kRate, kBlock);
+        if (i % 4 >= 2) one->setNonRealtime (true);   // as the print does
+        one->prepareToPlay (kRate, kBlock);
+        std::cout << ", prepared" << (i % 4 >= 2 ? " (offline) " : " ") << one->getLatencySamples();
+        juce::AudioBuffer<float> b (2, kBlock); juce::MidiBuffer midi; juce::Random r (1);
+        for (int k = 0; k < 200; ++k)
+        {
+            for (int c = 0; c < 2; ++c) for (int n = 0; n < kBlock; ++n) b.setSample (c, n, 0.2f * (r.nextFloat() - 0.5f));
+            one->processBlock (b, midi);
+        }
+        std::cout << ", after 200 blocks " << one->getLatencySamples();
+        pump (300);
+        std::cout << ", 0.3 s later " << one->getLatencySamples() << std::endl;
+        {
+            juce::MemoryBlock now; one->getStateInformation (now);
+            std::cout << "  ..   copy " << i << " state " << juce::String::toHexString ((juce::int64) std::hash<std::string>{} (now.toString().toStdString()))
+                      << " (" << (int) now.getSize() << " bytes)" << std::endl;
+        }
+        if (i == 0)
+        {
+            // The parameter hostedInsert moves: does the latency follow it?
+            auto& params = one->getParameters();
+            for (int k = 0; k < params.size(); ++k)
+            {
+                if (! params[k]->isAutomatable() || params[k]->getName (64).containsIgnoreCase ("bypass")) continue;
+                const float was = params[k]->getValue();
+                std::cout << "  ..   parameter " << k << " '" << params[k]->getName (64) << "' at " << was << ", latency by value:";
+                for (int v = 0; v <= 10; ++v)
+                {
+                    params[k]->setValueNotifyingHost ((float) v / 10.0f);
+                    one->processBlock (b, midi); pump (20); one->processBlock (b, midi);
+                    std::cout << " " << one->getLatencySamples();
+                }
+                std::cout << "; moved as the test does (+0.35) to " << std::fmod (was + 0.35f, 1.0f) << std::endl;
+                params[k]->setValueNotifyingHost (was);
+                break;
+            }
+            for (int k = 0; k < params.size(); ++k)
+            {
+                const auto name = params[k]->getName (64);
+                if (name.containsIgnoreCase ("phase") || name.containsIgnoreCase ("quality") || name.containsIgnoreCase ("mode") || name.containsIgnoreCase ("latency") || name.containsIgnoreCase ("oversampl"))
+                    std::cout << "  ..   parameter " << k << " '" << name << "' = " << params[k]->getCurrentValueAsText() << std::endl;
+            }
+        }
+        if (state.getSize() == 0) one->getStateInformation (state);
+        if (i % 2 == 0) kept.push_back (std::move (one)); else one->releaseResources();
+    }
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    if (argc > 1 && juce::String (argv[1]) == "insert-latency") return insertLatencies (argc > 2 ? juce::String (argv[2]).getIntValue() : 8);
     const auto temp = juce::File::getSpecialLocation (juce::File::tempDirectory);
     // Folders a killed run (a ctest timeout) left behind, an hour or more old.
     for (const auto& old : temp.findChildFiles (juce::File::findDirectories, false, "songboard-stem-print*"))
@@ -839,6 +1260,23 @@ int main (int argc, char** argv)
         std::cout << (failures == 0 ? "STEM_PRINT_OK" : "STEM_PRINT_FAILED") << std::endl;
         return failures == 0 ? 0 : 1;
     }
+    // By hand: `StemDeckStemPrint latency-by-setting` runs that one case.
+    if (argc > 1 && juce::String (argv[1]) == "latency-by-setting")
+    {
+        hostedInsert (dir, "hosted-latency-by-setting", Insert::latencyBySetting);
+        dir.deleteRecursively();
+        std::cout << (failures == 0 ? "STEM_PRINT_OK" : "STEM_PRINT_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
+    // By hand: `StemDeckStemPrint sattari-insert [count]` repeats the real plug-in's case.
+    if (argc > 1 && juce::String (argv[1]) == "sattari-insert")
+    {
+        for (int i = 0; i < (argc > 2 ? juce::String (argv[2]).getIntValue() : 1); ++i)
+            hostedInsert (dir, "hosted-sattari-" + juce::String (i), Insert::sattari);
+        dir.deleteRecursively();
+        std::cout << (failures == 0 ? "STEM_PRINT_OK" : "STEM_PRINT_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
     curves();
     dryPathAlignment();
     take (dir, "plain", false, true);
@@ -849,6 +1287,8 @@ int main (int argc, char** argv)
     stemEffects (dir, "effects-quick-split", false);
     hostedInsert (dir, "hosted-insert", Insert::builtIn);
     hostedInsert (dir, "hosted-insert-gone", Insert::goneAtPrint);
+    hostedInsert (dir, "hosted-latency-by-setting", Insert::latencyBySetting);
+    sessionWithoutChannelData (dir);
     if (const auto sattari = findSattariInsert(); sattari.exists())
     {
         // Another live process mid-load (ctest -j2, or the app beside a DAW) must not

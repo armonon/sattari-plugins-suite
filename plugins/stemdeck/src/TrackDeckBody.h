@@ -157,7 +157,7 @@ public:
         // ── Beat grid (rebuild only when its inputs change — makeGrid sorts vectors) ──
         const GridKey key { deckAudio.get(), refined.get(), params.bpm, params.beatOffset,
                             params.downbeat, params.tempoInterp, params.syncMode,
-                            params.warpRevision, ! ctx.landOnGrid };
+                            params.warpRevision, ctx.syncRules };
         if (gridDirty || key != cachedKey)
         {
             // Prefer a grid built on the MESSAGE thread. makeGrid sorts and copies
@@ -417,7 +417,7 @@ private:
     {
         const void* audio = nullptr; const void* refined = nullptr;
         float bpm = 0, beatOff = 0, downbeat = 0; int interp = 0, syncMode = 0, warpRevision = 0;
-        bool oldMapSpacing = false;
+        BeatSyncEngine::Rules rules = BeatSyncEngine::Rules::current;
         bool operator!= (const GridKey& o) const noexcept
         {
             const auto bits = [] (float value)
@@ -429,7 +429,7 @@ private:
                 || bits (beatOff) != bits (o.beatOff)
                 || bits (downbeat) != bits (o.downbeat)
                 || interp != o.interp || syncMode != o.syncMode
-                || warpRevision != o.warpRevision || oldMapSpacing != o.oldMapSpacing;
+                || warpRevision != o.warpRevision || rules != o.rules;
         }
     };
 
@@ -676,14 +676,15 @@ public:
                                  float bpm, float beatOffset, float downbeat,
                                  int tempoInterp, int syncMode,
                                  std::vector<BeatSyncEngine::WarpMarker> userMarkers = {},
-                                 int warpRevision = 0, bool oldMapSpacing = false)
+                                 int warpRevision = 0,
+                                 BeatSyncEngine::Rules rules = BeatSyncEngine::Rules::current)
     {
         auto pg = std::make_shared<PublishedGrid>();
         pg->key  = GridKey { audioPtr, refinedPtr, bpm, beatOffset, downbeat,
-                             tempoInterp, syncMode, warpRevision, oldMapSpacing };
+                             tempoInterp, syncMode, warpRevision, rules };
         pg->grid = BeatSyncEngine::makeGrid (analysis, bpm, beatOffset, downbeat,
                                              BeatSyncEngine::tempoInterpretationFromChoice (tempoInterp),
-                                             BeatSyncEngine::syncModeFromChoice (syncMode), oldMapSpacing);
+                                             BeatSyncEngine::syncModeFromChoice (syncMode), rules);
         BeatSyncEngine::applyUserWarpMarkers (pg->grid, userMarkers);
         // Grid edits and background neural refinement can publish concurrently.
         // Only publishers lock; the callback never touches this retirement list.

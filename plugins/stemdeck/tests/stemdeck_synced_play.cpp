@@ -129,7 +129,7 @@ struct Rig
         analysisLateMs = late.empty() ? 0.0 : late[late.size() / 2];
 
         stemdeck::events::Header header;
-        if (! how.oldRule) header.reserved |= stemdeck::events::kFlagLandsOnGrid;
+        if (! how.oldRule) header.reserved |= stemdeck::events::kFlagLandsOnGrid | stemdeck::events::kFlagGrooveFollows;
         p.adoptStreamRules (header);
         if (how.knobNudge != 0.0f) set (p, "deckABpm", an.detectedBpm + how.knobNudge);
         if (how.gridNudge != 0.0f) set (p, "deckABeatOffset", how.gridNudge);
@@ -264,10 +264,8 @@ int main()
     for (int mode : { 1, 2 })
     { Setup how; how.mode = mode; const juce::String name = mode == 1 ? "Groove" : "Anchor";
       const auto r = cueWaitPlay (song, 160, 8.61, 40.0, how, name);
-      if (mode == 2) lands (r, name);
-      // Groove plays at the song's average tempo, so it drifts on this track by design
-      // (about 2 ms a second here). What sync owes it is the landing.
-      else check (std::abs (r.firstMs) < 20.0, name + ": the first click lands on a grid beat (" + juce::String (r.firstMs, 1) + " ms)"); }
+      // Groove too: until 2026-12-17 it held the average tempo and ran 84 ms off here.
+      lands (r, name); }
 
     // The rule old takes are replayed with: this is the fault, kept on purpose.
     { Setup how; how.oldRule = true;

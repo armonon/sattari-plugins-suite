@@ -417,7 +417,7 @@ void MainPluginEditor::scheduleRecoveryAutosave()
     intentHeader.createdUtc = juce::Time::currentTimeMillis();
     intentHeader.blockSize = (std::uint32_t) juce::jmax (1, processorRef.getRecordingBlockSize());
     intentHeader.reserved |= stemdeck::events::kFlagSoundingClock;
-    if (processorRef.landsOnGrid()) intentHeader.reserved |= stemdeck::events::kFlagLandsOnGrid;
+    intentHeader.reserved |= processorRef.syncRuleFlags();
     const auto flag = autosaveInFlight;
     autosavePool.addJob (std::function<juce::ThreadPoolJob::JobStatus()> (
         [file, intentFile, text, flag, hasActiveTake,

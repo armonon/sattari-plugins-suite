@@ -13,6 +13,8 @@
 #include "MidiClipPlayer.h"
 #include "OfflineStretch.h"
 #include "TempoTimeMap.h"
+#include <map>
+#include <memory>
 #include "MasterLimiter.h"
 #include "LoudnessMeter.h"
 #include <algorithm>
@@ -20,6 +22,18 @@
 
 namespace stemdeck::offline
 {
+// A clip that can be rendered again from its source at the export tempo, instead of
+// stretching its file (StemPrint's re-drive). The render is in exported time: what
+// sat at performed time t in the clip's file sits at map(t) in the render.
+struct MixdownRedrive
+{
+    virtual ~MixdownRedrive() = default;
+    virtual juce::String key() const = 0;   // clips with the same key share one render
+    // Worker thread. False on cancel or failure.
+    virtual bool render (const juce::File& destination, const std::function<bool()>& cancelled,
+                         const std::function<void (float)>& progress) = 0;
+};
+
 struct MixdownClip
 {
     juce::File file;
@@ -36,6 +50,9 @@ struct MixdownClip
     std::vector<std::pair<double, float>> filterAutomation;
     std::vector<std::pair<double, float>> reverbAutomation;
     std::vector<std::pair<double, float>> echoAutomation;
+    // Used only for a tempo re-export: the clip's material at the new tempo, rendered
+    // from the source in one stretch. Without it the file is stretched (R3).
+    std::shared_ptr<MixdownRedrive> redrive;
 };
 
 struct MixdownMasterSettings
@@ -109,6 +126,9 @@ public:
         juce::int64 limiterGuardClips = 0;   // should be 0
     };
     std::function<void (const LoudnessReport&)> onLoudness;
+    // Message thread: how far the tempo re-export's re-drives are (0..1), a few times a second.
+    std::function<void (float)> onRedriveProgress;
+    int redrivesRendered() const noexcept { return rendered; }
 
     // Tempo re-export. The arrangement was performed at `performedBpm`; render it
     // at `targetBpm` with pitch unchanged. Every clip's source segment goes through
@@ -589,10 +609,57 @@ private:
             for (auto& p : points) p.first = m.map (p.first);
         };
 
+        // Re-drives first: one render per key, shared by every clip that names it.
+        std::map<juce::String, juce::File> redrives;
+        {
+            std::vector<MixdownRedrive*> wanted;
+            for (const auto& clip : clips)
+                if (clip.redrive != nullptr && redrives.count (clip.redrive->key()) == 0)
+                {
+                    redrives[clip.redrive->key()] = juce::File();
+                    wanted.push_back (clip.redrive.get());
+                }
+            double lastReport = 0.0;
+            for (size_t i = 0; i < wanted.size(); ++i)
+            {
+                const auto out = retimeDir.getChildFile ("redrive-" + juce::String ((int) i) + ".flac");
+                const auto total = (float) wanted.size();
+                const auto report = [this, i, total, &lastReport] (float p)
+                {
+                    const double now = juce::Time::getMillisecondCounterHiRes();
+                    if (! onRedriveProgress || now - lastReport < 250.0) return;
+                    lastReport = now;
+                    juce::MessageManager::callAsync ([f = onRedriveProgress, v = ((float) i + p) / total] { f (v); });
+                };
+                if (! wanted[i]->render (out, [this] { return shouldExit(); }, report))
+                    return false;
+                redrives[wanted[i]->key()] = out;
+                ++rendered;
+            }
+        }
+
         int index = 0;
         for (auto& clip : clips)
         {
             if (shouldExit()) return false;
+            if (clip.redrive != nullptr)
+            {
+                // Already at the new tempo: place it, do not stretch it.
+                const auto file = redrives[clip.redrive->key()];
+                const double inStart = clip.timelineStart, inEnd = clip.timelineStart + clip.length;
+                const double outStart = m.map (inStart), outEnd = m.map (inEnd);
+                clip.file = file;
+                clip.sourceStart = m.map (clip.sourceStart);
+                clip.fadeIn = clip.fadeIn > 0.0 ? m.map (inStart + clip.fadeIn) - outStart : 0.0;
+                clip.fadeOut = clip.fadeOut > 0.0 ? outEnd - m.map (inEnd - clip.fadeOut) : 0.0;
+                clip.length = outEnd - outStart;
+                clip.timelineStart = outStart;
+                for (auto* points : { &clip.gainAutomation, &clip.lowAutomation, &clip.midAutomation,
+                                      &clip.highAutomation, &clip.filterAutomation, &clip.reverbAutomation,
+                                      &clip.echoAutomation })
+                    scale (*points);
+                continue;
+            }
             std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (clip.file));
             if (reader == nullptr || reader->sampleRate <= 0.0 || clip.length <= 0.0)
                 continue;   // runJob skips these too
@@ -718,5 +785,6 @@ private:
     TempoTimeMap timeMap;   // identity = no re-time
     LoudnessReport report;
     juce::File retimeDir;
+    int rendered = 0;
 };
 } // namespace stemdeck::offline

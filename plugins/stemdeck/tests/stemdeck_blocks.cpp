@@ -93,6 +93,11 @@ int main()
         check (std::abs (beatAt (g, 2.25).phase - 0.5) < 1e-9, "half way through a beat");
         check (beatAt (g, 5.9).known && ! beatAt (g, 6.1).known, "past the last beat: not known, never a guess");
         g.meter = 3; check (beatAt (g, 3.0).inBar == 0 && beatAt (g, 3.0).bar == 2, "three beats to the bar");
+        // Lines two beats apart (a half-time stretch) still count beats.
+        BeatGrid half { { 1.0, 1.5, 2.5, 3.0 }, 0, 4, { -1.0, 0.0, 2.0, 3.0 } };
+        check (beatAt (half, 1.2).inBar == 3 && beatAt (half, 1.2).bar == 0, "counted: the pickup");
+        check (beatAt (half, 2.1).inBar == 1 && std::abs (beatAt (half, 2.1).phase - 0.2) < 1e-9, "counted: the beat between two lines");
+        check (beatAt (half, 3.2).inBar == 3 && beatAt (half, 3.2).bar == 1, "counted: the last beat");
     }
 
     std::cout << "do the beats line up\n";

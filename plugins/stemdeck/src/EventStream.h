@@ -236,6 +236,10 @@ inline constexpr std::uint16_t kFlagSoundingClock = 0x0001;
 // held its distance from the project in samples. Replay must be told before the first
 // event: MainPluginProcessor::adoptStreamRules.
 inline constexpr std::uint16_t kFlagLandsOnGrid = 0x0002;
+// kFlagGrooveFollows: Groove sync followed the song's tempo over about 16 beats. Without
+// it Groove held the song's average tempo and drifted (up to 84 ms on a song that speeds
+// up by 2 BPM). Adopted with the flag above.
+inline constexpr std::uint16_t kFlagGrooveFollows = 0x0004;
 
 struct Header
 {

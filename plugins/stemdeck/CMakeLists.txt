@@ -163,6 +163,7 @@ sattari_add_plugin(
         src/MainPluginEditor_SourcePage.cpp
         src/MainPluginEditor_ArrangementStems.cpp
         src/MainPluginEditor_Workflows.cpp
+        src/MainPluginEditor_Redrive.cpp
         src/MainPluginEditor_Channels.cpp
         src/MainPluginEditor_Recording.cpp
         src/MainPluginEditor_Project.cpp
@@ -1922,7 +1923,7 @@ if(BUILD_TESTING)
     foreach(case IN ITEMS
             a_new:none a_old:old b_new:demucs b_old:old,demucs c_new:demucs,key c_old:old,demucs,key
             d_new:demucs,scnet,beat,key d_old:old,demucs,scnet,beat,key no_beat:old,beat no_scnet:scnet busy:demucs,busy
-            locked:demucs,locked fingerprint:fingerprint)
+            locked:demucs,locked fingerprint:fingerprint bundled:bundled plugin:plugin)
         string(REPLACE ":" ";" pair "${case}")
         list(GET pair 0 case)
         list(GET pair 1 left_out)
@@ -1953,6 +1954,10 @@ if(BUILD_TESTING)
     add_test(NAME StemDeckOldTakes COMMAND StemDeckOldTakes check
         ${CMAKE_CURRENT_LIST_DIR}/tests/fixtures/old-takes)
     set_tests_properties(StemDeckOldTakes PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
+    add_test(NAME StemDeckOldTakes_6de08af COMMAND StemDeckOldTakes check
+        ${CMAKE_CURRENT_LIST_DIR}/tests/fixtures/old-takes-6de08af)
+    set_tests_properties(StemDeckOldTakes_6de08af PROPERTIES
         LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckOldTakes)

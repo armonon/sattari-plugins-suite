@@ -995,7 +995,7 @@ void MainPluginProcessor::handleAsyncUpdate()
             (int) std::round (getFloatParam (ids.syncMode)),
             warpMarkersForGrid (deck),
             warpMarkerRevision[(size_t) deck].load (std::memory_order_relaxed),
-            ! landsOnGrid());
+            syncRules());
     }
 }
 

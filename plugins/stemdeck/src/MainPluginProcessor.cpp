@@ -1222,7 +1222,8 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // Live device input for Input channels (null when the device has no inputs).
     blockCtx.inputAudio       = micCaptured ? &micInput : nullptr;
 
-    blockCtx.landOnGrid = landsOnGrid();
+    blockCtx.syncRules = syncRules();
+    blockCtx.landOnGrid = blockCtx.syncRules != BeatSyncEngine::Rules::original;
 
     auto channelSnapshot = channelGraph.readForAudio();
 

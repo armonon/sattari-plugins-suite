@@ -55,6 +55,8 @@
 struct StemDeckArrangementTestAccess;
 class MobileArrangementView;
 
+namespace stemdeck::offline { struct MixdownClip; struct MixdownRedrive; }   // ArrangementMixdownJob.h
+
 class MainPluginEditor final : public juce::AudioProcessorEditor,
                                public juce::DragAndDropContainer,
                                public juce::DragAndDropTarget,
@@ -1115,7 +1117,33 @@ private:
                                      const std::function<bool (int)>& laneFilter = {},
                                      std::function<void (const ArrangementExportResult&)> onDone = {});
     struct ArrangementExportPlan;
-    std::shared_ptr<ArrangementExportPlan> buildArrangementExportPlan (const std::function<bool (int)>& laneFilter);
+    // targetBpm as in startArrangementExport (0 = performed tempo).
+    std::shared_ptr<ArrangementExportPlan> buildArrangementExportPlan (const std::function<bool (int)>& laneFilter, double targetBpm = 0.0);
+    struct PrintedBlockRef { size_t mix; int lane; const ArrangementRecorderView::LaneClip* clip; };
+    using RedriveFor = std::function<std::shared_ptr<stemdeck::offline::MixdownRedrive> (const stemdeck::stemprint::ChannelTake&, int stem)>;
+    // redriveFor set: a tempo re-export, where the channel is rendered again from its source.
+    void playChannelsWhole (std::vector<stemdeck::offline::MixdownClip>&, const std::vector<PrintedBlockRef>&, const RedriveFor& redriveFor);
+    std::vector<std::pair<double, double>> exportTempoCurve (double& performedBpm, bool& assumed) const;
+    // MainPluginEditor_Redrive.cpp: the re-drive for a tempo re-export (empty at the
+    // performed tempo), and the channel's own recording or re-drive where nothing was edited.
+    RedriveFor makeRedriveFor (double targetBpm);
+    void addWholeChannels (std::vector<stemdeck::offline::MixdownClip>&, const std::vector<PrintedBlockRef>&,
+                           const std::function<bool (int)>& laneFilter, double targetBpm, const RedriveFor& redriveFor);
+public:
+    // Seconds of the last export plan that play a channel's own recording, not its prints.
+    double getLastWholeChannelSeconds() const noexcept { return lastWholeChannelSeconds; }
+    // A tempo re-export renders stems and channels again from their source (one stretch).
+    // Off: it stretches the prints, a second stretch (the export before 2026-12-17).
+    void setTempoRedrive (bool on) noexcept { tempoRedrive = on; }
+    // From the last export plan: clips re-driven, and clips that had to be stretched instead.
+    int getLastRedrivenClips() const noexcept { return lastRedrivenClips; }
+    int getLastStretchedPrintClips() const noexcept { return lastStretchedPrintClips; }
+    juce::String getLastRedriveNotes() const { return lastRedriveNotes; }
+private:
+    double lastWholeChannelSeconds = 0.0;
+    bool tempoRedrive = true;
+    int lastRedrivenClips = 0, lastStretchedPrintClips = 0;
+    juce::String lastRedriveNotes;
     void startArrangementExport (std::shared_ptr<ArrangementExportPlan>, juce::File destination, double targetBpm,
                                  std::function<void (const ArrangementExportResult&)> onDone);
     void exportArrangementMixdownAtTempo();

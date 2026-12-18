@@ -13,6 +13,10 @@
 // stems must still arrive (one failed read used to switch them off until a restart).
 // "locked" keeps it unreadable until the app has given up, then makes it readable: the next
 // separation must use it again, without a restart.
+// "bundled" (the app) and "plugin" (a VST3) are a fresh Mac: the test copies itself into a
+// bundle with the models in Contents/Resources, as the release script ships them, and runs
+// there with an empty home and no model named. Every model must be found in the bundle,
+// and the AI results must show.
 // "fingerprint" runs alone: the same model files always give the same fingerprint, while
 // other threads work. Until 2026-12-17 a file name was read after it was freed, and about
 // one fingerprint in some thousand was wrong. That is too rare to fail here every time.
@@ -27,6 +31,7 @@
 #include "ModelAvailability.h"
 #include "AppleStemEngine.h"
 #include "StemProvider.h"
+#include "NeuralStemEngine.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
@@ -34,6 +39,10 @@
 #include <set>
 #include <sys/stat.h>
 #include <thread>
+#include <spawn.h>
+#include <sys/clonefile.h>
+#include <sys/wait.h>
+extern char** environ;
 
 namespace
 {
@@ -187,6 +196,49 @@ void fingerprintsAgree()
    #endif
     dir.deleteRecursively();
 }
+// Copies (clones) this test program into a bundle with the shipped models and runs it there.
+int runInsideBundle (const juce::String& which, const char* extension)
+{
+    const auto sandbox = juce::File ("/private/tmp").getChildFile ("stemdeck-bundled-" + juce::Uuid().toString());
+    const auto contents = sandbox.getChildFile (juce::String ("Sattari Songboard") + extension).getChildFile ("Contents");
+    const auto exe = contents.getChildFile ("MacOS").getChildFile ("Sattari Songboard");
+    const auto resources = contents.getChildFile ("Resources");
+    exe.getParentDirectory().createDirectory();
+    resources.createDirectory();
+    sandbox.getChildFile ("home").createDirectory();
+    auto clone = [] (const juce::File& from, const juce::File& to)
+    { return ::clonefile (from.getFullPathName().toRawUTF8(), to.getFullPathName().toRawUTF8(), 0) == 0; };
+    bool copied = clone (juce::File::getSpecialLocation (juce::File::currentExecutableFile), exe);
+    const juce::File models (STEMDECK_TEST_MODELS_DIR);
+    for (const char* file : { "neural-model.onnx", "beat-model.onnx", "keynet.onnx" })
+        copied = copied && clone (models.getChildFile (file), resources.getChildFile (file));
+   #ifdef STEMDECK_TEST_COREML_MODEL
+    copied = copied && clone (juce::File (STEMDECK_TEST_COREML_MODEL), resources.getChildFile ("scnet_coreml.mlmodelc"));
+   #endif
+    contents.getChildFile ("Info.plist").replaceWithText (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>"
+        "<key>CFBundleExecutable</key><string>Sattari Songboard</string>"
+        "<key>CFBundleIdentifier</key><string>com.sattari.test.bundled-models</string>"
+        "<key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n");
+    check (copied, "the test bundle is made");
+    if (! copied) { sandbox.deleteRecursively(); return 1; }
+    for (const char* name : { "SATTARI_STEMDECK_NEURAL_MODEL", "SATTARI_STEMDECK_BEAT_MODEL",
+                              "SATTARI_STEMDECK_KEY_MODEL", "SATTARI_STEMDECK_COREML_MODEL" })
+        unsetenv (name);
+    const auto home = sandbox.getChildFile ("home").getFullPathName();
+    setenv ("HOME", home.toRawUTF8(), 1);
+    setenv ("CFFIXED_USER_HOME", home.toRawUTF8(), 1);
+    setenv ("STEMDECK_INSIDE_TEST_BUNDLE", "1", 1);
+    const auto path = exe.getFullPathName().toStdString();
+    const auto arg = which.toStdString();
+    char* args[] { const_cast<char*> (path.c_str()), const_cast<char*> (arg.c_str()), nullptr };
+    pid_t child = 0;
+    int status = 1;
+    if (posix_spawn (&child, path.c_str(), nullptr, nullptr, args, environ) == 0)
+        waitpid (child, &status, 0);
+    sandbox.deleteRecursively();
+    return WIFEXITED (status) ? WEXITSTATUS (status) : 1;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -200,7 +252,13 @@ int main (int argc, char** argv)
     }
     const auto list = juce::StringArray::fromTokens (which, ",", "");
     for (const auto& word : list)
-        if (! juce::StringArray { "none", "old", "busy", "locked", "demucs", "scnet", "beat", "key" }.contains (word)) { std::cerr << "unknown case\n"; return 2; }
+        if (! juce::StringArray { "none", "old", "busy", "locked", "bundled", "plugin", "demucs", "scnet", "beat", "key" }.contains (word)) { std::cerr << "unknown case\n"; return 2; }
+    const bool inBundle = std::getenv ("STEMDECK_INSIDE_TEST_BUNDLE") != nullptr;
+    if ((list.contains ("bundled") || list.contains ("plugin")) && ! inBundle)
+    {
+        juce::ScopedJuceInitialiser_GUI init;
+        return runInsideBundle (which, list.contains ("plugin") ? ".vst3" : ".app");
+    }
     const bool beatOut = list.contains ("beat"), keyOut = list.contains ("key"), demucsOut = list.contains ("demucs");
     const bool scnetOut = list.contains ("scnet"), oldMac = list.contains ("old");
     const bool coreMl = ! scnetOut && ! oldMac;          // stems from the Core ML model
@@ -213,16 +271,19 @@ int main (int argc, char** argv)
     const juce::File models (STEMDECK_TEST_MODELS_DIR);
     auto put = [] (const char* name, const juce::String& value) { setenv (name, value.toRawUTF8(), 1); };
     auto model = [&] (const char* name, const char* file, bool out) { put (name, (out ? gone : models.getChildFile (file)).getFullPathName()); };
-    put ("CFFIXED_USER_HOME", sandbox.getFullPathName());
+    if (! inBundle) put ("CFFIXED_USER_HOME", sandbox.getFullPathName());
     put ("SATTARI_STEMDECK_STEM_CACHE", sandbox.getChildFile ("stems").getFullPathName());
     put ("SATTARI_STEMDECK_SEPARATOR_CMD", "none");
     put ("SATTARI_STEMDECK_COREML", oldMac ? "0" : "1");
-   #ifdef STEMDECK_TEST_COREML_MODEL
-    put ("SATTARI_STEMDECK_COREML_MODEL", scnetOut ? gone.getFullPathName() : juce::String (STEMDECK_TEST_COREML_MODEL));
-   #endif
-    model ("SATTARI_STEMDECK_NEURAL_MODEL", "neural-model.onnx", demucsOut);
-    model ("SATTARI_STEMDECK_BEAT_MODEL", "beat-model.onnx", beatOut);
-    model ("SATTARI_STEMDECK_KEY_MODEL", "keynet.onnx", keyOut);
+    if (! inBundle)
+    {
+       #ifdef STEMDECK_TEST_COREML_MODEL
+        put ("SATTARI_STEMDECK_COREML_MODEL", scnetOut ? gone.getFullPathName() : juce::String (STEMDECK_TEST_COREML_MODEL));
+       #endif
+        model ("SATTARI_STEMDECK_NEURAL_MODEL", "neural-model.onnx", demucsOut);
+        model ("SATTARI_STEMDECK_BEAT_MODEL", "beat-model.onnx", beatOut);
+        model ("SATTARI_STEMDECK_KEY_MODEL", "keynet.onnx", keyOut);
+    }
 
     juce::ScopedJuceInitialiser_GUI gui;
     static Log log;
@@ -232,6 +293,20 @@ int main (int argc, char** argv)
     for (const char* file : { "neural-model.onnx", "beat-model.onnx", "keynet.onnx" })
         if (! models.getChildFile (file).existsAsFile()) { std::cout << "SKIP: no models/" << file << "\n"; return 77; }
     if (coreMl && ! AppleStemEngine::defaultModelFile().isDirectory()) { std::cout << "SKIP: no Core ML stems here\n"; return 77; }
+    if (inBundle)
+    {
+        const auto resources = juce::File::getSpecialLocation (juce::File::currentApplicationFile).getChildFile ("Contents/Resources");
+        const auto home = juce::File ("~").getFullPathName();
+        note ("running in " + juce::File::getSpecialLocation (juce::File::currentApplicationFile).getFileName() + ", home " + home);
+        check (home.contains ("stemdeck-bundled-"), "the home folder is the empty one");
+        auto inside = [&] (const juce::File& f, const char* what)
+        { check (f.isAChildOf (resources), juce::String (what) + " is found in the bundle: " + f.getFullPathName()); };
+        inside (NeuralBeatEngine::defaultModelFile(), "the beat model");
+        inside (NeuralKeyEngine::defaultModelFile(), "the key model");
+        inside (NeuralStemEngine::defaultModelFile(), "the Demucs model");
+        inside (AppleStemEngine::defaultModelFile(), "the Core ML stem model");
+        check (stemdeck::missingAnalysisWords().isEmpty(), "the app names no model as missing");
+    }
     const auto song = makeSong (sandbox);
     std::thread unblock;
     const bool locked = list.contains ("locked");
@@ -275,6 +350,7 @@ int main (int argc, char** argv)
         if (beatOut) check (a.beatSource == TrackAnalysis::Source::dsp && ! a.tempoDisputed(), "no tempo is credited to the missing model, and none is marked doubtful");
         else         check (a.beatSource == TrackAnalysis::Source::neural, "control: the beat model is used when present");
         if (keyOut)  check (a.keySource == TrackAnalysis::Source::dsp, "no key is credited to the missing model");
+        if (inBundle) check (a.keySource == TrackAnalysis::Source::neural, "the key comes from the AI model");
         check (a.hasKey(), "there is a key");
         check (stemdeck::missingAnalysisWords().isEmpty() == ! (beatOut || keyOut), "words about the analysis: \"" + stemdeck::missingAnalysisWords() + "\"");
 

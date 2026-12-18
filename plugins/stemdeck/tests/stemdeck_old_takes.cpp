@@ -8,6 +8,9 @@
 // (STEMDECK_OLD_CODE=1) and wrote the fixture; it must not be run against newer code, or
 // the fixture would only prove that the code agrees with itself.
 //
+// tests/fixtures/old-takes-6de08af does the same for the takes in between: they land on
+// the grid, but Groove still holds the average tempo (STEMDECK_MAKE_FIXTURE=1, 6de08af).
+//
 //   StemDeckOldTakes check <folder>              OLD_TAKES_AUDIO=<dir> adds the size of
 //   StemDeckOldTakes record <folder>             any difference (raw float stereo)
 //
@@ -144,17 +147,15 @@ std::vector<Scenario> scenarios()
     };
 }
 
-std::unique_ptr<P> makeRig (const juce::File& song, const Scenario& s, bool oldRules)
+std::unique_ptr<P> makeRig (const juce::File& song, const Scenario& s, const stemdeck::events::Header& header)
 {
     auto p = std::make_unique<P>();
     p->prepareToPlay (kRate, kBlock);
     p->setNonRealtime (true);
    #if ! STEMDECK_OLD_CODE
-    stemdeck::events::Header header;
-    if (! oldRules) header.reserved = stemdeck::events::kFlagLandsOnGrid;
     p->adoptStreamRules (header);
    #else
-    juce::ignoreUnused (oldRules);
+    juce::ignoreUnused (header);
    #endif
     for (int deck = 0; deck < (s.twoChannels ? 2 : 1); ++deck)
     {
@@ -245,6 +246,16 @@ bool readReference (const juce::File& f, juce::String& made, Played& r)
 }
 }
 
+// The rules the recording build plays by.
+static stemdeck::events::Header recordedWith()
+{
+    stemdeck::events::Header h;
+   #if ! STEMDECK_OLD_CODE
+    h.reserved = stemdeck::events::kFlagLandsOnGrid;
+   #endif
+    return h;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -257,8 +268,8 @@ int main (int argc, char** argv)
     const auto song = writeSong (work);
     storeAnalysis (song);
     int failures = 0, ran = 0;
-   #if ! STEMDECK_OLD_CODE
-    if (what == "record") { std::cout << "record is only for the 239424f build" << std::endl; return 2; }
+   #if ! STEMDECK_OLD_CODE && ! STEMDECK_MAKE_FIXTURE
+    if (what == "record") { std::cout << "record is only for the builds the fixtures came from" << std::endl; return 2; }
    #else
     folder.createDirectory();
     if (only.isEmpty()) folder.getChildFile ("song.txt").replaceWithText (AnalysisCache::hashFile (song) + "\n");
@@ -266,21 +277,24 @@ int main (int argc, char** argv)
     if (folder.getChildFile ("song.txt").loadFileAsString().trim() != AnalysisCache::hashFile (song))
     { std::cout << "  FAIL the generated song is not the one the fixture was made with" << std::endl; ++failures; }
 
+    const int cases = folder.getChildFile ("cases.txt").loadFileAsString().getIntValue();
     for (const auto& s : scenarios())
     {
         if (only.isNotEmpty() && only != s.name) continue;
+        // A fixture may hold only some of the cases; cases.txt counts them.
+        if (what == "check" && only.isEmpty() && cases > 0 && ! folder.getChildFile (juce::String (s.name) + ".sdev").existsAsFile()) continue;
         ++ran;
         const auto streamFile = folder.getChildFile (juce::String (s.name) + ".sdev"), refFile = folder.getChildFile (juce::String (s.name) + ".ref");
         if (what == "record")
         {
             Played live;
-            { auto p = makeRig (song, s, true); live = run (*p, s, work.getChildFile (juce::String (s.name) + "-live.wav"), nullptr); p->getLastIntentStreamFile().copyFileTo (streamFile); }
+            { auto p = makeRig (song, s, recordedWith()); live = run (*p, s, work.getChildFile (juce::String (s.name) + "-live.wav"), nullptr); p->getLastIntentStreamFile().copyFileTo (streamFile); }
         }
         stemdeck::events::Header header; std::vector<stemdeck::events::Event> stream;
         if (stemdeck::events::Reader::read (streamFile, header, stream) != stemdeck::events::LoadResult::ok || stream.empty())
         { std::cout << "  FAIL " << s.name << ": no stream" << std::endl; ++failures; continue; }
         Played now;
-        { auto p = makeRig (song, s, (header.reserved & 2) == 0); now = run (*p, s, work.getChildFile (juce::String (s.name) + "-replay.wav"), &stream); }
+        { auto p = makeRig (song, s, header); now = run (*p, s, work.getChildFile (juce::String (s.name) + "-replay.wav"), &stream); }
         const juce::File audioFile = audioPath.isEmpty() ? juce::File() : juce::File (audioPath).getChildFile (juce::String (s.name) + ".f32");
         if (what == "record")
         {
@@ -288,7 +302,7 @@ int main (int argc, char** argv)
             if (audioPath.isNotEmpty()) audioFile.replaceWithData (now.audio.data(), now.audio.size() * sizeof (float));
             float top = 0.0f; for (float v : now.audio) top = juce::jmax (top, std::abs (v));
             // The same stream again: a reference that does not repeat proves nothing.
-            Played again; { auto p = makeRig (song, s, true); again = run (*p, s, work.getChildFile (juce::String (s.name) + "-again.wav"), &stream); }
+            Played again; { auto p = makeRig (song, s, header); again = run (*p, s, work.getChildFile (juce::String (s.name) + "-again.wav"), &stream); }
             const bool repeats = again.blocks == now.blocks;
             if (! repeats || top < 0.05f) ++failures;
             std::cout << (repeats ? "  ok   " : "  FAIL ") << s.name << ": " << (int) stream.size() << " events, header flags " << header.reserved
@@ -318,7 +332,7 @@ int main (int argc, char** argv)
         std::cout << std::endl;
     }
     work.deleteRecursively();
-    if (ran == 0) ++failures;
+    if (ran == 0 || (what == "check" && only.isEmpty() && cases > 0 && ran != cases)) { std::cout << "  FAIL " << ran << " cases, the fixture has " << cases << std::endl; ++failures; }
     std::cout << (failures == 0 ? "OLD_TAKES_OK" : "OLD_TAKES_FAILED") << std::endl;
     return failures == 0 ? 0 : 1;
 }

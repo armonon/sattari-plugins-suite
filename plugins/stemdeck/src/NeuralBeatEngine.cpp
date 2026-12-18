@@ -305,6 +305,7 @@ NeuralBeatEngine::Result NeuralBeatEngine::detect (const juce::AudioBuffer<float
             for (int k = juce::jmax (0, f - 1); k <= juce::jmin (T - 1, f + 1); ++k) m = juce::jmax (m, downAct[(size_t) k]);
             act[(size_t) bi] = m;
         }
+        r.downbeatStrength.assign (act.begin(), act.end());
         // Contrast of one place against the song's mean: how much more downbeat-like
         // the beats at that place are than beats in general.
         double mean = 0.0; for (double x : act) mean += x; mean /= juce::jmax (1, nb);

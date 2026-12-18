@@ -2,6 +2,7 @@
 #include "WarpEngine.h"
 #include "TransportSync.h"
 #include "MainPluginProcessor.h"
+#include "BlocksModel.h"
 #include <iostream>
 #include <cmath>
 
@@ -126,6 +127,74 @@ static void matchAllContract()
     processor.releaseResources();
 }
 
+// "Line up" and the message under the crossfader must count the same bars. Two songs with
+// pickup beats before bar 1, one with a half-time stretch (beats found only every second
+// beat), in every sync mode, from many places: after Line up both must be on the same beat
+// of the bar, judged by the songs' true bars and by what the board would say.
+static void lineUpContract()
+{
+    MainPluginProcessor processor;
+    processor.prepareToPlay (48000, 256);
+    auto set = [&] (const char* id, float value)
+    { if (auto* p = processor.parameters().getParameter (id)) p->setValueNotifyingHost (p->convertTo0to1 (value)); };
+    struct Song { double bpm, first; int pickup; };
+    const Song songs[2] { { 120.0, 0.30, 2 }, { 100.0, 0.45, 3 } };
+    for (int d = 0; d < 2; ++d)
+    {
+        auto audio = clicks (48000, songs[d].bpm);
+        auto& a = audio->analysis;
+        a.beatGridSamples.clear(); a.beatsPerBar = 4; a.beatSource = TrackAnalysis::Source::neural;
+        const double beat = 60.0 / songs[d].bpm;
+        for (int i = 0; songs[d].first + i * beat < 39.5; ++i)
+            if (d == 0 || i < 24 || i > 40 || i % 2 == 1)
+                a.beatGridSamples.push_back ((songs[d].first + i * beat) * 48000);
+        a.downbeatSample = (songs[d].first + (songs[d].pickup + 4) * beat) * 48000;
+        processor.deckAt (d).setLoadedAudio (audio);
+    }
+    set ("deckABpm", 120); set ("deckBBpm", 100);
+    auto trueBeat = [&] (int d, double seconds) { return (seconds - songs[d].first) * songs[d].bpm / 60.0 - songs[d].pickup; };
+    int checked = 0, wrong = 0, unclear = 0;
+    for (int mode = 0; mode < 4; ++mode)
+        for (const float shift : { 0.0f, 0.25f })      // B's grid shifted by hand: its beats are a quarter later
+            for (const double from : { 0.9, 4.1, 7.37, 12.6, 18.05, 25.8 })
+                for (const double lead : { 6.0, 6.5, 7.13, 8.74 })
+                {
+                    set ("deckASyncMode", (float) mode); set ("deckBSyncMode", (float) mode); set ("deckBBeatOffset", shift);
+                    processor.deckAt (0).seekToSamples (lead * 48000); processor.deckAt (1).seekToSamples (from * 48000);
+                    check (processor.matchDecksToLeader (0, 4, 1), "Line up refused");
+                    const double a = processor.deckAt (0).getPlayheadReferenceSamples() / 48000, b = processor.deckAt (1).getPlayheadReferenceSamples() / 48000;
+                    ++checked;
+                    // Line up moves B by at most half a bar, unless that would go before the song's start.
+                    const double beatOff = std::remainder (trueBeat (1, b) - shift - trueBeat (0, a), 4.0);
+                    if (std::abs (beatOff) > 0.01 || (std::abs (b - from) > 2.05 * 0.6 && b - 4.0 * 0.6 >= 0.0))
+                        if (wrong++ < 5) std::cout << "  wrong: mode " << mode << " shift " << shift << " from " << from << " lead " << lead
+                                                   << ": B at " << b << " s, " << beatOff << " beats off, moved " << (b - from) << " s\n";
+                    stemdeck::blocks::BeatSide sides[2];
+                    for (int d = 0; d < 2; ++d)
+                    {
+                        auto bars = processor.getDeckBarGrid (d);
+                        sides[d] = { d == 0 ? "A" : "B", true, 120.0, bars.meter, stemdeck::blocks::beatAt ({ bars.seconds, 0, bars.meter, bars.count }, d == 0 ? a : b) };
+                    }
+                    if (const auto match = stemdeck::blocks::describeBeatMatch (sides[0], sides[1]); match.text != "Beats and bars line up")
+                    { if (unclear++ < 5) std::cout << "  mode " << mode << " shift " << shift << " from " << from << " lead " << lead << ": " << match.text << "\n"; }
+                }
+    std::cout << "LINE_UP places=" << checked << " on_the_wrong_beat=" << wrong << " message_not_cleared=" << unclear << std::endl;
+    check (wrong == 0, "Line up did not land on the leader's beat of the bar");
+    check (unclear == 0, "the message did not clear after Line up");
+    // The lines drawn on the waveform open bars at the same places.
+    set ("deckBBeatOffset", 0.0f);
+    for (int mode = 0; mode < 4; ++mode)
+    {
+        set ("deckBSyncMode", (float) mode);
+        int downbeats = 0;
+        for (const auto& line : processor.getDeckBeatGridLines (1))
+            if (line.downbeat)
+            { ++downbeats; check (std::abs (std::remainder (trueBeat (1, line.sourceSeconds), 4.0)) < 0.01, "a bar line is drawn on the wrong beat"); }
+        check (downbeats > 8, "bar lines are missing");
+    }
+    processor.releaseResources();
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -160,5 +229,6 @@ int main()
         for (int block : { 64, 128, 512 })
             for (double sr : { 44100.0, 48000.0 }) renderPair (keyLock, block, sr);
     matchAllContract();
+    lineUpContract();
     return failures == 0 ? 0 : 1;
 }

@@ -21,7 +21,7 @@ constexpr int kFollowHalfWindow = 32;   // beats each side; 8 followed the track
 constexpr int kFollowMinBeats = 32;
 void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLength,
                      std::vector<double>& followBeat, std::vector<double>& followSample,
-                     BeatSyncEngine::FollowReport* report, bool oldMapSpacing = false)
+                     BeatSyncEngine::FollowReport* report, bool oldMapSpacing = false, bool groove = false)
 {
     BeatSyncEngine::FollowReport scratch;
     auto& rep = report != nullptr ? *report : scratch;
@@ -61,14 +61,21 @@ void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLe
             cx += std::cos (a); cy += std::sin (a);
         }
         double expected = std::atan2 (cy, cx) / juce::MathConstants<double>::twoPi;
+        // Groove also follows the song's tempo here, not only its phase: a song that
+        // goes from 120 to 124 BPM left the expectation 0.15 of a beat behind near its
+        // end, so the last beats were left out and the line ran 14 ms off there. Strict
+        // keeps the phase-only rule its takes were recorded with.
+        double drift = 0.0;
         for (const double b : all)
         {
+            expected += drift;
             double off = b / gap - expected;
             off -= std::round (off);
             if (std::abs (off) > 0.15) continue;
             beats.push_back (b);
             phase.push_back (expected + off);
             expected += 0.1 * off;
+            if (groove) drift += 0.005 * off;
         }
     }
     int count = (int) beats.size();
@@ -123,6 +130,29 @@ void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLe
         rep.worstSpeed = juce::jmax (rep.worstSpeed, std::abs (smooth[(size_t) j] - smooth[(size_t) i]) * gap
                                                      / juce::jmax (1.0, beats[(size_t) j] - beats[(size_t) i]));
     }
+    if (groove)
+    {
+        // Groove follows the song over about 16 beats: a straight line fitted to the beats
+        // around each one, with a bell-shaped weight so the speed changes gently. Single
+        // early or late beats are the song's own feel and stay as played. A plain average
+        // leaned where the tempo was changing near the song's start and end.
+        // 8 beats each side, as fitted. On the 30 FMAK songs (2026-12-17, x128/124) it
+        // reads 11.1 ms typical off the grid, 24 of 28 within 20 ms, sharpness 0.982;
+        // pulling halfway back to each beat gave 11.7 ms and no other gain.
+        constexpr int w = 8;
+        for (int i = 0; i < count; ++i)
+        {
+            double n = 0.0, x = 0.0, y = 0.0, xx = 0.0, xy = 0.0;
+            for (int k = juce::jmax (0, i - w); k <= juce::jmin (count - 1, i + w); ++k)
+            {
+                const double d = k - i, v = phase[(size_t) k];
+                const double weight = 0.5 + 0.5 * std::cos (juce::MathConstants<double>::pi * d / (double) (w + 1));
+                n += weight; x += weight * d; xx += weight * d * d; y += weight * v; xy += weight * d * v;
+            }
+            const double line = (y * xx - x * xy) / (n * xx - x * x);
+            smooth[(size_t) i] = line;
+        }
+    }
     int reference = 0;
     if (analysis.downbeatSample > 0.0)
         reference = (int) (std::min_element (beats.begin(), beats.end(), [&] (double a, double b)
@@ -133,6 +163,7 @@ void buildFollowMap (const TrackAnalysis& analysis, float userBpm, double beatLe
     // left out) moved them only 101->83, 85->77, 155->144 and 20->23 ms, and made
     // their speed jumpier; a jitter ceiling would not have caught the one beatless
     // song that follows (112369), which following helps (28 -> 2 ms).
+    rep.uneven = flips > (count + flips) * 0.3 || rep.worstSpeed > 0.02;
     if (flips > (count + flips) * 0.3) return refuse ("too many beats are off the beat");
     if (rep.worstSpeed > 0.02) return refuse ("the drift would need too much speed");
     // One project beat per beat of the song, not per beat of the tempo knob: the knob
@@ -252,7 +283,7 @@ BeatSyncEngine::TrackBeatGrid BeatSyncEngine::makeGrid (const TrackAnalysis& ana
                                                         float downbeatPositionBeats,
                                                         TempoInterpretation interpretation,
                                                         SyncMode syncMode,
-                                                        bool oldMapSpacing)
+                                                        Rules rules)
 {
     TrackBeatGrid grid;
     grid.originalDetectedBpm = analysis.detectedBpm;
@@ -366,8 +397,10 @@ BeatSyncEngine::TrackBeatGrid BeatSyncEngine::makeGrid (const TrackAnalysis& ana
     });
 
     // Strict sync's drift map (see buildFollowMap).
-    if (syncMode == SyncMode::strict && strictFollowsBeats.load (std::memory_order_relaxed))
-        buildFollowMap (analysis, userBpm, beatLength, grid.followBeat, grid.followSample, nullptr, oldMapSpacing);
+    grid.grooveFollows = rules == Rules::current;
+    if (grid.playsLine() && strictFollowsBeats.load (std::memory_order_relaxed))
+        buildFollowMap (analysis, userBpm, beatLength, grid.followBeat, grid.followSample, nullptr,
+                        rules == Rules::original, syncMode == SyncMode::groove);
 
     if (grid.warpMarkers.size() >= 2 && analysis.durationSeconds > 0.0
         && analysis.sampleRate > 1.0)
@@ -400,7 +433,19 @@ void BeatSyncEngine::applyUserWarpMarkers (
             { return std::abs (existing.projectBeat - marker.projectBeat) < 0.01; }),
             grid.warpMarkers.end());
         grid.warpMarkers.push_back (marker);
+        // A beat placed by hand counts in Groove too: there the line goes through it.
+        auto& xb = grid.followBeat; auto& ys = grid.followSample;
+        if (grid.syncMode != SyncMode::groove || xb.size() < 2) continue;
+        const auto from = std::lower_bound (xb.begin(), xb.end(), marker.projectBeat - 0.5) - xb.begin();
+        const auto to = std::upper_bound (xb.begin(), xb.end(), marker.projectBeat + 0.5) - xb.begin();
+        if ((from > 0 && ys[(size_t) from - 1] >= marker.sourceSample)
+            || (to < (long) ys.size() && ys[(size_t) to] <= marker.sourceSample)) continue;   // would run backwards
+        xb.erase (xb.begin() + from, xb.begin() + to);                ys.erase (ys.begin() + from, ys.begin() + to);
+        xb.insert (xb.begin() + from, marker.projectBeat);            ys.insert (ys.begin() + from, marker.sourceSample);
     }
+    // Played straight, there is no line to bend: hand-placed beats need the marker map.
+    if (! userMarkers.empty() && grid.syncMode == SyncMode::groove && grid.followBeat.empty())
+        grid.grooveFollows = false;
     std::sort (grid.warpMarkers.begin(), grid.warpMarkers.end(),
                [] (const auto& a, const auto& b)
                {
@@ -462,7 +507,7 @@ double BeatSyncEngine::projectBeatForSourceSample (const TrackBeatGrid& grid,
 {
     if (beatLength <= 1.0 || sourceLength <= 1.0) return 0;
     sample = wrapPositive (sample, sourceLength);
-    if (grid.syncMode == SyncMode::strict && grid.followBeat.size() >= 2)
+    if (grid.playsLine() && grid.followBeat.size() >= 2)
     {
         // Invert the smoothed map; it rises, so a bisection finds the beat.
         double lo = grid.followBeat.front() - grid.followSample.front() / beatLength - 4.0;
@@ -474,7 +519,7 @@ double BeatSyncEngine::projectBeatForSourceSample (const TrackBeatGrid& grid,
         }
         return 0.5 * (lo + hi);
     }
-    if (grid.syncMode == SyncMode::strict || grid.syncMode == SyncMode::freeDrift)
+    if (grid.playsLine() || grid.syncMode == SyncMode::freeDrift)
         return sample / beatLength;
     double lo = 0, hi = grid.projectLengthBeats > 1.0
         ? grid.projectLengthBeats : sourceLength / beatLength;
@@ -558,7 +603,7 @@ double BeatSyncEngine::landingPhase (const TrackBeatGrid& grid, double reference
     // beats from it, so a whole offset lands. A grid nudge moves it by its own amount.
     if (std::abs (grid.downbeatPositionBeats) > 1.0e-6) return std::remainder (deckBeatOffset, 1.0);
     // Every point of the beat-following map is a beat, all at one phase.
-    if (grid.syncMode == SyncMode::strict && ! grid.followBeat.empty())
+    if (grid.playsLine() && ! grid.followBeat.empty())
         return std::remainder (deckBeatOffset - grid.followBeat.front(), 1.0);
 
     const double beatLength = referenceSampleRate * 60.0 / (double) juce::jmax (1.0f, grid.effectiveSourceBpm());
@@ -641,7 +686,9 @@ BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSy
                 break;
 
             case SyncMode::groove:
-                plan.lockedSourcePositionSamples = mapBeatThroughWarpMarkers (grid, correctedProjectBeat, sourceBeatLength, sourceLengthSamples, true);
+                plan.lockedSourcePositionSamples = grid.playsLine()
+                    ? strictSourceSample (grid, correctedProjectBeat, sourceBeatLength, sourceLengthSamples)
+                    : mapBeatThroughWarpMarkers (grid, correctedProjectBeat, sourceBeatLength, sourceLengthSamples, true);
                 plan.hasLockedSourcePosition = true;
                 break;
 
@@ -655,7 +702,7 @@ BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSy
                 plan.hasLockedSourcePosition = true;
                 break;
         }
-        if (grid.syncMode == SyncMode::strict && grid.followBeat.size() >= 2)
+        if (grid.playsLine() && grid.followBeat.size() >= 2)
         {
             // Play at the smoothed map's local speed, so the playhead stays on it
             // instead of being pulled back by phase correction.
@@ -668,7 +715,7 @@ BeatSyncEngine::PlaybackPlan BeatSyncEngine::makePlaybackPlan (const TransportSy
                 plan.tempoRatio = juce::jlimit (0.25f, 4.0f,
                     (float) (delta / step * plan.masterBpm / (60.0 * referenceSampleRate)));
         }
-        if (grid.syncMode == SyncMode::anchor || grid.syncMode == SyncMode::groove)
+        if (grid.syncMode == SyncMode::anchor || (grid.syncMode == SyncMode::groove && ! grid.playsLine()))
         {
             // The stretcher must follow the local warp slope, not just the
             // song-wide median BPM. Otherwise variable-tempo tracks accumulate

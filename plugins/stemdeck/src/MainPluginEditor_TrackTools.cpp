@@ -80,9 +80,14 @@ void MainPluginEditor::refreshTrackTools()
     static const auto noStems = stemdeck::noAiStemsWords();
     f.canGetStems = stems.canPrepare;
     f.stemsWords = splitting ? "Stop getting stems" : ready ? "Get stems again" : "Get stems";
+    // Strict and Groove play a song like this at its average speed.
+    const int syncMode = juce::roundToInt (raw ("SyncMode"));
+    const auto syncWarning = f.loaded && raw ("Sync") > 0.5f && syncMode <= 1 && processorRef.isDeckTempoUneven (slot)
+        ? processorRef.getSyncModeChoices()[syncMode] + " cannot follow this song's uneven tempo, so it can drift off the beat. Try Anchor." : juce::String();
     f.status = ! f.loaded ? juce::String ("Load a song to use these.")
              : splitting  ? "Getting stems, " + juce::String (juce::roundToInt (split * 100.0f)) + "% done. " + (stems.hasStemAudio ? "Quick stems play" : "The whole song plays") + " until they are ready."
              : trackToolsNote.isNotEmpty() ? trackToolsNote
+             : syncWarning.isNotEmpty() ? syncWarning
              : ready      ? juce::String ("Stems are ready.")
              : ! stems.canPrepare ? noStems + " Switches use the quick stems, which are rougher."
              : stems.hasStemAudio ? juce::String ("Stems stopped part way. Get stems to finish them.")
