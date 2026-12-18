@@ -36,6 +36,11 @@ public:
 
     // Beat grid — draw beat lines for beat positions (downbeats emphasised)
     void setBeatGridSeconds (std::vector<double> beatSeconds);
+    // The same with each line's place in the bar (DeckBarGrid::count: beats from a
+    // downbeat, a whole multiple of meter opens a bar), so bar lines come from the count
+    // Line up uses rather than every 4th line. Without a count (or a size mismatch) the
+    // old rule stands: every 4th line from setBeatSyncState's downbeatIndex.
+    void setBeatGrid (std::vector<double> beatSeconds, std::vector<double> beatCount, int meter);
 
     // Beat-match state: when locked, the grid renders in the sync-lock colour so
     // the beat alignment is visible directly on the waveform. downbeatIndex marks
@@ -132,6 +137,8 @@ private:
     bool   loopActive     = false;
 
     std::vector<double> beatGridSeconds;
+    std::vector<double> beatGridCount;   // empty, or one per beatGridSeconds
+    int   beatGridMeter    = 4;
     bool  beatSyncLocked   = false;
     int   beatDownbeatIndex = 0;
     double introEndSeconds   = -1.0;
