@@ -169,6 +169,7 @@ void MainPluginEditor::timerCallback()
     refreshMasterPages();
     refreshTrackTools();
     refreshSourcePage();
+    refreshExportPage();
 
     if (pendingRecordingStartMs > 0.0)
     {

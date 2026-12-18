@@ -137,8 +137,10 @@ sattari_add_plugin(
     NEEDS_MIDI_INPUT
     EDITOR_WANTS_KEYBOARD_FOCUS
     SOURCES
+        src/AbletonSet.cpp
         src/AnalysisCache.cpp
         src/ArrangementBuilder.cpp
+        src/ArrangementExportJobs.cpp
         src/ArrangementView.cpp
         src/BeatSyncEngine.cpp
         src/ChunkedAudioFile.cpp
@@ -163,6 +165,7 @@ sattari_add_plugin(
         src/MainPluginEditor_SourcePage.cpp
         src/MainPluginEditor_ArrangementStems.cpp
         src/MainPluginEditor_Workflows.cpp
+        src/MainPluginEditor_Export.cpp
         src/MainPluginEditor_Channels.cpp
         src/MainPluginEditor_Recording.cpp
         src/MainPluginEditor_Project.cpp
@@ -1948,5 +1951,27 @@ if(BUILD_TESTING)
         LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckOldTakes)
+    endif()
+endif()
+
+# Desktop export: performs a take, presses the Export page's own buttons and reads back
+# every file (mix, stems, Ableton Live set, cue sheet). Generated audio; Live is not run.
+add_executable(StemDeckDesktopExport EXCLUDE_FROM_ALL tests/stemdeck_desktop_export.cpp)
+target_include_directories(StemDeckDesktopExport PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckDesktopExport PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckDesktopExport
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckDesktopExport)
+sattari_enable_rubberband(StemDeckDesktopExport SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckDesktopExport)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckDesktopExport COMMAND StemDeckDesktopExport)
+    set_tests_properties(StemDeckDesktopExport PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 1200 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckDesktopExport)
     endif()
 endif()
