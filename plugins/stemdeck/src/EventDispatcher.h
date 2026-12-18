@@ -23,6 +23,7 @@
 #if JUCE_MODULE_AVAILABLE_juce_events
  #include <juce_events/juce_events.h>
 #endif
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <functional>
@@ -49,7 +50,16 @@ public:
     // the start of a block (applyLatched), so it too first sounds where it is stamped.
     // `prepareLatch` (message thread) says which events take this route and fills in
     // what the audio thread may not look up; `applyInBlock` must be RT-safe for them.
-    struct LatchContext { int slot = -1; double bpm = 0.0, sourceRate = 0.0; };
+    // What the message thread worked out for a latched move. insert/parameter/structure
+    // are for a hosted insert's move (HostGraph::InsertMove).
+    struct LatchContext
+    {
+        int slot = -1; double bpm = 0.0, sourceRate = 0.0;
+        int insert = -1, parameter = -1; std::uint32_t structure = 0;
+        // A session clip launch worked out on the message thread (start, end, source
+        // tempo, source rate, length in beats; loop and synced in `structure` bits 0-1).
+        std::array<double, 5> values {};
+    };
     using LatchApply = std::function<void (const Event&, const LatchContext&)>;
     void setBlockLatch (std::function<bool (const Event&, LatchContext&)> prepareLatch, LatchApply applyInBlock)
     {
@@ -204,6 +214,21 @@ public:
         }
         std::stable_sort (out.begin(), out.end());   // (atSample, seq): producers interleave
         return out;
+    }
+
+    // Recorded events [from, n) whose stamps are final, in record order, appended to
+    // out; returns n. An event still waiting for its block stops the copy there, so a
+    // journal never holds a stamp that could still change. For the take journal.
+    std::size_t copyResolvedFrom (std::size_t from, std::vector<Event>& out, bool& allResolved) const
+    {
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        drainLocked();
+        resolveLocked();
+        auto upTo = recorded.size();
+        for (const auto& p : pending) upTo = std::min (upTo, p.index);
+        allResolved = pending.empty();
+        for (auto i = from; i < upTo; ++i) out.push_back (recorded[i]);
+        return std::max (from, upTo);
     }
 
     std::size_t recordedEventCount() const

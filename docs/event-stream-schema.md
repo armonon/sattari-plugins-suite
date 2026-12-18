@@ -364,16 +364,36 @@ every event at the start of the first block that actually played it.
   read. A full queue counts a drop. The drop count is in the editor's recording
   health, the phone's master note, the workflow report and the take's arrangement
   file (`droppedControlEvents`).
-- **Still not covered** (a move that lands between a block's copy
-  and the point where the block reads this state can sound one block before its stamp):
-  - Hosted plug-in parameters and per-insert bypass. Finding the parameter builds
-    strings and takes the chain's lock, and the plug-in calls its own listeners, so
-    none of it may run on the audio thread. A missed chain lock also plays the delayed
-    dry signal for that block.
-  - Adding, removing or reordering a channel, and loading a track. These allocate, so
-    they are published from the message thread.
-  - Scene and session-clip launches. They re-read the clip grid on the message thread.
-    They start on a beat, so it matters only when that beat falls in the same block.
+- **Inserts, session clips and mid-take loads stamp where heard (2026-12-17).**
+  - Hosted plug-in parameters and per-insert bypass. The message thread finds the
+    parameter (strings, the chain's lock) and hands the audio thread a resolved move:
+    insert, parameter index and the chain's structure number. At its block start the
+    move is queued on that chain (64 slots), and `HostGraph::processChain` applies it
+    under the chain lock before the inserts run, with `setValue` (no listeners). If
+    the chain was edited in between (structure changed) or the queue is full, the move
+    is dropped; a missed chain lock holds it for the next block and counts it late.
+    `getInsertMovesNotExact()` sums both. With no audio running it applies at once, as
+    before. Sandboxed inserts are not latched (left for the sandbox merge).
+  - Session clip launches, stops and releases. The launch is built on the message
+    thread (`makeSessionLaunch`; it reads the clip grid, not the playhead) and queued to
+    the launcher at the block start, so the launcher quantises it in the block it is
+    stamped at.
+  - A track loaded into a channel during a take. Its audio is published inside the
+    host's callback lock, together with a `trackLoad` event of analysis version 0
+    ("audio published, analysis to follow"), so the event's stamp is the first block
+    that plays the new audio. Its analysis is applied the same way with the versioned
+    `trackLoad` and `stemTier`. Replay ignores version 0 (`applyTrackLoadEvent` pins
+    versions only), so older readers are not affected. This relies on the host holding
+    its callback lock around `processBlock`, which JUCE's players and plug-in wrappers do.
+  - Adding or removing a channel is refused during a take (`addChannel` returns -1,
+    `removeChannel` false), so it cannot sound early.
+- **Still not covered:**
+  - Musical scene launches. Their queue reads a shared pointer that the audio thread
+    may not touch, so they are queued from the message thread. They start on a beat,
+    so it matters only when that beat falls in the same block.
+  - Moves made inside a plug-in's own editor reach the take when the editor timer
+    polls them, a few tens of ms late.
+  - Sandboxed inserts.
 
 ---
 

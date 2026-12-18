@@ -27,6 +27,15 @@ public:
                    const juce::String& path = {},
                    const juce::String& details = {});
 
+    // Message thread: events logged since `from`, appended to out; returns the new
+    // count. For the take journal (TakeJournal.h). Holds the lock only to copy.
+    std::size_t copyEventsFrom (std::size_t from, std::vector<PerformanceEvent>& out) const
+    {
+        const juce::ScopedLock lock (eventLock);
+        for (auto i = from; i < events.size(); ++i) out.push_back (events[i]);
+        return juce::jmax (from, events.size());
+    }
+
     juce::File finishAndWrite (int64_t endSample,
                                const juce::File& masterFile,
                                const juce::File& micFile,

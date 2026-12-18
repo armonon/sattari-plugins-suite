@@ -132,6 +132,7 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
             }
         recordingSessionActive.store (true, std::memory_order_release);
     }
+    startTakeJournal (destinationFile);
     return true;
 }
 
@@ -346,7 +347,90 @@ juce::File MainPluginProcessor::stopMasterRecording (bool waitForMasterTail)
         midiCapture.exportMidi(masterFile.getSiblingFile(masterFile.getFileNameWithoutExtension()+"-performance.mid"),
                                currentSampleRate,getFloatParam("masterBpm"),endSample);
     startStemPrint (driveLog.finish(), endSample);
+    endTakeJournal();   // the take is complete on disk: no crash journal needed
     return masterFile;
+}
+
+// ── Crash journal (TakeJournal.h) ─────────────────────────────────────────────
+namespace
+{
+struct TakeJournalTicker final : juce::Timer
+{
+    std::function<void()> tick;
+    void timerCallback() override { if (tick) tick(); }
+};
+} // namespace
+
+void MainPluginProcessor::startTakeJournal (const juce::File& take)
+{
+    namespace tj = stemdeck::takejournal;
+    takeJournal = {};
+    takeJournal.master = take;
+    takeJournal.mic = micRecorder.getTargetFile();
+    takeJournal.sendReturn = sendReturnRecorder.getTargetFile();
+    for (int i = 0; i < juce::jmin ((int) numDecks, tj::kChannels); ++i)
+    {
+        takeJournal.source[(size_t) i] = lastDeckSourceTargets[(size_t) i];
+        takeJournal.printed[(size_t) i] = lastDeckPrintedTargets[(size_t) i];
+        takeJournal.ids[(size_t) i] = -1;
+    }
+    for (const auto& channel : channels)
+        if (channel != nullptr && juce::isPositiveAndBelow (channel->slotIndex, tj::kChannels))
+        {
+            const auto slot = (size_t) channel->slotIndex;
+            takeJournal.names[slot] = channel->name;
+            takeJournal.types[slot] = channelTypeId (channel->type());
+            takeJournal.ids[slot] = channel->id;
+        }
+    takeJournal.sampleRate = currentSampleRate;
+    takeJournal.blockSize = juce::jmax (1, preparedBlockSize);
+    takeJournal.startedUtc = juce::Time::currentTimeMillis();
+    takeJournal.streamHeader.sampleRate = currentSampleRate;
+    takeJournal.streamHeader.createdUtc = takeJournal.startedUtc;
+    takeJournal.streamHeader.blockSize = (std::uint32_t) takeJournal.blockSize;
+    takeJournal.streamHeader.reserved |= stemdeck::events::kFlagSoundingClock;
+    if (landsOnGrid()) takeJournal.streamHeader.reserved |= stemdeck::events::kFlagLandsOnGrid;
+    takeJournalStreamFrom = takeJournalEventsFrom = 0;
+    tj::eventsFile (take).deleteFile();
+    tj::beginStream (take, takeJournal.streamHeader);
+    tj::writeInfo (take, takeJournal);
+    auto ticker = std::make_unique<TakeJournalTicker>();
+    ticker->tick = [this] { checkpointTakeJournal(); };
+    ticker->startTimer (1000);
+    takeJournalTimer = std::move (ticker);
+}
+
+void MainPluginProcessor::checkpointTakeJournal()
+{
+    namespace tj = stemdeck::takejournal;
+    if (takeJournalTimer == nullptr || ! isMasterRecording()) return;
+    const auto take = takeJournal.master;
+    // Samples the recorders had been handed; the files hold up to that, less what
+    // their disk thread has not written yet.
+    const auto captured = recordingSampleCounter.load (std::memory_order_relaxed);
+    const auto sounding = eventDispatcher->getSoundingSamples();
+    std::vector<stemdeck::events::Event> moves;
+    bool allResolved = false;
+    takeJournalStreamFrom = eventDispatcher->copyResolvedFrom (takeJournalStreamFrom, moves, allResolved);
+    std::vector<PerformanceEvent> log;
+    takeJournalEventsFrom = performanceRecorder.copyEventsFrom (takeJournalEventsFrom, log);
+    tj::appendStream (take, moves);
+    tj::appendEvents (take, log);
+    takeJournal.capturedSamples = captured;
+    // Every move stamped before the block that is playing now is in the stream, unless
+    // one still waits for its block (then the mark stays where it was).
+    if (allResolved)
+        takeJournal.coveredSamples = juce::jmax (takeJournal.coveredSamples,
+                                                 sounding - (juce::int64) juce::jmax (1, preparedBlockSize));
+    tj::writeInfo (take, takeJournal);
+}
+
+void MainPluginProcessor::endTakeJournal()
+{
+    takeJournalTimer.reset();
+    if (takeJournal.master.getFullPathName().isNotEmpty())
+        stemdeck::takejournal::remove (takeJournal.master);
+    takeJournal = {};
 }
 
 int MainPluginProcessor::getDroppedBufferCount() const noexcept

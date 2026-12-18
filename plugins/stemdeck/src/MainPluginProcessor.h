@@ -16,6 +16,7 @@
 #include "MidiMappingManager.h"
 #include "PadBank.h"
 #include "PerformanceRecorder.h"
+#include "TakeJournal.h"
 #include "StemProvider.h"
 #include "RealTimeStemSeparator.h"
 #include "TransportSync.h"
@@ -417,7 +418,7 @@ public:
     // At take start: a trackLoad event per loaded channel (content hash + analysis
     // version) into the intent stream. Replaying it pins that version; live it is a
     // no-op. Called by beginMasterRecording; tests that capture directly call it too.
-    void recordDeckAnalysisVersions (int onlyDeck = -1);
+    void recordDeckAnalysisVersions (int onlyDeck = -1, std::uint64_t knownHash = 0);
     void applyTrackLoadEvent (const stemdeck::events::Event& e);
     void applyStemTierEvent (const stemdeck::events::Event& e);
     // Replays that could not reproduce a take's stem tier (e.g. fast tier off in this
@@ -648,6 +649,16 @@ public:
     juce::String getChainPluginName (int chainIndex, int i) const { return hostGraph.getChainPluginName ((HostGraph::Chain) chainIndex, i); }
     juce::AudioProcessor* getChainPluginProcessor (int chainIndex, int i) const { return hostGraph.getChainPluginProcessor ((HostGraph::Chain) chainIndex, i); }
     int getChainLockMisses (int chainIndex) const noexcept { return hostGraph.getChainLockMisses ((HostGraph::Chain) chainIndex); }
+    // Hosted-insert moves that did not sound in the block they are stamped at: dropped
+    // (the inserts changed in between, or the chain's queue was full) or late (a missed
+    // chain lock). Summed over every chain.
+    int getInsertMovesNotExact() const noexcept
+    {
+        int n = 0;
+        for (int c = 0; c < (int) HostGraph::Chain::count; ++c)
+            n += hostGraph.getInsertMovesDropped ((HostGraph::Chain) c) + hostGraph.getInsertMovesLate ((HostGraph::Chain) c);
+        return n;
+    }
     void removeChainPlugin (int chainIndex, int i)
     {
         hostGraph.removeChainPlugin ((HostGraph::Chain) chainIndex, i);
@@ -1206,6 +1217,18 @@ private:
     juce::File lastPerformanceEventLogFile;
     juce::File lastArrangementFile;
     juce::File lastIntentStreamFile;
+    // The take's crash journal (TakeJournal.h): started with the take, written once a
+    // second on the message thread, deleted by a clean Stop.
+    std::unique_ptr<juce::Timer> takeJournalTimer;
+    stemdeck::takejournal::Info takeJournal;
+    std::size_t takeJournalStreamFrom = 0, takeJournalEventsFrom = 0;
+    void startTakeJournal (const juce::File& take);
+    void checkpointTakeJournal();
+    void endTakeJournal();
+public:
+    // Tests: write the journal now instead of waiting for the next second.
+    void checkpointTakeJournalForTesting() { checkpointTakeJournal(); }
+private:
 
     struct StemPrintRun;
     stemdeck::stemprint::DriveLog driveLog;
