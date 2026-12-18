@@ -592,6 +592,19 @@ int main (int argc, char** argv)
         }
     }
 
+    // library-details, library-rules, library-copies: with SONGBOARD_LIBRARY_DIR set to
+    // a folder filled by `StemDeckLibraryStore --demo`.
+    if (scenario.startsWith ("library-"))
+        for (auto* child : ed->getChildren())
+            if (auto* library = dynamic_cast<MusicLibraryView*> (child))
+            {
+                for (int i = 0; i < 200 && ! library->isWorkIdle(); ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+                if (scenario == "library-rules" && library->showCrate ("Warm up")) library->editSmartCrate();
+                if (scenario == "library-copies") library->showFilter (MusicLibraryView::duplicates);
+                library->selectShownRow (0);
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+            }
+
     // session-take[-drag|-extend]: perform A, B (cut on the bar), stop, relaunch
     // A, then the channel's Play button, from the Session grid while capturing;
     // load the take exactly as the app does after stop, and show the Arranger.

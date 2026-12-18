@@ -964,6 +964,9 @@ private:
     RekordboxIO::CueMap importedCues;   // path → cues, persisted; applied on deck load
     std::array<juce::String, MainPluginProcessor::numDecks> lastCuePaths;
     void applyImportedCues (int deckIndex);
+    // From the Library's song details. pad -1: the first free one, or ask.
+    void putSavedCueOnPad (const juce::File& song, const stemdeck::djimport::Cue&, int pad = -1);
+    void useSavedLoop (const juce::File& song, const stemdeck::djimport::Loop&);
     // rekordbox .xml, Traktor .nml or a _Serato_ folder: crates into the library,
     // hot cues into the cue store. Returns the status line it showed.
     juce::String importDjLibrary (const juce::File& chosen);

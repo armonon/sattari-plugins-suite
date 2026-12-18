@@ -186,6 +186,8 @@ sattari_add_plugin(
         src/MasterRecorder.cpp
         src/MixerSection.cpp
         src/MusicLibraryView.cpp
+        src/MusicLibraryView_Data.cpp
+        src/LibraryStore.cpp
         src/PerformanceRecorder.cpp
         src/PluginSandboxClient.cpp
         src/RetrospectiveRecorder.cpp
@@ -1064,6 +1066,23 @@ stemdeck_enable_onnx(StemDeckLibraryImport)
 add_test(NAME StemDeckLibraryImport COMMAND StemDeckLibraryImport)
 set_tests_properties(StemDeckLibraryImport PROPERTIES LABELS "stemdeck;contract" TIMEOUT 60)
 
+# The library database and screen: old files brought over, search, smart crates,
+# copies, saved cues and loops, background order, and 50,000 made-up songs.
+add_executable(StemDeckLibraryStore EXCLUDE_FROM_ALL
+    tests/stemdeck_library_store.cpp)
+target_include_directories(StemDeckLibraryStore PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckLibraryStore PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckLibraryStore
+    PRIVATE SattariStemDeck ${SQLITE3_LIB_TEST}
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckLibraryStore)
+sattari_enable_rubberband(StemDeckLibraryStore SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckLibraryStore)
+add_test(NAME StemDeckLibraryStore COMMAND StemDeckLibraryStore)
+set_tests_properties(StemDeckLibraryStore PROPERTIES LABELS "stemdeck;contract" TIMEOUT 600)
+
 add_executable(StemDeckStretchCheck EXCLUDE_FROM_ALL
     tests/stemdeck_stretch_check.cpp)
 target_include_directories(StemDeckStretchCheck PRIVATE
@@ -1724,7 +1743,7 @@ if(BUILD_TESTING)
     if(TARGET StemDeckCorpusGate)
         list(APPEND STEMDECK_CONTRACT_SUITE_DEPS StemDeckCorpusGate)
     endif()
-    list(APPEND STEMDECK_CONTRACT_SUITE_DEPS StemDeckLibraryImport)
+    list(APPEND STEMDECK_CONTRACT_SUITE_DEPS StemDeckLibraryImport StemDeckLibraryStore)
     # The plug-in file itself, loaded the way a DAW loads it.
     if(TARGET SattariStemDeck_VST3)
         add_test(NAME StemDeckPluginCheck COMMAND StemDeckPluginCheck
