@@ -179,43 +179,58 @@ std::vector<float> MainPluginEditor::extractPeaks (const juce::AudioBuffer<float
     return out;
 }
 
-// Build a full-song overview without retaining the full song. Long deck audio is
-// intentionally streamed in bounded windows; decoding it back into one giant UI
-// buffer would undo that memory win. This worker-only reader walks bounded chunks
-// and reduces them directly into display bins.
-static std::vector<float> extractFilePeaksBounded (const juce::File& file, int bins)
+// A whole song as peaks, `perSecond` a second, plus its mean square when asked. Long audio
+// is read in bounded chunks: decoding it back into one giant UI buffer would undo the
+// memory that streaming saves. Worker thread only.
+static std::vector<float> finePeaks (const DeckPlayer::LoadedAudio& song, double perSecond, std::vector<float>* power = nullptr)
 {
-    std::vector<float> out ((size_t) juce::jmax (1, bins), 0.0f);
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-   #if JUCE_USE_MP3AUDIOFORMAT
-    formats.registerFormat (new juce::MP3AudioFormat(), true);
-   #endif
-    auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file));
-    if (reader == nullptr || reader->lengthInSamples <= 0)
-        return out;
-
-    constexpr int chunkSamples = 65536;
-    const int channels = juce::jlimit (1, 2, (int) reader->numChannels);
-    juce::AudioBuffer<float> chunk (channels, chunkSamples);
-    for (juce::int64 start = 0; start < reader->lengthInSamples; start += chunkSamples)
+    const double rate = song.sourceSampleRate > 0.0 ? song.sourceSampleRate : 44100.0;
+    const juce::int64 total = song.numSourceSamples();
+    std::vector<float> peaks ((size_t) juce::jmax<juce::int64> (1, (juce::int64) std::ceil ((double) total * perSecond / rate)), 0.0f);
+    std::vector<double> sums (power != nullptr ? peaks.size() : 0, 0.0);
+    auto take = [&] (const juce::AudioBuffer<float>& audio, juce::int64 start, int count)
     {
-        const int count = (int) juce::jmin<juce::int64> (chunkSamples,
-                                                         reader->lengthInSamples - start);
-        if (! reader->read (&chunk, 0, count, start, true, true))
-            break;
-        for (int s = 0; s < count; ++s)
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch)
         {
-            const auto absolute = start + s;
-            const int bin = (int) juce::jmin<juce::int64> (
-                bins - 1, absolute * bins / reader->lengthInSamples);
-            float peak = 0.0f;
-            for (int ch = 0; ch < channels; ++ch)
-                peak = juce::jmax (peak, std::abs (chunk.getSample (ch, s)));
-            out[(size_t) bin] = juce::jmax (out[(size_t) bin], juce::jmin (1.0f, peak));
+            const float* d = audio.getReadPointer (ch);
+            for (int i = 0; i < count;)
+            {
+                const auto bin = (juce::int64) ((double) (start + i) * perSecond / rate);
+                if (bin >= (juce::int64) peaks.size()) break;
+                const int end = juce::jlimit (i + 1, count, (int) ((juce::int64) std::ceil ((double) (bin + 1) * rate / perSecond) - start));
+                const auto range = juce::FloatVectorOperations::findMinAndMax (d + i, end - i);
+                peaks[(size_t) bin] = juce::jmax (peaks[(size_t) bin], juce::jmin (1.0f, juce::jmax (-range.getStart(), range.getEnd())));
+                if (power != nullptr) for (int k = i; k < end; ++k) sums[(size_t) bin] += (double) d[k] * d[k];
+                i = end;
+            }
+        }
+    };
+    int channels = juce::jmax (1, song.audio.getNumChannels());
+    if (song.streamed == nullptr) take (song.audio, 0, song.audio.getNumSamples());
+    else
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+       #if JUCE_USE_MP3AUDIOFORMAT
+        formats.registerFormat (new juce::MP3AudioFormat(), true);
+       #endif
+        const auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (juce::File (song.path)));
+        if (reader == nullptr) return {};
+        channels = juce::jlimit (1, 2, (int) reader->numChannels);
+        juce::AudioBuffer<float> chunk (channels, 65536);
+        for (juce::int64 start = 0; start < reader->lengthInSamples; start += chunk.getNumSamples())
+        {
+            const int count = (int) juce::jmin<juce::int64> (chunk.getNumSamples(), reader->lengthInSamples - start);
+            if (! reader->read (&chunk, 0, count, start, true, true)) break;
+            take (chunk, start, count);
         }
     }
-    return out;
+    if (power != nullptr)
+    {
+        power->resize (sums.size());
+        for (size_t i = 0; i < sums.size(); ++i) (*power)[i] = (float) (sums[i] * perSecond / (rate * channels));
+    }
+    return peaks;
 }
 
 bool MainPluginEditor::deckHasWholeStems (int slot) const
@@ -247,17 +262,24 @@ void MainPluginEditor::refreshDeckWaveData (int i)
     uiWorkPool.addJob (std::function<juce::ThreadPoolJob::JobStatus()> (
         [safe, i, full, st, total, bpm, sr]() -> juce::ThreadPoolJob::JobStatus
     {
-        auto overview = full->streamed != nullptr
-                      ? extractFilePeaksBounded (juce::File (full->path), 2048)
-                      : extractPeaks (full->audio, 2048);
+        // One fine pass per file feeds the zoomed waveform; the overview is that, reduced.
+        using Detail = stemdeck::blocks::WaveDetail;
+        auto detail = std::make_shared<Detail>();
+        detail->path = full->path; detail->seconds = total;
+        detail->binsPerSecond = Detail::resolutionFor (total);
+        detail->mix = finePeaks (*full, detail->binsPerSecond, &detail->power);
+        auto overview = Detail::reduce (detail->mix, 2048);
         std::array<std::vector<float>, 4> stemPk;
         for (int l = 0; l < 4; ++l)
             // Stems still arriving in pieces (or quick stems) have no whole file to
             // measure: leave them empty, so the song's own picture is used below.
             if (st[(size_t) l] && st[(size_t) l]->progressive == nullptr && st[(size_t) l]->numSourceSamples() > 0)
-                stemPk[(size_t) l] = st[(size_t) l]->streamed != nullptr
-                    ? extractFilePeaksBounded (juce::File (st[(size_t) l]->path), 2048)
-                    : extractPeaks (st[(size_t) l]->audio, 2048);
+            {
+                auto fine = finePeaks (*st[(size_t) l], detail->binsPerSecond);
+                stemPk[(size_t) l] = Detail::reduce (fine, 2048);
+                for (int shown = 0; shown < stemdeck::blocks::kNumStems; ++shown)
+                    if (stemdeck::blocks::kDisplayToProcessorStem[(size_t) shown] == l) detail->stems[(size_t) shown] = std::move (fine);
+            }
 
         // Structure (intro/build/drop/breakdown/outro) from per-bar energy.
         std::vector<stemdeck::WaveformRegion::StructureRegion> regions;
@@ -290,7 +312,7 @@ void MainPluginEditor::refreshDeckWaveData (int i)
 
         juce::MessageManager::callAsync ([safe, i, waveformOverview = std::move (overview),
                                           stemPeaks = std::move (stemPk), structureRegions = std::move (regions),
-                                          waveformKeyBands = std::move (keyBands), total, bpm]() mutable
+                                          waveformKeyBands = std::move (keyBands), detail, total, bpm]() mutable
         {
             if (safe == nullptr) return;
             auto* r = safe->deckWaveRegions[(size_t) i].get();
@@ -307,6 +329,8 @@ void MainPluginEditor::refreshDeckWaveData (int i)
                 auto& pk = stemPeaks[(size_t) colToSt[col]];
                 r->setStemPeaks (col, pk.empty() ? waveformOverview : pk);
             }
+            safe->boardDetail[(size_t) i] = detail;
+            safe->boardTracks[(size_t) i].stamp.clear();     // sections are measured from it
             safe->pushBoardPeaks (i);
         });
         return juce::ThreadPoolJob::jobHasFinished;

@@ -1059,7 +1059,11 @@ private:
         stemdeck::blocks::BeatGrid grid;
         double detectedBpm = 0.0;
         bool tempoDisputed = false, keyUnsure = false;
+        std::shared_ptr<const stemdeck::blocks::BeatGrid> shared;            // the same grid, for the zoomed waveform
+        std::shared_ptr<const std::vector<stemdeck::blocks::SongSection>> sections;
     };
+    std::array<std::shared_ptr<const stemdeck::blocks::WaveDetail>, MainPluginProcessor::numDecks> boardDetail;
+    void jumpToSection (int slot, int section);
     std::array<BoardTrack, MainPluginProcessor::numDecks> boardTracks;
     void refreshBoardTrack (int slot);
     juce::Rectangle<int> boardReadoutBounds (int slot, bool key) const;   // empty unless the board shows it

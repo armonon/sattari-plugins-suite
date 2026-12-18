@@ -1,7 +1,7 @@
 // The sentences and rules behind the Blocks screens: what the mix line says, which
 // channels "Swap all stems" acts on, how a block is described, and which blocks share
 // a strip. Pure logic: no editor, no processor, no audio.
-#include "BlocksModel.h"
+#include "BlocksWaveModel.h"
 #include <iostream>
 
 namespace
@@ -117,6 +117,71 @@ int main()
         // Either side of a beat line by 10 ms: the same beat, not a bar apart.
         says (describeBeatMatch (side ("A", 120.0, 3, 0.99), side ("B", 120.0, 0, 0.01)).text, "Beats and bars line up");
         says (describeBeatMatch (side ("A", 120.0, 0, 0.01), side ("B", 120.0, 3, 0.99)).text, "Beats and bars line up");
+    }
+
+    std::cout << "where the sections are\n";
+    {
+        BeatGrid g; g.firstDownbeat = 1; g.meter = 4;              // a pickup, then 64 bars at 120
+        for (int i = 0; i < 1 + 64 * 4; ++i) g.seconds.push_back (0.2 + 0.5 * i);
+        const double perSecond = 100.0, bar0 = g.seconds[1], total = 0.2 + 0.5 * 257;
+        auto song = [&] (std::vector<std::pair<int, float>> bars)      // (up to bar, level)
+        {
+            std::vector<float> power ((size_t) (total * perSecond), 0.0f);
+            for (size_t i = 0; i < power.size(); ++i)
+            {
+                const int bar = juce::jmax (0, (int) std::floor (((double) i / perSecond - bar0) / 2.0));
+                for (const auto& [to, level] : bars) if (bar < to) { power[i] = level * level; break; }
+            }
+            return power;
+        };
+        const auto s = songSections (song ({ { 16, 0.1f }, { 32, 1.0f }, { 40, 0.2f }, { 56, 1.0f }, { 64, 0.1f } }), perSecond, g, total);
+        check (s.size() == 5, "five parts found (" + juce::String ((int) s.size()) + ")");
+        if (s.size() == 5)
+        {
+            check (s[0].name == "Intro" && s[1].name == "Drop" && s[2].name == "Breakdown" && s[3].name == "Drop" && s[4].name == "Outro", "intro, drop, breakdown, drop, outro");
+            check (std::abs (s[1].start - (bar0 + 32.0)) < 1e-9 && std::abs (s[2].start - (bar0 + 64.0)) < 1e-9, "each starts on its own bar line, pickup included");
+            for (size_t i = 1; i < s.size(); ++i) check (s[i].start == s[i - 1].end, "no gap before part " + juce::String ((int) i + 1));
+        }
+        const auto rising = songSections (song ({ { 16, 0.1f }, { 24, 0.55f }, { 48, 1.0f }, { 64, 0.1f } }), perSecond, g, total);
+        check (rising.size() == 4 && rising[1].name == "Build", "a middle level that leads up is a build");
+        check (songSections (song ({ { 16, 0.1f }, { 17, 1.0f }, { 32, 0.1f }, { 64, 1.0f } }), perSecond, g, total).size() == 2, "one loud bar is a fill, not a section");
+        check (songSections (song ({ { 64, 0.5f } }), perSecond, g, total).empty(), "one level throughout: no sections, no made up names");
+        check (songSections (song ({ { 32, 0.1f }, { 64, 1.0f } }), perSecond, {}, total).empty(), "no beats: no sections");
+
+        auto early = g; early.seconds.resize (1 + 36 * 4);         // the beats stop in the breakdown
+        const auto part = songSections (song ({ { 16, 0.1f }, { 32, 1.0f }, { 40, 0.2f }, { 56, 1.0f }, { 64, 0.1f } }), perSecond, early, total);
+        check (part.size() == 3 && part.back().name == "Breakdown" && part.back().end < bar0 + 73.0, "beats that stop early: no section past them, and no made up outro");
+
+        const double drop = bar0 + 32.0;
+        check (sectionJump (g, drop, 20.0, false) == drop, "stopped: lands on the bar line");
+        check (std::abs (sectionJump (g, drop, bar0 + 10.0 + 0.6, true) - (drop + 0.6)) < 1e-9, "playing: keeps the place in the bar");
+        check (std::abs (sectionJump (g, drop, bar0 + 10.0 + 1.7, true) - (drop - 0.3)) < 1e-9, "late in the bar: just before the line, so the beat never trips");
+        check (sectionJump (g, bar0, bar0 + 10.0 + 1.7, true) >= 0.0, "the first section never lands before the song");
+    }
+
+    std::cout << "the picture of a song\n";
+    {
+        const std::vector<float> fine { 0.1f, 0.9f, 0.2f, 0.3f, 0.0f, 0.5f };
+        check (WaveDetail::reduce (fine, 3) == std::vector<float> { 0.9f, 0.3f, 0.5f }, "the overview keeps every peak");
+        check (WaveDetail::reduce ({}, 4).size() == 4, "an empty song still has a picture");
+        check (WaveDetail::peakBetween (fine, 1.2, 1.4) == 0.9f && WaveDetail::peakBetween (fine, -5.0, 0.5) == 0.1f
+               && WaveDetail::peakBetween (fine, 50.0, 60.0) == 0.0f, "in between and past the ends");
+    }
+
+    std::cout << "a playhead for every frame\n";
+    {
+        SmoothHead h; double worst = 0.0, last = 0.0; bool back = false;
+        h.snap (0.0);
+        for (int f = 1; f <= 600; ++f)                             // 60 a second, told once per 2048-sample block
+        {
+            const double real = f / 60.0, told = std::floor (real / 0.04644) * 0.04644;
+            const double at = h.advance (told, 1.0, 1.0 / 60.0, true);
+            worst = juce::jmax (worst, std::abs (at - last - 1.0 / 60.0)); back = back || at < last; last = at;
+        }
+        check (! back && worst < 0.004, "steps are even within 4 ms (worst " + juce::String (worst * 1000.0, 2) + " ms) though reports are 46 ms apart");
+        check (h.advance (90.0, 1.0, 1.0 / 60.0, true) == 90.0, "a jump is taken at once");
+        check (h.advance (91.0, 1.0, 1.0 / 60.0, false) == 91.0, "stopped: shows exactly where it is");
+        check (meterNorm (0.0f) == 0.0f && std::abs (meterNorm (1.0f) - 60.0f / 66.0f) < 1e-4f && meterNorm (10.0f) == 1.0f, "meter scale: floor, 0 dB, top");
     }
 
     std::cout << "how a block is described\n";
