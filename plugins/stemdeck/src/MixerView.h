@@ -55,7 +55,7 @@ public:
         namespace T = stemdeck::tokens;
         namespace L = stemdeck::layout;
         auto area = getLocalBounds().reduced (kMargin, 0);
-        auto top = area.removeFromTop (52);
+        auto top = area.removeFromTop (T::pageHeaderHeight);
         stemdeck::blocks::placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);

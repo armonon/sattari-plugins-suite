@@ -63,20 +63,21 @@ public:
         for (const auto& e : entries)
         {
             auto b = std::make_unique<BlockButton> (e.label, BlockButton::Style::control);
-            b->setTitle (e.title); b->setTooltip (e.hint);
+            b->setTitle (e.title); b->setTooltip (e.hint); hints[(size_t) e.id] = e.hint;
             b->setComponentID ("export-" + juce::String ((int) e.id));
             b->onClick = [this, id = e.id] { if (callbacks.onAction) callbacks.onAction (id); };
             addAndMakeVisible (*b);
             buttons[(size_t) e.id] = std::move (b);
         }
-        buttons[(size_t) lastRecording]->setTooltip (juce::String ("Show the last recorded take in ") + stemdeck::platform::fileManagerName);
+        hints[(size_t) lastRecording] = juce::String ("Show the last recorded take in ") + stemdeck::platform::fileManagerName;
+        buttons[(size_t) lastRecording]->setTooltip (hints[(size_t) lastRecording]);
         static constexpr const char* names[] { "As is", "-16", "-14", "-9" };
-        static constexpr const char* hints[] { "The mix keeps the level you performed at. The limiter still holds the ceiling.",
+        static constexpr const char* loudHints[] { "The mix keeps the level you performed at. The limiter still holds the ceiling.",
             "The mix is turned up or down to -16 LUFS", "The mix is turned up or down to -14 LUFS, what most streaming services use", "The mix is turned up or down to -9 LUFS, club level" };
         for (int t = 0; t < kTargets; ++t)
         {
             auto& b = loudness[(size_t) t];
-            b.setButtonText (names[t]); b.setTooltip (hints[t]);
+            b.setButtonText (names[t]); b.setTooltip (loudHints[t]);
             b.setTitle (juce::String ("Mix loudness ") + (t == 0 ? "as performed" : juce::String (names[t]) + " LUFS"));
             b.onClick = [this, t] { if (callbacks.onLoudness) callbacks.onLoudness (t); };
             addAndMakeVisible (b);
@@ -101,7 +102,16 @@ public:
         const bool bar = f.running != facts.running || f.canShow != facts.canShow || ! shown;
         shown = true;
         facts = f;
-        for (size_t i = 0; i < buttons.size(); ++i) buttons[i]->setEnabled (f.can[i] && ! (f.running && i != saveProject && i != lastRecording));
+        for (size_t i = 0; i < buttons.size(); ++i)
+        {
+            const bool on = f.can[i] && ! (f.running && i != saveProject && i != lastRecording);
+            buttons[i]->setEnabled (on);
+            // A greyed button says why in its tooltip, not only in the row's words.
+            const int row = i <= mixAtTempo ? 0 : i == stems ? 1 : i == liveSet ? 2 : i == tracklist ? 3 : 4;
+            buttons[i]->setTooltip (! on && f.running ? juce::String ("Wait for the export that is running, or cancel it")
+                                  : ! on && f.blocked[(size_t) row].isNotEmpty() ? f.blocked[(size_t) row]
+                                  : hints[i]);
+        }
         for (int t = 0; t < kTargets; ++t) { loudness[(size_t) t].setOn (f.loudness == t); }       // a running export keeps the choice it started with
         if (bar) resized();
         repaint();
@@ -126,7 +136,7 @@ public:
         auto area = getLocalBounds();
         foot = area.removeFromBottom (T::actionBarHeight);
         area.reduce (T::pageMargin, 0);
-        auto top = area.removeFromTop (52);
+        auto top = area.removeFromTop (T::pageHeaderHeight);
         placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
@@ -180,12 +190,17 @@ public:
         g.setColour (T::c (T::fgPrimary)); g.setFont (T::display (22.0f));
         g.drawText ("Export", line.removeFromLeft (92), juce::Justification::centredLeft, false);
         g.setColour (T::c (T::fgMuted)); g.setFont (T::ui (T::tBody));
-        g.drawText (facts.tempo.isEmpty() ? juce::String ("Made from your arrangement as it is now.") : "Made from your arrangement as it is now. " + facts.tempo + ".",
+        // One reason that blocks everything is said once, up here, in ink. Repeated
+        // on every row it read as four different problems (2026-12-18 UX review).
+        const auto shared = sharedBlock();
+        g.setColour (T::c (shared.isNotEmpty() ? T::fgPrimary : T::fgMuted));
+        g.drawText (shared.isNotEmpty() ? shared
+                    : facts.tempo.isEmpty() ? juce::String ("Made from your arrangement as it is now.") : "Made from your arrangement as it is now. " + facts.tempo + ".",
                     line, juce::Justification::centredLeft, true);
 
         static constexpr const char* titles[] { "Final mix", "Mix stems", "Ableton Live set", "Tracklist and cue sheet", "Session" };
         static constexpr const char* details[] {
-            "One stereo WAV with your master level, effects and limiter. Below the buttons: how loud to make it, in LUFS.",
+            "One stereo WAV with your master level, effects and limiter. Choose how loud: as you played it, or -16, -14 or -9 LUFS.",
             "One WAV per stem, all the same length. They add up to the mix before auto master and the limiter.",
             "Your blocks as clips to keep editing, with fades, names and colours. No master effects.",
             "The tracks and when each one takes over, as text and as a .cue file for the mix.",
@@ -196,7 +211,7 @@ public:
             g.setColour (T::c (T::blockOff).withAlpha (0.55f));
             g.fillRoundedRectangle (rows[i].toFloat(), T::radiusControl);
             auto text = words[i];
-            const auto body = facts.blocked[i].isNotEmpty() ? facts.blocked[i] : juce::String (details[i]);
+            const auto body = facts.blocked[i].isNotEmpty() && shared.isEmpty() ? facts.blocked[i] : juce::String (details[i]);
             const bool twoLines = juce::GlyphArrangement::getStringWidth (T::ui (T::tBody), body) > 0.9f * (float) text.getWidth() && text.getHeight() >= 24 + 36;
             const int bodyHeight = twoLines ? 36 : 18;  // never less than one full line: a short row cuts the text, it does not shrink it
             text = text.withSizeKeepingCentre (text.getWidth(), 24 + bodyHeight);
@@ -221,6 +236,14 @@ public:
 
 private:
     static constexpr int kGap = 24, kButton = 136, kProgress = 4;
+
+    // The reason every export row is blocked, when it is one reason (nothing recorded yet).
+    juce::String sharedBlock() const
+    {
+        for (int i = 0; i < 4; ++i)
+            if (facts.blocked[(size_t) i].isEmpty() || facts.blocked[(size_t) i] != facts.blocked[0]) return {};
+        return facts.blocked[0];
+    }
 
     static void pair (juce::Rectangle<int> area, juce::Component& a, juce::Component& b)
     {
@@ -262,6 +285,7 @@ private:
     Facts facts;
     bool shown = false;
     std::array<std::unique_ptr<BlockButton>, numActions> buttons;
+    std::array<juce::String, numActions> hints;
     std::array<BlockButton, kTargets> loudness {{ { "", BlockButton::Style::toggle }, { "", BlockButton::Style::toggle },
                                                   { "", BlockButton::Style::toggle }, { "", BlockButton::Style::toggle } }};
     BlockButton close { backLabel ("Back"), BlockButton::Style::control }, cancel { "Cancel", BlockButton::Style::bar }, show { "Show files", BlockButton::Style::barPrimary };

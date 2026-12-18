@@ -143,9 +143,9 @@ public:
         namespace T = stemdeck::tokens;
         namespace L = stemdeck::layout;
         auto area = getLocalBounds();
-        foot = area.removeFromBottom (60);
+        foot = area.removeFromBottom (T::actionBarHeight);
         area.reduce (kMargin, 0);
-        auto top = area.removeFromTop (52);
+        auto top = area.removeFromTop (T::pageHeaderHeight);
         placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
@@ -230,7 +230,7 @@ public:
     }
 
 private:
-    static constexpr int kMargin = 24, kGap = 24, kTitle = 24;
+    static constexpr int kMargin = stemdeck::tokens::pageMargin, kGap = 24, kTitle = 24;
     // Where the sliders' own resting points sit in 0..1; the editor sets the real ones.
     static constexpr double kUnityLevel = 0.5, kDefaultCeiling = 0.9;
 

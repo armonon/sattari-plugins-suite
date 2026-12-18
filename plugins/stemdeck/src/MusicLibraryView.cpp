@@ -49,20 +49,20 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
     };
     addAndMakeVisible (searchBox);
 
-    smartFilter.addItem ("All Tracks", 1);
+    smartFilter.addItem ("No filter", 1);
     smartFilter.addItem ("Ready", 2);
-    smartFilter.addItem ("Analyzing", 3);
+    smartFilter.addItem ("Still being read", 3);
     smartFilter.addItem ("Missing", 4);
-    smartFilter.addItem ("Played Recently", 5);
-    smartFilter.addItem ("Minor Keys", 6);
-    smartFilter.addItem ("Major Keys", 7);
+    smartFilter.addItem ("Played lately", 5);
+    smartFilter.addItem ("Minor keys", 6);
+    smartFilter.addItem ("Major keys", 7);
     smartFilter.addItem ("60-100 BPM", 8);
     smartFilter.addItem ("100-130 BPM", 9);
     smartFilter.addItem ("130+ BPM", 10);
     smartFilter.addItem ("Favourites", 11);
-    smartFilter.addItem ("4-5 Stars", 12);
+    smartFilter.addItem ("4 or 5 stars", 12);
     smartFilter.addItem ("Duplicates", 13);
-    smartFilter.addItem ("Needs Prep", 14);
+    smartFilter.addItem ("Not ready yet", 14);
     smartFilter.addItem ("Hidden copies", 15);
     smartFilter.setTooltip ("Show only some of the songs: by state, key, tempo, rating, or copies of the same song");
     smartFilter.setSelectedId (1, juce::dontSendNotification);
@@ -105,7 +105,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
     loadSetButton.onClick = [this] { loadProposedSet(); };
     addAndMakeVisible (loadSetButton);
 
-    addFolderButton.setButtonText ("+ Library");
+    addFolderButton.setButtonText ("+ Add music");
     addFolderButton.setTooltip ("Add a folder of WAV, AIFF, FLAC, or MP3 files");
     addFolderButton.onClick = [this] { addFolderInteractive(); };
     addAndMakeVisible (addFolderButton);
@@ -135,6 +135,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
     addAndMakeVisible (clearButton);
 
     loadButton.setEnabled (false);
+    loadButton.setTooltip ("Load the selected song onto the selected channel");
     loadButton.onClick = [this]
     {
         const auto file = selectedFile();
@@ -148,7 +149,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
     addAndMakeVisible (loadButton);
 
     queueButton.setEnabled (false);
-    queueButton.setTooltip ("Add the selected track to Up Next without changing a channel");
+    queueButton.setTooltip ("Put the selected song in Up next, without changing a channel");
     queueButton.onClick = [this] { enqueueSelected(); };
     addAndMakeVisible (queueButton);
 
@@ -178,7 +179,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
     };
     addAndMakeVisible (previewPosition);
 
-    previewTitle.setText (u8 ("Select a track  \xe2\x80\xa2  Preview or double-click to audition"),
+    previewTitle.setText ("Pick a song to hear it. Double-click plays it here, not on a channel.",
                           juce::dontSendNotification);
     previewTitle.setFont (tokens::ui (tokens::tSmall));
     previewTitle.setColour (juce::Label::textColourId, tokens::c (tokens::fgTertiary));
@@ -582,7 +583,7 @@ void MusicLibraryView::refreshQueueControls()
                                          : juce::String ((int) playQueue.size()) + " song"
                                            + (playQueue.size() == 1 ? "" : "s"),
                         juce::dontSendNotification);
-    loadNextButton.setButtonText (queueLoadPending ? "Loading..." : "Load Next");
+    loadNextButton.setButtonText (queueLoadPending ? "Loading..." : "Load next");
     loadNextButton.setEnabled (! playQueue.empty() && ! queueLoadPending);
     queuePreviewButton.setEnabled (valid && getQueuedFile (selected).existsAsFile());
     queueUpButton.setEnabled (canEdit && selected > 0);
@@ -1178,7 +1179,7 @@ void MusicLibraryView::timerCallback()
                               + state.file.getFileNameWithoutExtension(),
                               juce::dontSendNotification);
     else
-        previewTitle.setText (u8 ("Select a track  \xe2\x80\xa2  Preview or double-click to audition"),
+        previewTitle.setText ("Pick a song to hear it. Double-click plays it here, not on a channel.",
                               juce::dontSendNotification);
 
     previewTime.setText (formatLength (state.positionSeconds) + " / "
@@ -1237,9 +1238,9 @@ void MusicLibraryView::resized()
 
     auto tools = area.removeFromTop (34);
     {
-        const auto t = L::columns (tools, { L::Item::flexible (84, 92, 0.0f, 8, tokens::gap3), L::Item::flexible (70, 76, 0.0f, 6, tokens::gap5),
+        const auto t = L::columns (tools, { L::Item::flexible (100, 108, 0.0f, 8, tokens::gap3), L::Item::flexible (70, 76, 0.0f, 6, tokens::gap5),
             L::Item::flexible (120, 200, 0.0f, 9, tokens::gap3), L::Item::flexible (112, 118, 0.0f, 7, tokens::gap5),
-            L::Item::flexible (140, 320, 1.0f, 10, tokens::gap3), L::Item::flexible (110, 150, 0.0f, 8, tokens::gap3), L::Item::flexible (54, 60, 0.0f, 5, 0) });
+            L::Item::flexible (140, 320, 1.0f, 10, tokens::gap3), L::Item::flexible (110, 150, 0.0f, 8, tokens::gap3), L::Item::flexible (68, 76, 0.0f, 5, 0) });
         addFolderButton.setBounds (t[0]); removeFolderButton.setBounds (t[1]); crateSelector.setBounds (t[2]); smartCrateButton.setBounds (t[3]);
         searchBox.setBounds (t[4]); smartFilter.setBounds (t[5]); clearButton.setBounds (t[6]);
     }
@@ -1268,9 +1269,9 @@ void MusicLibraryView::resized()
     }
     else
     {
-        buildSetButton.setBounds (promptRow.removeFromRight (92));
+        buildSetButton.setBounds (promptRow.removeFromRight (120));
         promptRow.removeFromRight (tokens::gap5);
-        loadSetButton.setBounds (promptRow.removeFromRight (88));
+        loadSetButton.setBounds (promptRow.removeFromRight (112));
         promptRow.removeFromRight (tokens::gap5);
         bpmKeyArrangeButton.setBounds (promptRow.removeFromRight (104));
         promptRow.removeFromRight (tokens::gap5);

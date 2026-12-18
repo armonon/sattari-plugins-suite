@@ -80,6 +80,7 @@ public:
             buttons[(size_t) a] = std::make_unique<BlockButton> (acts[a].name, acts[a].isSwitch ? BlockButton::Style::toggle : BlockButton::Style::control);
             auto& b = *buttons[(size_t) a];
             b.setTitle (acts[a].name); b.setTooltip (acts[a].hint);
+            b.setShowsState (acts[a].isSwitch);
             b.onClick = [this, a, &b] { if (callbacks.onAct) callbacks.onAct ((Act) a, b); };
             addAndMakeVisible (b);
         }

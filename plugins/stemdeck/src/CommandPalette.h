@@ -31,7 +31,7 @@ public:
         search.setColour (juce::TextEditor::backgroundColourId, tokens::c (tokens::bgWell));
         search.setColour (juce::TextEditor::outlineColourId, tokens::c (tokens::borderSubtle));
         search.setColour (juce::TextEditor::focusedOutlineColourId,
-                          tokens::c (tokens::deckA).withAlpha (0.65f));
+                          tokens::c (tokens::fgPrimary));
         search.setColour (juce::TextEditor::textColourId, tokens::c (tokens::fgPrimary));
         search.onTextChange = [this] { rebuildResults(); };
         search.onReturnKey = [this] { invokeSelected(); };
@@ -65,7 +65,7 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
         // Flat overlay: elevation is one tone step up from the panels below, no frame.
-        g.setColour (tokens::c (tokens::bgPanel2));
+        g.setColour (tokens::c (tokens::bgApp));
         g.fillRoundedRectangle (bounds, tokens::radiusPanel);
 
         auto list = getLocalBounds().reduced (18);
@@ -73,7 +73,7 @@ public:
         g.setColour (tokens::c (tokens::fgMuted));
         g.setFont (juce::FontOptions (tokens::tLabel, juce::Font::bold));
         auto heading = list.removeFromTop (18);
-        g.drawText ("COMMANDS", heading, juce::Justification::centredLeft);
+        g.drawText ("Actions", heading, juce::Justification::centredLeft);
         g.drawText ("Right-click to assign a shortcut", heading,
                     juce::Justification::centredRight);
 
@@ -90,7 +90,7 @@ public:
             const bool selected = resultRow == selectedRow;
             if (selected)
             {
-                g.setColour (tokens::activeFill (tokens::c (tokens::deckA)));
+                g.setColour (tokens::c (tokens::bgControlHover));
                 g.fillRoundedRectangle (row.toFloat(), tokens::radiusControl);
             }
 

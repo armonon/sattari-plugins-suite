@@ -21,24 +21,24 @@ void MainPluginEditor::showSettingsMenu()
     menu.addSectionHeader ("Settings");
     const bool standalone = processorRef.wrapperType == juce::AudioProcessor::wrapperType_Standalone
                          || processorRef.wrapperType == juce::AudioProcessor::wrapperType_Undefined;
-    menu.addItem (12, standalone ? "Audio/MIDI setup..."
-                                 : "Audio/MIDI setup is controlled by the host",
+    menu.addItem (12, standalone ? "Audio setup..."
+                                 : "Audio setup is in your DAW",
                   standalone, false);
     menu.addSeparator();
-    menu.addItem (1, "Tools (project, timing, microphone, plug-ins)", true, advancedVisible);
-    menu.addItem (2, "Showcase demo content (fake titles / waveforms / clips)", true, showcaseMode);
+    menu.addItem (1, "Tools: project, timing, microphone, plug-ins", true, advancedVisible);
+    menu.addItem (2, "Demo screen: made-up songs, for screenshots", true, showcaseMode);
     menu.addSeparator();
-    menu.addItem (3, "Re-sync motorized controllers", true, false);
-    menu.addItem (4, "Create session snapshot", true, false);
-    menu.addItem (5, "Restore latest snapshot", true, false);
-    menu.addItem (6, "Repair missing media...", true, false);
+    menu.addItem (3, "Update controllers", true, false);
+    menu.addItem (4, "Keep a version", true, false);
+    menu.addItem (5, "Go back to the last version", true, false);
+    menu.addItem (6, "Find missing files...", true, false);
     menu.addSeparator();
-    menu.addItem (7, "Session History...", true, false);
-    menu.addItem (8, "Export Center...", true, false);
-    menu.addItem (9, "Diagnostics...", true, false);
-    menu.addItem (10, "Welcome guide...", true, false);
+    menu.addItem (7, "Earlier versions...", true, false);
+    menu.addItem (8, "Export...", true, false);
+    menu.addItem (9, "Health check...", true, false);
+    menu.addItem (10, "Guide...", true, false);
     menu.addSeparator();
-    menu.addItem (11, "Keyboard Shortcuts...", true, false);
+    menu.addItem (11, "Keyboard shortcuts...", true, false);
     juce::Component::SafePointer<MainPluginEditor> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&settingsButton),
         [safe] (int choice)
@@ -82,104 +82,104 @@ void MainPluginEditor::showAudioSettings()
     }
 #endif
     juce::AlertWindow::showMessageBoxAsync (
-        juce::AlertWindow::InfoIcon, "Audio/MIDI Setup",
-        "This plug-in receives audio and MIDI configuration from its host. "
-        "Open the host application's audio settings to change the output device or buffer size.");
+        juce::AlertWindow::InfoIcon, "Audio setup",
+        "Songboard is running inside another app here, so that app chooses the speakers and MIDI. "
+        "Change them in its audio settings.");
 }
 
 std::vector<stemdeck::CommandPalette::Command> MainPluginEditor::buildCommandList() const
 {
     using Command = stemdeck::CommandPalette::Command;
     std::vector<Command> commands {
-        { 1,  "Open Sets",          "Search, prepare, and load your music",           "" },
-        { 2,  "Open Perform",       "Channels, stems, cues and pads",       "" },
-        { 4,  "Open Replay",        "Captured takes, clips, and export",              "" },
-        { 3,  "Open Mixer",         "Detailed channel routing and metering",          "" },
-        { 6,  "Open Session",       "Launch track sections on the bar, scene by scene", "" },
-        { 68, "Stop All Clips",     "Stop every Session clip on the next quantum",    "" },
-        { 5,  "Browse Audio Files", "Open the local audio-file browser",              "" },
-        { 10, "Choose Track",       "Load audio onto the selected channel",               "" },
-        { 11, "Create Stems",       "Split the selected channel into stems",    "" },
-        { 12, focusMode ? "Exit Focus Mode" : "Enter Focus Mode",
+        { 1,  "Open Library",       "Find a song and send it to a channel",           "" },
+        { 2,  "Open Perform",       "Play your channels, stems and the crossfader",       "" },
+        { 4,  "Open Arrange",       "Edit your takes as blocks, then export",              "" },
+        { 3,  "Open Mixer",         "Every channel's level and meter",          "" },
+        { 6,  "Open Session",       "Start parts of songs in time, row by row", "" },
+        { 68, "Stop all clips",     "Stop every Session clip in time",    "" },
+        { 5,  "Browse audio files", "Find audio files on this Mac",              "" },
+        { 10, "Load a song",        "Load a song onto the selected channel",               "" },
+        { 11, "Get stems",          "Split the selected channel's song into stems",    "" },
+        { 12, focusMode ? "Show every channel" : "Show one channel",
                                       "Show only the selected channel",               "" },
-        { 13, "Sync All Tempos",    "Match every channel to the master channel",             "" },
-        { 14, "Sync All Keys",      "Harmonically match every channel",                   "" },
-        { 15, processorRef.isMasterRecording() ? "Finish Recording" : "Start Recording",
-                                      "Capture the master, channels, MIDI and your moves",         "" },
-        { 16, "Save Project",       "Save the complete Songboard session",              "" },
-        { 17, "Open Project",       "Restore a Songboard session",                      "" },
-        { 18, "Inspect Focused Channel", "Details, preflight, and quick actions",          "" },
-        { 19, "MIDI Learn",         "Map a controller to a Songboard action",            "" },
-        { 20, "Scan Sattari FX",    "Refresh the safe curated plugin list",             "" },
-        { 21, "Create Snapshot",    "Keep a timestamped restore point for this session", "" },
-        { 22, "Restore Latest Snapshot", "Return to the newest named restore point",     "" },
-        { 23, "Repair Missing Files", "Find and relink moved session audio by filename",  "" }
-        ,{ 24, "Session History",     "Browse, annotate, restore, and remove restore points", "" }
-        ,{ 25, "Export Center",       "Preflight and package the current session",       "" }
-        ,{ 26, "Diagnostics",         "Copy a privacy-safe troubleshooting report",      "" }
-        ,{ 27, "Welcome Guide",       "Review the four-step getting-started guide",      "" }
+        { 13, "Match every tempo",  "Play every channel at the project tempo",             "" },
+        { 14, "Match every key",    "Shift every channel into a key that fits",                   "" },
+        { 15, processorRef.isMasterRecording() ? "Stop recording" : "Record",
+                                      "Record the mix and every move, so Arrange can edit it",         "" },
+        { 16, "Save project",       "Save this mix so you can come back to it",              "" },
+        { 17, "Open project",       "Open a saved mix",                      "" },
+        { 18, "Channel details",    "Tempo, key and what the selected channel is doing",          "" },
+        { 19, "Learn a control",    "Move a knob or key on a controller to map it",            "" },
+        { 20, "Find plug-ins",      "Look for Sattari effects on this Mac",             "" },
+        { 21, "Keep a version",     "Keep this moment of the project to come back to", "" },
+        { 22, "Go back to the last version", "Return to the newest kept version",     "" },
+        { 23, "Find missing files", "Find songs that were moved, by their name",  "" }
+        ,{ 24, "Earlier versions",    "See, name, open or remove kept versions", "" }
+        ,{ 25, "Export",              "Make the mix, stems, a Live set or a tracklist",       "" }
+        ,{ 26, "Health check",        "Copy a report for support. Nothing personal is in it",      "" }
+        ,{ 27, "Guide",               "The four steps to a first mix",      "" }
         ,{ 28, "Undo", "Take back the last change, wherever you made it", "" }
         ,{ 29, "Redo", "Bring back the change you just undid",               "" }
-        ,{ 30, "Keep Last 60 Seconds", "Recover master audio captured before Record was armed", "" }
-        ,{ 31, "Previous Performance Take", "Open the previous captured take in Replay", "" }
-        ,{ 32, "Next Performance Take", "Open the next captured take in Replay", "" }
-        ,{ 33, "Next Live Source", "Move performance focus to the next source", "" }
-        ,{ 34, "Play Focused Source", "Start or stop the selected channel", "" }
-        ,{ 35, "Play All Sources", "Start or stop every loaded channel", "" }
-        ,{ 36, masterFocused ? "Close Master Detail" : "Open Master Detail",
-               "Show output routing, stems, effects and safety", "" }
-        ,{ 37, "Add Live Source", "Add a track, microphone, guitar/line input, or instrument", "" }
-        ,{ 38, "Set 8-Bar Loop", "Create and engage an eight-bar loop on the selected channel", "" }
-        ,{ 39, "Load Track into Channel A", "Choose audio for Channel A", "" }
-        ,{ 40, "Load Track into Channel B", "Choose audio for Channel B", "" }
-        ,{ 41, "Load Track into Channel C", "Choose audio for Channel C", "" }
-        ,{ 42, "Load Track into Channel D", "Choose audio for Channel D", "" }
-        ,{ 43, "Match Focused Channel Tempo", "Synchronize the selected channel to the project tempo", "" }
-        ,{ 44, "Match Focused Channel Key", "Harmonically match the selected channel to the tempo leader", "" }
-        ,{ 45, "Open Master Limiter", "Open master output, effects, and limiter controls", "" }
-        ,{ 46, "Export Set", "Open export preflight and packaging", "" }
-        ,{ 47, processorRef.isPerformanceSafeMode() ? "Disable Performance Safe Mode" : "Enable Performance Safe Mode",
-               "Emergency dry path without stopping transports", "" }
-        ,{ 48, "Keyboard Shortcuts", "Review or remap every computer-key action", "" }
-        ,{ 49, "Duplicate Selected Clip", "Duplicate the selected Replay clip", "" }
-        ,{ 50, "Enable or Disable Clip", "Toggle the selected Replay clip", "" }
-        ,{ 51, "Play Replay", "Start or stop arrangement playback", "" }
-        ,{ 52, "Toggle Automation Lanes", "Show or hide Replay automation", "" }
-        ,{ 53, "Toggle Razor Tool", "Enable or disable split-on-click editing", "" }
-        ,{ 54, "Toggle Replay Follow", "Keep the playhead in view during playback", "" }
-        ,{ 55, "Fit Replay to Window", "Zoom to the complete arrangement", "" }
-        ,{ 56, "Command Search", "Search and run every Songboard action", "" }
-        ,{ 57, "Restore Sound", "Reset gains, EQ, routing and inserts to a safe audible path", "" }
-        ,{ 58, "Audio/MIDI Setup", "Choose the standalone output device and buffer size", "" }
-        ,{ 59, processorRef.isMasterMonitorMono() ? "Disable Monitor Mono" : "Enable Monitor Mono",
-               "Audition stereo compatibility without changing capture or export", "" }
-        ,{ 60, processorRef.isMasterMonitorDim() ? "Disable Monitor Dim" : "Enable Monitor Dim",
-               "Lower the control-room output by 12 dB without changing the master", "" }
-        ,{ 61, processorRef.isMasterMonitorMute() ? "Unmute Monitor" : "Mute Monitor",
-               "Silence monitoring while recording and retrospective capture continue", "" }
-        ,{ 62, "Reset Master Metering", "Restart integrated loudness and stereo-image analysis", "" }
-        ,{ 63, "Open Performance Flow", "Transitions, adaptive FX, looper, rehearsal and continuity", "" }
-        ,{ 64, "Capture 4-Bar Live Loop", "Capture the complete performance bus on the next bar", "" }
-        ,{ 65, "Play or Stop Live Loop", "Toggle the captured performance loop", "" }
-        ,{ 66, "Toggle Live Loop Overdub", "Layer the current performance into the live loop", "" }
-        ,{ 67, "Clear Live Loop", "Release the current performance loop", "" }
+        ,{ 30, "Keep the last 60 seconds", "Save what played before you pressed Record", "" }
+        ,{ 31, "Previous take", "Open the take before this one in Arrange", "" }
+        ,{ 32, "Next take", "Open the take after this one in Arrange", "" }
+        ,{ 33, "Next channel", "Select the next channel", "" }
+        ,{ 34, "Play the selected channel", "Start or stop the selected channel", "" }
+        ,{ 35, "Play all", "Start or stop every loaded channel", "" }
+        ,{ 36, masterFocused ? "Close Master" : "Open Master",
+               "Level, loudness, stems and sound of the whole mix", "" }
+        ,{ 37, "Add a channel", "For a song, a microphone, a guitar or an instrument", "" }
+        ,{ 38, "Loop 8 bars", "Loop the next 8 bars of the selected channel", "" }
+        ,{ 39, "Load a song into channel A", "Choose a song for channel A", "" }
+        ,{ 40, "Load a song into channel B", "Choose a song for channel B", "" }
+        ,{ 41, "Load a song into channel C", "Choose a song for channel C", "" }
+        ,{ 42, "Load a song into channel D", "Choose a song for channel D", "" }
+        ,{ 43, "Match tempo", "Play the selected channel at the project tempo", "" }
+        ,{ 44, "Match key", "Shift the selected channel into a key that fits the leading channel", "" }
+        ,{ 45, "Master sound", "The whole mix's filter, space and ceiling", "" }
+        ,{ 46, "Export the mix", "Open Export", "" }
+        ,{ 47, processorRef.isPerformanceSafeMode() ? "Turn off safe sound" : "Safe sound",
+               "Play everything dry, without effects, and keep playing", "" }
+        ,{ 48, "Keyboard shortcuts", "See or change every key", "" }
+        ,{ 49, "Duplicate block", "Copy the selected block in Arrange", "" }
+        ,{ 50, "Switch block on or off", "Mute or unmute the selected block in Arrange", "" }
+        ,{ 51, "Play Arrange", "Start or stop playing the arrangement", "" }
+        ,{ 52, "Show or hide moves", "Show the level and effect moves in the timeline", "" }
+        ,{ 53, "Split tool", "Click a block to split it there", "" }
+        ,{ 54, "Follow the playhead", "Keep the playhead in view while it plays", "" }
+        ,{ 55, "Show the whole arrangement", "Zoom out to fit everything", "" }
+        ,{ 56, "Search", "Find and run any action", "" }
+        ,{ 57, "Put the sound back", "Reset levels, EQ and effects so you can hear everything", "" }
+        ,{ 58, "Audio setup", "Choose speakers, headphones and how fast sound responds", "" }
+        ,{ 59, processorRef.isMasterMonitorMono() ? "Hear it in stereo" : "Hear it in mono",
+               "Speakers only. The recording and export stay stereo", "" }
+        ,{ 60, processorRef.isMasterMonitorDim() ? "Normal speakers" : "Quieter speakers",
+               "Speakers 12 dB quieter. The mix does not change", "" }
+        ,{ 61, processorRef.isMasterMonitorMute() ? "Unmute speakers" : "Silent speakers",
+               "Silence the speakers. Recording carries on", "" }
+        ,{ 62, "Restart loudness", "Measure the mix's loudness from now", "" }
+        ,{ 63, "Transitions and looper", "Automatic transitions, a live looper and a check before you play", "" }
+        ,{ 64, "Loop the mix for 4 bars", "Record the whole mix from the next bar and loop it", "" }
+        ,{ 65, "Play or stop the mix loop", "Start or stop the looped mix", "" }
+        ,{ 66, "Add to the mix loop", "Play over the loop and keep it", "" }
+        ,{ 67, "Clear the mix loop", "Throw the looped mix away", "" }
     };
 
     for (int pad = 0; pad < PadBank::numPads; ++pad)
-        commands.push_back ({ 101 + pad, "Trigger Pad " + juce::String (pad + 1),
-                              "Play performance pad " + juce::String (pad + 1), "" });
+        commands.push_back ({ 101 + pad, "Pad " + juce::String (pad + 1),
+                              "Play pad " + juce::String (pad + 1), "" });
     for (int deck = 0; deck < MainPluginProcessor::numDecks; ++deck)
     {
-        const auto deckName = deckLabel (deck);
-        commands.push_back ({ 200 + deck * 16, deckName + " Play",
+        const auto deckName = "Channel " + juce::String::charToString ((juce_wchar) ('A' + deck));   // deckLabel says "Deck", and MIDI maps are saved under it
+        commands.push_back ({ 200 + deck * 16, deckName + ": play",
                               "Start or stop this channel", "" });
-        commands.push_back ({ 201 + deck * 16, deckName + " Cue",
+        commands.push_back ({ 201 + deck * 16, deckName + ": cue",
                               "Jump to this channel's main cue", "" });
-        commands.push_back ({ 202 + deck * 16, deckName + " Loop",
+        commands.push_back ({ 202 + deck * 16, deckName + ": loop",
                               "Turn this channel's loop on or off", "" });
         for (int cue = 0; cue < MainPluginProcessor::numHotCues; ++cue)
             commands.push_back ({ 203 + deck * 16 + cue,
-                                  deckName + " Hot Cue " + juce::String (cue + 1),
+                                  deckName + ": cue " + juce::String (cue + 1),
                                   "Set or jump to this cue", "" });
     }
 
@@ -349,32 +349,33 @@ void MainPluginEditor::showQuickInspector()
     state.trackName = path.isNotEmpty() ? juce::File (path).getFileNameWithoutExtension()
                                         : juce::String();
     state.source = path.isNotEmpty() ? juce::File (path).getParentDirectory().getFileName()
-                                     : "Drop audio or choose a track";
+                                     : "Drop a song here or choose one";
     state.tempo = analysis.detectedBpm > 1.0f ? juce::String (analysis.detectedBpm, 1) + " BPM"
                                               : u8 ("\xe2\x80\x94");
     state.musicalKey = analysis.hasKey() ? analysis.keyName() : u8 ("\xe2\x80\x94");
     state.analysis = path.isEmpty() ? "Waiting for audio"
                    : juce::String (analysis.keySource == TrackAnalysis::Source::neural
-                                      ? "Neural" : "DSP")
-                         + u8 (" \xe2\x80\xa2 version ") + juce::String ((int) analysis.analysisVersion);
+                                      ? "Done, by the AI model" : "Done, by the quick reader");
     state.loaded = path.isNotEmpty();
     state.playing = processorRef.parameters().getRawParameterValue (
                         deckPrefix (focusedDeck) + "Play")->load() > 0.5f;
     if (state.playing)
         state.analysis = u8 ("Playing \xe2\x80\xa2 ") + state.analysis;
     state.focusMode = focusMode;
-    state.audioStatus = juce::String (processorRef.getRecordingSampleRate() / 1000.0, 1)
-                      + u8 (" kHz \xe2\x80\xa2 ") + juce::String (processorRef.getRecordingBlockSize())
-                      + " samples";
+    state.audioStatus = "Sound: " + juce::String (processorRef.getRecordingSampleRate() / 1000.0, 1)
+                      + " kHz, " + juce::String (1000.0 * processorRef.getRecordingBlockSize()
+                                                  / juce::jmax (1.0, processorRef.getRecordingSampleRate()), 1)
+                      + " ms per block";
     const auto music = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
     const auto freeGb = (double) music.getBytesFreeOnVolume() / (1024.0 * 1024.0 * 1024.0);
-    state.storageStatus = freeGb > 0.0 ? juce::String (freeGb, 1) + " GB recording space"
-                                      : "Storage status unavailable";
-    state.midiStatus = processorRef.hasMidiBindings() ? "MIDI controller linked"
-                                                       : u8 ("MIDI ready \xe2\x80\xa2 no mappings");
-    state.captureStatus = "Intent capture "
-                        + juce::String (processorRef.getIntentCaptureCoverage()) + "/"
-                        + juce::String (processorRef.getIntentCaptureTargetCount());
+    state.storageStatus = freeGb > 0.0 ? juce::String (freeGb, 1) + " GB free for recordings"
+                                      : "Free disk space unknown";
+    state.midiStatus = processorRef.hasMidiBindings() ? "A MIDI controller is mapped"
+                                                       : "No MIDI controller mapped yet";
+    state.captureStatus = processorRef.getIntentCaptureCoverage() >= processorRef.getIntentCaptureTargetCount()
+                        ? juce::String ("Every move is recorded for Arrange")
+                        : juce::String (processorRef.getIntentCaptureCoverage()) + " of "
+                          + juce::String (processorRef.getIntentCaptureTargetCount()) + " controls are recorded for Arrange";
     panelPtr->setState (std::move (state));
 
     const auto dismissInspector = [panelPtr]

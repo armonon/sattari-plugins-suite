@@ -53,8 +53,10 @@ void MainPluginEditor::resized()
             L::Item::fixed (78, /*pri*/ 12, T::gap3),
             L::Item::fixed (78, /*pri*/ 12, T::gap3),
             L::Item::fixed (72, /*pri*/ 12, T::gap9),
-            L::Item::fixed (advancedVisible ? 94 : 0, /*pri*/ 3,
-                            advancedVisible ? T::gap5 : 0), // search lives under More
+            // Search is the keyboard way to every action, so it shows on every surface
+            // (it used to appear only while Tools was open, and Command-K anchored
+            // its panel to the middle of an empty board). Sheds first when tight.
+            L::Item::fixed (94, /*pri*/ 3, T::gap5),
             L::Item::fixed (108, /*pri*/ 10, T::gap5), // PLAY ALL
             L::Item::fixed (0, /*pri*/ 0, 0),          // contextual mixer, not header chrome
             L::Item::fixed (0, /*pri*/ 0, 0),          // focus is the source-card model
@@ -73,7 +75,7 @@ void MainPluginEditor::resized()
             L::Item::fixed (0, /*pri*/ 0, 0),
             L::Item::fixed (0, /*pri*/ 0, 0),
             L::Item::fixed (80,  /*pri*/ 6, T::gap5),  // TOOLS
-            L::Item::fixed (32,  /*pri*/ 6, 0),        // gear
+            L::Item::fixed (42,  /*pri*/ 6, 0),        // gear: a full hit target, not a glyph
         };
         static_assert (hNumItems == 18, "header item count must match the priority table");
         jassert ((int) items.size() == hNumItems);
@@ -109,7 +111,7 @@ void MainPluginEditor::resized()
         };
 
         place (title,               hWordmark,   40);
-        place (commandButton,       hSearch,     34);
+        place (commandButton,       hSearch,     42);
         place (masterPlayButton,    hPlay,       42);
         place (mixerButton,         hMixer,      34);
         place (focusModeButton,     hFocus,      34);
@@ -122,8 +124,8 @@ void MainPluginEditor::resized()
         userPresets.setVisible (false); userPresets.setBounds ({});
         place (addChannelButton,    hAddCh,      30);
         place (removeChannelButton, hRemoveCh,   30);
-        place (advancedToggle,      hTools,      38);
-        place (settingsButton,      hSettings,   38);
+        place (advancedToggle,      hTools,      42);
+        place (settingsButton,      hSettings,   42);
 
         tempoChipBounds = cells[(size_t) hTempo].reduced (0, 8);
         tempoLabel.setVisible (false);
@@ -1366,7 +1368,7 @@ void MainPluginEditor::layoutArrangerSurface (juce::Rectangle<int> bounds)
     const int shownTake = selectedPerformanceTake >= 0
                             ? selectedPerformanceTake + 1
                             : juce::jmax (1, processorRef.getCurrentTakeNumber());
-    arrangementLabel.setText ("REPLAY  /  TAKE " + juce::String (shownTake),
+    arrangementLabel.setText ("Take " + juce::String (shownTake),
                               juce::dontSendNotification);
     previousTakeButton.setEnabled (selectedPerformanceTake > 0);
     nextTakeButton.setEnabled (selectedPerformanceTake >= 0

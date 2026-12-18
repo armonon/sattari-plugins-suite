@@ -120,8 +120,10 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
 
     // Discoverable Settings gear (advanced tools + showcase toggle live here).
     setupButton (settingsButton);
-    settingsButton.setButtonText (u8 ("\xe2\x9a\x99"));   // gear glyph (UTF-8)
-    settingsButton.setTooltip ("Settings");
+    settingsButton.setButtonText ("Settings");             // read by screen readers; drawn as a gear
+    settingsButton.getProperties().set ("gearIcon", true);
+    settingsButton.setTooltip ("Settings: audio setup, versions, health check, shortcuts");
+    settingsButton.setTitle ("Settings");
     settingsButton.onClick = [this] { showSettingsMenu(); };
     addAndMakeVisible (settingsButton);
 
@@ -1170,7 +1172,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     arrAddTrackButton.onClick = [this] { showAddArrangementTrackMenu(); };
     addAndMakeVisible (arrAddTrackButton);
     setupButton (keepLastButton);
-    keepLastButton.setButtonText ("Keep 60s");
+    keepLastButton.setButtonText ("Last 60 s");
     keepLastButton.setTooltip ("Save the last 60 seconds of master audio, even when Record was not armed");
     keepLastButton.onClick = [this] { keepRetrospectiveAudio(); };
     addAndMakeVisible (keepLastButton);

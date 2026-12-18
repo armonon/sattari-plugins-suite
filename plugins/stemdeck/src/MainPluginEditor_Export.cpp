@@ -476,7 +476,7 @@ void MainPluginEditor::exportMixStems()
         }
     // Where nothing was edited the mix plays each channel's own recording, and the stems
     // are its prints, stretched one stem at a time; the stretcher is not linear, so the
-    // two differ a little (about 0.5 dB under key lock). "Rest" holds that difference:
+    // two differ a little (about 0.5 dB under key lock). "Rest of the mix" holds that difference:
     // the mix's audio clips minus every stem's, so the stems still add up to the mix
     // exactly. A take with no such stretch has no Rest (it is silent and left out).
     if (! e.lanes.empty() && mixPlaysRecordings > 0.0)
@@ -485,7 +485,7 @@ void MainPluginEditor::exportMixStems()
         rest.notes = {}; rest.expression = {}; rest.instruments = {}; rest.automation = {}; rest.gains = {};   // MIDI is in its own stem
         for (const auto& [name, part] : e.lanes)
             for (auto clip : part.clips) { clip.gain = -clip.gain; rest.clips.push_back (std::move (clip)); }
-        e.lanes.push_back ({ "Rest", std::move (rest) });
+        e.lanes.push_back ({ "Rest of the mix", std::move (rest) });
     }
     if (e.lanes.empty())
     {
@@ -501,8 +501,9 @@ void MainPluginEditor::exportMixStems()
     if (m.targetLufs < 0.0) left.add ("the export loudness");
     e.masterNote = "The master level, filter and space are in every stem. Not in them, because they act on the whole mix: " + blk::joinWords (left) + ".";
     if (mixPlaysRecordings > 0.0)
-        e.masterNote << " Rest is what the channels' own recordings add to their stems where nothing was edited"
-                        " (each stem is stretched on its own); with it, the stems add up to the mix.";
+        e.masterNote << " \"Rest of the mix\" is the little that is in the mix but in none of the stems"
+                        " (each stem is stretched on its own, so they miss a trace of the song)."
+                        " Play it with the stems and they match the mix exactly; without it they come out a little quieter than the mix.";
 
     chooseExportDestination ("Name the folder for the stems", exportFolderSuggestion().getChildFile (juce::String (kDefaultTitle) + " Stems"), {},
         [safe = juce::Component::SafePointer<MainPluginEditor> (this), e = std::move (e)] (juce::File chosen) mutable

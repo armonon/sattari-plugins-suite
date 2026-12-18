@@ -41,6 +41,15 @@ struct StemDeckArrangementTestAccess
         return false;
     }
     static void showTimeline (MainPluginEditor& e) { e.showArrangeDetail (true); }
+    // RENDER_OPEN=export photographs the Export Center over whatever the scenario built.
+    static void showExport (MainPluginEditor& e) { e.showExportCenter(); }
+    static void showPanel (MainPluginEditor& e, const juce::String& which)
+    {
+        if (which == "export") e.showExportCenter();
+        else if (which == "guide") e.showOnboarding (true);
+        else if (which == "history") e.showSessionHistory();
+        else if (which == "health") e.showDiagnostics();
+    }
 
     // channel-arrange: two whole channels (no stems), one crossfaded in and out and the
     // other at half fader. Arrange must play each channel at the level that was heard.
@@ -1207,6 +1216,15 @@ int main (int argc, char** argv)
         if (proc.getIntroEnd (0) >= 0.0) fail ("the intro mark is not cleared");
         pump (400);
     }
+
+    if (const auto open = juce::SystemStats::getEnvironmentVariable ("RENDER_OPEN", {}); open.isNotEmpty())
+        if (auto* mpe = dynamic_cast<MainPluginEditor*> (ed.get()))
+        {
+            StemDeckArrangementTestAccess::showPanel (*mpe, open);
+            // A pop-up (CallOutBox) closes itself after 200 ms when the process is not
+            // in front, which a render never is: wait less than that for those.
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (open == "export" ? 600 : 100);
+        }
 
     // Every primary surface must preserve the header tabs. This catches an overlay
     // laid out against the full editor instead of the workspace below the header.

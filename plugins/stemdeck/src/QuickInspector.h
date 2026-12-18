@@ -21,11 +21,16 @@ public:
     {
         setWantsKeyboardFocus (true);
         setSize (340, 450);
-        configure (focus, "Focus");
-        configure (load, "Choose Track");
-        configure (split, "Create Stems");
-        configure (sync, "Sync channels");
-        configure (clear, "Clear");
+        configure (focus, "Show only this");
+        configure (load, "Load a song");
+        configure (split, "Get stems");
+        configure (sync, "Match all");
+        sync.setTooltip ("Play every channel at the project tempo, in a key that fits");
+        focus.setTooltip ("Show only this channel on the board");
+        load.setTooltip ("Choose a song for this channel");
+        split.setTooltip ("Split this channel's song into vocals, drums, bass and other");
+        clear.setTooltip ("Take the song off this channel. Undo brings it back");
+        configure (clear, "Empty the channel");
         focus.onClick = [this] { if (onToggleFocus) onToggleFocus(); };
         load.onClick  = [this] { if (onLoad) onLoad(); };
         split.onClick = [this] { if (onSplit) onSplit(); };
@@ -51,7 +56,7 @@ public:
     void setState (State next)
     {
         state = std::move (next);
-        focus.setButtonText (state.focusMode ? "Exit Focus" : "Focus");
+        focus.setButtonText (state.focusMode ? "Show every channel" : "Show only this");
         split.setEnabled (state.loaded);
         clear.setEnabled (state.loaded);
         repaint();
@@ -78,13 +83,13 @@ public:
     {
         const auto bounds = getLocalBounds().toFloat();
         // Flat overlay: elevation is one tone step up from the panels below, no frame.
-        g.setColour (tokens::c (tokens::bgPanel2));
+        g.setColour (tokens::c (tokens::bgApp));
         g.fillRoundedRectangle (bounds, tokens::radiusPanel);
 
         auto area = getLocalBounds().reduced (18);
-        g.setColour (tokens::deckAccent (deckIndex()));
+        g.setColour (tokens::c (tokens::fgMuted));
         g.setFont (juce::FontOptions (tokens::tSmall, juce::Font::bold));
-        g.drawText (state.deckName.toUpperCase(), area.removeFromTop (18),
+        g.drawText (state.deckName, area.removeFromTop (18),
                     juce::Justification::centredLeft);
 
         g.setColour (tokens::c (tokens::fgPrimary));
@@ -98,9 +103,9 @@ public:
                           juce::Justification::centredLeft, 1);
         area.removeFromTop (8);
 
-        drawMetric (g, area.removeFromTop (30), "TEMPO", state.tempo);
-        drawMetric (g, area.removeFromTop (30), "KEY", state.musicalKey);
-        drawMetric (g, area.removeFromTop (30), "ANALYSIS", state.analysis);
+        drawMetric (g, area.removeFromTop (30), "Tempo", state.tempo);
+        drawMetric (g, area.removeFromTop (30), "Key", state.musicalKey);
+        drawMetric (g, area.removeFromTop (30), "Reading the song", state.analysis);
         area.removeFromTop (6);
 
         drawHealth (g, area.removeFromTop (24), state.audioStatus);
@@ -131,7 +136,7 @@ private:
     {
         g.setColour (tokens::c (tokens::fgMuted));
         g.setFont (juce::FontOptions (tokens::tLabel, juce::Font::bold));
-        g.drawText (label, row.removeFromLeft (96), juce::Justification::centredLeft);
+        g.drawText (label, row.removeFromLeft (120), juce::Justification::centredLeft);
         g.setColour (tokens::c (tokens::fgSecondary));
         g.setFont (tokens::numeric (tokens::tControl, true));
         g.drawText (value, row, juce::Justification::centredRight);
@@ -143,7 +148,7 @@ private:
         const bool warning = text.containsIgnoreCase ("warning")
                           || text.containsIgnoreCase ("missing");
         g.setColour (warning ? tokens::c (tokens::warn)
-                             : tokens::c (tokens::deckA));
+                             : tokens::c (tokens::signal));
         g.fillEllipse ((float) row.getX(), (float) row.getCentreY() - 3.0f, 6.0f, 6.0f);
         g.setColour (tokens::c (tokens::fgTertiary));
         g.setFont (juce::FontOptions (tokens::tSmall));

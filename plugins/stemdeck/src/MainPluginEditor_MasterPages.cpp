@@ -82,6 +82,11 @@ void MainPluginEditor::refreshMasterPages()
         const bool alone = processorRef.wrapperType == juce::AudioProcessor::wrapperType_Standalone;
         toolsPage.setAvailable (Tools::followHost, ! alone);
         toolsPage.setAvailable (Tools::audioSetup, alone);
+        // A greyed button says why.
+        toolsPage.button (Tools::followHost).setTooltip (alone ? "Only when Songboard runs inside another app. Here it runs on its own"
+                                                              : "Take the tempo from the app Songboard is loaded in");
+        toolsPage.button (Tools::audioSetup).setTooltip (alone ? "Speakers, microphone and MIDI devices"
+                                                              : "Songboard is inside another app here, so set audio up in that app");
         toolsPage.button (Tools::crossfadeShape).setButtonText ("Crossfader: " + crossfaderCurve.getText());
         toolsPage.showMic (norm ("micGain"), stemdeck::gainscale::percentTextFromDb (raw ("micGain")));
         const auto learning = processorRef.getMidiMapping().isLearning() ? juce::String ("Move a control on your MIDI controller now.") : juce::String();

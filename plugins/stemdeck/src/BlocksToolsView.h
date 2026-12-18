@@ -44,7 +44,7 @@ public:
             { click,           "Click",                 "A metronome in the mix", true },
             { crossfadeShape,  "Crossfader: Smooth",    "How the crossfader moves from one side to the other", false },
             { linkStems,       "Move stems together",   "One stem level moves that stem on every channel", true },
-            { scenes,          "Mix scenes",            "Save how the whole mix is set, and go back to it. Also opens Flow.", false },
+            { scenes,          "Mix scenes",            "Save how the whole mix is set, and go back to it. Transitions and the looper are there too.", false },
             { hearMic,         "Microphone in the mix", "Put the microphone into the mix", true },
             { duckUnderMic,    "Dip music under voice", "Music drops while the microphone is in use", true },
             { midiKeys,        "Play MIDI keys",        "A connected keyboard plays the built-in instrument", true },
@@ -60,11 +60,12 @@ public:
         {
             auto b = std::make_unique<BlockButton> (e.name, e.id >= audioSetup ? BlockButton::Style::bar : e.isSwitch ? BlockButton::Style::toggle : BlockButton::Style::control);
             b->setTooltip (e.hint); b->setTitle (e.name);
+            b->setShowsState (e.isSwitch && e.id < audioSetup);
             b->onClick = [this, id = e.id] { if (onTool) onTool (id); };
             addAndMakeVisible (*b);
             buttons[(size_t) e.id] = std::move (b);
         }
-        mic.configure ("Microphone", false, 0.5, stemdeck::tokens::blockInk, stemdeck::tokens::barText);
+        mic.configure ("Microphone level", false, 0.5, stemdeck::tokens::blockInk, stemdeck::tokens::barText);
         mic.setTitle ("Microphone level"); mic.setReadoutWidth (66);
         mic.onValueChange = [this] { if (onMicLevel) onMicLevel ((float) mic.getValue()); };
         close.setTitle ("Back to the board");
@@ -86,9 +87,9 @@ public:
         namespace T = stemdeck::tokens;
         namespace L = stemdeck::layout;
         auto area = getLocalBounds();
-        foot = area.removeFromBottom (60);
+        foot = area.removeFromBottom (T::actionBarHeight);
         area.reduce (kMargin, 0);
-        auto top = area.removeFromTop (52);
+        auto top = area.removeFromTop (T::pageHeaderHeight);
         placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
@@ -139,7 +140,7 @@ public:
     }
 
 private:
-    static constexpr int kMargin = 24, kGap = 24, kTitle = 24, kButton = 42;
+    static constexpr int kMargin = stemdeck::tokens::pageMargin, kGap = 24, kTitle = 24, kButton = 42;
     static void place (juce::Component& c, juce::Rectangle<int> b) { c.setVisible (! b.isEmpty()); c.setBounds (b); }
 
     std::array<std::unique_ptr<BlockButton>, numTools> buttons;

@@ -88,6 +88,19 @@ public:
         setColour (juce::Slider::textBoxTextColourId, T::c (T::fgPrimary));
     }
 
+    // Pop-up panels (search, channel details, transitions): one flat white sheet with a
+    // hairline, like every other Blocks surface. JUCE's default drew a near-black
+    // outline and a drop shadow, the only shadow in the app.
+    void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics& g, const juce::Path& path, juce::Image&) override
+    {
+        g.setColour (stemdeck::tokens::c (stemdeck::tokens::bgApp));
+        g.fillPath (path);
+        g.setColour (stemdeck::tokens::c (stemdeck::tokens::borderSubtle));
+        g.strokePath (path, juce::PathStrokeType (1.0f));
+    }
+    int getCallOutBoxBorderSize (const juce::CallOutBox&) override { return 16; }
+    float getCallOutBoxCornerSize (const juce::CallOutBox&) override { return stemdeck::tokens::radiusPanel; }
+
     void drawComboBox (juce::Graphics& g, int width, int height, bool down,
                        int, int, int, int, juce::ComboBox& box) override
     {
@@ -462,6 +475,32 @@ public:
                 triangle.closeSubPath();
                 g.fillPath (triangle);
             }
+            return;
+        }
+
+        // A drawn gear: the font's "\u2699" rendered at about 8 px, too small to read
+        // as settings in a 42 px button.
+        if (b.getProperties().getWithDefault ("gearIcon", false))
+        {
+            auto r = b.getLocalBounds().toFloat().withSizeKeepingCentre (18.0f, 18.0f);
+            if (down) r.translate (0.0f, 1.0f);
+            const auto c = r.getCentre();
+            juce::Path gear;
+            constexpr int teeth = 8;
+            const float outer = 9.0f, inner = 6.6f;
+            for (int i = 0; i < teeth * 4; ++i)
+            {
+                // Each tooth: two points on the outer radius, two on the inner one.
+                const float a = juce::MathConstants<float>::twoPi * ((float) i - 1.5f) / (float) (teeth * 4);
+                const float rad = (i % 4 == 0 || i % 4 == 1) ? outer : inner;
+                const juce::Point<float> p (c.x + rad * std::sin (a), c.y - rad * std::cos (a));
+                if (i == 0) gear.startNewSubPath (p); else gear.lineTo (p);
+            }
+            gear.closeSubPath();
+            gear.addEllipse (juce::Rectangle<float> (5.6f, 5.6f).withCentre (c));
+            gear.setUsingNonZeroWinding (false);
+            g.setColour (juce::Colour (T::fgPrimary).withAlpha (b.isEnabled() ? 1.0f : 0.4f));
+            g.fillPath (gear);
             return;
         }
 
