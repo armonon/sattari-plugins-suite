@@ -126,14 +126,81 @@ remaining offline cycles (R5–R7) and the 10-minute real-time pass (dropped blo
 against the wall clock). The contract suite was not run on this branch: the parent
 session is running it once on the merged code.
 
+## 5. Memory with everything cleared (`StemDeckMemoryCycle`, run by hand)
+
+**Material:** one FMAK song (`112314.mp3`, full length), AI stems off. Modes: load,
+play 30 s and clear; the same inside a take with stem prints; and the same with the
+editor open and the take loaded into Arrange. 10 cycles each. After each clear, the
+test runs the audio on for 2 s and waits until live malloc holds still for 1 s
+(at most 20 s), then reads the process footprint (`phys_footprint`) and live malloc
+(`malloc_zone_statistics`).
+
+**Pass rule, set before the fix:** after 10 cycles, the cleared footprint is within
+300 MB of cycle 1, and its growth over cycles 2-10 is under 20 MB per cycle.
+
+**Cause: a retained song plus freed memory malloc kept, not a leak.**
+- `leaks`: 0 leaks. `heap`: about 430 MB live after clearing (models, preallocated
+  buffers). `vmmap`: 1.1-1.5 GB of `MALLOC_LARGE (empty)`, i.e. freed large blocks
+  (decoded songs, stems, prints) still dirty and counted in the footprint.
+- `DeckPlayer` freed a retired song only at the next publication, so a cleared channel
+  kept its last song alive.
+- **Fix:** `DeckPlayer::collectRetired()` and `MainPluginProcessor::releaseFreedMemorySoon()`,
+  500 ms after a clear or a song replaced: free retired audio and analysis no block
+  still uses, then `malloc_zone_pressure_relief` hands free pages back.
+
+| cleared footprint, 10 cycles | before | after | live malloc after |
+|---|---|---|---|
+| load | 2282-4455 MB, slope +121.7/cycle FAIL | 1262-1583 MB, rise +88, slope **+22.8 FAIL** | 267 MB flat (one-off 384) |
+| take + prints | 1322-2260 MB, rise +732 FAIL | 1692-1743 MB, rise +45, slope -0.8 ok | 292-294 MB flat (one-off 542) |
+| take + Arrange | not run | 1554-1887 MB, rise +176, slope +16.7 ok | 300-302 MB flat (one-offs 420-680) |
+
+- Live malloc is flat in every mode: nothing grows from cycle to cycle.
+- The load run's slope comes from one allocator step (1262 at cycle 3 to 1583 at cycle
+  5, then 1583.3 for six cycles running). It fails the rule as written and is reported
+  as a fail. It is malloc's high-water mark, not held objects.
+- About 1.2-1.5 GB of the cleared footprint is still freed memory macOS malloc keeps;
+  `malloc_zone_pressure_relief` frees 0 more by then. Taking that down needs large
+  audio buffers allocated outside malloc (mmap). Not done.
+- The 4.9 GB the soak saw after cycle 2 (4 channels) was before this fix; the soak has
+  not been rerun.
+
+## 6. `StemDeckMasterAlignment` failing under load
+
+It failed once in the parent's suite run (-j2, busy Mac). Two causes, both found:
+- **The test drove `processBlock` without the callback lock.** Every JUCE host holds it
+  (AudioProcessorPlayer, the AU and VST3 wrappers), and `stopMasterRecording` relies on
+  it to keep an in-flight block apart from the stop. Without it, a stop landing mid-block
+  reopened the master capture and the tail came out wrong (the last 427 samples, or a
+  block short). The test now holds it; `MA_HOST_LOCK=0` drops it.
+- **The stop waited at most about 130 ms for the tail.** A busy Mac can hold the audio
+  thread back longer, and then what a master plug-in held was written as silence. It now
+  waits up to 1 s while callbacks were running in the last second (the tail normally
+  lands in a few ms). The stop records how much of the tail the fallback wrote
+  (`getLastMasterTailFallback`), and the test says so in plain words if it happens.
+- New case: the audio thread stalls 300 ms at the stop. Fails on the old wait (the
+  insert's 300 samples written as silence), passes now.
+- Own-thread insert case, 30 runs each (`MA_REPEAT=30`): with the host lock 0 of 30
+  fail; without it 1 of 30 (7 of 30 with the old wait as well). Generated signals.
+
+## 7. A knob move on a hosted plug-in could make a block miss its chain
+
+Found when ExactCapture part A failed once on a clean build (1 missed chain lock in
+3000 blocks; replay differed from that block). `HostGraph::resolveInsertMove`, run on
+the message thread for every knob or bypass move, took the chain's graph lock while
+the audio thread try-locks it. Same for `setPluginParameterByStableId` (moves outside
+a take) and the latency, bypass and name queries. Now each chain has an `editLock`:
+everything that changes a chain's structure takes it before the graph lock, and those
+readers take only `editLock`, which the audio thread never touches. After: ExactCapture
+3 of 3, MasterAlignment, StemPrint and OldTakes pass. Still on the graph lock off the
+audio thread: `createState` and `capturePrintChain` (saving plug-in state, at take
+start and save).
+
 ## Not covered / follow-ups
 
 - Musical scene launches are still not latched (their queue reads a shared pointer).
 - Sandboxed inserts: left for after the `songboard-windows` merge.
 - A move made in a plug-in's own editor is still late by the editor poll.
-- **Outside a take**, a UI insert move still takes the chain lock on the message
-  thread, so a block can miss the lock and play the delayed dry signal (older
-  behaviour; ExactCapture part A first failed on this at take start).
+- ~~Outside a take, a UI insert move still takes the chain lock~~ fixed, see 7.
 - Some dispatcher events never resolve their "heard" stamp and keep a provisional one
   (the journal now treats a stamp older than 2 s as final). Not investigated.
 - The full 65-minute soak with AI stems on still needs a quiet machine.

@@ -389,6 +389,13 @@ private:
         juce::AudioProcessorGraph::Node::Ptr outputNode;
         juce::Array<juce::AudioProcessorGraph::Node::Ptr> pluginNodes;
         mutable juce::CriticalSection graphLock;
+        // Held, before graphLock, by everything that changes this chain's structure
+        // (nodes, taps, sandboxes, connections), always off the audio thread. Readers
+        // on the message thread (resolving an insert move, setting a parameter, latency,
+        // bypass and name queries) take this one alone, so they never hold graphLock
+        // while the audio thread try-locks it: before, a knob move during a take could
+        // make a block miss its chain (played dry; seen in StemDeckExactCapture).
+        mutable juce::CriticalSection editLock;
         bool prepared = false;   // graph built (I/O nodes exist); plugins may be loaded
         bool live = false;       // prepareToPlay done — safe for processChain
         // Mirrors pluginNodes.size() for a lock-free "is this chain empty?" check on
