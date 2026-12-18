@@ -33,6 +33,8 @@
 #include "BlocksChannelView.h"
 #include "BlocksMasterView.h"
 #include "BlocksToolsView.h"
+#include "BlocksExportView.h"
+#include "MixTracklist.h"
 #include "BlocksTrackToolsView.h"
 #include "BlocksSourceView.h"
 #include "TempoPanel.h"
@@ -56,6 +58,8 @@
 
 struct StemDeckArrangementTestAccess;
 class MobileArrangementView;
+
+namespace stemdeck::offline { struct ExportControl; struct MixdownClip; }
 
 class MainPluginEditor final : public juce::AudioProcessorEditor,
                                public juce::DragAndDropContainer,
@@ -1093,6 +1097,7 @@ private:
     stemdeck::blocks::BlocksChannelView channelPage;
     stemdeck::blocks::BlocksMasterView masterPage;
     stemdeck::blocks::BlocksToolsView toolsPage;
+    stemdeck::blocks::BlocksExportView exportPage;      // MainPluginEditor_Export.cpp
     stemdeck::blocks::BlocksTrackToolsView trackToolsPage;
     stemdeck::blocks::BlocksSourceView sourcePage;
     juce::String trackToolsNote;                // what the last MIDI export found
@@ -1170,6 +1175,30 @@ private:
     void showDiagnostics();
     void showOnboarding (bool force = false);
     void showExportCenter();
+    // ── Export (MainPluginEditor_Export.cpp) ─────────────────────────────────
+    void exportMixStems();
+    void exportLiveSet();
+    void exportTracklist();
+    double arrangementStamp() const;
+    void wireExportPage();
+    void layoutExportPage();
+    void refreshExportPage();
+    void closeExportPage();
+    void chooseExportDestination (const juce::String& title, const juce::File& suggested, const juce::String& wildcard, std::function<void (juce::File)> use);
+    juce::File exportFolderSuggestion() const;
+    bool exportIsBusy();
+    std::shared_ptr<stemdeck::offline::ExportControl> beginExport (const juce::String& stage);
+    void showExportResult (const juce::String& words, bool warns, const juce::File& file = {});
+    bool mixdownClipFor (int lane, const ArrangementRecorderView::LaneClip&, stemdeck::offline::MixdownClip&) const;
+    std::vector<std::pair<double, double>> performedTempoCurve() const;      // seconds, bpm; never empty
+    stemdeck::session::MixTracklist arrangementTracklist (double targetBpm) const;   // 0 = as performed
+    std::shared_ptr<stemdeck::offline::ExportControl> activeExport;          // the one running, or null
+    struct { juce::File file; double targetBpm = 0.0, stamp = 0.0; } lastMixExport;       // what a cue sheet is for
+    juce::String exportResult; bool exportResultWarns = false; juce::File exportResultFile;
+    stemdeck::session::MixTracklist exportList; double exportListStamp = 0.0;
+    int exportMissing = 0; bool exportHasParts = false, exportHasSound = false, exportPageOpen = false;
+    std::function<juce::File (const juce::File& suggested)> exportDestinationForTests;
+    std::function<void (bool ok, const juce::File&)> onExportFinished;       // tests
     void showPerformanceFlow();
     void exportArrangementMixdown (double targetBpm = 0.0);   // 0 = performed tempo
     // The same export written to a given file, no chooser: for tools and tests.
