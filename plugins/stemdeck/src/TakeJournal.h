@@ -281,9 +281,10 @@ inline Result recover (const juce::File& journal)
         {
             const auto records = ((int) bytes.getSize() - stemdeck::events::Writer::kHeaderBytes) / stemdeck::events::Writer::kRecordBytes;
             bytes.setSize ((size_t) (stemdeck::events::Writer::kHeaderBytes + records * stemdeck::events::Writer::kRecordBytes));
-            juce::MemoryOutputStream patch (bytes, false);
-            patch.setPosition (stemdeck::events::Writer::kEventCountOffset);
-            patch.writeInt (records);
+            // Written in place: a MemoryOutputStream over the block would trim it to the
+            // 32 bytes it wrote and drop every record.
+            auto* count = static_cast<juce::uint8*> (bytes.getData()) + stemdeck::events::Writer::kEventCountOffset;
+            for (int k = 0; k < 4; ++k) count[k] = (juce::uint8) (((juce::uint32) records >> (8 * k)) & 0xffu);
             const auto patched = journalStream.getSiblingFile (journalStream.getFileName() + ".read");
             patched.replaceWithData (bytes.getData(), bytes.getSize());
             stemdeck::events::Header header;

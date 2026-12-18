@@ -411,7 +411,8 @@ void MainPluginProcessor::checkpointTakeJournal()
     const auto sounding = eventDispatcher->getSoundingSamples();
     std::vector<stemdeck::events::Event> moves;
     bool allResolved = false;
-    takeJournalStreamFrom = eventDispatcher->copyResolvedFrom (takeJournalStreamFrom, moves, allResolved);
+    takeJournalStreamFrom = eventDispatcher->copyResolvedFrom (takeJournalStreamFrom, moves, allResolved,
+                                                               sounding - (juce::int64) (2.0 * currentSampleRate));
     std::vector<PerformanceEvent> log;
     takeJournalEventsFrom = performanceRecorder.copyEventsFrom (takeJournalEventsFrom, log);
     tj::appendStream (take, moves);

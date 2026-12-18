@@ -18,6 +18,7 @@
 // Material: generated tones and clicks. This proves the stamping. It says nothing
 // about real songs or real plug-ins (the insert is built in, not a VST3).
 #include "MainPluginProcessor.h"
+#include "MainPluginEditor.h"
 #include "EventStream.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
@@ -28,6 +29,20 @@
 #include <iostream>
 #include <thread>
 #include <vector>
+
+// The editor's own paths, as a user reaches them (friend of MainPluginEditor).
+struct StemDeckArrangementTestAccess
+{
+    static juce::String status (MainPluginEditor& e) { return e.recordStatus.getText(); }
+    static void dropOnChannelSlot (MainPluginEditor& e, int slot, const juce::File& file)
+    {
+        MainPluginEditor::DropTarget target;
+        target.kind = MainPluginEditor::DropTarget::Kind::deck;
+        target.index = slot;
+        e.handleAudioFilesDrop (juce::Array<juce::File> { file }, target);
+    }
+    static void removeChannel (MainPluginEditor& e, int index) { e.requestChannelRemoval (index); }
+};
 
 namespace
 {
@@ -268,26 +283,31 @@ int main()
         };
         const int blocks = 3000;
         LiveTake live;
-        int moves = 0, notExact = -1;
+        int moves = 0, notExact = -1, lockMisses = -1;
         {
             MainPluginProcessor p;
             prepare (p, songA, setup);
             bool bypassed = false;
             ExactInsert probe;   // the app passes the parameter's stable id, as here
             const auto stableId = HostGraph::stableParameterId (*probe.getParameters()[0], 0);
-            live = runLive (p, dir.getChildFile ("a-live.wav"), blocks, [&] (int)
+            live = runLive (p, dir.getChildFile ("a-live.wav"), blocks, [&] (int done)
             {
+                // Before the first blocks the audio counts as idle, and an idle move
+                // applies at once on this thread (not the case this part measures).
+                if (done < 4) return;
                 if (random.nextInt (3) == 0) { bypassed = ! bypassed; p.setInsertBypassDispatched (insertChain, 0, bypassed); }
                 else p.setInsertParameterDispatched (insertChain, 0, 0, stableId, random.nextFloat());
                 ++moves;
                 std::this_thread::sleep_for (std::chrono::microseconds (random.nextInt (900)));
             });
             notExact = p.getInsertMovesNotExact();
+            lockMisses = p.getChainLockMisses (insertChain);
         }
         const int captured = count (live.stream, stemdeck::events::ParamId::insertParam) + count (live.stream, stemdeck::events::ParamId::insertBypass);
         info (juce::String (blocks) + " blocks, " + juce::String (moves) + " insert moves, " + juce::String (captured) + " captured");
         check (captured == moves, "every insert move is in the take");
         check (notExact == 0, "no insert move dropped or late (" + juce::String (notExact) + ")");
+        check (lockMisses == 0, "no missed chain lock (" + juce::String (lockMisses) + ")");
         const auto again = replay (songA, dir.getChildFile ("a-replay.wav"), setup, live.stream, blocks);
         const int diff = firstDifference (again, live.hash);
         check (diff < 0, diff < 0 ? juce::String ("INSERT MOVES REPLAY SAMPLE-IDENTICAL") : "replay differs from block " + juce::String (diff));
@@ -379,6 +399,8 @@ int main()
         prepare (p, songA, {});
         const int before = p.getNumChannels();
         bool tried = false, addRefused = false, removeRefused = false;
+        juce::String addWhy, removeWhy;
+        check (p.whyChannelCannotBeAdded().isEmpty(), "no reason given before the take (adding is allowed)");
         const auto live = runLive (p, dir.getChildFile ("d-live.wav"), 200, [&] (int done)
         {
             if (! tried && done > 50)
@@ -386,15 +408,53 @@ int main()
                 tried = true;
                 addRefused = p.addChannel (ChannelType::input) < 0;
                 removeRefused = ! p.removeChannel (p.getNumChannels() - 1);
+                addWhy = p.whyChannelCannotBeAdded (ChannelType::input);
+                removeWhy = p.whyChannelCannotBeRemoved (p.getNumChannels() - 1);
             }
         });
         check (tried && addRefused, "adding a channel mid-take is refused");
         check (tried && removeRefused, "removing a channel mid-take is refused");
+        check (addWhy.contains ("take") && addWhy.contains ("Stop"), "the user is told why: \"" + addWhy + "\"");
+        check (removeWhy.contains ("take") && removeWhy.contains ("Stop"), "the user is told why: \"" + removeWhy + "\"");
         check (p.getNumChannels() == before, "the channel list did not change");
         bool any = false;
         for (const auto& e : live.stream)
             any = any || e.type == stemdeck::events::EventType::channelAdd || e.type == stemdeck::events::EventType::channelRemove;
         check (! any, "no channel add or remove in the take's stream");
+    }
+
+    // ── E ────────────────────────────────────────────────────────────────────
+    std::cout << "E. the app says why, in its status line, through its own add and remove paths" << std::endl;
+    {
+        MainPluginProcessor p;
+        prepare (p, songA, {});
+        std::unique_ptr<juce::AudioProcessorEditor> base (p.createEditor());
+        auto* editor = dynamic_cast<MainPluginEditor*> (base.get());
+        check (editor != nullptr, "editor opens");
+        if (editor != nullptr)
+        {
+            editor->setSize (1280, 800);
+            const int channels = p.getNumChannels();
+            p.beginMasterRecording (dir.getChildFile ("e-live.wav"));
+            int freeSlot = -1;
+            for (int slot = 0; slot < MainPluginProcessor::numDecks && freeSlot < 0; ++slot)
+            {
+                bool used = false;
+                for (int ch = 0; ch < p.getNumChannels(); ++ch) used = used || p.getChannelSlot (ch) == slot;
+                if (! used) freeSlot = slot;
+            }
+            check (freeSlot >= 0, "a free channel slot to drop on");
+            StemDeckArrangementTestAccess::dropOnChannelSlot (*editor, freeSlot, songB);
+            const auto afterDrop = StemDeckArrangementTestAccess::status (*editor);
+            check (p.getNumChannels() == channels, "a song dropped on an empty slot mid-take adds no channel");
+            check (afterDrop == p.whyChannelCannotBeAdded(), "status line: \"" + afterDrop + "\"");
+            StemDeckArrangementTestAccess::removeChannel (*editor, p.getNumChannels() - 1);
+            const auto afterRemove = StemDeckArrangementTestAccess::status (*editor);
+            check (p.getNumChannels() == channels, "removing mid-take removes nothing");
+            check (afterRemove == p.whyChannelCannotBeRemoved (p.getNumChannels() - 1), "status line: \"" + afterRemove + "\"");
+            p.stopMasterRecording (false);
+        }
+        base.reset();
     }
 
     dir.deleteRecursively();

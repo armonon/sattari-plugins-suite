@@ -219,14 +219,22 @@ public:
     // Recorded events [from, n) whose stamps are final, in record order, appended to
     // out; returns n. An event still waiting for its block stops the copy there, so a
     // journal never holds a stamp that could still change. For the take journal.
-    std::size_t copyResolvedFrom (std::size_t from, std::vector<Event>& out, bool& allResolved) const
+    // An event still waiting whose provisional stamp is before finalBefore is taken as
+    // it stands: its block has long gone, so its stamp will not change before Stop.
+    std::size_t copyResolvedFrom (std::size_t from, std::vector<Event>& out, bool& allResolved,
+                                  std::int64_t finalBefore) const
     {
         const std::lock_guard<std::mutex> lock (recordMutex);
         drainLocked();
         resolveLocked();
         auto upTo = recorded.size();
-        for (const auto& p : pending) upTo = std::min (upTo, p.index);
-        allResolved = pending.empty();
+        allResolved = true;
+        for (const auto& p : pending)
+            if (recorded[p.index].atSample >= finalBefore)
+            {
+                upTo = std::min (upTo, p.index);
+                allResolved = false;
+            }
         for (auto i = from; i < upTo; ++i) out.push_back (recorded[i]);
         return std::max (from, upTo);
     }

@@ -55,7 +55,7 @@ void MainPluginEditor::showAddChannelMenu (juce::Component* target)
                 if (! channelExists)
                 {
                     const int added = safe->processorRef.addChannel (ChannelType::trackDeck);
-                    if (added < 0) return;
+                    if (added < 0) { safe->recordStatus.setText (safe->processorRef.whyChannelCannotBeAdded (ChannelType::trackDeck), juce::dontSendNotification); return; }
                     deck = safe->processorRef.getChannelSlot (added);
                 }
                 if (! juce::isPositiveAndBelow (deck, MainPluginProcessor::numDecks)) return;
@@ -92,7 +92,7 @@ void MainPluginEditor::showAddChannelMenu (juce::Component* target)
             const auto type = (r == 3 || r == 4) ? ChannelType::input
                                                    : ChannelType::midiInstrument;
             const int added = safe->processorRef.addChannel (type);
-            if (added < 0) return;
+            if (added < 0) { safe->recordStatus.setText (safe->processorRef.whyChannelCannotBeAdded (type), juce::dontSendNotification); return; }
             safe->processorRef.setChannelName (
                 added, r == 3 ? "Vocal"
                        : r == 4 ? "Guitar / Line"
@@ -170,7 +170,7 @@ void MainPluginEditor::showAddArrangementTrackMenu()
                 if (channel < 0)
                 {
                     safe->recordStatus.setText (
-                        "No live-input channel is available",
+                        safe->processorRef.whyChannelCannotBeAdded (ChannelType::input),
                         juce::dontSendNotification);
                     return;
                 }
@@ -1022,7 +1022,7 @@ void MainPluginEditor::requestChannelRemoval (int channelIndex)
         return;
     if (processorRef.isMasterRecording())
     {
-        recordStatus.setText ("Channel removal is locked while recording - stop and keep the take first",
+        recordStatus.setText (processorRef.whyChannelCannotBeRemoved (channelIndex),
                               juce::dontSendNotification);
         return;
     }

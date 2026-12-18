@@ -439,6 +439,11 @@ public:
     static constexpr int getMaxChannels() noexcept { return kMaxChannels; }
     int  addChannel (ChannelType type = ChannelType::trackDeck);   // -> new index, or -1 if full
     bool removeChannel (int index);
+    // Why addChannel / removeChannel would refuse right now, in words for the status
+    // line; empty when it would not. A take keeps one channel list from start to Stop
+    // (its files and stream are laid out per channel), so both are refused mid-take.
+    juce::String whyChannelCannotBeAdded (ChannelType type = ChannelType::trackDeck) const;
+    juce::String whyChannelCannotBeRemoved (int index) const;
     // ── Live MIDI capture (edit what you played, after you played it) ────────
     // Runs alongside master recording; notes are timestamped in samples and
     // converted to beats on read, so a later tempo change re-renders correctly.
