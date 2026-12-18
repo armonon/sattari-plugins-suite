@@ -1133,6 +1133,9 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         eventDispatcher->beginBlock (blockRecordingStart, buffer.getNumSamples());
     if (isCapturingPerformance)
         updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
+    if (isCapturingPerformance && (syncSnapshot.hostPlaying || performanceTransportRunning.load() || anyDeckPlaying
+                                    || (musicalScenes.hasActivity() && musicalScenes.isRunning()) || sessionClips.hasActivity()))
+        noteMasterClock (blockRecordingStart, syncSnapshot);
     const bool safePerformance = performanceSafeMode.load (std::memory_order_acquire);
     musicalScenes.beginBlock(buffer.getNumSamples(),currentSampleRate,syncSnapshot.bpm,syncSnapshot.ppqPosition,
                              transportSampleCounter,blockRecordingStart,isCapturingPerformance);

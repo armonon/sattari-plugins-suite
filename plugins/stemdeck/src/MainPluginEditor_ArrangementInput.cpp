@@ -7,6 +7,7 @@
 #include "LoopExtension.h"
 #include "ChannelNaming.h"
 #include "PerformanceLogTypes.h"
+#include "PlatformSupport.h"
 
 using namespace sdedit;
 
@@ -342,7 +343,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
             {
                 if (e.mods.isPopupMenu())
                 {
-                    commitEdit (captureFullState());   // point delete is undoable
+                    commitEdit (captureFullState(), "Delete automation point");   // point delete is undoable
                     points.erase (points.begin() + (long) pi);
                     repaint();
                     return;
@@ -375,7 +376,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
     {
         if (e.mods.isPopupMenu())
         {
-            commitEdit (captureFullState());   // snapshot before delete (undoable)
+            commitEdit (captureFullState(), "Delete MIDI clip");   // snapshot before delete (undoable)
             midiClips[(size_t) mref.lane].erase (midiClips[(size_t) mref.lane].begin() + mref.clip);
             repaint();
             return;
@@ -445,7 +446,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
             }
             menu.addSeparator();
             menu.addItem (1, "Reset edits on this lane", ! clips[(size_t) lane].empty());
-            menu.addItem (2, "Reveal source in Finder", sourceFile.existsAsFile());
+            menu.addItem (2, "Reveal source in " + juce::String (stemdeck::platform::fileManagerName), sourceFile.existsAsFile());
             if (lane != masterLane)
             {
                 menu.addItem (3, "Clear this channel", onClearDeckRequest != nullptr);
@@ -479,8 +480,9 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
                 menu.addItem (11, "Stop this channel and its launcher", slotStates[(size_t) lane] != SlotState::Idle);
             }
             menu.addSeparator();
-            menu.addItem (4, "Undo", canUndo());
-            menu.addItem (5, "Redo", canRedo());
+            const auto stepName = [this] (bool redoing) { return undoStepName ? undoStepName (redoing) : juce::String(); };
+            menu.addItem (4, stepName (false).isEmpty() ? juce::String ("Undo") : "Undo: " + stepName (false), undoStepName ? stepName (false).isNotEmpty() : canUndo());
+            menu.addItem (5, stepName (true).isEmpty() ? juce::String ("Redo") : "Redo: " + stepName (true), undoStepName ? stepName (true).isNotEmpty() : canRedo());
 
             const juce::Component::SafePointer<ArrangementRecorderView> safeThis (this);
             const double splitTime = timeAtX (lane, e.getPosition().x);
@@ -517,8 +519,8 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
                         case 1: self.resetClipEdits (lane); break;
                         case 2: if (sourceFile.existsAsFile()) sourceFile.revealToUser(); break;
                         case 3: if (self.onClearDeckRequest) self.onClearDeckRequest (lane); break;
-                        case 4: self.undo(); break;
-                        case 5: self.redo(); break;
+                        case 4: if (self.onUndoRequest) self.onUndoRequest (false); else self.undo(); break;
+                        case 5: if (self.onUndoRequest) self.onUndoRequest (true); else self.redo(); break;
                         case 10: self.triggerSlot (lane, clipIdx); break;
                         case 11:
                             // Stop = reset the launcher AND actually stop the deck.
@@ -830,7 +832,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseUp (const juce::MouseEvent&
             && juce::isPositiveAndBelow (selectedLane, numEditableLanes)
             && std::abs (pendingEditSnapshot.allGainDb[(size_t) selectedLane]
                          - laneGainDb[(size_t) selectedLane]) > 1.0e-6f)
-            commitEdit (std::move (pendingEditSnapshot));
+            commitEdit (std::move (pendingEditSnapshot), "Row level");
         pendingEditSnapshot = {};
         draggingInspectorGain = false;
         dragReadout.clear();
@@ -844,7 +846,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseUp (const juce::MouseEvent&
             && juce::isPositiveAndBelow (dragGainLane, numEditableLanes)
             && std::abs (pendingEditSnapshot.allGainDb[(size_t) dragGainLane]
                          - laneGainDb[(size_t) dragGainLane]) > 1.0e-6f)
-            commitEdit (std::move (pendingEditSnapshot));
+            commitEdit (std::move (pendingEditSnapshot), "Row level");
         pendingEditSnapshot = {};
         dragGainLane = -1;
         dragReadout.clear();
@@ -857,7 +859,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseUp (const juce::MouseEvent&
         // Automation edit finished — push the pre-edit snapshot so it is undoable
         // like every other timeline edit.
         if (pendingEditSnapshot.full)
-            commitEdit (std::move (pendingEditSnapshot));
+            commitEdit (std::move (pendingEditSnapshot), "Automation");
         pendingEditSnapshot = {};
         dragAutoLane = -1;
         dragAutoPointIdx = -1;
@@ -872,7 +874,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseUp (const juce::MouseEvent&
             changed = std::abs (midiClips[(size_t) activeMidiDrag.lane][(size_t) activeMidiDrag.clip].timelineStartSeconds
                                 - dragStartMidiStart) > 1.0e-9;
         if (changed && pendingEditSnapshot.full)
-            commitEdit (std::move (pendingEditSnapshot));
+            commitEdit (std::move (pendingEditSnapshot), "Move MIDI clip");
         pendingEditSnapshot = {};
         activeMidiDrag = {};
         dragOrigLane = -1;
@@ -886,7 +888,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseUp (const juce::MouseEvent&
             && (pendingEditSnapshot.savedLoopEnabled != loopEnabled
                 || std::abs (pendingEditSnapshot.savedLoopStart - loopStartSeconds) > 1.0e-9
                 || std::abs (pendingEditSnapshot.savedLoopEnd - loopEndSeconds) > 1.0e-9))
-            commitEdit (std::move (pendingEditSnapshot));
+            commitEdit (std::move (pendingEditSnapshot), "Loop region");
         pendingEditSnapshot = {};
         rulerDragActive = false;
         return;
@@ -901,7 +903,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseUp (const juce::MouseEvent&
             changed = std::abs (clips[(size_t) activeDrag.lane][(size_t) activeDrag.clip].timelineStartSeconds
                                 - dragStartValue) > 1.0e-9;
         if (changed)
-            commitEdit (std::move (pendingEditSnapshot));
+            commitEdit (std::move (pendingEditSnapshot), "Move clip");
     }
     else if (pendingEditSnapshot.lane >= 0 && activeDrag.clip >= 0)
     {
@@ -922,7 +924,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseUp (const juce::MouseEvent&
         if (changed)
         {
             const int lane = pendingEditSnapshot.lane;
-            commitEdit (std::move (pendingEditSnapshot));
+            commitEdit (std::move (pendingEditSnapshot), "Trim clip");
             if (activeDrag.handle == Handle::TrimEnd)
             {
                 const auto& c = clips[(size_t) lane][(size_t) activeDrag.clip];

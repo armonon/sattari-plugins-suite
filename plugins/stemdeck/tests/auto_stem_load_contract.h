@@ -101,7 +101,8 @@ static int runAutoStemLoadContract()
         processor.prepareToPlay (48000, 512);
         auto& provider = StemDeckAutoStemTestAccess::provider (processor);
         provider.setCacheRoot (dir.getChildFile ("cache"));
-        provider.setSeparatorCommand ("/bin/sh " + script.getFullPathName().quoted());
+        provider.setSeparatorCommand (testplatform::useExeSeparator() ? testplatform::exeSeparatorCommand (dir.getChildFile ("runs.txt"))
+                                                                      : "/bin/sh " + script.getFullPathName().quoted());
         auto ready = [&] (int deck)
         {
             for (int lane = 1; lane < DeckPlayer::numStemLanes; ++lane)

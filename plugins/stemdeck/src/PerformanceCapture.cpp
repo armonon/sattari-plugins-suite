@@ -314,7 +314,7 @@ juce::var PerformanceCapture::buildArrangementJson (const std::vector<Event>& so
                            "master_stem_bass_gain", "master_stem_bass_mute", "master_stem_bass_solo",
                            "master_stem_music_gain", "master_stem_music_mute", "master_stem_music_solo",
                            "master_stem_vocals_gain", "master_stem_vocals_mute", "master_stem_vocals_solo" }));
-    addAutomationLane (masterAutomation, "tempo", "Global Master Tempo", automationPointsFor (sourceEvents, { "master_bpm", "host_sync", "beat_sync" }));
+    addAutomationLane (masterAutomation, "tempo", "Global Master Tempo", automationPointsFor (sourceEvents, { "master_bpm", "master_clock", "host_sync", "beat_sync" }));
     lanes.add (objectWith ({
         { "id", "master_reference" },
         { "name", "Master Reference" },

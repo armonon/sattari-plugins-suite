@@ -21,7 +21,13 @@
 #include <cmath>
 #include <cstdlib>
 #include <new>
-#include <execinfo.h>
+#if JUCE_WINDOWS
+ #define NOMINMAX
+ #define WIN32_LEAN_AND_MEAN
+ #include <windows.h>
+#else
+ #include <execinfo.h>
+#endif
 #include <map>
 #include <string>
 #include <vector>
@@ -46,6 +52,15 @@ void*  traces[kMaxTraces][24];
 int    traceDepth[kMaxTraces] = {};
 int    tracesTaken = 0;
 
+int captureStack (void** frames, int count)
+{
+   #if JUCE_WINDOWS
+    return (int) ::CaptureStackBackTrace (0, (DWORD) count, frames, nullptr);
+   #else
+    return backtrace (frames, count);
+   #endif
+}
+
 struct ScopedArm
 {
     ScopedArm()  { armed = true; }
@@ -64,7 +79,7 @@ void* operator new (std::size_t n)
         {
             const int slot = rtcheck::tracesTaken++;
             rtcheck::armed = false;   // backtrace() itself may allocate — do not recurse
-            rtcheck::traceDepth[slot] = backtrace (rtcheck::traces[slot], 24);
+            rtcheck::traceDepth[slot] = rtcheck::captureStack (rtcheck::traces[slot], 24);
             rtcheck::armed = true;
         }
     }
@@ -81,7 +96,7 @@ void  operator delete (void* p) noexcept
         {
             const int slot = rtcheck::tracesTaken++;
             rtcheck::armed = false;
-            rtcheck::traceDepth[slot] = backtrace (rtcheck::traces[slot], 24);
+            rtcheck::traceDepth[slot] = rtcheck::captureStack (rtcheck::traces[slot], 24);
             rtcheck::armed = true;
         }
     }
@@ -237,7 +252,14 @@ int main (int argc, char** argv)
     std::vector<double> callbackCpuMs ((size_t) kBlocks, 0.0);
     const auto threadCpuMs = [] () noexcept
     {
-#if defined(CLOCK_THREAD_CPUTIME_ID)
+#if JUCE_WINDOWS
+        FILETIME created {}, exited {}, kernel {}, user {};
+        if (::GetThreadTimes (::GetCurrentThread(), &created, &exited, &kernel, &user))
+        {
+            const auto ticks = [] (FILETIME t) { return ((juce::uint64) t.dwHighDateTime << 32) | t.dwLowDateTime; };
+            return (double) (ticks (kernel) + ticks (user)) / 10000.0;   // 100 ns units
+        }
+#elif defined(CLOCK_THREAD_CPUTIME_ID)
         timespec value {};
         if (clock_gettime (CLOCK_THREAD_CPUTIME_ID, &value) == 0)
             return value.tv_sec * 1000.0 + value.tv_nsec / 1000000.0;
@@ -411,12 +433,17 @@ int main (int argc, char** argv)
     for (int t = 0; t < rtcheck::tracesTaken && t < 4; ++t)
     {
         std::cout << "\n  --- heap operation site #" << (t + 1) << " ---" << std::endl;
+       #if JUCE_WINDOWS
+        for (int f = 1; f < rtcheck::traceDepth[t] && f < 12; ++f)
+            std::cout << "    " << rtcheck::traces[t][f] << std::endl;   // look these up in the debugger
+       #else
         if (char** syms = backtrace_symbols (rtcheck::traces[t], rtcheck::traceDepth[t]))
         {
             for (int f = 1; f < rtcheck::traceDepth[t] && f < 12; ++f)
                 std::cout << "    " << syms[f] << std::endl;
             std::free (syms);
         }
+       #endif
     }
 
     std::cout << (failures == 0 ? "RTSAFETY_OK" : "RTSAFETY_FAILED") << std::endl;

@@ -192,6 +192,7 @@ void MainPluginEditor::wireMasterPages()
     };
     addChildComponent (masterPage);
     addChildComponent (toolsPage);
+    wireExportPage();
 }
 
 void MainPluginEditor::runTool (blk::BlocksToolsView::Tool tool)

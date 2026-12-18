@@ -12,7 +12,7 @@
 // separation sounds. The hosted insert is a processor built in to this test (no
 // plug-in file is needed in CI); a real Sattari VST3 is also tried when one is
 // installed on this Mac, and the result says which ran.
-#include <unistd.h>
+#include "TestPlatform.h"
 #include "MainPluginProcessor.h"
 #include "MainPluginEditor.h"
 #include "BlocksModel.h"
@@ -1297,7 +1297,7 @@ int main (int argc, char** argv)
         const auto hostDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                                  .getChildFile ("Sattari/StemDeck/HostGraph");
         hostDir.createDirectory();
-        const auto otherPedal = hostDir.getChildFile ("load_pedal-" + juce::String ((juce::int64) ::getppid()) + ".txt");
+        const auto otherPedal = hostDir.getChildFile ("load_pedal-" + juce::String ((juce::int64) testplatform::someOtherProcessId()) + ".txt");
         const bool planted = ! otherPedal.existsAsFile() && otherPedal.replaceWithText (sattari.getFullPathName());
         hostedInsert (dir, "hosted-sattari", Insert::sattari);
         if (planted) otherPedal.deleteFile();

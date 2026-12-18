@@ -1209,6 +1209,7 @@ void MainPluginEditor::resized()
 
     layoutChannelBoard();
     layoutBlocksArrange();
+    layoutExportPage();
 }
 
 // Hide every perform-screen control so an overlay surface reads as its own

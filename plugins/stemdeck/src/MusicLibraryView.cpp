@@ -6,14 +6,6 @@ namespace
 {
 inline juce::String u8 (const char* s) { return juce::String (juce::CharPointer_UTF8 (s)); }
 
-juce::File appDataDir()
-{
-    auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                 .getChildFile ("Sattari").getChildFile ("StemDeck");
-    dir.createDirectory();
-    return dir;
-}
-
 juce::String formatLength (double seconds)
 {
     if (seconds <= 0.0) return "--:--";
@@ -26,12 +18,9 @@ const int kMajorCamelot[12] = { 8, 3, 10, 5, 12, 7, 2, 9, 4, 11, 6, 1 };
 const int kMinorCamelot[12] = { 5, 12, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10 };
 }
 
-MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQueue)
-    : formatManager (fm), queuePersistenceEnabled (persistQueue)
+MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn) : keepOnDisk (keepOnDiskIn)
 {
     using namespace stemdeck;
-    cache = new juce::DynamicObject();
-
     table.setColour (juce::TableListBox::backgroundColourId, tokens::c (tokens::bgWell));
     table.setColour (juce::TableListBox::outlineColourId, juce::Colours::transparentBlack);
     table.setMultipleSelectionEnabled (true);
@@ -40,16 +29,19 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     auto& header = table.getHeader();
     header.addColumn ("#",      colIndex,  34,  28,  48,  juce::TableHeaderComponent::notResizableOrSortable);
     header.addColumn ("Title",  colTitle,  150, 100, 600, juce::TableHeaderComponent::defaultFlags);
+    header.addColumn ("Artist", colArtist, 130,  80, 400, juce::TableHeaderComponent::defaultFlags);
     header.addColumn ("BPM",    colBpm,     52,  44,  80, juce::TableHeaderComponent::defaultFlags);
     header.addColumn ("Key",    colKey,     65,  54, 100, juce::TableHeaderComponent::defaultFlags);
     header.addColumn ("Length", colLength,  58,  50,  90, juce::TableHeaderComponent::defaultFlags);
     header.addColumn ("Status", colStatus,  72,  64, 120, juce::TableHeaderComponent::defaultFlags);
     header.setSortColumnId (colTitle, true);
+    header.setStretchToFitActive (true);
     addAndMakeVisible (table);
 
-    searchBox.setTextToShowWhenEmpty (u8 ("Search title, BPM, key\xe2\x80\xa6"), tokens::c (tokens::fgMuted));
+    searchBox.setTextToShowWhenEmpty (u8 ("Search title, artist, album, genre, comment\xe2\x80\xa6"), tokens::c (tokens::fgMuted));
     searchBox.setColour (juce::TextEditor::backgroundColourId, tokens::c (tokens::bgControl));
     searchBox.setColour (juce::TextEditor::textColourId, tokens::c (tokens::fgPrimary));
+    searchBox.setTooltip ("Every word has to match. A tempo such as 128 or a key such as 8A works too");
     searchBox.onTextChange = [this]
     {
         filterText = searchBox.getText().trim().toLowerCase();
@@ -69,8 +61,10 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     smartFilter.addItem ("130+ BPM", 10);
     smartFilter.addItem ("Favourites", 11);
     smartFilter.addItem ("4-5 Stars", 12);
-    smartFilter.addItem ("Possible Duplicates", 13);
+    smartFilter.addItem ("Duplicates", 13);
     smartFilter.addItem ("Needs Prep", 14);
+    smartFilter.addItem ("Hidden copies", 15);
+    smartFilter.setTooltip ("Show only some of the songs: by state, key, tempo, rating, or copies of the same song");
     smartFilter.setSelectedId (1, juce::dontSendNotification);
     smartFilter.onChange = [this]
     {
@@ -79,12 +73,14 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     };
     addAndMakeVisible (smartFilter);
 
-    crateSelector.addItem ("All Libraries", 1);
+    crateSelector.addItem ("All songs", 1);
     crateSelector.setSelectedId (1, juce::dontSendNotification);
-    crateSelector.setTooltip ("Show every added music folder or focus one library");
+    crateSelector.setTooltip ("Show every song, one folder, a crate or a smart crate");
     crateSelector.onChange = [this]
     {
+        if (editingRules) closeRules (false);
         removeFolderButton.setEnabled (crateSelector.getSelectedId() > 1);
+        refreshSmartCrateButton();
         rebuildView();
     };
     addAndMakeVisible (crateSelector);
@@ -115,46 +111,38 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     addAndMakeVisible (addFolderButton);
 
     removeFolderButton.setEnabled (false);
-    removeFolderButton.setTooltip ("Forget this library folder without deleting any audio files");
+    removeFolderButton.setTooltip ("Remove the folder or crate shown from the library. No audio file is deleted");
     removeFolderButton.onClick = [this] { removeSelectedCrate(); };
     addAndMakeVisible (removeFolderButton);
 
+    smartCrateButton.setTooltip ("Make a crate that fills itself: by tempo, genre, date added, key, or not played yet");
+    smartCrateButton.onClick = [this] { editSmartCrate(); };
+    addAndMakeVisible (smartCrateButton);
+
+    clearButton.setTooltip ("Take songs whose file is gone off the list. Ratings and notes are kept in case it comes back");
     clearButton.onClick = [this]
     {
-        const auto before = entries.size();
-        std::erase_if (entries, [] (const Entry& entry)
+        int gone = 0;
         {
-            return ! entry.file.existsAsFile();
-        });
+            const stemdeck::library::LibraryStore::Batch batch (*store);
+            for (auto& entry : entries)
+                if (entry.inLibrary && ! entry.file.existsAsFile()) { entry.inLibrary = entry.present = false; save (entry); ++gone; }
+        }
+        copiesDirty = true;
         rebuildView();
-        countLabel.setText (
-            before == entries.size()
-                ? u8 ("Library is clean  \xe2\x80\xa2  no missing entries")
-                : "Removed " + juce::String ((int) (before - entries.size()))
-                    + " missing entries",
-            juce::dontSendNotification);
+        showStatus (gone == 0 ? juce::String ("No missing songs") : "Took " + juce::String (gone) + (gone == 1 ? " missing song" : " missing songs") + " off the list");
     };
     addAndMakeVisible (clearButton);
 
     loadButton.setEnabled (false);
     loadButton.onClick = [this]
     {
-        const auto row = table.getSelectedRow();
-        if (juce::isPositiveAndBelow (row, (int) view.size()))
+        const auto file = selectedFile();
+        if (file.existsAsFile() && onLoadFile)
         {
-            auto& entry = entries[(size_t) view[(size_t) row]];
-            if (entry.file.existsAsFile() && onLoadFile)
-            {
-                entry.lastLoadedMs = juce::Time::currentTimeMillis();
-                if (auto* object = cache->getProperty (
-                        entry.file.getFullPathName()).getDynamicObject())
-                    object->setProperty ("last", (double) entry.lastLoadedMs);
-                cacheDirty.store (true);
-                if (onStopPreview) onStopPreview();
-                onLoadFile (entry.file);
-                if (setProposalActive) table.repaint();
-                else rebuildView();
-            }
+            markFileLoaded (file);
+            if (onStopPreview) onStopPreview();
+            onLoadFile (file);
         }
     };
     addAndMakeVisible (loadButton);
@@ -233,6 +221,66 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     tagsBox.onFocusLost = [this] { saveSelectedPreparationMetadata(); };
     addAndMakeVisible (tagsBox);
 
+    // ── Smart crate rules ───────────────────────────────────────────────────
+    const std::array<std::tuple<juce::TextEditor*, const char*, const char*, const char*>, 4> ruleBoxes { {
+        { &ruleName,    "rule-name",  "Crate name", "What to call this smart crate" },
+        { &ruleBpmFrom, "rule-from",  "BPM from",   "The slowest tempo to include. Leave empty for no limit" },
+        { &ruleBpmTo,   "rule-to",    "BPM to",     "The fastest tempo to include. Leave empty for no limit" },
+        { &ruleGenre,   "rule-genre", "Genre",      "Songs whose genre has these words in it" } } };
+    for (const auto& [box, id, empty, tip] : ruleBoxes)
+    {
+        box->setComponentID (id); box->setTitle (empty); box->setTooltip (tip);
+        box->setTextToShowWhenEmpty (empty, tokens::c (tokens::fgMuted));
+        box->setColour (juce::TextEditor::backgroundColourId, tokens::c (tokens::bgControl));
+        box->setColour (juce::TextEditor::textColourId, tokens::c (tokens::fgPrimary));
+        box->setJustification (juce::Justification::centredLeft);
+        box->setIndents (tokens::gap7, 0);
+        box->onTextChange = [this] { readRules(); };
+        box->onReturnKey = [this] { if (ruleSave.isEnabled()) closeRules (true); };
+        box->onEscapeKey = [this] { closeRules (false); };
+        addChildComponent (*box);
+    }
+    for (auto* box : { &ruleBpmFrom, &ruleBpmTo }) box->setInputRestrictions (6, "0123456789.");
+    for (auto* label : { &ruleBpmLabel, &ruleToLabel })
+    {
+        label->setFont (juce::FontOptions (12.0f, juce::Font::bold));
+        label->setColour (juce::Label::textColourId, tokens::c (tokens::fgMuted));
+        label->setJustificationType (juce::Justification::centred);
+        label->setInterceptsMouseClicks (false, false);
+        addChildComponent (*label);
+    }
+    ruleAdded.addItem ("Added any time", 1);
+    ruleAdded.addItem ("Added in 7 days", 8);
+    ruleAdded.addItem ("Added in 30 days", 31);
+    ruleAdded.addItem ("Added in 90 days", 91);
+    ruleAdded.addItem ("Added in a year", 366);   // id = days + 1
+    ruleAdded.setTooltip ("How recently the song came into the library");
+    ruleMixes.setTooltip ("Only songs whose key fits the songs being heard. Follows along as they change");
+    ruleUnplayed.setTooltip ("Only songs that have not been played on a channel yet");
+    ruleSave.setTooltip ("Keep this smart crate. It goes on filling itself");
+    ruleCancel.setTooltip ("Close the rules without keeping the changes");
+    ruleAdded.setComponentID ("rule-added"); ruleMixes.setComponentID ("rule-mixes"); ruleUnplayed.setComponentID ("rule-unplayed");
+    ruleSave.setComponentID ("rule-save"); ruleCancel.setComponentID ("rule-cancel"); smartCrateButton.setComponentID ("smart-crate");
+    ruleAdded.onChange = ruleMixes.onClick = ruleUnplayed.onClick = [this] { readRules(); };
+    ruleSave.onClick = [this] { closeRules (true); };
+    ruleCancel.onClick = [this] { closeRules (false); };
+    for (juce::Component* c : { (juce::Component*) &ruleAdded, (juce::Component*) &ruleMixes, (juce::Component*) &ruleUnplayed,
+                                (juce::Component*) &ruleSave, (juce::Component*) &ruleCancel }) addChildComponent (*c);
+
+    // ── Song details ────────────────────────────────────────────────────────
+    savedPointList.setRowHeight (tokens::hitMin);
+    savedPointList.setTitle ("Saved cues and loops");
+    savedPointList.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+    savedPointList.setColour (juce::ListBox::outlineColourId, juce::Colours::transparentBlack);
+    addChildComponent (savedPointList);
+    putOnPadButton.setComponentID ("saved-to-pad"); useLoopButton.setComponentID ("saved-loop"); copyButton.setComponentID ("hide-copy");
+    putOnPadButton.setTooltip ("Put this cue, or the start of this loop, on a free pad of the channel this song is on");
+    useLoopButton.setTooltip ("Set this loop on the channel this song is on");
+    putOnPadButton.onClick = [this] { putSelectedPointOnPad(); };
+    useLoopButton.onClick = [this] { useSelectedLoop(); };
+    copyButton.onClick = [this] { hideOrShowSelectedCopy(); };
+    for (auto* b : { &putOnPadButton, &useLoopButton, &copyButton }) addChildComponent (*b);
+
     queueTitle.setText ("Up next", juce::dontSendNotification);
     queueTitle.setFont (tokens::display (15.0f));
     queueTitle.setColour (juce::Label::textColourId, tokens::c (tokens::fgPrimary));
@@ -274,6 +322,10 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
     queuePreviewButton.setTooltip ("Audition the selected queued track");
     queuePreviewButton.onClick = [this] { previewQueuedSelection(); };
     addAndMakeVisible (queuePreviewButton);
+    queueUpButton.setTooltip ("Move this song earlier in Up Next");
+    queueDownButton.setTooltip ("Move this song later in Up Next");
+    queueRemoveButton.setTooltip ("Take this song out of Up Next");
+    queueClearButton.setTooltip ("Empty Up Next");
     queueUpButton.onClick = [this]
     {
         const int row = queueList.getSelectedRow();
@@ -304,7 +356,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
         button.onClick = [this, deck]
         {
             const auto file = selectedFile();
-            if (file.existsAsFile() && onLoadDeck) onLoadDeck (file, deck);
+            if (file.existsAsFile() && onLoadDeck) { markFileLoaded (file); onLoadDeck (file, deck); }
         };
         addAndMakeVisible (button);
     }
@@ -315,18 +367,22 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager& fm, bool persistQu
 
     refreshPreparationControls();
 
-    loadCache();
-    loadQueue();
+    loadLibrary();
+    queueList.updateContent();
+    if (! playQueue.empty()) queueList.selectRow (0);
     refreshQueueControls();
+    refreshCrateSelector();
+    rebuildView();
     startTimerHz (20);
 }
 
 MusicLibraryView::~MusicLibraryView()
 {
     stopTimer();
-    analysisPool.removeAllJobs (true, 2000);
-    if (cacheDirty.load())
-        saveCacheSoon();
+    work->stopping.store (true);
+    // Jobs look at `stopping` between files and between 30 s windows.
+    analysisPool.removeAllJobs (true, 10000);
+    filePool.removeAllJobs (true, 10000);
 }
 
 int MusicLibraryView::QueueListModel::getNumRows()
@@ -360,23 +416,24 @@ void MusicLibraryView::QueueListModel::paintListBoxItem (int row, juce::Graphics
     g.drawText (juce::String (row + 1), number, juce::Justification::centredLeft);
 
     juce::String detail;
-    for (const auto& entry : owner.entries)
-        if (entry.file == file)
-        {
-            if (entry.bpm > 0.0f) detail << juce::String (entry.bpm, 1) << " BPM";
-            const auto key = owner.camelotCode (entry.keyPitchClass, entry.keyMinor);
-            if (key.isNotEmpty()) detail << (detail.isEmpty() ? "" : "  ") << key;
-            break;
-        }
+    const auto* entry = owner.findEntry (file);
+    const bool present = entry != nullptr ? entry->present : file.existsAsFile();
+    if (entry != nullptr)
+    {
+        detail = entry->artist;
+        if (entry->bpm > 0.0f) detail << (detail.isEmpty() ? "" : "  ") << juce::String (entry->bpm, 1) << " BPM";
+        const auto key = owner.camelotCode (entry->keyPitchClass, entry->keyMinor);
+        if (key.isNotEmpty()) detail << (detail.isEmpty() ? "" : "  ") << key;
+    }
 
-    g.setColour (file.existsAsFile() ? tokens::c (tokens::fgPrimary)
+    g.setColour (present ? tokens::c (tokens::fgPrimary)
                                      : tokens::c (tokens::meterHot));
     g.setFont (tokens::ui (tokens::tBody, true));
-    g.drawFittedText (file.getFileNameWithoutExtension(), area.removeFromTop (18),
+    g.drawFittedText (entry != nullptr ? entry->title : file.getFileNameWithoutExtension(), area.removeFromTop (18),
                       juce::Justification::centredLeft, 1);
     g.setColour (tokens::c (tokens::fgMuted));
     g.setFont (tokens::ui (tokens::tSmall));
-    g.drawText (file.existsAsFile() ? (detail.isNotEmpty() ? detail : "Ready to load") : "Missing file",
+    g.drawText (present ? (detail.isNotEmpty() ? detail : "Ready to load") : "Missing file",
                 area, juce::Justification::centredLeft);
 }
 
@@ -535,45 +592,6 @@ void MusicLibraryView::refreshQueueControls()
     queueEmptyLabel.setVisible (playQueue.empty() && queueList.isVisible());
 }
 
-void MusicLibraryView::markFileLoaded (const juce::File& file)
-{
-    for (auto& entry : entries)
-        if (entry.file == file)
-        {
-            entry.lastLoadedMs = juce::Time::currentTimeMillis();
-            if (auto* object = cache->getProperty (file.getFullPathName()).getDynamicObject())
-                object->setProperty ("last", (double) entry.lastLoadedMs);
-            cacheDirty.store (true);
-            break;
-        }
-}
-
-void MusicLibraryView::loadQueue()
-{
-    if (! queuePersistenceEnabled) return;
-    const auto file = appDataDir().getChildFile ("library-queue.json");
-    if (! file.existsAsFile()) return;
-    const auto parsed = juce::JSON::parse (file);
-    if (auto* array = parsed.getArray())
-        for (const auto& item : *array)
-        {
-            const juce::File queued (item.toString());
-            if (stemdeck::drag::isSupportedAudioFile (queued))
-                playQueue.push_back (queued);
-        }
-    queueList.updateContent();
-    if (! playQueue.empty()) queueList.selectRow (0);
-}
-
-void MusicLibraryView::saveQueue() const
-{
-    if (! queuePersistenceEnabled) return;
-    juce::Array<juce::var> paths;
-    for (const auto& file : playQueue) paths.add (file.getFullPathName());
-    appDataDir().getChildFile ("library-queue.json")
-        .replaceWithText (juce::JSON::toString (juce::var (paths), true));
-}
-
 // ── Crates / scanning ─────────────────────────────────────────────────────────
 
 void MusicLibraryView::addFolderInteractive()
@@ -597,147 +615,10 @@ void MusicLibraryView::addFolder (const juce::File& folder, bool persist)
     if (persist && ! crateFolders.contains (folder.getFullPathName()))
     {
         crateFolders.add (folder.getFullPathName());
-        saveCrateList();
+        store->saveFolders (crateFolders);
     }
     refreshCrateSelector();
     scanFolder (folder);
-}
-
-void MusicLibraryView::restorePersistedCrates()
-{
-    loadCrateList();
-    loadPlaylistCrates();
-    for (const auto& crate : playlistCrates)
-        for (const auto& path : crate.paths)
-            if (juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile())
-                addAudioFile (juce::File (path));
-    refreshCrateSelector();
-    for (const auto& path : crateFolders)
-    {
-        const juce::File folder (path);
-        if (folder.isDirectory())
-            scanFolder (folder);
-    }
-}
-
-void MusicLibraryView::refreshCrateSelector()
-{
-    const auto previousPath = crateSelector.getSelectedId() > 1
-        && juce::isPositiveAndBelow (crateSelector.getSelectedId() - 2, crateFolders.size())
-            ? crateFolders[crateSelector.getSelectedId() - 2]
-            : juce::String();
-    const int previousPlaylist = crateSelector.getSelectedId() - kPlaylistIdBase;
-    const auto previousPlaylistName = juce::isPositiveAndBelow (previousPlaylist, (int) playlistCrates.size())
-        ? playlistCrates[(size_t) previousPlaylist].name : juce::String();
-
-    crateSelector.clear (juce::dontSendNotification);
-    crateSelector.addItem ("All Libraries", 1);
-    for (int i = 0; i < crateFolders.size(); ++i)
-    {
-        const juce::File folder (crateFolders[i]);
-        auto name = folder.getFileName();
-        if (name.isEmpty()) name = folder.getFullPathName();
-        crateSelector.addItem (name, i + 2);
-    }
-    for (int i = 0; i < (int) playlistCrates.size(); ++i)
-        crateSelector.addItem (playlistCrates[(size_t) i].name, kPlaylistIdBase + i);
-
-    const int previousIndex = previousPath.isNotEmpty()
-        ? crateFolders.indexOf (previousPath) : -1;
-    int playlistIndex = -1;
-    for (int i = 0; i < (int) playlistCrates.size() && previousPlaylistName.isNotEmpty(); ++i)
-        if (playlistCrates[(size_t) i].name == previousPlaylistName) playlistIndex = i;
-    crateSelector.setSelectedId (previousIndex >= 0 ? previousIndex + 2
-                                 : playlistIndex >= 0 ? kPlaylistIdBase + playlistIndex : 1,
-                                 juce::dontSendNotification);
-    removeFolderButton.setEnabled (crateSelector.getSelectedId() > 1);
-}
-
-void MusicLibraryView::removeSelectedCrate()
-{
-    if (const int playlist = crateSelector.getSelectedId() - kPlaylistIdBase;
-        juce::isPositiveAndBelow (playlist, (int) playlistCrates.size()))
-    {
-        // Only the crate goes. Its tracks stay in the library, and no file is touched.
-        playlistCrates.erase (playlistCrates.begin() + playlist);
-        savePlaylistCrates();
-        refreshCrateSelector();
-        rebuildView();
-        countLabel.setText (u8 ("Crate removed  â¢  its tracks stay in the library"), juce::dontSendNotification);
-        return;
-    }
-    const int index = crateSelector.getSelectedId() - 2;
-    if (! juce::isPositiveAndBelow (index, crateFolders.size()))
-        return;
-
-    crateFolders.remove (index);
-    saveCrateList();
-
-    // Remove only library references which are no longer covered by another
-    // added folder. Never touch the user's files on disk.
-    std::erase_if (entries, [this] (const Entry& entry)
-    {
-        for (const auto& path : crateFolders)
-            if (entry.file.isAChildOf (juce::File (path)))
-                return false;
-        return true;
-    });
-
-    refreshCrateSelector();
-    rebuildView();
-    countLabel.setText (u8 ("Library removed  \xe2\x80\xa2  audio files were not deleted"),
-                        juce::dontSendNotification);
-}
-
-void MusicLibraryView::scanFolder (const juce::File& folder)
-{
-    folderScansInFlight.fetch_add (1, std::memory_order_relaxed);
-    countLabel.setText ("Scanning " + folder.getFileName() + "...",
-                        juce::dontSendNotification);
-    juce::Component::SafePointer<MusicLibraryView> safe (this);
-    analysisPool.addJob ([safe, folder]
-    {
-        auto discovered = std::make_shared<juce::Array<juce::File>> (
-            folder.findChildFiles (
-                juce::File::findFiles, true,
-                "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.m4a;*.ogg"));
-        juce::MessageManager::callAsync ([safe, discovered]
-        {
-            if (auto* self = safe.getComponent())
-                self->importDiscoveredFiles (discovered, 0);
-        });
-    });
-}
-
-void MusicLibraryView::importDiscoveredFiles (
-    std::shared_ptr<juce::Array<juce::File>> files, int startIndex)
-{
-    if (files == nullptr)
-        return;
-
-    // Publish bounded batches so a 50,000-track drive never monopolises the message
-    // thread. Analysis jobs are queued by addAudioFile after each batch is visible.
-    constexpr int batchSize = 128;
-    const int end = juce::jmin (files->size(), startIndex + batchSize);
-    for (int index = startIndex; index < end; ++index)
-        addAudioFile (files->getReference (index));
-    rebuildView();
-
-    if (end < files->size())
-    {
-        juce::Component::SafePointer<MusicLibraryView> safe (this);
-        juce::MessageManager::callAsync ([safe, files, end]
-        {
-            if (auto* self = safe.getComponent())
-                self->importDiscoveredFiles (files, end);
-        });
-        return;
-    }
-
-    folderScansInFlight.fetch_sub (1, std::memory_order_relaxed);
-    countLabel.setText (
-        "Library ready  •  " + juce::String (entries.size()) + " tracks",
-        juce::dontSendNotification);
 }
 
 void MusicLibraryView::addFiles (const juce::Array<juce::File>& files)
@@ -756,278 +637,9 @@ void MusicLibraryView::addFiles (const juce::Array<juce::File>& files)
     if (added > 0)
     {
         rebuildView();
-        countLabel.setText ("Imported " + juce::String (added)
-                                + (added == 1 ? " audio file" : " audio files")
-                                + u8 ("  \xe2\x80\xa2  drag a row to a channel or pad"),
-                            juce::dontSendNotification);
+        showStatus ("Added " + juce::String (added) + (added == 1 ? " song" : " songs")
+                    + u8 ("  \xe2\x80\xa2  drag a row to a channel or pad"));
     }
-}
-
-bool MusicLibraryView::addAudioFile (const juce::File& file)
-{
-    if (! stemdeck::drag::isSupportedAudioFile (file))
-        return false;
-
-    for (const auto& existing : entries)
-        if (existing.file == file)
-            return false;
-
-    Entry e;
-    e.file  = file;
-    e.title = file.getFileNameWithoutExtension();
-
-    // Cache hit?
-    if (auto* obj = cache->getProperty (file.getFullPathName()).getDynamicObject())
-    {
-        e.favourite = (bool) obj->getProperty ("fav");
-        e.rating = juce::jlimit (0, 5, (int) obj->getProperty ("rating"));
-        e.tags = obj->getProperty ("tags").toString();
-        const auto mod = (double) file.getLastModificationTime().toMilliseconds();
-        if (std::abs ((double) obj->getProperty ("mod") - mod) < 1.0)
-        {
-            e.bpm           = (float) (double) obj->getProperty ("bpm");
-            e.keyPitchClass = (int) obj->getProperty ("kpc");
-            e.keyMinor      = (bool) obj->getProperty ("min");
-            e.keyConfidence = (float) (double) obj->getProperty ("conf");
-            e.lengthSeconds = (double) obj->getProperty ("len");
-            e.lastLoadedMs   = (juce::int64) (double) obj->getProperty ("last");
-            e.analyzed = true;
-        }
-    }
-
-    entries.push_back (e);
-    if (! e.analyzed)
-        enqueueAnalysis (file);
-    return true;
-}
-
-void MusicLibraryView::enqueueAnalysis (const juce::File& file)
-{
-    analysesInFlight.fetch_add (1);
-    juce::Component::SafePointer<MusicLibraryView> safe (this);
-
-    analysisPool.addJob ([this, safe, file]
-    {
-        double lengthSeconds = 0.0;
-        TrackAnalysis analysis;
-
-        if (std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
-            reader != nullptr && reader->sampleRate > 0.0 && reader->lengthInSamples > 0)
-        {
-            const double sr = reader->sampleRate;
-            lengthSeconds = (double) reader->lengthInSamples / sr;
-            const int channels = (int) juce::jmax (1u, reader->numChannels);
-            const juce::int64 ninetySeconds = (juce::int64) (sr * 90.0);
-            if (reader->lengthInSamples <= ninetySeconds)
-            {
-                const int n = (int) reader->lengthInSamples;
-                juce::AudioBuffer<float> buf (channels, juce::jmax (1, n));
-                reader->read (&buf, 0, n, 0, true, true);
-                analysis = TrackAnalyzer::analyze (buf, sr);
-            }
-            else
-            {
-                // Long tracks are sampled across their structure rather than only
-                // from the intro. Independent windows avoid inventing transients at
-                // concatenation boundaries; the median tempo rejects one ambient or
-                // breakdown window and the strongest key result wins.
-                constexpr double windowSeconds = 30.0;
-                constexpr std::array<double, 3> centres { 0.18, 0.50, 0.82 };
-                const int windowSamples = (int) std::round (sr * windowSeconds);
-                std::array<TrackAnalysis, centres.size()> windows;
-                std::vector<float> bpms;
-                float bestKeyConfidence = -1.0f;
-                for (size_t index = 0; index < centres.size(); ++index)
-                {
-                    const auto centre = (juce::int64) std::llround (
-                        centres[index] * (double) reader->lengthInSamples);
-                    const auto start = juce::jlimit<juce::int64> (
-                        0, reader->lengthInSamples - windowSamples,
-                        centre - windowSamples / 2);
-                    juce::AudioBuffer<float> buf (channels, windowSamples);
-                    reader->read (&buf, 0, windowSamples, start, true, true);
-                    windows[index] = TrackAnalyzer::analyze (buf, sr);
-                    if (windows[index].detectedBpm > 0.0f)
-                        bpms.push_back (windows[index].detectedBpm);
-                    if (windows[index].hasKey()
-                        && windows[index].keyConfidence > bestKeyConfidence)
-                    {
-                        analysis = windows[index];
-                        bestKeyConfidence = windows[index].keyConfidence;
-                    }
-                }
-                if (bestKeyConfidence < 0.0f)
-                    analysis = windows[1];
-                if (! bpms.empty())
-                {
-                    std::sort (bpms.begin(), bpms.end());
-                    analysis.detectedBpm = bpms[bpms.size() / 2];
-                }
-                analysis.durationSeconds = lengthSeconds;
-            }
-        }
-
-        juce::MessageManager::callAsync ([safe, file, analysis, lengthSeconds]
-        {
-            if (auto* self = safe.getComponent())
-                self->applyAnalysis (file, analysis, lengthSeconds);
-        });
-    });
-}
-
-void MusicLibraryView::applyAnalysis (const juce::File& file, const TrackAnalysis& analysis, double lengthSeconds)
-{
-    for (auto& e : entries)
-    {
-        if (e.file != file) continue;
-        e.bpm           = analysis.detectedBpm;
-        e.keyPitchClass = analysis.keyPitchClass;
-        e.keyMinor      = analysis.keyIsMinor;
-        e.keyConfidence = analysis.keyConfidence;
-        e.lengthSeconds = lengthSeconds;
-        e.analyzed      = true;
-        break;
-    }
-
-    // Update cache
-    auto* obj = new juce::DynamicObject();
-    obj->setProperty ("bpm",  (double) analysis.detectedBpm);
-    obj->setProperty ("kpc",  analysis.keyPitchClass);
-    obj->setProperty ("min",  analysis.keyIsMinor);
-    obj->setProperty ("conf", (double) analysis.keyConfidence);
-    obj->setProperty ("len",  lengthSeconds);
-    obj->setProperty ("mod",  (double) file.getLastModificationTime().toMilliseconds());
-    for (const auto& entry : entries)
-        if (entry.file == file)
-        {
-            obj->setProperty ("last", (double) entry.lastLoadedMs);
-            obj->setProperty ("fav", entry.favourite);
-            obj->setProperty ("rating", entry.rating);
-            obj->setProperty ("tags", entry.tags);
-            break;
-        }
-    cache->setProperty (file.getFullPathName(), juce::var (obj));
-    cacheDirty.store (true);
-
-    if (analysesInFlight.fetch_sub (1) - 1 <= 0)
-        saveCacheSoon();
-
-    rebuildView();
-}
-
-// ── View model ────────────────────────────────────────────────────────────────
-
-void MusicLibraryView::rebuildView()
-{
-    setProposalActive = false;
-    proposedSetSize = 0;
-    loadSetButton.setEnabled (false);
-    view.clear();
-    view.reserve (entries.size());
-
-    // Fast duplicate triage without hashing entire music libraries on the UI
-    // thread. Equal byte size plus duration-to-100 ms is a strong review signal;
-    // the label deliberately says "possible" so no file is removed automatically.
-    std::map<juce::String, int> duplicateCounts;
-    for (const auto& entry : entries)
-        if (entry.file.existsAsFile())
-        {
-            const auto signature = juce::String (entry.file.getSize()) + ":"
-                                 + juce::String ((int) std::round (entry.lengthSeconds * 10.0));
-            ++duplicateCounts[signature];
-        }
-
-    juce::File selectedCrate;
-    const int crateIndex = crateSelector.getSelectedId() - 2;
-    if (juce::isPositiveAndBelow (crateIndex, crateFolders.size()))
-        selectedCrate = juce::File (crateFolders[crateIndex]);
-    const ImportedCrate* selectedPlaylist = nullptr;
-    if (const int p = crateSelector.getSelectedId() - kPlaylistIdBase; juce::isPositiveAndBelow (p, (int) playlistCrates.size()))
-        selectedPlaylist = &playlistCrates[(size_t) p];
-
-    for (int i = 0; i < (int) entries.size(); ++i)
-    {
-        const auto& entry = entries[(size_t) i];
-        if (selectedCrate.getFullPathName().isNotEmpty()
-            && ! entry.file.isAChildOf (selectedCrate))
-            continue;
-        if (selectedPlaylist != nullptr && ! selectedPlaylist->paths.contains (entry.file.getFullPathName()))
-            continue;
-        bool smartMatch = true;
-        switch (smartFilterId)
-        {
-            case 2: smartMatch = entry.analyzed && entry.file.existsAsFile(); break;
-            case 3: smartMatch = ! entry.analyzed; break;
-            case 4: smartMatch = ! entry.file.existsAsFile(); break;
-            case 5: smartMatch = entry.lastLoadedMs > 0
-                              && juce::Time::currentTimeMillis() - entry.lastLoadedMs
-                                   < 30LL * 24LL * 60LL * 60LL * 1000LL; break;
-            case 6: smartMatch = entry.analyzed && entry.keyMinor; break;
-            case 7: smartMatch = entry.analyzed && ! entry.keyMinor
-                                              && entry.keyPitchClass >= 0; break;
-            case 8: smartMatch = entry.bpm >= 60.0f && entry.bpm < 100.0f; break;
-            case 9: smartMatch = entry.bpm >= 100.0f && entry.bpm < 130.0f; break;
-            case 10: smartMatch = entry.bpm >= 130.0f; break;
-            case 11: smartMatch = entry.favourite; break;
-            case 12: smartMatch = entry.rating >= 4; break;
-            case 13:
-            {
-                const auto signature = juce::String (entry.file.getSize()) + ":"
-                                     + juce::String ((int) std::round (entry.lengthSeconds * 10.0));
-                smartMatch = entry.file.existsAsFile()
-                          && duplicateCounts[signature] > 1;
-                break;
-            }
-            case 14: smartMatch = entry.analyzed && entry.rating == 0
-                                   && entry.tags.trim().isEmpty(); break;
-            default: break;
-        }
-        if (! smartMatch)
-            continue;
-        if (filterText.isNotEmpty())
-        {
-            const auto& e = entry;
-            const auto hay = (e.title + " " + juce::String (e.bpm, 0) + " "
-                              + camelotCode (e.keyPitchClass, e.keyMinor) + " "
-                              + e.tags).toLowerCase();
-            if (! hay.contains (filterText))
-                continue;
-        }
-        view.push_back (i);
-    }
-
-    auto less = [this] (int a, int b)
-    {
-        const auto& ea = entries[(size_t) a];
-        const auto& eb = entries[(size_t) b];
-        int cmp = 0;
-        switch (sortColumnId)
-        {
-            case colBpm:    cmp = (ea.bpm < eb.bpm) ? -1 : (ea.bpm > eb.bpm ? 1 : 0); break;
-            case colLength: cmp = (ea.lengthSeconds < eb.lengthSeconds) ? -1 : (ea.lengthSeconds > eb.lengthSeconds ? 1 : 0); break;
-            case colKey:
-            {
-                const auto ka = camelotCode (ea.keyPitchClass, ea.keyMinor);
-                const auto kb = camelotCode (eb.keyPitchClass, eb.keyMinor);
-                cmp = ka.compareNatural (kb);
-                break;
-            }
-            case colTitle:
-            default: cmp = ea.title.compareNatural (eb.title); break;
-        }
-        return sortForwards ? (cmp < 0) : (cmp > 0);
-    };
-    std::stable_sort (view.begin(), view.end(), less);
-
-    table.updateContent();
-    table.setVisible (! entries.empty());
-    table.repaint();
-
-    const int inFlight = analysesInFlight.load();
-    countLabel.setText (juce::String ((int) view.size())
-                        + (view.size() == entries.size() ? " tracks" : u8 (" shown  \xe2\x80\xa2  ") + juce::String ((int) entries.size()) + " total")
-                        + (inFlight > 0 ? u8 ("  \xc2\xb7  analyzing ") + juce::String (inFlight) + u8 ("\xe2\x80\xa6") : juce::String()),
-                        juce::dontSendNotification);
 }
 
 void MusicLibraryView::arrangeByBpmAndKey()
@@ -1043,7 +655,7 @@ void MusicLibraryView::arrangeByBpmAndKey()
     for (const int index : view)
     {
         const auto& entry = entries[(size_t) index];
-        if (entry.file.existsAsFile() && entry.analyzed && entry.bpm > 0.0f
+        if (entry.present && entry.analyzed && entry.bpm > 0.0f
             && juce::isPositiveAndBelow (entry.keyPitchClass, 12))
             remaining.push_back (index);
         else
@@ -1052,10 +664,8 @@ void MusicLibraryView::arrangeByBpmAndKey()
 
     if (remaining.empty())
     {
-        countLabel.setText (analysesInFlight.load() > 0
-                                ? "BPM / KEY: finish analyzing tracks first"
-                                : "BPM / KEY: no analyzed tracks in this view",
-                            juce::dontSendNotification);
+        showStatus (toAnalyse > 0 ? "Nothing here has been analysed yet. Try again in a moment"
+                                  : "No songs here with a tempo and key to order by");
         return;
     }
 
@@ -1117,7 +727,9 @@ void MusicLibraryView::arrangeByBpmAndKey()
     // Greedy route: tempo distance is measured after half/double-time folding;
     // Camelot-compatible moves receive a strong advantage. A small downward-tempo
     // penalty keeps the energy arc rising without blocking a great key mix.
-    while (! remaining.empty())
+    // The first 200 steps are routed; a longer list goes on in tempo order (the route
+    // costs a look at every song per step, and nobody plays past the first few hours).
+    while (! remaining.empty() && sequence.size() < 200)
     {
         const auto& current = entries[(size_t) sequence.back()];
         const float currentTempo = normalizedTempo (current.bpm);
@@ -1149,6 +761,9 @@ void MusicLibraryView::arrangeByBpmAndKey()
         remaining.erase (remaining.begin() + bestPosition);
     }
 
+    std::stable_sort (remaining.begin(), remaining.end(), [&] (int a, int b)
+    { return normalizedTempo (entries[(size_t) a].bpm) < normalizedTempo (entries[(size_t) b].bpm); });
+    sequence.insert (sequence.end(), remaining.begin(), remaining.end());
     sequence.insert (sequence.end(), unresolved.begin(), unresolved.end());
     view = std::move (sequence);
     const int readyCount = (int) (view.size() - unresolved.size());
@@ -1159,9 +774,8 @@ void MusicLibraryView::arrangeByBpmAndKey()
     table.repaint();
     if (! view.empty()) table.selectRow (0);
 
-    countLabel.setText (u8 ("BPM / Key sequence  \xe2\x80\xa2  ") + juce::String (readyCount)
-                        + u8 (" harmonic tracks  \xe2\x80\xa2  A\xe2\x80\x93" "D proposal ready"),
-                        juce::dontSendNotification);
+    showStatus (u8 ("BPM / Key sequence  \xe2\x80\xa2  ") + juce::String (readyCount)
+                        + u8 (" harmonic tracks  \xe2\x80\xa2  A\xe2\x80\x93" "D proposal ready"));
 }
 
 // ── Generative set builder ────────────────────────────────────────────────────
@@ -1238,7 +852,7 @@ void MusicLibraryView::buildSetFromPrompt (const juce::String& promptRaw)
     for (int i = 0; i < (int) entries.size(); ++i)
     {
         const auto& e = entries[(size_t) i];
-        if (! e.analyzed || e.bpm <= 0.0f)
+        if (! e.inLibrary || ! e.present || e.hiddenCopy || ! e.analyzed || e.bpm <= 0.0f)
             continue;
 
         float bpmScore = 0.5f;
@@ -1284,12 +898,11 @@ void MusicLibraryView::buildSetFromPrompt (const juce::String& promptRaw)
     loadSetButton.setEnabled (proposedSetSize > 0);
     table.updateContent();
     table.repaint();
-    countLabel.setText (view.empty()
+    showStatus (view.empty()
                           ? juce::String ("AI Set: no analyzed tracks matched \"" + promptRaw.trim() + "\"")
                           : u8 ("AI Set: ") + juce::String ((int) view.size())
                                 + u8 (" picks  \xe2\x80\xa2  A\xe2\x80\x93" "D proposal ready for \"")
-                                + promptRaw.trim() + "\"",
-                        juce::dontSendNotification);
+                                + promptRaw.trim() + "\"");
 }
 
 void MusicLibraryView::loadProposedSet()
@@ -1309,7 +922,7 @@ std::vector<MusicLibraryView::ExportEntry> MusicLibraryView::getAnalyzedEntries(
     std::vector<ExportEntry> out;
     out.reserve (entries.size());
     for (const auto& e : entries)
-        if (e.analyzed)
+        if (e.analyzed && e.inLibrary)
             out.push_back ({ e.file, e.bpm, e.keyPitchClass, e.keyMinor });
     return out;
 }
@@ -1319,7 +932,7 @@ int MusicLibraryView::getNumRows() { return (int) view.size(); }
 void MusicLibraryView::paintRowBackground (juce::Graphics& g, int row, int, int, bool selected)
 {
     if (selected)
-        g.fillAll (stemdeck::tokens::c (stemdeck::tokens::blockDrm).withAlpha (0.45f));
+        g.fillAll (stemdeck::tokens::c (stemdeck::tokens::bgControlHover));   // never a stem colour
     else if (row % 2)
         g.fillAll (stemdeck::tokens::c (stemdeck::tokens::bgPanel2).withAlpha (0.35f));
 }
@@ -1354,6 +967,11 @@ void MusicLibraryView::paintCell (juce::Graphics& g, int row, int columnId, int 
             g.drawText ((e.favourite ? u8 ("\xe2\x98\x85 ") : juce::String()) + e.title
                         + (e.rating > 0 ? "  " + juce::String (e.rating) + u8 ("\xe2\x98\x85") : juce::String()),
                         area, juce::Justification::centredLeft, true);
+            break;
+        case colArtist:
+            g.setColour (stemdeck::tokens::c (stemdeck::tokens::fgTertiary));
+            g.setFont (stemdeck::tokens::ui (stemdeck::tokens::tBody));
+            g.drawText (e.artist, area, juce::Justification::centredLeft, true);
             break;
         case colBpm:
             g.setColour (e.analyzed ? stemdeck::tokens::c (stemdeck::tokens::fgPrimary)
@@ -1391,8 +1009,10 @@ void MusicLibraryView::paintCell (juce::Graphics& g, int row, int columnId, int 
             break;
         case colStatus:
         {
-            const bool exists = e.file.existsAsFile();
-            const auto status = ! exists ? "Missing" : e.analyzed ? "Ready" : "Analyzing";
+            const bool exists = e.present;
+            const auto status = ! exists ? "Missing"
+                              : smartFilterId == duplicates ? (e.sameFile ? "Same file" : "Same song")
+                              : e.analyzed ? "Ready" : e.working ? "Analysing" : "Waiting";
             g.setColour (stemdeck::tokens::c (exists ? stemdeck::tokens::fgMuted : stemdeck::tokens::meterHot));
             g.drawText (status, area, juce::Justification::centredLeft);
             break;
@@ -1404,28 +1024,20 @@ void MusicLibraryView::paintCell (juce::Graphics& g, int row, int columnId, int 
 void MusicLibraryView::cellDoubleClicked (int row, int, const juce::MouseEvent&)
 {
     if (! juce::isPositiveAndBelow (row, (int) view.size())) return;
-    auto& e = entries[(size_t) view[(size_t) row]];
-    if (e.file.existsAsFile() && onTogglePreview)
-    {
-        e.lastLoadedMs = juce::Time::currentTimeMillis();
-        if (auto* object = cache->getProperty (e.file.getFullPathName()).getDynamicObject())
-            object->setProperty ("last", (double) e.lastLoadedMs);
-        cacheDirty.store (true);
-        onTogglePreview (e.file);
-        if (setProposalActive) table.repaint();
-        else rebuildView();
-    }
+    table.selectRow (row);
+    toggleSelectedPreview();
 }
 
-void MusicLibraryView::selectedRowsChanged (int lastRowSelected)
+void MusicLibraryView::selectedRowsChanged (int)
 {
-    const bool valid = juce::isPositiveAndBelow (lastRowSelected, (int) view.size())
-                    && entries[(size_t) view[(size_t) lastRowSelected]].file.existsAsFile();
+    const auto* entry = selectedEntry();
+    const bool valid = entry != nullptr && entry->present;
     loadButton.setEnabled (valid);
     queueButton.setEnabled (valid);
     previewButton.setEnabled (valid);
     for (auto& target : deckLoadButtons) target.setEnabled (valid);
     refreshPreparationControls();
+    refreshSavedPoints();
     resized();
     repaint();
 }
@@ -1467,7 +1079,7 @@ void MusicLibraryView::refreshPreparationControls()
         const auto& entry = entries[(size_t) view[(size_t) row]];
         favouriteButton.setToggleState (entry.favourite, juce::dontSendNotification);
         ratingBox.setSelectedId (entry.rating + 1, juce::dontSendNotification);
-        tagsBox.setText (entry.tags, false);
+        tagsBox.setText (entry.notes, false);
     }
     else
     {
@@ -1484,21 +1096,13 @@ void MusicLibraryView::saveSelectedPreparationMetadata()
     const auto row = table.getSelectedRow();
     if (! juce::isPositiveAndBelow (row, (int) view.size())) return;
     auto& entry = entries[(size_t) view[(size_t) row]];
+    const auto notes = tagsBox.getText().trim();
+    const int rating = juce::jlimit (0, 5, ratingBox.getSelectedId() - 1);
+    if (entry.favourite == favouriteButton.getToggleState() && entry.rating == rating && entry.notes == notes) return;
     entry.favourite = favouriteButton.getToggleState();
-    entry.rating = juce::jlimit (0, 5, ratingBox.getSelectedId() - 1);
-    entry.tags = tagsBox.getText().trim();
-
-    auto property = cache->getProperty (entry.file.getFullPathName());
-    auto* object = property.getDynamicObject();
-    if (object == nullptr)
-    {
-        object = new juce::DynamicObject();
-        cache->setProperty (entry.file.getFullPathName(), juce::var (object));
-    }
-    object->setProperty ("fav", entry.favourite);
-    object->setProperty ("rating", entry.rating);
-    object->setProperty ("tags", entry.tags);
-    cacheDirty.store (true);
+    entry.rating = rating;
+    entry.notes = notes;
+    save (entry);
     table.repaintRow (row);
 }
 
@@ -1516,20 +1120,25 @@ void MusicLibraryView::toggleSelectedPreview()
     if (! file.existsAsFile() || ! onTogglePreview)
         return;
 
-    for (auto& entry : entries)
-        if (entry.file == file)
-        {
-            entry.lastLoadedMs = juce::Time::currentTimeMillis();
-            if (auto* object = cache->getProperty (file.getFullPathName()).getDynamicObject())
-                object->setProperty ("last", (double) entry.lastLoadedMs);
-            cacheDirty.store (true);
-            break;
-        }
+    markFileLoaded (file);
     onTogglePreview (file);
 }
 
 void MusicLibraryView::timerCallback()
 {
+    // Work and the playing songs are followed on every surface (a song played from the
+    // board counts as played); the rest only while the library is on screen.
+    pumpWork();
+    const auto now = juce::Time::getMillisecondCounter();
+    if (++ticks % 4 == 0) followPlayingSongs();
+    if (statusUntilMs != 0 && now > statusUntilMs) { statusUntilMs = 0; refreshCount(); }
+    if (copiesDirty && ! fileJobRunning && namesToRead.empty() && folderScans == 0 && now - lastCopiesMs > 3000)
+    { refreshDuplicates(); if (isShowing()) { resized(); repaint (preparationBounds); } }
+    // A busy library refreshes often enough to follow, never so often that it is all
+    // the message thread does: at most a tenth of its time.
+    if (viewDirty && isShowing() && ! setProposalActive && now - lastRebuildMs > juce::jmax ((juce::uint32) 250, lastRebuildTook * 10))
+        rebuildView();
+
     // The library lives for the lifetime of the editor, but most performance time
     // is spent on another surface. Avoid 20 Hz file/string/UI churn while hidden;
     // the first tick after it is shown catches the preview state up immediately.
@@ -1603,95 +1212,6 @@ juce::Colour MusicLibraryView::camelotColour (int pitchClass, bool minor)
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 
-juce::File MusicLibraryView::cacheFile()  const { return appDataDir().getChildFile ("library-cache.json"); }
-juce::File MusicLibraryView::cratesFile() const { return appDataDir().getChildFile ("library-crates.json"); }
-juce::File MusicLibraryView::playlistsFile() const { return appDataDir().getChildFile ("library-imported-crates.json"); }
-
-void MusicLibraryView::loadPlaylistCrates()
-{
-    playlistCrates.clear();
-    const auto parsed = juce::JSON::parse (playlistsFile());
-    if (const auto* arr = parsed.getArray())
-        for (const auto& v : *arr)
-        {
-            ImportedCrate c; c.name = v.getProperty ("name", {}).toString();
-            if (const auto* paths = v.getProperty ("paths", {}).getArray())
-                for (const auto& p : *paths) c.paths.add (p.toString());
-            if (c.name.isNotEmpty()) playlistCrates.push_back (std::move (c));
-        }
-}
-
-void MusicLibraryView::savePlaylistCrates() const
-{
-    juce::Array<juce::var> arr;
-    for (const auto& c : playlistCrates)
-    {
-        auto* obj = new juce::DynamicObject();
-        obj->setProperty ("name", c.name);
-        juce::Array<juce::var> paths; for (const auto& p : c.paths) paths.add (p);
-        obj->setProperty ("paths", paths);
-        arr.add (juce::var (obj));
-    }
-    playlistsFile().getParentDirectory().createDirectory();
-    playlistsFile().replaceWithText (juce::JSON::toString (juce::var (arr), true));
-}
-
-int MusicLibraryView::addImportedCrates (const std::vector<ImportedCrate>& crates)
-{
-    int found = 0;
-    for (const auto& crate : crates)
-    {
-        if (crate.name.isEmpty()) continue;
-        auto existing = std::find_if (playlistCrates.begin(), playlistCrates.end(), [&] (const ImportedCrate& c) { return c.name == crate.name; });
-        if (existing != playlistCrates.end()) *existing = crate; else playlistCrates.push_back (crate);
-        for (const auto& path : crate.paths)
-            if (juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile())
-            {
-                addAudioFile (juce::File (path));
-                ++found;
-            }
-    }
-    savePlaylistCrates();
-    refreshCrateSelector();
-    rebuildView();
-    return found;
-}
-
-void MusicLibraryView::loadCache()
-{
-    const auto f = cacheFile();
-    if (! f.existsAsFile()) return;
-    auto parsed = juce::JSON::parse (f);
-    if (auto* obj = parsed.getDynamicObject())
-        cache = obj;
-}
-
-void MusicLibraryView::saveCacheSoon()
-{
-    juce::var wrapper (cache.get());
-    cacheFile().replaceWithText (juce::JSON::toString (wrapper, true));
-    cacheDirty.store (false);
-}
-
-void MusicLibraryView::loadCrateList()
-{
-    const auto f = cratesFile();
-    if (! f.existsAsFile()) return;
-    auto parsed = juce::JSON::parse (f);
-    crateFolders.clear();
-    if (auto* arr = parsed.getArray())
-        for (const auto& v : *arr)
-            crateFolders.add (v.toString());
-}
-
-void MusicLibraryView::saveCrateList()
-{
-    juce::Array<juce::var> arr;
-    for (const auto& p : crateFolders)
-        arr.add (p);
-    cratesFile().replaceWithText (juce::JSON::toString (juce::var (arr), true));
-}
-
 // ── Layout ────────────────────────────────────────────────────────────────────
 
 void MusicLibraryView::resized()
@@ -1716,27 +1236,46 @@ void MusicLibraryView::resized()
     area.removeFromTop (tokens::gap5);
 
     auto tools = area.removeFromTop (34);
-    addFolderButton.setBounds (tools.removeFromLeft (92));
-    tools.removeFromLeft (tokens::gap4);
-    removeFolderButton.setBounds (tools.removeFromLeft (62));
-    tools.removeFromLeft (tokens::gap4);
-    crateSelector.setBounds (tools.removeFromLeft (juce::jlimit (112, 170, tools.getWidth() / 4)));
-    tools.removeFromLeft (tokens::gap4);
-    clearButton.setBounds (tools.removeFromLeft (54));
-    tools.removeFromLeft (tokens::gap4);
-    smartFilter.setBounds (tools.removeFromRight (132));
-    tools.removeFromRight (tokens::gap5);
-    searchBox.setBounds (tools);
+    {
+        const auto t = L::columns (tools, { L::Item::flexible (84, 92, 0.0f, 8, tokens::gap3), L::Item::flexible (70, 76, 0.0f, 6, tokens::gap5),
+            L::Item::flexible (120, 200, 0.0f, 9, tokens::gap3), L::Item::flexible (112, 118, 0.0f, 7, tokens::gap5),
+            L::Item::flexible (140, 320, 1.0f, 10, tokens::gap3), L::Item::flexible (110, 150, 0.0f, 8, tokens::gap3), L::Item::flexible (54, 60, 0.0f, 5, 0) });
+        addFolderButton.setBounds (t[0]); removeFolderButton.setBounds (t[1]); crateSelector.setBounds (t[2]); smartCrateButton.setBounds (t[3]);
+        searchBox.setBounds (t[4]); smartFilter.setBounds (t[5]); clearButton.setBounds (t[6]);
+    }
 
     area.removeFromTop (tokens::gap6);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &promptBox, &buildSetButton, &loadSetButton, &bpmKeyArrangeButton }) c->setVisible (! editingRules);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &ruleName, &ruleBpmLabel, &ruleBpmFrom, &ruleToLabel, &ruleBpmTo, &ruleGenre, &ruleAdded, &ruleMixes, &ruleUnplayed, &ruleSave, &ruleCancel })
+        c->setVisible (editingRules);
     auto promptRow = area.removeFromTop (38);
-    buildSetButton.setBounds (promptRow.removeFromRight (92));
-    promptRow.removeFromRight (tokens::gap5);
-    loadSetButton.setBounds (promptRow.removeFromRight (88));
-    promptRow.removeFromRight (tokens::gap5);
-    bpmKeyArrangeButton.setBounds (promptRow.removeFromRight (104));
-    promptRow.removeFromRight (tokens::gap5);
-    promptBox.setBounds (promptRow);
+    if (editingRules)
+    {
+        // One row when it fits, two when it does not: a rule must never be shed.
+        const bool two = area.getWidth() < 1130;
+        auto second = two ? (area.removeFromTop (tokens::gap4), area.removeFromTop (38)) : juce::Rectangle<int>();
+        const std::vector<L::Item> words { L::Item::flexible (110, 170, 1.0f, 9, tokens::gap5), L::Item::fixed (34, 9, 0), L::Item::fixed (66, 9, 0),
+                                           L::Item::fixed (24, 9, 0), L::Item::fixed (66, 9, tokens::gap5),
+                                           L::Item::flexible (80, 130, 0.6f, 9, tokens::gap5), L::Item::fixed (148, 9, tokens::gap6) };
+        const std::vector<L::Item> rest { L::Item::fixed (200, 9, tokens::gap5), L::Item::fixed (126, 9, tokens::gap5), L::Item::flexible (0, 0, two ? 1.0f : 0.0f, 1, 0),
+                                          L::Item::fixed (72, 9, tokens::gap3), L::Item::fixed (92, 9, 0) };
+        int restWidth = 200 + 126 + 72 + 92 + tokens::gap5 * 2 + tokens::gap3;
+        if (! two) second = promptRow.removeFromRight (restWidth);
+        const auto a = L::columns (promptRow, words), b = L::columns (second, rest);
+        ruleName.setBounds (a[0]); ruleBpmLabel.setBounds (a[1]); ruleBpmFrom.setBounds (a[2]); ruleToLabel.setBounds (a[3]); ruleBpmTo.setBounds (a[4]);
+        ruleGenre.setBounds (a[5]); ruleAdded.setBounds (a[6]);
+        ruleMixes.setBounds (b[0]); ruleUnplayed.setBounds (b[1]); ruleCancel.setBounds (b[3]); ruleSave.setBounds (b[4]);
+    }
+    else
+    {
+        buildSetButton.setBounds (promptRow.removeFromRight (92));
+        promptRow.removeFromRight (tokens::gap5);
+        loadSetButton.setBounds (promptRow.removeFromRight (88));
+        promptRow.removeFromRight (tokens::gap5);
+        bpmKeyArrangeButton.setBounds (promptRow.removeFromRight (104));
+        promptRow.removeFromRight (tokens::gap5);
+        promptBox.setBounds (promptRow);
+    }
 
     area.removeFromTop (tokens::gap6);
 
@@ -1753,10 +1292,16 @@ void MusicLibraryView::resized()
         // selected track the queue expands to use the rail, keeping an empty
         // Preparation card from becoming decorative chrome.
         preparationBounds = {};
-        if (selectedFile().existsAsFile())
+        if (const auto* chosen = selectedEntry(); chosen != nullptr)
         {
             auto rail = queueBounds;
-            const int prepHeight = juce::jlimit (184, 248, rail.getHeight() * 34 / 100);
+            const bool copies = chosen->copyGroup >= 0 || chosen->hiddenCopy;
+            const int points = juce::jmin (6, (int) savedPoints.size());
+            const int wanted = 150 + (points > 0 ? 24 + points * tokens::hitMin + tokens::gap3 + tokens::hitMin : 54) + (copies ? tokens::hitMin + tokens::gap5 : 0);
+            // Up Next keeps its channel buttons and heading whatever the song brings.
+            // Folded away, it needs only its heading.
+            const int queueKeeps = showQueueContents ? 206 : 24 + 18 + tokens::gap6;   // heading row plus its margins
+            const int prepHeight = juce::jlimit (150, juce::jmax (184, rail.getHeight() - queueKeeps), wanted);
             preparationBounds = rail.removeFromTop (prepHeight);
             rail.removeFromTop (tokens::gap6);
             queueBounds = rail;
@@ -1769,6 +1314,35 @@ void MusicLibraryView::resized()
             ? juce::jlimit (112, 168, area.getHeight() / 3) : 34;
         queueBounds = area.removeFromBottom (queueHeight);
         area.removeFromBottom (tokens::gap6);
+    }
+
+    // Details below the tempo, key and length: saved cues and loops, then copies.
+    {
+        const auto* chosen = selectedEntry();
+        auto card = preparationBounds.isEmpty() || chosen == nullptr ? juce::Rectangle<int>() : preparationBounds.reduced (10).withTrimmedTop (130);
+        const bool copies = ! card.isEmpty() && (chosen->copyGroup >= 0 || chosen->hiddenCopy);
+        copyBounds = copies ? card.removeFromBottom (tokens::hitMin) : juce::Rectangle<int>();
+        if (copies) card.removeFromBottom (tokens::gap5);
+        copyButton.setVisible (copies);
+        if (copies)
+        {
+            copyButton.setButtonText (chosen->hiddenCopy ? "Put back" : "Hide this copy");
+            copyButton.setTooltip (chosen->hiddenCopy ? "Show this copy in the library again"
+                                                      : "Take this copy off the list. The file stays on your disk");
+            copyButton.setBounds (copyBounds.removeFromRight (112));
+        }
+        const bool points = ! card.isEmpty() && ! savedPoints.empty() && card.getHeight() >= 24 + tokens::hitMin * 2 + tokens::gap3;
+        savedPointsBounds = points ? card : juce::Rectangle<int>();
+        for (juce::Component* c : std::initializer_list<juce::Component*> { &savedPointList, &putOnPadButton, &useLoopButton }) c->setVisible (points);
+        if (points)
+        {
+            auto buttons = card.removeFromBottom (tokens::hitMin);
+            card.removeFromBottom (tokens::gap3);
+            putOnPadButton.setBounds (buttons.removeFromLeft ((buttons.getWidth() - tokens::gap3) / 2));
+            buttons.removeFromLeft (tokens::gap3);
+            useLoopButton.setBounds (buttons);
+            savedPointList.setBounds (card.withTrimmedTop (20));
+        }
     }
 
     auto queueArea = queueBounds.reduced (9);
@@ -1984,7 +1558,7 @@ void MusicLibraryView::paint (juce::Graphics& g)
             g.setColour (tokens::c (tokens::fgTertiary));
             g.setFont (tokens::ui (tokens::tSmall));
             g.drawText ("Selected track", heading, juce::Justification::centredLeft);
-            g.drawText (selected->analyzed ? "Ready" : "Analyzing",
+            g.drawText (! selected->present ? "Missing" : selected->analyzed ? "Ready" : "Not analysed yet",
                         heading, juce::Justification::centredRight);
 
             prep.removeFromTop (6);
@@ -1994,7 +1568,8 @@ void MusicLibraryView::paint (juce::Graphics& g)
                               juce::Justification::centredLeft, 1);
             g.setColour (tokens::c (tokens::fgMuted));
             g.setFont (tokens::ui (tokens::tSmall));
-            g.drawFittedText (selected->file.getParentDirectory().getFileName(),
+            g.drawFittedText (selected->artist.isNotEmpty() ? selected->artist + (selected->album.isNotEmpty() ? u8 ("  \xe2\x80\xa2  ") + selected->album : juce::String())
+                                                         : selected->file.getParentDirectory().getFileName(),
                               prep.removeFromTop (15), juce::Justification::centredLeft, 1);
 
             prep.removeFromTop (9);
@@ -2024,17 +1599,34 @@ void MusicLibraryView::paint (juce::Graphics& g)
                 g.drawText (values[(size_t) metric], cell, juce::Justification::centred);
             }
 
-            prep.removeFromTop (10);
-            g.setColour (tokens::c (tokens::fgTertiary));
-            g.setFont (tokens::ui (tokens::tSmall, true));
-            g.drawText ("Notes", prep.removeFromTop (16),
-                        juce::Justification::centredLeft);
-            g.setColour (tokens::c (tokens::fgMuted));
-            g.setFont (tokens::ui (tokens::tSmall));
-            const auto notes = selected->tags.trim().isNotEmpty()
-                             ? selected->tags
-                             : juce::String ("Add tags below. Cues and beat fixes stay with the track.");
-            g.drawFittedText (notes, prep, juce::Justification::topLeft, 2);
+            if (! copyBounds.isEmpty())
+            {
+                const int others = (int) std::count_if (entries.begin(), entries.end(), [selected] (const Entry& e) { return e.copyGroup >= 0 && e.copyGroup == selected->copyGroup; }) - 1;
+                g.setColour (tokens::c (tokens::fgSecondary));
+                g.setFont (tokens::ui (tokens::tSmall));
+                g.drawFittedText (selected->hiddenCopy ? "A copy you hid"
+                                      : juce::String (others) + (others == 1 ? " other copy: " : " other copies: ") + (selected->sameFile ? "the same file" : "same title and length"),
+                                  copyBounds.withTrimmedRight (tokens::gap5), juce::Justification::centredLeft, 2);
+            }
+            prep.removeFromTop (6);
+            if (! savedPointsBounds.isEmpty())
+            {
+                const auto* imported = findImported (selected->file.getFullPathName());
+                g.setColour (tokens::c (tokens::fgTertiary));
+                g.setFont (tokens::ui (tokens::tSmall, true));
+                g.drawText ("Saved cues and loops" + (imported != nullptr && imported->source.isNotEmpty() ? " from " + imported->source : juce::String()),
+                            savedPointsBounds.withHeight (18), juce::Justification::centredLeft);
+            }
+            else if (copyBounds.isEmpty() || prep.getHeight() > 70)
+            {
+                g.setColour (tokens::c (tokens::fgTertiary));
+                g.setFont (tokens::ui (tokens::tSmall, true));
+                g.drawText ("Notes", prep.removeFromTop (16), juce::Justification::centredLeft);
+                g.setColour (tokens::c (tokens::fgMuted));
+                g.setFont (tokens::ui (tokens::tSmall));
+                g.drawFittedText (selected->notes.isNotEmpty() ? selected->notes : juce::String ("Add tags or notes below the list."),
+                                  prep.withHeight (juce::jmin (30, prep.getHeight())), juce::Justification::topLeft, 2);
+            }
         }
     }
 
@@ -2080,7 +1672,7 @@ void MusicLibraryView::paint (juce::Graphics& g)
     g.drawFittedText ("Find a track, hear it, and send it to a channel",
                       header, juce::Justification::centredLeft, 1);
 
-    if (entries.empty() && ! tableBounds.isEmpty())
+    if (! table.isVisible() && ! tableBounds.isEmpty())
     {
         auto empty = tableBounds.reduced (8).withSizeKeepingCentre (
             juce::jmin (440, tableBounds.getWidth() - 16),
@@ -2115,4 +1707,164 @@ void MusicLibraryView::paint (juce::Graphics& g)
         g.setFont (tokens::display (20.0f));
         g.drawText ("Add to the library", target.toNearestInt(), juce::Justification::centred);
     }
+}
+
+// ── Smart crate rules, saved points, and the actions tests and tools use ─────
+void MusicLibraryView::editSmartCrate()
+{
+    if (editingRules) return;
+    const int i = selectedCrateIndex();
+    const bool change = i >= 0 && crates[(size_t) i].smart;
+    editingCrate = change ? crates[(size_t) i].id : 0;
+    draftRules = change ? crates[(size_t) i].rules : stemdeck::library::SmartRules();
+    ruleName.setText (change ? crates[(size_t) i].name : juce::String(), false);
+    writeRules (draftRules);
+    editingRules = true;
+    ruleSave.setEnabled (! (draftRules == stemdeck::library::SmartRules()));
+    refreshSmartCrateButton();
+    resized(); repaint();
+    rebuildView();
+    if (isShowing()) (change ? ruleBpmFrom : ruleName).grabKeyboardFocus();
+}
+
+void MusicLibraryView::writeRules (const stemdeck::library::SmartRules& r)
+{
+    auto number = [] (float v) { return v > 0.0f ? juce::String (v, std::abs (v - std::round (v)) < 0.005f ? 0 : 1) : juce::String(); };
+    ruleBpmFrom.setText (number (r.bpmFrom), false);
+    ruleBpmTo.setText (number (r.bpmTo), false);
+    ruleGenre.setText (r.genre, false);
+    ruleAdded.setSelectedId (r.addedWithinDays + 1, juce::dontSendNotification);
+    if (ruleAdded.getSelectedId() == 0) ruleAdded.setText ("Added in " + juce::String (r.addedWithinDays) + " days", juce::dontSendNotification);
+    ruleMixes.setToggleState (r.mixesWithPlaying, juce::dontSendNotification);
+    ruleUnplayed.setToggleState (r.notPlayedYet, juce::dontSendNotification);
+}
+
+void MusicLibraryView::readRules()
+{
+    if (! editingRules) return;
+    auto& r = draftRules;
+    r.bpmFrom = juce::jlimit (0.0f, 999.0f, ruleBpmFrom.getText().getFloatValue());
+    r.bpmTo = juce::jlimit (0.0f, 999.0f, ruleBpmTo.getText().getFloatValue());
+    r.genre = ruleGenre.getText().trim();
+    if (ruleAdded.getSelectedId() > 0) r.addedWithinDays = ruleAdded.getSelectedId() - 1;
+    r.mixesWithPlaying = ruleMixes.getToggleState();
+    r.notPlayedYet = ruleUnplayed.getToggleState();
+    ruleSave.setEnabled (! (r == stemdeck::library::SmartRules()));   // no rule would be every song
+    rebuildView();
+}
+
+void MusicLibraryView::closeRules (bool keep)
+{
+    if (! editingRules) return;
+    const auto rules = draftRules; const auto id = editingCrate;
+    editingRules = false; editingCrate = 0;
+    if (keep) saveSmartCrate (id, ruleName.getText(), rules);
+    refreshSmartCrateButton();
+    resized(); repaint();
+    rebuildView();
+}
+
+void MusicLibraryView::refreshSmartCrateButton()
+{
+    const int i = selectedCrateIndex();
+    smartCrateButton.setButtonText (i >= 0 && crates[(size_t) i].smart ? "Edit rules" : "+ Smart crate");
+    smartCrateButton.setEnabled (! editingRules);
+}
+
+void MusicLibraryView::refreshSavedPoints()
+{
+    const auto* entry = selectedEntry();
+    const auto file = entry != nullptr ? entry->file : juce::File();
+    savedPoints.clear();
+    if (const auto* s = entry != nullptr ? findImported (file.getFullPathName()) : nullptr)
+    {
+        for (const auto& c : s->memoryCues) { SavedPoint p; p.cue = c; savedPoints.push_back (p); }
+        for (const auto& l : s->loops)
+        {
+            SavedPoint p; p.isLoop = true; p.loop = l;
+            p.cue = { -1, l.start, l.name, l.hasColour, l.colour };
+            savedPoints.push_back (p);
+        }
+        std::stable_sort (savedPoints.begin(), savedPoints.end(), [] (const auto& a, const auto& b) { return a.cue.seconds < b.cue.seconds; });
+    }
+    savedPointList.updateContent();
+    if (file != savedPointsFor) { savedPointList.deselectAllRows(); if (! savedPoints.empty()) savedPointList.selectRow (0); }
+    savedPointsFor = file;
+    savedPointList.repaint();
+    refreshSavedPointButtons();
+}
+
+void MusicLibraryView::refreshSavedPointButtons()
+{
+    const int row = savedPointList.getSelectedRow();
+    const bool valid = juce::isPositiveAndBelow (row, (int) savedPoints.size());
+    putOnPadButton.setEnabled (valid);
+    useLoopButton.setEnabled (valid && savedPoints[(size_t) row].isLoop);
+}
+
+juce::String MusicLibraryView::SavedPointModel::getNameForRow (int row)
+{
+    if (! juce::isPositiveAndBelow (row, (int) owner.savedPoints.size())) return {};
+    const auto& p = owner.savedPoints[(size_t) row];
+    return (p.isLoop ? "Loop " : "Cue ") + p.cue.name + (p.cue.name.isEmpty() ? "at " : " at ") + formatLength (p.cue.seconds)
+         + (p.isLoop ? " to " + formatLength (p.loop.end) : juce::String());
+}
+
+void MusicLibraryView::SavedPointModel::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    using namespace stemdeck;
+    if (! juce::isPositiveAndBelow (row, (int) owner.savedPoints.size())) return;
+    const auto& p = owner.savedPoints[(size_t) row];
+    auto r = juce::Rectangle<int> (0, 0, width, height).reduced (0, 1);
+    if (selected) { g.setColour (tokens::c (tokens::bgControlHover)); g.fillRoundedRectangle (r.toFloat(), tokens::radiusInner); }
+    r.reduce (tokens::gap4, 0);
+    // The colour the other app gave it. A small mark only, so it cannot be read as a stem.
+    const auto dot = r.removeFromLeft (10).withSizeKeepingCentre (8, 8).toFloat();
+    if (p.cue.hasColour) { g.setColour (juce::Colour (0xff000000 | p.cue.colour)); g.fillEllipse (dot); }
+    else                 { g.setColour (tokens::c (tokens::fgMuted)); g.drawEllipse (dot.reduced (0.5f), 1.0f); }
+    r.removeFromLeft (tokens::gap5);
+    g.setColour (tokens::c (tokens::fgSecondary));
+    g.setFont (tokens::ui (tokens::tSmall));
+    const auto when = formatLength (p.cue.seconds) + (p.isLoop ? u8 ("\xe2\x80\x93") + formatLength (p.loop.end) : juce::String());
+    g.drawText (when, r.removeFromRight (84), juce::Justification::centredRight);
+    g.setColour (tokens::c (tokens::fgPrimary));
+    g.setFont (tokens::ui (tokens::tBody));
+    g.drawText (p.cue.name.isNotEmpty() ? p.cue.name : juce::String (p.isLoop ? "Loop" : "Cue"), r, juce::Justification::centredLeft, true);
+}
+
+void MusicLibraryView::SavedPointModel::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
+{
+    if (! juce::isPositiveAndBelow (row, (int) owner.savedPoints.size())) return;
+    if (owner.savedPoints[(size_t) row].isLoop) owner.useSelectedLoop(); else owner.putSelectedPointOnPad();
+}
+
+void MusicLibraryView::putSelectedPointOnPad()
+{
+    const int row = savedPointList.getSelectedRow();
+    if (juce::isPositiveAndBelow (row, (int) savedPoints.size()) && onPutCueOnPad) onPutCueOnPad (savedPointsFor, savedPoints[(size_t) row].cue);
+}
+
+void MusicLibraryView::useSelectedLoop()
+{
+    const int row = savedPointList.getSelectedRow();
+    if (juce::isPositiveAndBelow (row, (int) savedPoints.size()) && savedPoints[(size_t) row].isLoop && onUseLoop) onUseLoop (savedPointsFor, savedPoints[(size_t) row].loop);
+}
+
+void MusicLibraryView::setSearchText (const juce::String& text)
+{
+    searchBox.setText (text, false);
+    filterText = text.trim().toLowerCase();
+    rebuildView();
+}
+
+void MusicLibraryView::showFilter (int filterId)
+{
+    smartFilter.setSelectedId (filterId, juce::dontSendNotification);
+    smartFilterId = filterId;
+    rebuildView();
+}
+
+juce::File MusicLibraryView::getShownFile (int row) const
+{
+    return juce::isPositiveAndBelow (row, (int) view.size()) ? entries[(size_t) view[(size_t) row]].file : juce::File();
 }

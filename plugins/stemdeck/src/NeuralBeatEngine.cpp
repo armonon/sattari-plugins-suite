@@ -1,9 +1,11 @@
 #include "NeuralBeatEngine.h"
 #include "BeatGridDecoder.h"
 #include "ModelLocator.h"
+#include "OnnxRuntimeLoader.h"
 
 #if SATTARI_STEMDECK_HAS_ONNX
  #include <onnxruntime_cxx_api.h>
+ #include <sattari_audio_core/SattariOnnxPath.h>
  #include <algorithm>
  #include <cmath>
  #include <mutex>
@@ -86,7 +88,7 @@ struct NeuralBeatEngine::Impl
             options.DisableCpuMemArena();
             options.DisableMemPattern();
             options.SetGraphOptimizationLevel (GraphOptimizationLevel::ORT_ENABLE_ALL);
-            session = std::make_unique<Ort::Session> (*env, modelFile.getFullPathName().toRawUTF8(), options);
+            session = std::make_unique<Ort::Session> (*env, sattari::dsp::onnxPath (modelFile.getFullPathName().toStdString()).c_str(), options);
 
             Ort::AllocatorWithDefaultOptions alloc;
             inputName = session->GetInputNameAllocated (0, alloc).get();
@@ -100,10 +102,10 @@ struct NeuralBeatEngine::Impl
     }
 };
 
-NeuralBeatEngine::NeuralBeatEngine() : impl (std::make_unique<Impl>()) {}
+NeuralBeatEngine::NeuralBeatEngine() : impl (stemdeck::onnxRuntimeReady() ? std::make_unique<Impl>() : nullptr) {}
 NeuralBeatEngine::~NeuralBeatEngine() = default;
 
-bool NeuralBeatEngine::isCompiledIn() noexcept { return true; }
+bool NeuralBeatEngine::isCompiledIn() noexcept { return stemdeck::onnxRuntimeReady(); }
 bool NeuralBeatEngine::isAvailable() const noexcept { return impl && impl->ready; }
 
 juce::File NeuralBeatEngine::defaultModelFile()
@@ -119,7 +121,7 @@ juce::File NeuralBeatEngine::defaultModelFile()
 bool NeuralBeatEngine::loadDefaultModel()
 {
     juce::String msg;
-    return impl->load (defaultModelFile(), msg);
+    return impl != nullptr && impl->load (defaultModelFile(), msg);
 }
 
 void NeuralBeatEngine::cancelPending() noexcept
