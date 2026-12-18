@@ -2,23 +2,39 @@
 // with scripts/release_stemdeck.sh --models would be. One case per run, because engines
 // and words are read once:
 //
-//   StemDeckMissingModels all|demucs|beat|key|analysis|stems|nothing [picture.png]
+//   StemDeckMissingModels <left out> [picture.png]
 //
-// "demucs" keeps the Core ML stems (Apple silicon, macOS 14 or later) and waits for them;
-// the others switch Core ML off, as on an Intel Mac or macOS 13.
+// <left out> is "none" or a comma list of demucs, scnet, beat, key. Add "old" to run as
+// an Intel Mac or macOS 13 would, where the Core ML stems (scnet) cannot run.
+// The release choices in docs/release/MODEL-LICENCES.md, each on a new and an old Mac:
+//   a  none | old                      b  demucs | old,demucs
+//   c  demucs,key | old,demucs,key     d  demucs,scnet,beat,key | old,demucs,scnet,beat,key
+// "busy" makes the Core ML model unreadable for the first 1.2 s, as a busy Mac can: the AI
+// stems must still arrive (one failed read used to switch them off until a restart).
+// "locked" keeps it unreadable until the app has given up, then makes it readable: the next
+// separation must use it again, without a restart.
+// "fingerprint" runs alone: the same model files always give the same fingerprint, while
+// other threads work. Until 2026-12-17 a file name was read after it was freed, and about
+// one fingerprint in some thousand was wrong. That is too rare to fail here every time.
 // The process gets an empty home folder and no demucs command, so copies of the models
-// on this Mac cannot hide the missing one. "all" is the control: if it did not show the
+// on this Mac cannot hide the missing one. "none" is the control: if it did not show the
 // AI results, the other cases would prove nothing.
 // Material: a generated 120 BPM song (kick, bass line, chords, a wavering lead). This
 // checks behaviour, not quality.
 
+#include "TestPlatform.h"
 #include "MainPluginProcessor.h"
 #include "MainPluginEditor.h"
 #include "ModelAvailability.h"
 #include "AppleStemEngine.h"
+#include "StemProvider.h"
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <iostream>
+#include <set>
+#include <sys/stat.h>
+#include <thread>
 
 namespace
 {
@@ -30,6 +46,19 @@ void check (bool ok, const juce::String& what)
 }
 void note (const juce::String& s) { std::cout << "  ..   " << s << std::endl; }
 void pump (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
+
+// The app falls back quietly when the Core ML stems fail, so watch what it logs.
+struct Log : juce::Logger
+{
+    void logMessage (const juce::String& m) override
+    {
+        const juce::ScopedLock l (lock);
+        std::cout << m << std::endl;
+        if (m.contains ("stems unavailable")) gaveUp = true;
+    }
+    juce::CriticalSection lock;
+    std::atomic<bool> gaveUp { false };
+};
 
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 512;
@@ -118,42 +147,122 @@ double differenceDb (juce::AudioBuffer<float> a, const juce::AudioBuffer<float>&
     for (int c = 0; c < 2; ++c) a.addFrom (c, 0, b, c, 0, a.getNumSamples(), -1.0f);
     return rmsDb (a);
 }
+// Every visible word a user can read or hover over, on components (not painted text).
+void gatherWords (juce::Component& c, std::set<juce::String>& words)
+{
+    if (! c.isVisible() || c.getBounds().isEmpty()) return;
+    if (auto* b = dynamic_cast<juce::Button*> (&c)) words.insert (b->getButtonText());
+    if (auto* l = dynamic_cast<juce::Label*> (&c)) words.insert (l->getText());
+    if (auto* t = dynamic_cast<juce::TooltipClient*> (&c)) words.insert (t->getTooltip());
+    if (auto* box = dynamic_cast<juce::ComboBox*> (&c))
+        for (int i = 0; i < box->getNumItems(); ++i) words.insert (box->getItemText (i));
+    words.insert (c.getTitle()); words.insert (c.getDescription()); words.insert (c.getHelpText());
+    for (auto* child : c.getChildren()) gatherWords (*child, words);
+}
+bool namesAi (const juce::String& s)
+{
+    const auto tokens = juce::StringArray::fromTokens (s, " .,:;/()-", "");
+    return tokens.contains ("AI") || s.containsIgnoreCase ("neural") || s.containsIgnoreCase ("demucs") || s.containsIgnoreCase ("separat");
+}
+// The fingerprint is part of the stem cache key, so it may never change for the same files.
+void fingerprintsAgree()
+{
+    const auto dir = juce::File ("/private/tmp").getChildFile ("stemdeck-fingerprint-" + juce::Uuid().toString());
+    dir.createDirectory();
+    for (int i = 0; i < 60; ++i) dir.getChildFile ("part-" + juce::String::repeatedString ("x", i)).replaceWithText ("weights");
+    std::atomic<bool> stop { false };
+    std::vector<std::thread> others;   // they reuse freed text as soon as it is freed
+    for (int k = 0; k < 24; ++k)
+        others.emplace_back ([&] { while (! stop) for (int n = 1; n < 40; ++n) juce::String s (juce::String::repeatedString ("#", n)); });
+    const auto first = StemProvider::modelFingerprint (dir);
+    int wrong = 0;
+    for (int i = 0; i < 1000; ++i) if (StemProvider::modelFingerprint (dir) != first) ++wrong;
+    stop = true;
+    for (auto& t : others) t.join();
+    check (first.isNotEmpty() && wrong == 0, "the same files give the same fingerprint: " + juce::String (wrong) + " of 1000 differ");
+    dir.getChildFile ("part-x").replaceWithText ("weightz");
+    check (StemProvider::modelFingerprint (dir) != first, "control: a changed file changes it");
+   #ifdef STEMDECK_TEST_COREML_MODEL
+    if (const auto given = juce::SystemStats::getEnvironmentVariable ("EXPECT_MODEL_FINGERPRINT", {}); given.isNotEmpty())
+        check (StemProvider::modelFingerprint (juce::File (STEMDECK_TEST_COREML_MODEL)).startsWith (given), "stems made before 2026-12-17 stay valid");
+   #endif
+    dir.deleteRecursively();
+}
 } // namespace
 
 int main (int argc, char** argv)
 {
-    const juce::String which = argc > 1 ? argv[1] : "nothing";
-    const bool beatOut = which == "beat" || which == "analysis" || which == "nothing";
-    const bool keyOut  = which == "key"  || which == "analysis" || which == "nothing";
-    const bool stemsOut = which == "stems" || which == "nothing";
-    const bool demucsOut = which == "demucs";
-    if (! (beatOut || keyOut || stemsOut || demucsOut || which == "all")) { std::cerr << "unknown case\n"; return 2; }
+    const juce::String which = argc > 1 ? argv[1] : "none";
+    if (which == "fingerprint")
+    {
+        fingerprintsAgree();
+        std::cout << (failures == 0 ? "MISSING_MODELS_OK" : "MISSING_MODELS_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
+    const auto list = juce::StringArray::fromTokens (which, ",", "");
+    for (const auto& word : list)
+        if (! juce::StringArray { "none", "old", "busy", "locked", "demucs", "scnet", "beat", "key" }.contains (word)) { std::cerr << "unknown case\n"; return 2; }
+    const bool beatOut = list.contains ("beat"), keyOut = list.contains ("key"), demucsOut = list.contains ("demucs");
+    const bool scnetOut = list.contains ("scnet"), oldMac = list.contains ("old");
+    const bool coreMl = ! scnetOut && ! oldMac;          // stems from the Core ML model
+    const bool stemsOut = demucsOut && ! coreMl;         // no AI stems at all
 
     // Before anything asks for a folder: an empty home, and only the wanted models.
-    const auto sandbox = juce::File ("/private/tmp").getChildFile ("stemdeck-missing-" + juce::Uuid().toString());
+    const auto sandbox = testplatform::shortTempFolder().getChildFile ("stemdeck-missing-" + juce::Uuid().toString());
     sandbox.createDirectory();
     const auto gone = sandbox.getChildFile ("not-there");
     const juce::File models (STEMDECK_TEST_MODELS_DIR);
-    auto put = [] (const char* name, const juce::String& value) { setenv (name, value.toRawUTF8(), 1); };
+    auto put = [] (const char* name, const juce::String& value) { testplatform::setEnvironment (name, value); };
     auto model = [&] (const char* name, const char* file, bool out) { put (name, (out ? gone : models.getChildFile (file)).getFullPathName()); };
     put ("CFFIXED_USER_HOME", sandbox.getFullPathName());
     put ("SATTARI_STEMDECK_STEM_CACHE", sandbox.getChildFile ("stems").getFullPathName());
     put ("SATTARI_STEMDECK_SEPARATOR_CMD", "none");
-    put ("SATTARI_STEMDECK_COREML", demucsOut ? "1" : "0");
+    put ("SATTARI_STEMDECK_COREML", oldMac ? "0" : "1");
    #ifdef STEMDECK_TEST_COREML_MODEL
-    put ("SATTARI_STEMDECK_COREML_MODEL", STEMDECK_TEST_COREML_MODEL);
+    put ("SATTARI_STEMDECK_COREML_MODEL", scnetOut ? gone.getFullPathName() : juce::String (STEMDECK_TEST_COREML_MODEL));
    #endif
-    model ("SATTARI_STEMDECK_NEURAL_MODEL", "neural-model.onnx", stemsOut || demucsOut);
+    model ("SATTARI_STEMDECK_NEURAL_MODEL", "neural-model.onnx", demucsOut);
     model ("SATTARI_STEMDECK_BEAT_MODEL", "beat-model.onnx", beatOut);
     model ("SATTARI_STEMDECK_KEY_MODEL", "keynet.onnx", keyOut);
 
     juce::ScopedJuceInitialiser_GUI gui;
+    static Log log;
+    juce::Logger::setCurrentLogger (&log);
     std::cout << "left out: " << which << std::endl;
     if (! NeuralBeatEngine::isCompiledIn()) { std::cout << "SKIP: built without ONNX\n"; return 77; }
     for (const char* file : { "neural-model.onnx", "beat-model.onnx", "keynet.onnx" })
         if (! models.getChildFile (file).existsAsFile()) { std::cout << "SKIP: no models/" << file << "\n"; return 77; }
-    if (demucsOut && ! AppleStemEngine::defaultModelFile().isDirectory()) { std::cout << "SKIP: no Core ML stems here\n"; return 77; }
+    if (coreMl && ! AppleStemEngine::defaultModelFile().isDirectory()) { std::cout << "SKIP: no Core ML stems here\n"; return 77; }
     const auto song = makeSong (sandbox);
+    std::thread unblock;
+    const bool locked = list.contains ("locked");
+    if (locked || list.contains ("busy"))
+    {
+        const auto copy = sandbox.getChildFile ("scnet_coreml.mlmodelc");
+        AppleStemEngine::defaultModelFile().copyDirectoryTo (copy);
+        put ("SATTARI_STEMDECK_COREML_MODEL", copy.getFullPathName());
+        const auto path = copy.getChildFile ("metadata.json").getFullPathName().toStdString();
+        check (::chmod (path.c_str(), 0) == 0, "the model cannot be read at first");
+        if (! locked) unblock = std::thread ([path] { juce::Thread::sleep (1200); ::chmod (path.c_str(), 0644); });
+        else
+        {
+            Rig rig;
+            check (rig.load (song), "the song loads and is playable");
+            check (rig.waitFor ([&] { return log.gaveUp.load(); }, 120.0), "the app gives the Core ML stems up for this song");
+            check (rig.waitFor ([&] { return ! rig.p->getDeckStemReadiness (0).working; }, 300.0), "and finishes without them");
+            check (rig.p->getDeckStemReadiness (0).canPrepare, "Get stems still works");
+            ::chmod (path.c_str(), 0644);
+            rig.p->requestDeckAiStemsAsync (0);
+            check (rig.waitFor ([&] { return rig.p->getDeckStemReadiness (0).progress >= 0.999f; }, 400.0), "the next try gets AI stems, with no restart");
+        }
+    }
+    if (locked)
+    {
+        juce::Logger::setCurrentLogger (nullptr);
+        sandbox.deleteRecursively();
+        std::cout << (failures == 0 ? "MISSING_MODELS_OK" : "MISSING_MODELS_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
 
     {   // ── Beats, tempo and key ──────────────────────────────────────────────
         Rig rig;
@@ -207,20 +316,20 @@ int main (int argc, char** argv)
         std::unique_ptr<juce::AudioProcessorEditor> editor (rig.p->createEditor());
         auto* ed = dynamic_cast<MainPluginEditor*> (editor.get());
         check (ed != nullptr, "the window opens");
+        auto picture = [&] (const char* tag)
+        {
+            pump (600);
+            if (argc < 3) return;
+            const juce::File base (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+            const auto file = base.getSiblingFile (base.getFileNameWithoutExtension() + "-" + tag + ".png");
+            file.deleteFile();
+            juce::FileOutputStream out (file);
+            juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), out);
+        };
         if (ed != nullptr)
         {
             using Page = stemdeck::blocks::BlocksTrackToolsView;
             ed->setSize (1280, 800);
-            auto picture = [&] (const char* tag)
-            {
-                pump (600);
-                if (argc < 3) return;
-                const juce::File base (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
-                const auto file = base.getSiblingFile (base.getFileNameWithoutExtension() + "-" + tag + ".png");
-                file.deleteFile();
-                juce::FileOutputStream out (file);
-                juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), out);
-            };
             picture ("board");
             if (auto* wave = dynamic_cast<stemdeck::WaveformRegion*> (ed->findChildWithID ("deckA-waveform")))
             {
@@ -228,10 +337,10 @@ int main (int argc, char** argv)
                 const auto early = wave->getStemPeaks (2);
                 check (rig.waitFor ([&] { return drawn (0) && drawn (1) && drawn (2) && drawn (3); }, 20.0), "no stem is drawn as empty");
                 picture ("board");
-                if (demucsOut)
+                if (coreMl)
                 {
                     const bool whole = rig.waitFor ([&] { return rig.p->getDeckStemReadiness (0).progress >= 0.999f; }, 400.0);
-                    check (whole, "AI stems arrive without Demucs");
+                    check (whole, "AI stems arrive from the Core ML model");
                     check (rig.waitFor ([&] { return wave->getStemPeaks (2) != early && wave->getStemPeaks (2) != wave->getStemPeaks (1); }, 30.0),
                            "each block then shows its own stem");
                     picture ("board-finished");
@@ -246,13 +355,43 @@ int main (int argc, char** argv)
             {
                 note ("the page says: \"" + page->statusWords() + "\"");
                 check (page->act (Page::getStems).isEnabled() == ! stemsOut, stemsOut ? "Get stems is greyed out" : "Get stems works");
-                if (stemsOut) check (page->statusWords().startsWith (stemdeck::noAiStemsWords()), "and the page says why");
+                if (stemsOut)
+                {
+                    check (page->statusWords().startsWith (stemdeck::noAiStemsWords()), "and the page says why");
+                    check (stemdeck::noAiStemsWords().contains ("macOS 14") == ! scnetOut, "a newer Mac is suggested only if it would help");
+                }
             }
             if (stemsOut)
             {
                 rig.p->requestDeckAiStemsAsync (0);   // what the old screens' buttons would do
                 check (rig.waitFor ([&] { return rig.p->getDeckStemReadiness (0).hasStemAudio; }, 60.0), "asking anyway still leaves quick stems");
             }
+        }
+        if (ed != nullptr)
+        {   // ── No screen may promise a model that is not here ────────────────
+            using S = MainPluginEditor::PrimarySurface;
+            std::set<juce::String> words;
+            auto visit = [&] (const char* tag) { pump (400); gatherWords (*ed, words); picture (tag); };
+            for (const auto& [surface, tag] : { std::pair { S::perform, "perform" }, { S::library, "library" }, { S::mixer, "mixer" },
+                                                { S::arranger, "arrange" }, { S::session, "session" }, { S::files, "files" } })
+            { ed->selectPrimarySurface (surface); visit (tag); }
+            ed->showChannelDetail (0); visit ("detail");
+            ed->selectPrimarySurface (S::perform);
+            if (auto* tools = ed->findChildWithID ("blocks-tools"))
+            {
+                ed->setMasterDetailVisible (true, false);
+                visit ("master");
+                ed->setMasterDetailVisible (true, true);
+                visit ("tools");
+                check (tools->isVisible(), "the Tools page opens");
+                const auto foot = dynamic_cast<stemdeck::blocks::BlocksToolsView*> (tools)->statusWords();
+                note ("Tools says: \"" + foot + "\"");
+                check ((foot == stemdeck::missingAnalysisWords()) == (beatOut || keyOut), "Tools names a missing beat or key model, and only then");
+            }
+            for (const auto& w : words) if (namesAi (w)) note ("on screen: \"" + w + "\"");
+            if (stemsOut && beatOut && keyOut)
+                for (const auto& w : words)
+                    if (namesAi (w)) check (w.contains (stemdeck::noAiStemsWords()) || w == stemdeck::missingAnalysisWords(), "honest: \"" + w + "\"");
         }
         editor.reset();
     }
@@ -266,6 +405,9 @@ int main (int argc, char** argv)
         const double ms = juce::Time::getMillisecondCounterHiRes() - t;
         check (ms < 15000.0, "closing right after a load takes " + juce::String (ms, 0) + " ms");
     }
+    if (unblock.joinable()) unblock.join();
+    if (coreMl) check (! log.gaveUp, "the Core ML stems were never given up");
+    juce::Logger::setCurrentLogger (nullptr);
     sandbox.deleteRecursively();
     std::cout << (failures == 0 ? "MISSING_MODELS_OK" : "MISSING_MODELS_FAILED") << std::endl;
     return failures == 0 ? 0 : 1;

@@ -608,15 +608,17 @@ void MainPluginEditor::configureDeckStrip (int i)
         grid.addItem (9, "Clear user warp anchors",
                       ! processorRef.getDeckUserWarpMarkers (i).empty());
         grid.addSeparator();
-        grid.addItem (10, "Undo beat-grid edit",
-                      processorRef.canUndoDeckBeatGridEdit());
-        grid.addItem (11, "Redo beat-grid edit",
-                      processorRef.canRedoDeckBeatGridEdit());
+        // The app's one history: the last thing done, whatever it was.
+        grid.addItem (10, undoStepName (false).isEmpty() ? juce::String ("Undo") : "Undo: " + undoStepName (false), history.canUndo() && ! takeIsRunning());
+        grid.addItem (11, undoStepName (true).isEmpty() ? juce::String ("Redo") : "Redo: " + undoStepName (true), history.canRedo() && ! takeIsRunning());
         grid.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (deckStrips[(size_t) i].get()),
             [safe = juce::Component::SafePointer<MainPluginEditor> (this), i, prefix, getFloat, setFloat]
             (int result)
             {
                 if (safe == nullptr || result <= 0) return;
+                if (result == 1) safe->beginGridEdit (i, "Set downbeat");
+                else if (result == 2 || result == 3) safe->beginGridEdit (i, "Nudge grid");
+                else if (result >= 4 && result <= 6) safe->beginGridEdit (i, "Change tempo reading");
                 if (result == 1)
                 {
                     const float bpm = juce::jmax (1.0f, getFloat (prefix + "Bpm"));
@@ -643,7 +645,7 @@ void MainPluginEditor::configureDeckStrip (int i)
                 }
                 else if (result == 7)
                 {
-                    safe->processorRef.beginDeckBeatGridEdit (i, "reset beat grid");
+                    safe->beginGridEdit (i, "Reset beat grid");
                     safe->processorRef.clearDeckUserWarpMarkers (i);
                     const auto analysis = safe->processorRef.getDeckActiveAnalysis (i);
                     if (analysis.detectedBpm > 1.0f)
@@ -661,19 +663,19 @@ void MainPluginEditor::configureDeckStrip (int i)
                 }
                 else if (result == 8)
                 {
-                    safe->processorRef.beginDeckBeatGridEdit (i, "add warp anchor");
+                    safe->beginGridEdit (i, "Add warp anchor");
                     safe->processorRef.addDeckUserWarpMarker (
                         i, safe->processorRef.getDeckPlayheadSeconds (i));
                 }
                 else if (result == 9)
                 {
-                    safe->processorRef.beginDeckBeatGridEdit (i, "clear warp anchors");
+                    safe->beginGridEdit (i, "Clear warp anchors");
                     safe->processorRef.clearDeckUserWarpMarkers (i);
                 }
                 else if (result == 10)
-                    safe->processorRef.undoDeckBeatGridEdit();
+                    safe->undoLastAction();
                 else if (result == 11)
-                    safe->processorRef.redoDeckBeatGridEdit();
+                    safe->redoLastAction();
             });
     };
 

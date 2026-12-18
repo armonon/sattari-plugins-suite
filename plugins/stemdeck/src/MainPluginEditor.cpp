@@ -126,8 +126,13 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     addAndMakeVisible (settingsButton);
 
     setupButton (commandButton);
+   #if JUCE_WINDOWS
+    commandButton.setButtonText ("Search  Ctrl K");
+    commandButton.setTooltip ("Search every Songboard action (Ctrl-K)");
+   #else
     commandButton.setButtonText (u8 ("Search  \xe2\x8c\x98K"));
     commandButton.setTooltip ("Search every Songboard action (Command-K)");
+   #endif
     commandButton.onClick = [this] { showCommandPalette(); };
     addAndMakeVisible (commandButton);
 
@@ -394,7 +399,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         };
         deckWaveRegions[(size_t) i]->onBeginWarpEdit = [this, i]
         {
-            processorRef.beginDeckBeatGridEdit (i, "warp correction");
+            beginGridEdit (i, "Warp correction");
         };
         deckWaveRegions[(size_t) i]->onAddWarpMarkerNorm = [this, i] (float norm)
         {
@@ -1178,10 +1183,10 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     nextTakeButton.onClick = [this] { selectPerformanceTake (1); };
     addAndMakeVisible (nextTakeButton);
     setupButton (undoButton);
-    undoButton.onClick = [this] { arrangementView.undo(); };
+    undoButton.onClick = [this] { undoLastAction(); };
     addAndMakeVisible (undoButton);
     setupButton (redoButton);
-    redoButton.onClick = [this] { arrangementView.redo(); };
+    redoButton.onClick = [this] { redoLastAction(); };
     addAndMakeVisible (redoButton);
     setupButton (arrZoomOutButton);
     arrZoomOutButton.setTooltip ("Zoom out");
@@ -1445,7 +1450,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     aiMasterAmount.setPopupDisplayEnabled (true, true, this);
     aiMasterAmount.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
     aiMasterAmount.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() / 100.0; };
-    aiMasterAmount.setTooltip ("AI master depth: how strongly it pushes toward the target (0 = off, 100% = full).");
+    aiMasterAmount.setTooltip ("Auto-master depth: how strongly it pushes toward the target (0 = off, 100% = full).");
     aiMasterAmount.setColour (juce::Slider::rotarySliderFillColourId,
                               stemdeck::tokens::c (stemdeck::tokens::effects).withAlpha (0.7f));
     addAndMakeVisible (aiMasterAmount);
@@ -1584,6 +1589,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     addAndMakeVisible (launchAllButton);
 
     // Wire follow-action popup request from ArrangementRecorderView
+    wireHistory();
     arrangementView.onFollowActionRequest = [this] (int lane, int clip) { showFollowActionMenu (lane, clip); };
     arrangementView.onRouteRequest = [this] (int lane)
     {
@@ -1663,8 +1669,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     };
     recordingHealthBar.onUndo = [this]
     {
-        if (arrangementView.canUndo())
-            arrangementView.undo();
+        undoLastAction();
     };
     recordingHealthBar.onClearClip = [this]
     {
@@ -1957,6 +1962,7 @@ void MainPluginEditor::showMasterDeckMenu()
 
 void MainPluginEditor::loadLastArrangementIntoView (juce::String statusLine)
 {
+    if (! restoringHistory) { landTake ([&] { loadLastArrangementIntoView (statusLine); }); return; }
     const auto masterRec = processorRef.getMasterRecordingTarget();
     const auto canonicalArrangement = processorRef.getLastArrangementFile();
     std::array<juce::File, MainPluginProcessor::numDecks> decks;

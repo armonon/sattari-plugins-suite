@@ -716,9 +716,12 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
        parameter writes, 219 seek, loop and mute moves: **0 dropped, replay
        sample-identical.** One machine, one mix of moves. The block copy (339 parameters)
        costs about 3 us in a standalone copy of the loop.
-     - Contract suite 2026-12-17: 80 of 81. `StemDeckAutoStemLoad` failed and has since been
-       fixed (it passes in a separate build folder); the full suite has not been rerun since.
-     - Old streams replay as they always did, one block early included.
+     - Contract suite 2026-12-17, 12:17: 87 of 87.
+     - Old streams replay as they always did, one block early included. `StemDeckOldTakes`:
+       25 takes recorded by the code at `239424f` (generated click track, fixed grid, all four
+       sync modes, jumps, loops, cues, nudges, two channels) replay sample-identical. Not
+       covered: hosted plug-ins, AI stems, real songs. On another processor or macOS version
+       the test checks song position only.
      - **Reading state back right after a dispatched non-parameter move during a take
        gives the old value until the next block.** With no audio running it applies at once.
      - Not exact: hosted plug-in parameters and per-insert bypass, adding or removing a

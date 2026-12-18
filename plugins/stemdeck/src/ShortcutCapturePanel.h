@@ -67,7 +67,12 @@ public:
                     juce::Justification::centredLeft);
         g.setColour (tokens::c (tokens::fgMuted));
         g.setFont (juce::FontOptions (12.0f));
-        g.drawText ("Esc cancels. System shortcuts such as Command-Q stay protected.",
+       #if JUCE_WINDOWS
+        const char* const note = "Esc cancels.";
+       #else
+        const char* const note = "Esc cancels. System shortcuts such as Command-Q stay protected.";
+       #endif
+        g.drawText (note,
                     text.removeFromTop (24), juce::Justification::centredLeft);
     }
 

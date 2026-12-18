@@ -5,6 +5,8 @@
 #include <sattari_audio_core/SattariBranding.h>
 #include <sattari_audio_core/SattariLookAndFeel.h>
 #include <sattari_audio_core/SattariPresetManager.h>
+#include "BarGrid.h"
+#include "EditHistory.h"
 #include "DeckPlayer.h"
 #include "MainPluginProcessor.h"
 #include "MixerSection.h"
@@ -31,6 +33,8 @@
 #include "BlocksChannelView.h"
 #include "BlocksMasterView.h"
 #include "BlocksToolsView.h"
+#include "BlocksExportView.h"
+#include "MixTracklist.h"
 #include "BlocksTrackToolsView.h"
 #include "BlocksSourceView.h"
 #include "TempoPanel.h"
@@ -54,6 +58,8 @@
 
 struct StemDeckArrangementTestAccess;
 class MobileArrangementView;
+
+namespace stemdeck::offline { struct ExportControl; struct MixdownClip; }
 
 class MainPluginEditor final : public juce::AudioProcessorEditor,
                                public juce::DragAndDropContainer,
@@ -286,6 +292,10 @@ private:
             // was performed at. File time is take time. Null for ordinary clips.
             std::shared_ptr<const stemdeck::stemprint::Region> performed;
             int          sourceChannel = -1;
+            // Handovers moved since the take: from (or up to) `at` in file time, this
+            // block's tone curves play `by` later. The level is already in `performed`.
+            struct ToneShift { double at = 0.0, by = 0.0; bool after = true, movedEnd = false; };
+            std::vector<ToneShift> toneShifts;
             bool canLoopExtend() const noexcept
             {
                 return loopPeriodSeconds > 0.0
@@ -430,13 +440,14 @@ private:
                                                           smartMode,
                                                           smartOn,
                                                           limiterCeilingDb,
-                                                          tempoBpm;   // performed master tempo (tempo re-export)
+                                                          tempoBpm,   // performed master tempo (tempo re-export)
+                                                          clockBeat, clockBpm;   // where the beat was, and the tempo there (bar lines)
             bool empty() const noexcept
             {
                 return gainDb.empty() && fxX.empty() && fxY.empty()
                     && smartAmount.empty() && smartMode.empty()
                     && smartOn.empty() && limiterCeilingDb.empty()
-                    && tempoBpm.empty();
+                    && tempoBpm.empty() && clockBeat.empty();
             }
         };
         struct LaneSnapshot
@@ -491,11 +502,51 @@ private:
         bool handOverAt (int lane, int clip, double timelineSeconds);
         LaneSnapshot captureLaneState (int laneIndex) const;
         LaneSnapshot captureFullState() const;   // whole arrangement (for cross-lane moves)
-        void commitEdit (LaneSnapshot before);
+        // `label` names the edit for Undo: what was done, in a few words.
+        void commitEdit (LaneSnapshot before, const juce::String& label = "Arrangement edit");
         bool canUndo() const noexcept { return ! undoStack.empty(); }
         bool canRedo() const noexcept { return ! redoStack.empty(); }
         void undo();
         void redo();
+        void restoreSnapshot (const LaneSnapshot&);          // no undo step of its own
+        // The app-wide history (MainPluginEditor_Undo.cpp) keeps the order of edits. It
+        // hears of every edit here, and Undo on this view asks it first. Unset on the
+        // phone, where undo() and redo() stand alone.
+        std::function<void (const juce::String& label)> onEditCommitted;
+        std::function<void()> onHistoryCleared;
+        std::function<void (bool redo)> onUndoRequest;
+        std::function<juce::String (bool redo)> undoStepName;   // empty: nothing to undo
+        struct UndoStacks { std::vector<LaneSnapshot> undo, redo; };
+        UndoStacks takeUndoStacks() { return { std::exchange (undoStack, {}), std::exchange (redoStack, {}) }; }
+        void setUndoStacks (UndoStacks s) { undoStack = std::move (s.undo); redoStack = std::move (s.redo); }
+        void clearRedo() { redoStack.clear(); }
+        int undoDepth() const noexcept { return (int) undoStack.size(); }
+        void dropOldestUndo (int n) { undoStack.erase (undoStack.begin(), undoStack.begin() + juce::jlimit (0, (int) undoStack.size(), n)); }
+        void reloadClipThumbs();
+
+        // ---- Handovers (MainPluginEditor_ArrangementStems.cpp) ----
+        // One channel giving way to the next, over every stem: the edges of both songs'
+        // blocks that fall inside it. Moving it moves all of them by the same amount.
+        struct Handover
+        {
+            struct Edge { int lane = -1, clip = -1; bool start = false, end = false, outgoing = false; };
+            int from = -1, to = -1;                  // channels
+            double start = 0.0, end = 0.0;           // timeline
+            std::vector<Edge> edges;
+        };
+        std::vector<Handover> handovers() const;
+        struct HandoverLimits { double earliest = 0.0, latest = 0.0; juce::String early, late; };   // why it stops there
+        // `slide`: the incoming song, and the mix after it, move along in time. Without it
+        // both songs stay where they are and only the handover moves across them.
+        HandoverLimits handoverLimits (const Handover&, bool slide) const;
+        void moveHandover (const Handover&, double by, bool slide);
+        // The songs on the stem rows: one play of one track on one channel.
+        struct SongPass { int channel = -1; juce::String title; double start = 0.0, end = 0.0, from = 0.0, until = 0.0, shift = 0.0;
+                          std::vector<std::pair<int, int>> clips; };
+        std::vector<SongPass> songPasses() const;
+        stemdeck::blocks::BarGrid barGrid (double fallbackBpm) const;
+        juce::String barGridKey (double fallbackBpm) const;   // changes when barGrid() would
+        void runInBackground (std::unique_ptr<juce::ThreadPoolJob>) const;
 
         std::function<void(int)> onClearDeckRequest;
         std::function<void(int)> onStopDeckRequest;   // stop the deck's transport (launcher Stop)
@@ -556,7 +607,7 @@ private:
             if (std::abs (laneGainDb[(size_t) lane] - clamped) < 1.0e-6f) return;
             auto before = captureFullState();
             laneGainDb[(size_t) lane] = clamped;
-            commitEdit (std::move (before));
+            commitEdit (std::move (before), "Row level");
             if (onLaneMixChanged) onLaneMixChanged();
             repaint();
         }
@@ -619,7 +670,7 @@ private:
             if (! juce::isPositiveAndBelow (lane, numEditableLanes)) return;
             auto before = captureFullState();
             laneMuted[(size_t) lane] = ! laneMuted[(size_t) lane];
-            commitEdit (std::move (before));
+            commitEdit (std::move (before), laneMuted[(size_t) lane] ? "Silence row" : "Bring row back");
             if (onLaneMixChanged) onLaneMixChanged();
             repaint();
         }
@@ -628,7 +679,7 @@ private:
             if (! juce::isPositiveAndBelow (lane, numEditableLanes)) return;
             auto before = captureFullState();
             laneSoloed[(size_t) lane] = ! laneSoloed[(size_t) lane];
-            commitEdit (std::move (before));
+            commitEdit (std::move (before), laneSoloed[(size_t) lane] ? "Solo row" : "Solo off");
             if (onLaneMixChanged) onLaneMixChanged();
             repaint();
         }
@@ -830,6 +881,7 @@ private:
 
         std::vector<LaneSnapshot> undoStack;
         std::vector<LaneSnapshot> redoStack;
+        void stepHistory (std::vector<LaneSnapshot>& from, std::vector<LaneSnapshot>& to);
 
         // ---- Clip launcher state (beat-quantized transitions) ----
         std::array<SlotState, numEditableLanes> slotStates {};
@@ -955,7 +1007,7 @@ private:
     std::array<juce::TextButton, 4> masterStemMutes;
     std::array<juce::TextButton, 4> masterStemSolos;
     juce::TextButton keyLockAllButton { "Key Lock" };
-    juce::TextButton aiMasterButton { "AI Master" };
+    juce::TextButton aiMasterButton { "Auto master" };
     juce::ComboBox aiMasterMode;
     juce::Slider aiMasterAmount;   // depth of the auto-master (smartMasterAmount), was hardwired 0.8
     juce::TextButton rbxExportButton { "Export XML" };
@@ -964,6 +1016,9 @@ private:
     RekordboxIO::CueMap importedCues;   // path → cues, persisted; applied on deck load
     std::array<juce::String, MainPluginProcessor::numDecks> lastCuePaths;
     void applyImportedCues (int deckIndex);
+    // From the Library's song details. pad -1: the first free one, or ask.
+    void putSavedCueOnPad (const juce::File& song, const stemdeck::djimport::Cue&, int pad = -1);
+    void useSavedLoop (const juce::File& song, const stemdeck::djimport::Loop&);
     // rekordbox .xml, Traktor .nml or a _Serato_ folder: crates into the library,
     // hot cues into the cue store. Returns the status line it showed.
     juce::String importDjLibrary (const juce::File& chosen);
@@ -1042,6 +1097,7 @@ private:
     stemdeck::blocks::BlocksChannelView channelPage;
     stemdeck::blocks::BlocksMasterView masterPage;
     stemdeck::blocks::BlocksToolsView toolsPage;
+    stemdeck::blocks::BlocksExportView exportPage;      // MainPluginEditor_Export.cpp
     stemdeck::blocks::BlocksTrackToolsView trackToolsPage;
     stemdeck::blocks::BlocksSourceView sourcePage;
     juce::String trackToolsNote;                // what the last MIDI export found
@@ -1082,14 +1138,27 @@ private:
     juce::TextButton arrangeBlocksButton { "Blocks" };
     bool arrangeDetailOpen = false;             // the full track timeline is showing
     int blockLane = -1, blockClip = -1;         // selected block
-    double blockDragApplied = 0.0;
+    double blockDragFrom = 0.0;                 // where the dragged edge was
+    bool blockDragMoved = false, blockDragEnd = true;
+    int handoverSelected = -1;                  // index into blockHandovers; -1 = a block or nothing
+    std::vector<ArrangementRecorderView::Handover> blockHandovers;
+    struct HandoverDrag { bool active = false; ArrangementRecorderView::Handover what; double by = 0.0; bool slide = false; };
+    HandoverDrag handoverDrag;
+    std::shared_ptr<const stemdeck::blocks::BarGrid> takeGrid;   // rebuilt only when its inputs change
+    juce::String takeGridKey;
+    const stemdeck::blocks::BarGrid& refreshTakeGrid();
+    juce::String moveHandoverTo (const ArrangementRecorderView::Handover&, double wanted, stemdeck::blocks::BarGrid::Unit, bool slide);
+    juce::String handoverName (const ArrangementRecorderView::Handover&) const;
+    void addSongSections (stemdeck::blocks::ArrangeModel&, const stemdeck::blocks::BarGrid&);
+    struct SongEnergy { std::atomic<bool> ready { false }; std::vector<float> bars; };
+    std::map<juce::String, std::shared_ptr<SongEnergy>> songEnergies;
     ArrangementRecorderView::LaneSnapshot blockDragBefore;
     bool wantsBlocksArrange() const;
     void layoutBlocksArrange();
     void wireBlocksArrange();
     void refreshBlocksArrange();
     void serviceStemPrints();
-    void editBlock (const std::function<bool()>& edit);   // one undo step, heard at once
+    void editBlock (const juce::String& label, const std::function<bool()>& edit);   // one undo step, heard at once
     void refreshChannelBoard();
     void pushBoardPeaks (int deckSlot);
     bool deckHasWholeStems (int deckSlot) const;   // finished stems, not pieces or quick stems
@@ -1110,6 +1179,30 @@ private:
     void showDiagnostics();
     void showOnboarding (bool force = false);
     void showExportCenter();
+    // ── Export (MainPluginEditor_Export.cpp) ─────────────────────────────────
+    void exportMixStems();
+    void exportLiveSet();
+    void exportTracklist();
+    double arrangementStamp() const;
+    void wireExportPage();
+    void layoutExportPage();
+    void refreshExportPage();
+    void closeExportPage();
+    void chooseExportDestination (const juce::String& title, const juce::File& suggested, const juce::String& wildcard, std::function<void (juce::File)> use);
+    juce::File exportFolderSuggestion() const;
+    bool exportIsBusy();
+    std::shared_ptr<stemdeck::offline::ExportControl> beginExport (const juce::String& stage);
+    void showExportResult (const juce::String& words, bool warns, const juce::File& file = {});
+    bool mixdownClipFor (int lane, const ArrangementRecorderView::LaneClip&, stemdeck::offline::MixdownClip&) const;
+    std::vector<std::pair<double, double>> performedTempoCurve() const;      // seconds, bpm; never empty
+    stemdeck::session::MixTracklist arrangementTracklist (double targetBpm) const;   // 0 = as performed
+    std::shared_ptr<stemdeck::offline::ExportControl> activeExport;          // the one running, or null
+    struct { juce::File file; double targetBpm = 0.0, stamp = 0.0; } lastMixExport;       // what a cue sheet is for
+    juce::String exportResult; bool exportResultWarns = false; juce::File exportResultFile;
+    stemdeck::session::MixTracklist exportList; double exportListStamp = 0.0;
+    int exportMissing = 0; bool exportHasParts = false, exportHasSound = false, exportPageOpen = false;
+    std::function<juce::File (const juce::File& suggested)> exportDestinationForTests;
+    std::function<void (bool ok, const juce::File&)> onExportFinished;       // tests
     void showPerformanceFlow();
     void exportArrangementMixdown (double targetBpm = 0.0);   // 0 = performed tempo
     // The same export written to a given file, no chooser: for tools and tests.
@@ -1134,10 +1227,31 @@ private:
     juce::String buildDiagnosticsReport() const;
     static juce::File onboardingMarkerFile();
     void checkpointSessionUndo (const juce::String& label);
-    void undoSessionAction();
-    void redoSessionAction();
-    std::vector<juce::ValueTree> sessionUndoStack, sessionRedoStack;
-    bool restoringSessionUndo = false;
+    // One Undo for the whole app, in the order things were done (MainPluginEditor_Undo.cpp).
+    void undoLastAction();
+    void redoLastAction();
+    bool stepHistory (bool redo);
+    bool takeIsRunning() const;
+    void wireHistory();
+    void refreshUndoControls();
+    juce::String undoStepName (bool redo) const;
+    // A take recorded or switched to is one step: undo shows the arrangement from before
+    // it again. The recording itself stays in the list of takes.
+    juce::ValueTree captureTakeState() const;
+    void showTakeState (const juce::ValueTree&);
+    void replaceArrangement (const std::function<void()>&);      // keeps the steps recorded before it
+    void landTake (const std::function<void()>& load);
+    void pushTakeStep (const juce::String& label, juce::ValueTree before);
+    juce::ValueTree beforeTake;                                  // set when recording clears the board
+    void beginGridEdit (int deckSlot, const juce::String& label);   // call before changing the grid
+    stemdeck::EditHistory history;
+    // Undoing or redoing a project step reloads the songs, and a song that finishes
+    // loading sets its channel's tempo from its analysis. The grid the step restored
+    // is put back over that, for a while, until the next step or grid edit.
+    juce::Array<juce::ValueTree> gridsAfterRestore;
+    double gridsAfterRestoreUntilMs = 0.0;
+    void holdRestoredGrids();
+    bool restoringHistory = false;       // a step is being performed: nothing it causes is a new step
     static juce::File sessionSnapshotsDirectory();
     juce::ValueTree makeProjectState() const;
     void restoreProjectState (

@@ -39,6 +39,7 @@
 #include <sattari_audio_core/SattariHpcpChroma.h>
 #include <sattari_audio_core/SattariKeyNet.h>
 #include "ModelLocator.h"
+#include "OnnxRuntimeLoader.h"
 
 class NeuralKeyEngine
 {
@@ -74,7 +75,7 @@ public:
     bool loadDefaultModel()
     {
         const auto f = defaultModelFile();
-        if (! f.existsAsFile())
+        if (! f.existsAsFile() || ! stemdeck::onnxRuntimeReady())
             return false;
         return keyNet.loadModel (f.getFullPathName().toStdString());
     }

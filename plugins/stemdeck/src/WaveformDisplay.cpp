@@ -1,37 +1,27 @@
 #include "WaveformDisplay.h"
 #include "DesignTokens.h"
 #include <sattari_audio_core/SattariBranding.h>
-#if SATTARI_STEMDECK_NATIVE_MOBILE
- #include "MobileDesignTokens.h"
-#else
- #include "StemDeckLookAndFeel.h"
-#endif
+#include "StemDeckLookAndFeel.h"
 
 namespace
 {
 juce::Colour accentForTitle (const juce::String& title)
 {
-    const auto deck = title.trim().getLastCharacter();
    #if SATTARI_STEMDECK_NATIVE_MOBILE
-    return deck == 'B' ? stemdeck::mobile::lilac : stemdeck::mobile::mint;
+    juce::ignoreUnused (title);
+    return stemdeck::tokens::c (stemdeck::tokens::fgPrimary);      // Blocks: a stem colour means that stem only
    #else
+    const auto deck = title.trim().getLastCharacter();
     if (deck >= 'A' && deck <= 'H')
         return stemdeck::tokens::deckAccent ((int) (deck - 'A'));
     return stemdeck::tokens::deckAccent (0);
    #endif
 }
 
-#if SATTARI_STEMDECK_NATIVE_MOBILE
-static const juce::Colour kDrumsColour  { stemdeck::mobile::blue };
-static const juce::Colour kBassColour   { stemdeck::mobile::mint };
-static const juce::Colour kMusicColour  { stemdeck::mobile::lilac };
-static const juce::Colour kVocalsColour { stemdeck::mobile::coral };
-#else
 static const juce::Colour kDrumsColour  { stemdeck::tokens::stemDrm };
 static const juce::Colour kBassColour   { stemdeck::tokens::stemBas };
 static const juce::Colour kMusicColour  { stemdeck::tokens::stemOth };
 static const juce::Colour kVocalsColour { stemdeck::tokens::stemVox };
-#endif
 
 // Standard 8-cue colours (Pioneer-style)
 static const std::array<juce::Colour, 8> kCueColours {{
@@ -299,11 +289,7 @@ void WaveformDisplay::mouseWheelMove (const juce::MouseEvent&, const juce::Mouse
 
 void WaveformDisplay::paint (juce::Graphics& g)
 {
-   #if SATTARI_STEMDECK_NATIVE_MOBILE
-    using namespace sattari::brand;      // the iPhone app keeps its own dark look
-   #else
     using namespace stemdeck::palette;
-   #endif
     // Paint into a logical left-to-right timeline, then rotate that timeline
     // clockwise for compact monitors. This keeps the waveform, loop, beat grid,
     // cues and playhead on one shared time transform instead of maintaining a
@@ -589,7 +575,12 @@ void WaveformDisplay::paint (juce::Graphics& g)
     // ── Play / pause glyph ───────────────────────────────────────────────────
     // Compact decks already expose a dedicated transport button; rotating this
     // central glyph would add noise and imply the waveform itself is transport.
-    if (totalLen > 0.0 && ! verticalTimeMode)
+   #if SATTARI_STEMDECK_NATIVE_MOBILE
+    constexpr bool ghostGlyph = false;       // the phone page has its own Play button
+   #else
+    constexpr bool ghostGlyph = true;
+   #endif
+    if (ghostGlyph && totalLen > 0.0 && ! verticalTimeMode)
     {
         const float glyphSize = juce::jmin (wave.getHeight() * 0.5f, 56.0f);
         const auto  glyphArea = juce::Rectangle<float> (glyphSize, glyphSize).withCentre (wave.getCentre());

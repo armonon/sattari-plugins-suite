@@ -388,9 +388,12 @@ void MainPluginProcessor::applyDeckTransport (int slot, const stemdeck::events::
         case TransportAction::cue:  seekSeconds (0.0); break;
         case TransportAction::seek: seekSeconds (secondsForBeat (e.transport.positionBeats)); break;
         case TransportAction::beatJump:
+            // In seconds, then to samples, as it always was: adding in samples rounds the
+            // last digit differently, and old takes then did not replay bit for bit
+            // (StemDeckOldTakes).
             if (sourceRate > 0.0)
-                deck.jumpToSamples (juce::jmax (0.0, deck.getPlayheadReferenceSamples()
-                                                     + secondsForBeat (e.transport.lengthBeats) * sourceRate),
+                deck.jumpToSamples (juce::jmax (0.0, deck.getPlayheadReferenceSamples() / sourceRate
+                                                     + secondsForBeat (e.transport.lengthBeats)) * sourceRate,
                                     e.transport.lengthBeats);
             break;
         case TransportAction::loopSet:

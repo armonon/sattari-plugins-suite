@@ -6,9 +6,11 @@
 // -----------------------------------------------------------------------------
 //  Renders via SessionRenderer, then serialises. The tracklist/cue timestamps
 //  come straight from the deckLoad events converted to wall-clock via the master
-//  tempo, so they re-time with the session like everything else.
+//  tempo, so they re-time with the session like everything else. The app passes
+//  the arrangement's own handovers instead (MixTracklist.h).
 // =============================================================================
 
+#include "MixTracklist.h"
 #include "SessionRenderer.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <memory>
@@ -54,30 +56,46 @@ public:
     }
 
     // "mm:ss  Track name" per deckLoad, in mix order.
-    static juce::String tracklist (const SessionModel& s)
+    static juce::String tracklist (const SessionModel& s) { return tracklist (loads (s)); }
+
+    // Standard .cue sheet referencing wavName (MM:SS:FF frames).
+    static juce::String cueSheet (const SessionModel& s, const juce::String& wavName) { return cueSheet (loads (s), wavName); }
+
+    static juce::String tracklist (const std::vector<TrackEntry>& entries, const juce::StringArray& alsoHeard = {})
     {
         juce::String out;
-        for (const auto& e : s.events)
-            if (e.type == EventType::deckLoad)
-                out << timeMMSS (secondsAt (s, e.atBeat)) << "  " << trackName (s, e.trackId) << juce::newLine;
+        for (const auto& e : entries)
+            out << timeText (e.seconds) << "  " << (e.artist.isEmpty() ? e.title : e.artist + " - " + e.title) << juce::newLine;
+        if (! alsoHeard.isEmpty()) out << juce::newLine << "Also in the mix: " << alsoHeard.joinIntoString ("; ") << juce::newLine;
         return out;
     }
 
-    // Standard .cue sheet referencing wavName (MM:SS:FF frames).
-    static juce::String cueSheet (const SessionModel& s, const juce::String& wavName)
+    // A player treats track 1 as starting with the file, so its index is always zero.
+    // Two handovers may not share an index: a later one is moved on by a frame.
+    // At most 99 tracks, the most a cue sheet can hold.
+    static juce::String cueSheet (const std::vector<TrackEntry>& entries, const juce::String& wavName, const juce::String& mixTitle = {})
     {
         juce::String out;
-        out << "FILE \"" << wavName << "\" WAVE" << juce::newLine;
-        int idx = 1;
-        for (const auto& e : s.events)
-            if (e.type == EventType::deckLoad)
-            {
-                out << "  TRACK " << juce::String (idx).paddedLeft ('0', 2) << " AUDIO" << juce::newLine
-                    << "    TITLE \"" << trackName (s, e.trackId) << "\"" << juce::newLine
-                    << "    INDEX 01 " << timeCue (secondsAt (s, e.atBeat)) << juce::newLine;
-                ++idx;
-            }
+        if (mixTitle.isNotEmpty()) out << "TITLE \"" << quoted (mixTitle) << "\"" << juce::newLine;
+        out << "FILE \"" << quoted (wavName) << "\" WAVE" << juce::newLine;
+        juce::int64 last = -1;
+        for (int i = 0; i < juce::jmin (99, (int) entries.size()); ++i)
+        {
+            const auto& e = entries[(size_t) i];
+            const auto frames = i == 0 ? (juce::int64) 0 : juce::jmax (last + 1, (juce::int64) std::llround (e.seconds * 75.0));
+            last = frames;
+            out << "  TRACK " << juce::String (i + 1).paddedLeft ('0', 2) << " AUDIO" << juce::newLine
+                << "    TITLE \"" << quoted (e.title) << "\"" << juce::newLine;
+            if (e.artist.isNotEmpty()) out << "    PERFORMER \"" << quoted (e.artist) << "\"" << juce::newLine;
+            out << "    INDEX 01 " << two (frames / 4500) << ":" << two (frames / 75 % 60) << ":" << two (frames % 75) << juce::newLine;
+        }
         return out;
+    }
+
+    static juce::String timeText (double seconds)      // 04:07, or 1:04:07 past an hour
+    {
+        const auto t = (juce::int64) std::llround (juce::jmax (0.0, seconds));      // as the cue sheet rounds
+        return t >= 3600 ? juce::String (t / 3600) + ":" + two (t / 60 % 60) + ":" + two (t % 60) : two (t / 60) + ":" + two (t % 60);
     }
 
 private:
@@ -95,18 +113,22 @@ private:
             }
         return id;
     }
-    static juce::String timeMMSS (double sec)
+    static std::vector<TrackEntry> loads (const SessionModel& s)
     {
-        const int m = (int) (sec / 60.0), ss = ((int) sec) % 60;
-        return juce::String (m).paddedLeft ('0', 2) + ":" + juce::String (ss).paddedLeft ('0', 2);
+        std::vector<TrackEntry> out;
+        for (const auto& e : s.events)
+            if (e.type == EventType::deckLoad)
+            {
+                TrackEntry t;
+                t.seconds = t.heardFrom = secondsAt (s, e.atBeat);
+                t.title = trackName (s, e.trackId);
+                out.push_back (std::move (t));
+            }
+        return out;
     }
-    static juce::String timeCue (double sec)   // MM:SS:FF (75 frames/sec)
-    {
-        const int m = (int) (sec / 60.0), ss = ((int) sec) % 60;
-        const int ff = (int) ((sec - std::floor (sec)) * 75.0);
-        return juce::String (m).paddedLeft ('0', 2) + ":" + juce::String (ss).paddedLeft ('0', 2)
-             + ":" + juce::String (ff).paddedLeft ('0', 2);
-    }
+    static juce::String two (juce::int64 v) { return juce::String (v).paddedLeft ('0', 2); }
+    // A cue sheet has no way to write a quote inside a quoted field.
+    static juce::String quoted (const juce::String& text) { return text.replaceCharacter ('"', '\'').removeCharacters ("\r\n"); }
 };
 
 } // namespace stemdeck::session

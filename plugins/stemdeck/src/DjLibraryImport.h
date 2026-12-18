@@ -70,9 +70,17 @@ struct GridMarker
     int beatInBar = 1;
 };
 
+// What a song is called. From the other app's library, or from the tags in the file.
+struct Names
+{
+    juce::String title, artist, album, genre, comment;
+    bool isEmpty() const { return title.isEmpty() && artist.isEmpty() && album.isEmpty() && genre.isEmpty() && comment.isEmpty(); }
+};
+
 struct Track
 {
     juce::String path;              // full local path
+    Names names;                    // as the other app shows it; empty fields if it had none
     float bpm = 0.0f;               // the other app's tempo, 0 if none
     int keyPitchClass = -1;         // 0 = C .. 11 = B, -1 if none
     bool keyMinor = false;
@@ -107,6 +115,117 @@ struct Library
     }
     int colouredCuesFound() const { int n = 0; for (const auto& t : tracks) for (const auto& c : t.cues) n += c.hasColour; return n; }
 };
+
+// ── Damaged input ───────────────────────────────────────────────────────────
+// Every reader ends here, and so does what is read back from disk: whatever a file
+// claims, only values a song can have get through. Bad points are dropped one by one;
+// a grid with one bad marker is dropped whole (the rest of it would be in the wrong
+// place). Times over a day, tempos outside 20-999 and not-a-number are bad.
+inline bool timeIsSane (double seconds) noexcept { return std::isfinite (seconds) && seconds >= 0.0 && seconds <= 86400.0; }
+inline juce::String cleanText (const juce::String& text, int maxLength = 400)
+{
+    juce::String out;
+    int length = 0;
+    for (auto c : text)
+    {
+        if (length++ >= maxLength) break;
+        if (c < 32 || c == 127 || c == 0xFFFD || c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF)) c = ' ';
+        out << juce::String::charToString (c);
+    }
+    return out.trim();
+}
+inline void cleanPoints (std::vector<Cue>& cues, std::vector<Cue>& memoryCues, std::vector<Loop>& loops, std::vector<GridMarker>& grid)
+{
+    constexpr size_t most = 1000;   // far past what any of the apps allow on one song
+    auto tidy = [&] (auto& list, auto&& bad)
+    {
+        list.erase (std::remove_if (list.begin(), list.end(), bad), list.end());
+        if (list.size() > most) list.resize (most);
+        for (auto& item : list) { item.name = cleanText (item.name, 200); item.colour &= 0xFFFFFF; }
+    };
+    tidy (cues, [] (const Cue& c) { return ! timeIsSane (c.seconds) || c.num < 0 || c.num > 7; });
+    tidy (memoryCues, [] (const Cue& c) { return ! timeIsSane (c.seconds); });
+    for (auto& c : memoryCues) c.num = -1;
+    tidy (loops, [] (const Loop& l) { return ! timeIsSane (l.start) || ! timeIsSane (l.end) || l.end <= l.start; });
+    for (auto& l : loops) if (l.num < 0 || l.num > 7) l.num = -1;
+    bool gridOk = grid.size() <= 50000;
+    for (const auto& m : grid) gridOk = gridOk && timeIsSane (m.seconds) && std::isfinite (m.bpm) && m.bpm >= 20.0 && m.bpm <= 999.0;
+    if (! gridOk) grid.clear();
+    std::stable_sort (grid.begin(), grid.end(), [] (const auto& x, const auto& y) { return x.seconds < y.seconds; });
+    for (auto& m : grid) m.beatInBar = juce::jlimit (1, 4, m.beatInBar);
+}
+inline void cleanNames (Names& n)
+{
+    for (auto* field : { &n.title, &n.artist, &n.album, &n.genre }) *field = cleanText (*field);
+    n.comment = cleanText (n.comment, 2000);
+}
+inline Library cleaned (Library lib)
+{
+    lib.tracks.erase (std::remove_if (lib.tracks.begin(), lib.tracks.end(), [] (const Track& t) { return t.path.isEmpty() || t.path.length() > 4096; }), lib.tracks.end());
+    for (auto& t : lib.tracks)
+    {
+        if (! std::isfinite (t.bpm) || t.bpm < 20.0f || t.bpm > 999.0f) t.bpm = 0.0f;
+        if (t.keyPitchClass < 0 || t.keyPitchClass > 11) { t.keyPitchClass = -1; t.keyMinor = false; }
+        cleanNames (t.names);
+        cleanPoints (t.cues, t.memoryCues, t.loops, t.grid);
+    }
+    for (auto& p : lib.playlists) p.name = cleanText (p.name);
+    return lib;
+}
+
+// The XML reader recurses once per nesting level and expands entities, so a file
+// made to be nested thousands deep or to define entities would take the app down.
+// No DJ app writes either. Checked on the raw bytes before parsing.
+inline juce::String whyNotXml (const juce::MemoryBlock& data, const juce::String& what)
+{
+    const auto* d = static_cast<const char*> (data.getData());
+    const size_t n = data.getSize();
+    if (n == 0) return what + " (the file is empty or could not be read)";
+    if (n > (size_t) 1024 * 1024 * 1024) return "the file is too large";
+    int depth = 0; char quote = 0; bool inTag = false, closing = false;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const char c = d[i];
+        if (c == 0) return what + " (it is damaged)";
+        if (! inTag)
+        {
+            if (c != '<') continue;
+            if (i + 3 < n && std::memcmp (d + i, "<!--", 4) == 0)
+            {
+                i += 4;
+                while (i + 2 < n && std::memcmp (d + i, "-->", 3) != 0) ++i;
+                i += 2; continue;
+            }
+            if (i + 8 < n && std::memcmp (d + i, "<!ENTITY", 8) == 0) return what;
+            if (i + 1 < n && (d[i + 1] == '?' || d[i + 1] == '!')) continue;
+            inTag = true; closing = i + 1 < n && d[i + 1] == '/';
+        }
+        else if (quote != 0) { if (c == quote) quote = 0; }
+        else if (c == '"' || c == '\'') quote = c;
+        else if (c == '>')
+        {
+            inTag = false;
+            if (closing) --depth;
+            else if (d[i - 1] != '/' && ++depth > 200) return what + " (it is nested too deep)";
+        }
+    }
+    return {};
+}
+inline std::unique_ptr<juce::XmlElement> parseXmlFile (const juce::File& file, const juce::String& what, juce::String& problem)
+{
+    juce::MemoryBlock data;
+    if (! file.existsAsFile() || ! file.loadFileAsData (data)) { problem = "the file could not be read"; return nullptr; }
+    const auto* b = static_cast<const uint8_t*> (data.getData());
+    if (data.getSize() >= 2 && ((b[0] == 0xff && b[1] == 0xfe) || (b[0] == 0xfe && b[1] == 0xff)))
+    {
+        const auto text = data.toString();   // UTF-16: turn it into UTF-8 first
+        data = juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8());
+    }
+    if (problem = whyNotXml (data, what); problem.isNotEmpty()) return nullptr;
+    auto xml = juce::XmlDocument::parse (data.toString());
+    if (xml == nullptr) problem = what + " (it is damaged)";
+    return xml;
+}
 
 // ── Beat grids ──────────────────────────────────────────────────────────────
 // True when every section of the grid plays at the same tempo (within 0.02 BPM).
@@ -236,8 +355,9 @@ inline juce::String pathFromFileUrl (juce::String location)
 inline Library readRekordbox (const juce::File& xmlFile)
 {
     Library lib; lib.source = "rekordbox";
-    const auto xml = juce::XmlDocument::parse (xmlFile);
-    if (xml == nullptr || ! xml->hasTagName ("DJ_PLAYLISTS")) { lib.problem = "not a rekordbox XML export"; return lib; }
+    const auto xml = parseXmlFile (xmlFile, "not a rekordbox XML export", lib.problem);
+    if (xml == nullptr) return lib;
+    if (! xml->hasTagName ("DJ_PLAYLISTS")) { lib.problem = "not a rekordbox XML export"; return lib; }
     std::map<juce::String, juce::String> byId;   // TrackID -> path
     if (auto* collection = xml->getChildByName ("COLLECTION"))
         for (auto* tr : collection->getChildWithTagNameIterator ("TRACK"))
@@ -246,6 +366,8 @@ inline Library readRekordbox (const juce::File& xmlFile)
             if (t.path.isEmpty()) continue;
             t.bpm = (float) tr->getDoubleAttribute ("AverageBpm", 0.0);
             parseKey (tr->getStringAttribute ("Tonality"), t.keyPitchClass, t.keyMinor);
+            t.names = { tr->getStringAttribute ("Name"), tr->getStringAttribute ("Artist"), tr->getStringAttribute ("Album"),
+                        tr->getStringAttribute ("Genre"), tr->getStringAttribute ("Comments") };
             // POSITION_MARK Type: 0 cue, 1 fade-in, 2 fade-out, 3 load, 4 loop.
             // Num 0-7 is a hot cue slot (A-H), -1 a memory cue or stored loop.
             for (auto* pm : tr->getChildWithTagNameIterator ("POSITION_MARK"))
@@ -301,7 +423,7 @@ inline Library readRekordbox (const juce::File& xmlFile)
         }
     };
     if (auto* playlists = xml->getChildByName ("PLAYLISTS")) walk (*playlists, {});
-    return lib;
+    return cleaned (std::move (lib));
 }
 
 // ── Traktor NML ─────────────────────────────────────────────────────────────
@@ -319,8 +441,9 @@ inline juce::String traktorPath (const juce::String& volume, const juce::String&
 inline Library readTraktor (const juce::File& nmlFile)
 {
     Library lib; lib.source = "Traktor";
-    const auto xml = juce::XmlDocument::parse (nmlFile);
-    if (xml == nullptr || ! xml->hasTagName ("NML")) { lib.problem = "not a Traktor NML file"; return lib; }
+    const auto xml = parseXmlFile (nmlFile, "not a Traktor NML file", lib.problem);
+    if (xml == nullptr) return lib;
+    if (! xml->hasTagName ("NML")) { lib.problem = "not a Traktor NML file"; return lib; }
     std::map<juce::String, juce::String> byKey;   // "VOLUME/:DIR/:FILE" -> path
     if (auto* collection = xml->getChildByName ("COLLECTION"))
         for (auto* entry : collection->getChildWithTagNameIterator ("ENTRY"))
@@ -330,6 +453,10 @@ inline Library readTraktor (const juce::File& nmlFile)
             const auto volume = loc->getStringAttribute ("VOLUME"), dir = loc->getStringAttribute ("DIR"), file = loc->getStringAttribute ("FILE");
             if (file.isEmpty()) continue;
             Track t; t.path = traktorPath (volume, dir, file);
+            t.names.title = entry->getStringAttribute ("TITLE"); t.names.artist = entry->getStringAttribute ("ARTIST");
+            if (auto* album = entry->getChildByName ("ALBUM")) t.names.album = album->getStringAttribute ("TITLE");
+            if (auto* info = entry->getChildByName ("INFO"))
+            { t.names.genre = info->getStringAttribute ("GENRE"); t.names.comment = info->getStringAttribute ("COMMENT"); }
             if (auto* tempo = entry->getChildByName ("TEMPO")) t.bpm = (float) tempo->getDoubleAttribute ("BPM", 0.0);
             if (auto* key = entry->getChildByName ("MUSICAL_KEY"))
             {
@@ -389,7 +516,7 @@ inline Library readTraktor (const juce::File& nmlFile)
     };
     if (auto* playlists = xml->getChildByName ("PLAYLISTS"))
         for (auto* root : playlists->getChildWithTagNameIterator ("NODE")) walk (*root, {});
-    return lib;
+    return cleaned (std::move (lib));
 }
 
 // ── Serato ──────────────────────────────────────────────────────────────────
@@ -416,8 +543,14 @@ namespace serato
         juce::String s;
         for (size_t i = 0; i + 1 < f.size; i += 2)
         {
-            const auto c = (juce::juce_wchar) (f.data[i] << 8 | f.data[i + 1]);
+            auto c = (juce::juce_wchar) (f.data[i] << 8 | f.data[i + 1]);
             if (c == 0) break;
+            if (c >= 0xD800 && c <= 0xDFFF)   // a pair makes one character (emoji); half a pair is damage
+            {
+                const auto low = i + 3 < f.size ? (juce::juce_wchar) (f.data[i + 2] << 8 | f.data[i + 3]) : 0;
+                if (c > 0xDBFF || low < 0xDC00 || low > 0xDFFF) continue;
+                c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00); i += 2;
+            }
             s += juce::String::charToString (c);
         }
         return s;
@@ -426,6 +559,9 @@ namespace serato
     inline juce::String driveRoot (const juce::File& seratoFolder)
     {
         const auto p = seratoFolder.getFullPathName();
+       #if JUCE_WINDOWS
+        if (p.length() > 1 && p[1] == ':') return p.substring (0, 2);   // "D:"
+       #endif
         if (p.startsWith ("/Volumes/"))
         {
             const auto name = p.fromFirstOccurrenceOf ("/Volumes/", false, false).upToFirstOccurrenceOf ("/", false, false);
@@ -435,8 +571,14 @@ namespace serato
     }
     inline juce::String fullPath (const juce::String& root, juce::String stored)
     {
+       #if JUCE_WINDOWS
+        stored = stored.replaceCharacter ('/', '\\');
+        if (stored.length() > 1 && stored[1] == ':') return stored;
+        return root + "\\" + stored.trimCharactersAtStart ("\\");
+       #else
         if (stored.startsWithChar ('/')) return stored;   // some versions store it absolute
         return root + "/" + stored;
+       #endif
     }
 
     // ── Tags inside the audio files ─────────────────────────────────────────
@@ -446,7 +588,67 @@ namespace serato
         std::vector<Loop> loops;
         std::vector<GridMarker> grid;
         juce::String container;     // which tag was read: "ID3", "FLAC", "MP4", or empty
+        Names names;                // title, artist... from the same tags
     };
+
+    inline void setIfEmpty (juce::String& field, const juce::String& value) { if (field.isEmpty()) field = value.trim(); }
+
+    // ID3's numbered genres (the first 80, the ones in the standard).
+    inline juce::String genreByNumber (int n)
+    {
+        static const char* const names[] = { "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz", "Metal",
+            "New Age", "Oldies", "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno", "Industrial", "Alternative", "Ska", "Death Metal", "Pranks",
+            "Soundtrack", "Euro-Techno", "Ambient", "Trip-Hop", "Vocal", "Jazz+Funk", "Fusion", "Trance", "Classical", "Instrumental", "Acid", "House",
+            "Game", "Sound Clip", "Gospel", "Noise", "Alternative Rock", "Bass", "Soul", "Punk", "Space", "Meditative", "Instrumental Pop",
+            "Instrumental Rock", "Ethnic", "Gothic", "Darkwave", "Techno-Industrial", "Electronic", "Pop-Folk", "Eurodance", "Dream", "Southern Rock",
+            "Comedy", "Cult", "Gangsta", "Top 40", "Christian Rap", "Pop/Funk", "Jungle", "Native US", "Cabaret", "New Wave", "Psychedelic", "Rave",
+            "Showtunes", "Trailer", "Lo-Fi", "Tribal", "Acid Punk", "Acid Jazz", "Polka", "Retro", "Musical", "Rock & Roll", "Hard Rock" };
+        return juce::isPositiveAndBelow (n, (int) std::size (names)) ? juce::String (names[n]) : juce::String();
+    }
+    inline juce::String genreText (const juce::String& raw)   // "House", "(35)", "(35)Deep House", "35"
+    {
+        if (raw.startsWithChar ('(') && raw.containsChar (')'))
+        {
+            const auto rest = raw.fromFirstOccurrenceOf (")", false, false).trim();
+            return rest.isNotEmpty() ? rest : genreByNumber (raw.substring (1).getIntValue());
+        }
+        return raw.isNotEmpty() && raw.containsOnly ("0123456789") ? genreByNumber (raw.getIntValue()) : raw;
+    }
+
+    inline juce::String latin1 (const uint8_t* p, size_t n)
+    {
+        juce::String s;
+        for (size_t i = 0; i < n && p[i] != 0 && i < 4000; ++i) s << juce::String::charToString ((juce::juce_wchar) p[i]);
+        return s;
+    }
+    // One ID3 string at p, in the frame's encoding; `used` is how far it reached.
+    inline juce::String id3Text (int encoding, const uint8_t* p, size_t n, size_t* used = nullptr)
+    {
+        juce::String s; size_t at = 0;
+        if (encoding == 1 || encoding == 2)
+        {
+            bool little = false;
+            if (n >= 2 && p[0] == 0xff && p[1] == 0xfe) { little = true; at = 2; }
+            else if (n >= 2 && p[0] == 0xfe && p[1] == 0xff) at = 2;
+            juce::MemoryBlock units;
+            for (; at + 1 < n; at += 2)
+            {
+                const uint8_t pair[2] { little ? p[at + 1] : p[at], little ? p[at] : p[at + 1] };
+                if (pair[0] == 0 && pair[1] == 0) { at += 2; break; }
+                if (units.getSize() < 8000) units.append (pair, 2);
+            }
+            s = text ({ {}, static_cast<const uint8_t*> (units.getData()), units.getSize() });
+        }
+        else
+        {
+            while (at < n && p[at] != 0) ++at;
+            s = encoding == 3 && juce::CharPointer_UTF8::isValidString ((const char*) p, (int) juce::jmin (at, (size_t) 8000))
+                  ? juce::String::fromUTF8 ((const char*) p, (int) juce::jmin (at, (size_t) 8000)) : latin1 (p, at);
+            if (at < n) ++at;
+        }
+        if (used != nullptr) *used = juce::jmin (at, n);
+        return s;
+    }
 
     // Base64 that tolerates what Serato writes: line breaks, missing padding, a
     // trailing NUL. Stops at the first '=' or NUL.
@@ -571,46 +773,92 @@ namespace serato
         return grid;
     }
 
-    // GEOB frames of an ID3v2.3 / 2.4 tag (`tag` starts at "ID3"). Serato writes
-    // ISO-8859-1 text: [0x00][MIME\0][file name\0][description\0][payload].
+    // ID3v2.2, 2.3 or 2.4 (`tag` starts at "ID3"): the song's names, and Serato's
+    // GEOB frames. Serato writes ISO-8859-1 text: [0x00][MIME\0][file name\0]
+    // [description\0][payload].
     inline void readId3Tag (const uint8_t* t, size_t size, FileMarkers& out)
     {
         if (size < 10 || t[0] != 'I' || t[1] != 'D' || t[2] != '3') return;
         const int version = t[3];
-        if (version != 3 && version != 4) return;
-        const size_t tagSize = (size_t) (t[6] & 0x7f) << 21 | (size_t) (t[7] & 0x7f) << 14 | (size_t) (t[8] & 0x7f) << 7 | (t[9] & 0x7f);
-        const size_t limit = juce::jmin (size, tagSize + 10);
+        if (version < 2 || version > 4) return;
+        auto sync28 = [] (const uint8_t* p) { return (size_t) (p[0] & 0x7f) << 21 | (size_t) (p[1] & 0x7f) << 14 | (size_t) (p[2] & 0x7f) << 7 | (size_t) (p[3] & 0x7f); };
+        size_t limit = juce::jmin (size, sync28 (t + 6) + 10);
+        const uint8_t flags = t[5];
+        // "Unsynchronised": a 0 was put after every 0xff. 2.2 and 2.3 do it to the
+        // whole tag, 2.4 frame by frame.
+        auto undoUnsync = [] (const uint8_t* p, size_t n)
+        {
+            juce::MemoryBlock plain (n, false); auto* o = static_cast<uint8_t*> (plain.getData()); size_t m = 0;
+            for (size_t i = 0; i < n; ++i) { o[m++] = p[i]; if (p[i] == 0xff && i + 1 < n && p[i + 1] == 0) ++i; }
+            plain.setSize (m);
+            return plain;
+        };
+        juce::MemoryBlock whole;
+        if ((flags & 0x80) != 0 && version < 4)
+        {
+            whole = undoUnsync (t, limit); t = static_cast<const uint8_t*> (whole.getData()); limit = whole.getSize();
+        }
         size_t at = 10;
-        if ((t[5] & 0x40) != 0 && at + 4 <= limit)   // extended header: skip it
-            at += version == 4 ? ((size_t) (t[10] & 0x7f) << 21 | (size_t) (t[11] & 0x7f) << 14 | (size_t) (t[12] & 0x7f) << 7 | (t[13] & 0x7f))
-                               : (size_t) be32 (t + 10) + 4;
+        if (version > 2 && (flags & 0x40) != 0 && at + 4 <= limit)   // extended header: skip it
+            at += version == 4 ? sync28 (t + 10) : (size_t) be32 (t + 10) + 4;
+        const size_t head = version == 2 ? 6 : 10, idLength = version == 2 ? 3 : 4;
         bool any = false;
-        while (at + 10 <= limit)
+        while (at < limit && limit - at > head)
         {
             if (t[at] == 0) break;   // padding
-            const juce::String id ((const char*) t + at, 4);
-            const size_t frameSize = version == 4 ? ((size_t) (t[at + 4] & 0x7f) << 21 | (size_t) (t[at + 5] & 0x7f) << 14 | (size_t) (t[at + 6] & 0x7f) << 7 | (t[at + 7] & 0x7f))
-                                                  : (size_t) be32 (t + at + 4);
-            const size_t body = at + 10;
+            const juce::String id = latin1 (t + at, idLength);
+            size_t frameSize = version == 2 ? ((size_t) t[at + 3] << 16 | (size_t) t[at + 4] << 8 | t[at + 5])
+                             : version == 4 ? sync28 (t + at + 4) : (size_t) be32 (t + at + 4);
+            const size_t body = at + head;
             if (frameSize > limit - body) break;
-            if (id == "GEOB" && frameSize > 1 && t[body] == 0)
+            const uint8_t format = version == 2 ? 0 : t[at + 9];
+            at = body + frameSize;
+            if ((format & (version == 4 ? 0x0c : 0xc0)) != 0) continue;   // compressed or encrypted
+            const uint8_t* f = t + body;
+            juce::MemoryBlock plain;
+            if (version == 4 && (format & 0x01) != 0) { if (frameSize < 4) continue; f += 4; frameSize -= 4; }   // a length comes first
+            if (version == 4 && ((format & 0x02) != 0 || (flags & 0x80) != 0))
+            { plain = undoUnsync (f, frameSize); f = static_cast<const uint8_t*> (plain.getData()); frameSize = plain.getSize(); }
+            if (frameSize < 2) continue;
+
+            auto words = [&] { return id3Text (f[0], f + 1, frameSize - 1); };
+            if (id == "TIT2" || id == "TT2") setIfEmpty (out.names.title, words());
+            else if (id == "TPE1" || id == "TP1") setIfEmpty (out.names.artist, words());
+            else if (id == "TALB" || id == "TAL") setIfEmpty (out.names.album, words());
+            else if (id == "TCON" || id == "TCO") setIfEmpty (out.names.genre, genreText (words()));
+            else if ((id == "COMM" || id == "COM") && frameSize > 4)   // encoding, language, short description, text
             {
-                size_t p = body + 1; const size_t end = body + frameSize;
-                auto skipString = [&] { while (p < end && t[p] != 0) ++p; ++p; };
+                size_t used = 0;
+                const auto about = id3Text (f[0], f + 4, frameSize - 4, &used);
+                if (! about.startsWith ("iTun")) setIfEmpty (out.names.comment, id3Text (f[0], f + 4 + used, frameSize - 4 - used));
+            }
+            else if (id == "GEOB" && f[0] == 0)
+            {
+                size_t p = 1; const size_t end = frameSize;
+                auto skipString = [&] { while (p < end && f[p] != 0) ++p; ++p; };
                 skipString();                                 // MIME type
                 skipString();                                 // file name
                 const size_t descStart = p; skipString();      // description
                 if (p <= end)
                 {
-                    const juce::String desc ((const char*) t + descStart, p - 1 - descStart);
-                    const juce::MemoryBlock payload (t + p, end - p);
+                    const auto desc = latin1 (f + descStart, p - 1 - descStart);
+                    const juce::MemoryBlock payload (f + p, end - p);
                     if (desc == "Serato Markers2") { parseMarkers2 (payload, out); any = true; }
                     else if (desc == "Serato BeatGrid") { out.grid = parseBeatGrid (payload); any = true; }
                 }
             }
-            at = body + frameSize;
         }
         if (any) out.container = "ID3";
+    }
+
+    // ID3v1: the last 128 bytes of an MP3. Fixed fields, only used for what 2.x left empty.
+    inline void readId3v1 (juce::FileInputStream& in, Names& names)
+    {
+        uint8_t t[128];
+        if (in.getTotalLength() < 128 || ! in.setPosition (in.getTotalLength() - 128) || in.read (t, 128) != 128 || std::memcmp (t, "TAG", 3) != 0) return;
+        setIfEmpty (names.title, latin1 (t + 3, 30)); setIfEmpty (names.artist, latin1 (t + 33, 30));
+        setIfEmpty (names.album, latin1 (t + 63, 30)); setIfEmpty (names.comment, latin1 (t + 97, 28));
+        setIfEmpty (names.genre, genreByNumber (t[127]));
     }
 
     inline FileMarkers markersFromMp3 (const juce::File& file)
@@ -618,12 +866,14 @@ namespace serato
         FileMarkers out;
         juce::FileInputStream in (file);
         uint8_t header[10];
-        if (! in.openedOk() || in.read (header, 10) != 10 || header[0] != 'I' || header[1] != 'D' || header[2] != '3') return out;
+        if (! in.openedOk() || in.read (header, 10) != 10) return out;
+        if (header[0] != 'I' || header[1] != 'D' || header[2] != '3') { readId3v1 (in, out.names); return out; }
         const size_t tagSize = (size_t) (header[6] & 0x7f) << 21 | (size_t) (header[7] & 0x7f) << 14 | (size_t) (header[8] & 0x7f) << 7 | (header[9] & 0x7f);
         if (tagSize > 64u * 1024u * 1024u) return out;
         juce::MemoryBlock tag (header, 10);
         in.readIntoMemoryBlock (tag, (ssize_t) tagSize);
         readId3Tag (static_cast<const uint8_t*> (tag.getData()), tag.getSize(), out);
+        readId3v1 (in, out.names);
         return out;
     }
 
@@ -637,6 +887,7 @@ namespace serato
         if (! in.openedOk() || in.read (head, 12) != 12) return out;
         const bool aiff = std::memcmp (head, "FORM", 4) == 0, riff = std::memcmp (head, "RIFF", 4) == 0;
         if (! aiff && ! riff) return out;
+        Names info;
         while (! in.isExhausted())
         {
             uint8_t ch[8];
@@ -648,10 +899,76 @@ namespace serato
                 juce::MemoryBlock tag;
                 in.readIntoMemoryBlock (tag, (ssize_t) size);
                 readId3Tag (static_cast<const uint8_t*> (tag.getData()), tag.getSize(), out);
-                return out;
+            }
+            else if (riff && std::memcmp (ch, "LIST", 4) == 0 && size >= 4 && size <= 1024 * 1024)   // WAV's own names
+            {
+                juce::MemoryBlock list;
+                in.readIntoMemoryBlock (list, (ssize_t) size);
+                const auto* l = static_cast<const uint8_t*> (list.getData()); const size_t n = list.getSize();
+                if (n >= 4 && std::memcmp (l, "INFO", 4) == 0)
+                    for (size_t at = 4; at + 8 <= n;)
+                    {
+                        const size_t len = (size_t) l[at + 7] << 24 | (size_t) l[at + 6] << 16 | (size_t) l[at + 5] << 8 | l[at + 4];
+                        if (len > n - at - 8) break;
+                        const auto value = id3Text (3, l + at + 8, len);
+                        if (std::memcmp (l + at, "INAM", 4) == 0) setIfEmpty (info.title, value);
+                        else if (std::memcmp (l + at, "IART", 4) == 0) setIfEmpty (info.artist, value);
+                        else if (std::memcmp (l + at, "IPRD", 4) == 0) setIfEmpty (info.album, value);
+                        else if (std::memcmp (l + at, "IGNR", 4) == 0) setIfEmpty (info.genre, value);
+                        else if (std::memcmp (l + at, "ICMT", 4) == 0) setIfEmpty (info.comment, value);
+                        at += 8 + len + (len & 1);
+                    }
             }
             if (next > in.getTotalLength() || ! in.setPosition (next)) break;
         }
+        setIfEmpty (out.names.title, info.title); setIfEmpty (out.names.artist, info.artist); setIfEmpty (out.names.album, info.album);
+        setIfEmpty (out.names.genre, info.genre); setIfEmpty (out.names.comment, info.comment);
+        return out;
+    }
+
+    // A Vorbis comment block: little-endian lengths, "KEY=value" strings. Serato's
+    // values are base64 of the GEOB body (see geobBodyPayload).
+    inline void readVorbisComments (const uint8_t* b, size_t len, FileMarkers& out)
+    {
+        auto le32 = [b] (size_t p) { return (size_t) b[p] | (size_t) b[p + 1] << 8 | (size_t) b[p + 2] << 16 | (size_t) b[p + 3] << 24; };
+        if (len < 8) return;
+        const size_t vendor = le32 (0);
+        if (vendor > len - 8) return;
+        size_t at = 4 + vendor;
+        const size_t count = le32 (at); at += 4;
+        for (size_t i = 0; i < count && len - at >= 4; ++i)
+        {
+            const size_t clen = le32 (at); at += 4;
+            if (clen > len - at) break;
+            const auto* c = b + at;
+            at += clen;
+            size_t eq = 0; while (eq < clen && c[eq] != '=') ++eq;
+            if (eq >= clen) continue;
+            const auto key = latin1 (c, eq).toUpperCase();
+            auto value = [&] { return id3Text (3, c + eq + 1, clen - eq - 1); };
+            if (key == "TITLE") setIfEmpty (out.names.title, value());
+            else if (key == "ARTIST") setIfEmpty (out.names.artist, value());
+            else if (key == "ALBUM") setIfEmpty (out.names.album, value());
+            else if (key == "GENRE") setIfEmpty (out.names.genre, value());
+            else if (key == "COMMENT" || key == "DESCRIPTION") setIfEmpty (out.names.comment, value());
+            else if (key == "SERATO_MARKERS_V2") { parseMarkers2 (geobBodyPayload (decodeBase64 (c + eq + 1, clen - eq - 1), "Serato Markers2"), out); out.container = "FLAC"; }
+            else if (key == "SERATO_BEATGRID") { out.grid = parseBeatGrid (geobBodyPayload (decodeBase64 (c + eq + 1, clen - eq - 1), "Serato BeatGrid")); out.container = "FLAC"; }
+        }
+    }
+
+    // Ogg Vorbis: the comments are the second packet, right after the first page.
+    // Read from the first 64 KB; a comment block that runs past that is cut short.
+    inline FileMarkers markersFromOgg (const juce::File& file)
+    {
+        FileMarkers out;
+        juce::FileInputStream in (file);
+        juce::MemoryBlock start;
+        if (! in.openedOk()) return out;
+        in.readIntoMemoryBlock (start, 65536);
+        const auto* d = static_cast<const uint8_t*> (start.getData()); const size_t n = start.getSize();
+        if (n < 4 || std::memcmp (d, "OggS", 4) != 0) return out;
+        for (size_t i = 0; i + 7 < n; ++i)
+            if (std::memcmp (d + i, "\x03vorbis", 7) == 0) { readVorbisComments (d + i + 7, n - i - 7, out); break; }
         return out;
     }
 
@@ -674,27 +991,7 @@ namespace serato
             juce::MemoryBlock block;
             if (in.readIntoMemoryBlock (block, (ssize_t) len) != len) break;
             const auto* b = static_cast<const uint8_t*> (block.getData());
-            auto le32 = [b] (size_t p) { return (uint32_t) b[p] | (uint32_t) b[p + 1] << 8 | (uint32_t) b[p + 2] << 16 | (uint32_t) b[p + 3] << 24; };
-            size_t at = 0;
-            if (len < 8) break;
-            const size_t vendor = le32 (0); at = 4 + vendor;
-            if (at + 4 > len) break;
-            const uint32_t count = le32 (at); at += 4;
-            for (uint32_t i = 0; i < count && at + 4 <= len; ++i)
-            {
-                const size_t clen = le32 (at); at += 4;
-                if (clen > len - at) break;
-                const auto* c = b + at;
-                size_t eq = 0; while (eq < clen && c[eq] != '=') ++eq;
-                const auto key = juce::String ((const char*) c, eq).toUpperCase();
-                if (eq < clen)
-                {
-                    const auto body = decodeBase64 (c + eq + 1, clen - eq - 1);
-                    if (key == "SERATO_MARKERS_V2") { parseMarkers2 (geobBodyPayload (body, "Serato Markers2"), out); out.container = "FLAC"; }
-                    else if (key == "SERATO_BEATGRID") { out.grid = parseBeatGrid (geobBodyPayload (body, "Serato BeatGrid")); out.container = "FLAC"; }
-                }
-                at += clen;
-            }
+            readVorbisComments (b, len, out);
             break;   // one Vorbis comment block per file
         }
         return out;
@@ -711,10 +1008,26 @@ namespace serato
             if (size == 1 && at + 16 <= n) { if (be32 (d + at + 8) != 0) return; size = be32 (d + at + 12); head = 16; }
             else if (size == 0) size = n - at;
             if (size < head || size > n - at) return;
-            const juce::String type ((const char*) d + at + 4, 4);
+            const auto type = latin1 (d + at + 4, 4);
             const uint8_t* body = d + at + head; const size_t bodySize = size - head;
             if (type == "moov" || type == "udta" || type == "ilst") walkMp4 (body, bodySize, out, depth + 1);
             else if (type == "meta" && bodySize >= 4) walkMp4 (body + 4, bodySize - 4, out, depth + 1);
+            else if (depth > 2 && bodySize >= 16 && std::memcmp (body + 4, "data", 4) == 0
+                     && (d[at + 4] == 0xa9 || type == "gnre"))   // iTunes names: one "data" atom, UTF-8 after 16 bytes
+            {
+                const size_t inner = juce::jmin ((size_t) be32 (body), bodySize);
+                if (inner >= 16)
+                {
+                    const auto* tag = d + at + 5;
+                    const auto value = id3Text (3, body + 16, inner - 16);
+                    if (std::memcmp (tag, "nam", 3) == 0) setIfEmpty (out.names.title, value);
+                    else if (std::memcmp (tag, "ART", 3) == 0) setIfEmpty (out.names.artist, value);
+                    else if (std::memcmp (tag, "alb", 3) == 0) setIfEmpty (out.names.album, value);
+                    else if (std::memcmp (tag, "gen", 3) == 0) setIfEmpty (out.names.genre, value);
+                    else if (std::memcmp (tag, "cmt", 3) == 0) setIfEmpty (out.names.comment, value);
+                    else if (type == "gnre" && inner >= 18) setIfEmpty (out.names.genre, genreByNumber ((body[16] << 8 | body[17]) - 1));
+                }
+            }
             else if (std::memcmp (d + at + 4, "----", 4) == 0)
             {
                 juce::String mean, name; juce::MemoryBlock value;
@@ -758,7 +1071,7 @@ namespace serato
                 size = (juce::int64) ((uint64_t) be32 (big) << 32 | be32 (big + 4)); head = 16;
             }
             else if (size == 0) size = in.getTotalLength() - in.getPosition() + 8;
-            if (size < head) break;
+            if (size < head || size > in.getTotalLength()) break;
             if (std::memcmp (h + 4, "moov", 4) == 0)
             {
                 if (size > 64 * 1024 * 1024) break;
@@ -777,6 +1090,7 @@ namespace serato
         if (! file.existsAsFile()) return {};
         if (file.hasFileExtension ("mp3")) return markersFromMp3 (file);
         if (file.hasFileExtension ("flac")) return markersFromFlac (file);
+        if (file.hasFileExtension ("ogg")) return markersFromOgg (file);
         if (file.hasFileExtension ("m4a;mp4;aac;alac")) return markersFromMp4 (file);
         if (file.hasFileExtension ("aif;aiff;aifc;wav")) return markersFromChunkedFile (file);
         return {};
@@ -784,6 +1098,15 @@ namespace serato
 
     // Kept for callers that only want the hot cues of an MP3.
     inline std::vector<Cue> cuesFromMp3 (const juce::File& file) { return markersFromMp3 (file).cues; }
+}
+
+// Title, artist, album, genre and comment from a song's own tags. Not on the
+// message thread: it reads the file.
+inline Names readFileNames (const juce::File& file)
+{
+    auto names = serato::markersFromFile (file).names;
+    cleanNames (names);
+    return names;
 }
 
 inline Library readSerato (const juce::File& seratoFolder, bool readCuesFromFiles = true)
@@ -804,15 +1127,20 @@ inline Library readSerato (const juce::File& seratoFolder, bool readCuesFromFile
         for (const auto& f : serato::fields (static_cast<const uint8_t*> (db.getData()), db.getSize()))
             if (f.tag == "otrk")
             {
-                juce::String path; float bpm = 0; juce::String key;
+                juce::String path; float bpm = 0; juce::String key; Names names;
                 for (const auto& g : serato::fields (f.data, f.size))
                 {
                     if (g.tag == "pfil") path = serato::fullPath (root, serato::text (g));
                     else if (g.tag == "tbpm") bpm = serato::text (g).getFloatValue();
                     else if (g.tag == "tkey") key = serato::text (g);
+                    else if (g.tag == "tsng") names.title = serato::text (g);
+                    else if (g.tag == "tart") names.artist = serato::text (g);
+                    else if (g.tag == "talb") names.album = serato::text (g);
+                    else if (g.tag == "tgen") names.genre = serato::text (g);
+                    else if (g.tag == "tcom") names.comment = serato::text (g);
                 }
                 if (path.isEmpty()) continue;
-                auto& t = trackFor (path); t.bpm = bpm; parseKey (key, t.keyPitchClass, t.keyMinor);
+                auto& t = trackFor (path); t.bpm = bpm; t.names = std::move (names); parseKey (key, t.keyPitchClass, t.keyMinor);
             }
     }
     auto crates = seratoFolder.getChildFile ("Subcrates").findChildFiles (juce::File::findFiles, false, "*.crate");
@@ -837,8 +1165,9 @@ inline Library readSerato (const juce::File& seratoFolder, bool readCuesFromFile
                 auto m = serato::markersFromFile (juce::File (t.path));
                 t.cues = std::move (m.cues); t.loops = std::move (m.loops); t.grid = std::move (m.grid);
                 t.tagRead = m.container;
+                if (t.names.isEmpty()) t.names = std::move (m.names);
             }
-    return lib;
+    return cleaned (std::move (lib));
 }
 
 // Pick the reader from what was chosen: a .xml, a .nml, or a _Serato_ folder (or the
@@ -869,14 +1198,9 @@ struct Stored
     std::vector<Loop> loops;
     std::vector<GridMarker> grid;
     bool useGrid = false;
+    bool isEmpty() const { return cues.empty() && memoryCues.empty() && loops.empty() && grid.empty(); }
 };
 using Store = std::map<juce::String, Stored>;
-
-inline juce::File storeFile()
-{
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-             .getChildFile ("Sattari").getChildFile ("StemDeck").getChildFile ("dj-library-import.json");
-}
 
 namespace detail
 {
@@ -897,67 +1221,74 @@ namespace detail
     }
 }
 
-inline void saveStore (const Store& store, const juce::File& file = storeFile())
+inline juce::var storedToVar (const Stored& s)
 {
-    auto* root = new juce::DynamicObject();
-    for (const auto& [path, s] : store)
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("source", s.source);
+    o->setProperty ("useGrid", s.useGrid);
+    juce::Array<juce::var> cues, memory, loops, grid;
+    for (const auto& c : s.cues) cues.add (detail::cueVar (c));
+    for (const auto& c : s.memoryCues) memory.add (detail::cueVar (c));
+    for (const auto& l : s.loops)
     {
-        auto* o = new juce::DynamicObject();
-        o->setProperty ("source", s.source);
-        o->setProperty ("useGrid", s.useGrid);
-        juce::Array<juce::var> cues, memory, loops, grid;
-        for (const auto& c : s.cues) cues.add (detail::cueVar (c));
-        for (const auto& c : s.memoryCues) memory.add (detail::cueVar (c));
-        for (const auto& l : s.loops)
-        {
-            auto* lo = new juce::DynamicObject();
-            lo->setProperty ("num", l.num); lo->setProperty ("start", l.start); lo->setProperty ("end", l.end);
-            if (l.name.isNotEmpty()) lo->setProperty ("name", l.name);
-            if (l.hasColour) lo->setProperty ("rgb", (int) l.colour);
-            loops.add (juce::var (lo));
-        }
-        for (const auto& g : s.grid)
-        {
-            auto* go = new juce::DynamicObject();
-            go->setProperty ("sec", g.seconds); go->setProperty ("bpm", g.bpm); go->setProperty ("beat", g.beatInBar);
-            grid.add (juce::var (go));
-        }
-        o->setProperty ("cues", cues); o->setProperty ("memoryCues", memory);
-        o->setProperty ("loops", loops); o->setProperty ("grid", grid);
-        root->setProperty (path, juce::var (o));
+        auto* lo = new juce::DynamicObject();
+        lo->setProperty ("num", l.num); lo->setProperty ("start", l.start); lo->setProperty ("end", l.end);
+        if (l.name.isNotEmpty()) lo->setProperty ("name", l.name);
+        if (l.hasColour) lo->setProperty ("rgb", (int) l.colour);
+        loops.add (juce::var (lo));
     }
-    file.getParentDirectory().createDirectory();
-    file.replaceWithText (juce::JSON::toString (juce::var (root), true));
+    for (const auto& g : s.grid)
+    {
+        auto* go = new juce::DynamicObject();
+        go->setProperty ("sec", g.seconds); go->setProperty ("bpm", g.bpm); go->setProperty ("beat", g.beatInBar);
+        grid.add (juce::var (go));
+    }
+    o->setProperty ("cues", cues); o->setProperty ("memoryCues", memory);
+    o->setProperty ("loops", loops); o->setProperty ("grid", grid);
+    return juce::var (o);
 }
 
-inline Store loadStore (const juce::File& file = storeFile())
+inline Stored storedFromVar (const juce::var& v)
+{
+    Stored s;
+    s.source = v.getProperty ("source", {}).toString();
+    s.useGrid = (bool) v.getProperty ("useGrid", false);
+    if (const auto* a = v.getProperty ("cues", {}).getArray()) for (const auto& c : *a) s.cues.push_back (detail::cueFrom (c));
+    if (const auto* a = v.getProperty ("memoryCues", {}).getArray()) for (const auto& c : *a) s.memoryCues.push_back (detail::cueFrom (c));
+    if (const auto* a = v.getProperty ("loops", {}).getArray())
+        for (const auto& l : *a)
+        {
+            Loop lp; lp.num = (int) l.getProperty ("num", -1);
+            lp.start = (double) l.getProperty ("start", 0.0); lp.end = (double) l.getProperty ("end", 0.0);
+            lp.name = l.getProperty ("name", {}).toString();
+            if (l.hasProperty ("rgb")) { lp.hasColour = true; lp.colour = (juce::uint32) (int) l.getProperty ("rgb", 0); }
+            s.loops.push_back (lp);
+        }
+    if (const auto* a = v.getProperty ("grid", {}).getArray())
+        for (const auto& g : *a)
+            s.grid.push_back ({ (double) g.getProperty ("sec", 0.0), (double) g.getProperty ("bpm", 0.0), (int) g.getProperty ("beat", 1) });
+    cleanPoints (s.cues, s.memoryCues, s.loops, s.grid);
+    return s;
+}
+
+// dj-library-import.json, where imports were kept until 2026-12-17. The library
+// database (LibraryStore) reads it once and keeps them from then on; saveStore is
+// only for tests of that step.
+inline void saveStore (const Store& store, const juce::File& file)
+{
+    auto* root = new juce::DynamicObject();
+    const juce::var wrapped (root);
+    for (const auto& [path, s] : store) root->setProperty (path, storedToVar (s));
+    file.getParentDirectory().createDirectory();
+    file.replaceWithText (juce::JSON::toString (wrapped, true));
+}
+
+inline Store loadStore (const juce::File& file)
 {
     Store store;
     const auto parsed = juce::JSON::parse (file);
-    auto* root = parsed.getDynamicObject();
-    if (root == nullptr) return store;
-    for (const auto& prop : root->getProperties())
-    {
-        const auto& v = prop.value;
-        Stored s;
-        s.source = v.getProperty ("source", {}).toString();
-        s.useGrid = (bool) v.getProperty ("useGrid", false);
-        if (const auto* a = v.getProperty ("cues", {}).getArray()) for (const auto& c : *a) s.cues.push_back (detail::cueFrom (c));
-        if (const auto* a = v.getProperty ("memoryCues", {}).getArray()) for (const auto& c : *a) s.memoryCues.push_back (detail::cueFrom (c));
-        if (const auto* a = v.getProperty ("loops", {}).getArray())
-            for (const auto& l : *a)
-            {
-                Loop lp; lp.num = (int) l.getProperty ("num", -1);
-                lp.start = (double) l.getProperty ("start", 0.0); lp.end = (double) l.getProperty ("end", 0.0);
-                lp.name = l.getProperty ("name", {}).toString();
-                if (l.hasProperty ("rgb")) { lp.hasColour = true; lp.colour = (juce::uint32) (int) l.getProperty ("rgb", 0); }
-                s.loops.push_back (lp);
-            }
-        if (const auto* a = v.getProperty ("grid", {}).getArray())
-            for (const auto& g : *a)
-                s.grid.push_back ({ (double) g.getProperty ("sec", 0.0), (double) g.getProperty ("bpm", 0.0), (int) g.getProperty ("beat", 1) });
-        store[prop.name.toString()] = std::move (s);
-    }
+    if (const auto* root = parsed.getDynamicObject())
+        for (const auto& prop : root->getProperties()) store[prop.name.toString()] = storedFromVar (prop.value);
     return store;
 }
 

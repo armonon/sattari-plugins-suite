@@ -782,10 +782,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MainPluginProcessor::createP
     params.push_back (floatParam ("masterFxX", "Master FX Filter", 0.0f, 1.0f, 0.5f));
     params.push_back (floatParam ("masterFxY", "Master FX Space/Echo", 0.0f, 1.0f, 0.0f));
     // Smart mastering assistant: auto EQ tilt + bus dynamics + LUFS targeting.
-    params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID ("smartMasterOn", 1), "AI Master", false));
-    params.push_back (choiceParam ("smartMasterMode", "AI Master Mode",
+    params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID ("smartMasterOn", 1), "Auto Master", false));
+    params.push_back (choiceParam ("smartMasterMode", "Auto Master Mode",
                                    { "Streaming -14", "Club -9", "Warm -16" }, 0));
-    params.push_back (floatParam ("smartMasterAmount", "AI Master Amount", 0.0f, 1.0f, 0.8f));
+    params.push_back (floatParam ("smartMasterAmount", "Auto Master Amount", 0.0f, 1.0f, 0.8f));
     params.push_back (choiceParam ("masterKey", "Master Key Target", keyTargetChoices(), 0));
     params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID ("masterKeyMinor", 1), "Project Key Is Minor", false));
     params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID ("stemLink", 1), "Link Stem Gains Across Decks", false));
@@ -1136,6 +1136,9 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         eventDispatcher->beginBlock (blockRecordingStart, buffer.getNumSamples());
     if (isCapturingPerformance)
         updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
+    if (isCapturingPerformance && (syncSnapshot.hostPlaying || performanceTransportRunning.load() || anyDeckPlaying
+                                    || (musicalScenes.hasActivity() && musicalScenes.isRunning()) || sessionClips.hasActivity()))
+        noteMasterClock (blockRecordingStart, syncSnapshot);
     const bool safePerformance = performanceSafeMode.load (std::memory_order_acquire);
     musicalScenes.beginBlock(buffer.getNumSamples(),currentSampleRate,syncSnapshot.bpm,syncSnapshot.ppqPosition,
                              transportSampleCounter,blockRecordingStart,isCapturingPerformance);

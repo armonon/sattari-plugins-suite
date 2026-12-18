@@ -2,10 +2,11 @@
 # =============================================================================
 #  Sattari Songboard (formerly StemDeck) - signed, notarized macOS release
 # -----------------------------------------------------------------------------
-#  build -> contract gates -> stage -> self-contain ONNX -> Info.plist fixes ->
-#  Developer ID sign (inside out, hardened runtime) -> audit -> notarize the
-#  three bundles -> staple -> .pkg (app + AU + VST3) -> sign -> notarize ->
-#  staple -> .dmg (pkg + read me) -> sign -> notarize -> staple -> Gatekeeper.
+#  contract gates -> then for VST3, app and AU, one at a time to save disk:
+#  build, stage, self-contain ONNX, Info.plist fixes, Developer ID sign (inside
+#  out, hardened runtime), audit, notarize, staple, component .pkg, clean up ->
+#  one .pkg -> sign -> notarize -> staple -> .dmg (pkg + read me) -> sign ->
+#  notarize -> staple -> Gatekeeper.
 #
 #  Usage:
 #    scripts/release_stemdeck.sh [options] [output-dir]
@@ -15,6 +16,12 @@
 #                   build an UNSIGNED pkg and dmg, run every check. Output is
 #                   named *-UNSIGNED-DRYRUN-* and must never be distributed.
 #    --skip-build   Reuse the artefacts already in the build dir.
+#    --keep-build   Keep test programs and built bundles once they are used
+#                   (several GB more disk).
+#    --choice X     Which AI models ship, as one of the four release choices:
+#                     a  all models         b  no Demucs
+#                     c  no Demucs, no key model
+#                     d  no model with an open licence question (today: none)
 #    --models LIST  Which AI models ship, comma separated: demucs,scnet,beat,key
 #                   (default: all four), or none. One left out is neither copied
 #                   nor built in, and the audit fails if it turns up anyway.
@@ -22,7 +29,8 @@
 #                     scnet   stems, Core ML: Apple silicon, macOS 14+
 #                     beat    beats and tempo (beat_this)
 #                     key     musical key (keynet)
-#                   Licence questions: docs/release/MODEL-LICENCES.md
+#                   What users lose, and the licence facts, for each choice:
+#                   docs/release/MODEL-LICENCES.md
 #    --skip-gates   Skip the contract suite and real-time soak (the audit file
 #                   says so; a real release should not use this).
 #
@@ -52,15 +60,23 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 pkg_assets="$repo_root/packaging/songboard"
 
-dry_run=0; skip_build=0; skip_gates=0; output_dir=""; models_arg="${STEMDECK_MODELS:-}"
+dry_run=0; skip_build=0; keep_build=0; skip_gates=0; output_dir=""; models_arg="${STEMDECK_MODELS:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) dry_run=1 ;;
     --skip-build) skip_build=1 ;;
+    --keep-build) keep_build=1 ;;
+    --choice|--choice=*)
+      c="${1#*=}"; [[ "$1" == *=* ]] || { [[ $# -ge 2 ]] || { echo "--choice needs a, b, c or d" >&2; exit 2; }; c="$2"; shift; }
+      case "$c" in
+        a) models_arg="demucs,scnet,beat,key" ;; b) models_arg="scnet,beat,key" ;;
+        c) models_arg="scnet,beat" ;; d) models_arg="none" ;;
+        *) echo "--choice needs a, b, c or d" >&2; exit 2 ;;
+      esac ;;
     --skip-gates) skip_gates=1 ;;
     --models) [[ $# -ge 2 ]] || { echo "--models needs a list" >&2; exit 2; }; models_arg="$2"; shift ;;
     --models=*) models_arg="${1#*=}" ;;
-    -h|--help) sed -n '2,52p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,62p' "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) output_dir="$1" ;;
   esac
@@ -113,6 +129,20 @@ helper_ent="$pkg_assets/helper.entitlements"
 
 say()  { printf '\n== %s\n' "$*"; }
 die()  { echo "RELEASE BLOCKED: $*" >&2; exit 1; }
+free_mb() { df -m "$repo_root" | awk 'NR==2 {print $4}'; }
+# The only way this script frees disk while it runs: one named item directly inside
+# its own work folder, or inside a build folder that this script made itself.
+drop() {  # drop <path>
+  local p="${1:?drop needs a path}"
+  case "$p" in *..*) die "refusing to delete $p" ;; esac
+  case "$p" in
+    "${work:?}"/?*) ;;
+    "${build_dir:?}"/?*) [[ -f "$build_dir/$own_build_mark" ]] || return 0 ;;
+    *) die "refusing to delete $p" ;;
+  esac
+  /bin/rm -rf -- "${p:?}"
+}
+own_build_mark=".made-by-release-script"
 
 # ── 1. Preflight: tools, assets and (real run) credentials, before any build ──
 for tool in cmake ninja codesign pkgbuild productbuild productsign hdiutil xcrun lipo otool plutil; do
@@ -130,6 +160,10 @@ if [[ "$ship_demucs" == OFF && "$ship_scnet" == OFF ]]; then
 elif [[ "$ship_demucs" == OFF ]]; then
   echo "NOTE: no AI stems on Intel Macs or macOS 13 in this release (no Demucs)."
 fi
+
+need_mb="${STEMDECK_RELEASE_NEED_MB:-8000}"
+[[ "$(free_mb)" -ge "$need_mb" ]] \
+  || die "only $(free_mb) MB free, and a release needs about $need_mb MB (STEMDECK_RELEASE_NEED_MB)"
 
 if [[ "$dry_run" == 1 ]]; then
   sign_id="-"
@@ -184,18 +218,43 @@ if [[ "$skip_build" == 0 ]]; then
     -S plugins/stemdeck -B "$build_dir" -G Ninja
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
     -DSATTARI_COPY_PLUGIN_AFTER_BUILD=OFF
+    -DSTEMDECK_TESTS_NATIVE_ARCH=ON   # ctest runs this Mac's half only, so build only that
+    "-DSATTARI_UNIVERSAL=${STEMDECK_RELEASE_UNIVERSAL:-ON}"   # OFF: quick rehearsal, refused for a real release
     "-DSATTARI_USE_ONNX=${use_onnx}"
     "-DSTEMDECK_BUNDLE_MODELS=${bundle_models}"
     "-DSTEMDECK_BUNDLE_MODEL_FILES=${onnx_models// /;}"
     "-DSTEMDECK_NATIVE_COREML=${use_coreml}"
   )
-  if command -v ccache >/dev/null 2>&1; then
+  # Off by default: the cache takes GBs outside the build folder, and a release should
+  # come from a clean compile.
+  if [[ "${STEMDECK_RELEASE_CCACHE:-OFF}" == ON ]] && command -v ccache >/dev/null 2>&1; then
     cmake_args+=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
   fi
+  if [[ ! -d "$build_dir" ]]; then mkdir -p "$build_dir"; touch "$build_dir/$own_build_mark"; fi
   cmake "${cmake_args[@]}"
-  cmake --build "$build_dir" --target \
-    SattariStemDeck_Standalone SattariStemDeck_AU SattariStemDeck_VST3 -j "${JOBS:-4}"
 fi
+work="$(mktemp -d "${TMPDIR:-/tmp}/songboard-release.XXXXXX")"
+# Most disk our own files take at any moment (copy-on-write copies count in full, so
+# the true figure is lower). Sampled in the background, printed into the audit.
+echo 0 > "$work/peak_mb"; free_mb > "$work/least_free_mb"
+# Files come and go while du reads, so its own exit code means nothing here.
+ours_mb() { { du -sm "$build_dir" "$work" "$output_dir" 2>/dev/null || true; } | awk '{n+=$1} END {print n+0}'; }
+meter_loop() {
+  local now
+  while [[ -f "$work/peak_mb" ]]; do
+    now="$(ours_mb)"
+    if [[ -f "$work/peak_mb" && "$now" -gt "$(cat "$work/peak_mb")" ]]; then echo "$now" > "$work/peak_mb"; fi
+    now="$(free_mb)"
+    if [[ -f "$work/peak_mb" && "$now" -lt "$(cat "$work/least_free_mb")" ]]; then echo "$now" > "$work/least_free_mb"; fi
+    sleep 3
+  done
+}
+meter_loop 2>/dev/null &
+meter=$!
+disown "$meter"
+trap 'kill "$meter" 2>/dev/null || true; rm -rf "$work"' EXIT
+disk() { echo "$1: ours $(ours_mb) MB, free $(free_mb) MB" | tee -a "$work/disk.txt"; }
+disk "start"
 native_gate="NOT RUN (set STEMDECK_GATE_SONG)"
 if [[ "$skip_gates" == 0 ]]; then
   say "contract gates"
@@ -211,23 +270,39 @@ if [[ "$skip_gates" == 0 ]]; then
 else
   echo "WARNING: --skip-gates: contract suite and real-time soak NOT run for this build."
 fi
+disk "after the gates"
+if [[ "$skip_build" == 0 && "$keep_build" == 0 ]]; then
+  # The test programs have done their job. Ninja makes them again when asked.
+  for d in "$build_dir"/CMakeFiles/StemDeck*.dir "$build_dir"/StemDeck*; do
+    case "$d" in */StemDeckPluginSandbox*) continue ;; esac
+    if [[ -e "$d" ]]; then drop "$d"; fi
+  done
+  disk "tests removed"
+fi
 
 release_dir="$build_dir/SattariStemDeck_artefacts/Release"
 src_app="$release_dir/Standalone/$product.app"
 src_au="$release_dir/AU/$product.component"
 src_vst3="$release_dir/VST3/$product.vst3"
-for b in "$src_app" "$src_au" "$src_vst3"; do
-  [[ -x "$b/Contents/MacOS/$product" ]] || die "missing built bundle or its executable: $b"
-done
 
-built_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$src_app/Contents/Info.plist")"
+build_format() {  # build_format <Standalone|AU|VST3> <bundle>
+  if [[ "$skip_build" == 0 ]]; then
+    say "build $1"
+    cmake --build "$build_dir" --target "SattariStemDeck_$1" -j "${JOBS:-4}"
+  fi
+  [[ -x "$2/Contents/MacOS/$product" ]] || die "missing built bundle or its executable: $2"
+}
+# The VST3 goes first: the contract suite has already built it.
+build_format VST3 "$src_vst3"
+
+built_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$src_vst3/Contents/Info.plist")"
 version="${STEMDECK_RELEASE_VERSION:-$built_version}"
 [[ "$version" == "$built_version" ]] \
   || die "STEMDECK_RELEASE_VERSION=$version but the build says $built_version (set project(VERSION) in plugins/stemdeck/CMakeLists.txt)"
-bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$src_app/Contents/Info.plist")"
-minos="$(otool -l "$src_app/Contents/MacOS/$product" | awk '/minos/{print $2; exit}')"
-archs="$(lipo -archs "$src_app/Contents/MacOS/$product")"
-[[ -n "$minos" ]] || die "could not read the deployment target of the app binary"
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$src_vst3/Contents/Info.plist")"
+minos="$(otool -l "$src_vst3/Contents/MacOS/$product" | awk '/minos/{print $2; exit}')"
+archs="$(lipo -archs "$src_vst3/Contents/MacOS/$product")"
+[[ -n "$minos" ]] || die "could not read the deployment target of the built binary"
 [[ "$(printf '%s\n%s\n' "$minos" "$max_floor" | sort -V | tail -1)" == "$max_floor" ]] \
   || die "this build needs macOS $minos, above the agreed floor $max_floor (STEMDECK_MAX_MACOS_FLOOR)"
 if [[ "$dry_run" == 0 ]]; then
@@ -245,8 +320,6 @@ suffix=""
 out="$output_dir/$file_stem-$version$suffix"
 rm -rf "$out"
 mkdir -p "$out"
-work="$(mktemp -d "${TMPDIR:-/tmp}/songboard-release.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
 audit="$out/audit.txt"
 {
   echo "Sattari Songboard $version release audit"
@@ -255,24 +328,14 @@ audit="$out/audit.txt"
   echo "mode: $([[ "$dry_run" == 1 ]] && echo 'DRY RUN (ad-hoc, unsigned, not notarized)' || echo 'release')"
   echo "gates: $([[ "$skip_gates" == 1 ]] && echo 'SKIPPED' || echo 'contract suite + RT soak passed')"
   echo "bundle_id: $bundle_id   min_macos: $minos   archs: $archs"
+  [[ "$skip_build$skip_gates" != 00 ]] || echo "tests ran on: $(uname -m) (the product is built for: $archs)"
   echo "onnx: $use_onnx   models: demucs=$ship_demucs scnet=$ship_scnet beat=$ship_beat key=$ship_key"
   echo "  (scnet: arm64 half only, macOS 14+ at run time)"
   [[ "$use_coreml" == OFF ]] || echo "coreml_real_song_gate: $native_gate"
 } > "$audit"
 
-# ── 3. Stage (never modify the build artefacts in place) ───────────────────────
-say "stage"
-stage="$work/stage"
-mkdir -p "$stage"
-app="$stage/$product.app"; au="$stage/$product.component"; vst3="$stage/$product.vst3"
-ditto "$src_app" "$app"; ditto "$src_au" "$au"; ditto "$src_vst3" "$vst3"
-/usr/bin/xattr -cr "$app" "$au" "$vst3"
-
-# Embed libonnxruntime and replace the build machine's absolute rpath. It
-# ad-hoc signs what it rewrites, so it runs before the real signing pass.
-"$repo_root/scripts/selfcontain_onnx.sh" "$app" "$au" "$vst3"
-
-# ── 4. Info.plist: what the build does not set yet ─────────────────────────────
+# ── 3. What happens to each bundle ─────────────────────────────────────────────
+# One at a time, so only one staged copy and one set of models is on disk at once.
 # These belong in sattari_add_plugin()/CMake (MICROPHONE_PERMISSION_ENABLED,
 # MICROPHONE_PERMISSION_TEXT, COPYRIGHT); until they are there, set them here on
 # the staged copy, and never overwrite a value the build already provides.
@@ -284,22 +347,8 @@ plist_default() {  # plist key type value
   fi
 }
 copyright="Copyright © 2026 Sattari Audio. Free software under the GNU GPL v3."
-for b in "$app" "$au" "$vst3"; do
-  plist_default "$b/Contents/Info.plist" LSMinimumSystemVersion string "$minos"
-  plist_default "$b/Contents/Info.plist" NSHumanReadableCopyright string "$copyright"
-done
-plist_default "$app/Contents/Info.plist" NSMicrophoneUsageDescription string \
-  "Sattari Songboard records the audio inputs you add as channels (microphone, turntable or line in)."
-for b in "$app" "$au" "$vst3"; do plutil -lint "$b/Contents/Info.plist" >/dev/null; done
 
-# ── 5. Licences into every bundle ──────────────────────────────────────────────
-for b in "$app" "$au" "$vst3"; do
-  "$repo_root/scripts/third_party_notices.sh" copy "$b/Contents/Resources/Licenses" \
-    || die "could not copy every third-party licence text into $(basename "$b")"
-done
-
-# ── 6. Sign, inside out ────────────────────────────────────────────────────────
-say "sign ($([[ "$dry_run" == 1 ]] && echo ad-hoc || echo "$sign_id"))"
+# Sign, inside out.
 cs() {  # cs <path> [entitlements] [identifier]
   local args=(--force --options runtime --sign "$sign_id")
   [[ "$dry_run" == 1 ]] || args+=(--timestamp)
@@ -321,19 +370,31 @@ sign_bundle() {  # sign_bundle <bundle> <main-entitlements or "">
   cs "$b" "$main_ent"
   codesign --verify --deep --strict --verbose=2 "$b"
 }
-# Entitlements apply to a main executable only. A plug-in runs inside the
-# host's process with the host's entitlements, so the AU/VST3 get none.
-sign_bundle "$app" "$app_ent"
-sign_bundle "$au" ""
-sign_bundle "$vst3" ""
 
-# ── 7. Audit what will actually ship ───────────────────────────────────────────
-say "audit"
+notarize() {  # notarize <file> <label>
+  local file="$1" label="$2" json id status
+  say "notarize $label"
+  json="$(xcrun notarytool submit "$file" --keychain-profile "$SATTARI_NOTARY_PROFILE" \
+          --wait --output-format json)" || true
+  echo "$json" > "$out/notary-$label.json"
+  id="$(plutil -extract id raw -o - - <<<"$json" 2>/dev/null || true)"
+  status="$(plutil -extract status raw -o - - <<<"$json" 2>/dev/null || true)"
+  if [[ -n "$id" ]]; then
+    xcrun notarytool log "$id" --keychain-profile "$SATTARI_NOTARY_PROFILE" \
+      "$out/notary-$label-log.json" >/dev/null 2>&1 || true
+  fi
+  echo "notarization $label: ${status:-no status} (id ${id:-none})" | tee -a "$audit"
+  [[ "$status" == "Accepted" ]] || die "notarization of $label was not accepted; see $out/notary-$label-log.json"
+}
+
 audit_fail=0
 afail() { echo "FAIL: $*" | tee -a "$audit" >&2; audit_fail=1; }
 team_expected=""
-[[ "$dry_run" == 0 ]] && team_expected="$(sed -E 's/.*\(([A-Z0-9]{10})\)$/\1/' <<<"$sign_id")"
-for b in "$app" "$au" "$vst3"; do
+[[ "$dry_run" == 1 ]] || team_expected="$(sed -E 's/.*\(([A-Z0-9]{10})\)$/\1/' <<<"$sign_id")"
+
+# Audit what will actually ship.
+audit_bundle() {  # audit_bundle <bundle>
+  local b="$1" name rel f f_archs f_minos sig flags team ident ents a m dep rp strings_out model
   name="$(basename "$b")"
   {
     echo
@@ -412,60 +473,13 @@ for b in "$app" "$au" "$vst3"; do
   done < <(find "$b/Contents" -name '*.onnx' -o -name '*.mlpackage' -o -name '*.mlmodel' -o -name '*.pt' -o -name '*.th')
   "$repo_root/scripts/third_party_notices.sh" verify "$b/Contents/Resources/Licenses" 2>>"$audit" \
     || afail "$name lacks a third-party licence text (named in $audit)"
-done
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Contents/Info.plist" 2>/dev/null)" != "" ]] \
-  || afail "app has no NSMicrophoneUsageDescription"
-EXPECTED_STEMDECK_APP_VERSION="$version" STEMDECK_EXPECT_MODELS="${onnx_models:-OFF}" \
-  "$repo_root/scripts/validate_stemdeck_app_bundle.sh" "$app" >> "$audit"
-[[ "$audit_fail" == 0 ]] || die "bundle audit failed (see $audit)"
-# The signed AU itself, loaded from the staged file (not an installed copy).
-if [[ "$skip_gates" == 0 ]]; then
-  say "AU check"
-  echo "### AU check (from the staged file, not installed)" >> "$audit"
-  for a in $archs; do
-    if [[ "$a" != "$(uname -m)" ]] && ! arch "-$a" /usr/bin/true 2>/dev/null; then
-      echo "AU check $a: NOT RUN, this Mac cannot run $a" | tee -a "$audit"; continue
-    fi
-    CHECK_AU_ARCH="$a" "$repo_root/scripts/check_au_uninstalled.sh" "$au" > "$out/au-check-$a.txt" 2>&1 \
-      || { tail -30 "$out/au-check-$a.txt" >&2; die "AU check failed for $a (see $out/au-check-$a.txt)"; }
-    echo "AU check $a: passed" | tee -a "$audit"
-  done
-fi
-echo "bundle audit: PASS" | tee -a "$audit"
-
-# ── 8. Notarize + staple the bundles themselves ───────────────────────────────
-notarize() {  # notarize <file> <label>
-  local file="$1" label="$2" json id status
-  say "notarize $label"
-  json="$(xcrun notarytool submit "$file" --keychain-profile "$SATTARI_NOTARY_PROFILE" \
-          --wait --output-format json)" || true
-  echo "$json" > "$out/notary-$label.json"
-  id="$(plutil -extract id raw -o - - <<<"$json" 2>/dev/null || true)"
-  status="$(plutil -extract status raw -o - - <<<"$json" 2>/dev/null || true)"
-  if [[ -n "$id" ]]; then
-    xcrun notarytool log "$id" --keychain-profile "$SATTARI_NOTARY_PROFILE" \
-      "$out/notary-$label-log.json" >/dev/null 2>&1 || true
-  fi
-  echo "notarization $label: ${status:-no status} (id ${id:-none})" | tee -a "$audit"
-  [[ "$status" == "Accepted" ]] || die "notarization of $label was not accepted; see $out/notary-$label-log.json"
 }
-if [[ "$dry_run" == 0 ]]; then
-  ditto -c -k --sequesterRsrc --keepParent "$stage" "$work/bundles.zip"
-  notarize "$work/bundles.zip" bundles
-  for b in "$app" "$au" "$vst3"; do
-    xcrun stapler staple "$b"
-    xcrun stapler validate "$b"
-  done
-  spctl --assess --type execute --verbose=2 "$app" 2>&1 | tee -a "$audit"
-fi
 
-# ── 9. Installer package ───────────────────────────────────────────────────────
-say "pkg"
 component_pkg() {  # component_pkg <bundle> <install-dir> <pkg-id> <out.pkg> <scripts-dir>
   local bundle="$1" dest="$2" id="$3" pkg="$4" scripts="$5"
   local root="$work/root-$id" plist="$work/comp-$id.plist"
-  rm -rf "$root"; mkdir -p "$root"
-  ditto "$bundle" "$root/$(basename "$bundle")"
+  mkdir -p "$root"
+  mv "$bundle" "$root/"   # its last use
   pkgbuild --analyze --root "$root" "$plist" >/dev/null
   # Without this, Installer "relocates" onto any bundle with the same id that
   # it finds anywhere on the disk. All three formats share one bundle id, so a
@@ -483,6 +497,7 @@ component_pkg() {  # component_pkg <bundle> <install-dir> <pkg-id> <out.pkg> <sc
   done
   pkgbuild --root "$root" --component-plist "$plist" --install-location "$dest" \
     --identifier "$id" --version "$version" --scripts "$scripts" "$pkg" >/dev/null
+  drop "$root"
 }
 scripts_common="$work/scripts-common"; scripts_au="$work/scripts-au"
 mkdir -p "$scripts_common" "$scripts_au"
@@ -491,12 +506,110 @@ cp "$pkg_assets/installer/scripts-common/preinstall" "$pkg_assets/installer/scri
 chmod 755 "$scripts_common"/* "$scripts_au"/*
 
 pkg_prefix="com.sattari.songboard.pkg"
-component_pkg "$app"  /Applications                       "$pkg_prefix.app"  "$work/app.pkg"  "$scripts_common"
-component_pkg "$au"   /Library/Audio/Plug-Ins/Components  "$pkg_prefix.au"   "$work/au.pkg"   "$scripts_au"
-component_pkg "$vst3" /Library/Audio/Plug-Ins/VST3        "$pkg_prefix.vst3" "$work/vst3.pkg" "$scripts_common"
+package_bundle() {  # package_bundle <source bundle> <app|au|vst3> <install-dir> <scripts-dir>
+  local src="$1" kind="$2" dest="$3" scripts="$4" b plist a
+  mkdir -p "$work/stage-$kind"
+  b="$work/stage-$kind/$(basename "$src")"; plist="$b/Contents/Info.plist"
+  say "$kind: stage"
+  # Never modify the build artefacts in place. cp -c shares the disk blocks (APFS).
+  cp -cR "$src" "$b" 2>/dev/null || ditto "$src" "$b"
+  /usr/bin/xattr -cr "$b"
+  if [[ "$skip_build" == 0 && "$keep_build" == 0 ]]; then drop "$src"; fi
+  # Embed libonnxruntime and replace the build machine's absolute rpath. It
+  # ad-hoc signs what it rewrites, so it runs before the real signing pass.
+  "$repo_root/scripts/selfcontain_onnx.sh" "$b"
+  plist_default "$plist" LSMinimumSystemVersion string "$minos"
+  plist_default "$plist" NSHumanReadableCopyright string "$copyright"
+  [[ "$kind" != app ]] || plist_default "$plist" NSMicrophoneUsageDescription string \
+    "Sattari Songboard records the audio inputs you add as channels (microphone, turntable or line in)."
+  plutil -lint "$plist" >/dev/null
+  "$repo_root/scripts/third_party_notices.sh" copy "$b/Contents/Resources/Licenses" \
+    || die "could not copy every third-party licence text into $(basename "$b")"
 
+  say "$kind: sign ($([[ "$dry_run" == 1 ]] && echo ad-hoc || echo "$sign_id"))"
+  # Entitlements apply to a main executable only. A plug-in runs inside the
+  # host's process with the host's entitlements, so the AU/VST3 get none.
+  if [[ "$kind" == app ]]; then sign_bundle "$b" "$app_ent"; else sign_bundle "$b" ""; fi
+
+  say "$kind: audit"
+  audit_bundle "$b"
+  if [[ "$kind" == app ]]; then
+    [[ "$(/usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$plist" 2>/dev/null)" != "" ]] \
+      || afail "app has no NSMicrophoneUsageDescription"
+  fi
+  [[ "$audit_fail" == 0 ]] || die "bundle audit failed (see $audit)"
+  if [[ "$kind" == app ]]; then
+    EXPECTED_STEMDECK_APP_VERSION="$version" STEMDECK_EXPECT_MODELS="${onnx_models:-OFF}" \
+      "$repo_root/scripts/validate_stemdeck_app_bundle.sh" "$b" >> "$audit"
+  fi
+  # The signed AU itself, loaded from the staged file (not an installed copy).
+  if [[ "$kind" == au && "$skip_gates" == 0 ]]; then
+    say "AU check"
+    echo "### AU check (from the staged file, not installed)" >> "$audit"
+    for a in $archs; do
+      if [[ "$a" != "$(uname -m)" ]] && ! arch "-$a" /usr/bin/true 2>/dev/null; then
+        echo "AU check $a: NOT RUN, this Mac cannot run $a" | tee -a "$audit"; continue
+      fi
+      CHECK_AU_ARCH="$a" "$repo_root/scripts/check_au_uninstalled.sh" "$b" > "$out/au-check-$a.txt" 2>&1 \
+        || { tail -30 "$out/au-check-$a.txt" >&2; die "AU check failed for $a (see $out/au-check-$a.txt)"; }
+      echo "AU check $a: passed" | tee -a "$audit"
+    done
+  fi
+  if [[ "$dry_run" == 0 ]]; then
+    ditto -c -k --sequesterRsrc --keepParent "$b" "$work/$kind.zip"
+    notarize "$work/$kind.zip" "$kind"
+    drop "$work/$kind.zip"
+    xcrun stapler staple "$b"
+    xcrun stapler validate "$b"
+    if [[ "$kind" == app ]]; then spctl --assess --type execute --verbose=2 "$b" 2>&1 | tee -a "$audit"; fi
+  fi
+  say "$kind: component package"
+  component_pkg "$b" "$dest" "$pkg_prefix.$kind" "$work/$kind.pkg" "$scripts"
+  disk "$kind packaged"
+}
+
+# ── 4. The three bundles ───────────────────────────────────────────────────────
+package_bundle "$src_vst3" vst3 /Library/Audio/Plug-Ins/VST3 "$scripts_common"
+build_format Standalone "$src_app"
+package_bundle "$src_app" app /Applications "$scripts_common"
+build_format AU "$src_au"
+package_bundle "$src_au" au /Library/Audio/Plug-Ins/Components "$scripts_au"
+echo "bundle audit: PASS" | tee -a "$audit"
+
+# ── 5. Installer package ───────────────────────────────────────────────────────
+# What this release can do with the models it has, in plain words (installer, read me).
+built_in=""
+[[ "$ship_demucs$ship_scnet" == OFFOFF ]] || built_in="stem"
+[[ "$ship_beat" != ON ]] || built_in="${built_in:+$built_in, }beat"
+[[ "$ship_key" != ON ]]  || built_in="${built_in:+$built_in, }key"
+model_words="  No AI models are built in, and nothing is downloaded."
+[[ -z "$built_in" ]] || model_words="  AI models built in: $built_in. Nothing is downloaded."
+if [[ "$ship_demucs$ship_scnet" == OFFOFF ]]; then
+  model_words="$model_words
+  Stem switches use a quick split, which is rough."
+elif [[ "$ship_demucs" == OFF ]]; then
+  model_words="$model_words
+  AI stems need an Apple silicon Mac with macOS 14 or later. On other Macs, stem
+  switches use a quick split, which is rough."
+elif [[ "$ship_scnet" == OFF ]]; then
+  model_words="$model_words
+  Getting AI stems can take longer than the song itself."
+else
+  model_words="$model_words
+  On Intel Macs and macOS 13, getting AI stems can take longer than the song itself."
+fi
+if [[ "$ship_beat" == OFF || "$ship_key" == OFF ]]; then
+  basic="tempo, beats and key"
+  [[ "$ship_beat" == OFF ]] || basic="key"
+  [[ "$ship_key" == OFF ]] || basic="tempo and beats"
+  model_words="$model_words
+  Basic analysis, without AI, finds the $basic."
+fi
+model_line="$(tr '\n' ' ' <<<"$model_words" | sed -E 's/ +/ /g; s/^ //; s/ $//')"
+
+say "pkg"
 res="$work/resources"; mkdir -p "$res"
-sed -e "s/__VERSION__/$version/g" -e "s/__MINOS__/$minos/g" "$pkg_assets/installer/welcome.html" > "$res/welcome.html"
+sed -e "s/__VERSION__/$version/g" -e "s/__MINOS__/$minos/g" -e "s/__MODELS__/$model_line/" "$pkg_assets/installer/welcome.html" > "$res/welcome.html"
 cp "$pkg_assets/installer/conclusion.html" "$res/conclusion.html"
 cp "$repo_root/LICENSE" "$res/license.txt"
 host_archs="$(tr ' ' ',' <<<"$archs")"
@@ -535,10 +648,12 @@ pkg_name="$file_stem-$version$suffix.pkg"
 unsigned_pkg="$work/unsigned.pkg"
 productbuild --distribution "$work/distribution.xml" --resources "$res" \
   --package-path "$work" "$unsigned_pkg" >/dev/null
+for k in vst3 app au; do drop "$work/$k.pkg"; done
 if [[ "$dry_run" == 1 ]]; then
-  cp "$unsigned_pkg" "$out/$pkg_name"
+  mv "$unsigned_pkg" "$out/$pkg_name"
 else
   productsign --timestamp --sign "$SATTARI_DEV_INSTALLER_ID" "$unsigned_pkg" "$out/$pkg_name"
+  drop "$unsigned_pkg"
   pkgutil --check-signature "$out/$pkg_name" | tee -a "$audit"
   notarize "$out/$pkg_name" pkg
   xcrun stapler staple "$out/$pkg_name"
@@ -550,28 +665,11 @@ fi
   pkgutil --payload-files "$out/$pkg_name" 2>/dev/null | grep -E '\.(app|component|vst3)$' | sed 's/^/  /' || true
 } >> "$audit"
 
-# ── 10. Disk image ─────────────────────────────────────────────────────────────
+# ── 6. Disk image ─────────────────────────────────────────────────────────────
 say "dmg"
 dmg_src="$work/dmg"; mkdir -p "$dmg_src"
-cp "$out/$pkg_name" "$dmg_src/Install $product.pkg"
-# What this release can do with the models it has, in plain words.
-built_in=""
-[[ "$ship_demucs$ship_scnet" == OFFOFF ]] || built_in="stem"
-[[ "$ship_beat" != ON ]] || built_in="${built_in:+$built_in, }beat"
-[[ "$ship_key" != ON ]]  || built_in="${built_in:+$built_in, }key"
-model_words="  No AI models are built in, and nothing is downloaded."
-[[ -z "$built_in" ]] || model_words="  AI models built in: $built_in. Nothing is downloaded."
-if [[ "$ship_demucs$ship_scnet" == OFFOFF ]]; then
-  model_words="$model_words
-  Stem switches use a quick split, which is rough."
-elif [[ "$ship_demucs" == OFF ]]; then
-  model_words="$model_words
-  AI stems need an Apple silicon Mac with macOS 14 or later. On other Macs, stem
-  switches use a quick split, which is rough."
-elif [[ "$ship_scnet" == OFF ]]; then
-  model_words="$model_words
-  Getting AI stems can take longer than the song itself."
-fi
+cp -c "$out/$pkg_name" "$dmg_src/Install $product.pkg" 2>/dev/null \
+  || cp "$out/$pkg_name" "$dmg_src/Install $product.pkg"
 cat > "$dmg_src/Read Me.txt" <<EOF
 $product $version
 Perform your mix, then produce it.
@@ -621,6 +719,8 @@ fi
 hdiutil verify -quiet "$out/$dmg_name"
 
 (cd "$out" && shasum -a 256 "$pkg_name" "$dmg_name" > SHA256SUMS.txt)
+disk "done"
+{ echo; echo "### disk"; cat "$work/disk.txt"; echo "most at any moment: $(cat "$work/peak_mb") MB; least free on the disk: $(cat "$work/least_free_mb") MB"; } | tee -a "$audit"
 { echo; echo "### outputs"; (cd "$out" && ls -l "$pkg_name" "$dmg_name" && cat SHA256SUMS.txt) | sed 's/^/  /'; } >> "$audit"
 
 if [[ "$dry_run" == 1 ]]; then

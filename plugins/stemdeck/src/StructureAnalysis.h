@@ -23,9 +23,9 @@ struct Section
 
 inline int barEnergyClass (float x) noexcept { return x >= 0.66f ? 2 : x <= 0.34f ? 0 : 1; }   // 0 low, 1 mid, 2 high
 
-// The rule itself, on one loudness (RMS) per bar. Full-length songs are streamed, so
-// their bars are measured while the waveform is drawn rather than from a whole buffer.
-inline std::vector<Section> segmentBars (std::vector<float> e, int beatsPerBar = 4)
+// Sections from loudness alone: one value per step of `beatsPerStep` beats. The same
+// rule whether the steps came from a file or from a take's stem prints.
+inline std::vector<Section> sectionsFromEnergy (std::vector<float> e, double beatsPerStep)
 {
     std::vector<Section> out;
     const int bars = (int) e.size();
@@ -42,7 +42,7 @@ inline std::vector<Section> segmentBars (std::vector<float> e, int beatsPerBar =
     {
         juce::String lbl = cls == 2 ? "DROP" : cls == 1 ? "BUILD" : (seenDrop ? "BREAKDOWN" : "INTRO");
         if (cls == 2) seenDrop = true;
-        Section s; s.startBeat = b0 * (double) beatsPerBar; s.endBeat = b1 * (double) beatsPerBar; s.label = lbl; s.energy = avg;
+        Section s; s.startBeat = b0 * beatsPerStep; s.endBeat = b1 * beatsPerStep; s.label = lbl; s.energy = avg;
         out.push_back (s);
     };
     for (int b = 1; b <= bars; ++b)
@@ -59,6 +59,13 @@ inline std::vector<Section> segmentBars (std::vector<float> e, int beatsPerBar =
     if (! out.empty() && seenDrop && out.back().label != "DROP")
         out.back().label = "OUTRO";
     return out;
+}
+
+// One loudness (RMS) per bar. Full-length songs are streamed, so their bars are
+// measured while the waveform is drawn rather than from a whole buffer.
+inline std::vector<Section> segmentBars (std::vector<float> e, int beatsPerBar = 4)
+{
+    return sectionsFromEnergy (std::move (e), (double) beatsPerBar);
 }
 
 inline std::vector<Section> segmentStructure (const juce::AudioBuffer<float>& audio, double sr,
@@ -83,7 +90,7 @@ inline std::vector<Section> segmentStructure (const juce::AudioBuffer<float>& au
         for (int c = 0; c < ch; ++c) { const auto* d = audio.getReadPointer (c); for (int i = s0; i < s1 && i < n; ++i) { sum += (double) d[i] * d[i]; ++cnt; } }
         e[(size_t) b] = cnt ? (float) std::sqrt (sum / cnt) : 0.0f;
     }
-    return segmentBars (std::move (e), beatsPerBar);
+    return sectionsFromEnergy (std::move (e), (double) beatsPerBar);
 }
 
 } // namespace stemdeck

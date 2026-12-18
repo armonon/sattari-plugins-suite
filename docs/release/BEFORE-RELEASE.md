@@ -6,49 +6,46 @@ Updated 2026-12-17. Details: [README.md](README.md), [audit](songboard-release-a
 signed with your certificate, notarized, installed on a clean Mac or opened in a
 DAW.
 
-## A. Only you can do these
+## A. Only you can do these, in this order
 
-- [ ] **1. Make a Developer ID Installer certificate.** developer.apple.com >
-      Certificates > "+" > Developer ID Installer, then double-click the file. You
-      already have the Application one. The "3rd Party" installer certificate on
-      this Mac is for the App Store only.
-- [ ] **2. Store the notary login.** Make an app-specific password at
-      appleid.apple.com, then run this in Terminal and paste it when asked:
+About **1 hour of your time** before the release run, plus about **1.5 hours** of
+trying it afterwards. Minutes are estimates of your time, not waiting time.
 
-      ```bash
-      xcrun notarytool store-credentials sattari-notary --apple-id YOUR_APPLE_ID --team-id NJBZDU7XZX
-      ```
+| # | What | Why | Min |
+|---|---|---|---|
+| 1 | **Pick which AI models ship: a, b, c or d.** See [the four choices](MODEL-LICENCES.md#the-four-release-choices) | Their licences or training music are in doubt. The app works with any choice. It is one option on one command | 15 |
+| 2 | **Pick the permanent names**: bundle id (now `com.Sattari.SattariStemDeck`) and data folders (now `~/Library/Sattari/StemDeck` and `~/Library/Sattari Audio/StemDeck`) | Free to change today. After the first sale, a change costs users their settings and microphone permission | 5 |
+| 3 | **Make a Developer ID Installer certificate**: developer.apple.com > Certificates > "+" > Developer ID Installer, then double-click the file | Without it macOS blocks the installer. You already have the Application one. The "3rd Party" one on this Mac is for the App Store only | 10 |
+| 4 | **Store the notary login** (command below) | Apple must check the app, or buyers see a warning. Only you may type the password | 10 |
+| 5 | **Put the source online**: say yes to a public tag of the exact release code | The app is GPLv3, so every buyer may ask for its source | 5 |
+| 6 | **Start the release** (section B), then read `audit.txt` | It signs with your name | 10 |
+| 7 | **Try it like a buyer** (section C) and listen to a whole exported mix | No DAW or listening test has been done yet | 90 |
 
-- [ ] **3. Decide: may we ship the AI models?** Evidence, options and costs:
-      [MODEL-LICENCES.md](MODEL-LICENCES.md). In order of risk:
-      - `neural-model.onnx` (stems, Demucs): its author says the weights have no
-        commercial licence. Plan to leave it out.
-      - `scnet_coreml` (stems on Apple silicon): MIT from its author, but trained on
-        music limited to non-commercial use. Ask a lawyer.
-      - `keynet.onnx` (key): we trained it on music that was not cleared. Retrain it
-        or turn it off.
-      - `beat-model.onnx` (beats, beat_this): MIT, with a warning about its training
-        music. Same lawyer question.
+Not needed for a first release:
 
-      Whatever you decide is one switch on step 8's command, for example without
-      Demucs: `--models scnet,beat,key`. The default is all four. To retrain the key
-      model: [keynet-retraining-plan.md](keynet-retraining-plan.md).
-- [ ] **4. Decide the permanent names.** The bundle id (now
-      `com.Sattari.SattariStemDeck`) and the data folders (now
-      `~/Library/Sattari/StemDeck` and `~/Library/Sattari Audio/StemDeck`) are free
-      to change today. After the first sale, a change costs users their settings
-      and microphone permission.
-- [ ] **5. Publish the source.** The app is GPLv3, so every buyer must be able to
-      get the exact source of the build they bought. Push a public tag for it.
-- [ ] **6. Decide: one shared copy of the models?** Saves about 580 MB of download.
-      Not needed for the first release. See [shared-models-design.md](shared-models-design.md).
+- **Yes to a 2.23 GB download**, to [retrain the key model](keynet-retraining-plan.md) on
+  cleared songs (2 min).
+- **One question to a lawyer**, if you pick a, b or c: may a paid app ship models their
+  authors licensed as MIT, when part of the training music was not cleared? (30 min to
+  write and send; I can draft it.)
+- **One shared copy of the models**, about 580 MB less to download with choice a. See
+  [shared-models-design.md](shared-models-design.md).
+
+For step 4, make an app-specific password at appleid.apple.com, run this in Terminal, and
+paste the password when asked:
+
+```bash
+xcrun notarytool store-credentials sattari-notary --apple-id YOUR_APPLE_ID --team-id NJBZDU7XZX
+```
 
 ## B. Make the release
 
-Start from committed source, with about 25 GB free.
+Start from committed source, with **8 GB free** (the script checks). It builds and packs
+one format at a time and cleans up in between; [README.md](README.md#disk-space) has the
+figures.
 
-- [ ] **7. Set the version** in `plugins/stemdeck/CMakeLists.txt` (`project(... VERSION)`).
-- [ ] **8. Run it.** Set `STEMDECK_GATE_SONG` to a real song so the Core ML stems
+- [ ] **1. Set the version** in `plugins/stemdeck/CMakeLists.txt` (`project(... VERSION)`).
+- [ ] **2. Run it.** Set `STEMDECK_GATE_SONG` to a real song so the Core ML stems
       are checked too:
 
       ```bash
@@ -56,14 +53,14 @@ Start from committed source, with about 25 GB free.
       export SATTARI_DEV_INSTALLER_ID="Developer ID Installer: Armon Nasiri (NJBZDU7XZX)"
       export SATTARI_NOTARY_PROFILE=sattari-notary
       export STEMDECK_GATE_SONG=/path/to/a/real/song.wav
-      scripts/release_stemdeck.sh
+      scripts/release_stemdeck.sh --choice b      # a, b, c or d: your pick from step 1
       ```
 
       The script stops at the first failure: tests, macOS floor above 13.3, a missing
       CPU half, a missing model or licence, the AU check, or Apple saying no.
-- [ ] **9. Read `audit.txt`** next to the .dmg. It must say `mode: release`, gates
+- [ ] **3. Read `audit.txt`** next to the .dmg. It must say `mode: release`, gates
       passed, and no `(+uncommitted changes)`.
-- [ ] **10. Run pluginval on the new VST3** at strictness 10.
+- [ ] **4. Run pluginval on the new VST3** at strictness 10.
 
 ## C. Try it like a buyer
 
@@ -71,15 +68,16 @@ Use a second Mac, or a new macOS user account with no Songboard in its own
 `~/Library/Audio/Plug-Ins`. The installer writes to /Applications and
 /Library/Audio/Plug-Ins, so on this Mac it replaces the app in /Applications.
 
-- [ ] **11.** Download the .dmg in a browser, open it and install. No warning should appear.
-- [ ] **12.** Open the app. Load a song. Stems, beat and key appear.
-- [ ] **13.** Add an audio input. macOS asks for the microphone. Say yes and see level.
-- [ ] **14.** Record a take, edit it in Arrange, export, and listen to the whole file.
-- [ ] **15.** Run `auval -strict -v aumu Sd01 Satr` there. This is the real AU check.
-- [ ] **16.** Open the AU in Logic (and GarageBand) and the VST3 in Ableton. Save,
+- [ ] **1.** Download the .dmg in a browser, open it and install. No warning should appear.
+- [ ] **2.** Open the app. Load a song. Tempo, key and stems appear. With a model left
+      out, Tools (bottom line) and a channel's All tools page say so.
+- [ ] **3.** Add an audio input. macOS asks for the microphone. Say yes and see level.
+- [ ] **4.** Record a take, edit it in Arrange, export, and listen to the whole file.
+- [ ] **5.** Run `auval -strict -v aumu Sd01 Satr` there. This is the real AU check.
+- [ ] **6.** Open the AU in Logic (and GarageBand) and the VST3 in Ableton. Save,
       close and reopen the project. Start stems inside each one.
-- [ ] **17.** Repeat 11 to 13 on an Intel Mac, and on macOS 13 (the oldest we allow).
-      Both use the slower stems, not Core ML.
+- [ ] **7.** Repeat 1 to 3 on an Intel Mac, and on macOS 13 (the oldest we allow). With
+      choice a they get AI stems, slower. With b, c or d they get the quick stems.
 
 ## Testing the AU without touching your installed copy
 
@@ -89,7 +87,7 @@ macOS opens an AU by its code, not its path, so auval and pluginval always test 
 - **Done by the release script:** `scripts/check_au_uninstalled.sh <file>` loads the
   AU straight from its file inside one test program. It covers sound, sizes and
   rates, parameters, saved state and the window. It does not replace auval.
-- **For auval and pluginval:** use step 15's clean account. To do it in your own
+- **For auval and pluginval:** use step C5's clean account. To do it in your own
   account instead, exactly one thing must be replaced:
   `~/Library/Audio/Plug-Ins/Components/Sattari Songboard.component`. Nobody has
   touched it.

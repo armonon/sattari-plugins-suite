@@ -2,10 +2,10 @@
 
 Checklist to follow: [BEFORE-RELEASE.md](BEFORE-RELEASE.md).
 
-One script does it: `scripts/release_stemdeck.sh`. It builds, runs the contract
-gates, stages the app/AU/VST3, embeds ONNX Runtime, signs everything inside out
-with the hardened runtime, audits what will ship, notarizes and staples the
-bundles, builds a signed .pkg (app + AU + VST3, each optional), notarizes and
+One script does it: `scripts/release_stemdeck.sh`. It runs the contract gates, then
+takes the VST3, the app and the AU one at a time: builds it, embeds ONNX Runtime, signs
+it inside out with the hardened runtime, audits it, notarizes and staples it, packs it
+and cleans up. Then it builds a signed .pkg (app + AU + VST3, each optional), notarizes and
 staples it, wraps it in a signed, notarized, stapled .dmg, and writes
 `audit.txt` and `SHA256SUMS.txt` next to the outputs.
 
@@ -44,19 +44,48 @@ upload), the .pkg inside it and beside it, `audit.txt`, notary logs and
 The first codesign call may pop up a keychain prompt asking to let `codesign`
 use the private key. That is yours to answer ("Always Allow" avoids it next time).
 
-Three notarizations run (bundles, pkg, dmg). Each usually takes 2 to 15 minutes.
+Five notarizations run (VST3, app, AU, pkg, dmg). Each usually takes 2 to 15 minutes.
 
 ## Choosing the AI models
 
-`--models` takes any of `demucs`, `scnet`, `beat`, `key`, or `none`. Default: all four.
+`--choice a`, `b`, `c` or `d` picks one of the four release choices. `--models` takes any
+of `demucs`, `scnet`, `beat`, `key`, or `none`. Default: all four models.
 
 ```bash
-scripts/release_stemdeck.sh --models scnet,beat,key
+scripts/release_stemdeck.sh --choice b
 ```
 
 What each one costs when left out, and the licence questions:
 [MODEL-LICENCES.md](MODEL-LICENCES.md). `audit.txt` lists every model as present or
 left out.
+
+## Disk space
+
+The script needs 8 GB free and stops if there is less (`STEMDECK_RELEASE_NEED_MB`). It
+expects to use about **3 GB** at most for a universal release with all four models. That is an
+estimate; no universal release has been run this way yet. It comes from these measured parts,
+Apple silicon only, 2026-12-17:
+
+| Choice | Most disk during packaging, above the built bundles | .pkg + .dmg kept |
+|---|---|---|
+| a | 2.8 GB | 1.9 GB |
+| b, c | 1.2 GB | 0.9 GB |
+| d | 0.3 GB | 0.2 GB |
+
+A full run that also built each format (choice b, Apple silicon only, without the test
+programs) used 1.7 GB at most, build folder included.
+
+The test programs add about 2 GB, and are deleted before packaging starts. Before this
+change the plan asked for 25 GB. What saves the disk:
+
+- Each format is built, packed and removed before the next one.
+- Staged copies share their disk blocks with the originals (APFS copy-on-write).
+- Test programs are built for this Mac's CPU only. `ctest` never ran the other half; the AU
+  check still runs both.
+- No compiler cache (`STEMDECK_RELEASE_CCACHE=ON` turns it on; the GitHub workflow does).
+
+The script deletes only inside its own work folder and a build folder it created itself.
+`--keep-build` keeps everything. `audit.txt` records the disk used at each step.
 
 ## Licence texts
 

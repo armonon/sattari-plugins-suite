@@ -31,9 +31,8 @@ take, G and I closing down. After changing a header others include, rebuild ever
 that uses it: a binary made half from old and half from new headers corrupts memory.
 
 ## State on 2026-12-17
-- Contract suite at -j2: 80 of 81 passed. `StemDeckAutoStemLoad` failed; the separation
-  session has since fixed it (passes in `build/stemdeck-133`). The full suite has not been
-  rerun since; the parent session will run it on everyone's finished code.
+- Contract suite at -j2, 12:17, everyone's finished code: 87 of 87, `StemDeckOldTakes`
+  (25 takes from `239424f`, sample-identical) included.
 - `StemDeckIntentClock` was changed: it still expected the old stamp, one block early.
 - `StemDeckMasterAlignment` was changed: it outran the disk, so the recorders dropped
   blocks. It now records in offline mode and checks that nothing was dropped.

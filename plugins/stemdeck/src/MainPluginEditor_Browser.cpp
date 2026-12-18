@@ -92,7 +92,33 @@ void MainPluginEditor::setupLibrary()
     toggleLibraryButton.onClick = [this] { toggleLibrary(); };
     addAndMakeVisible (toggleLibraryButton);
 
-    libraryView = std::make_unique<MusicLibraryView> (thumbnailFormatManager);
+    libraryView = std::make_unique<MusicLibraryView> (thumbnailFormatManager,
+        processorRef.wrapperType != juce::AudioProcessor::wrapperType_Undefined || stemdeck::library::LibraryStore::isRedirected());
+    libraryView->isBusy = [this]
+    {
+        // Playing or recording, anywhere: channels, session clips, Arrange, a preview.
+        if (processorRef.isArrangementPlaying() || processorRef.getLibraryPreviewState().playing) return true;
+        for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
+            if (processorRef.isDeckAnalysisSwapHeld (d)) return true;
+        return false;
+    };
+    libraryView->getPlayingSongs = [this]
+    {
+        std::vector<MusicLibraryView::PlayingSong> songs;
+        const auto& params = processorRef.parameters();
+        for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
+        {
+            const auto path = processorRef.getDeckPath (d);
+            const auto prefix = deckPrefix (d);
+            if (path.isEmpty() || params.getRawParameterValue (prefix + "Play")->load() <= 0.5f) continue;
+            songs.push_back ({ juce::File (path),
+                stemdeck::keymatch::transposed (processorRef.getDeckTrackKey (d), processorRef.getDeckKeyMatchShift (d)
+                    + juce::roundToInt (params.getRawParameterValue (prefix + "Pitch")->load())) });
+        }
+        return songs;
+    };
+    libraryView->onPutCueOnPad = [this] (const juce::File& song, const stemdeck::djimport::Cue& cue) { putSavedCueOnPad (song, cue); };
+    libraryView->onUseLoop = [this] (const juce::File& song, const stemdeck::djimport::Loop& loop) { useSavedLoop (song, loop); };
     libraryView->onLoadFile = [this] (const juce::File& f) { fileDoubleClicked (f); };
     libraryView->onLoadDeck = [this] (const juce::File& file, int deck)
     {

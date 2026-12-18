@@ -5,6 +5,7 @@
 // state and the invariant that exactly one primary work surface is active.
 void MainPluginEditor::selectPrimarySurface (PrimarySurface surface)
 {
+    closeExportPage();
     if (toggleLibraryButton.getToggleState())
     {
         toggleLibraryButton.setToggleState (false, juce::dontSendNotification);

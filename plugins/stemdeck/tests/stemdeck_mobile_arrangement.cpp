@@ -1,5 +1,6 @@
 #include "MobileArrangement.h"
 #include "MobileLibrary.h"
+#include "GainScale.h"
 #include "MainPluginProcessor.h"
 #include "GainScale.h"
 #include "MobileStreamingZip.h"
@@ -85,10 +86,10 @@ int main()
 
         check(editor.openCapturedSession(a),"restore first take for audio parity checks");
         juce::File exported;editor.onExport=[&](juce::File f){exported=f;};editor.exportAudio();check(wait([&]{return !editor.isExporting();})&&exported.existsAsFile(),"offline mix export completes through a drained worker");
-        const auto mix=read(exported);const float first=rms(mix,.2,1),second=rms(mix,2.2,1);const float expected=.2f/std::sqrt(2.0f)*juce::Decibels::decibelsToGain(-6.0f);
+        const auto mix=read(exported);const float first=rms(mix,.2,1),second=rms(mix,2.2,1);const float expected=.2f/std::sqrt(2.0f)*juce::Decibels::decibelsToGain(-6.0f)*.5f; // the captured fader is linear, so .5 is half the level
         check(mix.bits==24&&!mix.floating,"edited mix export is 24-bit integer WAV");
         check(std::abs(first-expected)<.002f,"mix applies captured master gain once and excludes printed reference");check(first>.001f&&std::abs(second/first-.5f)<.015f,"export replays performed fader automation sample-accurately");
-        editor.selectClip(0,0);editor.setFaderPoint(0,2,.5f);editor.setFaderPoint(0,4,.5f);exported=juce::File{};editor.exportAudio();wait([&]{return !editor.isExporting();});const auto edited=read(exported);check(std::abs(rms(edited,2.2,1)/juce::jmax(.001f,rms(edited,.2,1))-1)<.02f,"editing fader changes rendered audio rather than only the curve display");
+        editor.selectClip(0,0);const float half=stemdeck::gainscale::linearToControlNorm(.5f);editor.setFaderPoint(0,2,half);editor.setFaderPoint(0,4,half);exported=juce::File{};editor.exportAudio();wait([&]{return !editor.isExporting();});const auto edited=read(exported);check(std::abs(rms(edited,2.2,1)/juce::jmax(.001f,rms(edited,.2,1))-1)<.02f,"editing fader changes rendered audio rather than only the curve display");
         editor.selectClip(0,0);editor.perform(MobileArrangementView::Action::muteLane);
         exported=juce::File{};editor.exportAudio(true);check(wait([&]{return !editor.isExporting();})&&exported.hasFileExtension("zip")&&exported.existsAsFile(),"aligned export creates a shareable session ZIP even with source lane muted");
         auto rendered=exported.getParentDirectory().findChildFiles(juce::File::findFiles,false,"*.wav");check(rendered.size()==2,"aligned export keeps master reference in a separate file");
