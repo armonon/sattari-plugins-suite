@@ -177,8 +177,13 @@ private:
                     juce::Justification::centredLeft, true);
         g.setColour (tokens::c (tokens::fgMuted));
         g.setFont (juce::FontOptions (9.5f));
-        g.drawText (file.getLastModificationTime().formatted (
-                        juce::String::fromUTF8 ("%b %d, %Y  \xe2\x80\xa2  %I:%M %p")),
+        // Time::formatted goes through wcsftime, which fails on any non-ASCII
+        // character in the C locale; JUCE then grows its buffer forever (the
+        // history page hung on the first saved version). Format each part in
+        // ASCII and put the bullet in afterwards.
+        const auto when = file.getLastModificationTime();
+        g.drawText (when.formatted ("%b %d, %Y") + juce::String::fromUTF8 ("  \xe2\x80\xa2  ")
+                        + when.formatted ("%I:%M %p"),
                     text, juce::Justification::centredLeft);
     }
 
