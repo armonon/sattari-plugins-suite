@@ -1229,6 +1229,25 @@ int main (int argc, char** argv)
             // A pop-up (CallOutBox) closes itself after 200 ms when the process is not
             // in front, which a render never is: wait less than that for those.
             juce::MessageManager::getInstance()->runDispatchLoopUntil (open == "export" ? 600 : 100);
+            // RENDER_EXPORT_DONE=1 photographs the finished state (the result card) without
+            // running an export: the words are the app's own finished line for a mix.
+            if (open == "export" && juce::SystemStats::getEnvironmentVariable ("RENDER_EXPORT_DONE", {}).isNotEmpty())
+            {
+                std::function<juce::Component* (juce::Component&)> find = [&] (juce::Component& c) -> juce::Component*
+                {
+                    if (c.getComponentID() == "blocks-export") return &c;
+                    for (auto* child : c.getChildren()) if (auto* hit = find (*child)) return hit;
+                    return nullptr;
+                };
+                if (auto* page = dynamic_cast<stemdeck::blocks::BlocksExportView*> (find (*ed)))
+                {
+                    auto f = page->getFacts();
+                    f.running = false; f.canShow = true; f.warns = false;
+                    f.words = "Wrote Songboard Final Mix.wav: -13.6 LUFS, highest true peak -1.0 dBTP.";
+                    page->setFacts (f);
+                }
+                else { std::cerr << "RENDER_EXPORT_DONE: no export page\n"; failExit(); }
+            }
         }
 
     // Every primary surface must preserve the header tabs. This catches an overlay

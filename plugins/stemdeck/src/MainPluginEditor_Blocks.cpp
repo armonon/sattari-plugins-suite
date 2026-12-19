@@ -189,8 +189,14 @@ blk::ChannelView MainPluginEditor::modelChannel (int channel) const
         v.key = key.valid() ? camelotLabel (key) : juce::String();
         // With key lock off, playing faster or slower moves the pitch off the named key.
         const double drift = synced && v.trackBpm > 1.0 && raw (prefix + "KeyLock", 1.0f) < 0.5f ? 12.0 * std::log2 (v.bpm / v.trackBpm) : 0.0;
-        v.keyUnsure = key.valid() && ((facts.keyUnsure && juce::roundToInt (raw (prefix + "KeyTarget", 0.0f)) == 0)
-                                      || std::abs (manual - std::round (manual)) > 0.2f || std::abs (drift) > 0.3);
+        const bool guessed = facts.keyUnsure && juce::roundToInt (raw (prefix + "KeyTarget", 0.0f)) == 0;
+        const bool between = std::abs (manual - std::round (manual)) > 0.2f, drifting = std::abs (drift) > 0.3;
+        v.keyUnsure = key.valid() && (guessed || between || drifting);
+        // The "?" says why, and what fixes it (shown in the key's tooltip).
+        v.keyWhy = drifting ? "Playing at another speed with key lock off moves it off this key. Turn key lock on under More."
+                 : between  ? "Its pitch sits between two keys. Set the pitch to whole semitones under More."
+                 : guessed  ? "The key finder is not sure of this one. Listen, then click to pick the key on the wheel."
+                            : juce::String();
         v.beatsPerBar = facts.grid.meter;
         v.hasBeats = facts.grid.seconds.size() > 1;
         v.grid = facts.shared; v.sections = facts.sections;

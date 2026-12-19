@@ -839,8 +839,17 @@ private:
         std::array<juce::Rectangle<int>, numEditableLanes> laneRects {};
         std::array<DeckAutomation, numLanes> deckAutomation;
         int visibleLanes = 1;   // grows to the real channel/track count
-        int firstVisibleLane = 0;
+        int firstVisibleLane = 0;   // index into shownLanes, not a lane number
         int lanesPerPage = numLanes;
+        // The lanes drawn, in order. Lanes with nothing on them (no clips, or only silent
+        // ones; not armed, selected or showing automation) fold under one "+ N empty
+        // tracks" row once anything is recorded, so a take reads first. Display only:
+        // lane numbers, state and hit targets (laneRects) are unchanged.
+        std::vector<int> shownLanes;
+        int foldedLanes = 0;
+        bool showEmptyLanes = false;
+        juce::Rectangle<int> moreLanesRect;
+        void refreshShownLanes();
         int selectedLane = -1;
         int selectedClip = -1;
         bool razorMode = false;

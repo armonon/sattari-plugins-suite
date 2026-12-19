@@ -48,6 +48,7 @@ struct ChannelView
     double bpm = 0.0, trackBpm = 0.0;  // as it plays now / as it was made
     bool bpmUnsure = false, keyUnsure = false;
     juce::String key, clashesWith;    // "8A"; letter of a heard channel in a clashing key
+    juce::String keyWhy;              // why the key carries "?", and what to do; empty = generic
     int beatsPerBar = 4;
     bool hasBeats = false;
     bool gridWaiting = false;         // a newer beat grid is ready for this channel
@@ -492,7 +493,7 @@ inline void showReadouts (ReadoutButton& tempo, ReadoutButton& key, const Channe
                    c.bpmUnsure ? Tone::unsure : Tone::plain, say);
     say = c.key.isEmpty() ? who + ": key not known yet" : who + " is in " + c.key;
     if (c.clashesWith.isNotEmpty()) say << ", which clashes with " << c.clashesWith;
-    if (c.keyUnsure) say << ". Not certain";
+    if (c.keyUnsure) say << ". " << (c.keyWhy.isNotEmpty() ? c.keyWhy : juce::String ("Not certain. Click to pick the key on the wheel."));
     key.set (c.key.isEmpty() ? unknown : c.key + (c.keyUnsure ? "?" : ""), {},
                  c.clashesWith.isNotEmpty() ? Tone::clash : c.keyUnsure ? Tone::unsure : Tone::plain, say);
 }
@@ -1212,7 +1213,17 @@ private:
         if (! filter.isMouseButtonDown()) filter.setValue (target ? model.filterNorm : 0.5, juce::dontSendNotification);
         const auto pair = swapPair (mixes, model.selected);
         swap.setEnabled (pair.first >= 0);
-        name (swap, pair.first >= 0 ? "Swap " + mixes[(size_t) pair.first].letter + " and " + mixes[(size_t) pair.second].letter : "Swap all stems");
+        if (pair.first >= 0)
+        {
+            // Named in the order the user sees them: the crossfader's left end first, or
+            // alphabetically. It used to follow the selection, so it read "Swap B and A".
+            auto one = mixes[(size_t) pair.first].letter, two = mixes[(size_t) pair.second].letter;
+            const bool reversed = (one == model.crossfade.right && two == model.crossfade.left)
+                               || (! (one == model.crossfade.left && two == model.crossfade.right) && two < one);
+            if (reversed) std::swap (one, two);
+            name (swap, "Swap " + one + " and " + two);
+        }
+        else name (swap, "Swap all stems");
         name (master, model.lufs > -70.0 ? juce::String (model.lufs, 1) + " LUFS" : juce::String ("Master"));
     }
 
