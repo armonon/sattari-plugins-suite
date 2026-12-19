@@ -127,6 +127,33 @@ public:
     // its latency; returns true when one did, so the caller re-publishes compensation.
     bool followLatencyChanges();
     int getChainLockMisses (Chain chain) const noexcept { return stateFor (chain).lockMisses.load (std::memory_order_relaxed); }
+
+    // ── Insert moves stamped where they are heard ────────────────────────────────
+    // A parameter or bypass move on a hosted insert used to be set from the message
+    // thread, so a block already rendering could pick it up before its stamp. Now the
+    // message thread resolves the move (resolveInsertMove, under the lock), the audio
+    // thread hands it to the chain at the start of the block that plays it
+    // (queueInsertMove, no lock), and processChain applies it under the lock it already
+    // holds, before the inserts run. A move whose layout changed in between is dropped
+    // and counted (the insert it named is gone or moved); one that waits through a
+    // missed lock is applied a block late and counted.
+    struct InsertMove
+    {
+        enum class Kind : std::uint8_t { parameter, bypass };
+        Kind kind = Kind::parameter;
+        int insert = -1;
+        int parameter = -1;          // resolved index into getParameters()
+        float value = 0.0f;
+        std::uint32_t structure = 0; // the chain's layout when it was resolved
+    };
+    static constexpr int kMaxPendingInsertMoves = 64;
+    // Message thread. False when the chain cannot take it this way (sandboxed, no such
+    // insert or parameter): apply it the old way then.
+    bool resolveInsertMove (Chain chain, InsertMove& move, std::uint64_t stableParameterId, int fallbackParameterIndex) const;
+    // Audio thread, block start. False when the chain's queue is full (counted).
+    bool queueInsertMove (Chain chain, const InsertMove& move) noexcept;
+    int getInsertMovesDropped (Chain chain) const noexcept { return stateFor (chain).movesDropped.load (std::memory_order_relaxed); }
+    int getInsertMovesLate (Chain chain) const noexcept { return stateFor (chain).movesLate.load (std::memory_order_relaxed); }
     // Tests only: hold this from another thread to make processChain miss its lock.
     juce::CriticalSection& chainLockForTesting (Chain chain) noexcept { return stateFor (chain).graphLock; }
     juce::String getChainPluginName (Chain chain, int index) const;
@@ -368,6 +395,13 @@ private:
         juce::AudioProcessorGraph::Node::Ptr outputNode;
         juce::Array<juce::AudioProcessorGraph::Node::Ptr> pluginNodes;
         mutable juce::CriticalSection graphLock;
+        // Held, before graphLock, by everything that changes this chain's structure
+        // (nodes, taps, sandboxes, connections), always off the audio thread. Readers
+        // on the message thread (resolving an insert move, setting a parameter, latency,
+        // bypass and name queries) take this one alone, so they never hold graphLock
+        // while the audio thread try-locks it: before, a knob move during a take could
+        // make a block miss its chain (played dry; seen in StemDeckExactCapture).
+        mutable juce::CriticalSection editLock;
         bool prepared = false;   // graph built (I/O nodes exist); plugins may be loaded
         bool live = false;       // prepareToPlay done — safe for processChain
         // Mirrors pluginNodes.size() for a lock-free "is this chain empty?" check on
@@ -391,6 +425,14 @@ private:
         // gap, so the delayed dry signal plays until then. Counts up from -latency.
         int sinceResume = 0;   // audio thread
         std::atomic<int> lockMisses { 0 };
+        // Bumped under graphLock whenever the inserts change (added, removed, moved,
+        // rebuilt), so a move resolved against one layout is never applied to another.
+        std::atomic<std::uint32_t> structure { 0 };
+        std::atomic<int> movesDropped { 0 }, movesLate { 0 };
+        // Insert moves handed over by the audio thread at block start, applied by
+        // processChain once it holds the lock, before the chain plays. Audio thread only.
+        std::array<InsertMove, kMaxPendingInsertMoves> pendingMoves {};
+        int pendingMoveCount = 0;
         // One helper per untrusted insert: a crash only removes that effect and
         // never takes the host or its sibling inserts with it.
         std::vector<std::unique_ptr<PluginSandboxClient>> sandboxes;

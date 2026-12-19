@@ -1,3 +1,4 @@
+#include "LargeAudioBuffer.h"
 #include "StemPrint.h"
 #include "RealTimeStemSeparator.h"
 #include "MasterFx.h"
@@ -480,17 +481,29 @@ juce::String prepareInserts (HostGraph& host, const DriveLog::StemChain& stem, c
     const auto all = names.joinIntoString (", ");
     if (start.identity() != atEnd.identity())
         return all + " (the effects on this stem were changed during the take)";
-    std::vector<std::unique_ptr<juce::AudioProcessor>> made;
-    for (const auto& insert : start.inserts)
+    // Some plug-ins come up in one of two internal modes per instance, at random, and
+    // stay there: Morph EQ opens at 31 or 49 samples of latency, and its two modes do
+    // not sound the same, so a copy in the other mode than the live insert's printed
+    // the take wrong (-63 dB against what was heard, -45 dB at a bypass). Running it
+    // does not move it, so open a fresh copy until each insert reports the latency it
+    // had live at take start. If none does, the last copy prints (close, not exact).
+    constexpr int kCopyAttempts = 8;
+    std::shared_ptr<InsertChain> chain;
+    for (int attempt = 0; attempt < kCopyAttempts; ++attempt)
     {
-        juce::String why;
-        auto instance = host.createPrintInstance (insert, sampleRate, kPrintBlock, why);
-        if (instance == nullptr) return insert.name + " (" + why + ")";
-        made.push_back (std::move (instance));
+        std::vector<std::unique_ptr<juce::AudioProcessor>> made;
+        for (const auto& insert : start.inserts)
+        {
+            juce::String why;
+            auto instance = host.createPrintInstance (insert, sampleRate, kPrintBlock, why);
+            if (instance == nullptr) return insert.name + " (" + why + ")";
+            made.push_back (std::move (instance));
+        }
+        chain = std::make_shared<InsertChain>();
+        if (! chain->prepare (std::move (made), start, sampleRate, kPrintBlock))
+            return all + " (could not be set up to print)";
+        if (chain->latencyMatchesTake()) break;
     }
-    auto chain = std::make_shared<InsertChain>();
-    if (! chain->prepare (std::move (made), start, sampleRate, kPrintBlock))
-        return all + " (could not be set up to print)";
     out.chain = std::move (chain);
     out.moves = stem.moves;
     std::stable_sort (out.moves.begin(), out.moves.end(), [] (const auto& a, const auto& b) { return a.sample < b.sample; });
@@ -505,7 +518,7 @@ std::shared_ptr<DeckPlayer::LoadedAudio> decode (juce::AudioFormatManager& forma
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
     if (reader == nullptr || reader->lengthInSamples < 2 || reader->lengthInSamples > std::numeric_limits<int>::max()) return {};
     auto audio = std::make_shared<DeckPlayer::LoadedAudio>();
-    audio->audio.setSize ((int) juce::jmin (2u, reader->numChannels), (int) reader->lengthInSamples);
+    stemdeck::largebuf::allocate (audio->audio, audio->audioPages, (int) juce::jmin (2u, reader->numChannels), (int) reader->lengthInSamples);
     if (! reader->read (&audio->audio, 0, (int) reader->lengthInSamples, 0, true, true)) return {};
     audio->sourceSampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
     audio->logicalLengthSamples = reader->lengthInSamples;

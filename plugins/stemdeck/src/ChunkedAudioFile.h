@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LargeAudioBuffer.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <atomic>
 #include <memory>
@@ -46,6 +47,7 @@ private:
     {
         juce::int64 start = 0;
         juce::AudioBuffer<float> audio;
+        std::shared_ptr<void> pages;   // owns `audio`'s samples (LargeAudioBuffer.h)
     };
     struct RetiredCache
     {

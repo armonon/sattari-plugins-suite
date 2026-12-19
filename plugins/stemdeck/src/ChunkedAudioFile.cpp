@@ -1,3 +1,4 @@
+#include "LargeAudioBuffer.h"
 #include "ChunkedAudioFile.h"
 #include "Interpolation.h"
 #include <algorithm>
@@ -56,7 +57,7 @@ bool ChunkedAudioFile::loadAround (juce::int64 position)
 
     auto next = std::make_shared<Cache>();
     next->start = start;
-    next->audio.setSize (channels, juce::jmax (1, count), false, false, true);
+    stemdeck::largebuf::allocate (next->audio, next->pages, channels, juce::jmax (1, count));
     if (! reader->read (&next->audio, 0, count, start, true, true))
         return false;
 
