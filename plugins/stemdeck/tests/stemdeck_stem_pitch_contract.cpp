@@ -97,6 +97,53 @@ int main()
             std::cout << std::endl;
         }
     }
+    // Timing: a click every 0.5 s of source, played synced; where do the clicks land
+    // against the locked source position? Key-locked (Rubber Band) and straight.
+    {
+        auto clicks = std::make_shared<DeckPlayer::LoadedAudio>();
+        clicks->audio.setSize (2, (int) (rate * 20.0)); clicks->audio.clear(); clicks->sourceSampleRate = rate;
+        for (int i = (int) (rate * 0.25); i < clicks->audio.getNumSamples(); i += (int) (rate * 0.5))
+            for (int k = 0; k < 64; ++k) for (int ch = 0; ch < 2; ++ch) clicks->audio.setSample (ch, i + k, 0.9f * (1.0f - k / 64.0f));
+        struct T { float tempo, pitchSt; bool keep; };
+        for (const auto& c : { T { 1.0f, 0.0f, false }, T { 1.024f, 2.0f, true }, T { 1.024f, 0.0f, true }, T { 1.024f, 0.0f, false }, T { 0.9376f, 0.0f, true } })
+        {
+            DeckPlayer deck;
+            deck.prepare (rate, 512, 2);
+            deck.setLoadedAudio (clicks);
+            std::array<float, DeckPlayer::numStemLanes> gains {}, pitches {};
+            gains[(size_t) DeckPlayer::fullMixStem] = 1.0f;
+            TimePitchDecision d;
+            d.tempoRatio = c.tempo; d.pitchRatio = std::pow (2.0f, c.pitchSt / 12.0f); d.pitchSemitones = c.pitchSt;
+            d.sourceRateMultiplier = d.tempoRatio * d.pitchRatio; d.pitchPreservingActive = c.keep;
+            juce::AudioBuffer<float> out (2, (int) rate * 8);
+            const double start = rate * 2.0;
+            for (int at = 0; at < out.getNumSamples(); at += 512)
+            {
+                BeatSyncEngine::PlaybackPlan plan;
+                plan.syncEnabled = plan.hasLockedSourcePosition = true;
+                plan.tempoRatio = c.tempo;
+                plan.lockedSourcePositionSamples = start + (double) at * c.tempo;
+                juce::AudioBuffer<float> block (2, 512); block.clear();
+                deck.process (block, 0, 512, true, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, d, gains, pitches, plan);
+                for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, at, block, ch, 0, juce::jmin (512, out.getNumSamples() - at));
+            }
+            // Expected output time of source click s: (s - start) / tempo.
+            double sum = 0.0; int n = 0;
+            const auto* x = out.getReadPointer (0);
+            for (int i = (int) rate * 2; i < out.getNumSamples() - 1; ++i)
+                if (std::abs (x[i]) > 0.3f && std::abs (x[i - 1]) <= 0.3f)
+                {
+                    // nearest source click
+                    const double src = start + i * c.tempo;
+                    const double k = std::round ((src - rate * 0.25) / (rate * 0.5));
+                    const double expect = (rate * 0.25 + k * rate * 0.5 - start) / c.tempo;
+                    sum += (i - expect) / rate * 1000.0; ++n;
+                    i += (int) (rate * 0.2);
+                }
+            std::cout << "timing: tempo " << c.tempo << " pitch " << c.pitchSt << " key lock " << c.keep << ": clicks land "
+                      << (n > 0 ? sum / n : 0.0) << " ms after the locked position (" << n << " clicks)" << std::endl;
+        }
+    }
     std::cout << (failures == 0 ? "StemDeck stem pitch contract ok" : "StemDeck stem pitch contract FAILED") << std::endl;
     return failures == 0 ? 0 : 1;
 }

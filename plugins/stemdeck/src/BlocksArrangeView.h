@@ -1239,20 +1239,22 @@ private:
         auto place = [] (juce::Component& c, juce::Rectangle<int> b) { c.setVisible (! b.isEmpty()); c.setBounds (b); };
         const auto a = L::columns (top, { L::Item::flexible (92, 122, 0.0f, 9, T::gap6), L::Item::flexible (96, 130, 0.0f, 9, T::gap6),
                                           L::Item::flexible (90, 120, 0.0f, 8, T::gap6), L::Item::flexible (94, 124, 0.0f, 8, T::gap6),
-                                          L::Item::flexible (82, 100, 0.0f, 9, T::gap6),
                                           L::Item::flexible (0, 0, 0.2f, 1, 0), L::Item::flexible (64, 150, 1.0f, 7, T::gap6),
                                           L::Item::flexible (60, 64, 0.3f, 6, T::gap6), L::Item::flexible (68, 80, 0.0f, 9, 0) });
-        place (longer, a[0]); place (shorter, a[1]); place (fade, a[2]); place (give, a[3]); place (split, a[4]);
-        place (undo, a[6]); place (redo, a[7]); place (remove, a[8]);
+        place (longer, a[0]); place (shorter, a[1]); place (fade, a[2]); place (give, a[3]);
+        place (undo, a[5]); place (redo, a[6]); place (remove, a[7]);
+        // Split here sits on the second row, which has room at 1024 px; on the first it
+        // pushed Undo and Redo off (StemDeckBlocksArrangeSmall).
         const auto b = L::columns (right, { L::Item::flexible (104, 134, 0.0f, 9, T::gap6),
                                             L::Item::flexible (130, 162, 0.0f, 8, T::gap6),
                                             L::Item::flexible (74, 84, 0.0f, 6, T::gap6),
+                                            L::Item::flexible (82, 100, 0.0f, 8, T::gap6),
                                             L::Item::flexible (0, 0, 1.0f, 1, 0),
                                             L::Item::flexible (76, 84, 0.0f, 7, T::gap6), L::Item::flexible (86, 104, 0.0f, 10, 0) });
         place (play, b[0]);
         place (offer, offering ? b[1] : juce::Rectangle<int>());
         place (record, offering ? juce::Rectangle<int>() : b[1]);
-        place (all, b[2]); place (tempo, b[4]); place (exportMix, b[5]);
+        place (all, b[2]); place (split, b[3]); place (tempo, b[5]); place (exportMix, b[6]);
     }
 
     ArrangeModel model;

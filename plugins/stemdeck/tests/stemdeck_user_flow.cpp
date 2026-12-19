@@ -470,7 +470,14 @@ struct StemDeckArrangementTestAccess
                     note ("B comes in; Line up says: " + lineUp.getTitle() + (lineUp.isEnabled() ? "" : " (off)"));
                     lineUp.triggerClick();
                 }
-                if (now (bInBars + 1.0)) { e.refreshChannelBoard(); note ("a bar later Line up says: " + lineUp.getTitle()); }
+                if (now (bInBars + 1.0))
+                {
+                    // As a user does: if it still says B is off, press it again.
+                    e.refreshChannelBoard();
+                    note ("a bar later Line up says: " + lineUp.getTitle());
+                    if (lineUp.isEnabled() && ! lineUp.getTitle().startsWith ("Beats")) lineUp.triggerClick();
+                }
+                if (now (bInBars + 2.0)) { e.refreshChannelBoard(); note ("two bars later Line up says: " + lineUp.getTitle()); }
                 if (t >= bInBars * bar && t <= crossEndBars * bar) board.callbacks.onCrossfade ((float) ((t - bInBars * bar) / ((crossEndBars - bInBars) * bar)));
                 if (now (aStopBars)) board.callbacks.onTogglePlay (colA);
                 if (now (aStopBars)) bSongAt26 = proc.getDeckPlayheadSeconds (1);
@@ -558,6 +565,32 @@ struct StemDeckArrangementTestAccess
                   + " ms, clarity " + f2 (b.clarity) + "; project " + f2 (period * 1000.0) + " ms");
             check (std::abs (b.period / period - 1.0) < 0.002 && b.clarity > 2.0,
                    "B plays at the project tempo (beat " + f2 (b.period * 1000.0) + " ms against " + f2 (period * 1000.0) + ", within 0.2%)");
+            // The same on the live take: each channel's own recording (pre-fader, whole song).
+            {
+                double ra = 0.0, rb = 0.0;
+                const auto recA = readAll (dir.getChildFile ("user-flow-take-deck-A.wav"), &ra), recB = readAll (dir.getChildFile ("user-flow-take-deck-B.wav"), &rb);
+                if (recA.getNumSamples() > 0 && recB.getNumSamples() > 0)
+                {
+                    const auto la = foldBeat (hits (recA, ra), period, 1.0 * bar, (drumsOffBars - 0.5) * bar);
+                    const auto lb = foldBeat (hits (recB, rb), period, (aStopBars + 1.0) * bar, (endBars - 1.0) * bar);
+                    note ("live take (channel recordings): B's beats " + f1 (std::remainder (lb.phase - la.phase, period) * 1000.0) + " ms from A's");
+                    // Each channel's drum print against its own recording, before and after Line up.
+                    for (const auto& [who, rec, rr, file] : { std::tuple<const char*, const Buffer*, double, const char*> { "A", &recA, ra, "user-flow-take-deck-A-drums.flac" },
+                                                              std::tuple<const char*, const Buffer*, double, const char*> { "B", &recB, rb, "user-flow-take-deck-B-drums.flac" } })
+                    {
+                        double rp = 0.0;
+                        const auto print = readAll (dir.getChildFile (file), &rp);
+                        if (print.getNumSamples() == 0) continue;
+                        juce::String line = juce::String (who) + "'s drum print against its recording:";
+                        for (const auto& [from, to] : { std::pair<double, double> { 1.0, 7.5 }, std::pair<double, double> { 17.0, 25.0 }, std::pair<double, double> { 27.0, 39.0 } })
+                        {
+                            const auto pr = foldBeat (hits (print, rp), period, from * bar, to * bar), rc = foldBeat (hits (*rec, rr), period, from * bar, to * bar);
+                            line << " bars " << f1 (from) << "-" << f1 (to) << ": " << f1 (std::remainder (pr.phase - rc.phase, period) * 1000.0) << " ms (clarity " << f2 (pr.clarity) << ")";
+                        }
+                        note (line);
+                    }
+                }
+            }
             // Half a beat apart reads as in phase for a backbeat-heavy song; say which.
             const double halfApart = std::remainder (apart, period * 500.0);
             check (std::abs (apart) < 15.0 || std::abs (halfApart) < 15.0,

@@ -1267,7 +1267,7 @@ private:
         // Line up and Match key, side by side, each a full hit target over a crossfader that
         // keeps its own height: this cell is taller than the rest of the row, and stays
         // inside the bar.
-        const int fader = h - 24;
+        const int fader = h - 20;    // 24 px compact, 32 full: a hit target (StemDeckPerformSurface)
         auto ends = cells[xf].isEmpty() ? juce::Rectangle<int>()
                                         : cells[xf].withSizeKeepingCentre (cells[xf].getWidth(), juce::jmin (barBounds.getHeight() - T::gap10, T::hitMin + T::gap3 + fader));
         crossLeft.setBounds (ends.removeFromLeft (34)); crossRight.setBounds (ends.removeFromRight (34));
