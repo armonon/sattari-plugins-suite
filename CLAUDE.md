@@ -138,6 +138,14 @@ shared content); that is a known limit of prints, not of the export.
   graded checks all passed, apart from two sync checks that are still open. Open: one
   channel's export differs from the live master by -36 to -49 dB before the limiter,
   spread evenly; at full level the limiter enlarges it to 0.22 dB / -27.8 dB.
+- **The export mixdown read a clip that starts between samples half a sample off**
+  (until 2026-12-18, 61e2cad; `ArrangementMixdownJob` rounded the clip start but read
+  the source from the unrounded position). `StemDeckMixdownAlignment`, generated noise:
+  -3.6 / -2.0 dB left over before, -300 dB after. **It is not the cause of the open
+  difference above:** FMAK 112315 -> 112369 on the fixed build gives the same figures
+  (A alone -37.3 dB, blend -30.0, B alone 0.22 dB / -27.8 dB, still a FAIL). The other
+  two pairs were not re-run (one still separating at 40 minutes, one stopped on a full
+  disk).
 
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
