@@ -116,46 +116,54 @@ void MainPluginEditor::toggleRecording()
 
 void MainPluginEditor::requestRecording (int countInBars)
 {
-    if (processorRef.isMasterRecording() || pendingRecordingStartMs > 0.0)
+    if (processorRef.isMasterRecording())
+        return;
+    if (pendingRecordingStartMs > 0.0)
+    {
+        // A second press during the count-in calls it off.
+        pendingRecordingStartMs = 0.0;
+        pendingRecordingFile = juce::File();
+        if (! restoreMetronomeAfterCountIn)
+            processorRef.setMetronomeEnabled (false);
+        recordStatus.setText ("Count-in cancelled", juce::dontSendNotification);
+        return;
+    }
+
+    // No save sheet before a take (2026-12-19): asking where to save broke the
+    // performance before anything was recorded. A take goes in Music/Songboard/Takes
+    // under its date and time; export asks where the mix goes.
+    const auto folder = juce::File::getSpecialLocation (juce::File::userMusicDirectory)
+                            .getChildFile ("Songboard").getChildFile ("Takes");
+    if (! folder.createDirectory())
+    {
+        recordStatus.setText ("Cannot record: could not make " + folder.getFullPathName(), juce::dontSendNotification);
+        return;
+    }
+    // ASCII only in the pattern: Time::formatted never returns on some non-ASCII ones.
+    const auto file = folder.getNonexistentChildFile (
+        "Take " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"), ".wav", false);
+
+    if (! recordingPreflight (file))
         return;
 
-    // NOTE: do NOT clear the arrangement or disable Reveal/Reload/Bounce yet —
-    // cancelling the save dialog must leave the current work untouched. Only wipe
-    // once a destination is chosen and recording actually starts.
-    recordChooser.launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
-        [safe = juce::Component::SafePointer<MainPluginEditor> (this),
-         countInBars] (const juce::FileChooser& chooser)
-        {
-            if (safe == nullptr) return;
-            auto file = chooser.getResult();
-            if (file.getFullPathName().isEmpty())
-                return;   // cancelled — arrangement + buttons preserved
-
-            if (! file.hasFileExtension ("wav"))
-                file = file.withFileExtension ("wav");
-
-            if (! safe->recordingPreflight (file))
-                return;
-
-            const int bars = juce::jlimit (0, 2, countInBars);
-            if (bars > 0)
-            {
-                const double bpm = juce::jlimit (40.0, 240.0,
-                    (double) safe->processorRef.parameters().getRawParameterValue ("masterBpm")->load());
-                const double countInMs = (double) bars * 4.0 * 60000.0 / bpm;
-                safe->pendingRecordingFile = file;
-                safe->pendingRecordingStartMs = juce::Time::getMillisecondCounterHiRes() + countInMs;
-                safe->restoreMetronomeAfterCountIn = safe->processorRef.isMetronomeEnabled();
-                safe->processorRef.setMetronomeEnabled (true);
-                safe->recordStatus.setText (
-                    juce::String (bars) + "-bar count-in - take "
-                        + juce::String (safe->processorRef.getCurrentTakeNumber() + 1)
-                        + " starts next",
-                    juce::dontSendNotification);
-                return;
-            }
-            safe->startRecordingNow (file);
-        });
+    const int bars = juce::jlimit (0, 2, countInBars);
+    if (bars > 0)
+    {
+        const double bpm = juce::jlimit (40.0, 240.0,
+            (double) processorRef.parameters().getRawParameterValue ("masterBpm")->load());
+        const double countInMs = (double) bars * 4.0 * 60000.0 / bpm;
+        pendingRecordingFile = file;
+        pendingRecordingStartMs = juce::Time::getMillisecondCounterHiRes() + countInMs;
+        restoreMetronomeAfterCountIn = processorRef.isMetronomeEnabled();
+        processorRef.setMetronomeEnabled (true);
+        recordStatus.setText (
+            juce::String (bars) + "-bar count-in - take "
+                + juce::String (processorRef.getCurrentTakeNumber() + 1)
+                + " starts next. Press again to call it off.",
+            juce::dontSendNotification);
+        return;
+    }
+    startRecordingNow (file);
 }
 
 void MainPluginEditor::keepRetrospectiveAudio()

@@ -522,11 +522,26 @@ struct StemDeckArrangementTestAccess
         }
         check (proc.getRecorderDroppedBlockCount() == 0, "the take dropped no blocks");
         check (proc.isStemMuted (0, blk::kDisplayToProcessorStem[(size_t) drumsDisplay]), "A's drums are off on the board");
-        e.toggleRecording();                                   // Record again: stop
+        // Stop as a user does: click the header's red Stop Rec, on the screen they are
+        // on. Until 2026-12-19 that button only said "Hold STOP in the recording bar",
+        // a bar the Blocks screens do not show, so a take could not be stopped there.
+        e.selectPrimarySurface (MainPluginEditor::PrimarySurface::perform);
+        pump (100);
+        auto& stop = e.topRecordButton;
+        // On screen: it and every parent up to the window visible, and inside the window
+        // (isShowing needs a desktop peer, which this test has none of).
+        bool shown = true;
+        for (juce::Component* c = &stop; c != nullptr && c != &e; c = c->getParentComponent()) shown = shown && c->isVisible();
+        shown = shown && e.getLocalBounds().contains (e.getLocalArea (&stop, stop.getLocalBounds()));
+        check (shown && stop.getWidth() >= 28 && stop.getHeight() >= 28,
+               "the header's record button is on screen while recording (" + juce::String (stop.getWidth()) + " x " + juce::String (stop.getHeight()) + ")");
+        check (stop.getName() == "Stop recording" && stop.getTooltip().isNotEmpty(), "it is named Stop recording: " + stop.getName());
+        stop.triggerClick();
+        pump (300);
         proc.setNonRealtime (false);
         if (param ("deckBPlay") > 0.5f) board.callbacks.onTogglePlay (colB);
         pump (500);
-        check (! proc.isMasterRecording(), "Record again stops the take");
+        check (! proc.isMasterRecording(), "one click of the header's Stop Rec stops and keeps the take");
 
         // ── 4. See it in Arrange ────────────────────────────────────────────
         std::cout << "4. Arrange" << std::endl;
