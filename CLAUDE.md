@@ -153,8 +153,14 @@ shared content); that is a known limit of prints, not of the export.
   fader -10.3 dB (FAIL) -> -128.7 dB. FMAK 112315 -> 112369, export against live master,
   full level: A alone -37.3 -> -148.4 dB, blend -30.0 -> -66.4, B alone 0.22 dB / -27.8 dB
   FAIL -> 0.00 dB / -140.6 dB, whole take -30.1 -> -71.5; loudness identical (-11.65 LUFS,
-  -1.03 dBTP), lag 0. One pair only, as-performed export only; the other two pairs and
-  the edit/tempo stages were not re-run. Float makes those two files a third larger.
+  -1.03 dBTP), lag 0. All three FMAK pairs, full demo on the fixed build: export against
+  live master A alone -148 to -200 dB left over, B alone -141 to -156, whole take -71 to
+  -72 (the prints in the blend, about -66, are not graded); loudness equal on every pair;
+  123563 -> 115680 passes the whole demo check; the vocal 8 bars longer and the 128 BPM
+  re-driven export pass where graded. Left open: sync checks (A at 177 BPM on 112315 ->
+  112369; B on 121208 -> 121213 does not land on the project's beats). Old 24-bit takes
+  still open and export (stand-in: a float take converted to 24-bit, -126.5 dB against
+  the original export). Float makes those two files a third larger.
 
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
