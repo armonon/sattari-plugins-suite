@@ -123,6 +123,22 @@ level -0.45 dB -> +0.10 dB; GiantSteps 4565270 -> 633082: -0.65 -> -0.03 dB. Per
 prints under key lock stay about 0.5 dB under the channel (stretching each stem alone loses
 shared content); that is a known limit of prints, not of the export.
 
+**2026-12-18.**
+- **Earlier versions no longer hangs.** A non-ASCII bullet in a `Time::formatted`
+  pattern made `wcsftime` fail, and JUCE grew its buffer forever (100% CPU, never
+  returns). `SessionHistoryPanel` now formats ASCII only and joins the bullet after.
+  `StemDeckWorkflowPanels` fails on the old format (its watchdog) and passes on the
+  fix. Never put non-ASCII in a `Time::formatted` pattern.
+- **Bar lines on the wave page come from `getDeckBarGrid`'s count** (phone and desktop,
+  `WaveformDisplay::setBeatGrid`), the same count Line up and the board use. With no
+  count, the old every-4th-line rule stands.
+- **`StemDeckDemoCheck` grades only what it can measure.** Drums are graded on the same
+  window at both tempos; a song with no grid reference, a near-silent vocal, or a fade
+  with no vocal before it prints NOT GRADED, never a pass. On three FMAK pairs, the
+  graded checks all passed, apart from two sync checks that are still open. Open: one
+  channel's export differs from the live master by -36 to -49 dB before the limiter,
+  spread evenly; at full level the limiter enlarges it to 0.22 dB / -27.8 dB.
+
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
 chain mix). Insert moves applied during the take (`insertParam`, `insertBypass`,
