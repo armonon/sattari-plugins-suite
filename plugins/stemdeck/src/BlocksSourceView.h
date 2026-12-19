@@ -72,7 +72,7 @@ public:
             { "Mute",            "Silence this channel", true },
             { "Solo",            "Hear only the soloed channels", true },
             { "Effects",         "Add plug-ins to this channel", false },
-            { "Audio settings",  "Choose the audio interface and buffer size", false },
+            { "Audio setup",     "Choose the audio interface and buffer size", false },
             { "Remove channel",  "Take this channel off the board. Recordings are kept.", false } };
         static_assert (std::size (acts) == numActs);
         for (int a = 0; a < numActs; ++a)

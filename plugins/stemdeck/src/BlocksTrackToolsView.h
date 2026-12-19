@@ -260,7 +260,7 @@ public:
         g.setColour (T::c (T::fgPrimary)); g.setFont (T::display (15.0f));
         static constexpr const char* names[] { "Each stem", "Timing, key and mix" };
         for (size_t i = 0; i < titles.size(); ++i) g.drawText (names[i], titles[i], juce::Justification::centredLeft, true);
-        static constexpr const char* lines[] { "Jump, in bars", "Hold to repeat", "Loop and marks", "This song" };
+        static constexpr const char* lines[] { "Jump, in bars", "Hold to repeat, in beats", "Loop and marks", "This song" };
         for (size_t i = 0; i < lineWords.size(); ++i) g.drawText (lines[i], lineWords[i], juce::Justification::centredLeft, true);
         g.setFont (T::display (13.0f));
         for (size_t s = 0; s < stems.size(); ++s)
@@ -283,7 +283,7 @@ private:
     struct Row
     {
         std::array<Fill, numStemTones> tone;
-        BlockButton effects { "Effects", BlockButton::Style::control }, file { "File", BlockButton::Style::control };
+        BlockButton effects { "Effects", BlockButton::Style::control }, file { "Own file", BlockButton::Style::control };
         juce::Rectangle<int> name;
     };
     Facts facts;

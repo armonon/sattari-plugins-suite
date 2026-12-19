@@ -262,7 +262,11 @@ private:
         if (facts.tracks.isEmpty())
         {
             g.setColour (T::c (T::fgMuted));
-            g.drawFittedText (facts.blocked[3].isNotEmpty() ? facts.blocked[3] : juce::String ("Nothing to list yet."), r.removeFromTop (40), juce::Justification::topLeft, 2, 1.0f);
+            // The page heading already gives a reason shared by every row; do not say it twice.
+            const bool saidAbove = sharedBlock().isNotEmpty();
+            g.drawFittedText (facts.blocked[3].isNotEmpty() && ! saidAbove ? facts.blocked[3]
+                                  : juce::String ("The tracks and when each one comes in will be listed here."),
+                              r.removeFromTop (40), juce::Justification::topLeft, 2, 1.0f);
             return;
         }
         constexpr int height = 26;

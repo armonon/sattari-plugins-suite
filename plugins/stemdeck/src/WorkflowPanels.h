@@ -46,6 +46,7 @@ public:
         list.setColour (juce::ListBox::backgroundColourId, tokens::c (tokens::bgWell));
         list.setColour (juce::ListBox::outlineColourId, tokens::c (tokens::borderSubtle));
         list.setOutlineThickness (1);
+        list.getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, tokens::c (tokens::fgFaint));   // was JUCE's default blue
         addAndMakeVisible (list);
 
         note.setMultiLine (true);
@@ -64,6 +65,7 @@ public:
         configure (restore, "Go back to this");
         restore.setTooltip ("Open the chosen version in place of the project now");
         configure (saveNote, "Save note");
+        saveNote.setTooltip ("Keep the note with the chosen version");
         configure (reveal, "Show file");
         reveal.setTooltip ("Show the version's file on disk");
         configure (remove, "Delete");
@@ -145,6 +147,7 @@ public:
         auto bounds = getLocalBounds().reduced (20);
         bounds.removeFromTop (78);
         auto buttons = bounds.removeFromBottom (34);
+        bounds.removeFromBottom (tokens::gap9);              // the actions sat flush on the list
         auto noteArea = bounds.removeFromRight (238);
         bounds.removeFromRight (12);
         list.setBounds (bounds);
@@ -157,8 +160,7 @@ public:
         saveNote.setBounds (buttons.removeFromLeft (94));
         buttons.removeFromLeft (8);
         reveal.setBounds (buttons.removeFromLeft (76));
-        buttons.removeFromLeft (8);
-        remove.setBounds (buttons.removeFromLeft (76));
+        remove.setBounds (buttons.removeFromRight (76));   // the one that cannot be undone stands apart
     }
 
 private:
@@ -191,14 +193,16 @@ private:
         // history page hung on the first saved version). Format each part in
         // ASCII and put the bullet in afterwards.
         const auto when = file.getLastModificationTime();
+        const auto noteLine = noteLines[row];
+        // A version without a note shows its time alone, centred: "No note" under every
+        // row was noise that hid the rows that do have one.
         g.drawText (when.formatted ("%a %b %d, %Y") + juce::String::fromUTF8 ("  \xe2\x80\xa2  ")
                         + when.formatted ("%I:%M %p"),
-                    text.removeFromTop (21), juce::Justification::centredLeft, true);
-        const auto noteLine = noteLines[row];
-        g.setColour (tokens::c (noteLine.isEmpty() ? tokens::fgMuted : tokens::fgSecondary));
+                    noteLine.isEmpty() ? text : text.removeFromTop (21), juce::Justification::centredLeft, true);
+        if (noteLine.isEmpty()) return;
+        g.setColour (tokens::c (tokens::fgSecondary));
         g.setFont (tokens::ui (tokens::tCaption + 1.0f));
-        g.drawText (noteLine.isEmpty() ? juce::String ("No note") : noteLine,
-                    text, juce::Justification::centredLeft, true);
+        g.drawText (noteLine, text, juce::Justification::centredLeft, true);
     }
 
     void configure (juce::TextButton& button, const juce::String& label)

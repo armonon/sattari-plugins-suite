@@ -32,7 +32,7 @@ public:
         static constexpr Entry entries[] {
             { save,            "Save project",          "Save this mix so you can come back to it", false },
             { open,            "Open project",          "Open a saved mix", false },
-            { exportMix,       "Export",                "Turn the mix into a finished file", false },
+            { exportMix,       "Export mix",            "Turn the mix into a finished file", false },
             { history,         "Earlier versions",      "Go back to an earlier version of this session", false },
             { findMissing,     "Find missing files",    "Point Songboard at tracks that moved", false },
             { importRekordbox, "Import a DJ library", "Crates and hot cues from rekordbox, Traktor or Serato", false },
@@ -49,7 +49,7 @@ public:
             { duckUnderMic,    "Dip music under voice", "Music drops while the microphone is in use", true },
             { midiKeys,        "Play MIDI keys",        "A connected keyboard plays the built-in instrument", true },
             { learnMidi,       "Learn a control",       "Turn this on, touch a control here, then move one on your controller", true },
-            { resyncMidi,      "Update controllers",    "Send the current settings to motorised controllers", false },
+            { resyncMidi,      "Send settings to controllers",    "Send the current settings to motorised controllers", false },
             { scanPlugins,     "Find plug-ins",         "Look for plug-ins on this computer", false },
             { audioSetup,      "Audio setup",           "Speakers, microphone and MIDI devices", false },
             { shortcuts,       "Shortcuts",             "See and change keyboard shortcuts", false },

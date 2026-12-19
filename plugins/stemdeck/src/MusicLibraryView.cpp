@@ -1282,7 +1282,9 @@ void MusicLibraryView::resized()
 
     // Keep Up Next continuously visible. Wide layouts use a proper right rail;
     // compact layouts use a shallow bottom drawer so the track table remains usable.
-    compactQueueLayout = area.getHeight() < 500;
+    // Folding applies to the bottom drawer only. On the right rail Up Next has the
+    // column to itself, and a folded rail was an empty grey column with a "Show" button.
+    compactQueueLayout = area.getHeight() < 500 && area.getWidth() < 820;
     const bool showQueueContents = ! compactQueueLayout || compactQueueExpanded;
     if (area.getWidth() >= 820)
     {

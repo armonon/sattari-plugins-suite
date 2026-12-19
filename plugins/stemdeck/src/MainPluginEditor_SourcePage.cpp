@@ -74,7 +74,7 @@ void MainPluginEditor::refreshSourcePage()
         f.hearOn = in->isMonitorEnabled(); f.recordOn = in->isRecordArmed(); f.lowLatencyOn = in->bypassChannelLatency();
         const int src = in->getSourceChannel();
         f.sourceWords = src < 0 ? juce::String ("Auto, stereo") : "Input " + juce::String (src + 1);
-        f.status = ! in->isConnected() ? juce::String ("No audio input is open. Pick one in Audio settings.")
+        f.status = ! in->isConnected() ? juce::String ("No audio input is open. Pick one in Audio setup.")
                  : in->isClipping() ? juce::String ("Too loud: it is clipping. Turn the level or the interface down.")
                  : in->getInputPeak() > 0.002f ? juce::String ("Sound is arriving.")
                  : juce::String ("Nothing arriving yet.");

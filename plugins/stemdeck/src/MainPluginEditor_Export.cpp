@@ -352,7 +352,7 @@ void MainPluginEditor::startArrangementExport (std::shared_ptr<ArrangementExport
                         safe->lastMixExport = { file, targetBpm, stamp };
                         safe->showExportResult ("Wrote " + file.getFileName()
                             + (loudness->integratedLufs > -70.0 ? ": " + juce::String (loudness->integratedLufs, 1) + " LUFS, highest true peak "
-                                                                      + juce::String (loudness->truePeakDb, 1) + " dB." : juce::String (".")), false, file);
+                                                                      + juce::String (loudness->truePeakDb, 1) + " dBTP." : juce::String (".")), false, file);
                     }
                     else safe->showExportResult (control->cancelled.load() ? juce::String ("Cancelled. Nothing was written.")
                                                  : retimed ? juce::String ("The mix could not be re-timed or written.") : juce::String ("The mix could not be written."),

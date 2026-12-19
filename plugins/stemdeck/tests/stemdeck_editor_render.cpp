@@ -1153,7 +1153,7 @@ int main (int argc, char** argv)
             m->toneSlider (stemdeck::blocks::BlocksMasterView::filter).setValue (0.9, juce::sendNotificationSync); pump (200);
             if (value ("masterFxX") < 0.85f) fail ("the filter does nothing");
             m->toneSlider (stemdeck::blocks::BlocksMasterView::filter).setValue (0.5, juce::sendNotificationSync);
-            m->autoButton().triggerClick(); pump (200);
+            m->targetButton (0).triggerClick(); pump (200);               // picking Streaming turns auto master on
             if (value ("smartMasterOn") < 0.5f) fail ("auto master does not turn on");
             m->autoButton().triggerClick(); pump (200);
             if (std::abs (value ("masterStemVocalsGain") - 100.0f) > 0.5f || value ("masterStemDrumsMute") > 0.5f || value ("smartMasterOn") > 0.5f) fail ("controls did not go back");
