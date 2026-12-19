@@ -57,7 +57,7 @@ void MainPluginEditor::refreshSourcePage()
     f.tone[Page::level] = gs::linearToControlNorm (gain);
     f.toneText[Page::level] = juce::String (juce::roundToInt (gain * 100.0f));
     for (auto [t, db] : { std::pair { Page::low, lo }, std::pair { Page::mid, md }, std::pair { Page::high, hi } })
-    { f.tone[t] = gs::bipolarDbToNorm (db, -24.0f, gs::kMaxDb); f.toneText[t] = gs::percentTextFromDb (db); }   // 100 = flat, as on the channel page and the mixer
+    { f.tone[t] = gs::bipolarDbToNorm (db, -24.0f, gs::kMaxDb); f.toneText[t] = gs::eqTextFromDb (db); }   // dB, as on the channel page and the mixer
     f.tone[Page::filter] = filt;
     f.toneText[Page::filter] = std::abs (filt - 0.5f) < 0.01f ? "Open" : filt < 0.5f ? "Lows" : "Highs";
     f.muteOn = processorRef.isChannelMuted (idx);

@@ -45,9 +45,9 @@ public:
         struct ToneSpec { const char* name; const char* hint; double reset; bool centred; };
         static constexpr ToneSpec specs[] {
             { "Level",  "How loud this channel is. 100 is as it arrives. Double-click for 100.", 0.5, false },
-            { "Low",    "Bass. Double-click for 0.", 0.5, true },
-            { "Mid",    "Middle. Double-click for 0.", 0.5, true },
-            { "High",   "Treble. Double-click for 0.", 0.5, true },
+            { "Low",    "Bass, from -24 dB to +9.5 dB. Double-click for 0 dB.", 0.5, true },
+            { "Mid",    "Middle, from -24 dB to +9.5 dB. Double-click for 0 dB.", 0.5, true },
+            { "High",   "Treble, from -24 dB to +9.5 dB. Double-click for 0 dB.", 0.5, true },
             { "Filter", "Left keeps the lows, right keeps the highs. Double-click to open it.", 0.5, true },
             { "Echo",   "Echo on this input. Double-click to turn it off.", 0.0, false },
             { "Reverb", "Room on this input. Double-click to turn it off.", 0.0, false },

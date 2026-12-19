@@ -409,7 +409,7 @@ void MainPluginEditor::refreshChannelPage()
     {
         f.tone[(size_t) t] = norm (ids[t]);
         const float v = raw (ids[t]);
-        f.toneText[(size_t) t] = t <= Page::high ? stemdeck::gainscale::percentTextFromDb (v)
+        f.toneText[(size_t) t] = t <= Page::high ? stemdeck::gainscale::eqTextFromDb (v)
             : t == Page::filter ? (std::abs (v) < 0.02f ? juce::String ("Open") : v < 0.0f ? juce::String ("Lows") : juce::String ("Highs"))
             : t == Page::pitch  ? (std::abs (v) < 0.05f ? juce::String ("0") : (v > 0.0f ? "+" : "") + juce::String (v, 1))
                                 : (v < 0.005f ? juce::String ("Off") : juce::String (juce::roundToInt (v * 100.0f)));
@@ -491,7 +491,7 @@ void MainPluginEditor::refreshMixer()
             s.gainNorm = read (gain);
             s.gainText = stemdeck::gainscale::percentTextFromDb (processorRef.parameters().getRawParameterValue (gain)->load());
             for (const auto& [t, id] : { std::pair { Mixer::high, "High" }, std::pair { Mixer::mid, "Mid" }, std::pair { Mixer::low, "Low" } })
-                tone (t, read (deckPrefix (slot) + id), stemdeck::gainscale::percentTextFromDb (processorRef.parameters().getRawParameterValue (deckPrefix (slot) + id)->load()));
+                tone (t, read (deckPrefix (slot) + id), stemdeck::gainscale::eqTextFromDb (processorRef.parameters().getRawParameterValue (deckPrefix (slot) + id)->load()));
             const float f = read (deckPrefix (slot) + "Filter");
             tone (Mixer::filter, f, filterWords (f));
         }
@@ -500,7 +500,7 @@ void MainPluginEditor::refreshMixer()
             auto show = [&] (const auto& body)
             {
                 for (const auto& [t, db] : { std::pair { Mixer::high, body.getHighDb() }, std::pair { Mixer::mid, body.getMidDb() }, std::pair { Mixer::low, body.getLowDb() } })
-                    tone (t, stemdeck::gainscale::bipolarDbToNorm (db, -24.0f, stemdeck::gainscale::kMaxDb), stemdeck::gainscale::percentTextFromDb (db));
+                    tone (t, stemdeck::gainscale::bipolarDbToNorm (db, -24.0f, stemdeck::gainscale::kMaxDb), stemdeck::gainscale::eqTextFromDb (db));
                 tone (Mixer::filter, body.getFilter(), filterWords (body.getFilter()));
             };
             auto* body = processorRef.getChannelBody (channel);

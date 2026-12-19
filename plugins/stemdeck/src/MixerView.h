@@ -179,7 +179,7 @@ public:
     }
 
 private:
-    static constexpr int kMargin = 24, kGap = 16, kMinStrip = 150, kMaxStrip = 460, kTwoColumns = 244;
+    static constexpr int kMargin = 24, kGap = 16, kMinStrip = stemdeck::tokens::mixerStripMin, kMaxStrip = stemdeck::tokens::mixerStripMax, kTwoColumns = 244;
     juce::Rectangle<int> masterBar (int c) const
     {
         namespace T = stemdeck::tokens;
@@ -269,7 +269,7 @@ private:
                 f.setCentred (t == filter ? 46 : 38);
                 f.setTitle (toneNames[t] + who);
                 f.setTooltip (t == filter ? "Left keeps only the lows, right keeps only the highs. Double-click to open it."
-                                          : "Drag to turn it down or up. Double-click for 100.");
+                                          : "Drag to cut or boost, from -24 dB to +9.5 dB. Double-click for 0 dB.");
                 f.onValueChange = [this, i, t, &f] { if (callbacks.onTone) callbacks.onTone (i, (Tone) t, (float) f.getValue()); };
                 addChildComponent (f);
             }

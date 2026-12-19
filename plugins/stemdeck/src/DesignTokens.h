@@ -137,6 +137,11 @@ inline constexpr int exportActionWidth = 120;
 inline constexpr int backButtonWidth = 112, backButtonHeight = 36;
 // A Blocks page: side margin, and the black action bar along the bottom.
 inline constexpr int pageMargin = 24, actionBarHeight = 60;
+// A mixer channel strip: narrowest before strips scroll, and widest it grows to.
+// Past the max, a wider window leaves its spare width at the far right, after the
+// master, never between controls. 460 keeps two EQ columns and a level block a
+// hand can sweep without the faders turning into long bars.
+inline constexpr int mixerStripMin = 150, mixerStripMax = 460;
 // The title row of a page: the back button, the page name and one line about it.
 inline constexpr int pageHeaderHeight = 52;
 
