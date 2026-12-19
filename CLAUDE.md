@@ -802,7 +802,11 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
        on a song whose tempo moves, so it dropped the last beats (22 ms on the contract's
        120 -> 124 song, now 0.43). New Groove takes carry `kFlagGrooveFollows`; older ones
        replay on the old rule. Strict has the same weakness on songs whose tempo moves more
-       than about 1.5% and is NOT changed yet (it would change new Strict takes).
+       than about 1.5% against the neural beats. Strict was measured with the same fix
+       (2026-12-19): better against the neural beats, worse against the music through real
+       playback at x128/124 (63 GiantSteps songs, mean 13.9 -> 16.5 ms; FMAK unchanged but
+       115679 28.7 -> 57.1 ms). Not changed: the drift is in where the beats are placed, not
+       in Strict's map. `docs/notes/stemdeck/STRICT_DRIFT_2026-12-19.md`.
      - **Line up and the bar message use one count** (`DeckBarGrid.h`, `getDeckBarGrid`).
        The "Bars are N beats apart" message used to count from the song's first beat while
        Line up used the downbeat, so it could stay after a correct line-up. 192 starting
