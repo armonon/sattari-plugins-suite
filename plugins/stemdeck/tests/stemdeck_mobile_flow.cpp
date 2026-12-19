@@ -193,6 +193,16 @@ int main (int argc, char** argv)
         check (waitFor ([&] { return processor.getDeckAnalysis (0).detectedBpm > 1 && processor.getDeckAnalysis (1).detectedBpm > 1; }, 120000), "both tempos found");
         info ("A " + juce::String (processor.getDeckAnalysis (0).detectedBpm, 2) + " BPM, B " + juce::String (processor.getDeckAnalysis (1).detectedBpm, 2) + " BPM");
         if (! real) check (std::abs (processor.getDeckAnalysis (0).detectedBpm - 124) < .3 && std::abs (processor.getDeckAnalysis (1).detectedBpm - 128) < .3, "the two tempos are the ones that were written");
+        {
+            // The first song loaded from the phone's library sets the project tempo
+            // (MainPluginProcessor::noteUserSongLoad, its 30 Hz timer writes it), even though
+            // B was dropped before A's tempo was known. Nothing has played yet.
+            auto project = [&] { return processor.parameters().getRawParameterValue ("masterBpm")->load(); };
+            auto songA = [&] { return std::round (processor.parameters().getRawParameterValue ("deckABpm")->load() * 100.0f) / 100.0f; };
+            const bool set = waitFor ([&] { return std::abs (project() - songA()) < .006f; }, 3000);
+            info ("project " + juce::String (project(), 2) + " BPM, channel A " + juce::String (songA(), 2) + " BPM");
+            check (set && (real || std::abs (songA() - 120.0f) > .5f), "the first song loaded on the phone sets the project tempo");
+        }
 
         // ── Play together and line up ───────────────────────────────────────
         press (editor, "Play or pause session"); pump (600);

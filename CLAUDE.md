@@ -157,8 +157,7 @@ shared content); that is a known limit of prints, not of the export.
   live master A alone -148 to -200 dB left over, B alone -141 to -156, whole take -71 to
   -72 (the prints in the blend, about -66, are not graded); loudness equal on every pair;
   123563 -> 115680 passes the whole demo check; the vocal 8 bars longer and the 128 BPM
-  re-driven export pass where graded. Left open: sync checks (A at 177 BPM on 112315 ->
-  112369; B on 121208 -> 121213 does not land on the project's beats). Old 24-bit takes
+  re-driven export pass where graded.  Old 24-bit takes
   still open and export (stand-in: a float take converted to 24-bit, -126.5 dB against
   the original export). Float makes those two files a third larger.
 
@@ -173,8 +172,14 @@ unchanged (0.00 dB); bass -6.00 dB and -200.0 cents; edited mix -13.98 LUFS, -1.
 kicks 13.5 ms apart in the export.
 - **First song sets the tempo** (through the captured `masterBpm`, rounded to 0.01;
   follows the neural tempo if it lands before anything plays; left alone once the user
-  sets a tempo, a second song loads, anything plays or a take exists). Editor-side for
-  now.
+  sets a tempo, a second song loads, anything plays or a take exists). In the processor
+  since 2026-12-19 (c88343b): `noteUserSongLoad` from the desktop and phone load paths;
+  replays, restores and tests that load directly keep their tempo. `StemDeckAnalysisHold`
+  checks it. The phone calls are compiled syntax-only, not run.
+- **Demo check sync (2026-12-19, 4f4c9c5):** a channel that Strict plays straight because
+  its beat is uneven, or whose hits match under 0.5, is NOT GRADED. Both old FAILs were
+  these (121213 B: a steady 354.5 ms against the all-beats phase; 112315 A: 0 +/-2 ms at
+  match 0.35-0.43). All three FMAK pairs now print DEMO_CHECK_OK.
 - **Row pitch is re-rendered from the source** (`MainPluginEditor_RowPitch.cpp`): the
   drive log re-driven with the semitones added; a stem rendered alone goes through Rubber
   Band (`DeckPlayer::setStemAloneRender`). `StemDeckStemPitch`: within 0.01 cents on
@@ -301,6 +306,11 @@ sit at 9.5, none below 9. Rules it set:
   end, Give to B now, Split here, Delete); the bottom row is Play, Record, All tracks,
   Undo, Redo, Tempo, Export mix. At 1024 px the bottom row's minimum widths total about
   604 of 632 px: adding a control there drops Redo (StemDeckBlocksArrangeSmall catches it).
+- **Bar buttons that cannot act are outlined with muted words**, never filled or bare text.
+  A row of three dead controls is hidden, not shown disabled, when there is nothing for it
+  to act on.
+- **Colour a TextButton by its `buttonRole` property** (danger, primary, ...): the look
+  ignores text colours set on the button. Drop-downs inset their words 14 px like buttons.
 - Checked in code only, not rendered: popup menus (row menu, level/pitch pop-up), the
   export finished screen, the unsteady-beat state. Not clicked through by hand.
 
