@@ -262,6 +262,7 @@ public:
             }
         preFaderScratch.clear (0, n);
         const double positionBefore = deck.getPlayheadReferenceSamples();
+        deck.setCoherentStemPitch (ctx.coherentStemPitch);
         deck.process (scratch, 0, n, params.play, params.volume, params.fader,
                       params.low, params.mid, params.high, params.filter, 1.0f,
                       warpPlan.timePitch, stemGains, stemPitchArr, warpPlan.beatSync,

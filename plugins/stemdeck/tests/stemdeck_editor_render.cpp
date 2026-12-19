@@ -844,9 +844,14 @@ int main (int argc, char** argv)
                 juce::AudioFormatManager fm; fm.registerBasicFormats();
                 if (std::unique_ptr<juce::AudioFormatReader> r { fm.createReaderFor (src) })
                 {
-                    juce::AudioBuffer<float> buf ((int) r->numChannels, (int) r->lengthInSamples);
-                    r->read (&buf, 0, buf.getNumSamples(), 0, true, true);
-                    buf.applyGain (0.99f - 0.00001f * (float) (stamp % 997));   // bytes of this run only
+                    // A silent tail whose length comes from this run's clock: the gain step
+                    // alone mostly rounds to the same 16-bit file as an earlier run's, and a
+                    // file the cache already holds never waits (failed 2026-12-19).
+                    const int tail = 1 + (int) (stamp % 200000);
+                    juce::AudioBuffer<float> buf ((int) r->numChannels, (int) r->lengthInSamples + tail);
+                    buf.clear();
+                    r->read (&buf, 0, (int) r->lengthInSamples, 0, true, true);
+                    buf.applyGain (0.99f - 0.00001f * (float) (stamp % 997));
                     juce::WavAudioFormat wav;
                     if (std::unique_ptr<juce::OutputStream> os = copy.createOutputStream())
                         if (auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (r->sampleRate).withNumChannels ((int) r->numChannels).withBitsPerSample (16)))

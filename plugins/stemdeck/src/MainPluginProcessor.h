@@ -1356,6 +1356,7 @@ private:
     struct UnevenTempo { std::shared_ptr<const TrackAnalysis> analysis; float bpm = 0.0f; bool uneven = false; };
     mutable std::array<UnevenTempo, kMaxChannels> unevenTempo;   // see isDeckTempoUneven
     std::atomic<int> syncRulesNow { 0 };   // BeatSyncEngine::Rules; see adoptStreamRules
+    std::atomic<bool> coherentStemPitchNow { true };   // kFlagCoherentStemPitch; see adoptStreamRules
     juce::UndoManager beatGridUndo;
     void cacheDeckParamIds();
     std::vector<BeatSyncEngine::WarpMarker> warpMarkersForGrid (int deckIndex) const;

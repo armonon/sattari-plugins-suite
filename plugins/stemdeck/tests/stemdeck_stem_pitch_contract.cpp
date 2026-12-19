@@ -6,6 +6,13 @@
 // tempo gave it (0 cents at its own tempo, +41 cents at 128/125), on FMAK songs in
 // StemDeckUserFlow, 2026-12-18. Grains restart every ~23 ms, so a low note cannot be
 // moved by a few semitones. A stem alone now goes through Rubber Band.
+//
+// Live (2026-12-19): a pitched stem plays beside unpitched ones, each pitched stem
+// through its own Rubber Band stretcher (DeckPlayer::setCoherentStemPitch). Graded here
+// on a 110 Hz bass pitched beside a 660 Hz music stem that is not, each on its own
+// spectral peak, and on clicks in a pitched stem landing where the lock says. With the
+// old granular path (setCoherentStemPitch (false), what an old take replays) the bass
+// is 41-229 cents off and this fails.
 #include "DeckPlayer.h"
 #include "BeatSyncEngine.h"
 #include "TimePitchEngine.h"
@@ -33,6 +40,25 @@ std::shared_ptr<const DeckPlayer::LoadedAudio> sine (double hz, double seconds)
     return a;
 }
 
+// The strongest frequency between lo and hi Hz, from a 3 s Hann window after `skip`,
+// interpolated between FFT bins (0.17 Hz apart): about 1 cent at 110 Hz.
+double peak (const juce::AudioBuffer<float>& b, int skip, double lo, double hi)
+{
+    constexpr int order = 17, n = 1 << order;
+    juce::dsp::FFT fft (order);
+    std::vector<float> x ((size_t) (2 * n), 0.0f);
+    const int count = juce::jmin (n, b.getNumSamples() - skip);
+    for (int i = 0; i < count; ++i)
+        x[(size_t) i] = b.getSample (0, skip + i) * (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / (count - 1)));
+    fft.performFrequencyOnlyForwardTransform (x.data());
+    const int k0 = (int) (lo * n / rate), k1 = (int) (hi * n / rate);
+    int at = k0;
+    for (int k = k0; k <= k1; ++k) if (x[(size_t) k] > x[(size_t) at]) at = k;
+    const double a = std::log (x[(size_t) at - 1] + 1.0e-12), m = std::log (x[(size_t) at] + 1.0e-12), c = std::log (x[(size_t) at + 1] + 1.0e-12);
+    const double shift = 0.5 * (a - c) / (a - 2.0 * m + c);
+    return (at + shift) * rate / n;
+}
+
 double frequency (const juce::AudioBuffer<float>& b, int skip)
 {
     const auto* d = b.getReadPointer (0);
@@ -48,9 +74,11 @@ double frequency (const juce::AudioBuffer<float>& b, int skip)
 }
 }
 
-int main()
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    // "granular": the path before 2026-12-19, for seeing the old figures.
+    const bool coherent = ! (argc > 1 && std::string (argv[1]) == "granular");
     struct Case { float tempo, pitchSt; bool keep; float stemSt; bool synced; };
     int failures = 0;
     for (const auto& c : { Case { 1.0f, 0.0f, false, -2.0f, true }, Case { 1.024f, 2.0f, true, -2.0f, true },
@@ -63,6 +91,7 @@ int main()
             DeckPlayer deck;
             deck.prepare (rate, 512, 2);
             deck.setStemAloneRender (alone);
+            deck.setCoherentStemPitch (coherent);
             const auto clock = std::make_shared<DeckPlayer::LoadedAudio>();
             auto& cl = const_cast<DeckPlayer::LoadedAudio&> (*clock);
             cl.audio.setSize (2, 2); cl.audio.clear(); cl.sourceSampleRate = rate; cl.logicalLengthSamples = (juce::int64) (rate * 8.0);
@@ -70,6 +99,8 @@ int main()
             deck.setStemAudio (DeckPlayer::bassStem, sine (110.0, 8.0));
             std::array<float, DeckPlayer::numStemLanes> gains {}, pitches {};
             gains[(size_t) DeckPlayer::bassStem] = 1.0f;
+            // Live, the music stem plays beside the bass, unpitched.
+            if (! alone) { deck.setStemAudio (DeckPlayer::musicStem, sine (660.0, 8.0)); gains[(size_t) DeckPlayer::musicStem] = 1.0f; }
             pitches[(size_t) DeckPlayer::bassStem] = c.stemSt;
             TimePitchDecision d;
             d.tempoRatio = c.tempo; d.pitchRatio = std::pow (2.0f, c.pitchSt / 12.0f); d.pitchSemitones = c.pitchSt;
@@ -89,11 +120,20 @@ int main()
             // tape speed (neither) follows the speed.
             const bool locked = c.keep || c.stemSt != 0.0f;
             const double want = 110.0 * (locked ? std::pow (2.0, (c.pitchSt + c.stemSt) / 12.0) : (double) d.sourceRateMultiplier);
-            const double heard = frequency (out, (int) rate);
+            const double heard = alone ? frequency (out, (int) rate) : peak (out, (int) rate / 2, 50.0, 250.0);
             const double cents = heard > 0.0 ? 1200.0 * std::log2 (heard / want) : 9999.0;
             std::cout << (alone ? "alone " : "live  ") << "tempo " << c.tempo << " pitch " << c.pitchSt << " key lock " << c.keep
                       << " stem " << c.stemSt << " synced " << c.synced << ": " << heard << " Hz, want " << want << " (" << cents << " cents)";
-            if (alone && std::abs (cents) > 10.0) { std::cout << "  FAIL"; ++failures; }
+            if (std::abs (cents) > 10.0) { std::cout << "  FAIL"; ++failures; }
+            if (! alone)
+            {
+                // The music beside it keeps the channel's pitch.
+                const double wantMusic = 660.0 * (c.keep || c.stemSt != 0.0f ? std::pow (2.0, c.pitchSt / 12.0) : (double) d.sourceRateMultiplier);
+                const double music = peak (out, (int) rate / 2, 400.0, 1200.0);
+                const double off = 1200.0 * std::log2 (music / wantMusic);
+                std::cout << "; music " << music << " Hz (" << off << " cents)";
+                if (std::abs (off) > 10.0) { std::cout << "  FAIL"; ++failures; }
+            }
             std::cout << std::endl;
         }
     }
@@ -104,14 +144,29 @@ int main()
         clicks->audio.setSize (2, (int) (rate * 20.0)); clicks->audio.clear(); clicks->sourceSampleRate = rate;
         for (int i = (int) (rate * 0.25); i < clicks->audio.getNumSamples(); i += (int) (rate * 0.5))
             for (int k = 0; k < 64; ++k) for (int ch = 0; ch < 2; ++ch) clicks->audio.setSample (ch, i + k, 0.9f * (1.0f - k / 64.0f));
-        struct T { float tempo, pitchSt; bool keep; };
-        for (const auto& c : { T { 1.0f, 0.0f, false }, T { 1.024f, 2.0f, true }, T { 1.024f, 0.0f, true }, T { 1.024f, 0.0f, false }, T { 0.9376f, 0.0f, true } })
+        struct T { float tempo, pitchSt; bool keep; float stemSt = 0.0f; };
+        for (const auto& c : { T { 1.0f, 0.0f, false }, T { 1.024f, 2.0f, true }, T { 1.024f, 0.0f, true }, T { 1.024f, 0.0f, false }, T { 0.9376f, 0.0f, true },
+                               T { 1.024f, 2.0f, true, -2.0f }, T { 0.9376f, 0.0f, false, -5.0f } })
         {
             DeckPlayer deck;
             deck.prepare (rate, 512, 2);
-            deck.setLoadedAudio (clicks);
+            deck.setCoherentStemPitch (coherent);
             std::array<float, DeckPlayer::numStemLanes> gains {}, pitches {};
-            gains[(size_t) DeckPlayer::fullMixStem] = 1.0f;
+            if (c.stemSt == 0.0f) { deck.setLoadedAudio (clicks); gains[(size_t) DeckPlayer::fullMixStem] = 1.0f; }
+            else
+            {
+                // Clicks in a pitched drum stem, a 660 Hz music stem beside it unpitched.
+                const auto clock = std::make_shared<DeckPlayer::LoadedAudio>();
+                auto& cl = const_cast<DeckPlayer::LoadedAudio&> (*clock);
+                cl.audio.setSize (2, 2); cl.audio.clear(); cl.sourceSampleRate = rate; cl.logicalLengthSamples = clicks->audio.getNumSamples();
+                deck.setLoadedAudio (clock);
+                deck.setStemAudio (DeckPlayer::drumsStem, clicks);
+                auto quiet = sine (660.0, 20.0);
+                const_cast<DeckPlayer::LoadedAudio&> (*quiet).audio.applyGain (0.1f);
+                deck.setStemAudio (DeckPlayer::musicStem, quiet);
+                gains[(size_t) DeckPlayer::drumsStem] = gains[(size_t) DeckPlayer::musicStem] = 1.0f;
+                pitches[(size_t) DeckPlayer::drumsStem] = c.stemSt;
+            }
             TimePitchDecision d;
             d.tempoRatio = c.tempo; d.pitchRatio = std::pow (2.0f, c.pitchSt / 12.0f); d.pitchSemitones = c.pitchSt;
             d.sourceRateMultiplier = d.tempoRatio * d.pitchRatio; d.pitchPreservingActive = c.keep;
@@ -140,8 +195,13 @@ int main()
                     sum += (i - expect) / rate * 1000.0; ++n;
                     i += (int) (rate * 0.2);
                 }
-            std::cout << "timing: tempo " << c.tempo << " pitch " << c.pitchSt << " key lock " << c.keep << ": clicks land "
-                      << (n > 0 ? sum / n : 0.0) << " ms after the locked position (" << n << " clicks)" << std::endl;
+            const double late = n > 0 ? sum / n : 999.0;
+            std::cout << "timing: tempo " << c.tempo << " pitch " << c.pitchSt << " key lock " << c.keep << " stem " << c.stemSt << ": clicks land "
+                      << late << " ms after the locked position (" << n << " clicks)";
+            // A pitched stem lands with the rest: within 2 ms of the lock, as the
+            // whole-channel stretcher does (0.4 ms).
+            if (c.stemSt != 0.0f && (n < 8 || std::abs (late) > 2.0)) { std::cout << "  FAIL"; ++failures; }
+            std::cout << std::endl;
         }
     }
     std::cout << (failures == 0 ? "StemDeck stem pitch contract ok" : "StemDeck stem pitch contract FAILED") << std::endl;

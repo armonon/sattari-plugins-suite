@@ -90,5 +90,7 @@ struct BlockContext
     double syncLandingPhase = 0.0;
     // False only while a take from before 2026-12-17 is replayed (kFlagLandsOnGrid).
     bool landOnGrid = true;
+    // False only while a take from before 2026-12-19 is replayed (kFlagCoherentStemPitch).
+    bool coherentStemPitch = true;
     BeatSyncEngine::Rules syncRules = BeatSyncEngine::Rules::current;
 };
