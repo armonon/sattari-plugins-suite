@@ -102,6 +102,13 @@ void DeckPlayer::setStemAudio (int laneIndex, std::shared_ptr<const LoadedAudio>
     std::erase_if (retiredAudio, [] (const auto& audio) { return ! audio || audio.use_count() == 1; });
 }
 
+void DeckPlayer::collectRetired()
+{
+    const juce::ScopedLock lock (publicationLock);
+    std::erase_if (retiredAudio, [] (const auto& audio) { return ! audio || audio.use_count() == 1; });
+    std::erase_if (retiredAnalysis, [] (const auto& old) { return ! old || old.use_count() == 1; });
+}
+
 void DeckPlayer::setRefinedAnalysis (std::shared_ptr<const TrackAnalysis> analysis)
 {
     const juce::ScopedLock lock (publicationLock);

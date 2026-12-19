@@ -1,7 +1,11 @@
 // Audio decode, deck/stem/pad loading, library preview, AI stems and analysis refinement.
+#include "LargeAudioBuffer.h"
 #include "MainPluginProcessorInternal.h"
 #include "PerformanceLogTypes.h"
 #include "ChannelNaming.h"
+#if JUCE_MAC || JUCE_IOS
+ #include <malloc/malloc.h>
+#endif
 
 using namespace stemdeck::processor_detail;
 
@@ -79,7 +83,7 @@ std::shared_ptr<DeckPlayer::LoadedAudio> MainPluginProcessor::decodeAudioFile (c
     }
     else
     {
-        loaded->audio.setSize (sourceChannels, (int) reader->lengthInSamples);
+        stemdeck::largebuf::allocate (loaded->audio, loaded->audioPages, sourceChannels, (int) reader->lengthInSamples);
         if (! reader->read (&loaded->audio, 0, (int) reader->lengthInSamples, 0, true, true))
             return {};
     }
@@ -440,6 +444,21 @@ void MainPluginProcessor::clearDeck (int deckIndex)
         setStatePathProperty (deckStemPathProperty (deckIndex, lane), {});
     logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
                          stemdeck::perflog::trackCleared, deckNameFor (deckIndex), "full_mix", "cleared");
+    releaseFreedMemorySoon();
+}
+
+void MainPluginProcessor::releaseFreedMemorySoon()
+{
+    if (memoryReleaseQueued.exchange (true)) return;
+    juce::Timer::callAfterDelay (500, [this, alive = aliveFlag]
+    {
+        if (! alive->load()) return;
+        memoryReleaseQueued = false;
+        for (int deck = 0; deck < numDecks; ++deck) deckAt (deck).collectRetired();
+       #if JUCE_MAC || JUCE_IOS
+        malloc_zone_pressure_relief (nullptr, 0);   // message thread; returns free pages
+       #endif
+    });
 }
 
 namespace
@@ -1024,7 +1043,7 @@ bool MainPluginProcessor::applyWaitingDeckAnalysis (int deckIndex)
     return true;
 }
 
-void MainPluginProcessor::recordDeckAnalysisVersions (int onlyDeck)
+void MainPluginProcessor::recordDeckAnalysisVersions (int onlyDeck, std::uint64_t knownHash)
 {
     // Into the take's intent stream: which analysis of which material each channel
     // starts on (schema §6.2). A replay pins exactly this version, whatever the cache
@@ -1041,7 +1060,7 @@ void MainPluginProcessor::recordDeckAnalysisVersions (int onlyDeck)
         e.type = stemdeck::events::EventType::trackLoad;
         e.scope = channelScope (channel);
         e.trackLoad.stemLane = stemdeck::events::StemLane::none;
-        e.trackLoad.contentHash = AnalysisCache::hashFile64 (juce::File (audio->path));
+        e.trackLoad.contentHash = knownHash != 0 && onlyDeck == deck ? knownHash : AnalysisCache::hashFile64 (juce::File (audio->path));
         e.trackLoad.analysisVersion = getDeckAnalysis (deck).analysisVersion;
         eventDispatcher->dispatch (e);
         // Then the stem set it plays, so a replay does not load stems cached since.
@@ -1145,14 +1164,36 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
             || deckLoadGeneration[(size_t) deckIndex][(size_t) stemLaneIndex]
                    .load (std::memory_order_relaxed) != generation)
             return;
-        deckAt (deckIndex).setStemAudio (stemLaneIndex, audio);
-        if (stemLaneIndex == DeckPlayer::fullMixStem)
+        // A song loaded during a take is heard from the first block after this
+        // publication. Publish between callbacks (the host holds the callback lock while
+        // it renders) and put its trackLoad in the stream in the same gap, so the event
+        // is stamped at the block that first plays it. Its analysis version is not known
+        // yet (0); a second trackLoad names it when the analysis lands. The hash is read
+        // before the lock: it reads the file.
+        const bool capturing = stemLaneIndex == DeckPlayer::fullMixStem && isIntentCaptureActive();
+        const auto hash = capturing ? AnalysisCache::hashFile64 (juce::File (audio->path)) : std::uint64_t {};
         {
-            deckAt (deckIndex).seekStart();
-            publishedSourceGeneration[(size_t) deckIndex].store (generation, std::memory_order_release);
-            if (getPinnedDeckStemTier (deckIndex) == stemTierFast) installFastStemLanes (deckIndex);
+            const juce::ScopedLock audioLock (getCallbackLock());
+            deckAt (deckIndex).setStemAudio (stemLaneIndex, audio);
+            if (stemLaneIndex == DeckPlayer::fullMixStem)
+            {
+                deckAt (deckIndex).seekStart();
+                publishedSourceGeneration[(size_t) deckIndex].store (generation, std::memory_order_release);
+                if (getPinnedDeckStemTier (deckIndex) == stemTierFast) installFastStemLanes (deckIndex);
+            }
+            if (capturing && channelIdForSlot (deckIndex) >= 0)
+            {
+                stemdeck::events::Event e;
+                e.type = stemdeck::events::EventType::trackLoad;
+                e.scope = stemdeck::processor_detail::channelScope (channelIdForSlot (deckIndex));
+                e.trackLoad.stemLane = stemdeck::events::StemLane::none;
+                e.trackLoad.contentHash = hash;
+                e.trackLoad.analysisVersion = 0;   // the audio, before its analysis
+                eventDispatcher->dispatch (e);
+            }
         }
         setStatePathProperty (deckStemPathProperty (deckIndex, stemLaneIndex), path);
+        releaseFreedMemorySoon();   // the song this replaced
         logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), stemdeck::perflog::trackLoaded,
                              deckNameFor (deckIndex), DeckPlayer::stemLaneId (stemLaneIndex), audio->displayName,
                              path, "Audio loaded into " + DeckPlayer::stemLaneLabel (stemLaneIndex));
@@ -1194,13 +1235,19 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
         if (stemLaneIndex != DeckPlayer::fullMixStem)
             return;
 
-        deckAt (deckIndex).setRefinedAnalysis (analysis);
+        // The grid it plays on changes here: publish between callbacks with its
+        // trackLoad, so the event is stamped at the block that first uses it.
+        const auto loadedHash = isIntentCaptureActive() ? AnalysisCache::hashFile64 (juce::File (path)) : std::uint64_t {};
+        {
+            const juce::ScopedLock audioLock (getCallbackLock());
+            deckAt (deckIndex).setRefinedAnalysis (analysis);
+            recordDeckAnalysisVersions (deckIndex, loadedHash);   // a song loaded mid-take, into the stream
+        }
         // A song loaded during a take runs on this version until the take ends.
         logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed),
                              "analysis_version", deckNameFor (deckIndex), "full_mix",
                              juce::String ((int) analysis->analysisVersion), path,
                              "Analysis at load");
-        recordDeckAnalysisVersions (deckIndex);   // a song loaded mid-take, into the stream
         // A reopened project keeps the tempo it was saved with, a nudge included; until
         // 2026-12-17 the analysis landing after the reopen put the analysed tempo back.
         // Only a knob still at its default (a project saved before the song had a tempo)

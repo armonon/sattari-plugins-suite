@@ -16,6 +16,7 @@
 #include "MidiMappingManager.h"
 #include "PadBank.h"
 #include "PerformanceRecorder.h"
+#include "TakeJournal.h"
 #include "StemProvider.h"
 #include "RealTimeStemSeparator.h"
 #include "TransportSync.h"
@@ -291,6 +292,11 @@ public:
     // (a few ms) for the master's delayed tail to come out live and record it. False
     // when callbacks are known to have stopped (prepareToPlay).
     juce::File stopMasterRecording (bool waitForMasterTail = true);
+    // The last stop: samples of the master's tail still to come at the stop, and how
+    // many of them no callback delivered, so they were written by the fallback (the
+    // limiter's held samples exact, a master plug-in's held samples as silence).
+    int getLastMasterTailToCome() const noexcept { return lastMasterTailToCome; }
+    int getLastMasterTailFallback() const noexcept { return lastMasterTailFallback; }
     bool isMasterRecording() const noexcept { return recordingSessionActive.load (std::memory_order_acquire); }
     juce::File getMasterRecordingTarget() const { return masterRecorder.getTargetFile(); }
     juce::File getMicRecordingTarget() const { return micRecorder.getTargetFile(); }
@@ -422,7 +428,7 @@ public:
     // At take start: a trackLoad event per loaded channel (content hash + analysis
     // version) into the intent stream. Replaying it pins that version; live it is a
     // no-op. Called by beginMasterRecording; tests that capture directly call it too.
-    void recordDeckAnalysisVersions (int onlyDeck = -1);
+    void recordDeckAnalysisVersions (int onlyDeck = -1, std::uint64_t knownHash = 0);
     void applyTrackLoadEvent (const stemdeck::events::Event& e);
     void applyStemTierEvent (const stemdeck::events::Event& e);
     // Replays that could not reproduce a take's stem tier (e.g. fast tier off in this
@@ -443,6 +449,16 @@ public:
     static constexpr int getMaxChannels() noexcept { return kMaxChannels; }
     int  addChannel (ChannelType type = ChannelType::trackDeck);   // -> new index, or -1 if full
     bool removeChannel (int index);
+    // Why addChannel / removeChannel would refuse right now, in words for the status
+    // line; empty when it would not. A take keeps one channel list from start to Stop
+    // (its files and stream are laid out per channel), so both are refused mid-take.
+    juce::String whyChannelCannotBeAdded (ChannelType type = ChannelType::trackDeck) const;
+    juce::String whyChannelCannotBeRemoved (int index) const;
+    // Half a second after a channel is cleared or a song replaced: frees retired audio
+    // and hands the freed pages back to the OS. macOS malloc keeps large freed blocks
+    // dirty for reuse, and they count in the process footprint (1.5 GB of a 2.0 GB
+    // footprint with every channel cleared, StemDeckMemoryCycle, 2026-12-17).
+    void releaseFreedMemorySoon();
     // ── Live MIDI capture (edit what you played, after you played it) ────────
     // Runs alongside master recording; notes are timestamped in samples and
     // converted to beats on read, so a later tempo change re-renders correctly.
@@ -653,6 +669,16 @@ public:
     juce::String getChainPluginName (int chainIndex, int i) const { return hostGraph.getChainPluginName ((HostGraph::Chain) chainIndex, i); }
     juce::AudioProcessor* getChainPluginProcessor (int chainIndex, int i) const { return hostGraph.getChainPluginProcessor ((HostGraph::Chain) chainIndex, i); }
     int getChainLockMisses (int chainIndex) const noexcept { return hostGraph.getChainLockMisses ((HostGraph::Chain) chainIndex); }
+    // Hosted-insert moves that did not sound in the block they are stamped at: dropped
+    // (the inserts changed in between, or the chain's queue was full) or late (a missed
+    // chain lock). Summed over every chain.
+    int getInsertMovesNotExact() const noexcept
+    {
+        int n = 0;
+        for (int c = 0; c < (int) HostGraph::Chain::count; ++c)
+            n += hostGraph.getInsertMovesDropped ((HostGraph::Chain) c) + hostGraph.getInsertMovesLate ((HostGraph::Chain) c);
+        return n;
+    }
     void removeChainPlugin (int chainIndex, int i)
     {
         hostGraph.removeChainPlugin ((HostGraph::Chain) chainIndex, i);
@@ -1077,6 +1103,8 @@ private:
     // down; this flag (kept alive by each closure's shared_ptr copy) is cleared FIRST in
     // the destructor so a late closure skips instead of touching freed state.
     std::shared_ptr<std::atomic<bool>> aliveFlag { std::make_shared<std::atomic<bool>> (true) };
+    std::atomic<bool> memoryReleaseQueued { false };
+    int lastMasterTailToCome = 0, lastMasterTailFallback = 0;
 
     ArrangementPlayer arrangementPlayer;
     MidiClipPlayer    midiClipPlayer;
@@ -1234,6 +1262,18 @@ private:
     juce::File lastPerformanceEventLogFile;
     juce::File lastArrangementFile;
     juce::File lastIntentStreamFile;
+    // The take's crash journal (TakeJournal.h): started with the take, written once a
+    // second on the message thread, deleted by a clean Stop.
+    std::unique_ptr<juce::Timer> takeJournalTimer;
+    stemdeck::takejournal::Info takeJournal;
+    std::size_t takeJournalStreamFrom = 0, takeJournalEventsFrom = 0;
+    void startTakeJournal (const juce::File& take);
+    void checkpointTakeJournal();
+    void endTakeJournal();
+public:
+    // Tests: write the journal now instead of waiting for the next second.
+    void checkpointTakeJournalForTesting() { checkpointTakeJournal(); }
+private:
 
     struct StemPrintRun;
     stemdeck::stemprint::DriveLog driveLog;

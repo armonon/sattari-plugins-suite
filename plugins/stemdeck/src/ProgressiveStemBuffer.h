@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LargeAudioBuffer.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <algorithm>
 #include <array>
@@ -16,6 +17,7 @@ struct ProgressiveStemBuffer
     {
         juce::int64 start = 0;
         std::array<juce::AudioBuffer<float>, 4> stems;
+        std::array<std::shared_ptr<void>, 4> stemPages;   // owns large stems' samples (LargeAudioBuffer.h)
         double publishedMs = 0.0;
         // Fast DSP tier (SpectralStemSeparator over the source, 2026-12-12). Neural
         // windows win where both cover a position; a fast window under a neural

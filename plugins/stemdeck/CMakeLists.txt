@@ -2075,6 +2075,76 @@ if(BUILD_TESTING)
     endif()
 endif()
 
+# Moves that could sound a block before their stamp (hosted inserts, session clips, a
+# song loaded mid-take) now sound at it. Generated audio.
+add_executable(StemDeckExactCapture EXCLUDE_FROM_ALL tests/stemdeck_exact_capture.cpp)
+target_include_directories(StemDeckExactCapture PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckExactCapture PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckExactCapture
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckExactCapture)
+sattari_enable_rubberband(StemDeckExactCapture SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckExactCapture)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckExactCapture COMMAND StemDeckExactCapture)
+    set_tests_properties(StemDeckExactCapture PROPERTIES LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckExactCapture)
+    endif()
+endif()
+
+# A take survives kill -9: the journal is found, the take rebuilt, and it replays.
+# Generated audio.
+add_executable(StemDeckCrashRecovery EXCLUDE_FROM_ALL tests/stemdeck_crash_recovery.cpp)
+target_include_directories(StemDeckCrashRecovery PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckCrashRecovery PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckCrashRecovery
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckCrashRecovery)
+sattari_enable_rubberband(StemDeckCrashRecovery SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckCrashRecovery)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckCrashRecovery COMMAND StemDeckCrashRecovery)
+    set_tests_properties(StemDeckCrashRecovery PROPERTIES LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckCrashRecovery)
+    endif()
+endif()
+
+# Memory with everything cleared over load / take / print / clear cycles (manual,
+# needs a song): StemDeckMemoryCycle <song> [load|take|arrange] [cycles].
+add_executable(StemDeckMemoryCycle EXCLUDE_FROM_ALL tests/stemdeck_memory_cycle.cpp)
+target_include_directories(StemDeckMemoryCycle PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckMemoryCycle PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckMemoryCycle
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckMemoryCycle)
+sattari_enable_rubberband(StemDeckMemoryCycle SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckMemoryCycle)
+
+# Long-mix soak (manual, needs real songs): 65 minutes of performance on four channels,
+# watched for memory, threads, open files, drops and missed locks. See the test's header.
+add_executable(StemDeckSoak EXCLUDE_FROM_ALL tests/stemdeck_soak.cpp)
+target_include_directories(StemDeckSoak PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckSoak PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckSoak
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckSoak)
+sattari_enable_rubberband(StemDeckSoak SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckSoak)
+
 # The operating-system layer and the sandbox helper's way in. No models, songs or plug-ins.
 add_executable(StemDeckPlatformSupport EXCLUDE_FROM_ALL
     tests/stemdeck_platform_support.cpp
