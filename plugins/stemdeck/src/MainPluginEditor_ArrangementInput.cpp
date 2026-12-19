@@ -135,6 +135,13 @@ float MainPluginEditor::ArrangementRecorderView::automationValueAt (int lane, do
 
 void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEvent& e)
 {
+    if (moreLanesRect.contains (e.getPosition()) && ! e.mods.isPopupMenu())
+    {
+        showEmptyLanes = ! showEmptyLanes;     // fold or unfold the empty tracks
+        layoutTimeline();
+        repaint();
+        return;
+    }
     const int headerLane = laneAtY (e.getPosition().y);
     if (e.mods.isPopupMenu()
         && juce::isPositiveAndBelow (headerLane, visibleLanes)
