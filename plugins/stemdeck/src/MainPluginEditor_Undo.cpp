@@ -133,6 +133,18 @@ void MainPluginEditor::landTake (const std::function<void()>& load)
     pushTakeStep ("Record take " + juce::String (juce::jmax (1, (int) performanceTakeHistory.size())), std::move (before));
 }
 
+void MainPluginEditor::pushKeysStep (const juce::String& label, int slot)
+{
+    if (restoringHistory || ! juce::isPositiveAndBelow (slot, MainPluginProcessor::numDecks)) return;
+    juce::ValueTree state ("KEYS");
+    for (const auto* name : { "Pitch", "KeyLock", "KeyTarget", "KeyMatch" })
+        if (const auto* p = processorRef.parameters().getParameter (deckPrefix (slot) + name))
+            state.setProperty (deckPrefix (slot) + name, p->getValue(), nullptr);
+    history.push ({ Kind::keys, label, state }, arrangementView.undoDepth());
+    arrangementView.clearRedo();
+    refreshUndoControls();
+}
+
 void MainPluginEditor::beginGridEdit (int deckSlot, const juce::String& label)
 {
     processorRef.beginDeckBeatGridEdit (deckSlot, label);
@@ -198,6 +210,23 @@ bool MainPluginEditor::stepHistory (bool redo)
                 now = processorRef.captureDeckGridState (step.state.getProperty ("deck", -1));
                 processorRef.restoreDeckGridState (step.state);
                 break;
+            case Kind::keys:
+            {
+                // A channel's key settings: each parameter back as it was, through the host,
+                // so the change is captured like any other move.
+                now = step.state.createCopy();
+                for (int i = 0; i < step.state.getNumProperties(); ++i)
+                {
+                    const auto id = step.state.getPropertyName (i);
+                    if (auto* p = processorRef.parameters().getParameter (id.toString()))
+                    {
+                        now.setProperty (id, p->getValue(), nullptr);
+                        p->setValueNotifyingHost ((float) step.state.getProperty (id));
+                    }
+                }
+                refreshChannelBoard();
+                break;
+            }
         }
     }
     if (redo) history.redoneWith (now); else history.undoneWith (now);

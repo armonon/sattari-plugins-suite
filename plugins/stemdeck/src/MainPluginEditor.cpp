@@ -1695,6 +1695,9 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     crossfaderCurveAttachment = std::make_unique<ComboBoxAttachment> (processorRef.parameters(), "transitionCurve", crossfaderCurve);
     crossfaderReverseAttachment = std::make_unique<ButtonAttachment> (processorRef.parameters(), "crossfaderReverse", crossfaderReverse);
     masterBpmAttachment = std::make_unique<SliderAttachment> (processorRef.parameters(), "masterBpm", masterBpm);
+    // Two decimals: a song's own tempo (127.99) is shown as it is, not as 128.0.
+    masterBpm.textFromValueFunction = [] (double v) { return juce::String (v, 2); };
+    masterBpm.updateText();
     masterAttachment = std::make_unique<SliderAttachment> (processorRef.parameters(), "master", master);
     masterFilterAttachment = std::make_unique<SliderAttachment> (processorRef.parameters(), "masterFxX", masterFilter);
     limiterAttachment = std::make_unique<SliderAttachment> (processorRef.parameters(), "limiterCeiling", limiter);

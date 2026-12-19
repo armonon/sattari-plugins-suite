@@ -181,6 +181,7 @@ sattari_add_plugin(
         src/MainPluginEditor_ArrangementStems.cpp
         src/MainPluginEditor_Workflows.cpp
         src/MainPluginEditor_Redrive.cpp
+        src/MainPluginEditor_RowPitch.cpp
         src/MainPluginEditor_Export.cpp
         src/MainPluginEditor_Undo.cpp
         src/MainPluginEditor_Channels.cpp
@@ -407,6 +408,7 @@ endfunction()
 add_executable(StemDeckGranularRenderContract
     EXCLUDE_FROM_ALL
         tests/stemdeck_granular_render_contract.cpp
+        src/RealTimeStemSeparator.cpp
         src/BeatSyncEngine.cpp
         src/ChunkedAudioFile.cpp
         src/DeckPlayer.cpp
@@ -440,6 +442,28 @@ target_link_libraries(StemDeckGranularRenderContract
         juce::juce_recommended_config_flags
         ${STEMDECK_TEST_LTO_FLAGS}
         juce::juce_recommended_warning_flags)
+
+# A stem rendered alone (print, row-pitch re-drive) plays at its own pitch through
+# Rubber Band (DeckPlayer::setStemAloneRender). Generated tones.
+add_executable(StemDeckStemPitch
+    EXCLUDE_FROM_ALL
+        tests/stemdeck_stem_pitch_contract.cpp
+        src/RealTimeStemSeparator.cpp
+        src/BeatSyncEngine.cpp
+        src/ChunkedAudioFile.cpp
+        src/DeckPlayer.cpp
+        src/EQProcessor.cpp
+        src/FilterProcessor.cpp
+        src/TimePitchEngine.cpp
+        src/TrackAnalysis.cpp)
+add_dependencies(StemDeckStemPitch SattariStemDeck)
+stemdeck_link_tracktion(StemDeckStemPitch)
+target_include_directories(StemDeckStemPitch PRIVATE src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckStemPitch PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(StemDeckStemPitch PRIVATE juce::juce_audio_utils
+    PUBLIC juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS} juce::juce_recommended_warning_flags)
+sattari_enable_rubberband(StemDeckStemPitch SATTARI_STEMDECK_HAS_RUBBERBAND)
 
 add_executable(StemDeckTimePitchBenchmark
     EXCLUDE_FROM_ALL
@@ -788,6 +812,40 @@ target_link_libraries(StemDeckTempoExportJob
             juce::juce_recommended_warning_flags)
 stemdeck_link_tracktion(StemDeckTempoExportJob)
 sattari_enable_rubberband(StemDeckTempoExportJob SATTARI_STEMDECK_HAS_RUBBERBAND)
+
+# A clip in take time (a recording, a stem print) plays sample for sample wherever it
+# starts: the mixdown used to read a clip starting between samples half a sample off.
+add_executable(StemDeckMixdownAlignment
+    EXCLUDE_FROM_ALL
+        tests/stemdeck_mixdown_alignment.cpp
+        src/EQProcessor.cpp
+        src/FilterProcessor.cpp)
+add_dependencies(StemDeckMixdownAlignment SattariStemDeck)
+target_include_directories(StemDeckMixdownAlignment PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckMixdownAlignment PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(StemDeckMixdownAlignment
+    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
+            juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckMixdownAlignment)
+sattari_enable_rubberband(StemDeckMixdownAlignment SATTARI_STEMDECK_HAS_RUBBERBAND)
+
+# A channel's own take files keep peaks over 0 dBFS (float WAV), so the export from
+# intent plays what the channel played (2026-12-19).
+add_executable(StemDeckHotChannelTake EXCLUDE_FROM_ALL tests/stemdeck_hot_channel_take.cpp)
+target_include_directories(StemDeckHotChannelTake PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckHotChannelTake PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckHotChannelTake
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckHotChannelTake)
+sattari_enable_rubberband(StemDeckHotChannelTake SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckHotChannelTake)
 
 # ── Session export (render -> WAV + tracklist + cue sheet) ─────────────────────
 add_executable(StemDeckExportTest
@@ -1662,6 +1720,8 @@ if(BUILD_TESTING)
         StemDeckRendererTest
         StemDeckTempoReexport
         StemDeckTempoExportJob
+        StemDeckMixdownAlignment
+        StemDeckHotChannelTake
         StemDeckExportTest
         StemDeckLoudnessTest
         StemDeckStructureTest
@@ -1670,6 +1730,7 @@ if(BUILD_TESTING)
         StemDeckStemPrint
         StemDeckBlocks
         StemDeckStemFx
+        StemDeckStemPitch
         StemDeckKeyLockTest
         StemDeckReplayHash
         StemDeckSessionClips
@@ -1943,6 +2004,30 @@ if(STEMDECK_NATIVE_COREML AND TARGET SattariStemDeck_NativeModel)
     target_compile_definitions(StemDeckDemoCheck PRIVATE
         STEMDECK_TEST_COREML_MODEL="${CMAKE_CURRENT_BINARY_DIR}/native-model-macOS/scnet_coreml.mlmodelc")
 endif()
+
+# The owner's own test end to end on two REAL songs (FMAK 123563 + 115680), through the
+# app's buttons: drop, Line up, Match key, a take with drums off live, Arrange (move,
+# split, delete, row level and pitch), export, each graded on the exported files.
+# Long (it separates both songs); skipped (77) where the songs are not on disk.
+add_executable(StemDeckUserFlow EXCLUDE_FROM_ALL tests/stemdeck_user_flow.cpp)
+target_include_directories(StemDeckUserFlow PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckUserFlow PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckUserFlow
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckUserFlow)
+sattari_enable_rubberband(StemDeckUserFlow SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckUserFlow)
+if(STEMDECK_NATIVE_COREML AND TARGET SattariStemDeck_NativeModel)
+    add_dependencies(StemDeckUserFlow SattariStemDeck_NativeModel)
+    target_compile_definitions(StemDeckUserFlow PRIVATE
+        STEMDECK_TEST_COREML_MODEL="${CMAKE_CURRENT_BINARY_DIR}/native-model-macOS/scnet_coreml.mlmodelc")
+endif()
+add_test(NAME StemDeckUserFlow COMMAND StemDeckUserFlow)
+set_tests_properties(StemDeckUserFlow PROPERTIES
+    LABELS "stemdeck;realsongs" TIMEOUT 7200 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
 
 # The master leaves late (master-chain plug-ins + limiter lookahead): the recorded
 # master still lines up with the channel files, and the headphone cue is held back

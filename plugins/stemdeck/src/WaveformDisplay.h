@@ -41,6 +41,9 @@ public:
     // Line up uses rather than every 4th line. Without a count (or a size mismatch) the
     // old rule stands: every 4th line from setBeatSyncState's downbeatIndex.
     void setBeatGrid (std::vector<double> beatSeconds, std::vector<double> beatCount, int meter);
+    // What is drawn: the beat lines, and whether line i is drawn as a bar line.
+    const std::vector<double>& getBeatGridSeconds() const noexcept { return beatGridSeconds; }
+    bool beatOpensBar (size_t index) const noexcept;
 
     // Beat-match state: when locked, the grid renders in the sync-lock colour so
     // the beat alignment is visible directly on the waveform. downbeatIndex marks

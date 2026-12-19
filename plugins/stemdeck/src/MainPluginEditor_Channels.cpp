@@ -938,6 +938,7 @@ void MainPluginEditor::requestDeckLoad (int deckIndex, const juce::File& file,
         return;
     }
 
+    noteSongLoadForTempo (deckIndex);
     const auto current = processorRef.getDeckPath (deckIndex);
     const bool playing = processorRef.parameters().getRawParameterValue (
         deckPrefix (deckIndex) + "Play")->load() > 0.5f;
@@ -1122,4 +1123,62 @@ void MainPluginEditor::openPadChooser (int padIndex)
             if (file.existsAsFile())
                 safe->processorRef.loadPadFileAsync (padIndex, file);
         });
+}
+
+// ── The first song sets the project tempo ────────────────────────────────────
+namespace
+{
+float rawParam (MainPluginProcessor& p, const juce::String& id, float fallback = 0.0f)
+{
+    const auto* v = p.parameters().getRawParameterValue (id);
+    return v != nullptr ? v->load() : fallback;
+}
+constexpr float kDefaultProjectBpm = 120.0f;
+}
+
+void MainPluginEditor::noteSongLoadForTempo (int slot)
+{
+    auto& s = firstSongTempo;
+    if (s.settled) return;
+    bool another = s.slot >= 0 && s.slot != slot;          // a second song
+    for (int d = 0; d < MainPluginProcessor::numDecks; ++d)
+        another = another || (d != slot && processorRef.getDeckPath (d).isNotEmpty());
+    const float now = rawParam (processorRef, "masterBpm", kDefaultProjectBpm);
+    const bool untouched = std::abs (now - (s.wrote < 0.0f ? kDefaultProjectBpm : s.wrote)) < 0.0005f;
+    const bool taken = processorRef.isMasterRecording() || processorRef.getLastArrangementFile() != juce::File();
+    if (! untouched || taken) { s.settled = true; return; }
+    // A second song dropped before the first one's tempo is known: the first still sets
+    // it, once, and then it is left alone.
+    if (another) { if (s.slot >= 0 && s.wrote < 0.0f) s.lastWrite = true; else s.settled = true; return; }
+    s.slot = slot;
+}
+
+void MainPluginEditor::followFirstSongTempo()
+{
+    auto& s = firstSongTempo;
+    if (s.settled || s.slot < 0) return;
+    const float now = rawParam (processorRef, "masterBpm", kDefaultProjectBpm);
+    bool settle = processorRef.isMasterRecording() || processorRef.getLastArrangementFile() != juce::File()
+               || std::abs (now - (s.wrote < 0.0f ? kDefaultProjectBpm : s.wrote)) >= 0.0005f;   // the user set one
+    for (int d = 0; d < MainPluginProcessor::numDecks && ! settle; ++d)
+        settle = rawParam (processorRef, deckPrefix (d) + "Play") > 0.5f
+              || (d != s.slot && processorRef.getDeckPath (d).isNotEmpty() && ! s.lastWrite);
+    if (settle) { s.settled = true; return; }
+    if (processorRef.getDeckPath (s.slot).isEmpty()) return;
+    if (const auto stamp = processorRef.getDeckAnalysisStamp (s.slot); stamp != s.stamp)   // a new analysis: read it once
+    {
+        s.stamp = stamp;
+        s.analysed = processorRef.getDeckAnalysis (s.slot).detectedBpm > 1.0;
+    }
+    if (! s.analysed) return;
+    // The channel's own tempo, as sync reads it (the neural answer once it lands).
+    const float song = std::round (rawParam (processorRef, deckPrefix (s.slot) + "Bpm") * 100.0f) / 100.0f;
+    const float bpm = juce::jlimit (40.0f, 240.0f, song);
+    if (std::abs (bpm - now) < 0.005f) return;
+    if (auto* p = processorRef.parameters().getParameter ("masterBpm"))
+    {
+        p->setValueNotifyingHost (p->convertTo0to1 (bpm));
+        s.wrote = rawParam (processorRef, "masterBpm", bpm);
+    }
+    if (s.lastWrite) s.settled = true;
 }

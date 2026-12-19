@@ -19,6 +19,10 @@ public:
     void reset();
 
     bool beginRecording (const juce::File& destinationFile);
+    // 32-bit float WAV instead of 24-bit. For a channel's own take files: before the
+    // master limiter a channel can run over 0 dBFS, and a fixed-point file clips it
+    // (until 2026-12-19 the export then played a clipped channel). Set before begin.
+    void setFloatFile (bool shouldBeFloat) noexcept { floatFile = shouldBeFloat; }
     juce::File stopRecording();
 
     // validSamples selects the active prefix of a fixed-capacity channel buffer.
@@ -51,6 +55,7 @@ private:
     std::atomic<bool> offlineCapture { false };
     double currentSampleRate = 44100.0;
     int channels = 2;
+    bool floatFile = false;
     int poolBlockSize = 0;
     juce::File targetFile { juce::String{} };
 

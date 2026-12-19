@@ -699,6 +699,44 @@ struct StemDeckArrangementTestAccess
                     for (double w = from; w + 4.0 <= to; w += 4.0)
                         per << " " << juce::String (bestFit (liveMaster, performed, (int) (w * rate), (int) ((w + 4.0) * rate), 0).leftDb, 0);
                     note (juce::String ("  left over per 4 s window from ") + f1 (from) + " s, dB:" + per);
+                    if (std::getenv ("DEMO_STAGES") != nullptr && juce::String (what) == "B alone")
+                    {   // Diagnostic, 2026-12-19: which side adds the B-alone gap. Against B's own
+                        // pre-fader recording (A is stopped and faded out here).
+                        const auto srcB = readAll (take.getSiblingFile ("take-deck-B-source.wav"));
+                        for (const auto& [name, buf] : { std::pair<const char*, const Buffer*> { "live master", &liveMaster }, { "export", &performed } })
+                        {
+                            juce::String w4;
+                            const auto f = bestFit (*buf, srcB, i0, i1, 2048);
+                            for (double w = from; w + 4.0 <= to; w += 4.0)
+                            {
+                                const auto g = bestFit (*buf, srcB, (int) (w * rate), (int) ((w + 4.0) * rate), 0);
+                                w4 << " " << juce::String (g.leftDb, 0) << "/" << juce::String (db (g.gain), 2);
+                            }
+                            note (juce::String ("  stages: ") + name + " against B's recording: lag " + juce::String (f.lag) + ", gain "
+                                  + juce::String (db (f.gain), 3) + " dB, " + f1 (f.leftDb) + " dB left over; per 4 s (left/gain):" + w4);
+                        }
+                        // The live path split: B's channel after its fader and send, A's, the send return.
+                        const auto postB = readAll (take.getSiblingFile ("take-deck-B.wav"));
+                        const auto postA = readAll (take.getSiblingFile ("take-deck-A.wav"));
+                        const auto ret = readAll (take.getSiblingFile ("take-send-return.wav"));
+                        auto rmsDb = [&] (const Buffer& b) { double e = 0.0; int n = 0; for (int i = i0; i < juce::jmin (i1, b.getNumSamples()); ++i) for (int c = 0; c < b.getNumChannels(); ++c) { e += b.getSample (c, i) * b.getSample (c, i); ++n; } return 10.0 * std::log10 (e / juce::jmax (1, n) + 1.0e-30); };
+                        auto peakDb = [&] (const Buffer& b) { float p = 0.0f; for (int c = 0; c < b.getNumChannels(); ++c) p = juce::jmax (p, b.getMagnitude (c, i0, juce::jmax (0, juce::jmin (i1, b.getNumSamples()) - i0))); return db (p); };
+                        note ("  stages: levels there (rms/peak dBFS): live master " + f1 (rmsDb (liveMaster)) + "/" + f2 (peakDb (liveMaster))
+                              + ", export " + f1 (rmsDb (performed)) + "/" + f2 (peakDb (performed)) + ", B post-fader " + f1 (rmsDb (postB)) + "/" + f2 (peakDb (postB))
+                              + ", A post-fader " + f1 (rmsDb (postA)) + ", send return " + f1 (rmsDb (ret)) + ", B source " + f1 (rmsDb (srcB)) + "/" + f2 (peakDb (srcB)));
+                        if (postB.getNumSamples() > 0)
+                        {
+                            const auto a = bestFit (postB, srcB, i0, i1, 2048), m = bestFit (liveMaster, postB, i0, i1, 2048);
+                            note ("  stages: B post-fader against B's recording: lag " + juce::String (a.lag) + ", gain " + juce::String (db (a.gain), 3) + " dB, " + f1 (a.leftDb)
+                                  + " dB left over; live master against B post-fader: lag " + juce::String (m.lag) + ", gain " + juce::String (db (m.gain), 3) + " dB, " + f1 (m.leftDb) + " dB left over");
+                        }
+                        {   // what the live limiter took: the master against B post-fader, gain per 100 ms
+                            juce::String g; int shown = 0;
+                            for (int s = i0; s + 4800 <= i1 && shown < 40; s += 4800, ++shown)
+                                if (postB.getNumSamples() >= s + 4800) g << " " << juce::String (db (bestFit (liveMaster, postB, s, s + 4800, 0).gain), 2);
+                            note ("  stages: live master / B post-fader gain per 100 ms, first 4 s:" + g);
+                        }
+                    }
                 }
                 note (juce::String ("export against the live master, ") + what + ": " + describe (like)
                       + (like.matched < like.windows ? "; windows with no clear match:" + unmatchedWindows (liveMaster, performed, rate, from, to) : juce::String()));
@@ -714,6 +752,8 @@ struct StemDeckArrangementTestAccess
             check (loud.truePeakDb <= -0.9, "the export holds the -1 dBTP ceiling");
             check (std::abs (loud.integratedLufs - liveLoud.integratedLufs) < 0.5, "the export is as loud as the live master (within 0.5 LU)");
         }
+
+        if (std::getenv ("DEMO_STAGES") != nullptr) { std::cout << "DEMO_STAGES: stopped after the export as performed" << std::endl; return 0; }
 
         // ── b. A's vocal 8 bars longer, then fade the end ───────────────────
         std::cout << "arrange: A's vocal 8 bars longer, fade the end" << std::endl;

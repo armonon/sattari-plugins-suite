@@ -26,6 +26,8 @@
 #include "NeuralBeatEngine.h"
 #include "AnalysisCache.h"
 #include "EventStream.h"
+#include "BlocksModel.h"
+#include "DeckBarGrid.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <cmath>
@@ -302,13 +304,138 @@ int barsProbe()
     return 0;
 }
 
+// --line-up <A> <B> [line-up s] [second line-up s, B leading] [B's sync mode]: the phone's
+// flow on the desktop processor, at the default settings (Sync on, project 120 BPM). A plays
+// from the start, B from 4 s, Line up (matchDecksToLeader A -> B, as the board's button) at
+// 12 s, the crossfader goes A -> B from 30 to 46 s, to 60 s. Every second: the board's
+// beat-match line and each channel's place on its bar grid (2026-12-18, FMAK 121208 + 121213
+// and 112315 + 112369; manual, needs the songs).
+int lineUpFlow (int argc, char** argv)
+{
+    namespace blk = stemdeck::blocks;
+    const auto here = juce::File::getCurrentWorkingDirectory();
+    const juce::File files[2] { here.getChildFile (argv[2]), here.getChildFile (argv[3]) };
+    const double lineUpAt = argc > 4 ? juce::String (argv[4]).getDoubleValue() : 12.0;
+    const double againAt = argc > 5 ? juce::String (argv[5]).getDoubleValue() : -1.0;   // a second Line up, B leading (after the fade)
+    const int modeB = argc > 6 ? juce::String (argv[6]).getIntValue() : -1;               // B's sync mode: 0 Strict, 1 Groove, 2 Anchor
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lineup-flow", "", false);
+    dir.createDirectory();
+    constexpr double rate = 48000.0, startB = 4.0, fadeFrom = 30.0, fadeTo = 46.0, end = 60.0;
+    {
+        MainPluginProcessor proc;
+        proc.prepareToPlay (rate, 512);
+        auto set = [&] (const juce::String& id, float v)
+        { if (auto* p = proc.parameters().getParameter (id)) p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+        auto get = [&] (const juce::String& id) { auto* p = proc.parameters().getParameter (id); return p != nullptr ? p->convertFrom0to1 (p->getValue()) : 0.0f; };
+        set ("crossfader", 0.0f);
+        for (int d = 0; d < 2; ++d)
+        {
+            proc.loadDeckFileAsync (d, files[d], true);
+            for (int i = 0; i < 3000 && proc.getDeckPath (d) != files[d].getFullPathName(); ++i) pump (20);
+            for (int i = 0; i < 6000 && (proc.getDeckAnalysis (d).beatGridSamples.empty() || proc.isDeckAnalysisRefining (d)); ++i) pump (50);
+            pump (500);
+            if (proc.hasWaitingDeckAnalysis (d)) proc.applyWaitingDeckAnalysis (d);
+            const auto an = proc.getDeckAnalysis (d);
+            const juce::String id (d == 0 ? "deckA" : "deckB");
+            set (id + "Fader", 1.0f);
+            if (d == 1 && modeB >= 0) set (id + "SyncMode", (float) modeB);
+            std::cout << "  ..   " << files[d].getFileName() << ": " << juce::String (an.detectedBpm, 2) << " BPM, " << (int) an.beatGridSamples.size() << " beats from "
+                      << (an.beatSource == TrackAnalysis::Source::neural ? "the neural model" : "DSP") << ", " << an.beatsPerBar << " per bar, downbeat "
+                      << juce::String (an.downbeatSample / juce::jmax (1.0, an.sampleRate), 3) << " s, sync mode " << get (id + "SyncMode")
+                      << ", key lock " << get (id + "KeyLock");
+            const auto rep = BeatSyncEngine::describeFollow (an, get (id + "Bpm"));
+            std::cout << ", Strict " << (rep.follows ? "follows the beats" : "plays straight: " + rep.reason) << " (" << rep.used << " of " << rep.beats << " beats used)" << std::endl;
+        }
+        auto side = [&] (int d)
+        {
+            blk::BeatSide s; s.letter = d == 0 ? "A" : "B";
+            const juce::String id (d == 0 ? "deckA" : "deckB");
+            s.playing = get (id + "Play") > 0.5f;
+            auto bars = proc.getDeckBarGrid (d);
+            int first = 0;
+            for (int i = 0; i < (int) bars.count.size(); ++i)
+                if (const double c = bars.count[(size_t) i]; c >= 0.0 && std::abs (c - bars.meter * std::round (c / bars.meter)) < 1.0e-6) { first = i; break; }
+            const double source = get (id + "Bpm");
+            const double track = source * BeatSyncEngine::interpretationFactor (BeatSyncEngine::tempoInterpretationFromChoice (juce::roundToInt (get (id + "TempoInterpretation"))));
+            const bool synced = get ("beatSync") > 0.5f && get (id + "Sync") > 0.5f;
+            s.bpm = synced ? get ("masterBpm") : track;
+            const double t = proc.getDeckPlayheadSeconds (d);
+            s.now = blk::beatAt (blk::BeatGrid { bars.seconds, first, bars.meter, bars.count, bars.unsteady }, t);
+            s.meter = bars.meter;
+            return std::make_pair (s, bars.countAt (t));
+        };
+        proc.setNonRealtime (true);
+        juce::AudioBuffer<float> audio (2, 512); juce::MidiBuffer midi;
+        double nextLog = 0.0; bool lined = false;
+        for (int blk = 0; blk * 512.0 / rate < end; ++blk)
+        {
+            const double t = blk * 512.0 / rate, dt = 512.0 / rate;
+            if (blk == 0) set ("deckAPlay", 1.0f);
+            if (t >= startB && t - dt < startB) set ("deckBPlay", 1.0f);
+            if (! lined && t >= lineUpAt)
+            {
+                lined = true;
+                std::cout << "  ..   Line up at " << juce::String (t, 2) << " s: " << (proc.matchDecksToLeader (0, 4, 1) ? "done" : "refused")
+                          << ", master " << get ("masterBpm") << " BPM, A sync " << get ("deckASync") << " B sync " << get ("deckBSync") << std::endl;
+            }
+            if (againAt > 0.0 && t >= againAt && t - dt < againAt)
+                std::cout << "  ..   Line up again at " << juce::String (t, 2) << " s, B leading: " << (proc.matchDecksToLeader (1, 4, 0) ? "done" : "refused")
+                          << ", master " << get ("masterBpm") << " BPM" << std::endl;
+            if (t >= fadeFrom && t <= fadeTo) set ("crossfader", (float) ((t - fadeFrom) / (fadeTo - fadeFrom)));
+            audio.clear(); proc.processBlock (audio, midi);
+            if (blk % 32 == 31) { proc.serviceDeferredActions(); juce::Thread::sleep (1); }
+            if (t >= nextLog)
+            {
+                nextLog += 1.0;
+                const auto [a, ca] = side (0);
+                const auto [b, cb] = side (1);
+                const auto m = blk::describeBeatMatch (a, b);
+                double diff = cb - ca; diff -= 4.0 * std::floor (diff / 4.0 + 0.5);
+                std::cout << "  " << juce::String (t, 1) << " s  A " << juce::String (proc.getDeckPlayheadSeconds (0), 3) << " s count " << juce::String (ca, 3)
+                          << " | B " << juce::String (proc.getDeckPlayheadSeconds (1), 3) << " s count " << juce::String (cb, 3)
+                          << " | B-A " << juce::String (diff, 3) << " beats | " << (m.text.isEmpty() ? juce::String ("-") : m.text) << std::endl;
+            }
+        }
+        proc.setNonRealtime (false);
+        pump (500);
+    }
+    dir.deleteRecursively();
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    if (argc > 3 && std::strcmp (argv[1], "--line-up") == 0)
+        return lineUpFlow (argc, argv);
     if (argc > 1 && std::strcmp (argv[1], "--bars-probe") == 0)
         return barsProbe();
     if (argc > 1 && std::strcmp (argv[1], "--fresh") == 0)
         return freshLoads (argc, argv);
+    {
+        // 2026-12-18: a Strict channel that plays at one speed (its beats were not followed:
+        // DSP beats, or a song whose beat wanders) is counted on that line. The bar count
+        // used to follow its analysed beats, so the board and Line up read a song as drifting
+        // or 2 beats off while the sound kept time (FMAK 121213; every DSP-only phone run).
+        std::cout << "The bar count follows what Strict plays" << std::endl;
+        constexpr double sr = 48000.0;
+        TrackAnalysis a; a.sampleRate = sr; a.durationSeconds = 120.0; a.detectedBpm = 120.0f;
+        a.beatSource = TrackAnalysis::Source::dsp; a.beatsPerBar = 4;
+        for (int i = 0; i < 230; ++i) a.beatGridSamples.push_back ((0.5 + 0.5 * i + 0.04 * std::sin (i * 0.3)) * sr);   // wanders 40 ms
+        a.downbeatSample = a.beatGridSamples.front();
+        const auto g = BeatSyncEngine::makeGrid (a, 120.0f, 0.0f, 0.0f, BeatSyncEngine::TempoInterpretation::normal, BeatSyncEngine::SyncMode::strict);
+        const auto bars = stemdeck::DeckBarGrid::make (g, 4, sr, a.durationSeconds * sr);
+        double worst = 0.0;
+        for (size_t i = 1; i < bars.seconds.size(); ++i) worst = std::max (worst, std::abs (bars.seconds[i] - bars.seconds[i - 1] - 0.5));
+        check (g.followBeat.empty() && bars.seconds.size() > 200 && worst < 1.0e-4,
+               "a straight Strict channel's beats are 0.5 s apart, as played (worst " + juce::String (worst * 1000.0, 3) + " ms off)");
+        namespace blk = stemdeck::blocks;
+        blk::BeatSide sa, sb; sa.letter = "A"; sb.letter = "B"; sa.playing = sb.playing = true; sa.bpm = sb.bpm = 120.0;
+        sa.now.known = sb.now.known = true; sb.now.unsteady = true;
+        const auto m = blk::describeBeatMatch (sa, sb);
+        check (m.state == blk::BeatMatch::State::unsteady && m.text == "B's beat isn't steady, so it plays to a straight line",
+               "an unsteady side is named instead of a ms figure (" + m.text + ")");
+    }
     std::cout << "Neural refinement held back during a take" << std::endl;
 
     if (! (NeuralBeatEngine::isCompiledIn() && NeuralBeatEngine::defaultModelFile().existsAsFile()))

@@ -13,6 +13,7 @@
 //       Generated songs with known beats and sections. No claim about real music.
 #include "MainPluginProcessor.h"
 #include "MainPluginEditor.h"
+#include "WaveformDisplay.h"
 #include <iostream>
 #include <thread>
 
@@ -350,6 +351,22 @@ int contract (const juce::File& pictures)
         std::cout << "       analysis: " << proc.getDeckAnalysis (slot).detectedBpm << " BPM, line spacing " << (drawn[9] - drawn[8])
                   << " s, " << onKick << " of " << lines << " lines on a generated kick\n";
         check (onKick >= 20 && bareMisses == 0 && close * 10 >= onKick * 9, "the drawn kicks rise on their lines (" + juce::String (close) + " of " + juce::String (onKick) + ")");
+    }
+
+    std::cout << "the channel wave page marks bars on the count Line up uses\n";
+    {
+        // Given a count, a line opens a bar where the count is a whole bar, not every 4th line.
+        // Here the first bar is the third line and bars are 3 beats: bars on lines 2 and 5.
+        // The old rule (every 4th line from index 0) marked 0 and 4.
+        juce::AudioFormatManager formats; juce::AudioThumbnailCache cache (1);
+        WaveformDisplay unit (formats, cache, "A");
+        unit.setBeatGrid ({ 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0 }, { -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0 }, 3);
+        juce::String marked;
+        for (size_t i = 0; i < 7; ++i) if (unit.beatOpensBar (i)) marked << (marked.isEmpty() ? "" : " ") << (int) i;
+        check (marked == "2 5", "3-beat bars from the third line are drawn on lines 2 and 5 (drew " + marked + ")");
+        unit.setBeatGridSeconds ({ 0.0, 0.5, 1.0, 1.5, 2.0, 2.5 });
+        unit.setBeatSyncState (false, 1);
+        check (! unit.beatOpensBar (0) && unit.beatOpensBar (1) && unit.beatOpensBar (5), "without a count, every 4th line from the downbeat index, as before");
     }
 
     std::cout << "it moves with the sound and is not redrawn\n";

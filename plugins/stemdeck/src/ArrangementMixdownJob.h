@@ -347,9 +347,16 @@ public:
                 const double sourceRate = r.reader->sampleRate;
                 const double ratio = sourceRate / sampleRate;
                 const juce::int64 sinceClip = from - r.timelineStart;
-                const double firstSource =
-                    r.spec.sourceStart * sourceRate
-                    + (double) sinceClip * ratio;
+                // Anchored in time, not at the rounded start: output sample `from` reads
+                // the source at sourceStart + (from / rate - timelineStart). Rounding the
+                // start and then reading from the unrounded source start played a clip that
+                // begins between two samples up to half a sample off through the sinc
+                // reader; a recording or a print (both in take time) came out -30 to -50 dB
+                // away from itself (until 2026-12-18; StemDeckMixdownAlignment).
+                double firstSource =
+                    (r.spec.sourceStart + ((double) from / sampleRate - r.spec.timelineStart)) * sourceRate;
+                if (const double whole = std::round (firstSource); std::abs (firstSource - whole) < 1.0e-6)
+                    firstSource = whole;          // on a sample: read it as it is
                 const int outputCount = (int) (to - from);
                 const int sourceOutputCount = (int) juce::jmax<juce::int64> (
                     0, juce::jmin (to, sourceEnd) - from);

@@ -392,8 +392,11 @@ stemdeck::DeckBarGrid MainPluginProcessor::getDeckBarGrid (int deckIndex) const
     const auto audio = deckAt (deckIndex).getLoadedAudio();
     if (audio == nullptr) return {};
     const auto analysis = getDeckAnalysis (deckIndex);
-    return stemdeck::DeckBarGrid::make (deckGridWithUserMarkers (deckIndex, analysis), analysis.beatsPerBar,
-                                    audio->sourceSampleRate, (double) audio->numSourceSamples());
+    const auto grid = deckGridWithUserMarkers (deckIndex, analysis);
+    auto bars = stemdeck::DeckBarGrid::make (grid, analysis.beatsPerBar, audio->sourceSampleRate, (double) audio->numSourceSamples());
+    // Strict, or Groove playing a line, that could not follow an uneven song.
+    bars.unsteady = grid.playsLine() && grid.followBeat.empty() && isDeckTempoUneven (deckIndex);
+    return bars;
 }
 
 std::vector<double> MainPluginProcessor::getDeckBeatGridSeconds (int deckIndex) const

@@ -11,7 +11,7 @@ namespace
 {
 constexpr int kMidiBlock = 100000;      // clip numbers from here up are MIDI clips: shown, edited in the piano roll
 // The timeline shouts its captured lane names; this screen does not.
-juce::String rowName (const juce::String& name)
+juce::String shownRowName (const juce::String& name)
 {
     if (name == "INPUT RAW") return "Mic";
     if (name.isEmpty() || name != name.toUpperCase()) return name;
@@ -73,6 +73,36 @@ void MainPluginEditor::editBlock (const juce::String& label, const std::function
     arrangementView.commitEdit (std::move (before), label);
     restartArrangementIfPlaying();
     refreshBlocksArrange();
+}
+
+bool MainPluginEditor::editClips (const juce::String& label, const std::function<bool (ArrangementRecorderView::LaneSnapshot&)>& change)
+{
+    auto before = arrangementView.captureFullState();
+    auto after = before;
+    if (! change (after)) return false;
+    arrangementView.restoreSnapshot (after);
+    arrangementView.commitEdit (std::move (before), label);
+    restartArrangementIfPlaying();
+    refreshBlocksArrange();
+    return true;
+}
+
+juce::String MainPluginEditor::blockName (int lane, int clip) const
+{
+    const auto& clips = arrangementView.getClips();
+    if (! juce::isPositiveAndBelow (lane, ArrangementRecorderView::numEditableLanes)
+        || ! juce::isPositiveAndBelow (clip, (int) clips[(size_t) lane].size())) return {};
+    // Counted along the row as it is shown, from the left.
+    const auto& c = clips[(size_t) lane][(size_t) clip];
+    int number = 1;
+    for (const auto& o : clips[(size_t) lane]) if (o.active && o.timelineStartSeconds < c.timelineStartSeconds - 1.0e-9) ++number;
+    return rowName (lane) + ", block " + juce::String (number);
+}
+
+void MainPluginEditor::sayBlocks (const juce::String& headline, const juce::String& detail)
+{
+    blockSaid = { { headline, detail, false }, juce::Time::getMillisecondCounterHiRes() + 5000.0 };
+    recordStatus.setText (headline, juce::dontSendNotification);
 }
 
 // Rebuild the playback schedule so an edit is heard where the mix is now.
@@ -205,6 +235,7 @@ void MainPluginEditor::addSongSections (blk::ArrangeModel& m, const blk::BarGrid
 void MainPluginEditor::refreshBlocksArrange()
 {
     if (! blocksArrange.isVisible()) return;
+    serviceRowPitch();
     using View = ArrangementRecorderView;
     auto& view = arrangementView;
     const auto& clips = view.getClips();
@@ -229,7 +260,12 @@ void MainPluginEditor::refreshBlocksArrange()
         blk::ArrangeRow row;
         row.lane = lane;
         row.on = view.laneAudible (lane);
-        row.name = rowName (track.name);
+        row.levelDb = view.getLaneGainDb (lane);
+        row.pitch = view.getLanePitch (lane);
+        row.pitchWhy = rowPitchWhy (lane);
+        row.canPitch = row.pitchWhy.isEmpty() && ! m.recording;
+        row.pitchBusy = rowPitchBusy (lane);
+        row.name = shownRowName (track.name);
         for (int i = 0; i < (int) clips[(size_t) lane].size(); ++i)
         {
             const auto& c = clips[(size_t) lane][(size_t) i];
@@ -344,9 +380,10 @@ void MainPluginEditor::refreshBlocksArrange()
     m.selectedHandover = handoverSelected;
 
     // ── The selected block ───────────────────────────────────────────────────
-    m.emptyTitle = m.recording ? "Recording" : "No take yet";
-    m.emptyDetail = m.recording ? "Your mix lands here as blocks when you finish."
-                                : "Record a mix and it lands here as blocks you can pull longer, fade and hand over.";
+    m.emptyTitle = m.recording ? "Recording" : "Nothing recorded yet";
+    m.emptyDetail = m.recording ? "Your mix lands here as blocks when you press Record again to stop."
+                                : "Go to Perform, press Record at the top, play your mix, then press Record again to stop. "
+                                  "It lands here as blocks you can move, cut, pitch and export. Or press Record a take below.";
     m.words.headline = ! m.hasTake ? juce::String ("Arrange") : m.recording ? juce::String ("Recording") : juce::String ("Pick a block");
     if (m.hasTake && grid.isEstimated())
         note << (note.isEmpty() ? "" : " ") << "Bar numbers are estimated from the tempo: this mix has no clock of its own.";
@@ -410,7 +447,16 @@ void MainPluginEditor::refreshBlocksArrange()
                      && view.edgeLimits (blockLane, next, false).contains (m.position);
         }
         if (note.isNotEmpty() && print != nullptr && print->state == State::printing) m.words.detail = note;
+        const auto name = blockName (blockLane, blockClip);
+        m.canDelete = editable;
+        m.deleteTitle = "Delete " + name;
+        m.canSplit = editable && m.position > f.start + 0.05 && m.position < f.end - 0.05;
+        m.splitTip = m.canSplit ? "Split " + name + " at " + grid.name (m.position).toLowerCase()
+                                : juce::String ("Move the playhead over the block to split it");
     }
+    else m.splitTip = "Pick a block, then put the playhead over it to split it";
+    // What the last edit did, in the past tense, for a few seconds.
+    if (blockSaid.until > juce::Time::getMillisecondCounterHiRes() && blockSaid.words.headline.isNotEmpty()) m.words = blockSaid.words;
     blocksArrange.setModel (std::move (m));
 }
 
@@ -425,13 +471,144 @@ void MainPluginEditor::wireBlocksArrange()
     {
         if (clip >= kMidiBlock) { openPianoRollForClip (lane, clip - kMidiBlock); return; }
         blockLane = lane; blockClip = clip; handoverSelected = -1;
+        blockSaid = {};
         refreshBlocksArrange();
     };
     cb.onDelete = [this] (int lane, int clip)
     {
-        if (clip >= kMidiBlock) return;
-        arrangementView.deleteClip (lane, clip);
+        if (clip >= kMidiBlock || processorRef.isMasterRecording()) return;
+        const auto name = blockName (lane, clip);
+        if (name.isEmpty()) return;
         blockLane = blockClip = -1;
+        if (editClips ("Delete " + name.toLowerCase(), [lane, clip] (ArrangementRecorderView::LaneSnapshot& s)
+            { auto& row = s.allState[(size_t) lane]; row.erase (row.begin() + clip); return true; }))
+            sayBlocks (name + " deleted");
+        refreshBlocksArrange();
+    };
+    cb.onDeleteSelected = [this] { if (blocksArrange.callbacks.onDelete) blocksArrange.callbacks.onDelete (blockLane, blockClip); };
+    cb.onDeleteRow = [this] (int lane)
+    {
+        if (processorRef.isMasterRecording() || ! juce::isPositiveAndBelow (lane, ArrangementRecorderView::numEditableLanes)) return;
+        const auto row = rowName (lane);
+        if (blockLane == lane) blockLane = blockClip = -1;
+        if (editClips ("Delete the " + row.toLowerCase() + " row", [lane] (ArrangementRecorderView::LaneSnapshot& s)
+            { if (s.allState[(size_t) lane].empty()) return false; s.allState[(size_t) lane].clear(); return true; }))
+            sayBlocks (row + " deleted");
+        refreshBlocksArrange();
+    };
+    cb.onResetRow = [this] (int lane)
+    {
+        const auto row = rowName (lane);
+        if (editClips ("Reset " + row.toLowerCase() + " level and pitch", [lane] (ArrangementRecorderView::LaneSnapshot& s)
+            {
+                if (std::abs (s.allGainDb[(size_t) lane]) < 1.0e-6f && s.allPitch[(size_t) lane] == 0) return false;
+                s.allGainDb[(size_t) lane] = 0.0f; s.allPitch[(size_t) lane] = 0; return true;
+            }))
+        {
+            processorRef.setArrangementLaneGain (lane, arrangementView.laneAudible (lane) ? 1.0f : 0.0f);
+            sayBlocks (row + " back at 0 dB and its own pitch");
+        }
+        refreshBlocksArrange();
+    };
+    cb.onRowLevel = [this] (int lane, float db, int phase)
+    {
+        if (processorRef.isMasterRecording() || ! juce::isPositiveAndBelow (lane, ArrangementRecorderView::numEditableLanes)) return;
+        if (phase == 0) { rowLevelBefore = arrangementView.captureFullState(); rowLevelFrom = arrangementView.getLaneGainDb (lane); return; }
+        if (! rowLevelBefore.full) return;
+        // Heard as it moves: the snapshot with the new level, no undo step yet.
+        auto now = rowLevelBefore;
+        now.allGainDb[(size_t) lane] = db;
+        arrangementView.restoreSnapshot (now);
+        processorRef.setArrangementLaneGain (lane, arrangementView.laneAudible (lane) ? arrangementView.laneGainLinear (lane) : 0.0f);
+        if (phase == 2)
+        {
+            auto before = std::exchange (rowLevelBefore, {});
+            if (std::abs (db - rowLevelFrom) < 1.0e-4f) { refreshBlocksArrange(); return; }
+            const auto row = rowName (lane);
+            const auto text = (db < 0.0f ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) : db > 0.0f ? juce::String ("+") : juce::String())
+                            + juce::String (std::abs (db), 1) + " dB";
+            arrangementView.commitEdit (std::move (before), row + " level " + text);
+            sayBlocks (row + " level " + text, "Cmd-Z brings it back.");
+            restartArrangementIfPlaying();
+        }
+        refreshBlocksArrange();
+    };
+    cb.onRowPitch = [this] (int lane, int st) { if (! processorRef.isMasterRecording()) setRowPitch (lane, st); };
+    cb.onSplit = [this]
+    {
+        const auto& clips = arrangementView.getClips();
+        if (processorRef.isMasterRecording() || ! juce::isPositiveAndBelow (blockLane, ArrangementRecorderView::numEditableLanes)
+            || ! juce::isPositiveAndBelow (blockClip, (int) clips[(size_t) blockLane].size())) return;
+        const double at = blocksArrange.getModel().position;
+        const auto& c = clips[(size_t) blockLane][(size_t) blockClip];
+        if (c.locked || at <= c.timelineStartSeconds + 0.05 || at >= c.timelineEndSeconds() - 0.05)
+        { sayBlocks ("Nothing split", "Move the playhead over the block to split it."); refreshBlocksArrange(); return; }
+        const auto name = blockName (blockLane, blockClip);
+        const auto where = refreshTakeGrid().name (at).toLowerCase();
+        const int lane = blockLane, clip = blockClip;
+        if (editClips ("Split " + name.toLowerCase(), [lane, clip, at] (ArrangementRecorderView::LaneSnapshot& s)
+            {
+                // As the full timeline splits (ArrangementRecorderView::splitClipAt), at the
+                // playhead exactly: left keeps the fade in, right the fade out and the rest.
+                auto& row = s.allState[(size_t) lane];
+                auto& left = row[(size_t) clip];
+                const double cut = left.trimStartSeconds + (at - left.timelineStartSeconds);
+                auto right = left;
+                const double wholeEnd = left.trimEndSeconds;
+                left.trimEndSeconds = cut; left.fadeOutSeconds = 0.0;
+                right.trimStartSeconds = cut; right.timelineStartSeconds = at; right.fadeInSeconds = 0.0;
+                if (left.performed != nullptr)
+                {
+                    const auto whole = left.performed;
+                    left.performed = std::make_shared<const stemdeck::stemprint::Region> (stemdeck::stemprint::sliced (*whole, left.trimStartSeconds, wholeEnd, left.trimStartSeconds, cut));
+                    right.performed = std::make_shared<const stemdeck::stemprint::Region> (stemdeck::stemprint::sliced (*whole, left.trimStartSeconds, wholeEnd, cut, wholeEnd));
+                }
+                left.selected = right.selected = false;
+                row.insert (row.begin() + clip + 1, std::move (right));
+                return true;
+            }))
+        {
+            blockLane = lane; blockClip = clip + 1;      // the right-hand piece, ready for the next edit
+            sayBlocks (name + " split at " + where);
+        }
+        refreshBlocksArrange();
+    };
+    cb.onMoveBegin = [this] (int lane, int clip)
+    {
+        const auto& row = arrangementView.getClips()[(size_t) lane];
+        if (processorRef.isMasterRecording() || ! juce::isPositiveAndBelow (clip, (int) row.size()) || row[(size_t) clip].locked) return;
+        blockDragBefore = arrangementView.captureFullState();
+        blockLane = lane; blockClip = clip; handoverSelected = -1; blockDragMoved = false;
+        blockMoveFrom = row[(size_t) clip].timelineStartSeconds;
+    };
+    cb.onMove = [this] (double seconds, Unit snap) -> juce::String
+    {
+        if (! blockDragBefore.full) return {};
+        const auto& grid = refreshTakeGrid();
+        // The start lands on the lines that are drawn (beats when zoomed in, else bars).
+        const double wanted = std::abs (seconds) < 1.0e-9 ? blockMoveFrom : juce::jmax (0.0, grid.snap (blockMoveFrom + seconds, snap));
+        auto moved = blockDragBefore;
+        moved.allState[(size_t) blockLane][(size_t) blockClip].timelineStartSeconds = wanted;
+        arrangementView.restoreSnapshot (moved);
+        blockDragMoved = std::abs (wanted - blockMoveFrom) > 1.0e-6;
+        refreshBlocksArrange();
+        return grid.name (wanted) + ", " + grid.distance (blockMoveFrom, wanted);
+    };
+    cb.onMoveEnd = [this] (bool cancelled)
+    {
+        auto before = std::exchange (blockDragBefore, {});
+        if (! before.full) return;
+        if (cancelled || ! blockDragMoved)
+        {
+            arrangementView.restoreSnapshot (before);
+            if (cancelled) sayBlocks ("Move cancelled", "The block is back where it was.");
+            refreshBlocksArrange();
+            return;
+        }
+        const auto name = blockName (blockLane, blockClip);
+        const auto where = refreshTakeGrid().name (arrangementView.getClips()[(size_t) blockLane][(size_t) blockClip].timelineStartSeconds);
+        arrangementView.commitEdit (std::move (before), "Move " + name.toLowerCase());
+        sayBlocks ("Moved " + name.upToFirstOccurrenceOf (",", false, false) + " to " + where.toLowerCase());
         restartArrangementIfPlaying();
         refreshBlocksArrange();
     };
