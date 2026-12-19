@@ -16,6 +16,10 @@ struct DeckBarGrid
     std::vector<double> seconds;   // ascending
     std::vector<double> count;     // beats from a downbeat; a whole multiple of meter opens a bar
     int meter = 4;
+    // The channel's sync plays at one speed because the song's beat wanders too much to
+    // follow (BeatSyncEngine::FollowReport::uneven): set by getDeckBarGrid. The count
+    // above is still what plays; the music's beat just does not stay on it.
+    bool unsteady = false;
 
     bool valid() const noexcept { return seconds.size() >= 2; }
 
@@ -37,15 +41,21 @@ struct DeckBarGrid
 
         const double shift = grid.manualGridCorrectionBeats, step = BeatSyncEngine::interpretationFactor (grid.interpretation);
         const bool downbeatSet = std::abs (grid.downbeatPositionBeats) > 1.0e-6, line = grid.playsLine() && grid.followBeat.size() >= 2;
-        if (downbeatSet || line || beats.size() < 2)
+        if (downbeatSet || grid.playsLine() || beats.size() < 2)
         {
             // Played on the project's beats, so those are the beats. A downbeat set by hand
             // or imported is one of them; the beat-following line has its own phase (the
-            // downbeat alone can sit tens of ms off it).
+            // downbeat alone can sit tens of ms off it). Strict at one speed (the song's
+            // beats were not followed) is a straight line: counting its analysed beats
+            // instead showed a song that wanders (FMAK 121213) drifting 100 ms and jumping
+            // 2 beats while the sound kept time with the line (2026-12-18).
             double origin = downbeatSet ? -grid.downbeatPositionBeats
                                         : BeatSyncEngine::projectBeatForSourceSample (grid, grid.detectedDownbeatSample, beat, sourceLength);
             if (! downbeatSet && line && std::abs (step - std::round (step)) < 1.0e-6)
                 origin = grid.followBeat.front() + std::round (origin - grid.followBeat.front());
+            else if (! downbeatSet && grid.playsLine())
+                // The phase Strict lands on: the 16 beats around the downbeat (landingPhase).
+                origin += std::remainder (-BeatSyncEngine::landingPhase (grid, rate, sourceLength, 0.0, grid.detectedDownbeatSample) - origin, 1.0);
             origin += shift;
             // Only where beats were found: counting on past them would be a guess.
             const double from = beats.size() < 2 ? 0.0 : juce::jmax (0.0, beats.front() + (juce::jmin (0.0, shift) - 0.5) * beat),
@@ -53,7 +63,7 @@ struct DeckBarGrid
             const double first = BeatSyncEngine::projectBeatForSourceSample (grid, from, beat, sourceLength) - origin,
                          last = BeatSyncEngine::projectBeatForSourceSample (grid, to, beat, sourceLength) - origin;
             for (double n = std::ceil (first - 1.0e-6); n <= last + 1.0e-6; n += 1.0)
-                out.add (BeatSyncEngine::sourceSampleForProjectBeat (grid, origin + n, beat, sourceLength) / rate, n);
+                out.add (BeatSyncEngine::playedSourceSample (grid, origin + n, beat, sourceLength) / rate, n);
         }
         else
         {

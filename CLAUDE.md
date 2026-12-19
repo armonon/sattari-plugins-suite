@@ -138,6 +138,14 @@ shared content); that is a known limit of prints, not of the export.
   graded checks all passed, apart from two sync checks that are still open. Open: one
   channel's export differs from the live master by -36 to -49 dB before the limiter,
   spread evenly; at full level the limiter enlarges it to 0.22 dB / -27.8 dB.
+- **The export mixdown read a clip that starts between samples half a sample off**
+  (until 2026-12-18, 61e2cad; `ArrangementMixdownJob` rounded the clip start but read
+  the source from the unrounded position). `StemDeckMixdownAlignment`, generated noise:
+  -3.6 / -2.0 dB left over before, -300 dB after. **It is not the cause of the open
+  difference above:** FMAK 112315 -> 112369 on the fixed build gives the same figures
+  (A alone -37.3 dB, blend -30.0, B alone 0.22 dB / -27.8 dB, still a FAIL). The other
+  two pairs were not re-run (one still separating at 40 minutes, one stopped on a full
+  disk).
 
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
@@ -712,6 +720,31 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
        on 115664) and made the speed jumpier, so the rule stays. Anchor does better
        on three of them (115664 7.8 ms against 101.5) but loses on 121216 (111 against
        20) and blurs (0.77-0.89). An automatic fallback is not built.
+       Per song, typical ms off the grid / sharpness, Strict against Anchor:
+
+       | song | Strict | Anchor |
+       |---|---|---|
+       | 115664 | 101.5 / 0.989 | 7.8 / 0.894 |
+       | 115674 | 85.2 / 0.988 | 9.7 / 0.888 |
+       | 115676 | 155.4 / 0.985 | 20.0 / 0.769 |
+       | 115666 | 16.0 / 0.985 | 66.7 / 0.864 |
+       | 121216 | 19.8 / 0.960 | 111.1 / 0.771 |
+       | 121213 | no clear beat to grade, 0.973 | 0.708 |
+
+       Anchor wins 3, loses 2, one cannot be graded; only 6 of the 7 are identified.
+     - **An unsteady song is named, not lined up (2026-12-18, 158f663).** With DSP
+       beats, the bar count used to count the wandering beats while Strict plays a
+       straight line, so Line up and the bar message could disagree with what was
+       heard. `BeatSyncEngine::playedSourceSample` inverts the projection;
+       `DeckBarGrid` counts what plays, `getDeckBarGrid` marks it `unsteady`, and the
+       board says "B's beat isn't steady, so it plays to a straight line", dimmed, with
+       no Line up offered.
+     - **A kick-band phase pick for DSP beats was measured and not shipped
+       (2026-12-19).** Rule chosen on a tune set, held-out songs read once (FMAK +
+       GiantSteps): mean F 0.581 -> 0.587, but regressions 14 -> 16 and off-beat locks
+       above the old curve's 67. Most of the curve fix's regressions are songs that went
+       from on-beat to lost, which a phase shift cannot recover; the DSP global tempo is
+       the next lever. `docs/notes/stemdeck/KICK_PHASE_2026-12-19.md`.
      - **112369:** it follows, and following helps: 2.1 ms against 28.4 straight.
        The old "worse" figure came from the old grader.
      - **Worst case of following:** 121208, 8.7 ms against 2.1 ms straight.

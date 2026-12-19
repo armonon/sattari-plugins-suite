@@ -233,7 +233,7 @@ void MainPluginEditor::refreshBoardTrack (int slot)
     int first = 0;   // the first beat that opens a bar, for the section marks
     for (int i = 0; i < (int) bars.count.size(); ++i)
         if (const double c = bars.count[(size_t) i]; c >= 0.0 && std::abs (c - bars.meter * std::round (c / bars.meter)) < 1.0e-6) { first = i; break; }
-    facts.grid = { std::move (bars.seconds), first, bars.meter, std::move (bars.count) };
+    facts.grid = { std::move (bars.seconds), first, bars.meter, std::move (bars.count), bars.unsteady };
     facts.shared = std::make_shared<const blk::BeatGrid> (facts.grid);
     if (const auto& d = boardDetail[(size_t) slot]; d != nullptr && d->path == processorRef.getDeckPath (slot))
         if (auto found = blk::songSections (d->power, d->binsPerSecond, facts.grid, d->seconds); ! found.empty())

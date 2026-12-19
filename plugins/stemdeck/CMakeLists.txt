@@ -813,6 +813,26 @@ target_link_libraries(StemDeckTempoExportJob
 stemdeck_link_tracktion(StemDeckTempoExportJob)
 sattari_enable_rubberband(StemDeckTempoExportJob SATTARI_STEMDECK_HAS_RUBBERBAND)
 
+# A clip in take time (a recording, a stem print) plays sample for sample wherever it
+# starts: the mixdown used to read a clip starting between samples half a sample off.
+add_executable(StemDeckMixdownAlignment
+    EXCLUDE_FROM_ALL
+        tests/stemdeck_mixdown_alignment.cpp
+        src/EQProcessor.cpp
+        src/FilterProcessor.cpp)
+add_dependencies(StemDeckMixdownAlignment SattariStemDeck)
+target_include_directories(StemDeckMixdownAlignment PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckMixdownAlignment PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(StemDeckMixdownAlignment
+    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PUBLIC  juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS}
+            juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckMixdownAlignment)
+sattari_enable_rubberband(StemDeckMixdownAlignment SATTARI_STEMDECK_HAS_RUBBERBAND)
+
 # ── Session export (render -> WAV + tracklist + cue sheet) ─────────────────────
 add_executable(StemDeckExportTest
     EXCLUDE_FROM_ALL
@@ -1686,6 +1706,7 @@ if(BUILD_TESTING)
         StemDeckRendererTest
         StemDeckTempoReexport
         StemDeckTempoExportJob
+        StemDeckMixdownAlignment
         StemDeckExportTest
         StemDeckLoudnessTest
         StemDeckStructureTest

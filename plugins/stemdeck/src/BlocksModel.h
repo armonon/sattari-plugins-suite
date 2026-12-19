@@ -113,25 +113,29 @@ inline MixSentence describeMix (const std::vector<ChannelMix>& channels)
 
 // ── Beats ───────────────────────────────────────────────────────────────────
 // ascending; count: each line's beat from a downbeat, where lines can be two beats apart
-struct BeatGrid { std::vector<double> seconds; int firstDownbeat = 0, meter = 4; std::vector<double> count {}; };
+// unsteady: the channel's sync cannot follow its beat (Strict or Groove refused it as
+// uneven), so it plays at one speed while the song's own beat wanders.
+struct BeatGrid { std::vector<double> seconds; int firstDownbeat = 0, meter = 4; std::vector<double> count {}; bool unsteady = false; };
 struct BeatNow
 {
     bool known = false;
     int inBar = 0;                               // 0 = the downbeat
     int bar = 0;                                 // 1 = the first full bar; 0 or less is a pickup
     double phase = 0.0;                          // 0..1 through this beat
+    bool unsteady = false;                       // see BeatGrid::unsteady; true even where the beat is not known
 };
 
 // Where a playhead sits on the grid. Outside the grid the answer is "not known":
 // counting on past the last detected beat would be a guess shown as a fact.
 inline BeatNow beatAt (const BeatGrid& grid, double t)
 {
+    BeatNow unknown; unknown.unsteady = grid.unsteady;
     const auto& b = grid.seconds;
-    if (b.size() < 2 || t < b.front() || grid.meter < 1) return {};
+    if (b.size() < 2 || t < b.front() || grid.meter < 1) return unknown;
     const auto it = std::upper_bound (b.begin(), b.end(), t);
     const int i = (int) (it - b.begin()) - 1;
     const double length = it != b.end() ? *it - b[(size_t) i] : b[(size_t) i] - b[(size_t) i - 1];
-    if (length <= 0.0 || t >= b[(size_t) i] + length) return {};
+    if (length <= 0.0 || t >= b[(size_t) i] + length) return unknown;
     double phase = juce::jlimit (0.0, 1.0, (t - b[(size_t) i]) / length);
     int from = i - grid.firstDownbeat;
     if (const auto& n = grid.count; n.size() == b.size())
@@ -141,11 +145,12 @@ inline BeatNow beatAt (const BeatGrid& grid, double t)
         from = (int) std::floor (beat + 1.0e-9); phase = juce::jlimit (0.0, 1.0, beat - from);
     }
     const int bar = from >= 0 ? from / grid.meter : -((-from + grid.meter - 1) / grid.meter);
-    return { true, from - bar * grid.meter, bar + 1, phase };
+    return { true, from - bar * grid.meter, bar + 1, phase, grid.unsteady };
 }
 
 struct BeatSide { juce::String letter; bool playing = false; double bpm = 0.0; int meter = 4; BeatNow now; };
-struct BeatMatch { enum class State { none, good, off } state = State::none; juce::String text; };
+// unsteady: said, but not an action; Line up cannot fix it.
+struct BeatMatch { enum class State { none, good, off, unsteady } state = State::none; juce::String text; };
 
 // Do the two sides of the crossfade line up? Positions are read a block apart, so
 // anything inside 20 ms is called in time and nothing finer is claimed.
@@ -153,6 +158,10 @@ inline BeatMatch describeBeatMatch (const BeatSide& a, const BeatSide& b)
 {
     using S = BeatMatch::State;
     if (! a.playing || ! b.playing) return {};
+    // A song sync cannot follow plays at one speed while its own beat wanders, so no
+    // ms or bar figure would stay true (FMAK 121213: 78-195 BPM per 16 beats).
+    for (const auto* s : { &b, &a })
+        if (s->now.unsteady) return { S::unsteady, s->letter + "'s beat isn't steady, so it plays to a straight line" };
     if (! a.now.known || ! b.now.known || a.bpm <= 1.0 || b.bpm <= 1.0) return { S::none, "Beat match unknown" };
     if (const double d = b.bpm - a.bpm; std::abs (d) >= 0.1)
         return { S::off, b.letter + " is " + juce::String (std::abs (d), 1) + " BPM " + (d > 0.0 ? "faster" : "slower") };

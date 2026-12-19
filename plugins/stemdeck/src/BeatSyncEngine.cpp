@@ -464,6 +464,14 @@ double BeatSyncEngine::sourceSampleForProjectBeat (
                                       sourceLengthSamples, false);
 }
 
+double BeatSyncEngine::playedSourceSample (const TrackBeatGrid& grid, double projectBeat,
+                                           double beatLength, double sourceLength)
+{
+    if (grid.playsLine()) return strictMapSample (grid, projectBeat, beatLength);
+    if (grid.syncMode == SyncMode::freeDrift) return projectBeat * beatLength;
+    return mapBeatThroughWarpMarkers (grid, projectBeat, beatLength, sourceLength, grid.syncMode == SyncMode::groove);
+}
+
 double BeatSyncEngine::wrapPositive (double value, double length) noexcept
 {
     if (length <= 1.0 || ! std::isfinite (value))

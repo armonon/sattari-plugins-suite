@@ -222,6 +222,16 @@ void WaveformDisplay::setBeatGrid (std::vector<double> beatSeconds, std::vector<
     repaint();
 }
 
+bool WaveformDisplay::beatOpensBar (size_t index) const noexcept
+{
+    if (index >= beatGridSeconds.size()) return false;
+    // A count on a whole bar when the caller gave the count (the one Line up uses),
+    // otherwise every 4th beat measured from the downbeat index.
+    if (beatGridCount.size() == beatGridSeconds.size())
+        return std::abs (beatGridCount[index] - beatGridMeter * std::round (beatGridCount[index] / beatGridMeter)) < 1.0e-6;
+    return (((int) index - beatDownbeatIndex) % 4) == 0;
+}
+
 void WaveformDisplay::setBeatSyncState (bool locked, int downbeatIndex)
 {
     if (beatSyncLocked == locked && beatDownbeatIndex == downbeatIndex)
@@ -508,11 +518,7 @@ void WaveformDisplay::paint (juce::Graphics& g)
             if (beat < tStart || beat > tEnd) continue;
             const float x = wave.getX() + wave.getWidth() * (float) ((beat - tStart) / (tEnd - tStart));
 
-            // Bar boundary: a count on a whole bar when the caller gave the count (the one
-            // Line up uses), otherwise every 4th beat measured from the downbeat index.
-            const bool isDownbeat = beatGridCount.size() == beatGridSeconds.size()
-                ? std::abs (beatGridCount[bi] - beatGridMeter * std::round (beatGridCount[bi] / beatGridMeter)) < 1.0e-6
-                : (((int) bi - beatDownbeatIndex) % 4) == 0;
+            const bool isDownbeat = beatOpensBar (bi);
             if (isDownbeat)
             {
                 g.setColour (beatCol.withAlpha (beatSyncLocked ? 0.55f : 0.34f));
