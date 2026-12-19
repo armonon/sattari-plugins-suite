@@ -31,6 +31,9 @@ public:
                        int validSamples = -1);
 
     bool isRecording() const noexcept { return recording.load(); }
+    // Whether any sample of this take was not zero (a channel with nothing on it writes
+    // only zeros; its files are dropped at the stop).
+    bool heardSound() const noexcept { return heard.load (std::memory_order_relaxed); }
     // Offline (faster-than-realtime) render: when the pool is exhausted, the
     // capture WAITS for the disk thread instead of dropping the block. Dropping
     // is right in realtime — a late callback is worse than a padded hole — but
@@ -53,6 +56,7 @@ private:
 
     std::atomic<bool> recording { false };
     std::atomic<bool> offlineCapture { false };
+    std::atomic<bool> heard { false };
     double currentSampleRate = 44100.0;
     int channels = 2;
     bool floatFile = false;

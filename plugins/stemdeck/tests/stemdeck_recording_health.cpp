@@ -149,6 +149,12 @@ int main (int argc, char** argv)
         MainPluginProcessor concurrent;
         concurrent.setPlayConfigDetails (1, 2, sr, block);
         concurrent.prepareToPlay (sr, block);
+        // A song on A: a channel with no song keeps no take files (2026-12-19), and this
+        // check is about where A's files start.
+        concurrent.loadDeckFileAsync (0, dir.getChildFile ("bounce-preview.wav"));
+        for (int tries = 0; tries < 400 && concurrent.getDeckPath (0).isEmpty(); ++tries)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+        check (concurrent.getDeckPath (0).isNotEmpty(), "a song loads on A for the alignment check");
         std::atomic<bool> run { true };
         std::thread audio ([&]
         {

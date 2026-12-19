@@ -163,6 +163,31 @@ MusicLibraryView::Entry* MusicLibraryView::findEntry (const juce::File& file)
     return found == byPath.end() ? nullptr : &entries[(size_t) found->second];
 }
 
+juce::String MusicLibraryView::titleFor (const juce::File& file) const
+{
+    const auto found = byPath.find (file.getFullPathName());
+    return found == byPath.end() ? juce::String() : entries[(size_t) found->second].title.trim();
+}
+
+juce::String MusicLibraryView::titleForName (const juce::String& fileStem) const
+{
+    if (titleByStemFor != entries.size())
+    {
+        titleByStem.clear();
+        for (const auto& e : entries)
+            if (const auto t = e.title.trim(); t.isNotEmpty())
+            {
+                const auto stem = e.file.getFileNameWithoutExtension();
+                // Two songs with one file name and different titles: neither is used.
+                if (const auto it = titleByStem.find (stem); it == titleByStem.end()) titleByStem[stem] = t;
+                else if (it->second != t) it->second = {};
+            }
+        titleByStemFor = entries.size();
+    }
+    const auto it = titleByStem.find (fileStem);
+    return it == titleByStem.end() ? juce::String() : it->second;
+}
+
 const MusicLibraryView::Entry* MusicLibraryView::selectedEntry() const
 {
     const int row = table.getSelectedRow();

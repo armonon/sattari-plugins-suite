@@ -398,6 +398,16 @@ struct StemDeckArrangementTestAccess
                "successful deck loading advances Up Next exactly once");
         check (queue.removeQueuedTrack (0) && queue.getQueueSize() == 0,
                "queued tracks can be removed without loading them");
+        // A song loaded onto a channel by A-D leaves Up next, and adding a song does not
+        // pick it for Remove (2026-12-19: A left its song queued, and Remove took out the
+        // song added last instead of the one picked).
+        check (queue.enqueueFile (firstSong) && queue.enqueueFile (secondSong) && queue.getSelectedQueueRow() < 0,
+               "a song added to Up next is not picked for Remove by itself");
+        check (queue.dequeueLoadedFile (firstSong) && queue.getQueueSize() == 1 && queue.getQueuedFile (0) == secondSong,
+               "a song loaded onto a channel leaves Up next, and only that song");
+        check (! queue.dequeueLoadedFile (firstSong) && queue.getQueueSize() == 1,
+               "loading a song that is not queued leaves Up next as it is");
+        queue.clearQueue();
         queueFixture.deleteRecursively();
 
         // Whole-project migration and compact/accessibility gates. These exercise

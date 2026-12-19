@@ -1303,6 +1303,7 @@ public:
     int getChainLatencySamples (HostGraph::Chain chain) const { return hostGraph.getChainLatencySamples (chain); }   // message thread
 private:
     std::array<juce::File, kMaxChannels> lastDeckSourceTargets;
+    std::array<bool, kMaxChannels> deckEmptyAtTakeStart {};   // beginMasterRecording; see stopMasterRecording
     std::array<juce::File, kMaxChannels> lastDeckPrintedTargets;
     // Pre-allocated audio-thread scratch (sized in prepareToPlay) for mic capture.
     juce::AudioBuffer<float> micScratch;

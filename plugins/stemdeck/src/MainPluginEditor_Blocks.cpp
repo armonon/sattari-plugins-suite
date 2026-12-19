@@ -158,7 +158,7 @@ blk::ChannelView MainPluginEditor::modelChannel (int channel) const
     v.mix.playing = v.mix.loaded && raw (prefix + "Play", 0.0f) > 0.5f;
     v.mix.level = v.levelNorm = juce::jlimit (0.0f, 1.0f, raw (prefix + "Fader", 1.0f));
     v.levelText = juce::String (juce::roundToInt (v.levelNorm * 100.0f));
-    v.title = v.mix.loaded ? juce::File (processorRef.getDeckPath (slot)).getFileNameWithoutExtension() : juce::String ("Empty");
+    v.title = v.mix.loaded ? songTitle (juce::File (processorRef.getDeckPath (slot))) : juce::String ("Empty");
 
     bool anySolo = false;
     for (int s = 0; s < blk::kNumStems; ++s)
@@ -335,7 +335,7 @@ void MainPluginEditor::pickCrossfadeChannel (bool right)
         if (track && ! deckHasContent (slot) && slot != current) continue;
         const auto letter = juce::String::charToString ((juce::juce_wchar) ('A' + slot));
         const auto name = ! track ? processorRef.getChannelDisplayName (channel)
-                        : deckHasContent (slot) ? juce::File (processorRef.getDeckPath (slot)).getFileNameWithoutExtension() : juce::String ("Empty");
+                        : deckHasContent (slot) ? songTitle (juce::File (processorRef.getDeckPath (slot))) : juce::String ("Empty");
         menu.addItem (slot + 1, letter + "  " + name + (slot == opposite ? "  (trade ends)" : ""), true, slot == current);
     }
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (blocksView.crossfadeEnd (right)),

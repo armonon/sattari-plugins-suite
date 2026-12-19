@@ -21,6 +21,21 @@ bool MainPluginEditor::takeIsRunning() const
 
 juce::String MainPluginEditor::undoStepName (bool redo) const { return redo ? history.redoLabel() : history.undoLabel(); }
 
+juce::String MainPluginEditor::songTitle (const juce::File& file) const
+{
+    const auto title = libraryView != nullptr ? libraryView->titleFor (file) : juce::String();
+    return title.isNotEmpty() ? title : file.getFileNameWithoutExtension();
+}
+
+juce::String MainPluginEditor::songLabel (const juce::String& label) const
+{
+    const juce::String bar (juce::CharPointer_UTF8 (" \xc2\xb7 bar "));
+    const int cut = label.lastIndexOf (bar);
+    const auto song = cut > 0 ? label.substring (0, cut) : label;
+    const auto title = libraryView != nullptr && song.isNotEmpty() ? libraryView->titleForName (song) : juce::String();
+    return title.isEmpty() ? label : title + (cut > 0 ? label.substring (cut) : juce::String());
+}
+
 void MainPluginEditor::wireHistory()
 {
     arrangementView.onEditCommitted = [this] (const juce::String& label)

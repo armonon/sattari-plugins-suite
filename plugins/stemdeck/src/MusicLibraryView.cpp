@@ -144,6 +144,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
             markFileLoaded (file);
             if (onStopPreview) onStopPreview();
             onLoadFile (file);
+            dequeueLoadedFile (file);
         }
     };
     addAndMakeVisible (loadButton);
@@ -357,7 +358,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
         button.onClick = [this, deck]
         {
             const auto file = selectedFile();
-            if (file.existsAsFile() && onLoadDeck) { markFileLoaded (file); onLoadDeck (file, deck); }
+            if (file.existsAsFile() && onLoadDeck) { markFileLoaded (file); onLoadDeck (file, deck); dequeueLoadedFile (file); }
         };
         addAndMakeVisible (button);
     }
@@ -370,8 +371,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
 
     loadLibrary();
     queueList.updateContent();
-    if (! playQueue.empty()) queueList.selectRow (0);
-    refreshQueueControls();
+    selectQueueRowFor (selectedFile());
     refreshCrateSelector();
     rebuildView();
     startTimerHz (20);
@@ -468,7 +468,10 @@ bool MusicLibraryView::enqueueFile (const juce::File& file)
     if (! stemdeck::drag::isSupportedAudioFile (file)) return false;
     playQueue.push_back (file);
     queueList.updateContent();
-    queueList.selectRow ((int) playQueue.size() - 1);
+    // The new row is not selected by itself: a song added last used to become the one
+    // Remove took out, whatever was picked in the table (2026-12-19). Up next follows the
+    // table's pick (selectedRowsChanged).
+    selectQueueRowFor (selectedFile());
     saveQueue();
     refreshQueueControls();
     repaint (queueBounds);
@@ -506,7 +509,7 @@ bool MusicLibraryView::loadNextQueued()
             safe->playQueue.erase (safe->playQueue.begin());
             safe->saveQueue();
             safe->queueList.updateContent();
-            if (! safe->playQueue.empty()) safe->queueList.selectRow (0);
+            safe->selectQueueRowFor (safe->selectedFile());
         }
         safe->refreshQueueControls();
         safe->repaint (safe->queueBounds);
@@ -525,6 +528,30 @@ bool MusicLibraryView::loadNextQueued()
     else
         completion (false);
     return true;
+}
+
+bool MusicLibraryView::dequeueLoadedFile (const juce::File& file)
+{
+    if (queueLoadPending) return false;
+    const auto at = std::find (playQueue.begin(), playQueue.end(), file);
+    if (at == playQueue.end()) return false;
+    playQueue.erase (at);
+    saveQueue();
+    queueList.updateContent();
+    selectQueueRowFor (selectedFile());
+    refreshQueueControls();
+    repaint (queueBounds);
+    return true;
+}
+
+// The table and Up next show one selection: the song picked in the table, where it is
+// queued, or nothing.
+void MusicLibraryView::selectQueueRowFor (const juce::File& file)
+{
+    const auto at = std::find (playQueue.begin(), playQueue.end(), file);
+    if (file != juce::File() && at != playQueue.end()) queueList.selectRow ((int) (at - playQueue.begin()));
+    else queueList.deselectAllRows();
+    refreshQueueControls();
 }
 
 bool MusicLibraryView::removeQueuedTrack (int index)
@@ -1037,6 +1064,7 @@ void MusicLibraryView::selectedRowsChanged (int)
     queueButton.setEnabled (valid);
     previewButton.setEnabled (valid);
     for (auto& target : deckLoadButtons) target.setEnabled (valid);
+    selectQueueRowFor (selectedFile());
     refreshPreparationControls();
     refreshSavedPoints();
     resized();
@@ -1492,7 +1520,10 @@ void MusicLibraryView::filesDropped (const juce::StringArray& files, int x, int 
     addFiles (imported);
     const int deck = deckTargetAt ({ x, y });
     if (deck >= 0 && ! imported.isEmpty() && onLoadDeck)
+    {
         onLoadDeck (imported.getFirst(), deck);
+        dequeueLoadedFile (imported.getFirst());
+    }
     else if (queueBounds.contains (x, y))
         for (const auto& file : imported)
             enqueueFile (file);
@@ -1537,7 +1568,10 @@ void MusicLibraryView::itemDropped (const SourceDetails& details)
     const int deck = deckTargetAt (details.localPosition);
     const auto files = stemdeck::drag::audioFiles (details.description);
     if (deck >= 0 && ! files.isEmpty() && onLoadDeck)
+    {
         onLoadDeck (files.getFirst(), deck);
+        dequeueLoadedFile (files.getFirst());
+    }
     else if (queueBounds.contains (details.localPosition))
     {
         addFiles (files);
