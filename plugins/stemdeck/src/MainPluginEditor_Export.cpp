@@ -557,7 +557,7 @@ void MainPluginEditor::exportLiveSet()
         MixdownClip m;
         if (! mixdownClipFor (lane, clip, m)) return false;
         const bool stem = clip.performed != nullptr;
-        b.name = trackOf (clip.label.isNotEmpty() ? clip.label : clip.file.getFileNameWithoutExtension());
+        b.name = trackOf (songLabel (clip.label.isNotEmpty() ? clip.label : clip.file.getFileNameWithoutExtension()));
         b.colour = stem ? stemdeck::tokens::blockFill (clip.performed->stem) : clip.colourArgb != 0 ? juce::Colour (clip.colourArgb) : grey;
         // Beats keeps drum hits sharp and Tones suits one line; a whole song needs Complex.
         b.warp = ! stem || clip.performed->stem == 3 ? stemdeck::ableton::WarpMode::complex
@@ -685,7 +685,7 @@ MixTracklist MainPluginEditor::arrangementTracklist (double targetBpm) const
             if (clip.label == "Recorded send return" || ! mixdownClipFor (lane, clip, m)) continue;     // an effect, not a track
             const bool stem = clip.performed != nullptr;
             stemdeck::session::HeardBlock b;
-            b.track = trackOf (clip.label.isNotEmpty() ? clip.label : clip.file.getFileNameWithoutExtension());
+            b.track = trackOf (songLabel (clip.label.isNotEmpty() ? clip.label : clip.file.getFileNameWithoutExtension()));
             b.start = m.timelineStart; b.end = m.timelineStart + m.length;
             b.fadeIn = m.fadeIn; b.fadeOut = m.fadeOut;
             b.weight = m.gain * (stem ? 0.25f * stemdeck::stemprint::kHeadroom : 1.0f);

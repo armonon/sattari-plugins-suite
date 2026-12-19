@@ -274,7 +274,7 @@ void MainPluginEditor::refreshBlocksArrange()
             b.lane = lane; b.clip = i;
             b.start = c.timelineStartSeconds; b.end = c.timelineEndSeconds();
             b.head = c.fadeInSeconds; b.tail = c.fadeOutSeconds;
-            b.title = c.label.isNotEmpty() ? c.label : c.file.getFileNameWithoutExtension();
+            b.title = songLabel (c.label.isNotEmpty() ? c.label : c.file.getFileNameWithoutExtension());
             if (c.performed != nullptr)
             {
                 row.stem = c.performed->stem;
@@ -415,7 +415,7 @@ void MainPluginEditor::refreshBlocksArrange()
         m.selectedLane = blockLane; m.selectedClip = blockClip;
         blk::BlockFacts f;
         f.part = c.performed != nullptr ? blk::stemName (c.performed->stem) : view.getTrackState (blockLane).name;
-        f.title = c.label.isNotEmpty() ? c.label : c.file.getFileNameWithoutExtension();
+        f.title = songLabel (c.label.isNotEmpty() ? c.label : c.file.getFileNameWithoutExtension());
         if (f.title == f.part) f.title.clear();
         f.barSeconds = m.barSeconds;
         f.performed = c.performed != nullptr;

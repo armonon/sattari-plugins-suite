@@ -211,6 +211,7 @@ public:
     juce::Button& splitButton() { return split; }
     juce::Button& deleteButton() { return remove; }
     // The row's level and pitch controls, by lane (null when the row is not shown).
+    juce::Button* rowName (int lane) const { for (size_t r = 0; r < names.size(); ++r) if (model.rows[r].lane == lane) return &names[r]->name; return nullptr; }
     juce::Component* rowLevel (int lane) const { for (size_t r = 0; r < names.size(); ++r) if (model.rows[r].lane == lane) return names[r]->level.get(); return nullptr; }
     juce::Component* rowPitch (int lane) const { for (size_t r = 0; r < names.size(); ++r) if (model.rows[r].lane == lane) return names[r]->pitch.get(); return nullptr; }
     juce::String readout() const { return bubble.isVisible() ? bubble.text : juce::String(); }
@@ -670,11 +671,13 @@ private:
         bool moved = false;
     };
 
-    // Row name; pressing it silences the row.
+    // Row name; pressing it opens the row's menu. It used to silence the whole row at
+    // once, both songs' blocks, so one stray click took B's drums out with A's (seen in
+    // the owner's flow, 2026-12-19). Muting is now a named item in the menu.
     class RowName : public juce::Button
     {
     public:
-        RowName() : juce::Button ("row") { setWantsKeyboardFocus (true); setTooltip ("Click to silence this row, or bring it back"); }
+        RowName() : juce::Button ("row") { setWantsKeyboardFocus (true); setTooltip ("This row's options: mute it, delete it, its level and pitch"); }
         void paintButton (juce::Graphics& g, bool over, bool) override
         {
             namespace T = stemdeck::tokens;
@@ -1143,7 +1146,7 @@ private:
         {
             auto name = std::make_unique<RowHead>();
             const int lane = row.lane, index = (int) names.size();
-            name->name.onClick = [this, lane] { if (callbacks.onToggleRow) callbacks.onToggleRow (lane); };
+            name->name.onClick = [this, index] { showRowMenu (index); };
             name->more.onClick = [this, index] { showRowMenu (index); };
             name->level->onChange = [this, lane] (float db, int phase) { if (callbacks.onRowLevel) callbacks.onRowLevel (lane, db, phase); };
             name->pitch->onChange = [this, lane] (float st, int phase) { if (phase == 2 && callbacks.onRowPitch) callbacks.onRowPitch (lane, juce::roundToInt (st)); };

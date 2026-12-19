@@ -1322,6 +1322,10 @@ private:
     void wireHistory();
     void refreshUndoControls();
     juce::String undoStepName (bool redo) const;
+    // What a song is called on screen and in the export: its library title, else its file
+    // name. songLabel keeps a " · bar 9" suffix (a Session region's label).
+    juce::String songTitle (const juce::File& file) const;
+    juce::String songLabel (const juce::String& fileStemLabel) const;
     // A take recorded or switched to is one step: undo shows the arrangement from before
     // it again. The recording itself stays in the list of takes.
     juce::ValueTree captureTakeState() const;

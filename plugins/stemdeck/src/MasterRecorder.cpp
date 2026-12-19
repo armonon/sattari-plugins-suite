@@ -101,6 +101,7 @@ bool MasterRecorder::beginRecording (const juce::File& destinationFile)
         return false;
 
     reset();
+    heard.store (false, std::memory_order_relaxed);
 
     if (blockPool.empty())
         rebuildPool();
@@ -163,6 +164,13 @@ void MasterRecorder::captureBlock (const juce::AudioBuffer<float>& masterBuffer,
     if (numSamples <= 0 || srcCh <= 0)
         return;
     const auto startSample = capturedSamples.fetch_add (numSamples, std::memory_order_relaxed);
+    if (! silence && ! heard.load (std::memory_order_relaxed))
+        for (int c = 0; c < srcCh; ++c)
+        {
+            const auto* x = masterBuffer.getReadPointer (c);
+            for (int i = 0; i < numSamples; ++i)
+                if (x[i] != 0.0f) { heard.store (true, std::memory_order_relaxed); c = srcCh; break; }
+        }
 
     // Device routes may deliver a larger block than requested. Split it into
     // already allocated pool slots, preserving every sample and its position.

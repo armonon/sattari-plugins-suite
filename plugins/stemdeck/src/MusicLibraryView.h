@@ -112,9 +112,16 @@ public:
     bool enqueueFile (const juce::File& file);
     bool loadNextQueued();
     bool removeQueuedTrack (int index);
+    // A song loaded onto a channel leaves Up next (its first place there).
+    bool dequeueLoadedFile (const juce::File& file);
     bool moveQueuedTrack (int fromIndex, int toIndex);
     void clearQueue();
     int getQueueSize() const noexcept { return (int) playQueue.size(); }
+    int getSelectedQueueRow() const { return queueList.getSelectedRow(); }   // -1: none
+    // The library's title for a song, or {} when it has none. Channels, Arrange blocks and
+    // the export's track list show it rather than the file name (2026-12-19).
+    juce::String titleFor (const juce::File& file) const;
+    juce::String titleForName (const juce::String& fileStem) const;   // by file name, no extension
     juce::File getQueuedFile (int index) const;
 
     // Generative set builder: parse BPM / key / mood from a free-text prompt and
@@ -249,6 +256,7 @@ private:
     juce::File selectedFile() const;
     void toggleSelectedPreview();
     void enqueueSelected();
+    void selectQueueRowFor (const juce::File& file);
     void previewQueuedSelection();
     void refreshQueueControls();
     int deckTargetAt (juce::Point<int>) const;
@@ -323,6 +331,8 @@ private:
     std::unique_ptr<stemdeck::library::LibraryStore> store;
     std::vector<Entry> entries;         // everything ever seen; inLibrary says what is listed
     std::unordered_map<juce::String, int> byPath;
+    mutable std::unordered_map<juce::String, juce::String> titleByStem;   // titleForName's cache
+    mutable size_t titleByStemFor = 0;                                     // entries.size() it was built for
     std::unordered_map<juce::int64, int> byId;
     std::vector<int>   view;            // filtered + sorted indices into entries
     std::vector<int>   titleOrder;      // every entry, by title

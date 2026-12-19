@@ -21,6 +21,7 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         return false;
     }
 
+    deckEmptyAtTakeStart.fill (false);
     for (auto& recorder : deckSourceRecorders) recorder.reset();
     for (auto& recorder : deckPrintedRecorders) recorder.reset();
     lastDeckSourceTargets.fill ({});
@@ -78,6 +79,8 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
             }
             return false;
         }
+        // A track channel with nothing loaded: its files go at the stop if it stays silent.
+        deckEmptyAtTakeStart[(size_t) i] = needsCleanSource && getDeckPath (i).isEmpty();
         if (needsCleanSource)
             lastDeckSourceTargets[(size_t) i] = sourceFile;
         lastDeckPrintedTargets[(size_t) i] = printedFile;
@@ -238,6 +241,16 @@ juce::File MainPluginProcessor::stopMasterRecording (bool waitForMasterTail)
         if (sourceDeckFiles[(size_t) i].getFullPathName().isEmpty())
             sourceDeckFiles[(size_t) i] = printedDeckFiles[(size_t) i];
         if(sceneTouchedTake[(size_t)i].load())sourceDeckFiles[(size_t)i]=printedDeckFiles[(size_t)i];
+        // A channel that had no track at the start and gave not one non-zero sample
+        // keeps no files: they were 10 MB a minute of zeros each (2026-12-19). A song
+        // loaded onto it mid-take makes sound, so its files stay.
+        if (deckEmptyAtTakeStart[(size_t) i] && ! deckSourceRecorders[(size_t) i].heardSound()
+            && ! deckPrintedRecorders[(size_t) i].heardSound())
+        {
+            sourceDeckFiles[(size_t) i].deleteFile();
+            printedDeckFiles[(size_t) i].deleteFile();
+            sourceDeckFiles[(size_t) i] = printedDeckFiles[(size_t) i] = juce::File();
+        }
     }
     for (int i = 0; i < numDecks; ++i)
     {

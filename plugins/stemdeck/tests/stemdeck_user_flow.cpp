@@ -542,13 +542,32 @@ struct StemDeckArrangementTestAccess
         if (param ("deckBPlay") > 0.5f) board.callbacks.onTogglePlay (colB);
         pump (500);
         check (! proc.isMasterRecording(), "one click of the header's Stop Rec stops and keeps the take");
+        {
+            // A channel with no song writes no take files (they were 10 MB a minute of
+            // zeros each, 2026-12-19); A and B keep theirs.
+            juce::StringArray stray;
+            for (int i = 0; i < 8; ++i)
+            {
+                const auto letter = juce::String::charToString ((juce::juce_wchar) ('A' + i));
+                for (const auto& f : { take.getSiblingFile (take.getFileNameWithoutExtension() + "-deck-" + letter + ".wav"),
+                                       take.getSiblingFile (take.getFileNameWithoutExtension() + "-deck-" + letter + "-source.wav") })
+                    if (f.existsAsFile() && proc.getDeckPath (i).isEmpty()) stray.add (f.getFileName());
+            }
+            const bool kept = take.getSiblingFile (take.getFileNameWithoutExtension() + "-deck-A.wav").existsAsFile()
+                           && take.getSiblingFile (take.getFileNameWithoutExtension() + "-deck-B-source.wav").existsAsFile();
+            check (stray.isEmpty() && kept, "no take files for a channel with no song, and A's and B's are there"
+                   + (stray.isEmpty() ? juce::String() : " (stray: " + stray.joinIntoString (", ") + ")"));
+        }
 
         // ── 4. See it in Arrange ────────────────────────────────────────────
         std::cout << "4. Arrange" << std::endl;
         e.selectPrimarySurface (MainPluginEditor::PrimarySurface::arranger);
         const auto master = e.arrangementView.getTakeMaster();
+        const double printFrom = juce::Time::getMillisecondCounterHiRes();
         for (int i = 0; i < 36000 && proc.getStemPrintStatus (master) != nullptr
                         && proc.getStemPrintStatus (master)->state == MainPluginProcessor::StemPrintState::printing; ++i) pump (50);
+        note ("stem rows took " + f1 ((juce::Time::getMillisecondCounterHiRes() - printFrom) / 1000.0) + " s for a "
+              + f1 (endBars * bar) + " s take");
         pump (600);
         e.refreshBlocksArrange();
         check (e.arrangementView.hasStemBlocks(), "the take shows as stem rows");
@@ -571,6 +590,23 @@ struct StemDeckArrangementTestAccess
             for (const auto& b : drumsA) lastEnd = juce::jmax (lastEnd, b.end);
             check (! drumsA.empty() && std::abs (lastEnd - drumsOffBars * bar) < 0.5,
                    "A's drums row stops where they were switched off (bar " + f2 (lastEnd / bar + 1.0) + ", switched at bar " + f2 (drumsOffBars + 1.0) + ")");
+        }
+        // The Drums row stays on after the take: only A's drums went off live. Clicking the
+        // row's name opens its menu; until 2026-12-19 it silenced the whole row, B's
+        // drums included, at one click.
+        {
+            const int drumsLane = laneOf["Drums"];
+            check (e.arrangementView.laneAudible (drumsLane) && ! blocksOf ("Drums", "B").empty(),
+                   "the Drums row is on after the take, with B's drum blocks in it");
+            if (auto* name = arrange.rowName (drumsLane))
+            {
+                name->triggerClick();
+                pump (200);
+                juce::PopupMenu::dismissAllActiveMenus();
+                pump (100);
+                check (e.arrangementView.laneAudible (drumsLane), "clicking the Drums row's name does not silence it");
+            }
+            else check (false, "the Drums row has a name to click");
         }
         picture ("arrange-take", true);
 
@@ -900,6 +936,14 @@ struct StemDeckArrangementTestAccess
         const auto vocals1 = exportTo ("after-vocals", only ("Vocals"));
         const auto all1 = exportTo ("after", {});
         check (all1.getNumSamples() > 0, "the edited mix was exported");
+        {
+            // B's drums are in the edited mix: A's went off live, B's never did.
+            const auto drums1 = exportTo ("after-drums", only ("Drums"));
+            const double from = (aStopBars + 1.0) * bar, to = (endBars - 1.0) * bar;
+            const double now = drums1.getNumSamples() > 0 ? rmsSeconds (drums1, rate, from, to) : 0.0, then = rmsSeconds (drums0, rate, from, to);
+            check (then > 1.0e-4 && std::abs (db (now / juce::jmax (1.0e-12, then))) < 1.0,
+                   "B's drums are audible in the edited export (" + f2 (db (now / juce::jmax (1.0e-12, then))) + " dB against before the edits)");
+        }
         check (vocals1.getNumSamples() == 0 || rmsOf (vocals1, 0, vocals1.getNumSamples()) < 1.0e-6, "the vocals row exports nothing");
         if (other1.getNumSamples() > 0)
         {
