@@ -123,16 +123,29 @@ namespace
 
     // Templated so this file-local helper can take the view's Mode enum without
     // naming ArrangementRecorderView, which is private to MainPluginEditor.
+    // Lane names and kinds are stored in capitals ("CHANNEL A", "PERFORMANCE") and saved
+    // in projects, so they are drawn in sentence case here rather than renamed:
+    // "Channel A", "Performance". A one-letter word stays a capital (the channel letter).
+    juce::String sentenceCase (const juce::String& stored)
+    {
+        if (stored != stored.toUpperCase()) return stored;           // a name the user typed
+        auto words = juce::StringArray::fromTokens (stored.toLowerCase(), " ", "");
+        for (int i = 0; i < words.size(); ++i)
+            if (words[i].length() == 1 || i == 0)
+                words.set (i, words[i].substring (0, 1).toUpperCase() + words[i].substring (1));
+        return words.joinIntoString (" ");
+    }
+
     template <typename ModeEnum>
     ModeStyle modeStyle (ModeEnum mode)
     {
         switch (mode)
         {
-            case ModeEnum::Recording: return { juce::Colour (kDanger), "RECORDING" };
-            case ModeEnum::Finished:  return { juce::Colour (kAccent), "ARRANGEMENT" };
+            case ModeEnum::Recording: return { juce::Colour (kDanger), "Recording" };
+            case ModeEnum::Finished:  return { juce::Colour (kAccent), "" };   // the title already says Arrangement
             case ModeEnum::Idle:      break;
         }
-        return { juce::Colour (kTextMuted), "READY" };
+        return { juce::Colour (kTextMuted), "Ready" };
     }
 }
 
@@ -415,7 +428,7 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
         paintLane (g, i, laneRects[(size_t) i],
                    stemdeck::displayChannelName (laneDisplayNames[(size_t) i]), deckAccent (i));
     }
-    paintLane (g, masterLane, L.masterLaneRect, "LIVE MASTER REFERENCE", juce::Colour (kAccent));
+    paintLane (g, masterLane, L.masterLaneRect, "Mix as played", juce::Colour (kAccent));
 
     paintDetailPanel (g);
     paintInspector (g);
@@ -519,7 +532,7 @@ void MainPluginEditor::ArrangementRecorderView::paintHeaderRow (juce::Graphics& 
     g.setFont (T::numeric (9.5f, true));
     g.setColour (juce::Colour (kTextMuted));
     g.drawText (juce::String (L.bpm, 1) + " BPM    4/4    "
-                    + juce::String (juce::jmax (1, (int) std::ceil (projectBars))) + " BARS",
+                    + juce::String (juce::jmax (1, (int) std::ceil (projectBars))) + " bars",
                 metrics, juce::Justification::centredRight);
 
     g.setFont (T::technical (10.5f, true));
@@ -547,10 +560,10 @@ void MainPluginEditor::ArrangementRecorderView::paintRuler (juce::Graphics& g) c
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
     g.setColour (juce::Colour (kTextMuted));
     const auto trackRange = visibleLanes > lanesPerPage
-        ? "TRACKS  " + juce::String (firstVisibleLane + 1) + "-"
+        ? "Tracks " + juce::String (firstVisibleLane + 1) + " to "
             + juce::String (juce::jmin (visibleLanes, firstVisibleLane + lanesPerPage))
-            + " / " + juce::String (visibleLanes)
-        : "TRACKS  " + juce::String (visibleLanes);
+            + " of " + juce::String (visibleLanes)
+        : juce::String (visibleLanes) + (visibleLanes == 1 ? " track" : " tracks");
     g.drawText (trackRange, L.rulerLabel.reduced (10, 0), juce::Justification::centredLeft);
 
     const auto ruler = rulerBounds;
@@ -644,12 +657,12 @@ void MainPluginEditor::ArrangementRecorderView::paintLaneHeader (juce::Graphics&
 
     g.setColour (juce::Colour (kTextPrimary).withAlpha (laneAudible (lane) ? 0.96f : 0.42f));
     g.setFont (T::ui (13.0f, true));
-    g.drawText (laneTitle, h.titleBox, juce::Justification::centredLeft, true);
+    g.drawText (sentenceCase (laneTitle), h.titleBox, juce::Justification::centredLeft, true);
     g.setColour (colour.withAlpha (0.16f));
     g.fillRoundedRectangle (h.typeBox.toFloat().reduced (1.0f, 3.0f), 3.0f);
     g.setColour (colour.withAlpha (0.88f));
-    g.setFont (juce::FontOptions (7.6f, juce::Font::bold));
-    g.drawFittedText (trackTypeLabel (state.type), h.typeBox.reduced (3, 1), juce::Justification::centred, 1);
+    g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+    g.drawFittedText (sentenceCase (trackTypeLabel (state.type)), h.typeBox.reduced (3, 1), juce::Justification::centred, 1);
 
     auto drawTag = [&] (juce::Rectangle<int> r, const char* tag, bool on, juce::Colour onCol)
     {
@@ -679,7 +692,7 @@ void MainPluginEditor::ArrangementRecorderView::paintLaneHeader (juce::Graphics&
     {
         g.setColour (juce::Colour (kTextFaint));
         g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-        g.drawText ("REFERENCE ONLY  /  printed safety mix", h.controls, juce::Justification::centredLeft);
+        g.drawText ("To compare with. Not in the export", h.controls, juce::Justification::centredLeft);
     }
 
     g.setColour (T::c (T::bgWell2));
@@ -1017,7 +1030,7 @@ void MainPluginEditor::ArrangementRecorderView::paintEmptyLaneHint (juce::Graphi
         case TrackType::Return:
             invitation = "Return bus - route sends here"; break;
         case TrackType::MasterReference:
-            invitation = "Printed safety mix appears here after recording"; break;
+            invitation = "The mix as you played it appears here after a take"; break;
     }
     g.setColour (T::c (T::fgMuted));
     g.setFont (T::ui (11.0f));
@@ -1067,13 +1080,13 @@ void MainPluginEditor::ArrangementRecorderView::paintAutomationEditor (juce::Gra
     // Editable automation overlay with draggable breakpoints.
     const auto& a = editAuto[(size_t) lane];
     static const char* targetNames[numAutoTargets] = {
-        "VOL", "LOW", "MID", "HIGH", "FILTER", "VERB", "ECHO"
+        "Level", "Low", "Mid", "High", "Filter", "Reverb", "Echo"
     };
+    // One automation colour (tokens: effects). Low, high and filter used the bass,
+    // vocal and drum stem colours, so a filter move read as a drums line.
     static const juce::Colour targetColours[numAutoTargets] = {
-        T::c (T::effects), T::c (T::stemBas),
-        T::c (T::warn), T::c (T::stemVox),
-        T::c (T::stemDrm), T::c (T::deckC),
-        T::c (T::markerIntro)
+        T::c (T::effects), T::c (T::effects), T::c (T::effects), T::c (T::effects),
+        T::c (T::effects), T::c (T::effects), T::c (T::effects)
     };
     const int target = juce::jlimit (0, numAutoTargets - 1, a.target);
     const auto& points = a.pointsForTarget (a.target);
@@ -1114,7 +1127,7 @@ void MainPluginEditor::ArrangementRecorderView::paintAutomationEditor (juce::Gra
     {
         g.setColour (curveCol.withAlpha (0.6f));
         g.setFont (juce::FontOptions (10.0f));
-        g.drawText ("click to add automation points", track, juce::Justification::centred);
+        g.drawText ("Click to add a point", track, juce::Justification::centred);
     }
 
     // Target chip cycles every editable lane processor without opening a
@@ -1149,14 +1162,14 @@ void MainPluginEditor::ArrangementRecorderView::paintDetailPanel (juce::Graphics
     {
         g.setColour (juce::Colour (kTextPrimary));
         g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-        g.drawText ("CLIP DETAIL", identity.removeFromTop (22), juce::Justification::centredLeft);
+        g.drawText ("Block details", identity.removeFromTop (22), juce::Justification::centredLeft);
         g.setColour (juce::Colour (kTextMuted));
         g.setFont (juce::FontOptions (10.0f));
-        g.drawText ("Select a region to inspect timing, source trims and fades.",
+        g.drawText ("Click a block to see its timing, trims and fades.",
                     detail, juce::Justification::centredLeft, true);
         g.setColour (juce::Colour (kAccent).withAlpha (0.75f));
         g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
-        g.drawText ("DRAG AUDIO TO A TRACK   /   DOUBLE-CLICK EMPTY SPACE FOR MIDI",
+        g.drawText ("Drag audio onto a track. Double-click an empty place for MIDI.",
                     detail, juce::Justification::centredRight, true);
         return;
     }
@@ -1171,15 +1184,15 @@ void MainPluginEditor::ArrangementRecorderView::paintDetailPanel (juce::Graphics
     g.setColour (juce::Colour (kTextPrimary));
     g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
     const auto clipName = clip.label.isNotEmpty() ? clip.label : clip.file.getFileNameWithoutExtension();
-    g.drawText (clipName.isNotEmpty() ? clipName : "Recorded Clip",
+    g.drawText (clipName.isNotEmpty() ? clipName : "Recorded block",
                 identity.removeFromTop (22), juce::Justification::centredLeft, true);
     g.setColour (juce::Colour (kTextMuted));
     g.setFont (juce::FontOptions (9.5f));
-    g.drawText ((selectedLane == masterLane ? juce::String ("REFERENCE")
+    g.drawText ((selectedLane == masterLane ? juce::String ("Mix as played")
                                             : stemdeck::displayChannelName (laneDisplayNames[(size_t) selectedLane]))
-                    + "  /  AUDIO CLIP"
-                    + (clip.sourceTake >= 0 ? "  /  COMP T" + juce::String (clip.sourceTake + 1) : "")
-                    + (clip.locked ? "  /  LOCKED" : ""),
+                    + ", audio"
+                    + (clip.sourceTake >= 0 ? ", from take " + juce::String (clip.sourceTake + 1) : "")
+                    + (clip.locked ? ", locked" : ""),
                 identity.removeFromTop (18), juce::Justification::centredLeft, true);
 
     auto field = [&] (const juce::String& label, const juce::String& value)
@@ -1201,10 +1214,10 @@ void MainPluginEditor::ArrangementRecorderView::paintDetailPanel (juce::Graphics
         const int sixteenth = (int) std::floor (std::fmod (juce::jmax (0.0, beat), 1.0) * 4.0) + 1;
         return juce::String (bar) + "." + juce::String (inBar) + "." + juce::String (sixteenth);
     };
-    field ("POSITION", beatPosition (clip.timelineStartSeconds));
-    field ("LENGTH", juce::String (clip.lengthSeconds(), 2) + " s");
-    field ("SOURCE IN", juce::String (clip.trimStartSeconds, 2) + " s");
-    field ("FADE IN / OUT", juce::String (clip.fadeInSeconds, 2) + " / "
+    field ("Starts at", beatPosition (clip.timelineStartSeconds));
+    field ("Length", juce::String (clip.lengthSeconds(), 2) + " s");
+    field ("Song starts at", juce::String (clip.trimStartSeconds, 2) + " s");
+    field ("Fade in and out", juce::String (clip.fadeInSeconds, 2) + " / "
                               + juce::String (clip.fadeOutSeconds, 2) + " s");
 }
 
@@ -1231,8 +1244,8 @@ void MainPluginEditor::ArrangementRecorderView::paintInspector (juce::Graphics& 
         g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
         g.drawText (label, r, juce::Justification::centred);
     };
-    drawTab (ig.mixTab, "MIX", ! inspectorShowsFx);
-    drawTab (ig.fxTab,  "EFFECTS", inspectorShowsFx);
+    drawTab (ig.mixTab, "Mix", ! inspectorShowsFx);
+    drawTab (ig.fxTab,  "Effects", inspectorShowsFx);
 
     if (! juce::isPositiveAndBelow (selectedLane, numEditableLanes))
     {
@@ -1254,12 +1267,12 @@ void MainPluginEditor::ArrangementRecorderView::paintInspector (juce::Graphics& 
     channelHead.removeFromLeft (9);
     g.setColour (juce::Colour (kTextFaint));
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-    g.drawText (selectedLane == masterLane ? "PRINTED REFERENCE" : "SELECTED CHANNEL",
+    g.drawText (selectedLane == masterLane ? "To compare with" : "Selected track",
                 channelHead.removeFromTop (16), juce::Justification::centredLeft);
     g.setColour (juce::Colour (kTextPrimary));
     g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-    const auto laneName = selectedLane == masterLane ? juce::String ("LIVE MASTER REFERENCE")
-                                                      : laneDisplayNames[(size_t) selectedLane];
+    const auto laneName = selectedLane == masterLane ? juce::String ("Mix as played")
+                                                      : sentenceCase (laneDisplayNames[(size_t) selectedLane]);
     g.drawText (laneName, channelHead.removeFromTop (24), juce::Justification::centredLeft, true);
 
     if (inspectorShowsFx)
@@ -1281,14 +1294,14 @@ void MainPluginEditor::ArrangementRecorderView::paintInspectorMixPage (juce::Gra
         g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
         g.drawText (text, r, juce::Justification::centred);
     };
-    drawButton (ig.mute, "MUTE", laneMuted[lane], juce::Colour (kDanger));
-    drawButton (ig.solo, "SOLO", laneSoloed[lane], T::c (T::warn));
-    drawButton (ig.automation, "AUTO", selectedLane < numLanes && editAuto[lane].visible,
+    drawButton (ig.mute, "Mute", laneMuted[lane], juce::Colour (kDanger));
+    drawButton (ig.solo, "Solo", laneSoloed[lane], T::c (T::warn));
+    drawButton (ig.automation, "Moves", selectedLane < numLanes && editAuto[lane].visible,
                 juce::Colour (kAccentViolet));
 
     g.setColour (juce::Colour (kTextFaint));
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-    g.drawText ("CHANNEL LEVEL", ig.mixTitle, juce::Justification::centred);
+    g.drawText ("Track level", ig.mixTitle, juce::Justification::centred);
 
     const auto track = ig.gainTrack;
     const auto fader = ig.faderArea;
@@ -1313,7 +1326,7 @@ void MainPluginEditor::ArrangementRecorderView::paintInspectorMixPage (juce::Gra
     g.fillRoundedRectangle (readout.toFloat(), 6.0f);
     g.setColour (juce::Colour (kTextFaint));
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-    g.drawText ("GAIN", readout.removeFromTop (20), juce::Justification::centred);
+    g.drawText ("Level", readout.removeFromTop (20), juce::Justification::centred);
     g.setColour (juce::Colour (kTextPrimary));
     g.setFont (juce::FontOptions (16.0f, juce::Font::bold));
     g.drawText (stemdeck::gainscale::percentTextFromDb (laneGainDb[lane]),
@@ -1329,7 +1342,7 @@ void MainPluginEditor::ArrangementRecorderView::paintInspectorMixPage (juce::Gra
     const bool validClip = juce::isPositiveAndBelow (selectedClip, (int) clips[lane].size());
     g.setColour (juce::Colour (kTextFaint));
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-    g.drawText (validClip ? "SELECTED CLIP" : "TRACK DETAIL", panel.removeFromTop (18),
+    g.drawText (validClip ? "Selected block" : "Track details", panel.removeFromTop (18),
                 juce::Justification::centredLeft);
     if (! validClip)
     {
@@ -1363,7 +1376,7 @@ void MainPluginEditor::ArrangementRecorderView::paintInspectorFxPage (juce::Grap
 {
     g.setColour (juce::Colour (kTextFaint));
     g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-    g.drawText ("CAPTURED EFFECT AUTOMATION", panel.removeFromTop (20), juce::Justification::centredLeft);
+    g.drawText ("Effect moves you played", panel.removeFromTop (20), juce::Justification::centredLeft);
     panel.removeFromTop (5);
 
     auto effectRow = [&] (const char* name, bool editable)
@@ -1374,7 +1387,7 @@ void MainPluginEditor::ArrangementRecorderView::paintInspectorFxPage (juce::Grap
         auto state = row.removeFromRight (62);
         g.setColour (editable ? channelColour : juce::Colour (kTextFaint));
         g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
-        g.drawText (editable ? "EDITABLE" : "PRINTED", state, juce::Justification::centred);
+        g.drawText (editable ? "Can edit" : "Fixed", state, juce::Justification::centred);
         g.setColour (juce::Colour (kTextPrimary).withAlpha (editable ? 0.94f : 0.62f));
         g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
         g.drawText (name, row.reduced (10, 0), juce::Justification::centredLeft);
@@ -1384,20 +1397,20 @@ void MainPluginEditor::ArrangementRecorderView::paintInspectorFxPage (juce::Grap
     if (selectedLane < numLanes)
     {
         const auto& dsp = capturedDsp[(size_t) selectedLane];
-        effectRow ("LOW EQ",       ! dsp.lowDb.empty());
-        effectRow ("MID EQ",       ! dsp.midDb.empty());
-        effectRow ("HIGH EQ",      ! dsp.highDb.empty());
-        effectRow ("FILTER",       ! dsp.filter.empty());
-        effectRow ("REVERB SEND",  ! dsp.reverbMix.empty());
-        effectRow ("ECHO SEND",    ! dsp.echoMix.empty());
+        effectRow ("Low",          ! dsp.lowDb.empty());
+        effectRow ("Mid",          ! dsp.midDb.empty());
+        effectRow ("High",         ! dsp.highDb.empty());
+        effectRow ("Filter",       ! dsp.filter.empty());
+        effectRow ("Reverb",  ! dsp.reverbMix.empty());
+        effectRow ("Echo",    ! dsp.echoMix.empty());
     }
     else
     {
-        effectRow ("MASTER GAIN",  ! capturedMaster.gainDb.empty());
-        effectRow ("MASTER FX X",  ! capturedMaster.fxX.empty());
-        effectRow ("MASTER FX Y",  ! capturedMaster.fxY.empty());
-        effectRow ("SMART MASTER", ! capturedMaster.smartAmount.empty());
-        effectRow ("LIMITER",      ! capturedMaster.limiterCeilingDb.empty());
+        effectRow ("Master level",  ! capturedMaster.gainDb.empty());
+        effectRow ("Master filter",  ! capturedMaster.fxX.empty());
+        effectRow ("Master space",  ! capturedMaster.fxY.empty());
+        effectRow ("Auto master", ! capturedMaster.smartAmount.empty());
+        effectRow ("Ceiling",      ! capturedMaster.limiterCeilingDb.empty());
     }
 
     if (! panel.isEmpty())
@@ -1438,7 +1451,7 @@ void MainPluginEditor::ArrangementRecorderView::paintLauncherSlotStates (juce::G
         arrow.addTriangle (ax, cy - 5.0f, ax + 8.0f, cy, ax, cy + 5.0f);
         g.fillPath (arrow);
         g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-        g.drawText (st == SlotState::WaitingToStart ? "QUEUED" : "LIVE",
+        g.drawText (st == SlotState::WaitingToStart ? "Waiting" : "Playing",
                     trackR.withTrimmedLeft (14).withHeight (12).withY (lr.getY() + 2),
                     juce::Justification::centredLeft);
     }
@@ -1517,15 +1530,15 @@ void MainPluginEditor::ArrangementRecorderView::paintStatusBar (juce::Graphics& 
     if (! snapEnabled)
         return;
 
-    const char* gridName = snapBeatGrid >= 3.999 ? "1 BAR"
+    const char* gridName = snapBeatGrid >= 3.999 ? "1 bar"
                          : snapBeatGrid >= 1.999 ? "1/2"
                          : snapBeatGrid >= 0.999 ? "1/4"
                          : snapBeatGrid >= 0.499 ? "1/8"
                          : snapBeatGrid >= 0.249 ? "1/16" : "1/32";
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
     g.setColour (juce::Colour (kAccent).withAlpha (0.8f));
-    g.drawText (u8 ("SNAP \xe2\x97\x86 ") + gridName + "    "
-                    + (followPlayback ? "FOLLOW ON" : "FOLLOW OFF") + "    "
+    g.drawText (juce::String ("Snap to ") + gridName + "    "
+                    + (followPlayback ? "Following the playhead" : "Not following the playhead") + "    "
                     + juce::String (snapBpm, 1) + " BPM",
                 statusArea, juce::Justification::centredRight);
 }

@@ -1250,7 +1250,7 @@ private:
     std::atomic<bool> performanceSafeMode { false };
     stemdeck::performance::EmergencyContinuity continuityEngine;
     mutable juce::CriticalSection continuityStatusLock;
-    juce::String continuityStatus { "Continuity monitoring ready" };
+    juce::String continuityStatus { "Watching. Nothing has gone wrong" };
     std::atomic<bool> automixAudioActive { false };
     std::atomic<bool> automixStemMorph { false };
     std::atomic<int> automixOutDeck { -1 }, automixInDeck { -1 };

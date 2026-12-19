@@ -46,10 +46,10 @@
   --bg-idle:           #F5F6F7;   /* idle source surface */
 
   /* ---- Deck accents (distinguishable under protanopia/deuteranopia) ---- */
-  --deck-a:            #0B6F62;   /* teal */
-  --deck-b:            #1A5FBD;   /* blue */
-  --deck-c:            #7438B8;   /* violet */
-  --deck-d:            #8F5200;   /* amber */
+  --deck-a:            #2E3135;   /* channel ink: a stem colour means that stem only */
+  --deck-b:            #4A4E53;
+  --deck-c:            #5F646A;
+  --deck-d:            #3B3F44;
 
   /* ---- Stem colors (fixed identity, never remap) ---- */
   --stem-vox:          #B81E55;   /* pink, deep: text / lines on light */

@@ -47,7 +47,7 @@ public:
     juce::String currentName() const
     {
         return selected >= 0 && selected < names.size() ? names[selected]
-                                                         : juce::String ("Master Bus");
+                                                         : juce::String ("Whole mix");
     }
 
     int currentIndex() const noexcept { return selected; }

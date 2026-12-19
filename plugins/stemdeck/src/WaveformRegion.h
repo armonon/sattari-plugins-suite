@@ -41,8 +41,8 @@ public:
     WaveformRegion()
     {
         stemColour = { stemdeck::tokens::c (stemdeck::tokens::stemVox),   // VOX rose
-                       stemdeck::tokens::c (stemdeck::tokens::deckB),   // DRM blue
-                       stemdeck::tokens::c (stemdeck::tokens::deckA),   // BAS teal
+                       stemdeck::tokens::c (stemdeck::tokens::stemDrm),   // DRM blue
+                       stemdeck::tokens::c (stemdeck::tokens::stemBas),   // BAS teal
                        stemdeck::tokens::c (stemdeck::tokens::stemOth) };  // OTH neutral
         stemLabel  = { "Vocals", "Drums", "Bass", "Other" };
     }

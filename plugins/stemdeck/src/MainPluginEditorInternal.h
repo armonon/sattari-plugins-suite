@@ -29,8 +29,8 @@ inline juce::Colour stemLaneColour (int lane)
 {
     switch (lane)
     {
-        case DeckPlayer::drumsStem:  return stemdeck::tokens::c (stemdeck::tokens::deckB);   // DRM blue
-        case DeckPlayer::bassStem:   return stemdeck::tokens::c (stemdeck::tokens::deckA);   // BAS teal
+        case DeckPlayer::drumsStem:  return stemdeck::tokens::c (stemdeck::tokens::stemDrm);   // DRM blue
+        case DeckPlayer::bassStem:   return stemdeck::tokens::c (stemdeck::tokens::stemBas);   // BAS teal
         case DeckPlayer::musicStem:  return stemdeck::tokens::c (stemdeck::tokens::stemOth);   // OTH neutral
         case DeckPlayer::vocalsStem: return stemdeck::tokens::c (stemdeck::tokens::stemVox);   // VOX rose
         default:                     return stemdeck::tokens::c (stemdeck::tokens::neutral);   // full mix

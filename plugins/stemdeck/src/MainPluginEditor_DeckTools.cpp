@@ -77,9 +77,9 @@ void MainPluginEditor::refreshFxScopes()
         kinds.add ((int) kind);
     };
 
-    add ("Master Bus", HostGraph::Chain::master,
+    add ("Whole mix", HostGraph::Chain::master,
          stemdeck::SattariFxRack::TargetKind::master);
-    add ("Mic / Vocal Bus", HostGraph::Chain::mic,
+    add ("Microphone", HostGraph::Chain::mic,
          stemdeck::SattariFxRack::TargetKind::channel);
 
     for (int i = 0; i < processorRef.getNumChannels(); ++i)
@@ -89,11 +89,11 @@ void MainPluginEditor::refreshFxScopes()
         const auto letter = juce::String::charToString ((juce_wchar) ('A' + slot));
         auto channelName = processorRef.getChannelDisplayName (i).trim();
         if (channelName.isEmpty()) channelName = "Channel " + letter;
-        add ("Channel " + letter + "  >  " + channelName,
+        add ("Channel " + letter + ", " + channelName,
              HostGraph::channelChain (slot), stemdeck::SattariFxRack::TargetKind::channel);
     }
 
-    static const char* const stemNames[4] = { "Drums", "Bass", "Music", "Vocals" };
+    static const char* const stemNames[4] = { "Drums", "Bass", "Other", "Vocals" };
     for (int i = 0; i < processorRef.getNumChannels(); ++i)
     {
         const int slot = processorRef.getChannelSlot (i);
@@ -101,7 +101,7 @@ void MainPluginEditor::refreshFxScopes()
             || ! juce::isPositiveAndBelow (slot, HostGraph::kNumDecks)) continue;
         const auto letter = juce::String::charToString ((juce_wchar) ('A' + slot));
         for (int stem = 0; stem < HostGraph::kNumStemsPerDeck; ++stem)
-            add ("Channel " + letter + "  >  " + stemNames[stem],
+            add ("Channel " + letter + ", " + stemNames[stem],
                  HostGraph::stemChain (slot, stem), stemdeck::SattariFxRack::TargetKind::stem);
     }
 
@@ -116,16 +116,16 @@ void MainPluginEditor::showFxTargetMenu (int targetKind)
 
     if (targetKind < 0 || targetKind == (int) stemdeck::SattariFxRack::TargetKind::master)
     {
-        menu.addSectionHeader ("MASTER OUTPUT");
-        menu.addItem (masterId, "Master Bus - affects the entire set", true,
+        menu.addSectionHeader ("Whole mix");
+        menu.addItem (masterId, "Whole mix: every channel goes through it", true,
                       selectedChain == (int) HostGraph::Chain::master);
     }
 
     if (targetKind < 0 || targetKind == (int) stemdeck::SattariFxRack::TargetKind::channel)
     {
         if (targetKind < 0) menu.addSeparator();
-        menu.addSectionHeader ("CHANNELS & INPUTS");
-        menu.addItem (micId, "Mic / Vocal Bus", true,
+        menu.addSectionHeader ("Channels");
+        menu.addItem (micId, "Microphone", true,
                       selectedChain == (int) HostGraph::Chain::mic);
         for (int i = 0; i < processorRef.getNumChannels(); ++i)
         {
@@ -135,7 +135,7 @@ void MainPluginEditor::showFxTargetMenu (int targetKind)
             const auto letter = juce::String::charToString ((juce_wchar) ('A' + slot));
             auto name = processorRef.getChannelDisplayName (i).trim();
             if (name.isEmpty()) name = "Channel " + letter;
-            menu.addItem (channelBase + chain, "Channel " + letter + "  -  " + name,
+            menu.addItem (channelBase + chain, "Channel " + letter + ", " + name,
                           true, selectedChain == chain);
         }
     }
@@ -143,8 +143,8 @@ void MainPluginEditor::showFxTargetMenu (int targetKind)
     if (targetKind < 0 || targetKind == (int) stemdeck::SattariFxRack::TargetKind::stem)
     {
         if (targetKind < 0) menu.addSeparator();
-        menu.addSectionHeader ("INDIVIDUAL STEMS");
-        static const char* const stemNames[4] = { "Drums", "Bass", "Music / Other", "Vocals" };
+        menu.addSectionHeader ("One stem");
+        static const char* const stemNames[4] = { "Drums", "Bass", "Other", "Vocals" };
         for (int i = 0; i < processorRef.getNumChannels(); ++i)
         {
             const int slot = processorRef.getChannelSlot (i);
@@ -159,7 +159,7 @@ void MainPluginEditor::showFxTargetMenu (int targetKind)
             const auto letter = juce::String::charToString ((juce_wchar) ('A' + slot));
             auto name = processorRef.getChannelDisplayName (i).trim();
             if (name.isEmpty()) name = "Track";
-            menu.addSubMenu ("Channel " + letter + "  -  " + name, stems);
+            menu.addSubMenu ("Channel " + letter + ", " + name, stems);
         }
     }
 

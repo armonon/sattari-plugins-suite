@@ -130,6 +130,33 @@ inline std::unique_ptr<juce::AudioParameterFloat> percentGainParam (
             }));
 }
 
+// The channel EQ bands. Same ID, range, skew and default as percentGainParam
+// (projects, automation and takes keep their values); only the text a host shows
+// is dB, the same text as the app's own EQ readouts (gainscale::eqTextFromDb).
+inline std::unique_ptr<juce::AudioParameterFloat> eqDbParam (
+    const juce::String& id, const juce::String& name, float minimumDb,
+    float defaultDb)
+{
+    juce::NormalisableRange<float> range (minimumDb, stemdeck::gainscale::kMaxDb);
+    range.setSkewForCentre (0.0f);
+    return std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID (id, 1), name, range,
+        juce::jlimit (minimumDb, stemdeck::gainscale::kMaxDb, defaultDb),
+        juce::AudioParameterFloatAttributes()
+            .withLabel ("dB")
+            .withStringFromValueFunction ([] (float db, int)
+            {
+                return stemdeck::gainscale::eqTextFromDb (db);
+            })
+            .withValueFromStringFunction ([minimumDb] (const juce::String& text)
+            {
+                const auto t = text.trim();
+                if (t.equalsIgnoreCase ("kill")) return minimumDb;
+                return juce::jlimit (minimumDb, stemdeck::gainscale::kMaxDb,
+                                     t.trimCharactersAtStart ("+").getFloatValue());
+            }));
+}
+
 inline std::unique_ptr<juce::AudioParameterFloat> linearPercentParam (
     const juce::String& id, const juce::String& name)
 {

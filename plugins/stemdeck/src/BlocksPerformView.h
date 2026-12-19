@@ -448,10 +448,17 @@ public:
     {
         namespace T = stemdeck::tokens;
         // Not the vocal pink this once used: a stem colour means that stem and nothing else.
-        auto face = tone == Tone::clash ? T::c (T::barText).interpolatedWith (T::c (T::danger), 0.14f) : T::c (T::blockOff);
+        // A clash is said with red ink and a red outline on the plain chip: a pale red
+        // fill still read as the vocals block beside it.
+        auto face = T::c (T::blockOff);
         if (over || down) face = face.darker (down ? 0.10f : 0.04f);
         g.setColour (face);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+        if (tone == Tone::clash)
+        {
+            g.setColour (T::c (T::dangerInk));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), T::radiusControl, 2.0f);
+        }
         auto r = getLocalBounds().reduced (T::gap6, 0);
         g.setColour (T::c (tone == Tone::unsure ? T::warn : tone == Tone::clash ? T::dangerInk : T::fgPrimary));
         g.setFont (T::display (16.0f));
@@ -579,7 +586,11 @@ public:
         const bool off = match.state == BeatMatch::State::off;
         setEnabled (off);
         setTitle (off ? match.text + ". Line up " + letter : match.text.isEmpty() ? juce::String ("Crossfade") : match.text);
-        setTooltip (off ? match.text + ". Press to move " + letter + " onto the other channel's beat and bar." : juce::String());
+        // Unsteady: no button, but say why, since the short label drops the second half.
+        setTooltip (off ? match.text + ". Press to move " + letter + " onto the other channel's beat and bar."
+                    : match.state == BeatMatch::State::unsteady
+                        ? match.text.upToFirstOccurrenceOf (",", false, false) + ", so sync holds it at one tempo. Line up cannot fix that."
+                        : match.text);
         repaint();
     }
     void paintButton (juce::Graphics& g, bool over, bool down) override
@@ -597,8 +608,11 @@ public:
         const auto full = action + ": " + match.text;
         const auto r = getLocalBounds().reduced (T::gap3, 0);
         const bool room = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), full) <= (float) r.getWidth();
-        g.drawText (off ? (room ? full : action) : match.text.isEmpty() ? juce::String ("Crossfade") : match.text,
-                    r, juce::Justification::centred, true);
+        // A sentence too long for the cell keeps its first clause whole, not "...".
+        auto said = match.text.isEmpty() ? juce::String ("Crossfade") : match.text;
+        if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), said) > (float) r.getWidth() && said.contains (","))
+            said = said.upToFirstOccurrenceOf (",", false, false);
+        g.drawText (off ? (room ? full : action) : said, r, juce::Justification::centred, true);
         paintkit::focusRing (g, *this, T::c (T::barText));
     }
 private:
@@ -629,9 +643,18 @@ public:
             g.setColour (T::c (T::barControl).interpolatedWith (T::c (T::barText), down ? 0.25f : over ? 0.12f : 0.0f));
             g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
         }
+        // "Keys match" is a reading, like "Beats line up" beside it. Otherwise a button
+        // that cannot act is outlined like every other bar button that is off, so it does
+        // not read as a label for the crossfader's end.
+        const bool matched = ! keys.can && keys.title.startsWith ("Keys already");
+        if (! keys.can && ! matched)
+        {
+            g.setColour (T::c (T::barControl));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), T::radiusControl, 1.0f);
+        }
         g.setFont (T::ui (T::tSmall, keys.can));
-        g.setColour (T::c (keys.can ? T::barText : T::barTextDim));
-        g.drawText (keys.can ? juce::String ("Match key") : keys.title.startsWith ("Keys already") ? juce::String ("Keys match") : juce::String ("Match key"),
+        g.setColour (T::c (keys.can || matched ? T::barText : T::barTextDim));
+        g.drawText (matched ? juce::String ("Keys match") : juce::String ("Match key"),
                     getLocalBounds().reduced (T::gap3, 0), juce::Justification::centred, true);
         paintkit::focusRing (g, *this, T::c (T::barText));
     }
@@ -659,7 +682,16 @@ public:
     {
         namespace T = stemdeck::tokens;
         const auto r = getLocalBounds().toFloat();
-        if (! isEnabled()) g.beginTransparencyLayer (0.4f);
+        // Disabled reads like every other bar button that is off: an outline, muted words.
+        if (! isEnabled())
+        {
+            g.setColour (T::c (T::barControl));
+            g.drawRoundedRectangle (r.reduced (0.5f), T::radiusControl, 1.0f);
+            g.setColour (T::c (T::barTextDim));
+            g.setFont (T::display (14.0f));
+            g.drawFittedText (caption, getLocalBounds().reduced (T::gap6, 0), juce::Justification::centred, 1);
+            return;
+        }
         g.setColour (T::c (T::barControl));
         g.fillRoundedRectangle (r, T::radiusControl);
         const float cx = r.getCentreX(), x = r.getX() + r.getWidth() * (float) getValue();
@@ -677,7 +709,6 @@ public:
         g.setFont (T::display (14.0f));
         g.drawFittedText (open ? caption : caption + (getValue() < 0.5 ? " lows" : " highs"),
                           getLocalBounds().reduced (T::gap6, 0).withTrimmedBottom (T::gap6), juce::Justification::centred, 1);
-        if (! isEnabled()) g.endTransparencyLayer();
         paintkit::focusRing (g, *this, T::c (T::barText));
     }
 private:

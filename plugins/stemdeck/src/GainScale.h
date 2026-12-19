@@ -72,4 +72,18 @@ inline juce::String percentTextFromDb (float db)
     return juce::String (juce::roundToInt (dbToPercent (db)));
 }
 
+// The EQ readout, in dB, the way a DJ mixer is read: "0 dB" at the centre detent,
+// one decimal below 10 dB ("+3.5 dB", "-6.0 dB"), whole dB above ("-24 dB"), and
+// "Kill" at or below kMinDb. The EQ parameters stay stored in dB as before; only
+// the text changes. The channel page, the mixer and the source page all use this,
+// so the three can never disagree.
+inline juce::String eqTextFromDb (float db)
+{
+    if (db <= kMinDb) return "Kill";
+    if (std::abs (db) < 0.05f) return "0 dB";
+    const auto sign = db > 0.0f ? juce::String ("+") : juce::String ("-");
+    const float mag = std::abs (db);
+    return sign + (mag < 9.95f ? juce::String (mag, 1) : juce::String (juce::roundToInt (mag))) + " dB";
+}
+
 } // namespace stemdeck::gainscale

@@ -263,15 +263,15 @@ private:
     juce::TableListBox table { "library", this };
     juce::TextEditor    searchBox;
     juce::TextEditor    promptBox;                       // AI set builder prompt
-    juce::TextButton    buildSetButton { "Build Set" };
-    juce::TextButton    bpmKeyArrangeButton { "BPM / Key" };
-    juce::TextButton    loadSetButton { "Load A-D" };
+    juce::TextButton    buildSetButton { "Suggest a set" };
+    juce::TextButton    bpmKeyArrangeButton { "Tempo order" };
+    juce::TextButton    loadSetButton { "Load the set" };
     juce::TextButton    addFolderButton { "+ Folder" };
     juce::TextButton    removeFolderButton { "Remove" };
     juce::TextButton    smartCrateButton { "+ Smart crate" };
-    juce::TextButton    clearButton     { "Clean" };
-    juce::TextButton    loadButton      { "Load selected" };
-    juce::TextButton    queueButton     { "Queue selected" };
+    juce::TextButton    clearButton     { "Tidy up" };
+    juce::TextButton    loadButton      { "Load" };
+    juce::TextButton    queueButton     { "Add to Up next" };
     juce::TextButton    previewButton   { "Preview" };
     juce::TextButton    stopPreviewButton { "Stop" };
     juce::Slider        previewPosition;
@@ -304,7 +304,7 @@ private:
     juce::Label         queueTitle;
     juce::Label         queueCount;
     juce::TextButton    queueDisclosureButton { "Show" };
-    juce::TextButton    loadNextButton { "Load Next" };
+    juce::TextButton    loadNextButton { "Load next" };
     juce::TextButton    queuePreviewButton { "Preview" };
     juce::TextButton    queueUpButton { "Up" };
     juce::TextButton    queueDownButton { "Down" };

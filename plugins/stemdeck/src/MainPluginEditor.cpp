@@ -120,8 +120,10 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
 
     // Discoverable Settings gear (advanced tools + showcase toggle live here).
     setupButton (settingsButton);
-    settingsButton.setButtonText (u8 ("\xe2\x9a\x99"));   // gear glyph (UTF-8)
-    settingsButton.setTooltip ("Settings");
+    settingsButton.setButtonText ("Settings");             // read by screen readers; drawn as a gear
+    settingsButton.getProperties().set ("gearIcon", true);
+    settingsButton.setTooltip ("Settings: audio setup, versions, health check, shortcuts");
+    settingsButton.setTitle ("Settings");
     settingsButton.onClick = [this] { showSettingsMenu(); };
     addAndMakeVisible (settingsButton);
 
@@ -256,16 +258,21 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         masterKey.setSelectedId (1, juce::dontSendNotification);
     }
     masterKeyAttachment = std::make_unique<ComboBoxAttachment> (processorRef.parameters(), "masterKey", masterKey);
-    masterKey.setTooltip ("Project key - channels with key MATCH on transpose to sit in key with it");
+    masterKey.setTooltip ("The project key. Channels set to match the key move to it. Off: no channel is moved.");
     setupButton (masterKeyModeButton);
     masterKeyModeButton.setClickingTogglesState (true);
-    masterKeyModeButton.setTooltip ("Project key mode: major or minor (relative keys need no transpose)");
+    masterKeyModeButton.setTooltip ("Major or minor. Choose a project key first.");
+    masterKeyModeButton.setTitle ("Major or minor");
     masterKeyModeButton.onStateChange = [this]
     {
         const auto text = masterKeyModeButton.getToggleState() ? "min" : "maj";
         if (masterKeyModeButton.getButtonText() != text) masterKeyModeButton.setButtonText (text);
     };
     addAndMakeVisible (masterKeyModeButton);
+    // "maj" next to "Off" read as a setting that does something; it does nothing
+    // until a key is chosen, so it is greyed until then.
+    masterKey.onChange = [this] { masterKeyModeButton.setEnabled (masterKey.getSelectedId() > 1); };
+    masterKey.onChange();
     masterKeyModeAttachment = std::make_unique<ButtonAttachment> (processorRef.parameters(), "masterKeyMinor", masterKeyModeButton);
     setupButton (syncAllDecksButton);
     syncAllDecksButton.getProperties().set ("buttonRole", "sync");
@@ -1170,7 +1177,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     arrAddTrackButton.onClick = [this] { showAddArrangementTrackMenu(); };
     addAndMakeVisible (arrAddTrackButton);
     setupButton (keepLastButton);
-    keepLastButton.setButtonText ("Keep 60s");
+    keepLastButton.setButtonText ("Last 60 s");
     keepLastButton.setTooltip ("Save the last 60 seconds of master audio, even when Record was not armed");
     keepLastButton.onClick = [this] { keepRetrospectiveAudio(); };
     addAndMakeVisible (keepLastButton);

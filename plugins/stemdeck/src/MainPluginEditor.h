@@ -1086,7 +1086,7 @@ private:
     juce::Label libraryMetaLabel;   // shows BPM / key / duration for hovered file
     juce::TextButton revealRecordingButton { "Reveal" };
     juce::TextButton reloadIntoDecksButton { "Reload to Channels" };
-    juce::TextButton bounceEditsButton { "Bounce Edits" };
+    juce::TextButton bounceEditsButton { "Bounce edits" };
     juce::TextButton snapToggleButton { "Snap" };
     juce::TextButton razorButton { "Razor" };
     juce::TextButton arrAutomationButton { "Automation" };
@@ -1159,7 +1159,7 @@ private:
 
     // BLOCKS arrange surface (MainPluginEditor_BlocksArrange.cpp).
     stemdeck::blocks::BlocksArrangeView blocksArrange;
-    juce::TextButton arrangeBlocksButton { "Blocks" };
+    juce::TextButton arrangeBlocksButton { juce::String::fromUTF8 ("\xe2\x86\x90 Blocks") };
     bool arrangeDetailOpen = false;             // the full track timeline is showing
     int blockLane = -1, blockClip = -1;         // selected block
     double blockDragFrom = 0.0;                 // where the dragged edge was

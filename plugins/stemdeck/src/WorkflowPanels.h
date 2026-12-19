@@ -11,9 +11,9 @@ namespace workflow_detail
 inline void styleButton (juce::TextButton& button)
 {
     button.setColour (juce::TextButton::buttonColourId, tokens::c (tokens::bgControl));
-    button.setColour (juce::TextButton::buttonOnColourId, tokens::c (tokens::deckA).withAlpha (0.30f));
+    button.setColour (juce::TextButton::buttonOnColourId, tokens::c (tokens::selected));
     button.setColour (juce::TextButton::textColourOffId, tokens::c (tokens::fgSecondary));
-    button.setColour (juce::TextButton::textColourOnId, tokens::c (tokens::fgPrimary));
+    button.setColour (juce::TextButton::textColourOnId, tokens::c (tokens::barText));
 }
 
 inline void drawPanelBackground (juce::Graphics& g, juce::Rectangle<int> bounds,
@@ -23,10 +23,10 @@ inline void drawPanelBackground (juce::Graphics& g, juce::Rectangle<int> bounds,
     g.fillAll (tokens::c (tokens::bgApp));
     auto header = bounds.reduced (20).removeFromTop (58);
     g.setColour (tokens::c (tokens::fgPrimary));
-    g.setFont (juce::FontOptions (21.0f, juce::Font::bold));
+    g.setFont (tokens::display (22.0f));     // the same title face as every Blocks page
     g.drawText (title, header.removeFromTop (30), juce::Justification::centredLeft);
-    g.setColour (tokens::c (tokens::fgTertiary));
-    g.setFont (juce::FontOptions (11.0f));
+    g.setColour (tokens::c (tokens::fgMuted));
+    g.setFont (tokens::ui (tokens::tBody));
     g.drawText (subtitle, header, juce::Justification::centredLeft);
 }
 } // namespace workflow_detail
@@ -39,31 +39,37 @@ public:
         : directory (std::move (snapshotsDirectory)), list ("Session history", this)
     {
         setSize (680, 520);
-        setTitle ("Session History");
-        setDescription ("Browse restore points, keep notes, or restore a selected snapshot.");
+        setTitle ("Earlier versions");
+        setDescription ("Versions of this project you kept. Add a note to one, or go back to it.");
 
         list.setRowHeight (50);
         list.setColour (juce::ListBox::backgroundColourId, tokens::c (tokens::bgWell));
         list.setColour (juce::ListBox::outlineColourId, tokens::c (tokens::borderSubtle));
         list.setOutlineThickness (1);
+        list.getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, tokens::c (tokens::fgFaint));   // was JUCE's default blue
         addAndMakeVisible (list);
 
         note.setMultiLine (true);
         note.setReturnKeyStartsNewLine (true);
-        note.setTextToShowWhenEmpty ("Add a note for this restore point...",
+        note.setTextToShowWhenEmpty (juce::String::fromUTF8 ("Add a note to this version\xe2\x80\xa6"),
                                      tokens::c (tokens::fgMuted));
         note.setColour (juce::TextEditor::backgroundColourId, tokens::c (tokens::bgWell));
         note.setColour (juce::TextEditor::textColourId, tokens::c (tokens::fgPrimary));
         note.setColour (juce::TextEditor::outlineColourId, tokens::c (tokens::borderSubtle));
         note.setAccessible (true);
-        note.setTitle ("Snapshot note");
+        note.setTitle ("Note for this version");
         addAndMakeVisible (note);
 
-        configure (create, "New Snapshot");
-        configure (restore, "Restore");
-        configure (saveNote, "Save Note");
-        configure (reveal, "Reveal");
+        configure (create, "Keep a version");
+        create.setTooltip ("Keep the project as it is now, to come back to");
+        configure (restore, "Go back to this");
+        restore.setTooltip ("Open the chosen version in place of the project now");
+        configure (saveNote, "Save note");
+        saveNote.setTooltip ("Keep the note with the chosen version");
+        configure (reveal, "Show file");
+        reveal.setTooltip ("Show the version's file on disk");
         configure (remove, "Delete");
+        remove.setTooltip ("Delete the chosen version");
         remove.setColour (juce::TextButton::textColourOffId, tokens::c (tokens::meterHot));
 
         create.onClick = [this] { if (onCreate) onCreate(); };
@@ -77,7 +83,9 @@ public:
             if (auto file = selectedFile(); file.existsAsFile())
             {
                 noteFileFor (file).replaceWithText (note.getText());
-                if (onStatus) onStatus ("Saved snapshot note");
+                noteLines.set (list.getSelectedRow(), juce::StringArray::fromLines (note.getText().trim())[0]);
+                list.repaintRow (list.getSelectedRow());
+                if (onStatus) onStatus ("Note saved");
             }
         };
         reveal.onClick = [this]
@@ -107,6 +115,11 @@ public:
         {
             return a.getLastModificationTime() > b.getLastModificationTime();
         });
+        noteLines.clear();
+        for (const auto& f : files)
+            noteLines.add (noteFileFor (f).existsAsFile()
+                               ? juce::StringArray::fromLines (noteFileFor (f).loadFileAsString().trim())[0]
+                               : juce::String());
         list.updateContent();
         if (! files.isEmpty() && list.getSelectedRow() < 0)
             list.selectRow (0);
@@ -117,15 +130,15 @@ public:
     void paint (juce::Graphics& g) override
     {
         workflow_detail::drawPanelBackground (
-            g, getLocalBounds(), "Session History",
-            files.isEmpty() ? "No restore points yet"
-                            : juce::String (files.size())
-                                + juce::String::fromUTF8 (" restore points  \xe2\x80\xa2  newest first"));
-        g.setColour (tokens::c (tokens::fgTertiary));
-        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
-        g.drawText ("RESTORE POINTS", list.getBounds().translated (0, -20),
+            g, getLocalBounds(), "Earlier versions",
+            files.isEmpty() ? "None kept yet. Keep a version before a big change."
+                            : juce::String (files.size()) + (files.size() == 1 ? " version" : " versions")
+                                + juce::String::fromUTF8 (", newest first"));
+        g.setColour (tokens::c (tokens::fgSecondary));
+        g.setFont (tokens::ui (tokens::tCaption + 1.0f, true));
+        g.drawText ("Versions", list.getBounds().translated (0, -20),
                     juce::Justification::centredLeft);
-        g.drawText ("NOTE", note.getBounds().translated (0, -20),
+        g.drawText ("Note", note.getBounds().translated (0, -20),
                     juce::Justification::centredLeft);
     }
 
@@ -134,6 +147,7 @@ public:
         auto bounds = getLocalBounds().reduced (20);
         bounds.removeFromTop (78);
         auto buttons = bounds.removeFromBottom (34);
+        bounds.removeFromBottom (tokens::gap9);              // the actions sat flush on the list
         auto noteArea = bounds.removeFromRight (238);
         bounds.removeFromRight (12);
         list.setBounds (bounds);
@@ -141,13 +155,12 @@ public:
 
         create.setBounds (buttons.removeFromLeft (118));
         buttons.removeFromLeft (8);
-        restore.setBounds (buttons.removeFromLeft (90));
+        restore.setBounds (buttons.removeFromLeft (112));
         buttons.removeFromLeft (8);
         saveNote.setBounds (buttons.removeFromLeft (94));
         buttons.removeFromLeft (8);
         reveal.setBounds (buttons.removeFromLeft (76));
-        buttons.removeFromLeft (8);
-        remove.setBounds (buttons.removeFromLeft (76));
+        remove.setBounds (buttons.removeFromRight (76));   // the one that cannot be undone stands apart
     }
 
 private:
@@ -167,24 +180,29 @@ private:
         auto area = juce::Rectangle<int> (0, 0, width, height).reduced (7, 5);
         if (selected)
         {
-            g.setColour (tokens::activeFill (tokens::c (tokens::deckA)));
+            g.setColour (tokens::c (tokens::bgControlHover));
             g.fillRoundedRectangle (area.toFloat(), tokens::radiusControl);
         }
-        g.setColour (tokens::c (selected ? tokens::fgPrimary : tokens::fgSecondary));
-        g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+        // The row says when, then the note: the old title was the file's stamp
+        // ("2026-12-18 05-32-16") with the same time again underneath.
+        g.setColour (tokens::c (tokens::fgPrimary));
+        g.setFont (tokens::ui (tokens::tBody, true));
         auto text = area.reduced (10, 4);
-        g.drawText (displayName (file), text.removeFromTop (21),
-                    juce::Justification::centredLeft, true);
-        g.setColour (tokens::c (tokens::fgMuted));
-        g.setFont (juce::FontOptions (9.5f));
         // Time::formatted goes through wcsftime, which fails on any non-ASCII
         // character in the C locale; JUCE then grows its buffer forever (the
         // history page hung on the first saved version). Format each part in
         // ASCII and put the bullet in afterwards.
         const auto when = file.getLastModificationTime();
-        g.drawText (when.formatted ("%b %d, %Y") + juce::String::fromUTF8 ("  \xe2\x80\xa2  ")
+        const auto noteLine = noteLines[row];
+        // A version without a note shows its time alone, centred: "No note" under every
+        // row was noise that hid the rows that do have one.
+        g.drawText (when.formatted ("%a %b %d, %Y") + juce::String::fromUTF8 ("  \xe2\x80\xa2  ")
                         + when.formatted ("%I:%M %p"),
-                    text, juce::Justification::centredLeft);
+                    noteLine.isEmpty() ? text : text.removeFromTop (21), juce::Justification::centredLeft, true);
+        if (noteLine.isEmpty()) return;
+        g.setColour (tokens::c (tokens::fgSecondary));
+        g.setFont (tokens::ui (tokens::tCaption + 1.0f));
+        g.drawText (noteLine, text, juce::Justification::centredLeft, true);
     }
 
     void configure (juce::TextButton& button, const juce::String& label)
@@ -232,6 +250,7 @@ private:
 
     juce::File directory;
     juce::Array<juce::File> files;
+    juce::StringArray noteLines;   // first line of each version's note, read in refresh()
     juce::ListBox list;
     juce::TextEditor note;
     juce::TextButton create, restore, saveNote, reveal, remove;
@@ -243,20 +262,26 @@ public:
     explicit DiagnosticsPanel (juce::String reportText) : report (std::move (reportText))
     {
         setSize (680, 520);
-        setTitle ("Songboard Diagnostics");
-        setDescription ("A privacy-safe technical report for troubleshooting.");
+        setTitle ("Health check");
+        setDescription ("A report on how Songboard is running, to send when something goes wrong. No audio or file paths.");
         text.setMultiLine (true);
         text.setReadOnly (true);
         text.setScrollbarsShown (true);
-        text.setText (report, false);
+        // Colours before the text: TextEditor colours text as it is inserted, so text
+        // set first came out in the default white, unreadable on the light well.
         text.setColour (juce::TextEditor::backgroundColourId, tokens::c (tokens::bgWell));
-        text.setColour (juce::TextEditor::textColourId, tokens::c (tokens::fgSecondary));
+        text.setColour (juce::TextEditor::textColourId, tokens::c (tokens::fgPrimary));
         text.setColour (juce::TextEditor::outlineColourId, tokens::c (tokens::borderSubtle));
+        text.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::plain));
+        text.setText (report, false);
+        text.setTitle ("Health report");
         addAndMakeVisible (text);
         workflow_detail::styleButton (copy);
         workflow_detail::styleButton (save);
-        copy.setButtonText ("Copy Report");
+        copy.setButtonText ("Copy report");
+        copy.setTooltip ("Copy the report to paste into an email or message");
         save.setButtonText (juce::String::fromUTF8 ("Save\xe2\x80\xa6"));
+        save.setTooltip ("Save the report as a text file");
         copy.onClick = [this]
         {
             juce::SystemClipboard::copyTextToClipboard (report);
@@ -272,8 +297,8 @@ public:
     void paint (juce::Graphics& g) override
     {
         workflow_detail::drawPanelBackground (
-            g, getLocalBounds(), "Diagnostics",
-            "No audio or personal file paths are included.");
+            g, getLocalBounds(), "Health check",
+            "To send when something goes wrong. No audio or personal file paths are in it.");
     }
 
     void resized() override
@@ -342,8 +367,15 @@ public:
             "Step " + juce::String (page + 1) + " of 4");
         auto area = getLocalBounds().reduced (42);
         area.removeFromTop (102);
-        g.setColour (tokens::c (tokens::fgPrimary));   // channel colours are stem colours: not here
-        g.fillRoundedRectangle (area.removeFromTop (5).toFloat(), 2.5f);
+        // Progress: a light track with one ink segment per step done, so step 1
+        // does not read as finished. Channel colours are stem colours: not here.
+        {
+            auto track = area.removeFromTop (5).toFloat();
+            g.setColour (tokens::c (tokens::bgWell2));
+            g.fillRoundedRectangle (track, 2.5f);
+            g.setColour (tokens::c (tokens::fgPrimary));
+            g.fillRoundedRectangle (track.withWidth (track.getWidth() * (float) (page + 1) / 4.0f), 2.5f);
+        }
         area.removeFromTop (25);
         g.setColour (tokens::c (tokens::fgPrimary));
         g.setFont (juce::FontOptions (26.0f, juce::Font::bold));
@@ -356,7 +388,7 @@ public:
                           juce::Justification::topLeft, 5);
         g.setColour (tokens::c (tokens::fgMuted));
         g.setFont (juce::FontOptions (11.0f));
-        g.drawText ("You can open this guide again from Tools, Guide.",
+        g.drawText ("Open this guide again any time: Tools, then Guide.",
                     area.removeFromBottom (35), juce::Justification::centredLeft);
     }
 
@@ -373,7 +405,7 @@ private:
     void update()
     {
         back.setEnabled (page > 0);
-        next.setButtonText (page == 3 ? "Get Started" : "Continue");
+        next.setButtonText (page == 3 ? "Start" : "Continue");
         repaint();
     }
 
@@ -395,34 +427,34 @@ public:
     explicit PerformanceFlowPanel (State initial) : state (std::move (initial))
     {
         setSize (720, 590);
-        setTitle ("Performance Flow");
-        setDescription ("Transitions, adaptive FX, live looping, rehearsal and emergency continuity.");
-        setupCombo (recipe, { "Smooth Blend", "Bass Swap", "Drum Bridge", "Vocal Handoff" }, state.recipe + 1);
-        setupCombo (length, { "4 Bars", "8 Bars", "16 Bars" }, state.length + 1);
-        setupCombo (macro, { "Build", "Echo Out", "Space Bloom", "Filter Lift" }, state.macro + 1);
-        setupCombo (loopLength, { "1 Bar", "2 Bars", "4 Bars", "8 Bars" },
+        setTitle ("Transitions and looper");
+        setDescription ("Automatic transitions, effects that build, a looper for the whole mix, and a check before you play.");
+        setupCombo (recipe, { "Smooth blend", "Swap the bass", "Bridge on drums", "Hand over the vocal" }, state.recipe + 1);
+        setupCombo (length, { "4 bars", "8 bars", "16 bars" }, state.length + 1);
+        setupCombo (macro, { "Build", "Echo out", "Open up the space", "Lift the filter" }, state.macro + 1);
+        setupCombo (loopLength, { "1 bar", "2 bars", "4 bars", "8 bars" },
                     state.loopBars == 1 ? 1 : state.loopBars == 2 ? 2 : state.loopBars == 8 ? 4 : 3);
-        recipe.setTitle ("Transition recipe"); length.setTitle ("Transition length");
-        macro.setTitle ("Adaptive effects profile"); loopLength.setTitle ("Loop capture length");
-        setupButton (runTransition, "Run Transition");
-        setupButton (capture, "Capture Loop"); setupButton (play, "Play / Stop");
-        setupButton (overdub, "Overdub"); setupButton (clear, "Clear");
-        setupButton (refresh, "Run Rehearsal Check"); setupButton (safe, state.safeMode ? "Leave Safe Mode" : "Safe Now");
-        stemMorph.setButtonText ("Morph separated stems");
-        autoContinuity.setButtonText ("Automatic emergency continuity");
-        stemMorph.setTitle ("Stem morphing");
-        autoContinuity.setTitle ("Automatic emergency continuity");
+        recipe.setTitle ("Kind of transition"); length.setTitle ("Transition length");
+        macro.setTitle ("Effect that follows the music"); loopLength.setTitle ("Loop length");
+        setupButton (runTransition, "Play the transition");
+        setupButton (capture, "Loop the mix"); setupButton (play, "Play or stop");
+        setupButton (overdub, "Add to it"); setupButton (clear, "Clear");
+        setupButton (refresh, "Check again"); setupButton (safe, state.safeMode ? "Effects back on" : "Safe sound now");
+        stemMorph.setButtonText ("Blend stem by stem");
+        autoContinuity.setButtonText ("Keep playing if something fails");
+        stemMorph.setTitle ("Blend stem by stem");
+        autoContinuity.setTitle ("Keep playing if something fails");
         for (auto* toggle : { &stemMorph, &autoContinuity })
         {
             toggle->setColour (juce::ToggleButton::textColourId, tokens::c (tokens::fgSecondary));
-            toggle->setColour (juce::ToggleButton::tickColourId, tokens::c (tokens::deckA));
+            toggle->setColour (juce::ToggleButton::tickColourId, tokens::c (tokens::selected));
             toggle->setColour (juce::ToggleButton::tickDisabledColourId, tokens::c (tokens::fgMuted));
             addAndMakeVisible (*toggle);
         }
         stemMorph.setToggleState (state.stemMorph, juce::dontSendNotification);
         autoContinuity.setToggleState (state.automaticContinuity, juce::dontSendNotification);
         report.setMultiLine (true); report.setReadOnly (true); report.setScrollbarsShown (true);
-        report.setTitle ("Rehearsal readiness report");
+        report.setTitle ("Before you play");
         report.setDescription ("Show readiness score, live looper state, continuity state, and recommended actions");
         report.setColour (juce::TextEditor::backgroundColourId, tokens::c (tokens::bgWell));
         report.setColour (juce::TextEditor::textColourId, tokens::c (tokens::fgSecondary));
@@ -447,15 +479,15 @@ public:
     void updateState (State next)
     {
         state = std::move (next);
-        safe.setButtonText (state.safeMode ? "Leave Safe Mode" : "Safe Now");
+        safe.setButtonText (state.safeMode ? "Effects back on" : "Safe sound now");
         juce::String text;
-        text << "READINESS  " << state.rehearsal.score << "/100\n";
-        text << "LOOPER  " << state.looperStatus << "\n";
-        text << "CONTINUITY  " << state.continuityStatus << "\n\n";
+        text << "Ready: " << state.rehearsal.score << " of 100\n";
+        text << "Looper: " << state.looperStatus << "\n";
+        text << "If something fails: " << state.continuityStatus << "\n\n";
         for (const auto& finding : state.rehearsal.findings)
         {
-            const auto tag = finding.severity == performance::FindingSeverity::critical ? "FIX"
-                           : finding.severity == performance::FindingSeverity::warning ? "CHECK" : "INFO";
+            const auto tag = finding.severity == performance::FindingSeverity::critical ? "Fix:"
+                           : finding.severity == performance::FindingSeverity::warning ? "Check:" : "Note:";
             text << tag << "  " << finding.title << "\n     " << finding.action << "\n";
         }
         report.setText (text, false);
@@ -464,16 +496,20 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        workflow_detail::drawPanelBackground (g, getLocalBounds(), "Performance Flow",
-            "One stage surface for musical automation and recovery.");
-        g.setColour (tokens::c (tokens::fgTertiary));
-        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
-        for (const auto& item : std::array<std::pair<juce::String, juce::Rectangle<int>>, 4> {{
-            { "TRANSITION DESIGNER", recipe.getBounds().translated (0, -18) },
-            { "ADAPTIVE FX", macro.getBounds().translated (0, -18) },
-            { "LIVE LOOPER", loopLength.getBounds().translated (0, -18) },
-            { "REHEARSAL + CONTINUITY", report.getBounds().translated (0, -18) } }})
-            g.drawText (item.first, item.second, juce::Justification::centredLeft);
+        workflow_detail::drawPanelBackground (g, getLocalBounds(), "Transitions and looper",
+            "Hands-free moves for the mix. Each one is recorded like any other move.");
+        g.setColour (tokens::c (tokens::fgPrimary));
+        g.setFont (tokens::display (tokens::tSmall));
+        // Each heading sits in the gap ABOVE its row. They used to be centred on the
+        // row's top edge, so the controls covered their lower half.
+        for (const auto& item : std::array<std::pair<juce::String, juce::Component*>, 4> {{
+            { "Transition", &recipe }, { "Effect that follows the music", &macro },
+            { "Looper", &loopLength }, { "Before you play", &report } }})
+        {
+            const auto r = item.second->getBounds();
+            g.drawText (item.first, juce::Rectangle<int> (r.getX(), r.getY() - 22, getWidth() - r.getX() - 20, 18),
+                        juce::Justification::centredLeft);
+        }
     }
 
     void resized() override
@@ -482,8 +518,8 @@ public:
         auto transition = area.removeFromTop (36);
         recipe.setBounds (transition.removeFromLeft (150)); transition.removeFromLeft (8);
         length.setBounds (transition.removeFromLeft (100)); transition.removeFromLeft (8);
-        stemMorph.setBounds (transition.removeFromLeft (190)); transition.removeFromLeft (8);
-        runTransition.setBounds (transition.removeFromLeft (132));
+        stemMorph.setBounds (transition.removeFromLeft (170)); transition.removeFromLeft (8);
+        runTransition.setBounds (transition.removeFromLeft (150));
         area.removeFromTop (30);
         auto fx = area.removeFromTop (36); macro.setBounds (fx.removeFromLeft (180));
         area.removeFromTop (30);
@@ -495,9 +531,9 @@ public:
         clear.setBounds (loops.removeFromLeft (66));
         area.removeFromTop (30);
         auto bottom = area.removeFromBottom (36);
-        autoContinuity.setBounds (bottom.removeFromLeft (224)); bottom.removeFromLeft (8);
-        safe.setBounds (bottom.removeFromLeft (112)); bottom.removeFromLeft (8);
-        refresh.setBounds (bottom.removeFromLeft (160));
+        autoContinuity.setBounds (bottom.removeFromLeft (240)); bottom.removeFromLeft (8);
+        safe.setBounds (bottom.removeFromLeft (130)); bottom.removeFromLeft (8);
+        refresh.setBounds (bottom.removeFromLeft (120));
         area.removeFromBottom (8); report.setBounds (area);
     }
 

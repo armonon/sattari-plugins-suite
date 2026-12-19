@@ -187,14 +187,14 @@ void MainPluginEditor::showSessionHistory()
         {
             if (safe == nullptr)
                 return;
-            safe->checkpointSessionUndo ("Restore session history");
+            safe->checkpointSessionUndo ("Go back to an earlier version");
             safe->createSessionSnapshot();
             if (auto xml = juce::XmlDocument::parse (file))
                 safe->restoreProjectState (
                     juce::ValueTree::fromXml (*xml),
                     file.getFileNameWithoutExtension());
             else
-                safe->recordStatus.setText ("Snapshot could not be read",
+                safe->recordStatus.setText ("That version could not be read",
                                             juce::dontSendNotification);
         });
     };
@@ -202,9 +202,8 @@ void MainPluginEditor::showSessionHistory()
     {
         juce::AlertWindow::showOkCancelBox (
             juce::AlertWindow::WarningIcon,
-            "Delete Restore Point?",
-            "Delete " + file.getFileNameWithoutExtension()
-                + "? This removes only the snapshot, not its source audio.",
+            "Delete this version?",
+            "This deletes the kept version and its note. Your songs and recordings stay.",
             "Delete", "Cancel", nullptr,
             juce::ModalCallbackFunction::create ([safe, safePanel, file] (int result)
             {

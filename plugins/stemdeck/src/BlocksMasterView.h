@@ -63,6 +63,7 @@ public:
             r.solo.setTitle ("Solo " + stemName (s) + ", every channel");
             r.mute.onClick = [this, s] { if (callbacks.onStemMute) callbacks.onStemMute (s); };
             r.solo.onClick = [this, s] { if (callbacks.onStemSolo) callbacks.onStemSolo (s); };
+            r.mute.setShowsState (true); r.solo.setShowsState (true);
             for (auto* c : { (juce::Component*) &r.level, (juce::Component*) &r.mute, (juce::Component*) &r.solo }) addAndMakeVisible (*c);
         }
         tone (level,      "Level",    "The level of the whole mix. Double-click for 0 dB.", true,  kUnityLevel);
@@ -78,7 +79,12 @@ public:
         {
             auto& b = target[(size_t) t];
             b.setButtonText (targets[t]); b.setTitle (juce::String (targets[t]) + ". " + hints[t]); b.setTooltip (hints[t]);
-            b.onClick = [this, t] { if (callbacks.onTarget) callbacks.onTarget (t); };
+            // One choice of four: picking a target while auto master is off turns it on.
+            b.onClick = [this, t]
+            {
+                if (! facts.autoOn && callbacks.onToggleAuto) callbacks.onToggleAuto();
+                if (callbacks.onTarget) callbacks.onTarget (t);
+            };
             addAndMakeVisible (b);
         }
         static constexpr const char* exportNames[] { "As is", "-16", "-14", "-9" };
@@ -98,7 +104,8 @@ public:
         }
         exportTarget[0].setComponentID ("export-loudness-as-is");
         button (close,    "Back to the board", {}, &Callbacks::onClose);
-        button (autoOn,   "Auto master", "Balances and levels the mix towards the target you pick", &Callbacks::onToggleAuto);
+        button (autoOn,   "Auto master off", "Auto master off. Pick Streaming, Club or Warm to balance and level the mix towards that target.", &Callbacks::onToggleAuto);
+        autoOn.onClick = [this] { if (facts.autoOn && callbacks.onToggleAuto) callbacks.onToggleAuto(); };   // "Off" only turns it off
         button (mono,     "Hear it in mono", "Checks how the mix holds up on one speaker. Your recording stays stereo.", &Callbacks::onMono);
         button (quieter,  "Quieter speakers", "12 dB down, in the speakers only", &Callbacks::onQuieter);
         button (silent,   "Silent speakers", "Speakers off. Recording carries on.", &Callbacks::onSilent);
@@ -107,6 +114,7 @@ public:
         button (tools,    "Tools", "Project files, timing, microphone, MIDI and plug-ins", &Callbacks::onTools);
         button (exportMix, "Export mix", "Turn the mix into a finished file, at the export loudness picked above", &Callbacks::onExport);
         exportMix.setComponentID ("master-export");
+        for (auto* b : { &mono, &quieter, &silent }) b->setShowsState (true);
         restart.setComponentID ("restart-loudness");
     }
 
@@ -118,8 +126,8 @@ public:
             stems[s].mute.setOn (f.stemMuted[s]); stems[s].solo.setOn (f.stemSolo[s]);
         }
         for (size_t t = 0; t < tones.size(); ++t) tones[t].show (f.tone[t], f.toneText[t]);
-        autoOn.setOn (f.autoOn); autoOn.setButtonText (f.autoOn ? "On" : "Off");
-        for (int t = 0; t < kTargets; ++t) { target[(size_t) t].setOn (f.autoTarget == t); target[(size_t) t].setEnabled (f.autoOn); }
+        autoOn.setOn (! f.autoOn);
+        for (int t = 0; t < kTargets; ++t) target[(size_t) t].setOn (f.autoOn && f.autoTarget == t);
         tones[autoAmount].setEnabled (f.autoOn);
         tones[autoAmount].setAlpha (f.autoOn ? 1.0f : 0.45f);
         mono.setOn (f.mono); quieter.setOn (f.quieter); silent.setOn (f.silent);
@@ -134,6 +142,7 @@ public:
     juce::Slider& stemSlider (int s) { return stems[(size_t) s].level; }
     juce::Button& muteButton (int s) { return stems[(size_t) s].mute; }
     juce::Button& autoButton() { return autoOn; }
+    juce::Button& targetButton (int t) { return target[(size_t) juce::jlimit (0, kTargets - 1, t)]; }
     juce::Button& monoButton() { return mono; }
     juce::Button& toolsButton() { return tools; }
     juce::Button& putBackButton() { return putBack; }
@@ -143,9 +152,9 @@ public:
         namespace T = stemdeck::tokens;
         namespace L = stemdeck::layout;
         auto area = getLocalBounds();
-        foot = area.removeFromBottom (60);
+        foot = area.removeFromBottom (T::actionBarHeight);
         area.reduce (kMargin, 0);
-        auto top = area.removeFromTop (52);
+        auto top = area.removeFromTop (T::pageHeaderHeight);
         placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
@@ -230,7 +239,7 @@ public:
     }
 
 private:
-    static constexpr int kMargin = 24, kGap = 24, kTitle = 24;
+    static constexpr int kMargin = stemdeck::tokens::pageMargin, kGap = 24, kTitle = 24;
     // Where the sliders' own resting points sit in 0..1; the editor sets the real ones.
     static constexpr double kUnityLevel = 0.5, kDefaultCeiling = 0.9;
 
@@ -287,16 +296,17 @@ private:
             g.setColour (T::c (T::fgMuted)); g.setFont (T::ui (T::tSmall));
             g.drawText (small, cell, juce::Justification::topLeft, true);
         };
-        auto lu = [] (double v) { return v > -70.0 ? juce::String (v, 1) : juce::String ("-"); };
+        const auto none = juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));   // an em dash: no reading yet
+        auto lu = [none] (double v) { return v > -70.0 ? juce::String (v, 1) : none; };
         line (sounding ? juce::String (facts.lufsNow, 1) : juce::String ("Silent"), sounding ? "LUFS, loudness now" : "nothing is playing", 40.0f, 72);
         line (lu (facts.lufsWhole), "LUFS, the whole mix so far", 22.0f, 50);
         const bool over = facts.truePeakMaxDb > facts.ceilingDb + 0.05;
-        line (facts.truePeakMaxDb > -90.0 ? juce::String (facts.truePeakMaxDb, 1) : juce::String ("-"),
+        line (facts.truePeakMaxDb > -90.0 ? juce::String (facts.truePeakMaxDb, 1) : none,
               over ? "dBTP, highest peak: over the ceiling" : "dBTP, highest peak", 22.0f, 50, over);
         line (facts.reductionDb > 0.1f ? juce::String (facts.reductionDb, 1) + " dB" : juce::String ("Resting"),
               facts.reductionDb > 6.0f ? "limiter is working hard: lower the level" : facts.reductionDb > 0.1f ? "held back by the limiter" : "limiter", 22.0f, 50);
         line (lu (facts.lufsShort), "LUFS, the last 3 seconds", 22.0f, 50);
-        line (facts.range > 0.05 ? juce::String (facts.range, 1) : juce::String ("-"), "LU, quiet-to-loud range", 22.0f, 50);
+        line (facts.range > 0.05 ? juce::String (facts.range, 1) : none, "LU, quiet-to-loud range", 22.0f, 50);
         if (sounding)
             line (facts.correlation < 0.0f ? "Thin in mono" : facts.correlation < 0.3f ? "Wide" : "Safe in mono",
                   facts.correlation < 0.0f ? "parts cancel out on one speaker" : "stereo", 22.0f, 50);

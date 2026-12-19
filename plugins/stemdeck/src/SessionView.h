@@ -18,7 +18,8 @@
  * Callback-driven like MixerView: the view owns no engine state. Columns are
  * channel LIST positions; the editor translates to slots at the boundary.
  */
-class SessionView final : public juce::Component
+class SessionView final : public juce::Component,
+                          public juce::TooltipClient
 {
 public:
     static constexpr int numScenes = 8;
@@ -100,7 +101,7 @@ public:
         // Launch quantize (segmented).
         g.setFont (T::ui (T::tSmall));
         g.setColour (T::c (T::fgMuted));
-        g.drawText ("Clips start on the next", quantumRect.withHeight (16).translated (0, -17),
+        g.drawText ("Clips wait for the next", quantumRect.withHeight (16).translated (0, -17),
                     juce::Justification::centredLeft);
         const int q = getQuantum ? getQuantum() : 4;
         for (size_t i = 0; i < quantumCells.size(); ++i)
@@ -178,7 +179,9 @@ public:
                     continue;
                 }
 
-                g.setColour (T::c (playing ? T::blockInk : T::blockDrm).withMultipliedBrightness (hover && ! playing ? 0.96f : 1.0f));
+                // A clip is a piece of a whole channel, not a stem: ink when it plays, the control
+                // face when it waits. A stem colour here read as "drums" (2026-12-18 UX review).
+                g.setColour (T::c (playing ? T::blockInk : hover ? T::bgControlHover : T::bgWell2));
                 g.fillRoundedRectangle (r, T::radiusControl);
                 if (queued && blinkOn)
                 {
@@ -206,7 +209,7 @@ public:
                     auto bar = r.reduced (4.0f, 0.0f).removeFromBottom (3.0f);
                     g.setColour (T::c (T::bgApp).withAlpha (0.35f));
                     g.fillRect (bar);
-                    g.setColour (T::c (T::blockBas));
+                    g.setColour (T::c (T::bgApp));
                     g.fillRect (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, st.progress)));
                 }
             }
@@ -217,7 +220,17 @@ public:
             g.setColour (T::c (T::bgControl).withAlpha (active ? 1.0f : 0.5f));
             g.fillRoundedRectangle (sr, T::radiusControl);
             const auto glyph = st.stopping && blinkOn ? T::c (T::selected) : T::c (T::fgSecondary).withAlpha (active ? 1.0f : 0.45f);
-            drawStopGlyph (g, sr.withSizeKeepingCentre (9.0f, 9.0f), glyph);
+            // Glyph plus a word: an icon alone read as a disabled checkbox.
+            {
+                g.setFont (T::ui (T::tCaption));
+                const auto label = juce::String ("Stop");
+                const float tw = (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), label);
+                auto content = sr.withSizeKeepingCentre (juce::jmin (sr.getWidth(), 9.0f + 6.0f + tw), sr.getHeight());
+                drawStopGlyph (g, content.removeFromLeft (9.0f).withSizeKeepingCentre (9.0f, 9.0f), glyph);
+                content.removeFromLeft (6.0f);
+                g.setColour (T::c (T::fgSecondary).withAlpha (active ? 1.0f : 0.45f));
+                g.drawText (label, content, juce::Justification::centredLeft, false);
+            }
         }
 
         // ── Scene launch column ─────────────────────────────────────────────
@@ -290,6 +303,28 @@ public:
         repaint();
     }
 
+    juce::String getTooltip() override
+    {
+        const auto p = getMouseXYRelative();
+        if (stopAllRect.contains (p)) return "Stop every clip at the next wait point (Esc)";
+        for (size_t i = 0; i < quantumCells.size(); ++i)
+            if (quantumCells[i].contains (p))
+                return "A clip you launch starts at the next " + juce::String (i == 0 ? "moment, with no wait" : "point like this, so it stays in time");
+        const int columns = getNumColumns ? getNumColumns() : 0;
+        for (int c = 0; c < columns; ++c)
+            if (stopRect (c).contains (p)) return "Stop this channel's clip at the next wait point";
+        for (int sc = 0; sc < numScenes; ++sc)
+            if (sceneRect (sc).contains (p)) return "Play this row on every channel. Right-click to rename it. Keys 1-8";
+        int c = -1, sc = -1;
+        if (hitCell (p, c, sc))
+        {
+            const auto cell = getCell ? getCell (c, sc) : Cell {};
+            if (cell.valid) return "Play this clip. Right-click for more";
+            if (getColumn && getColumn (c).canGrab) return "Grab what this channel is playing into this slot as a clip";
+        }
+        return {};
+    }
+
     bool keyPressed (const juce::KeyPress& key) override
     {
         // 1..8 launch scenes; Esc/Space stops all (quantized).
@@ -301,7 +336,7 @@ public:
 
 private:
     static constexpr std::array<int, 6> kQuanta { 0, 1, 2, 4, 8, 16 };
-    static constexpr std::array<const char*, 6> kQuantumLabels { "None", "1/4", "1/2", "1 Bar", "2 Bars", "4 Bars" };
+    static constexpr std::array<const char*, 6> kQuantumLabels { "No wait", "1/4 bar", "1/2 bar", "1 bar", "2 bars", "4 bars" };
 
     juce::Rectangle<int> headerRect, quantumRect, stopAllRect, gridRect, sceneHeaderRect;
     std::array<juce::Rectangle<int>, 6> quantumCells {};

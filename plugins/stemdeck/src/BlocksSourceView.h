@@ -45,9 +45,9 @@ public:
         struct ToneSpec { const char* name; const char* hint; double reset; bool centred; };
         static constexpr ToneSpec specs[] {
             { "Level",  "How loud this channel is. 100 is as it arrives. Double-click for 100.", 0.5, false },
-            { "Low",    "Bass. Double-click for 0.", 0.5, true },
-            { "Mid",    "Middle. Double-click for 0.", 0.5, true },
-            { "High",   "Treble. Double-click for 0.", 0.5, true },
+            { "Low",    "Bass, from -24 dB to +9.5 dB. Double-click for 0 dB.", 0.5, true },
+            { "Mid",    "Middle, from -24 dB to +9.5 dB. Double-click for 0 dB.", 0.5, true },
+            { "High",   "Treble, from -24 dB to +9.5 dB. Double-click for 0 dB.", 0.5, true },
             { "Filter", "Left keeps the lows, right keeps the highs. Double-click to open it.", 0.5, true },
             { "Echo",   "Echo on this input. Double-click to turn it off.", 0.0, false },
             { "Reverb", "Room on this input. Double-click to turn it off.", 0.0, false },
@@ -72,7 +72,7 @@ public:
             { "Mute",            "Silence this channel", true },
             { "Solo",            "Hear only the soloed channels", true },
             { "Effects",         "Add plug-ins to this channel", false },
-            { "Audio settings",  "Choose the audio interface and buffer size", false },
+            { "Audio setup",     "Choose the audio interface and buffer size", false },
             { "Remove channel",  "Take this channel off the board. Recordings are kept.", false } };
         static_assert (std::size (acts) == numActs);
         for (int a = 0; a < numActs; ++a)
@@ -80,6 +80,7 @@ public:
             buttons[(size_t) a] = std::make_unique<BlockButton> (acts[a].name, acts[a].isSwitch ? BlockButton::Style::toggle : BlockButton::Style::control);
             auto& b = *buttons[(size_t) a];
             b.setTitle (acts[a].name); b.setTooltip (acts[a].hint);
+            b.setShowsState (acts[a].isSwitch);
             b.onClick = [this, a, &b] { if (callbacks.onAct) callbacks.onAct ((Act) a, b); };
             addAndMakeVisible (b);
         }

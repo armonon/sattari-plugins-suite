@@ -70,11 +70,15 @@ inline constexpr juce::uint32 autoFilter  = 0xff8F5200;   // automation curve: f
 inline constexpr juce::uint32 markerIntro = 0xff0A6A8A;   // intro-end cue marker
 inline constexpr juce::uint32 markerOutro = 0xff8F5200;   // outro-start cue marker
 
-// ── Deck accents (distinguishable under protanopia/deuteranopia) ─────────────
-inline constexpr juce::uint32 deckA = 0xff0B6F62;   // teal
-inline constexpr juce::uint32 deckB = 0xff1A5FBD;   // blue
-inline constexpr juce::uint32 deckC = 0xff7438B8;   // violet
-inline constexpr juce::uint32 deckD = 0xff8F5200;   // amber
+// ── Channel accents ─────────────────────────────────────────────────────────
+// Ink tones, not hues (2026-12-18 UX review). They were teal, blue, violet and amber,
+// and teal and blue ARE the bass and drums stem colours, so channel A's clips in the
+// timeline, the session grid and the inspector read as "bass" and B's as "drums".
+// A stem colour means that stem only; a channel is named by its letter.
+inline constexpr juce::uint32 deckA = 0xff2E3135;
+inline constexpr juce::uint32 deckB = 0xff4A4E53;
+inline constexpr juce::uint32 deckC = 0xff5F646A;
+inline constexpr juce::uint32 deckD = 0xff3B3F44;
 
 // ── Stem colours (FIXED IDENTITY — never remap) ──────────────────────────────
 inline constexpr juce::uint32 stemVox      = 0xffB81E55;   // pink, deep: text / lines on light
@@ -133,6 +137,13 @@ inline constexpr int exportActionWidth = 120;
 inline constexpr int backButtonWidth = 112, backButtonHeight = 36;
 // A Blocks page: side margin, and the black action bar along the bottom.
 inline constexpr int pageMargin = 24, actionBarHeight = 60;
+// A mixer channel strip: narrowest before strips scroll, and widest it grows to.
+// Past the max, a wider window leaves its spare width at the far right, after the
+// master, never between controls. 460 keeps two EQ columns and a level block a
+// hand can sweep without the faders turning into long bars.
+inline constexpr int mixerStripMin = 150, mixerStripMax = 460;
+// The title row of a page: the back button, the page name and one line about it.
+inline constexpr int pageHeaderHeight = 52;
 
 // ── Type sizes (tabular figures required for ALL numerics) ───────────────────
 inline constexpr float tCaption   = 10.0f;   // hints

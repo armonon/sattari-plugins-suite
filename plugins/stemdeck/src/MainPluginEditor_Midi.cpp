@@ -129,17 +129,17 @@ void MainPluginEditor::showMidiTargetContextMenu (
         menu.addItem (-1, (isCc ? "CC " : "Note ") + juce::String (controller)
                          + (channel > 0 ? "  ·  Ch " + juce::String (channel)
                                         : "  ·  Any channel"), false);
-    menu.addItem (1, isCc ? "MIDI Learn — move a control"
-                          : "MIDI Learn — press a pad or button");
-    menu.addItem (2, "Clear MIDI mapping", controller >= 0);
+    menu.addItem (1, isCc ? "Learn: move a knob or fader on your controller"
+                          : "Learn: press a pad or button on your controller");
+    menu.addItem (2, "Forget the controller link", controller >= 0);
     const int keyboardCommand = isCc ? 0 : keyboardCommandForControl (targetName);
     if (keyboardCommand > 0)
     {
         menu.addSeparator();
         const auto shortcut = keyboardShortcuts.descriptionFor (keyboardCommand);
         menu.addItem (5, shortcut.isNotEmpty()
-                           ? "Keyboard Shortcut    " + shortcut
-                           : "Assign Keyboard Shortcut...");
+                           ? "Key: " + shortcut
+                           : "Choose a key...");
     }
     if (isCc)
     {
@@ -201,7 +201,7 @@ void MainPluginEditor::updateMidiLearnUI()
     }
 
     juce::PopupMenu menu;
-    menu.addSectionHeader (u8 ("MIDI Learn  (enable controller in \xe2\x9a\x99 Options first)"));
+    menu.addSectionHeader ("MIDI learn (turn your controller on in Audio setup first)");
 
     constexpr int kCcBase   = 1;
     constexpr int kNoteBase = 1000;
@@ -256,9 +256,9 @@ void MainPluginEditor::updateMidiLearnUI()
     menu.addSubMenu ("Triggers  (press a pad / button)", trig);
 
     menu.addSeparator();
-    menu.addItem (kExport, "Export named controller preset...", midi.hasBindings());
-    menu.addItem (kImport, "Import controller preset...");
-    menu.addItem (kClearAll, "Clear all MIDI mappings");
+    menu.addItem (kExport, "Save controller map...", midi.hasBindings());
+    menu.addItem (kImport, "Open controller map...");
+    menu.addItem (kClearAll, "Forget every controller link");
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchorFor (midiLearnButton)),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this)] (int result)

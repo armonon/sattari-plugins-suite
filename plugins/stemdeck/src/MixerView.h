@@ -77,18 +77,24 @@ public:
         namespace T = stemdeck::tokens;
         namespace L = stemdeck::layout;
         auto area = getLocalBounds().reduced (kMargin, 0);
-        auto top = area.removeFromTop (52);
+        auto top = area.removeFromTop (T::pageHeaderHeight);
         stemdeck::blocks::placeBack (close, top);
         heading = top;
         area.removeFromBottom (T::gap10);
-        masterPanel = area.removeFromRight (juce::jlimit (150, 220, area.getWidth() / 6));
-        area.removeFromRight (kMargin);
-        master.setBounds (masterPanel.reduced (T::gap10).removeFromBottom (40));
+        const int masterWidth = juce::jlimit (150, 220, area.getWidth() / 6);
+        auto stripsArea = area.withTrimmedRight (masterWidth + kMargin);
 
         const int n = numStrips();
-        visible = juce::jlimit (0, n, (area.getWidth() + kGap) / (kMinStrip + kGap));
+        visible = juce::jlimit (0, n, (stripsArea.getWidth() + kGap) / (kMinStrip + kGap));
         first = juce::jlimit (0, juce::jmax (0, n - visible), first);
-        const int width = visible > 0 ? juce::jmin (kMaxStrip, (area.getWidth() - kGap * (visible - 1)) / visible) : 0;
+        const int width = visible > 0 ? juce::jmin (kMaxStrip, (stripsArea.getWidth() - kGap * (visible - 1)) / visible) : 0;
+        // The master sits right after the last strip, so the page reads as one console;
+        // with few channels the spare width stays at the right edge, not in a hole
+        // between the channels and the master.
+        const int used = visible > 0 ? width * visible + kGap * (visible - 1) : 0;
+        masterPanel = (visible > 0 ? area.withX (area.getX() + used + kMargin) : area.withX (area.getRight() - masterWidth)).withWidth (masterWidth);
+        master.setBounds (masterPanel.reduced (T::gap10).removeFromBottom (40));
+        area = stripsArea;
         for (int i = 0; i < n; ++i)
         {
             const bool shown = i >= first && i < first + visible;
@@ -173,7 +179,7 @@ public:
     }
 
 private:
-    static constexpr int kMargin = 24, kGap = 16, kMinStrip = 150, kMaxStrip = 460, kTwoColumns = 244;
+    static constexpr int kMargin = 24, kGap = 16, kMinStrip = stemdeck::tokens::mixerStripMin, kMaxStrip = stemdeck::tokens::mixerStripMax, kTwoColumns = 244;
     juce::Rectangle<int> masterBar (int c) const
     {
         namespace T = stemdeck::tokens;
@@ -263,13 +269,13 @@ private:
                 f.setCentred (t == filter ? 46 : 38);
                 f.setTitle (toneNames[t] + who);
                 f.setTooltip (t == filter ? "Left keeps only the lows, right keeps only the highs. Double-click to open it."
-                                          : "Drag to turn it down or up. Double-click for 100.");
+                                          : "Drag to cut or boost, from -24 dB to +9.5 dB. Double-click for 0 dB.");
                 f.onValueChange = [this, i, t, &f] { if (callbacks.onTone) callbacks.onTone (i, (Tone) t, (float) f.getValue()); };
                 addChildComponent (f);
             }
             raw->meter.setTitle ("Loudness" + who);
             addChildComponent (raw->meter);
-            raw->gain.configure ("Gain", false, 0.5, T::fgFaint, T::barText);
+            raw->gain.configure ("Gain", false, 0.5, T::fgMuted, T::barText);   // white on fgFaint was 3.3:1; on fgMuted about 7:1
             raw->gain.setTitle ("Gain" + who);
             raw->gain.setTooltip ("How loud the track comes in, before the level. Use it to even out quiet and loud tracks.");
             raw->gain.onValueChange = [this, i, raw] { if (callbacks.onGain) callbacks.onGain (i, (float) raw->gain.getValue()); };
@@ -280,6 +286,7 @@ private:
             raw->mute.onClick = [this, i] { if (callbacks.onMute) callbacks.onMute (i); };
             raw->solo.onClick = [this, i] { if (callbacks.onSolo) callbacks.onSolo (i); };
             raw->mute.setTooltip ("Silence this channel"); raw->solo.setTooltip ("Hear only this channel");
+            raw->mute.setShowsState (true); raw->solo.setShowsState (true);
             raw->mute.setTitle ("Mute" + who); raw->solo.setTitle ("Solo" + who);
             for (auto* comp : { (juce::Component*) &raw->gain, (juce::Component*) &raw->level, (juce::Component*) &raw->mute, (juce::Component*) &raw->solo })
                 addChildComponent (*comp);

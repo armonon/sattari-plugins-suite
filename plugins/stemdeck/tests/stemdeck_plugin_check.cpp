@@ -102,6 +102,28 @@ int main (int argc, char** argv)
         expect (now.size() == params.size() && wrong == 0, "a second copy restores every parameter (" + juce::String (wrong) + " wrong)");
         other->releaseResources();
     }
+    // The channel EQ bands show dB to the host and read their own text back. The text is
+    // display only: the value under it is the one that was there before.
+    {
+        int bands = 0, wrongText = 0;
+        for (auto* p : plugin->getParameters())
+        {
+            const auto name = p->getName (60);
+            if (! (name.endsWith (" Low") || name.endsWith (" Mid") || name.endsWith (" High")) || p->getLabel() != "dB") continue;
+            ++bands;
+            if (p->getText (p->getDefaultValue(), 64) != "0 dB")
+                if (wrongText++ < 10) std::cout << "        " << name << " at its default reads " << p->getText (p->getDefaultValue(), 64) << std::endl;
+            for (float v : { 0.0f, 0.25f, p->getDefaultValue(), 0.8f, 1.0f })
+            {
+                const auto text = p->getText (v, 64);
+                const float back = p->getValueForText (text);
+                if (! text.endsWith ("dB") || std::abs (back - v) > 0.01f)
+                    if (wrongText++ < 10) std::cout << "        " << name << ": " << v << " reads \"" << text << "\" and comes back as " << back << std::endl;
+            }
+        }
+        expect (bands >= 3 && wrongText == 0, juce::String (bands) + " EQ bands read in dB and read their text back (" + juce::String (wrongText) + " wrong)");
+    }
+
     const char junk[] = "not a saved project";
     plugin->setStateInformation (junk, sizeof (junk));
     expect (runBlocks (*plugin, 512, 4), "survives a damaged saved state");

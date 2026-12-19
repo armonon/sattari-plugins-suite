@@ -50,6 +50,7 @@ public:
         back.setTitle ("Back to the board");
         tools.setTooltip ("Every tool for this channel: plugins, effects on single stems, MIDI and beat grid editing");
         sync.setTooltip ("Play this channel at the project tempo");
+        sync.setShowsState (true); keyLock.setShowsState (true);
         keyLock.setTooltip ("Keep the key the same when the tempo changes");
         back.onClick    = [this] { if (callbacks.onBack) callbacks.onBack(); };
         tools.onClick   = [this] { if (callbacks.onAllTools) callbacks.onAllTools(); };
@@ -59,6 +60,7 @@ public:
         sync.onClick    = [this] { if (callbacks.onToggleSync) callbacks.onToggleSync(); };
         keyLock.onClick = [this] { if (callbacks.onToggleKeyLock) callbacks.onToggleKeyLock(); };
         loopOff.onClick = [this] { if (callbacks.onLoopOff) callbacks.onLoopOff(); };
+        loopOff.setTitle ("End loop"); loopOff.setTooltip ("Stop looping and play on from here");
         position.onSeek = [this] (float n) { if (callbacks.onSeek) callbacks.onSeek (n); };
         position.onSection = sections.onSection = [this] (int i) { if (callbacks.onSection) callbacks.onSection (i); };
 
@@ -83,7 +85,8 @@ public:
             f.configure (names[t], false, fromMiddle ? 0.5 : 0.0, T::blockInk, T::barText);
             if (fromMiddle) f.setCentred (66);
             f.setTitle (names[t]);
-            f.setTooltip (fromMiddle ? "Drag to change it. Double-click to put it back." : "Drag to add it. Double-click to turn it off.");
+            f.setTooltip (t <= high ? "Drag to cut or boost, from -24 dB to +9.5 dB. Double-click for 0 dB."
+                          : fromMiddle ? "Drag to change it. Double-click to put it back." : "Drag to add it. Double-click to turn it off.");
             f.onValueChange = [this, t, &f] { if (callbacks.onTone) callbacks.onTone ((Tone) t, (float) f.getValue()); };
             addAndMakeVisible (f);
         }
@@ -242,7 +245,7 @@ private:
     ChannelView view;
     juce::Rectangle<int> heading, loopWords;
     BlockButton back { backLabel ("Board"), BlockButton::Style::control }, tools { "All tools", BlockButton::Style::control },
-                play { "Play", BlockButton::Style::play }, loopOff { "Stop", BlockButton::Style::control },
+                play { "Play", BlockButton::Style::play }, loopOff { "End loop", BlockButton::Style::control },
                 sync { "Sync", BlockButton::Style::toggle }, keyLock { "Key lock", BlockButton::Style::toggle };
     ReadoutButton tempo, key;
     BeatCounter beats;

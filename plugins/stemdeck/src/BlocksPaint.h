@@ -97,6 +97,9 @@ public:
     { setButtonText (label); setWantsKeyboardFocus (true); }
     void setAccent (int displayStem) { if (accent != displayStem) { accent = displayStem; repaint(); } }   // bar style only; -1 = none
     void setOn (bool v) { if (v != getToggleState()) { setToggleState (v, juce::dontSendNotification); repaint(); } }
+    // An on/off setting (not one choice of several): draws a state dot, filled when
+    // on and a ring when off, so a switch never reads as an action button.
+    void setShowsState (bool v) { if (v != showsState) { showsState = v; repaint(); } }
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         namespace T = stemdeck::tokens;
@@ -132,15 +135,25 @@ public:
         }
         else
         {
+            auto textArea = getLocalBounds().reduced (T::gap6, 0);
+            if (showsState)
+            {
+                const auto dot = textArea.removeFromLeft (12).toFloat().withSizeKeepingCentre (9.0f, 9.0f);
+                textArea.removeFromRight (12);
+                g.setColour (text.withMultipliedAlpha (alpha));
+                if (on) g.fillEllipse (dot);
+                else    g.drawEllipse (dot.reduced (0.75f), 1.5f);
+            }
             g.setColour (text.withMultipliedAlpha (alpha));
             g.setFont (T::display (14.0f));
-            g.drawFittedText (getButtonText(), getLocalBounds().reduced (T::gap6, 0), juce::Justification::centred, 1);
+            g.drawFittedText (getButtonText(), textArea, juce::Justification::centred, 1);
         }
         paintkit::focusRing (g, *this, style == Style::bar ? T::c (T::barText) : T::c (T::fgFaint));
     }
 private:
     Style style;
     int accent = -1;
+    bool showsState = false;
 };
 
 } // namespace stemdeck::blocks
