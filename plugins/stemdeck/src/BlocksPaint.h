@@ -100,6 +100,9 @@ public:
     // An on/off setting (not one choice of several): draws a state dot, filled when
     // on and a ring when off, so a switch never reads as an action button.
     void setShowsState (bool v) { if (v != showsState) { showsState = v; repaint(); } }
+    // Still a live button, but nothing is behind it yet (a crossfader end with no track):
+    // muted words on the usual face. Disabled would also stop the click.
+    void setMuted (bool v) { if (v != muted) { muted = v; repaint(); } }
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         namespace T = stemdeck::tokens;
@@ -109,6 +112,7 @@ public:
         if (style == Style::bar)         { face = on ? T::c (T::barMeter) : T::c (T::barControl); text = on ? T::c (T::blockInk) : T::c (T::barText); }
         if (style == Style::bar && accent >= 0 && isEnabled()) { face = T::blockFill (accent); text = T::c (T::blockInk); }
         if (style == Style::barPrimary)  { face = T::c (T::barText); text = T::c (T::blockInk); }
+        if (muted) text = T::c (style == Style::bar || style == Style::barPrimary ? T::barTextDim : T::fgMuted);
         // Disabled: an outline with muted words. Clearly off, still readable (AA);
         // the old 40% fade put the words at about 2.6:1.
         const float alpha = 1.0f;
@@ -160,7 +164,7 @@ public:
 private:
     Style style;
     int accent = -1;
-    bool showsState = false;
+    bool showsState = false, muted = false;
 };
 
 } // namespace stemdeck::blocks

@@ -1169,8 +1169,19 @@ private:
         {
             const bool right = b == &crossRight;
             const auto letter = right ? x.right : x.left;
-            if (b->getButtonText() != letter) b->setButtonText (letter);
-            b->setTitle ((right ? "Right of the crossfader, channel " : "Left of the crossfader, channel ") + letter);
+            // The slot's letter is shown only when a track channel holds it: a board of mic
+            // and instrument channels (B, C) used to show ends A and B. Display only; the
+            // fader and its slots are unchanged.
+            const bool held = std::any_of (model.channels.begin(), model.channels.end(),
+                                           [&] (const auto& c) { return c.mix.isTrack && c.mix.letter == letter; });
+            const auto shown = held ? letter : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x93"));
+            if (b->getButtonText() != shown) b->setButtonText (shown);
+            b->setMuted (! held);
+            const auto side = juce::String (right ? "Right" : "Left");
+            b->setTitle (held ? side + " of the crossfader, channel " + letter : side + " of the crossfader, no track yet");
+            const auto tip = held ? "Choose the channel on the " + side.toLowerCase() + " of the crossfader"
+                                  : juce::String ("No track on this side yet. Click to choose a channel.");
+            if (b->getTooltip() != tip) b->setTooltip (tip);
         }
         // Header words and the action bar repaint only when what they say changes.
         juce::String signature;
