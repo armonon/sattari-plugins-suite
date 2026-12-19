@@ -162,6 +162,37 @@ shared content); that is a known limit of prints, not of the export.
   still open and export (stand-in: a float take converted to 24-bit, -126.5 dB against
   the original export). Float makes those two files a third larger.
 
+**The owner's flow, end to end (2026-12-19, merge 8eb4a1e).** `StemDeckUserFlow`
+(manual; needs the FMAK songs, skips with 77 without them) drives the real processor and
+editor through the buttons a user presses: two songs in, Line up and **Match key**, record,
+A's drums off live, Arrange, move a block, **Split here** twice and **Delete**, **Delete
+row** (vocals), bass row **-6 dB** and **-2 st**, export. FMAK 123563 + 115680, one run:
+63 of 63 checks; contract suite 102 of 102. Figures: one Line up press from six starting
+places; A's drums gone after the switch (-240 dB); the cut silent, the music around it
+unchanged (0.00 dB); bass -6.00 dB and -200.0 cents; edited mix -13.98 LUFS, -1.03 dBTP;
+kicks 13.5 ms apart in the export.
+- **First song sets the tempo** (through the captured `masterBpm`, rounded to 0.01;
+  follows the neural tempo if it lands before anything plays; left alone once the user
+  sets a tempo, a second song loads, anything plays or a take exists). Editor-side for
+  now.
+- **Row pitch is re-rendered from the source** (`MainPluginEditor_RowPitch.cpp`): the
+  drive log re-driven with the semitones added; a stem rendered alone goes through Rubber
+  Band (`DeckPlayer::setStemAloneRender`). `StemDeckStemPitch`: within 0.01 cents on
+  generated tones. **Live per-stem pitch on a bass is still 41-229 cents off** (the
+  granular key lock's grains restart about 43 times a second).
+- **One-way door, accepted: arrangement schema 5.** A pitched row saves `pitchSt` and its
+  blocks name the render as `file` and the print as `printFile`. A file with no pitched row
+  is still written as 4, byte for byte. A build from before 5 plays the pitched renders
+  but does not know the row's pitch. `StemDeckArrangementEditing` checks 4 and 5 both ways.
+- **Line up's flaky first press** was the bar-count problem fixed in 158f663. The "B 69.5
+  ms off" export failure was the check (all drum onsets folded against whole-mix onsets),
+  not the prints: the export holds each print at 0.0 ms, and each print sits 0-1 ms from
+  live in a typical bar. Known limit: a drums-only print against a whole-channel recording
+  picks another onset in fills and Line up bars (14-295 ms in a few bars), so the typical
+  bar is graded and every bar listed.
+- No listening test, and not yet hand-run in the installed app.
+  `docs/notes/stemdeck/USER_FLOW_2026-12-17.md`.
+
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
 chain mix). Insert moves applied during the take (`insertParam`, `insertBypass`,
