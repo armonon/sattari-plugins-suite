@@ -327,13 +327,15 @@ public:
         g.fillAll (T::c (T::bgApp));
         if (model.rows.empty())
         {
-            auto r = getLocalBounds().withBottom (barBounds.getY()).withSizeKeepingCentre (getWidth() - 2 * kMargin, 70);
+            // A reading measure, not one line across the window: the steps read in three lines.
+            auto r = getLocalBounds().withBottom (barBounds.getY()).withSizeKeepingCentre (juce::jmin (getWidth() - 2 * kMargin, 560), 110);
             g.setColour (T::c (T::fgPrimary));
             g.setFont (T::display (26.0f));
             g.drawFittedText (model.emptyTitle, r.removeFromTop (38), juce::Justification::centred, 1);
-            g.setColour (T::c (T::fgMuted));
+            r.removeFromTop (T::gap6);
+            g.setColour (T::c (T::fgSecondary));
             g.setFont (T::ui (T::tBody + 1.0f));
-            g.drawFittedText (model.emptyDetail, r, juce::Justification::centredTop, 2);
+            g.drawFittedText (model.emptyDetail, r, juce::Justification::centredTop, 4, 1.0f);
         }
         else
         {
@@ -791,7 +793,9 @@ private:
             namespace T = stemdeck::tokens;
             auto r = getLocalBounds();
             compact = r.getHeight() < T::hitMin * 2 + T::gap3;
-            auto top = r.removeFromTop (compact ? r.getHeight() : juce::jmax (T::hitMin, r.getHeight() - T::hitMin - T::gap3));
+            // Tall rows keep the name and its values together at the top, beside the block
+            // titles, instead of the name mid-row and the values at the bottom.
+            auto top = r.removeFromTop (compact ? r.getHeight() : juce::jlimit (T::hitMin, T::hitMin * 2, r.getHeight() - T::hitMin - T::gap3));
             more.setBounds (top.removeFromRight (T::hitMin).withSizeKeepingCentre (T::hitMin, T::hitMin));
             top.removeFromRight (T::gap3);
             name.setBounds (top);
@@ -834,7 +838,7 @@ private:
             pitch.onChange = [onPitch] (float v, int phase) { if (phase == 2 && onPitch) onPitch (juce::roundToInt (v)); };
             pitch.setEnabled (canPitch);
             pitch.setTooltip (pitchTip);
-            level.setTooltip ("Drag sideways to set this row's level. Double-click for 0 dB.");
+            level.setTooltip ("Drag sideways to set this row's level. Double-click for 0 dB, arrow keys step 0.5 dB.");
             addAndMakeVisible (level); addAndMakeVisible (pitch);
             setSize (2 * 96 + T::gap6 + 2 * T::gap10, T::hitMin + 2 * T::gap10 + 18);
         }
@@ -1237,24 +1241,27 @@ private:
         wordsBounds.setRight (right.getX() - T::gap10);
         auto top = right.removeFromTop (h); right.removeFromTop (rowGap);
         auto place = [] (juce::Component& c, juce::Rectangle<int> b) { c.setVisible (! b.isEmpty()); c.setBounds (b); };
+        // Top row: what happens to the picked block. Bottom row: play, record, history, out.
+        // Split here used to sit on the bottom row because, on the top one, it pushed Undo
+        // and Redo off at 1024 px (StemDeckBlocksArrangeSmall); Undo and Redo now live below.
         const auto a = L::columns (top, { L::Item::flexible (92, 122, 0.0f, 9, T::gap6), L::Item::flexible (96, 130, 0.0f, 9, T::gap6),
                                           L::Item::flexible (90, 120, 0.0f, 8, T::gap6), L::Item::flexible (94, 124, 0.0f, 8, T::gap6),
-                                          L::Item::flexible (0, 0, 0.2f, 1, 0), L::Item::flexible (64, 150, 1.0f, 7, T::gap6),
-                                          L::Item::flexible (60, 64, 0.3f, 6, T::gap6), L::Item::flexible (68, 80, 0.0f, 9, 0) });
+                                          L::Item::flexible (0, 0, 1.0f, 1, 0),
+                                          L::Item::flexible (82, 100, 0.0f, 8, T::gap6), L::Item::flexible (68, 80, 0.0f, 9, 0) });
         place (longer, a[0]); place (shorter, a[1]); place (fade, a[2]); place (give, a[3]);
-        place (undo, a[5]); place (redo, a[6]); place (remove, a[7]);
-        // Split here sits on the second row, which has room at 1024 px; on the first it
-        // pushed Undo and Redo off (StemDeckBlocksArrangeSmall).
-        const auto b = L::columns (right, { L::Item::flexible (104, 134, 0.0f, 9, T::gap6),
-                                            L::Item::flexible (130, 162, 0.0f, 8, T::gap6),
-                                            L::Item::flexible (74, 84, 0.0f, 6, T::gap6),
-                                            L::Item::flexible (82, 100, 0.0f, 8, T::gap6),
-                                            L::Item::flexible (0, 0, 1.0f, 1, 0),
-                                            L::Item::flexible (76, 84, 0.0f, 7, T::gap6), L::Item::flexible (86, 104, 0.0f, 10, 0) });
+        place (split, a[5]); place (remove, a[6]);
+        // Minimums sum to 604 px with gaps; the 1024 px window leaves this side about 632.
+        const auto b = L::columns (right, { L::Item::flexible (96, 134, 0.0f, 9, T::gap6),
+                                            L::Item::flexible (124, 162, 0.0f, 8, T::gap6),
+                                            L::Item::flexible (72, 84, 0.0f, 7, T::gap6),
+                                            L::Item::flexible (0, 0, 0.2f, 1, 0),
+                                            L::Item::flexible (60, 150, 1.0f, 7, T::gap6),
+                                            L::Item::flexible (56, 64, 0.3f, 7, T::gap6),
+                                            L::Item::flexible (76, 84, 0.0f, 7, T::gap6), L::Item::flexible (84, 104, 0.0f, 10, 0) });
         place (play, b[0]);
         place (offer, offering ? b[1] : juce::Rectangle<int>());
         place (record, offering ? juce::Rectangle<int>() : b[1]);
-        place (all, b[2]); place (split, b[3]); place (tempo, b[5]); place (exportMix, b[6]);
+        place (all, b[2]); place (undo, b[4]); place (redo, b[5]); place (tempo, b[6]); place (exportMix, b[7]);
     }
 
     ArrangeModel model;

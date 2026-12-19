@@ -68,14 +68,15 @@ inline juce::String sentenceCase (const juce::String& s)
 inline MixSentence describeMix (const std::vector<ChannelMix>& channels)
 {
     std::vector<const ChannelMix*> heard;
-    int loaded = 0;
+    int loaded = 0, live = 0;
     for (const auto& c : channels)
     {
-        if (! c.isTrack) continue;
+        if (! c.isTrack) { ++live; continue; }
         if (c.loaded) ++loaded;
         if (c.heard()) heard.push_back (&c);
     }
-    if (loaded == 0) return { "No tracks yet", "Drop a track on the board to start", false };
+    if (loaded == 0) return { "No tracks yet", live > 0 ? "Drop a track on the board to mix it with your live channels"
+                                                        : "Drop a track on the board to start", false };
     if (heard.empty())
     {
         for (const auto& c : channels)
