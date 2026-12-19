@@ -227,6 +227,35 @@ readers take only `editLock`, which the audio thread never touches. After: Exact
 audio thread: `createState` and `capturePrintChain` (saving plug-in state, at take
 start and save).
 
+## 8. Two flaky contract tests after the merges (2026-12-18)
+
+Both showed up after merging `codex/iphone-studio` (975cd63, then 27a4d4d).
+
+**`StemDeckStemPrint`, Morph EQ case, 2 of 4 runs.** Morph EQ (Minimal Audio's VST3)
+opens at 31 or 49 samples of latency per instance, at random, and stays there (running
+it does not move it); the two modes do not sound alike. The print opens its own copy.
+When that copy came up in the other mode than the live insert, the print missed the
+take: -63.2 dB whole take, -45.7 dB at the bypass, against -110 dB when they agree.
+Logged on 4 runs: both failures were a 49/31 or 31/49 pair, both passes 31/31.
+**Fix:** `stemprint::prepareInserts` opens up to 8 copies until each insert reports
+its take-start latency (the merge's `InsertChain::latencyMatchesTake()` was computed
+but unused). 6 of 6 full runs pass after (-110.2 dB), with the live insert at 31 and
+at 49. If no copy matches, the last one prints (close, not exact). Generated tones,
+one plug-in.
+
+**`StemDeckAnalysisHold` part J, 1-2 events dropped in 3 of 4 runs.** The drop was in
+the take's performance log (`PerformanceRecorder`), not the event stream (the replay
+stayed sample-identical when run alone). The audio thread only try-locks that log, and
+the take journal (section 3) copied it under the same lock every few seconds, so a
+block landing during the copy lost its event. My bug, from the journal.
+**Fix:** `copyEventsFrom` takes no lock: during a take the vector is reserved once and
+only appended, and `eventCount` is published (release) after each entry. 5 of 5 runs
+after: 0 dropped, replay sample-identical; `StemDeckCrashRecovery` passes.
+Left: a message-thread `logEvent` still takes the lock briefly, so a drop remains
+possible when the UI logs at the same moment as a block; not seen in these runs.
+
+**Contract suite on 7871e81 (merges of 27a4d4d plus both fixes): 99 of 99.**
+
 ## Not covered / follow-ups
 
 - Musical scene launches are still not latched (their queue reads a shared pointer).
