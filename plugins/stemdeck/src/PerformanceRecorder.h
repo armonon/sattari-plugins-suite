@@ -27,13 +27,19 @@ public:
                    const juce::String& path = {},
                    const juce::String& details = {});
 
-    // Message thread: events logged since `from`, appended to out; returns the new
-    // count. For the take journal (TakeJournal.h). Holds the lock only to copy.
+    // Message thread, during a take only: events logged since `from`, appended to out;
+    // returns the new count. For the take journal (TakeJournal.h). Takes no lock: the
+    // audio thread only try-locks to log, so a journal copy holding the lock dropped
+    // its events (StemDeckAnalysisHold part J, 1-2 in 3 runs). Safe without it because
+    // during a take the vector is reserved once (logEvent never grows it), entries are
+    // only appended, and eventCount is published after each one is in place. begin(),
+    // reset() and finishAndWrite() run on this thread, never during a copy.
     std::size_t copyEventsFrom (std::size_t from, std::vector<PerformanceEvent>& out) const
     {
-        const juce::ScopedLock lock (eventLock);
-        for (auto i = from; i < events.size(); ++i) out.push_back (events[i]);
-        return juce::jmax (from, events.size());
+        const auto count = (std::size_t) juce::jmax (0, eventCount.load (std::memory_order_acquire));
+        const auto* data = events.data();
+        for (auto i = from; i < count; ++i) out.push_back (data[i]);
+        return juce::jmax (from, count);
     }
 
     juce::File finishAndWrite (int64_t endSample,
