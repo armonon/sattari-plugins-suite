@@ -135,17 +135,32 @@ shared content); that is a known limit of prints, not of the export.
 - **`StemDeckDemoCheck` grades only what it can measure.** Drums are graded on the same
   window at both tempos; a song with no grid reference, a near-silent vocal, or a fade
   with no vocal before it prints NOT GRADED, never a pass. On three FMAK pairs, the
-  graded checks all passed, apart from two sync checks that are still open. Open: one
-  channel's export differs from the live master by -36 to -49 dB before the limiter,
-  spread evenly; at full level the limiter enlarges it to 0.22 dB / -27.8 dB.
+  graded checks all passed, apart from two sync checks that are still open (A's 177 BPM
+  sync in the take, A's prints keeping hits).
 - **The export mixdown read a clip that starts between samples half a sample off**
   (until 2026-12-18, 61e2cad; `ArrangementMixdownJob` rounded the clip start but read
   the source from the unrounded position). `StemDeckMixdownAlignment`, generated noise:
-  -3.6 / -2.0 dB left over before, -300 dB after. **It is not the cause of the open
-  difference above:** FMAK 112315 -> 112369 on the fixed build gives the same figures
-  (A alone -37.3 dB, blend -30.0, B alone 0.22 dB / -27.8 dB, still a FAIL). The other
-  two pairs were not re-run (one still separating at 40 minutes, one stopped on a full
-  disk).
+  -3.6 / -2.0 dB left over before, -300 dB after. It was not the cause of the export
+  against live difference; the next item was.
+- **Channel take files are float (2026-12-19, 04ab0dd).** A channel's recordings before
+  and after its fader (`take-deck-X-source.wav`, `take-deck-X.wav`) were 24-bit WAV, which
+  clips at full scale. A channel can run over 0 dBFS before the master limiter, so the
+  file held a clipped channel; the export from intent played it, came out quieter than
+  live, and its limiter never acted. Now they are 32-bit float (`MasterRecorder` float
+  option); the master take stays 24-bit (after the limiter). Takes recorded before keep
+  their clipped files. `StemDeckHotChannelTake` (generated, channel at +8.6 dBFS before a
+  0.2 fader, limiter idle): recording peak 0.00 -> +8.63 dBFS, master against recording x
+  fader -10.3 dB (FAIL) -> -128.7 dB. FMAK 112315 -> 112369, export against live master,
+  full level: A alone -37.3 -> -148.4 dB, blend -30.0 -> -66.4, B alone 0.22 dB / -27.8 dB
+  FAIL -> 0.00 dB / -140.6 dB, whole take -30.1 -> -71.5; loudness identical (-11.65 LUFS,
+  -1.03 dBTP), lag 0. All three FMAK pairs, full demo on the fixed build: export against
+  live master A alone -148 to -200 dB left over, B alone -141 to -156, whole take -71 to
+  -72 (the prints in the blend, about -66, are not graded); loudness equal on every pair;
+  123563 -> 115680 passes the whole demo check; the vocal 8 bars longer and the 128 BPM
+  re-driven export pass where graded. Left open: sync checks (A at 177 BPM on 112315 ->
+  112369; B on 121208 -> 121213 does not land on the project's beats). Old 24-bit takes
+  still open and export (stand-in: a float take converted to 24-bit, -126.5 dB against
+  the original export). Float makes those two files a third larger.
 
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
@@ -793,7 +808,11 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
        on a song whose tempo moves, so it dropped the last beats (22 ms on the contract's
        120 -> 124 song, now 0.43). New Groove takes carry `kFlagGrooveFollows`; older ones
        replay on the old rule. Strict has the same weakness on songs whose tempo moves more
-       than about 1.5% and is NOT changed yet (it would change new Strict takes).
+       than about 1.5% against the neural beats. Strict was measured with the same fix
+       (2026-12-19): better against the neural beats, worse against the music through real
+       playback at x128/124 (63 GiantSteps songs, mean 13.9 -> 16.5 ms; FMAK unchanged but
+       115679 28.7 -> 57.1 ms). Not changed: the drift is in where the beats are placed, not
+       in Strict's map. `docs/notes/stemdeck/STRICT_DRIFT_2026-12-19.md`.
      - **Line up and the bar message use one count** (`DeckBarGrid.h`, `getDeckBarGrid`).
        The "Bars are N beats apart" message used to count from the song's first beat while
        Line up used the downbeat, so it could stay after a correct line-up. 192 starting

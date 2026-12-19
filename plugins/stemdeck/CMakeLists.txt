@@ -833,6 +833,20 @@ target_link_libraries(StemDeckMixdownAlignment
 stemdeck_link_tracktion(StemDeckMixdownAlignment)
 sattari_enable_rubberband(StemDeckMixdownAlignment SATTARI_STEMDECK_HAS_RUBBERBAND)
 
+# A channel's own take files keep peaks over 0 dBFS (float WAV), so the export from
+# intent plays what the channel played (2026-12-19).
+add_executable(StemDeckHotChannelTake EXCLUDE_FROM_ALL tests/stemdeck_hot_channel_take.cpp)
+target_include_directories(StemDeckHotChannelTake PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckHotChannelTake PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckHotChannelTake
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckHotChannelTake)
+sattari_enable_rubberband(StemDeckHotChannelTake SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckHotChannelTake)
+
 # ── Session export (render -> WAV + tracklist + cue sheet) ─────────────────────
 add_executable(StemDeckExportTest
     EXCLUDE_FROM_ALL
@@ -1707,6 +1721,7 @@ if(BUILD_TESTING)
         StemDeckTempoReexport
         StemDeckTempoExportJob
         StemDeckMixdownAlignment
+        StemDeckHotChannelTake
         StemDeckExportTest
         StemDeckLoudnessTest
         StemDeckStructureTest
