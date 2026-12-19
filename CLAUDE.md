@@ -712,6 +712,25 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
        on 115664) and made the speed jumpier, so the rule stays. Anchor does better
        on three of them (115664 7.8 ms against 101.5) but loses on 121216 (111 against
        20) and blurs (0.77-0.89). An automatic fallback is not built.
+       Per song, typical ms off the grid / sharpness, Strict against Anchor:
+
+       | song | Strict | Anchor |
+       |---|---|---|
+       | 115664 | 101.5 / 0.989 | 7.8 / 0.894 |
+       | 115674 | 85.2 / 0.988 | 9.7 / 0.888 |
+       | 115676 | 155.4 / 0.985 | 20.0 / 0.769 |
+       | 115666 | 16.0 / 0.985 | 66.7 / 0.864 |
+       | 121216 | 19.8 / 0.960 | 111.1 / 0.771 |
+       | 121213 | no clear beat to grade, 0.973 | 0.708 |
+
+       Anchor wins 3, loses 2, one cannot be graded; only 6 of the 7 are identified.
+     - **An unsteady song is named, not lined up (2026-12-18, 158f663).** With DSP
+       beats, the bar count used to count the wandering beats while Strict plays a
+       straight line, so Line up and the bar message could disagree with what was
+       heard. `BeatSyncEngine::playedSourceSample` inverts the projection;
+       `DeckBarGrid` counts what plays, `getDeckBarGrid` marks it `unsteady`, and the
+       board says "B's beat isn't steady, so it plays to a straight line", dimmed, with
+       no Line up offered.
      - **112369:** it follows, and following helps: 2.1 ms against 28.4 straight.
        The old "worse" figure came from the old grader.
      - **Worst case of following:** 121208, 8.7 ms against 2.1 ms straight.
