@@ -178,8 +178,22 @@ kicks 13.5 ms apart in the export.
 - **Row pitch is re-rendered from the source** (`MainPluginEditor_RowPitch.cpp`): the
   drive log re-driven with the semitones added; a stem rendered alone goes through Rubber
   Band (`DeckPlayer::setStemAloneRender`). `StemDeckStemPitch`: within 0.01 cents on
-  generated tones. **Live per-stem pitch on a bass is still 41-229 cents off** (the
-  granular key lock's grains restart about 43 times a second).
+  generated tones.
+- **Live per-stem pitch through Rubber Band (2a0698a).** As soon as one stem was pitched,
+  the whole channel went through the granular key lock, which left a 110 Hz bass 41-300
+  cents off and the unpitched stems beside it up to 50 cents off. Now one or two pitched
+  stems each get their own preallocated Rubber Band stretcher (`DeckPlayer::
+  setCoherentStemPitch`), read from the same cursor at the same tempo, primed and trimmed
+  alike, summed before EQ, filter and fader; no audio-thread allocation, no added latency.
+  `StemDeckStemPitch` (generated tones): bass and the music beside it within 0.1 / 0.01
+  cents, pitched-stem clicks 0.16 / 0.57 ms from the lock (bound 2 ms); its `granular` mode
+  fails on the old path. **Stream flag `kFlagCoherentStemPitch` (0x0008):** takes without
+  it replay pitched stems through the granular path, as recorded (OldTakes, both sets,
+  pass); a build from before ignores it and plays a new take's pitched stems granular.
+  Still granular live: three or four stems pitched at once, or a channel with a stem
+  filter, stem echo send or stem plug-in on. CPU of the extra stretchers not measured.
+- **The phone plays a pitched row's render** (cf1a6e7); without the render on the device it
+  plays the print, unpitched.
 - **One-way door, accepted: arrangement schema 5.** A pitched row saves `pitchSt` and its
   blocks name the render as `file` and the print as `printFile`. A file with no pitched row
   is still written as 4, byte for byte. A build from before 5 plays the pitched renders
@@ -270,6 +284,25 @@ footer on the perform screen — the product's central claim rendered at the
 smallest size on screen, competing for vertical space with the thing it was
 meant to support. It owns its own surface now, and the perform screen gave the
 reclaimed height to the channels.
+
+**Every screen reviewed toward 10 (songboard-uxreview, merged 2026-12-19).** Per-screen
+grades, before and after, are in `docs/notes/stemdeck/uxreview-phase2.md`; most screens now
+sit at 9.5, none below 9. Rules it set:
+- **Switches show their state.** A `BlockButton` that is an on/off setting calls
+  `setShowsState (true)`: a filled dot when on, a ring when off. Black alone means
+  "selected" in a group of choices.
+- **Channel accents are ink tones.** Stem colours mean that stem and nothing else.
+- **EQ is read in dB everywhere** (channel page, mixer, source page) through
+  `gainscale::eqTextFromDb`; levels and gains stay on the 0-300 scale (100 = as it
+  arrives). The channel EQ parameters (`eqDbParam`) show the same dB text to a host, so a
+  DAW's automation lane and the app agree; `StemDeckPluginCheck` guards all 24 bands. Mixer
+  strip limits are `tokens::mixerStripMin` / `mixerStripMax`.
+- **Arrange bar:** the top row acts on the picked block (8 bars longer / shorter, Fade the
+  end, Give to B now, Split here, Delete); the bottom row is Play, Record, All tracks,
+  Undo, Redo, Tempo, Export mix. At 1024 px the bottom row's minimum widths total about
+  604 of 632 px: adding a control there drops Redo (StemDeckBlocksArrangeSmall catches it).
+- Checked in code only, not rendered: popup menus (row menu, level/pitch pop-up), the
+  export finished screen, the unsteady-beat state. Not clicked through by hand.
 
 **Three tiers of visual weight.** A channel strip carries ~40 interactive
 controls; at one prominence there is no entry point for the eye. See
