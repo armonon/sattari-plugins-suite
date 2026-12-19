@@ -461,7 +461,7 @@ stemdeck_link_tracktion(StemDeckStemPitch)
 target_include_directories(StemDeckStemPitch PRIVATE src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
 target_compile_definitions(StemDeckStemPitch PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
     JUCE_PLUGINHOST_LV2=0 JUCE_PLUGINHOST_VST=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(StemDeckStemPitch PRIVATE juce::juce_audio_utils
+target_link_libraries(StemDeckStemPitch PRIVATE juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags ${STEMDECK_TEST_LTO_FLAGS} juce::juce_recommended_warning_flags)
 sattari_enable_rubberband(StemDeckStemPitch SATTARI_STEMDECK_HAS_RUBBERBAND)
 

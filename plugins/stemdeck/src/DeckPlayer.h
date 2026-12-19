@@ -85,6 +85,15 @@ public:
     // (the channel's times the stem's). Live playback is unchanged.
     void setStemAloneRender (bool alone) noexcept { stemAloneRender.store (alone, std::memory_order_relaxed); }
     std::atomic<bool> stemAloneRender { false };
+    // A stem pitched live (Track tools, a row pitch) plays through Rubber Band beside
+    // the others: each pitched stem gets its own stretcher (up to kPitchedStretchers),
+    // fed from the same read position at the same tempo, and the outputs are summed.
+    // Off only while a take from before 2026-12-19 is replayed (kFlagCoherentStemPitch):
+    // those played pitched stems through the granular key lock, which cannot move a low
+    // note a few semitones (a 110 Hz bass came out 41-229 cents off).
+    void setCoherentStemPitch (bool on) noexcept { coherentStemPitch.store (on, std::memory_order_relaxed); }
+    std::atomic<bool> coherentStemPitch { true };
+    static constexpr int kPitchedStretchers = 2;
     // Non-realtime only: compute fast-tier windows a progressive lane is missing
     // near the playhead, from the source file, with the worker's own function, so
     // a replay or bounce plays the windows live playback had (or would have had).
@@ -376,5 +385,20 @@ private:
     bool rubberBandActive = false;
     bool rubberBandNeedsPrime = true;
     int rubberBandDiscard = 0;
+    // The pitched stems' stretchers (setCoherentStemPitch). Made in prepare, never on
+    // the audio thread. pitchedLane[k] is the lane stretcher k plays (-1: none).
+    struct PitchedStretcher
+    {
+        std::unique_ptr<RubberBand::RubberBandStretcher> band;
+        juce::AudioBuffer<float> input, output;
+        std::vector<const float*> inputPointers;
+        std::vector<float*> outputPointers;
+        double lastPitchRatio = -1.0;
+        int discard = 0;
+    };
+    std::array<PitchedStretcher, kPitchedStretchers> pitched;
+    std::array<int, kPitchedStretchers> pitchedLane { { -1, -1 } };
+    std::array<double, kPitchedStretchers> pitchedRatio { { 1.0, 1.0 } };
+    std::array<int, numStemLanes> laneStretcher {};   // per lane: 0 the main one, k + 1 pitched[k]
 #endif
 };

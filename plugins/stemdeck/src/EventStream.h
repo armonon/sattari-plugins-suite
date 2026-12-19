@@ -240,6 +240,10 @@ inline constexpr std::uint16_t kFlagLandsOnGrid = 0x0002;
 // it Groove held the song's average tempo and drifted (up to 84 ms on a song that speeds
 // up by 2 BPM). Adopted with the flag above.
 inline constexpr std::uint16_t kFlagGrooveFollows = 0x0004;
+// kFlagCoherentStemPitch: a stem pitched apart from its channel played through its own
+// Rubber Band stretcher (DeckPlayer::setCoherentStemPitch). Without it (streams before
+// 2026-12-19) it played through the granular key lock, and replays that way.
+inline constexpr std::uint16_t kFlagCoherentStemPitch = 0x0008;
 
 struct Header
 {

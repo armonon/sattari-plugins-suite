@@ -60,6 +60,23 @@ void DeckPlayer::prepare (double sampleRate, int maxBlockSize, int outputChannel
           | RubberBand::RubberBandStretcher::OptionPitchHighConsistency
           | RubberBand::RubberBandStretcher::OptionChannelsTogether);
     rubberBand->setMaxProcessSize ((size_t) maxRubberInputFrames);
+    for (auto& k : pitched)
+    {
+        k.input.setSize (channels, maxRubberInputFrames);
+        k.output.setSize (channels, rubberBandOutput.getNumSamples());
+        k.inputPointers.resize ((size_t) channels);
+        k.outputPointers.resize ((size_t) channels);
+        k.band = std::make_unique<RubberBand::RubberBandStretcher> (
+            currentSampleRate,
+            (size_t) channels,
+            RubberBand::RubberBandStretcher::OptionProcessRealTime
+              | RubberBand::RubberBandStretcher::OptionEngineFiner
+              | RubberBand::RubberBandStretcher::OptionPitchHighConsistency
+              | RubberBand::RubberBandStretcher::OptionChannelsTogether);
+        k.band->setMaxProcessSize ((size_t) maxRubberInputFrames);
+    }
+    pitchedLane.fill (-1);
+    laneStretcher.fill (0);
     resetRubberBand();
 #endif
 }
@@ -456,6 +473,14 @@ void DeckPlayer::resetRubberBand()
     rubberBandLastPitchRatio = -1.0;
     rubberBandInput.clear();
     rubberBandOutput.clear();
+    for (auto& k : pitched)
+    {
+        if (k.band) k.band->reset();
+        k.lastPitchRatio = -1.0;
+        k.discard = 0;
+        k.input.clear();
+        k.output.clear();
+    }
 }
 
 bool DeckPlayer::fillRubberBandInput (int numFrames,
@@ -482,6 +507,8 @@ bool DeckPlayer::fillRubberBandInput (int numFrames,
         }
     }
     rubberBandInput.clear (0, frames);
+    for (int k = 0; k < kPitchedStretchers; ++k)
+        if (pitchedLane[(size_t) k] >= 0) pitched[(size_t) k].input.clear (0, frames);
 
     for (int i = 0; i < frames; ++i)
     {
@@ -508,11 +535,13 @@ bool DeckPlayer::fillRubberBandInput (int numFrames,
             const float left = safeGain * readInterpolated (*laneData, 0, lanePosition, renderTimestampMs, &readViews[(size_t) lane]);
             const float right = safeGain * readInterpolated (*laneData, laneChannels > 1 ? 1 : 0, lanePosition, renderTimestampMs, &readViews[(size_t) lane]);
 
-            rubberBandInput.addSample (0, i, left);
+            const int to = laneStretcher[(size_t) lane];
+            auto& input = to > 0 ? pitched[(size_t) to - 1].input : rubberBandInput;
+            input.addSample (0, i, left);
             if (channels > 1)
-                rubberBandInput.addSample (1, i, right);
+                input.addSample (1, i, right);
             for (int ch = 2; ch < channels; ++ch)
-                rubberBandInput.addSample (ch, i, 0.5f * (left + right));
+                input.addSample (ch, i, 0.5f * (left + right));
         }
 
         rubberBandSourceReadSamples = foldIntoLoop (rubberBandSourceReadSamples + referenceStep, rubberBandLoop);
@@ -609,8 +638,9 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
         resetRubberBand();
 
     const double timeRatio = juce::jlimit (0.25, 4.0, 1.0 / correctedTempo);
+    const bool retime = std::abs (timeRatio - rubberBandLastTempoRatio) > 0.0001;
 
-    if (std::abs (timeRatio - rubberBandLastTempoRatio) > 0.0001)
+    if (retime)
     {
         rubberBand->setTimeRatio (timeRatio);
         rubberBandLastTempoRatio = timeRatio;
@@ -622,6 +652,24 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
         rubberBandLastPitchRatio = pitchRatio;
     }
 
+    // The pitched stems' stretchers: the same tempo, each its own stem's pitch.
+    for (int k = 0; k < kPitchedStretchers; ++k)
+    {
+        auto& p = pitched[(size_t) k];
+        if (pitchedLane[(size_t) k] < 0 || ! p.band) continue;
+        if (retime) p.band->setTimeRatio (timeRatio);
+        if (std::abs (pitchedRatio[(size_t) k] - p.lastPitchRatio) > 0.0001)
+        {
+            p.band->setPitchScale (pitchedRatio[(size_t) k]);
+            p.lastPitchRatio = pitchedRatio[(size_t) k];
+        }
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            p.outputPointers[(size_t) ch] = p.output.getWritePointer (ch);
+            p.inputPointers[(size_t) ch] = p.input.getReadPointer (ch);
+        }
+    }
+
     for (int ch = 0; ch < channels; ++ch)
     {
         rubberBandOutputPointers[(size_t) ch] = rubberBandOutput.getWritePointer (ch);
@@ -630,6 +678,8 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
 
     if (rubberBandNeedsPrime)
     {
+        // Each stretcher takes its own start pad and drops its own start delay, so
+        // every one's output begins at the same input sample.
         rubberBandNeedsPrime = false;
         rubberBandInput.clear();
         int padding = (int) rubberBand->getPreferredStartPad();
@@ -640,21 +690,68 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
             rubberBand->process (rubberBandInputPointers.data(), (size_t) n, false);
             padding -= n;
         }
+        for (int k = 0; k < kPitchedStretchers; ++k)
+        {
+            auto& p = pitched[(size_t) k];
+            if (pitchedLane[(size_t) k] < 0 || ! p.band) continue;
+            p.input.clear();
+            int pad = (int) p.band->getPreferredStartPad();
+            p.discard = (int) p.band->getStartDelay();
+            while (pad > 0)
+            {
+                const int n = juce::jmin (pad, p.input.getNumSamples());
+                p.band->process (p.inputPointers.data(), (size_t) n, false);
+                pad -= n;
+            }
+        }
     }
 
-    int available = rubberBand->available();
+    // The fewest frames every stretcher in use can give, and whether any still has its
+    // start delay to drop.
+    const auto ready = [&]
+    {
+        int least = rubberBand->available();
+        for (int k = 0; k < kPitchedStretchers; ++k)
+            if (pitchedLane[(size_t) k] >= 0 && pitched[(size_t) k].band)
+                least = juce::jmin (least, pitched[(size_t) k].band->available());
+        return least;
+    };
+    const auto dropping = [&]
+    {
+        bool any = rubberBandDiscard > 0;
+        for (int k = 0; k < kPitchedStretchers; ++k)
+            any = any || (pitchedLane[(size_t) k] >= 0 && pitched[(size_t) k].discard > 0);
+        return any;
+    };
+    int available = ready();
     int safety = 0;
     bool unavailableInput = false;
-    while ((available < numSamples || rubberBandDiscard > 0) && safety++ < 32)
+    while ((available < numSamples || dropping()) && safety++ < 32)
     {
-        if (available > 0 && rubberBandDiscard > 0)
+        bool dropped = false;
+        if (rubberBandDiscard > 0)
+            if (const int a = rubberBand->available(); a > 0)
+            {
+                const int n = juce::jmin (a, rubberBandDiscard, rubberBandOutput.getNumSamples());
+                rubberBandDiscard -= (int) rubberBand->retrieve (rubberBandOutputPointers.data(), (size_t) n);
+                dropped = true;
+            }
+        for (int k = 0; k < kPitchedStretchers; ++k)
         {
-            const int n = juce::jmin (available, rubberBandDiscard, rubberBandOutput.getNumSamples());
-            rubberBandDiscard -= (int) rubberBand->retrieve (rubberBandOutputPointers.data(), (size_t) n);
-            available = rubberBand->available();
-            continue;
+            auto& p = pitched[(size_t) k];
+            if (pitchedLane[(size_t) k] < 0 || ! p.band || p.discard <= 0) continue;
+            if (const int a = p.band->available(); a > 0)
+            {
+                const int n = juce::jmin (a, p.discard, p.output.getNumSamples());
+                p.discard -= (int) p.band->retrieve (p.outputPointers.data(), (size_t) n);
+                dropped = true;
+            }
         }
-        const int requested = (int) rubberBand->getSamplesRequired();
+        if (dropped) { available = ready(); continue; }
+        int requested = (int) rubberBand->getSamplesRequired();
+        for (int k = 0; k < kPitchedStretchers; ++k)
+            if (pitchedLane[(size_t) k] >= 0 && pitched[(size_t) k].band)
+                requested = juce::jmax (requested, (int) pitched[(size_t) k].band->getSamplesRequired());
         const int untilWrap = juce::jmax (1, (int) std::ceil (
             (sourceLength - rubberBandSourceReadSamples) * currentSampleRate / referenceSampleRate));
         const int framesToFeed = juce::jmin (untilWrap,
@@ -669,15 +766,32 @@ bool DeckPlayer::renderWithRubberBand (juce::AudioBuffer<float>& destination,
             rubberBandInputPointers[(size_t) ch] = rubberBandInput.getReadPointer (ch);
 
         rubberBand->process (rubberBandInputPointers.data(), (size_t) framesToFeed, false);
-        available = rubberBand->available();
+        for (int k = 0; k < kPitchedStretchers; ++k)
+            if (pitchedLane[(size_t) k] >= 0 && pitched[(size_t) k].band)
+                pitched[(size_t) k].band->process (pitched[(size_t) k].inputPointers.data(), (size_t) framesToFeed, false);
+        available = ready();
         if (available < 0)
             break;
     }
 
     rubberBandOutput.clear();
-    const int framesRetrieved = available > 0 && rubberBandDiscard == 0
+    const int framesRetrieved = available > 0 && ! dropping()
         ? (int) rubberBand->retrieve (rubberBandOutputPointers.data(), (size_t) juce::jmin (available, numSamples))
         : 0;
+    for (int k = 0; k < kPitchedStretchers; ++k)
+    {
+        auto& p = pitched[(size_t) k];
+        if (pitchedLane[(size_t) k] < 0 || ! p.band || framesRetrieved <= 0) continue;
+        // Summed through plain pointers: retrieve writes through them, so a JUCE
+        // clear() before it would leave the buffer flagged silent and addFrom would skip it.
+        const int got = juce::jmin (framesRetrieved, (int) p.band->retrieve (p.outputPointers.data(), (size_t) framesRetrieved));
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto* to = rubberBandOutputPointers[(size_t) ch];
+            const auto* from = p.outputPointers[(size_t) ch];
+            for (int i = 0; i < got; ++i) to[i] += from[i];
+        }
+    }
     stemBuffering.store (unavailableInput && framesRetrieved < numSamples, std::memory_order_relaxed);
 
     for (int i = 0; i < numSamples; ++i)
@@ -842,7 +956,57 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
             stretch.pitchPreservingActive = true;
         }
     }
-    const bool rubberBandEligible = useGranularKeyLock && (! anyStemPitch || stemAlone) && isolatedStemCapture == nullptr;
+    // Live: each pitched stem through its own stretcher beside the others
+    // (setCoherentStemPitch). More pitched stems than stretchers, stem effects (the
+    // isolated capture) or an old take's replay keep the granular path.
+    bool splitPitch = false;
+#if SATTARI_STEMDECK_HAS_RUBBERBAND
+    if (anyStemPitch && ! stemAlone && isolatedStemCapture == nullptr && coherentStemPitch.load (std::memory_order_relaxed))
+    {
+        std::array<int, kPitchedStretchers> lanes;
+        lanes.fill (-1);
+        int count = 0;
+        for (int lane = 0; lane < numStemLanes && count <= kPitchedStretchers; ++lane)
+            if (std::abs (lanePitchRatio[(size_t) lane] - pitchRatio) > 1.0e-9 && laneAudio[(size_t) lane]
+                    && laneAudio[(size_t) lane]->numSourceSamples() > 1)
+            {
+                if (count < kPitchedStretchers) lanes[(size_t) count] = lane;
+                ++count;
+            }
+        splitPitch = count <= kPitchedStretchers;
+        if (splitPitch)
+        {
+            stretch.pitchRatio = (float) pitchRatio;
+            stretch.pitchPreservingActive = true;
+            for (int k = 0; k < kPitchedStretchers; ++k)
+                pitchedRatio[(size_t) k] = lanes[(size_t) k] >= 0 ? lanePitchRatio[(size_t) lanes[(size_t) k]] : 1.0;
+            // A stem joining or leaving the pitched ones restarts every stretcher from
+            // what is heard, as a seek does, so their outputs stay sample-aligned.
+            if (lanes != pitchedLane && rubberBandActive)
+            {
+                rubberBandSourceReadSamples = publicPlayheadSamples.load (std::memory_order_relaxed);
+                resetRubberBand();
+            }
+            pitchedLane = lanes;
+            laneStretcher.fill (0);
+            for (int k = 0; k < kPitchedStretchers; ++k)
+                if (lanes[(size_t) k] >= 0) laneStretcher[(size_t) lanes[(size_t) k]] = k + 1;
+        }
+    }
+    if (! splitPitch && pitchedLane[0] >= 0)
+    {
+        // Back to one stretcher: the main one never heard the pitched stems, so start it
+        // again from what is heard.
+        pitchedLane.fill (-1);
+        laneStretcher.fill (0);
+        if (rubberBandActive)
+        {
+            rubberBandSourceReadSamples = publicPlayheadSamples.load (std::memory_order_relaxed);
+            resetRubberBand();
+        }
+    }
+#endif
+    const bool rubberBandEligible = useGranularKeyLock && (! anyStemPitch || stemAlone || splitPitch) && isolatedStemCapture == nullptr;
     juce::ignoreUnused (rubberBandEligible);
     const double granularLoopLength = juce::jmax (1.0, sourceLength / tempoRatio);
     const double grainSize = juce::jlimit (512.0, 4096.0, 2048.0 * referenceSampleRate / 44100.0);

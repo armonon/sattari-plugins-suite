@@ -815,7 +815,8 @@ std::uint16_t MainPluginProcessor::syncRuleFlags() const noexcept
 {
     using namespace stemdeck::events;
     return (std::uint16_t) ((landsOnGrid() ? kFlagLandsOnGrid : 0)
-                          | (syncRules() == BeatSyncEngine::Rules::current ? kFlagGrooveFollows : 0));
+                          | (syncRules() == BeatSyncEngine::Rules::current ? kFlagGrooveFollows : 0)
+                          | (coherentStemPitchNow.load (std::memory_order_acquire) ? kFlagCoherentStemPitch : 0));
 }
 
 // How a synced track starts and how Groove follows (EventStream.h flags). Message thread.
@@ -825,6 +826,7 @@ void MainPluginProcessor::adoptStreamRules (const stemdeck::events::Header& head
     const auto has = [&] (std::uint16_t flag) { return (header.reserved & flag) != 0; };
     const int rules = (int) (! has (stemdeck::events::kFlagLandsOnGrid) ? Rules::original
                              : has (stemdeck::events::kFlagGrooveFollows) ? Rules::current : Rules::driftingGroove);
+    coherentStemPitchNow.store (has (stemdeck::events::kFlagCoherentStemPitch), std::memory_order_release);
     if (syncRulesNow.exchange (rules, std::memory_order_acq_rel) == rules) return;
     for (auto& needed : gridPublishNeeded) needed.store (true, std::memory_order_release);
     triggerAsyncUpdate();

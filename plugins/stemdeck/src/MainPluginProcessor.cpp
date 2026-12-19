@@ -1252,6 +1252,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
 
     blockCtx.syncRules = syncRules();
     blockCtx.landOnGrid = blockCtx.syncRules != BeatSyncEngine::Rules::original;
+    blockCtx.coherentStemPitch = coherentStemPitchNow.load (std::memory_order_acquire);
 
     auto channelSnapshot = channelGraph.readForAudio();
 
