@@ -612,7 +612,18 @@ public:
         auto said = match.text.isEmpty() ? juce::String ("Crossfade") : match.text;
         if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), said) > (float) r.getWidth() && said.contains (","))
             said = said.upToFirstOccurrenceOf (",", false, false);
-        g.drawText (off ? (room ? full : action) : said, r, juce::Justification::centred, true);
+        if (off && ! room)
+        {
+            // Too narrow for one line (about 96 px at 1280): the action, and the reason
+            // under it in the caption size, so the why is never only in the tooltip.
+            auto lines = r.withSizeKeepingCentre (r.getWidth(), juce::jmin (r.getHeight(), 26));
+            g.drawText (action, lines.removeFromTop (14), juce::Justification::centred, true);
+            g.setFont (T::ui (T::tCaption));
+            g.setColour (T::c (T::barTextDim));
+            g.drawFittedText (match.text, lines, juce::Justification::centred, 1, 0.8f);
+        }
+        else
+            g.drawText (off ? full : said, r, juce::Justification::centred, true);
         paintkit::focusRing (g, *this, T::c (T::barText));
     }
 private:

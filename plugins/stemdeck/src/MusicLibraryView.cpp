@@ -177,7 +177,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
         if (! updatingPreviewUi && onSeekPreviewSeconds)
             onSeekPreviewSeconds (previewPosition.getValue());
     };
-    addAndMakeVisible (previewPosition);
+    addChildComponent (previewPosition);   // shown once there is something to preview
 
     previewTitle.setText ("Pick a song to hear it. Double-click plays it here, not on a channel.",
                           juce::dontSendNotification);
@@ -190,7 +190,7 @@ MusicLibraryView::MusicLibraryView (juce::AudioFormatManager&, bool keepOnDiskIn
     previewTime.setFont (tokens::numeric (tokens::tSmall));
     previewTime.setColour (juce::Label::textColourId, tokens::c (tokens::fgMuted));
     previewTime.setJustificationType (juce::Justification::centredRight);
-    addAndMakeVisible (previewTime);
+    addChildComponent (previewTime);
 
     countLabel.setFont (tokens::ui (tokens::tBody));
     countLabel.setColour (juce::Label::textColourId, tokens::c (tokens::barTextDim));   // on the black bar
@@ -1072,9 +1072,13 @@ void MusicLibraryView::refreshPreparationControls()
     const auto row = table.getSelectedRow();
     const bool valid = juce::isPositiveAndBelow (row, (int) view.size());
     updatingPreparationUi = true;
-    favouriteButton.setEnabled (valid);
-    ratingBox.setEnabled (valid);
-    tagsBox.setEnabled (valid);
+    // With no song picked there is nothing to rate or tag: the row is hidden, not drawn
+    // as three dead controls.
+    for (auto* c : { (juce::Component*) &favouriteButton, (juce::Component*) &ratingBox, (juce::Component*) &tagsBox })
+    {
+        c->setEnabled (valid);
+        c->setVisible (valid);
+    }
     if (valid)
     {
         const auto& entry = entries[(size_t) view[(size_t) row]];
@@ -1152,6 +1156,11 @@ void MusicLibraryView::timerCallback()
 
     previewButton.setButtonText (selectedIsPreview && state.playing ? "Pause" : "Preview");
     stopPreviewButton.setEnabled (state.loading || state.file.existsAsFile());
+
+    // The scrubber and clock appear once there is something to preview.
+    const bool hasPreview = state.loading || state.file.existsAsFile();
+    previewPosition.setVisible (hasPreview);
+    previewTime.setVisible (hasPreview);
 
     updatingPreviewUi = true;
     const double duration = juce::jmax (0.0, state.durationSeconds);

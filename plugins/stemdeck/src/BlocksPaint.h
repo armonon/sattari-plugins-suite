@@ -136,17 +136,24 @@ public:
         else
         {
             auto textArea = getLocalBounds().reduced (T::gap6, 0);
+            g.setFont (T::display (14.0f));
             if (showsState)
             {
-                const auto dot = textArea.removeFromLeft (12).toFloat().withSizeKeepingCentre (9.0f, 9.0f);
-                textArea.removeFromRight (12);
+                // Dot and words are one centred group, a fixed gap apart, so the dot never
+                // sits on the words of a narrow button or drifts off them on a wide one.
+                constexpr int dotSide = 9, dotGap = T::gap6;
+                const int words = juce::jmin (textArea.getWidth() - dotSide - dotGap,
+                                              (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), getButtonText())));
+                auto group = textArea.withSizeKeepingCentre (dotSide + dotGap + juce::jmax (0, words), textArea.getHeight());
+                const auto dot = group.removeFromLeft (dotSide).toFloat().withSizeKeepingCentre ((float) dotSide, (float) dotSide);
+                group.removeFromLeft (dotGap);
+                textArea = group;
                 g.setColour (text.withMultipliedAlpha (alpha));
                 if (on) g.fillEllipse (dot);
                 else    g.drawEllipse (dot.reduced (0.75f), 1.5f);
             }
             g.setColour (text.withMultipliedAlpha (alpha));
-            g.setFont (T::display (14.0f));
-            g.drawFittedText (getButtonText(), textArea, juce::Justification::centred, 1);
+            g.drawFittedText (getButtonText(), textArea, showsState ? juce::Justification::centredLeft : juce::Justification::centred, 1);
         }
         paintkit::focusRing (g, *this, style == Style::bar ? T::c (T::barText) : T::c (T::fgFaint));
     }
