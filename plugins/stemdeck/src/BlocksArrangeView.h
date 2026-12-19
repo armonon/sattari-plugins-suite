@@ -703,11 +703,14 @@ private:
         juce::String what;                       // "Vocals level", for the accessible name
         float value = 0.0f;
         void show (float v) { if (dragging || juce::approximatelyEqual (v, value)) return; value = v; refreshTitle(); repaint(); }
-        juce::String text() const
+        // Short form ("-2 st") for tight places; the long form spells the unit out
+        // ("-2 semitones") where it fits, and is always what a screen reader hears.
+        juce::String text (bool spelled = false) const
         {
             const auto minus = juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92"));
             const auto magnitude = step < 1.0f ? juce::String (std::abs (value), 1) : juce::String (juce::roundToInt (std::abs (value)));
-            return (value < -1.0e-4f ? minus : value > 1.0e-4f ? juce::String ("+") : juce::String()) + magnitude + " " + unit;
+            const auto word = spelled && unit == "st" ? juce::String (std::abs (std::abs (value) - 1.0f) < 1.0e-4f ? "semitone" : "semitones") : unit;
+            return (value < -1.0e-4f ? minus : value > 1.0e-4f ? juce::String ("+") : juce::String()) + magnitude + " " + word;
         }
         void mouseDown (const juce::MouseEvent&) override { if (! isEnabled()) return; from = value; dragging = true; send (0); }
         void mouseDrag (const juce::MouseEvent& e) override
@@ -749,14 +752,17 @@ private:
             const bool changed = std::abs (value) > 1.0e-4f;
             g.setColour (T::c (! isEnabled() ? T::fgFaint : changed ? T::fgSecondary : T::fgMuted));
             g.setFont (T::numeric (T::tSmall));
-            g.drawFittedText (text(), getLocalBounds().reduced (4, 0), juce::Justification::centred, 1, 0.8f);
+            const auto area = getLocalBounds().reduced (4, 0);
+            const auto spelled = text (true);
+            const bool roomy = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), spelled) <= (float) area.getWidth();
+            g.drawFittedText (roomy ? spelled : text(), area, juce::Justification::centred, 1, 0.8f);
             if (hasKeyboardFocus (false)) { g.setColour (T::c (T::fgPrimary)); g.drawRoundedRectangle (r.reduced (0.75f), T::radiusControl, 1.5f); }
         }
         void focusGained (FocusChangeType) override { repaint(); }
         void focusLost (FocusChangeType) override { repaint(); }
         void mouseEnter (const juce::MouseEvent&) override { repaint(); }
         void mouseExit (const juce::MouseEvent&) override { repaint(); }
-        void refreshTitle() { const auto t = what + ", " + text(); if (getTitle() != t) setTitle (t); }
+        void refreshTitle() { const auto t = what + ", " + text (true); if (getTitle() != t) setTitle (t); }
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
         {
             struct Value : juce::AccessibilityRangedNumericValueInterface
@@ -793,19 +799,30 @@ private:
             namespace T = stemdeck::tokens;
             auto r = getLocalBounds();
             compact = r.getHeight() < T::hitMin * 2 + T::gap3;
+            // Room for three lines: level and pitch each get the full width, which is what
+            // lets the pitch say "semitones" rather than "st".
+            const bool stacked = r.getHeight() >= T::hitMin * 3 + T::gap3 * 2;
+            const int values = stacked ? T::hitMin * 2 + T::gap3 * 2 : T::hitMin + T::gap3;
             // Tall rows keep the name and its values together at the top, beside the block
             // titles, instead of the name mid-row and the values at the bottom.
-            auto top = r.removeFromTop (compact ? r.getHeight() : juce::jlimit (T::hitMin, T::hitMin * 2, r.getHeight() - T::hitMin - T::gap3));
+            auto top = r.removeFromTop (compact ? r.getHeight() : juce::jlimit (T::hitMin, T::hitMin * 2, r.getHeight() - values));
             more.setBounds (top.removeFromRight (T::hitMin).withSizeKeepingCentre (T::hitMin, T::hitMin));
             top.removeFromRight (T::gap3);
             name.setBounds (top);
             level->setVisible (! compact); pitch->setVisible (! compact);
             if (compact) return;
             r.removeFromTop (T::gap3);
-            auto values = r.removeFromTop (T::hitMin);
-            level->setBounds (values.removeFromLeft ((values.getWidth() - T::gap3) / 2));
-            values.removeFromLeft (T::gap3);
-            pitch->setBounds (values);
+            if (stacked)
+            {
+                level->setBounds (r.removeFromTop (T::hitMin));
+                r.removeFromTop (T::gap3);
+                pitch->setBounds (r.removeFromTop (T::hitMin));
+                return;
+            }
+            auto pair = r.removeFromTop (T::hitMin);
+            level->setBounds (pair.removeFromLeft ((pair.getWidth() - T::gap3) / 2));
+            pair.removeFromLeft (T::gap3);
+            pitch->setBounds (pair);
         }
         void paint (juce::Graphics& g) override
         {

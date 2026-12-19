@@ -70,7 +70,9 @@ public:
         reveal.setTooltip ("Show the version's file on disk");
         configure (remove, "Delete");
         remove.setTooltip ("Delete the chosen version");
-        remove.setColour (juce::TextButton::textColourOffId, tokens::c (tokens::meterHot));
+        // Red words at rest, a red tint on hover: the look's danger role. A text colour set
+        // here was never drawn, because the look picks the colour by role.
+        remove.getProperties().set ("buttonRole", "danger");
 
         create.onClick = [this] { if (onCreate) onCreate(); };
         restore.onClick = [this]

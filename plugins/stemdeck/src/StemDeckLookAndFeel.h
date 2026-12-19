@@ -125,11 +125,12 @@ public:
             g.setColour (T::c (T::selected));
             g.drawRoundedRectangle (r.reduced (1.0f), T::radiusControl, 2.0f);
         }
-        const float cx = (float) width - 13.0f, cy = (float) height * 0.5f;
+        // The same chevron weight as the rest of the app's icons, inset like a button's text.
+        const float cx = (float) width - (float) T::gap10 - 4.0f, cy = (float) height * 0.5f;
         juce::Path chevron;
-        chevron.startNewSubPath (cx - 3.0f, cy - 1.5f);
-        chevron.lineTo (cx, cy + 1.5f);
-        chevron.lineTo (cx + 3.0f, cy - 1.5f);
+        chevron.startNewSubPath (cx - 4.0f, cy - 2.0f);
+        chevron.lineTo (cx, cy + 2.0f);
+        chevron.lineTo (cx + 4.0f, cy - 2.0f);
         g.setColour (box.isEnabled() ? box.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (down ? 1.0f : 0.8f)
                                      : T::c (T::fgMuted));
         g.strokePath (chevron, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved,
@@ -155,6 +156,15 @@ public:
         g.drawFittedText (label.getText(), area, label.getJustificationType(),
                           juce::jmax (1, (int) ((float) area.getHeight() / font.getHeight())),
                           label.getMinimumHorizontalScale());
+    }
+
+    // Words start where a button's do, and stop short of the chevron.
+    void positionComboBoxText (juce::ComboBox& box, juce::Label& label) override
+    {
+        namespace T = stemdeck::tokens;
+        label.setBorderSize ({ 1, 0, 1, 0 });
+        label.setBounds (T::gap10, 1, juce::jmax (0, box.getWidth() - 2 * T::gap10 - 14), box.getHeight() - 2);
+        label.setFont (getComboBoxFont (box));
     }
 
     juce::Font getComboBoxFont (juce::ComboBox& box) override
