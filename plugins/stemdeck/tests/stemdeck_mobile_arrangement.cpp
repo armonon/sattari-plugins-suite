@@ -117,6 +117,33 @@ int main()
         const auto beforeLimit=tree(editor.captureState());check(!editor.openCapturedSession(b)&&tree(editor.captureState()).isEquivalentTo(beforeLimit),"full take drawer refuses import without replacing current edits");
         check(editor.removeSavedTake(0)&&tree(editor.captureState()).isEquivalentTo(beforeLimit)&&master.existsAsFile(),"removing saved snapshot preserves audio and the current arrangement");
         check(editor.openLastCapture(),"latest captured session can be recovered after freeing a take slot");
+
+        // Schema 5 (desktop Blocks Arrange, 2026-12-17): a stem row pitched -2 st names its
+        // re-render as "file" and the print as "printFile". The phone must play and export
+        // the re-render while it exists, keep the pitch when it saves, and fall back to the
+        // print when the render is not on this device. Print .4, re-render .1, so the
+        // export's level says which one played.
+        {
+            const auto pitched=root.getChildFile("alternate.down2st.flac");
+            {juce::AudioBuffer<float> audio(2,192000);for(int i=0;i<audio.getNumSamples();++i)for(int c=0;c<2;++c)audio.setSample(c,i,.1f*std::sin((float)(2*juce::MathConstants<double>::pi*440*i/48000.0)));
+             std::unique_ptr<juce::OutputStream> stream=pitched.createOutputStream();juce::FlacAudioFormat flac;auto writer=flac.createWriterFor(stream,juce::AudioFormatWriterOptions().withSampleRate(48000).withNumChannels(2).withBitsPerSample(24));
+             check(writer!=nullptr&&writer->writeFromAudioSampleBuffer(audio,0,audio.getNumSamples()),"pitched re-render fixture is written beside the print");}
+            juce::ValueTree arrangement("ARRANGEMENT");arrangement.setProperty("schemaVersion",5,nullptr);arrangement.setProperty("mode",2,nullptr);arrangement.setProperty("visibleLanes",1,nullptr);
+            juce::ValueTree lane("LANE");lane.setProperty("index",0,nullptr);lane.setProperty("name","Bass",nullptr);lane.setProperty("gainDb",0.0,nullptr);lane.setProperty("pitchSt",-2,nullptr);
+            juce::ValueTree c("CLIP");c.setProperty("file",pitched.getFullPathName(),nullptr);c.setProperty("printFile",alternate.getFullPathName(),nullptr);
+            c.setProperty("dur",4.0,nullptr);c.setProperty("trimStart",0.0,nullptr);c.setProperty("trimEnd",4.0,nullptr);c.setProperty("tlStart",0.0,nullptr);
+            c.setProperty("stemBlock",R"({"stem":1,"start":0,"end":4,"head":0,"tail":0,"from":0,"until":4,"label":"Bass"})",nullptr);
+            lane.appendChild(c,nullptr);arrangement.appendChild(lane,nullptr);
+            check(editor.restoreState(object({{"arrangementXml",arrangement.toXmlString()}})).wasOk(),"a schema 5 arrangement with a pitched row opens on the phone");
+            const auto again=tree(editor.captureState());const auto savedLane=again.getChildWithProperty("index",0);const auto savedClip=savedLane.getChildWithName("CLIP");
+            check((int)again.getProperty("schemaVersion",0)==5&&(int)savedLane.getProperty("pitchSt",0)==-2&&savedClip.getProperty("file").toString()==pitched.getFullPathName()
+                  &&savedClip.getProperty("printFile").toString()==alternate.getFullPathName(),"the phone saves it back as schema 5: row pitch, re-render and print kept");
+            exported=juce::File{};editor.exportAudio();check(wait([&]{return !editor.isExporting();})&&exported.existsAsFile(),"the pitched arrangement exports");
+            const float heard=rms(read(exported),.2,3);
+            check(std::abs(heard-.1f/std::sqrt(2.0f))<.003f,"the phone exports the pitched re-render, not the print");
+            pitched.deleteFile();exported=juce::File{};editor.exportAudio();wait([&]{return !editor.isExporting();});
+            check(std::abs(rms(read(exported),.2,3)-.4f/std::sqrt(2.0f))<.003f,"with no re-render on this device the row plays its print");
+        }
         processor.releaseResources();
     }
     check(source.existsAsFile()&&source.getSize()==originalSize,"all edits and exports preserve original audio");

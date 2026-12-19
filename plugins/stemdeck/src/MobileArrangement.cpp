@@ -401,8 +401,10 @@ struct MobileArrangementView::Impl : private juce::Timer
             if(!includeMuted&&lane!=Model::masterLane&&!model.laneAudible(lane))return;
             for(const auto& c:model.clips[(size_t)lane])
             {
-                if(!c.active||!c.file.existsAsFile()||c.lengthSeconds()<=.001)continue;
-                Spec s;s.file=c.file;s.timelineStartSeconds=c.timelineStartSeconds;s.sourceStartSeconds=c.trimStartSeconds;s.lengthSeconds=c.lengthSeconds();s.fadeInSeconds=c.fadeInSeconds;s.fadeOutSeconds=c.fadeOutSeconds;s.gain=juce::Decibels::decibelsToGain(c.gainDb);s.lane=lane;
+                // A pitched stem row (schema 5) plays its re-render while it exists, as on the desktop.
+                const auto played=model.playedFile(lane,c);
+                if(!c.active||!played.existsAsFile()||c.lengthSeconds()<=.001)continue;
+                Spec s;s.file=played;s.timelineStartSeconds=c.timelineStartSeconds;s.sourceStartSeconds=c.trimStartSeconds;s.lengthSeconds=c.lengthSeconds();s.fadeInSeconds=c.fadeInSeconds;s.fadeOutSeconds=c.fadeOutSeconds;s.gain=juce::Decibels::decibelsToGain(c.gainDb);s.lane=lane;
                 if(lane<Model::numLanes)
                 {
                     const auto& dsp=model.capturedDsp[(size_t)lane];s.lowAutomation=dsp.lowDb;s.midAutomation=dsp.midDb;s.highAutomation=dsp.highDb;s.filterAutomation=dsp.filter;s.reverbAutomation=dsp.reverbMix;s.echoAutomation=dsp.echoMix;
