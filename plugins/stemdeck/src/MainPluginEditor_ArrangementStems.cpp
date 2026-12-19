@@ -345,6 +345,10 @@ std::vector<MainPluginEditor::ArrangementRecorderView::Handover> MainPluginEdito
         {
             const auto& p = passes[a]; const auto& q = passes[b];
             if (a == b || q.start <= p.start + 0.05 || q.end <= p.end + 0.05 || q.start > p.end + 2.0) continue;
+            // One channel cannot play its song twice at once: a pass of the same song on the
+            // same channel that overlaps this one is a stem slid along (moved a few bars), not
+            // a new play. Pairing them read "B to B" on the handover bar (2026-12-19).
+            if (p.channel == q.channel && p.title == q.title && q.start < p.end - 0.05) continue;
             Handover h;
             h.from = p.channel; h.to = q.channel;
             const double from = juce::jmin (q.start, p.end), to = juce::jmax (q.start, p.end);

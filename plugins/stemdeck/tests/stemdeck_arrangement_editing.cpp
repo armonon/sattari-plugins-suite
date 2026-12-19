@@ -313,6 +313,60 @@ struct StemDeckArrangementTestAccess
                           == View::TrackType::MasterReference,
                "v3 printed-master lane migrates to the pinned reference slot");
 
+        // Schema 5 (2026-12-17, a one-way door): a row may carry a pitch ("pitchSt") and a
+        // pitched row's blocks name the print as "printFile". Files written before it (4)
+        // must load as they did, and an arrangement with no pitched row must still save as 4.
+        {
+            auto clipTree = [] (const juce::String& file, const juce::String& print)
+            {
+                juce::ValueTree ct ("CLIP");
+                ct.setProperty ("file", file, nullptr);
+                if (print.isNotEmpty()) ct.setProperty ("printFile", print, nullptr);
+                ct.setProperty ("dur", 10.0, nullptr); ct.setProperty ("trimStart", 0.0, nullptr);
+                ct.setProperty ("trimEnd", 10.0, nullptr); ct.setProperty ("tlStart", 2.0, nullptr);
+                return ct;
+            };
+            auto arrangement = [&] (int version, int pitch, const juce::String& file, const juce::String& print)
+            {
+                juce::ValueTree root ("ARRANGEMENT");
+                root.setProperty ("schemaVersion", version, nullptr);
+                juce::ValueTree lane ("LANE");
+                lane.setProperty ("index", 1, nullptr);
+                lane.setProperty ("gainDb", -3.0, nullptr);
+                if (pitch != 0) lane.setProperty ("pitchSt", pitch, nullptr);
+                lane.appendChild (clipTree (file, print), nullptr);
+                root.appendChild (lane, nullptr);
+                return root;
+            };
+            auto laneOf = [] (const juce::ValueTree& root, int index)
+            {
+                for (int i = 0; i < root.getNumChildren(); ++i)
+                    if (root.getChild (i).hasType ("LANE") && (int) root.getChild (i).getProperty ("index", -1) == index) return root.getChild (i);
+                return juce::ValueTree();
+            };
+
+            View v4;
+            v4.fromState (arrangement (4, 0, "/missing/take-deck-A-bass.flac", {}));
+            const auto again4 = v4.toState();
+            const auto lane4 = laneOf (again4, 1);
+            check (v4.getClips()[1].size() == 1 && v4.getClips()[1].front().file.getFileName() == "take-deck-A-bass.flac"
+                       && std::abs (v4.getClips()[1].front().timelineStartSeconds - 2.0) < 1.0e-9 && v4.getLanePitch (1) == 0
+                       && std::abs (v4.getLaneGainDb (1) + 3.0f) < 1.0e-4f,
+                   "a schema 4 arrangement loads as before: its block, place and row level, no row pitch");
+            check ((int) again4.getProperty ("schemaVersion", 0) == 4 && ! lane4.hasProperty ("pitchSt")
+                       && lane4.getNumChildren() == 1 && ! lane4.getChild (0).hasProperty ("printFile"),
+                   "an arrangement with no pitched row still saves as schema 4, with no new fields");
+
+            View v5;
+            v5.fromState (arrangement (5, -2, "/missing/take-deck-A-bass-2st.flac", "/missing/take-deck-A-bass.flac"));
+            const auto again5 = v5.toState();
+            check (v5.getLanePitch (1) == -2 && v5.getClips()[1].size() == 1
+                       && v5.getClips()[1].front().file.getFileName() == "take-deck-A-bass.flac",
+                   "a schema 5 arrangement loads its row pitch, and the block keeps the print as its source");
+            check ((int) again5.getProperty ("schemaVersion", 0) == 5 && (int) laneOf (again5, 1).getProperty ("pitchSt", 0) == -2,
+                   "a pitched row saves as schema 5 with its pitch");
+        }
+
         // Library Up Next contract. Persistence is disabled so the test never
         // touches a musician's real queue in Application Support.
         juce::AudioFormatManager queueFormats;

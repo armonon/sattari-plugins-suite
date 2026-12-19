@@ -409,7 +409,7 @@ void take (const juce::File& dir, const juce::String& name, bool stretched, bool
     load (p, 0, a, stems); load (p, 1, b, stems);
     set (p, "beatSync", 0.0f); set (p, "hostSync", 0.0f);
     for (const auto* d : { "deckA", "deckB" }) { set (p, juce::String (d) + "KeyLock", stretched ? 1.0f : 0.0f); set (p, juce::String (d) + "Sync", 0.0f); }
-    if (stretched) { set (p, "beatSync", 1.0f); set (p, "masterBpm", 126.0f); set (p, "deckASync", 1.0f); set (p, "deckBSync", 1.0f); }
+    if (stretched) { set (p, "beatSync", 1.0f); set (p, "masterBpm", 126.0f); set (p, "deckASync", 1.0f); set (p, "deckBSync", 1.0f); set (p, "deckAPitch", 2.0f); }
     if (stems) for (const auto* d : { "deckA", "deckB" }) set (p, juce::String (d) + "StemFullGain", 0.0f);   // as the app does once stems are in
     pump (200);
 
@@ -421,6 +421,9 @@ void take (const juce::File& dir, const juce::String& name, bool stretched, bool
     for (int block = 0; block < 1500; ++block)
     {
         if (block == 20)   set (p, "deckAPlay", 1.0f);
+        // A Line up press mid-take on a synced, key-locked channel: a small seek (28 ms,
+        // as the owner's flow made) while it plays. The print must jump where live did.
+        if (stretched && block == 300) p.seekDeckSeconds (0, p.getDeckPlayheadSeconds (0) + 0.028);
         if (block == 500)  p.setStemMutedDispatched (0, stemdeck::blocks::kDisplayToProcessorStem[0], true);   // vocals off
         if (block == 600)  set (p, "deckBPlay", 1.0f);
         if (block == 800)  set (p, "deckAFader", 0.5f);
@@ -468,6 +471,18 @@ void take (const juce::File& dir, const juce::String& name, bool stretched, bool
                                                   : alignment (source, prints, { 1, 2, 3 }, at ((int) t), at ((int) t) + 2.0);
             std::cout << "  ..   at " << juce::String (at ((int) t), 1) << " s: " << juce::String (ms, 2) << " ms apart, likeness " << juce::String (likeness, 3) << std::endl;
             check (std::abs (ms) < 3.0 && likeness > 0.7, "stretched stems stay in time with the recording");
+        }
+    if (stems && stretched)
+        // Right after the mid-take seek (block 300), in short windows: the print jumps
+        // where live did, not later and not by a different amount.
+        for (const double after : { 0.03, 0.5, 1.0, 1.5, 2.0 })
+        {
+            // Two drum hits a window: the drums alone hit every half second, and between
+            // hits the other stems are steady tones that time nothing.
+            const double t = at (300) + after;
+            const auto [ms, likeness] = alignment (source, prints, { 1 }, t, t + 1.0);
+            std::cout << "  ..   " << juce::String (after * 1000.0, 0) << " ms after the seek: " << juce::String (ms, 2) << " ms apart, likeness " << juce::String (likeness, 3) << std::endl;
+            check (std::abs (ms) < 3.0 && likeness > 0.7, "after a seek mid-take the stretched print stays in time with the recording");
         }
     const double before = rms (prints[0], at (200), at (490));
     check (before > 0.01, "the vocal print has the vocal in it");
@@ -1252,6 +1267,15 @@ int main (int argc, char** argv)
     const auto dir = temp.getNonexistentChildFile ("songboard-stem-print", "", false);
     dir.createDirectory();
     // By hand: `StemDeckStemPrint fast-tier` runs that one case (ctest runs them all).
+    if (argc > 1 && juce::String (argv[1]) == "stretched")
+    {
+        const auto d = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("stem-print-stretched", "", false);
+        d.createDirectory();
+        take (d, "stretched", true, true);
+        d.deleteRecursively();
+        std::cout << (failures == 0 ? "STEM_PRINT_OK" : "STEM_PRINT_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 1 && juce::String (argv[1]) == "fast-tier")
     {
         fastTierTake (dir, "fast-tier");
