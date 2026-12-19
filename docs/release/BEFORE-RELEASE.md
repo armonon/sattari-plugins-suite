@@ -2,7 +2,9 @@
 
 Updated 2026-12-17. Details: [README.md](README.md), [audit](songboard-release-audit-2026-12-12.md).
 
-**Not ready to sell yet.** The packaging works as a dry run. Nothing has been
+**Not ready to sell yet.** The packaging works as a dry run on Apple silicon only
+(choice b, 2026-12-17). The universal dry run (Apple silicon and Intel) has not run yet:
+it waits for the final merged code and a quiet build queue. Nothing has been
 signed with your certificate, notarized, installed on a clean Mac or opened in a
 DAW.
 
@@ -44,6 +46,10 @@ Start from committed source, with **8 GB free** (the script checks). It builds a
 one format at a time and cleans up in between; [README.md](README.md#disk-space) has the
 figures.
 
+- [ ] **0. Plan the time.** The run builds three formats for both CPUs and waits for
+      five notarizations (2 to 15 minutes each). Expect a few hours; it needs only
+      the keychain prompt from you. It took about 30 minutes per 100 of 1266 build
+      steps on a busy Mac, so close other heavy work first.
 - [ ] **1. Set the version** in `plugins/stemdeck/CMakeLists.txt` (`project(... VERSION)`).
 - [ ] **2. Run it.** Set `STEMDECK_GATE_SONG` to a real song so the Core ML stems
       are checked too:
@@ -60,7 +66,6 @@ figures.
       CPU half, a missing model or licence, the AU check, or Apple saying no.
 - [ ] **3. Read `audit.txt`** next to the .dmg. It must say `mode: release`, gates
       passed, and no `(+uncommitted changes)`.
-- [ ] **4. Run pluginval on the new VST3** at strictness 10.
 
 ## C. Try it like a buyer
 
@@ -74,6 +79,8 @@ Use a second Mac, or a new macOS user account with no Songboard in its own
 - [ ] **3.** Add an audio input. macOS asks for the microphone. Say yes and see level.
 - [ ] **4.** Record a take, edit it in Arrange, export, and listen to the whole file.
 - [ ] **5.** Run `auval -strict -v aumu Sd01 Satr` there. This is the real AU check.
+      Then run pluginval (already in /Applications) on the installed VST3:
+      `/Applications/pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate "/Library/Audio/Plug-Ins/VST3/Sattari Songboard.vst3"`
 - [ ] **6.** Open the AU in Logic (and GarageBand) and the VST3 in Ableton. Save,
       close and reopen the project. Start stems inside each one.
 - [ ] **7.** Repeat 1 to 3 on an Intel Mac, and on macOS 13 (the oldest we allow). With

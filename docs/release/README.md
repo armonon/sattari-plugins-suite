@@ -75,6 +75,14 @@ Apple silicon only, 2026-12-17:
 A full run that also built each format (choice b, Apple silicon only, without the test
 programs) used 1.7 GB at most, build folder included.
 
+A universal dry run (choice a, with the gates) was started on 2026-12-17 and stopped
+halfway through building the test programs, to free the shared build queue. By then its
+build folder held 1.2 GB. It runs once more on the final merged code; its `### disk`
+section in `audit.txt` gives the measured figure.
+
+**Time.** On a Mac busy with other builds it managed about 100 of 1266 test-program build
+steps per 30 minutes. Give the real release a quiet Mac.
+
 The test programs add about 2 GB, and are deleted before packaging starts. Before this
 change the plan asked for 25 GB. What saves the disk:
 
@@ -134,5 +142,11 @@ in `audit.txt`; do not use for a real release).
 - Restarts the AU registry so hosts see the new AU.
 - Bundles are not relocatable: all three formats share one bundle id, and a
   relocatable package would install onto whichever copy it found first.
+
+## Windows
+
+Not a release. `.github/workflows/stemdeck-windows.yml` builds an unsigned x64 test
+build (`songboard-windows-x64-unsigned`). There is no Windows installer, code signing or
+SmartScreen step yet.
 
 Audit of the current build: [songboard-release-audit-2026-12-12.md](songboard-release-audit-2026-12-12.md).
