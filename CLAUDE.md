@@ -739,6 +739,12 @@ StemDeck is the host; the 42-plugin suite is its library (solves the 42-SKU prob
        `DeckBarGrid` counts what plays, `getDeckBarGrid` marks it `unsteady`, and the
        board says "B's beat isn't steady, so it plays to a straight line", dimmed, with
        no Line up offered.
+     - **A kick-band phase pick for DSP beats was measured and not shipped
+       (2026-12-19).** Rule chosen on a tune set, held-out songs read once (FMAK +
+       GiantSteps): mean F 0.581 -> 0.587, but regressions 14 -> 16 and off-beat locks
+       above the old curve's 67. Most of the curve fix's regressions are songs that went
+       from on-beat to lost, which a phase shift cannot recover; the DSP global tempo is
+       the next lever. `docs/notes/stemdeck/KICK_PHASE_2026-12-19.md`.
      - **112369:** it follows, and following helps: 2.1 ms against 28.4 straight.
        The old "worse" figure came from the old grader.
      - **Worst case of following:** 121208, 8.7 ms against 2.1 ms straight.
