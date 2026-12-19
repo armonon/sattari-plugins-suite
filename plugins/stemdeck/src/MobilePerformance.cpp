@@ -429,7 +429,7 @@ struct MobilePerformancePanel::Impl final : juce::Component, private juce::Timer
         if(library==nullptr&&!fallbackImports)fallbackImports=std::make_unique<MobileLibraryStore>(juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("StemDeck/PadImports"));
         auto* importer=library!=nullptr?library:fallbackImports.get();note("Importing audio...");
         juce::Component::SafePointer<Impl> safe(this);
-        importer->importAudio(url,[safe,target,pad](juce::File file,juce::String error){if(!safe)return;if(error.isNotEmpty()){safe->note(error);return;}if(pad)safe->processor.loadPadFileAsync(target,file);else safe->processor.loadDeckFileAsync(target,file);safe->note(pad?"Loading pad "+juce::String(target+1)+"...":"Loading channel audio...");},pad?"sample":"track");
+        importer->importAudio(url,[safe,target,pad](juce::File file,juce::String error){if(!safe)return;if(error.isNotEmpty()){safe->note(error);return;}if(pad)safe->processor.loadPadFileAsync(target,file);else{safe->processor.noteUserSongLoad(target);safe->processor.loadDeckFileAsync(target,file);}safe->note(pad?"Loading pad "+juce::String(target+1)+"...":"Loading channel audio...");},pad?"sample":"track");
     }
     void importAudioTarget(int target,bool pad)
     {

@@ -456,6 +456,46 @@ int main (int argc, char** argv)
     TrackAnalysis takeAnalysis, appliedAnalysis;
     std::vector<stemdeck::events::Event> takeStream;
 
+    // ── First-song tempo, in the processor (2026-12-19) ─────────────────────
+    // The first song a user loads sets the project tempo (rounded to 0.01) and follows
+    // its neural answer. A load the user did not make (replay, restore, test) does not,
+    // and the rule stops once anything plays or the user sets a tempo.
+    std::cout << "The first song a user loads sets the project tempo" << std::endl;
+    {
+        // Its own song (another length, so another content hash): section A needs a cold cache.
+        const auto songDir = work.getChildFile ("first-song"); songDir.createDirectory();
+        const auto track = makeTrack (songDir, 20.0, 44100);
+        auto project = [] (MainPluginProcessor& p) { return p.parameters().getRawParameterValue ("masterBpm")->load(); };
+        auto settle = [&] (MainPluginProcessor& p)
+        {
+            waitFor ([&] { return p.deckAt (0).getRefinedAnalysis() != nullptr && ! p.isDeckAnalysisRefining (0); }, 60000.0);
+            pump (300);   // the processor's 30 Hz timer writes it
+        };
+        {
+            MainPluginProcessor p; p.prepareToPlay (kRate, kBlock);
+            p.noteUserSongLoad (0); p.loadDeckFileAsync (0, track);
+            settle (p); p.cancelDeckAiStems (0);
+            const float song = std::round (p.parameters().getRawParameterValue ("deckABpm")->load() * 100.0f) / 100.0f;
+            check (std::abs (project (p) - song) < 0.006f && std::abs (song - 123.4f) < 0.5f,
+                   "a user's first song: project " + juce::String (project (p), 2) + " BPM, song " + juce::String (song, 2));
+            setFloat (p, "masterBpm", 125.0f); pump (300);
+            check (std::abs (project (p) - 125.0f) < 0.001f, "a tempo the user sets is kept (" + juce::String (project (p), 2) + ")");
+        }
+        {
+            MainPluginProcessor p; p.prepareToPlay (kRate, kBlock);
+            p.loadDeckFileAsync (0, track);
+            settle (p); p.cancelDeckAiStems (0);
+            check (std::abs (project (p) - 120.0f) < 0.001f, "a load the user did not make keeps the project tempo (" + juce::String (project (p), 2) + ")");
+        }
+        {
+            MainPluginProcessor p; p.prepareToPlay (kRate, kBlock);
+            p.noteUserSongLoad (0); p.loadDeckFileAsync (0, track);
+            setParam (p, "deckAPlay", 1.0f); pump (100);
+            settle (p); p.cancelDeckAiStems (0);
+            check (std::abs (project (p) - 120.0f) < 0.001f, "once a channel plays, the tempo is left alone (" + juce::String (project (p), 2) + ")");
+        }
+    }
+
     // ── A ────────────────────────────────────────────────────────────────────
     std::cout << "A. neural pass lands mid-take" << std::endl;
     {

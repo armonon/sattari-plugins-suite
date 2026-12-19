@@ -1039,7 +1039,7 @@ struct MobileLibraryView::Impl final : private juce::ListBoxModel,
     {
         processor.stopLibraryPreview();
         if (owner.onLoadDeck) owner.onLoadDeck (selected.file, deck);
-        else processor.loadDeckFileAsync (deck, selected.file, false);
+        else { processor.noteUserSongLoad (deck); processor.loadDeckFileAsync (deck, selected.file, false); }
     }
     void select (const MobileLibraryStore::Entry& entry)
     {

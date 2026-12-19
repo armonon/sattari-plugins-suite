@@ -1536,14 +1536,6 @@ private:
     // Enable/disable the +CH / -CH buttons at the pool limits and show the count.
     void refreshChannelButtons();
     void openDeckChooser (int deckIndex);
-    // The first song into an empty project sets the project tempo, rounded to 0.01, and
-    // follows its neural refinement, until anything plays, a second song loads, a take
-    // is recorded or the user sets a tempo. Written through the captured parameter.
-    // Done here, on the user's load path, not in the processor: replays and tests that
-    // load through the processor keep the tempo they were recorded at.
-    struct FirstSongTempo { int slot = -1; float wrote = -1.0f; bool settled = false; juce::String stamp; bool analysed = false, lastWrite = false; } firstSongTempo;
-    void noteSongLoadForTempo (int slot);
-    void followFirstSongTempo();
     void requestDeckLoad (int deckIndex, const juce::File& file,
                           std::function<void(bool)> completion = {});
     void requestDeckStemLoad (int deckIndex, int stemLaneIndex, const juce::File& file);
