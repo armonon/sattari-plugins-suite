@@ -61,10 +61,10 @@ left out.
 
 ## Disk space
 
-The script needs 8 GB free and stops if there is less (`STEMDECK_RELEASE_NEED_MB`). It
-expects to use about **3 GB** at most for a universal release with all four models. That is an
-estimate; no universal release has been run this way yet. It comes from these measured parts,
-Apple silicon only, 2026-12-17:
+The script needs 8 GB free and stops if there is less (`STEMDECK_RELEASE_NEED_MB`). A
+universal dry run with all four models (choice a, gates included, on 991f3ba, 2026-12-19)
+passed and used **3.5 GB** at most (3478 MB, build folder included); its .pkg and .dmg are
+about 1.0 GB each. The parts, measured on Apple silicon only, 2026-12-17:
 
 | Choice | Most disk during packaging, above the built bundles | .pkg + .dmg kept |
 |---|---|---|
@@ -75,10 +75,7 @@ Apple silicon only, 2026-12-17:
 A full run that also built each format (choice b, Apple silicon only, without the test
 programs) used 1.7 GB at most, build folder included.
 
-A universal dry run (choice a, with the gates) was started on 2026-12-17 and stopped
-halfway through building the test programs, to free the shared build queue. By then its
-build folder held 1.2 GB. It runs once more on the final merged code; its `### disk`
-section in `audit.txt` gives the measured figure.
+A first universal run, stopped halfway on a busy Mac (2026-12-17), gave the time figure below.
 
 **Time.** On a Mac busy with other builds it managed about 100 of 1266 test-program build
 steps per 30 minutes. Give the real release a quiet Mac.
