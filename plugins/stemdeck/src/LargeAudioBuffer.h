@@ -16,6 +16,7 @@
 // do not std::move the buffer away from its owner.
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <atomic>
 #include <memory>
 
 // Windows: the heap already hands blocks this large straight back to the system on
@@ -33,6 +34,9 @@ namespace stemdeck::largebuf
 // Below this, malloc is fine (and its retention small).
 constexpr size_t kMinBytes = 1u << 20;
 
+// Bytes mapped here and not yet unmapped, process-wide (for soak and memory checks).
+inline std::atomic<int64_t>& liveMappedBytes() noexcept { static std::atomic<int64_t> n { 0 }; return n; }
+
 struct Pages
 {
     void* base = nullptr;
@@ -45,6 +49,7 @@ struct Pages
         if (base == nullptr) return;
        #if STEMDECK_LARGEBUF_MAPPED
         munmap (base, bytes);
+        liveMappedBytes().fetch_sub ((int64_t) bytes, std::memory_order_relaxed);
        #endif
     }
 };
@@ -60,6 +65,7 @@ inline std::shared_ptr<Pages> map (size_t bytes)
    #endif
     if (pages->base == nullptr) return {};
     pages->bytes = bytes;
+    liveMappedBytes().fetch_add ((int64_t) bytes, std::memory_order_relaxed);
     return pages;
 }
 

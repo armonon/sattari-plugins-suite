@@ -4,6 +4,8 @@
 //   SOAK_REALTIME=1   pace the audio thread to the wall clock (a live set) instead of
 //                     running it flat out with the recorders waiting for the disk
 //   SOAK_AI=<n>       ask for AI stems on up to n songs (default 4; 0 for none)
+//   SOAK_SETTLE=<s>   also read memory 5/15/30/60 s into each empty point (up to s)
+//   SOAK_LEAK_MB=<n>  keep n MB more alive each cycle (to show R5 catches a leak)
 //   SOAK_OUT=<dir>    where takes, stem caches and the CSV go (default: a temp folder,
 //                     deleted at the end unless a rule failed)
 //
@@ -34,6 +36,16 @@
 //   R5 Memory at the empty points from cycle 4 on: the last is at most 80 MB above the
 //      cycle-4 one, and the least-squares slope is at most 5 MB per cycle. Peak
 //      footprint at any sample under 8 GB.
+//      Changed 2026-12-19: the 80 MB and slope bounds are on LIVE memory (malloc bytes
+//      in use plus mapped audio pages), not on the footprint. The footprint at an empty
+//      point also counts freed blocks macOS malloc keeps dirty for reuse
+//      (MALLOC_LARGE/SMALL "(empty)" in vmmap; malloc_zone_pressure_relief does not hand
+//      them back). With live memory flat at 346-349 MB, that put the empty-point
+//      footprint anywhere from 1.2 to 5.3 GB, in no order, and failed the slope by noise.
+//      The footprint is still sampled once a second for the 8 GB peak, and reported.
+//      The empty point is now read when no load, print or AI job is left, plus 15 s
+//      (it was 1.5 s after the clear, while that work still held up to 1.6 GB).
+//      SOAK_LEAK_MB=<n> keeps n MB more alive each cycle, to show the rule catches a leak.
 //   R6 Threads at each empty point from cycle 4 on: at most 2 more than the most seen at
 //      the empty points of cycles 1-3.
 //   R7 Open files at each empty point from cycle 4 on: at most 2 more than the most seen
@@ -45,6 +57,8 @@
 //   because this Mac is shared with builds.
 #include "MainPluginProcessor.h"
 #include "EventStream.h"
+#include "LargeAudioBuffer.h"
+#include <malloc/malloc.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <mach/mach.h>
 #include <libproc.h>
@@ -58,6 +72,8 @@
 struct StemDeckAutoStemTestAccess
 {
     static StemProvider& provider (MainPluginProcessor& processor) { return processor.stemProvider; }
+    static int loadJobs (MainPluginProcessor& processor) { return processor.loadPool->getNumJobs(); }
+    static int printJobs (MainPluginProcessor& processor) { return processor.stemPrintPool != nullptr ? processor.stemPrintPool->getNumJobs() : 0; }
 };
 
 namespace
@@ -85,6 +101,15 @@ double footprintMb()
     if (task_info (mach_task_self(), TASK_VM_INFO, (task_info_t) &info, &count) != KERN_SUCCESS) return -1.0;
     return (double) info.phys_footprint / (1024.0 * 1024.0);
 }
+// Live malloc bytes (in use) and what malloc holds from the system (allocated), all zones.
+void mallocMb (double& inUse, double& held)
+{
+    malloc_statistics_t st {};
+    malloc_zone_statistics (nullptr, &st);
+    inUse = (double) st.size_in_use / (1024.0 * 1024.0);
+    held = (double) st.size_allocated / (1024.0 * 1024.0);
+}
+double mappedMb() { return (double) stemdeck::largebuf::liveMappedBytes().load() / (1024.0 * 1024.0); }
 int threadCount()
 {
     thread_act_array_t threads = nullptr;
@@ -163,7 +188,8 @@ private:
 
 struct Sample
 {
-    double audioMinutes = 0, wallSeconds = 0, footprint = 0;
+    double audioMinutes = 0, wallSeconds = 0, footprint = 0, mallocInUse = 0, mallocHeld = 0, mapped = 0;
+    int aiJobs = 0;
     int threads = 0, files = 0, recorderDrops = 0, captureDrops = 0, lockMisses = 0, deadlineMisses = 0;
     bool emptyPoint = false;
     int cycle = 0;
@@ -208,6 +234,9 @@ int main (int argc, char** argv)
     const double minutes = argc > 2 ? juce::String (argv[2]).getDoubleValue() : 65.0;
     const bool realtime = juce::SystemStats::getEnvironmentVariable ("SOAK_REALTIME", {}) == "1";
     const int aiLimit = juce::SystemStats::getEnvironmentVariable ("SOAK_AI", "4").getIntValue();
+    const int leakMb = juce::SystemStats::getEnvironmentVariable ("SOAK_LEAK_MB", "0").getIntValue();
+    std::vector<std::vector<char>> leaked;   // SOAK_LEAK_MB: a deliberate leak, to test R5
+    const double settleSeconds = juce::SystemStats::getEnvironmentVariable ("SOAK_SETTLE", "0").getDoubleValue();
     const auto outEnv = juce::SystemStats::getEnvironmentVariable ("SOAK_OUT", {});
     const juce::File out = outEnv.isNotEmpty() ? juce::File (outEnv)
                          : juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("stemdeck-soak", {}, false);
@@ -289,12 +318,33 @@ int main (int argc, char** argv)
             }
         });
 
+        // The footprint once a second from its own thread, for the peak (the message
+        // thread is busy in waits for long stretches).
+        std::atomic<bool> watching { true };
+        std::atomic<double> watchedPeak { 0.0 };
+        std::thread watcher ([&]
+        {
+            while (watching.load())
+            {
+                const double f = footprintMb();
+                if (f > watchedPeak.load()) watchedPeak.store (f);
+                std::this_thread::sleep_for (std::chrono::seconds (1));
+            }
+        });
+        std::vector<juce::File> aiSongs;
         auto sampleNow = [&] (int cycle, bool empty)
         {
             Sample s;
             s.audioMinutes = (double) clock.load() / kRate / 60.0;
             s.wallSeconds = (juce::Time::getMillisecondCounterHiRes() - began) / 1000.0;
             s.footprint = footprintMb();
+            mallocMb (s.mallocInUse, s.mallocHeld);
+            s.mapped = mappedMb();
+            for (const auto& f : aiSongs)
+            {
+                const auto st = StemDeckAutoStemTestAccess::provider (p).getStatusForSource (f);
+                s.aiJobs += (st.jobRunning || st.jobQueued) ? 1 : 0;
+            }
             s.threads = threadCount();
             s.files = openFileCount();
             s.recorderDrops = p.getRecorderDroppedBlockCount();
@@ -310,12 +360,12 @@ int main (int argc, char** argv)
 
         // Run the audio to `seconds` into the cycle (offline: exactly; realtime: wait).
         juce::int64 cycleStart = 0;
+        juce::int64 nextSample = (juce::int64) (30.0 * kRate);   // a sample every 30 s of audio
         auto runTo = [&] (double seconds)
         {
             const auto target = cycleStart + (juce::int64) (seconds * kRate);
             allowUntil.store (realtime ? std::numeric_limits<juce::int64>::max() : target);
             const auto deadline = juce::Time::getMillisecondCounterHiRes() + 600000.0;
-            juce::int64 nextSample = clock.load() + (juce::int64) (30.0 * kRate);
             while (clock.load() < target)
             {
                 pump (2);
@@ -380,7 +430,12 @@ int main (int argc, char** argv)
                 const juce::String n (deckNames[d]);
                 set (n + "Fader", 1.0f); set (n + "Sync", 1.0f); set (n + "KeyLock", random.nextBool() ? 1.0f : 0.0f);
             }
-            if (aiAsked < aiLimit) { p.requestDeckAiStemsAsync (cycle % kChannels); ++aiAsked; }
+            if (aiAsked < aiLimit)
+            {
+                aiSongs.push_back (juce::File (p.getDeckPath (cycle % kChannels)));
+                p.requestDeckAiStemsAsync (cycle % kChannels);
+                ++aiAsked;
+            }
             for (int d = 0; d < 3; ++d) play (d, true);
 
             const auto takeDir = out.getChildFile ("take-" + juce::String (cycle));
@@ -446,17 +501,55 @@ int main (int argc, char** argv)
             allowUntil.store (clock.load());
             p.cancelStemPrints();
             takeDir.deleteRecursively();
+            if (leakMb > 0) leaked.emplace_back ((size_t) leakMb << 20, (char) 1);
+            // SOAK_SETTLE=<s>: sample the empty point again after waiting, to tell memory
+            // still being let go (jobs finishing, lazy frees) from memory that stays.
+            double waited = 0.0;
+            for (const double wait : { 5.0, 15.0, 30.0, 60.0 })
+            {
+                if (wait > settleSeconds) break;
+                waitParked ([&] { return false; }, (wait - waited) * 1000.0);
+                waited = wait;
+                const auto settled = sampleNow (-2 - cycle, false);
+                note ("  cycle " + juce::String (cycle) + " empty + " + juce::String (wait, 0) + " s: " + juce::String (settled.footprint, 0)
+                      + " MB footprint, malloc " + juce::String (settled.mallocInUse, 0) + " in use / " + juce::String (settled.mallocHeld, 0)
+                      + " held, mapped " + juce::String (settled.mapped, 0) + " MB, AI jobs " + juce::String (settled.aiJobs)
+                      + ", load jobs " + juce::String (StemDeckAutoStemTestAccess::loadJobs (p))
+                      + ", print jobs " + juce::String (StemDeckAutoStemTestAccess::printJobs (p)));
+            }
+            // The empty point is read once the work the take started has ended (loads,
+            // analysis, prints, AI jobs), plus 15 s. Read 1.5 s after the clear, it caught
+            // that work still holding up to 1.6 GB live (a decoded song, the neural pass,
+            // a cancelled print unwinding); by +15 s it was always back near 345 MB.
+            const auto idleFrom = juce::Time::getMillisecondCounterHiRes();
+            waitParked ([&]
+            {
+                if (StemDeckAutoStemTestAccess::loadJobs (p) > 0 || StemDeckAutoStemTestAccess::printJobs (p) > 0) return false;
+                for (const auto& f : aiSongs)
+                {
+                    const auto st = StemDeckAutoStemTestAccess::provider (p).getStatusForSource (f);
+                    if (st.jobRunning || st.jobQueued) return false;
+                }
+                return true;
+            }, 120000.0);
+            waitParked ([&] { return false; }, 15000.0);
             const auto s = sampleNow (cycle, true);
+            note ("  empty point read " + juce::String ((juce::Time::getMillisecondCounterHiRes() - idleFrom) / 1000.0, 1)
+                  + " s after the clear");
             note ("cycle " + juce::String (cycle) + " done at " + juce::String (s.audioMinutes, 1) + " audio min, "
                   + juce::String (s.wallSeconds / 60.0, 1) + " wall min: " + juce::String (s.footprint, 0) + " MB, "
                   + juce::String (s.threads) + " threads, " + juce::String (s.files) + " files, drops "
                   + juce::String (s.recorderDrops) + "/" + juce::String (s.captureDrops) + ", lock misses "
                   + juce::String (s.lockMisses) + ", deadline misses " + juce::String (s.deadlineMisses)
-                  + ", AI stems asked " + juce::String (aiAsked));
+                  + ", AI stems asked " + juce::String (aiAsked) + "; malloc " + juce::String (s.mallocInUse, 0) + " in use / "
+                  + juce::String (s.mallocHeld, 0) + " held, mapped " + juce::String (s.mapped, 0) + " MB, AI jobs " + juce::String (s.aiJobs));
         }
 
         running.store (false);
         audio.join();
+        watching.store (false);
+        watcher.join();
+        peakFootprint = juce::jmax (peakFootprint, watchedPeak.load());
         check (! nonFinite.load(), "R1 every sample put out was finite");
         note ("loudest block peak " + juce::String (blockPeak.load(), 3));
     }
@@ -473,16 +566,20 @@ int main (int argc, char** argv)
     check (peakFootprint < 8192.0, "R5 peak footprint " + juce::String (peakFootprint, 0) + " MB (under 8192)");
     if (empty.size() >= 4)
     {
-        std::vector<double> mem;
+        std::vector<double> mem, foot;
         int warmThreads = 0, warmFiles = 0;
         for (const auto& s : empty)
             if (s.cycle <= 3) { warmThreads = juce::jmax (warmThreads, s.threads); warmFiles = juce::jmax (warmFiles, s.files); }
-            else mem.push_back (s.footprint);
+            else { mem.push_back (s.mallocInUse + s.mapped); foot.push_back (s.footprint); }
         if (! mem.empty())
         {
-            check (mem.back() - mem.front() <= 80.0, "R5 memory at the empty points, cycle 4 to the last: "
+            juce::String footText;
+            for (const auto f : foot) footText << juce::String (f, 0) << " ";
+            note ("footprint at the empty points from cycle 4 (reported, not graded): " + footText.trim() + " MB, slope "
+                  + juce::String (slope (foot), 1) + " MB per cycle");
+            check (mem.back() - mem.front() <= 80.0, "R5 live memory at the empty points, cycle 4 to the last: "
                        + juce::String (mem.front(), 0) + " -> " + juce::String (mem.back(), 0) + " MB (at most +80)");
-            check (slope (mem) <= 5.0, "R5 memory slope " + juce::String (slope (mem), 2) + " MB per cycle (at most 5)");
+            check (slope (mem) <= 5.0, "R5 live memory slope " + juce::String (slope (mem), 2) + " MB per cycle (at most 5)");
         }
         int worstThreads = 0, worstFiles = 0;
         for (const auto& s : empty)
@@ -495,11 +592,12 @@ int main (int argc, char** argv)
     else
         note ("fewer than 4 cycles: R5-R7 need cycle 4 and later, not graded");
 
-    juce::String csv ("audio_min,wall_s,footprint_mb,threads,open_files,recorder_drops,capture_drops,lock_misses,deadline_misses,empty_point,cycle\n");
+    juce::String csv ("audio_min,wall_s,footprint_mb,threads,open_files,recorder_drops,capture_drops,lock_misses,deadline_misses,empty_point,cycle,malloc_in_use_mb,malloc_held_mb,mapped_mb,ai_jobs\n");
     for (const auto& s : samples)
         csv << juce::String (s.audioMinutes, 3) << "," << juce::String (s.wallSeconds, 1) << "," << juce::String (s.footprint, 1) << ","
             << s.threads << "," << s.files << "," << s.recorderDrops << "," << s.captureDrops << "," << s.lockMisses << ","
-            << s.deadlineMisses << "," << (s.emptyPoint ? 1 : 0) << "," << s.cycle << "\n";
+            << s.deadlineMisses << "," << (s.emptyPoint ? 1 : 0) << "," << s.cycle << "," << juce::String (s.mallocInUse, 1) << ","
+            << juce::String (s.mallocHeld, 1) << "," << juce::String (s.mapped, 1) << "," << s.aiJobs << "\n";
     const auto csvFile = out.getSiblingFile (out.getFileName() + ".csv");
     csvFile.replaceWithText (csv);
     note ("samples: " + csvFile.getFullPathName() + ", wall time " + juce::String ((juce::Time::getMillisecondCounterHiRes() - began) / 60000.0, 1) + " min");
