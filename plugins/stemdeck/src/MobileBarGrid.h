@@ -18,6 +18,6 @@ inline stemdeck::blocks::BeatGrid barGridFor (const MainPluginProcessor& process
     int first = 0;   // the first beat that opens a bar
     for (int i = 0; i < (int) bars.count.size(); ++i)
         if (const double c = bars.count[(size_t) i]; c >= 0.0 && std::abs (c - bars.meter * std::round (c / bars.meter)) < 1.0e-6) { first = i; break; }
-    return { std::move (bars.seconds), first, bars.meter, std::move (bars.count) };
+    return { std::move (bars.seconds), first, bars.meter, std::move (bars.count), bars.unsteady };
 }
 } // namespace stemdeck::mobile

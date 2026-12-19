@@ -124,6 +124,12 @@ public:
 
     // Public read-only mapping seam used by waveform/grid editors. This is the
     // exact mapping used by Anchor Sync rather than a parallel UI approximation.
+    // Where the SOUND is at a project beat: the inverse of projectBeatForSourceSample, so
+    // Strict's line (straight or following), Groove's and Anchor's warp. Not wrapped.
+    // sourceSampleForProjectBeat always goes through the analysed beats, which a Strict
+    // channel playing at one speed does not play.
+    static double playedSourceSample (const TrackBeatGrid& grid, double projectBeat,
+                                      double sourceBeatLengthSamples, double sourceLengthSamples);
     static double sourceSampleForProjectBeat (const TrackBeatGrid& grid,
                                               double projectBeat,
                                               double sourceBeatLengthSamples,
