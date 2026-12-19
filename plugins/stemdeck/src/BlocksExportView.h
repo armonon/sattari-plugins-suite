@@ -99,9 +99,11 @@ public:
     void setFacts (const Facts& f)
     {
         if (shown && f == facts) return;
-        const bool bar = f.running != facts.running || f.canShow != facts.canShow || ! shown;
+        const bool wasDone = finished();
+        bool bar = f.running != facts.running || f.canShow != facts.canShow || ! shown;
         shown = true;
         facts = f;
+        bar = bar || wasDone != finished();
         for (size_t i = 0; i < buttons.size(); ++i)
         {
             const bool on = f.can[i] && ! (f.running && i != saveProject && i != lastRecording);
@@ -142,14 +144,23 @@ public:
         area.removeFromBottom (T::gap10);
 
         const auto f = L::columns (foot.reduced (T::pageMargin, 11), { L::Item::flexible (160, 400, 1.0f, 9, T::gap6),
-                                   L::Item::fixed (facts.running ? 100 : 0, 10, facts.running ? T::gap6 : 0), L::Item::fixed (facts.canShow && ! facts.running ? 130 : 0, 8, 0) });
+                                   L::Item::fixed (facts.running ? 100 : 0, 10, 0) });
         footWords = f[0];
         cancel.setBounds (f[1]); cancel.setVisible (facts.running);
-        show.setBounds (f[2]); show.setVisible (facts.canShow && ! facts.running);
 
         const auto cols = L::columns (area, { L::Item::flexible (560, 780, 1.4f, 10, kGap), L::Item::flexible (220, 320, 0.6f, 5, 0) });
         list = cols[1];
-        const auto r = L::rows (cols[0], { L::Item::flexible (88, 116, 0.0f, 5, T::gap6), L::Item::flexible (60, 116, 0.0f, 4, T::gap6),
+        // A finished export is the page's result: a card on top, Show files beside it.
+        auto left = cols[0];
+        result = {};
+        if (finished())
+        {
+            result = left.removeFromTop (kResult);
+            left.removeFromTop (T::gap6);
+            show.setBounds (result.reduced (T::gap10, 0).removeFromRight (130).withSizeKeepingCentre (130, 42));
+        }
+        show.setVisible (finished());
+        const auto r = L::rows (left, { L::Item::flexible (88, 116, 0.0f, 5, T::gap6), L::Item::flexible (60, 116, 0.0f, 4, T::gap6),
                                           L::Item::flexible (60, 116, 0.0f, 4, T::gap6), L::Item::flexible (60, 116, 0.0f, 4, T::gap6),
                                           L::Item::flexible (88, 116, 0.0f, 5, 0), L::Item::flexible (0, 0, 1.0f, 0, 0) });
         for (int i = 0; i < kRows; ++i)
@@ -221,6 +232,24 @@ public:
             g.drawFittedText (body, text, juce::Justification::topLeft, 2, 1.0f);
         }
         paintTracks (g);
+        if (! result.isEmpty())
+        {
+            // "Wrote X: figures." reads as a headline (what was made) and a line (how it came out).
+            g.setColour (T::c (facts.warns ? T::warn : T::blockInk).withAlpha (facts.warns ? 0.16f : 1.0f));
+            g.fillRoundedRectangle (result.toFloat(), T::radiusControl);
+            auto text = result.reduced (T::gap10 + 4, T::gap6).withTrimmedRight (130 + T::gap10);
+            const auto made = facts.words.upToFirstOccurrenceOf (": ", false, false).trim();
+            const auto how  = facts.words.fromFirstOccurrenceOf (": ", false, false).trim();
+            const auto ink = T::c (facts.warns ? T::fgPrimary : T::barText);
+            text = text.withSizeKeepingCentre (text.getWidth(), how.isEmpty() ? 24 : 24 + 20);
+            g.setColour (ink); g.setFont (T::display (17.0f));
+            g.drawFittedText (made, text.removeFromTop (24), juce::Justification::centredLeft, 1, 0.8f);
+            if (how.isNotEmpty())
+            {
+                g.setColour (ink.withAlpha (0.8f)); g.setFont (T::ui (T::tBody));
+                g.drawFittedText (sentence (how), text, juce::Justification::centredLeft, 1, 0.9f);
+            }
+        }
 
         g.setColour (T::c (T::barFace)); g.fillRect (foot);
         if (facts.running)
@@ -231,11 +260,16 @@ public:
         }
         g.setColour (T::c (facts.warns ? T::barWarn : T::barText));
         g.setFont (T::ui (T::tBody));
-        g.drawFittedText (facts.words, footWords, juce::Justification::centredLeft, 2, 1.0f);
+        if (! finished())   // said once, on the result card
+            g.drawFittedText (facts.words, footWords, juce::Justification::centredLeft, 2, 1.0f);
     }
 
 private:
-    static constexpr int kGap = 24, kButton = 136, kProgress = 4;
+    static constexpr int kGap = 24, kButton = 136, kProgress = 4, kResult = 72;
+
+    // Done and something to show: the result card replaces the footer line.
+    bool finished() const { return facts.canShow && ! facts.running && facts.words.isNotEmpty(); }
+    static juce::String sentence (const juce::String& s) { return s.isEmpty() ? s : s.substring (0, 1).toUpperCase() + s.substring (1); }
 
     // The reason every export row is blocked, when it is one reason (nothing recorded yet).
     juce::String sharedBlock() const
@@ -295,6 +329,7 @@ private:
     BlockButton close { backLabel ("Back"), BlockButton::Style::control }, cancel { "Cancel", BlockButton::Style::bar }, show { "Show files", BlockButton::Style::barPrimary };
     juce::Rectangle<int> heading, foot, footWords, list;
     std::array<juce::Rectangle<int>, kRows> rows, words;
+    juce::Rectangle<int> result;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BlocksExportView)
 };

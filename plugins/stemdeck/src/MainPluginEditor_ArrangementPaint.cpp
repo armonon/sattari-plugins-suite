@@ -71,11 +71,11 @@ void MainPluginEditor::ArrangementRecorderView::mouseWheelMove (const juce::Mous
         const double anchorTime = xToTimeIn (track, e.getPosition().x);
         setZoomAnchored (zoom * (wheel.deltaY > 0.0f ? 1.2 : 1.0 / 1.2), anchorTime);
     }
-    else if (! e.mods.isShiftDown() && visibleLanes > lanesPerPage)
+    else if (! e.mods.isShiftDown() && (int) shownLanes.size() > lanesPerPage)
     {
         const int direction = wheel.deltaY > 0.0f ? -1 : 1;
         firstVisibleLane = juce::jlimit (
-            0, juce::jmax (0, visibleLanes - lanesPerPage),
+            0, juce::jmax (0, (int) shownLanes.size() - lanesPerPage),
             firstVisibleLane + direction);
         repaint();
     }
@@ -116,7 +116,7 @@ namespace
     constexpr int kToolRailWidth = 42, kInspectorWidth = 244;
     constexpr int kHeaderHeight = 28, kRulerHeight = 26, kStatusHeight = 20;
     constexpr int kScrollBarHeight = 10, kDetailPanelHeight = 68;
-    constexpr int kLaneGap = 2, kMinLaneHeight = 62;
+    constexpr int kLaneGap = 2, kMinLaneHeight = 62, kMoreLanesHeight = 28;
     constexpr int kToolButtonCount = 5;
 
     struct ModeStyle { juce::Colour accent; juce::String label; };
@@ -152,6 +152,28 @@ namespace
 void MainPluginEditor::ArrangementRecorderView::resized()
 {
     layoutTimeline();
+}
+
+void MainPluginEditor::ArrangementRecorderView::refreshShownLanes()
+{
+    auto holds = [this] (int lane)
+    {
+        const bool clipsHeard = ! clips[(size_t) lane].empty() && ! isSilent (lane);
+        return clipsHeard || ! midiClips[(size_t) lane].empty();
+    };
+    bool anything = false;
+    for (int lane = 0; lane < visibleLanes && ! anything; ++lane) anything = holds (lane);
+    shownLanes.clear();
+    foldedLanes = 0;
+    for (int lane = 0; lane < visibleLanes; ++lane)
+    {
+        const bool empty = anything && ! holds (lane) && lane != selectedLane
+                        && ! trackStates[(size_t) lane].recordArmed && ! editAuto[(size_t) lane].visible;
+        if (empty && ! showEmptyLanes) { ++foldedLanes; continue; }
+        shownLanes.push_back (lane);
+    }
+    if (shownLanes.empty()) shownLanes.push_back (0);
+    if (showEmptyLanes && ! anything) showEmptyLanes = false;
 }
 
 void MainPluginEditor::ArrangementRecorderView::layoutTimeline()
@@ -218,10 +240,14 @@ void MainPluginEditor::ArrangementRecorderView::layoutTimeline()
     // Resolve vertical paging before anything reads it. The ruler label used to
     // read the previous frame's lanesPerPage, so compact layouts claimed every
     // track was visible while one was off-screen.
-    const int pagingHeight = juce::jmax (1, area.getHeight() - kRulerHeight);
-    lanesPerPage = juce::jlimit (1, visibleLanes,
+    refreshShownLanes();
+    const int shownCount = juce::jmax (1, (int) shownLanes.size());
+    const bool moreRow = foldedLanes > 0 || showEmptyLanes;
+    const int moreHeight = moreRow ? kMoreLanesHeight + kLaneGap : 0;
+    const int pagingHeight = juce::jmax (1, area.getHeight() - kRulerHeight - moreHeight);
+    lanesPerPage = juce::jlimit (1, shownCount,
         juce::jmax (1, (pagingHeight - kMinLaneHeight - kLaneGap) / (kMinLaneHeight + kLaneGap)));
-    firstVisibleLane = juce::jlimit (0, juce::jmax (0, visibleLanes - lanesPerPage), firstVisibleLane);
+    firstVisibleLane = juce::jlimit (0, juce::jmax (0, shownCount - lanesPerPage), firstVisibleLane);
 
     L.ruler = area.removeFromTop (kRulerHeight);
     auto rulerTimeline = L.ruler;
@@ -244,10 +270,10 @@ void MainPluginEditor::ArrangementRecorderView::layoutTimeline()
     // Keep track controls finger-sized as projects grow. The master reference is
     // pinned; source tracks scroll vertically instead of collapsing into unusable
     // 16-pixel rows.
-    L.shownTracks = juce::jmin (lanesPerPage, visibleLanes - firstVisibleLane);
+    L.shownTracks = juce::jmin (lanesPerPage, (int) shownLanes.size() - firstVisibleLane);
     const int lanesTotal = L.shownTracks + 1;
     L.laneHeight = juce::jmax (kMinLaneHeight,
-                               (area.getHeight() - kLaneGap * (lanesTotal - 1)) / lanesTotal);
+                               (area.getHeight() - moreHeight - kLaneGap * (lanesTotal - 1)) / lanesTotal);
     L.gridTop    = area.getY();
     L.gridBottom = area.getY() + lanesTotal * L.laneHeight + (lanesTotal - 1) * kLaneGap;
 
@@ -282,7 +308,13 @@ void MainPluginEditor::ArrangementRecorderView::layoutTimeline()
     // at the bottom of the stack.
     for (int page = 0; page < L.shownTracks; ++page)
     {
-        placeLane (firstVisibleLane + page, area.removeFromTop (L.laneHeight));
+        placeLane (shownLanes[(size_t) (firstVisibleLane + page)], area.removeFromTop (L.laneHeight));
+        area.removeFromTop (kLaneGap);
+    }
+    moreLanesRect = {};
+    if (moreRow)
+    {
+        moreLanesRect = area.removeFromTop (kMoreLanesHeight).withWidth (trackHeaderWidth + 220);
         area.removeFromTop (kLaneGap);
     }
     L.masterLaneRect = area.removeFromTop (L.laneHeight);
@@ -424,9 +456,20 @@ void MainPluginEditor::ArrangementRecorderView::paint (juce::Graphics& g)
 
     for (int page = 0; page < L.shownTracks; ++page)
     {
-        const int i = firstVisibleLane + page;
+        const int i = shownLanes[(size_t) (firstVisibleLane + page)];
         paintLane (g, i, laneRects[(size_t) i],
                    stemdeck::displayChannelName (laneDisplayNames[(size_t) i]), deckAccent (i));
+    }
+    if (! moreLanesRect.isEmpty())
+    {
+        const bool over = moreLanesRect.contains (getMouseXYRelative());
+        g.setColour (T::c (over ? T::bgControlHover : T::bgControl));
+        g.fillRoundedRectangle (moreLanesRect.toFloat().reduced (0.0f, 1.0f), T::radiusControl);
+        g.setColour (T::c (T::fgSecondary));
+        g.setFont (T::ui (T::tSmall, true));
+        g.drawText (showEmptyLanes ? juce::String ("Hide empty tracks")
+                                   : "+ " + juce::String (foldedLanes) + (foldedLanes == 1 ? " empty track" : " empty tracks"),
+                    moreLanesRect.reduced (10, 0), juce::Justification::centredLeft, true);
     }
     paintLane (g, masterLane, L.masterLaneRect, "Mix as played", juce::Colour (kAccent));
 
@@ -559,11 +602,12 @@ void MainPluginEditor::ArrangementRecorderView::paintRuler (juce::Graphics& g) c
 
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
     g.setColour (juce::Colour (kTextMuted));
-    const auto trackRange = visibleLanes > lanesPerPage
+    const int shownCount = (int) shownLanes.size();
+    const auto trackRange = shownCount > lanesPerPage
         ? "Tracks " + juce::String (firstVisibleLane + 1) + " to "
-            + juce::String (juce::jmin (visibleLanes, firstVisibleLane + lanesPerPage))
-            + " of " + juce::String (visibleLanes)
-        : juce::String (visibleLanes) + (visibleLanes == 1 ? " track" : " tracks");
+            + juce::String (juce::jmin (shownCount, firstVisibleLane + lanesPerPage))
+            + " of " + juce::String (shownCount)
+        : juce::String (shownCount) + (shownCount == 1 ? " track" : " tracks");
     g.drawText (trackRange, L.rulerLabel.reduced (10, 0), juce::Justification::centredLeft);
 
     const auto ruler = rulerBounds;

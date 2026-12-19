@@ -607,8 +607,10 @@ private:
                     {
                         const float x = startX + (float) (i * paintkit::kBarPitch) + 1.0f;
                         if (x < -4.0f || x > (float) getWidth()) continue;
-                        // Drawn on a gentle curve: a quiet stem keeps a readable shape.
-                        const float h = juce::jmax (1.0f, std::pow (juce::jmax (0.0f, peaks[(size_t) i] - 0.018f), 0.6f) * r.getHeight());
+                        // The same rule as Perform's stem blocks (paintkit::bars): height is the
+                        // peak, linear. The old 0.6 power curve lifted every quiet passage to
+                        // nearly full height, so a stem read as one thick bar.
+                        const float h = juce::jmax (1.0f, peaks[(size_t) i] * r.getHeight());
                         g.fillRect (x, r.getCentreY() - h * 0.5f, (float) paintkit::kBarWidth, h);
                     }
                 }
