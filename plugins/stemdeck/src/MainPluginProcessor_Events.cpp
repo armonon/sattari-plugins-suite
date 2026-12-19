@@ -447,6 +447,52 @@ bool MainPluginProcessor::prepareBlockEvent (const stemdeck::events::Event& e, s
             apvts.state.setProperty (deckPrefix (context.slot) + "CfSide", juce::jlimit (0, 2, (int) e.param.value), nullptr);
             return true;
         }
+        // A hosted insert's parameter or bypass: resolved here, under the chain's lock,
+        // and handed to the chain at the start of the block that plays it. A sandboxed
+        // insert, or one the chain cannot find, goes the old way.
+        case ParamId::insertParam: case ParamId::insertBypass:
+        {
+            if (e.scope.kind != ScopeKind::insert) return false;
+            HostGraph::InsertMove move;
+            move.kind = e.param.id == ParamId::insertParam ? HostGraph::InsertMove::Kind::parameter
+                                                           : HostGraph::InsertMove::Kind::bypass;
+            move.insert = e.param.id == ParamId::insertParam ? (int) ((e.param.index >> 16) & 0xffffu) : (int) e.param.index;
+            if (! hostGraph.resolveInsertMove ((HostGraph::Chain) e.scope.channel, move, e.param.stableId,
+                                               (int) (e.param.index & 0xffffu)))
+                return false;
+            context.slot = (int) e.scope.channel;
+            context.insert = move.insert;
+            context.parameter = move.parameter;
+            context.structure = move.structure;
+            if (e.param.id == ParamId::insertParam)
+                hostedParameterValues[std::make_tuple ((int) e.scope.channel, move.insert, e.param.stableId)] = (float) e.param.value;
+            if (driveLog.isLogging()) noteStemInsertMove ((int) e.scope.channel, e);
+            return true;
+        }
+        // Session clips: the launch is worked out from the grid here, exactly as
+        // applyEvent would, and queued on the launcher by the block that plays it, so it
+        // fires on the same quantum boundary as a replay that applies it at its stamp.
+        case ParamId::sessionClipLaunch:
+        {
+            if (e.scope.kind != ScopeKind::channel) return false;
+            const int slot = channelSlotForId ((ChannelID) e.scope.channel);
+            if (! juce::isPositiveAndBelow (slot, kMaxChannels)) return false;
+            const auto clip = getSessionClip (slot, (int) e.param.index);
+            stemdeck::SessionClipLauncher::Launch launch;
+            if (! clip.isValid() || (e.param.stableId != 0 && clip.contentHash() != e.param.stableId)
+                || ! makeSessionLaunch (slot, (int) e.param.index, (int) e.param.value, launch))
+                return false;   // nothing to launch: applyEvent refuses it too
+            context.slot = slot;
+            context.insert = launch.scene;
+            context.parameter = launch.quantumBeats;
+            context.values = { launch.startSamples, launch.endSamples, launch.sourceBpm, launch.sourceRate, launch.lengthBeats };
+            context.structure = (launch.loop ? 1u : 0u) | (launch.synced ? 2u : 0u);
+            return true;
+        }
+        case ParamId::sessionClipStop: case ParamId::sessionClipRelease:
+            if (e.scope.kind == ScopeKind::master) return e.param.id == ParamId::sessionClipStop;
+            context.slot = channelSlotForId ((ChannelID) e.scope.channel);
+            return juce::isPositiveAndBelow (context.slot, kMaxChannels);
         case ParamId::chainMix: case ParamId::chainBypass:
             if (e.scope.kind != ScopeKind::insert) return false;
             // The print's log takes a lock, so it is written here, at the sample the
@@ -485,6 +531,59 @@ void MainPluginProcessor::applyBlockEvent (const stemdeck::events::Event& e,
     if (e.type == EventType::transport)
     {
         applyDeckTransport (context.slot, e, context.bpm, context.sourceRate);
+        return;
+    }
+    if (e.param.id == ParamId::sessionClipLaunch || e.param.id == ParamId::sessionClipStop
+        || e.param.id == ParamId::sessionClipRelease)
+    {
+        if (e.param.id == ParamId::sessionClipLaunch)
+        {
+            stemdeck::SessionClipLauncher::Launch launch;
+            launch.slot = context.slot;
+            launch.scene = context.insert;
+            launch.quantumBeats = context.parameter;
+            launch.startSamples = context.values[0];
+            launch.endSamples = context.values[1];
+            launch.sourceBpm = context.values[2];
+            launch.sourceRate = context.values[3];
+            launch.lengthBeats = context.values[4];
+            launch.loop = (context.structure & 1u) != 0;
+            launch.synced = (context.structure & 2u) != 0;
+            sessionClips.queueLaunch (launch);
+        }
+        else if (e.param.id == ParamId::sessionClipRelease)
+            sessionClips.releaseChannel (context.slot);
+        else if (e.scope.kind == ScopeKind::master)
+        {
+            for (int s = 0; s < kMaxChannels; ++s)
+                if (sessionClips.uiOwned (s) || sessionClips.uiQueuedScene (s) >= 0)
+                    sessionClips.queueStop (s, (int) e.param.value);
+        }
+        else
+            sessionClips.queueStop (context.slot, (int) e.param.value);
+        return;
+    }
+    if ((e.param.id == ParamId::insertParam || e.param.id == ParamId::insertBypass) && e.scope.kind == ScopeKind::insert)
+    {
+        // No audio running (applied from the message thread): the old way is safe.
+        // (Not applyEvent: prepareBlockEvent already logged the move for the print.)
+        if (juce::MessageManager::existsAndIsCurrentThread())
+        {
+            if (e.param.id == ParamId::insertParam)
+                hostGraph.setPluginParameterByStableId ((HostGraph::Chain) context.slot, context.insert, e.param.stableId,
+                                                        (int) (e.param.index & 0xffffu), (float) e.param.value);
+            else
+                setChainPluginBypassed (context.slot, context.insert, e.param.value > 0.5);
+            return;
+        }
+        HostGraph::InsertMove move;
+        move.kind = e.param.id == ParamId::insertParam ? HostGraph::InsertMove::Kind::parameter
+                                                       : HostGraph::InsertMove::Kind::bypass;
+        move.insert = context.insert;
+        move.parameter = context.parameter;
+        move.structure = context.structure;
+        move.value = (float) e.param.value;
+        hostGraph.queueInsertMove ((HostGraph::Chain) context.slot, move);
         return;
     }
     if (e.param.id == ParamId::cfSide)

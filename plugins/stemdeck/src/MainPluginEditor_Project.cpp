@@ -492,6 +492,17 @@ void MainPluginEditor::offerRecoveryAutosave()
             checkpointEvents = (int) checkpoint.size();
     }
 
+    // The take's crash journal (TakeJournal.h): with it the take comes back as a take
+    // that opens in Arrange and replays, not just as partial audio files.
+    juce::File takeJournal;
+    if (activeMedia.isValid())
+    {
+        const auto master = juce::File (activeMedia.getProperty ("master").toString());
+        if (master.getFullPathName().isNotEmpty()
+            && stemdeck::takejournal::infoFile (master).existsAsFile())
+            takeJournal = stemdeck::takejournal::infoFile (master);
+    }
+
     juce::PopupMenu recovery;
     recovery.addSectionHeader ("A recoverable Songboard session was found");
     if (interruptedTake)
@@ -500,14 +511,16 @@ void MainPluginEditor::offerRecoveryAutosave()
             + " partial audio file"
             + (recoverableMediaFiles == 1 ? juce::String()
                                           : juce::String ("s")));
-    recovery.addItem (1, checkpointEvents > 0
+    recovery.addItem (1, takeJournal.existsAsFile()
+                           ? juce::String ("Recover session and the interrupted take")
+                           : checkpointEvents > 0
                            ? "Recover session + " + juce::String (checkpointEvents) + " captured actions"
-                           : "Recover autosaved session");
+                           : juce::String ("Recover autosaved session"));
     recovery.addItem (2, "Start fresh");
     recovery.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this),
          snapshot, file, intentFile, checkpointEvents,
-         interruptedTake, recoverableMediaFiles] (int result)
+         interruptedTake, recoverableMediaFiles, takeJournal] (int result)
         {
             if (safe == nullptr) return;
             if (result == 1)
@@ -515,7 +528,17 @@ void MainPluginEditor::offerRecoveryAutosave()
                 safe->restoreProjectState (snapshot, "autosaved session");
                 safe->history.clear();               // nothing before it belongs to this session
                 safe->arrangementView.setUndoStacks ({});
-                if (checkpointEvents > 0)
+                if (takeJournal.existsAsFile())
+                {
+                    const auto recovered = stemdeck::takejournal::recover (takeJournal);
+                    if (recovered.ok)
+                        safe->arrangementView.setArrangementFromCapture (recovered.arrangement, recovered.message);
+                    safe->recordStatus.setText (recovered.ok ? recovered.message
+                                                             : "The interrupted take could not be rebuilt: " + recovered.message
+                                                                   + ". Its audio files are kept.",
+                                                juce::dontSendNotification);
+                }
+                else if (checkpointEvents > 0)
                     safe->recordStatus.setText (
                         "Recovered session; preserved " + juce::String (checkpointEvents)
                         + " deterministic actions in " + intentFile.getFileName(),

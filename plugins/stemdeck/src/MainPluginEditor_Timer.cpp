@@ -663,7 +663,12 @@ void MainPluginEditor::timerCallback()
                                                  line.sourceSeconds / total),
                             line.projectBeat, line.downbeat });
                 }
-                wave->setBeatGridSeconds (std::move (seconds));
+                // Bar lines from the count Line up and the board use (DeckBarGrid), drawn
+                // on its own beats; the analysed lines only where it has none.
+                if (auto bars = processorRef.getDeckBarGrid (i); ! lines.empty() && bars.valid())
+                    wave->setBeatGrid (std::move (bars.seconds), std::move (bars.count), bars.meter);
+                else
+                    wave->setBeatGridSeconds (std::move (seconds));
                 if (auto* region = deckWaveRegions[(size_t) i].get())
                     region->setBeatGridLines (std::move (regionLines));
             }

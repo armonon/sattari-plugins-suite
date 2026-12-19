@@ -290,25 +290,34 @@ public:
         if (os == nullptr || os->failedToOpen())
             return false;
 
-        Header h = headerIn;
-        h.magic         = kMagic;
-        h.schemaVersion = kSchemaVersion;
-        h.eventCount    = (std::uint32_t) events.size();
-
-        os->writeInt ((int) h.magic);
-        os->writeShort ((short) h.schemaVersion);
-        os->writeShort ((short) h.reserved);
-        os->writeDouble (h.sampleRate);
-        os->writeInt64 (h.createdUtc);
-        os->writeInt ((int) h.blockSize);
-        os->writeInt ((int) h.eventCount);
-
+        writeHeader (*os, headerIn, (std::uint32_t) events.size());
         for (const auto& e : events)
             writeEvent (*os, e);
 
         os->flush();
         return ! os->failedToOpen();
     }
+
+    // The same bytes in pieces, for a journal that grows during a take (TakeJournal.h):
+    // a header whose count is patched at recovery, then records appended as they land.
+    static void writeHeader (juce::OutputStream& os, const Header& headerIn, std::uint32_t count)
+    {
+        Header h = headerIn;
+        h.magic         = kMagic;
+        h.schemaVersion = kSchemaVersion;
+        h.eventCount    = count;
+        os.writeInt ((int) h.magic);
+        os.writeShort ((short) h.schemaVersion);
+        os.writeShort ((short) h.reserved);
+        os.writeDouble (h.sampleRate);
+        os.writeInt64 (h.createdUtc);
+        os.writeInt ((int) h.blockSize);
+        os.writeInt ((int) h.eventCount);
+    }
+    static void appendEvent (juce::OutputStream& os, const Event& e) { writeEvent (os, e); }
+    static constexpr int kHeaderBytes = 32;
+    static constexpr int kRecordBytes = 8 + 4 + 1 + 1 + 1 + 8 + 8 + 24;   // see writeEvent
+    static constexpr int kEventCountOffset = 28;
 
 private:
     static void writeScope (juce::OutputStream& os, const Scope& s)

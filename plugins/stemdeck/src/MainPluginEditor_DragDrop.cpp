@@ -346,7 +346,11 @@ void MainPluginEditor::handleAudioFilesDrop (const juce::Array<juce::File>& file
                     || (processorRef.getChannelType (ch) == ChannelType::trackDeck
                         && processorRef.getChannelSlot (ch) == deck);
             if (! channelExists && processorRef.addChannel (ChannelType::trackDeck) < 0)
+            {
+                recordStatus.setText (processorRef.whyChannelCannotBeAdded (ChannelType::trackDeck),
+                                      juce::dontSendNotification);
                 break;
+            }
             setFocusedDeck (deck);
             requestDeckLoad (deck, file);
             ++loaded;

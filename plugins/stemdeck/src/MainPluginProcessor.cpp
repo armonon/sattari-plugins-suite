@@ -459,6 +459,28 @@ int MainPluginProcessor::addChannel (ChannelType type)
     return channelIndexForId (event.channelAdd.id);
 }
 
+juce::String MainPluginProcessor::whyChannelCannotBeAdded (ChannelType type) const
+{
+    if (isMasterRecording())
+        return "A channel can't be added while a take is recording. Stop the take, then add it.";
+    if (type == ChannelType::pluginHost)
+        return "That kind of channel isn't available yet.";
+    if ((int) channels.size() >= kMaxChannels)
+        return "All " + juce::String (kMaxChannels) + " channels are in use. Remove one to add another.";
+    return {};
+}
+
+juce::String MainPluginProcessor::whyChannelCannotBeRemoved (int index) const
+{
+    if (isMasterRecording())
+        return "A channel can't be removed while a take is recording. Stop the take, then remove it.";
+    if (! juce::isPositiveAndBelow (index, (int) channels.size()))
+        return "That channel no longer exists.";
+    if (channels.size() <= 1)
+        return "The last channel can't be removed.";
+    return {};
+}
+
 bool MainPluginProcessor::removeChannel (int index)
 {
     if(isMasterRecording())return false;

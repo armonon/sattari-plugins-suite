@@ -80,7 +80,7 @@ void PerformanceRecorder::logEvent (int64_t sample,
         return;
     }
     events.push_back (std::move (event));
-    eventCount.store ((int) events.size(), std::memory_order_relaxed);
+    eventCount.store ((int) events.size(), std::memory_order_release);   // after the entry is in place: copyEventsFrom reads up to it
 }
 
 juce::File PerformanceRecorder::finishAndWrite (int64_t endSample,

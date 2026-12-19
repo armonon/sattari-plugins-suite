@@ -167,11 +167,13 @@ const HostGraph::ChainState& HostGraph::stateFor (Chain chain) const
 
 void HostGraph::initialiseGraph (ChainState& state)
 {
+    const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
     const juce::ScopedLock lock (state.graphLock);
     state.graph.clear();
     state.pluginNodes.clear();
     state.taps.clear();
     state.builtInFactories.clear();
+    state.structure.fetch_add (1, std::memory_order_release);
     state.pluginCountAtomic.store (0, std::memory_order_relaxed);
     state.inputNode = state.graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor>
                                            (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioInputNode));
@@ -209,6 +211,7 @@ void HostGraph::prepare (double sampleRate, int blockSize, int channels)
         // any open plugin editor) on each device / sample-rate change.
         else
         {
+            const juce::ScopedLock lockEdit (chain.editLock);   // edits: editLock, then graphLock
             const juce::ScopedLock lock (chain.graphLock);
             chain.graph.setPlayConfigDetails (currentChannels, currentChannels, currentSampleRate, currentBlockSize);
             rebuildChainConnections (chain);   // taps follow a channel-count change
@@ -220,6 +223,7 @@ void HostGraph::prepare (double sampleRate, int blockSize, int channels)
             chain.live = true;
         }
         {
+            const juce::ScopedLock lockEdit (chain.editLock);   // edits: editLock, then graphLock
             const juce::ScopedLock lock (chain.graphLock);
             for (auto& sandbox : chain.sandboxes)
                 sandbox->prepare (currentSampleRate, currentBlockSize,
@@ -235,6 +239,7 @@ void HostGraph::release()
     {
         // Serialise with processChain (audio thread) so it never reads prepared /
         // pluginNodes mid-teardown.
+        const juce::ScopedLock lockEdit (chain.editLock);   // edits: editLock, then graphLock
         const juce::ScopedLock lock (chain.graphLock);
         chain.graph.releaseResources();
         // Deliberately NOT clearing the graph: releaseResources() runs on every audio
@@ -246,12 +251,58 @@ void HostGraph::release()
     }
 }
 
+bool HostGraph::resolveInsertMove (Chain chain, InsertMove& move, std::uint64_t wantedStableId, int fallbackParameterIndex) const
+{
+    const auto& state = stateFor (chain);
+    const juce::ScopedLock lock (state.editLock);   // never the graph lock: a reader must not make the audio thread miss
+    if (! state.sandboxes.empty() || ! juce::isPositiveAndBelow (move.insert, state.pluginNodes.size())) return false;
+    const auto& node = state.pluginNodes.getReference (move.insert);
+    auto* processor = node != nullptr ? node->getProcessor() : nullptr;
+    if (processor == nullptr) return false;
+    if (move.kind == InsertMove::Kind::parameter)
+    {
+        const auto& parameters = processor->getParameters();
+        move.parameter = -1;
+        for (int index = 0; index < parameters.size() && move.parameter < 0; ++index)
+            if (parameters[index] != nullptr && stableParameterId (*parameters[index], index) == wantedStableId)
+                move.parameter = index;
+        if (move.parameter < 0 && juce::isPositiveAndBelow (fallbackParameterIndex, parameters.size())
+            && parameters[fallbackParameterIndex] != nullptr)
+            move.parameter = fallbackParameterIndex;
+        if (move.parameter < 0) return false;
+    }
+    else
+    {
+        const auto it = state.taps.find (node->nodeID.uid);
+        if (it == state.taps.end() || it->second == nullptr || dynamic_cast<BypassTap*> (it->second->getProcessor()) == nullptr)
+            return false;
+    }
+    move.structure = state.structure.load (std::memory_order_acquire);
+    return true;
+}
+
+bool HostGraph::queueInsertMove (Chain chain, const InsertMove& move) noexcept
+{
+    auto& state = stateFor (chain);
+    if (state.pendingMoveCount >= kMaxPendingInsertMoves)
+    {
+        state.movesDropped.fetch_add (1, std::memory_order_relaxed);
+        return false;
+    }
+    state.pendingMoves[(size_t) state.pendingMoveCount++] = move;
+    return true;
+}
+
 void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
 {
-    if (emergencyBypass.load (std::memory_order_acquire))
-        return;
-
     auto& state = stateFor (chain);
+    if (emergencyBypass.load (std::memory_order_acquire))
+    {
+        if (state.pendingMoveCount > 0) state.movesDropped.fetch_add (state.pendingMoveCount, std::memory_order_relaxed);
+        state.pendingMoveCount = 0;
+        return;
+    }
+
     const bool chainBypassed = state.chainBypassed.load (std::memory_order_relaxed);
     const float targetWet = chainBypassed ? 0.0f : juce::jlimit (
         0.0f, 1.0f, state.chainMix.load (std::memory_order_relaxed));
@@ -259,7 +310,11 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
     // case and must cost nothing. This atomic mirrors pluginNodes.size() and lets an
     // empty chain bail before touching the lock at all.
     if (state.pluginCountAtomic.load (std::memory_order_relaxed) == 0)
+    {
+        if (state.pendingMoveCount > 0) state.movesDropped.fetch_add (state.pendingMoveCount, std::memory_order_relaxed);
+        state.pendingMoveCount = 0;
         return;
+    }
 
     // Read prepared/pluginNodes under the lock — the message thread mutates both
     // (initialiseGraph, plugin load, release) while holding graphLock.
@@ -286,7 +341,43 @@ void HostGraph::processChain (Chain chain, juce::AudioBuffer<float>& audio, juce
         state.resumeFromDry = true;
         state.sinceResume = -state.lastLatency;
         state.lockMisses.fetch_add (1, std::memory_order_relaxed);
+        // Moves handed over for this block wait for the next locked one: a block late.
+        if (state.pendingMoveCount > 0) state.movesLate.fetch_add (state.pendingMoveCount, std::memory_order_relaxed);
         return;
+    }
+
+    // The moves handed over for this block, in order, before the inserts run. Only the
+    // layout they were resolved against is trusted.
+    if (state.pendingMoveCount > 0)
+    {
+        const auto structure = state.structure.load (std::memory_order_acquire);
+        for (int m = 0; m < state.pendingMoveCount; ++m)
+        {
+            const auto& move = state.pendingMoves[(size_t) m];
+            bool applied = false;
+            if (move.structure == structure && juce::isPositiveAndBelow (move.insert, state.pluginNodes.size()))
+                if (const auto& node = state.pluginNodes.getReference (move.insert); node != nullptr)
+                {
+                    if (move.kind == InsertMove::Kind::parameter)
+                    {
+                        if (auto* processor = node->getProcessor())
+                            if (const auto& parameters = processor->getParameters(); juce::isPositiveAndBelow (move.parameter, parameters.size()))
+                                if (auto* parameter = parameters[move.parameter])
+                                {
+                                    parameter->setValue (juce::jlimit (0.0f, 1.0f, move.value));
+                                    applied = true;
+                                }
+                    }
+                    else if (const auto it = state.taps.find (node->nodeID.uid); it != state.taps.end() && it->second != nullptr)
+                        if (auto* tap = dynamic_cast<BypassTap*> (it->second->getProcessor()))
+                        {
+                            tap->setBypassed (move.value > 0.5f);
+                            applied = true;
+                        }
+                }
+            if (! applied) state.movesDropped.fetch_add (1, std::memory_order_relaxed);
+        }
+        state.pendingMoveCount = 0;
     }
 
     // Sandbox lifetime is protected by graphLock too. The audio callback still
@@ -657,6 +748,7 @@ juce::StringArray HostGraph::restoreState (
         if (! isTrustedSattariDescription (description))
         {
             auto& chainState = stateFor ((Chain) chainIndex);
+            const juce::ScopedLock lockEdit (chainState.editLock);   // edits: editLock, then graphLock
             const juce::ScopedLock lock (chainState.graphLock);
             auto sandbox = std::make_unique<PluginSandboxClient>();
             sandbox->prepare (currentSampleRate, currentBlockSize,
@@ -671,6 +763,7 @@ juce::StringArray HostGraph::restoreState (
             chainState.sandboxBypassed.push_back (
                 (bool) item.getProperty ("bypassed", false));
             sizeDryDelay (chainState);
+            chainState.structure.fetch_add (1, std::memory_order_release);
             chainState.pluginCountAtomic.store (
                 (int) chainState.sandboxes.size(), std::memory_order_relaxed);
             messages.add ("Restoring " + description.name
@@ -699,6 +792,7 @@ juce::StringArray HostGraph::restoreState (
                 pluginState.getData(), (int) pluginState.getSize());
 
         auto& chainState = stateFor ((Chain) chainIndex);
+        const juce::ScopedLock lockEdit (chainState.editLock);   // edits: editLock, then graphLock
         const juce::ScopedLock lock (chainState.graphLock);
         if (auto node = chainState.graph.addNode (std::move (instance)))
         {
@@ -706,6 +800,7 @@ juce::StringArray HostGraph::restoreState (
                 if (auto* bypass = dynamic_cast<BypassTap*> (tap->getProcessor()))
                     bypass->setBypassed ((bool) item.getProperty ("bypassed", false));
             chainState.pluginNodes.add (node);
+            chainState.structure.fetch_add (1, std::memory_order_release);
             chainState.pluginCountAtomic.store (
                 chainState.pluginNodes.size(),
                 std::memory_order_relaxed);
@@ -764,6 +859,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
     if (! isTrustedSattariDescription (description))
     {
         auto& state = stateFor (chain);
+        const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
         const juce::ScopedLock lock (state.graphLock);
         if (! state.pluginNodes.isEmpty())
         {
@@ -779,6 +875,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
         state.sandboxDescriptions.push_back (description);
         state.sandboxBypassed.push_back (false);
         sizeDryDelay (state);
+        state.structure.fetch_add (1, std::memory_order_release);
         state.pluginCountAtomic.store ((int) state.sandboxes.size(),
                                        std::memory_order_release);
         sandboxIdentity->launch (description,
@@ -789,6 +886,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
             {
                 if (! alive->load (std::memory_order_acquire)) return;
                 auto& targetState = stateFor (target);
+                const juce::ScopedLock targetLockEdit (targetState.editLock);   // edits: editLock, then graphLock
                 const juce::ScopedLock targetLock (targetState.graphLock);
                 if (! ok)
                     for (int index = (int) targetState.sandboxes.size(); --index >= 0;)
@@ -801,6 +899,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
                                 targetState.sandboxBypassed.begin() + index);
                             break;
                         }
+                targetState.structure.fetch_add (1, std::memory_order_release);
                 targetState.pluginCountAtomic.store (
                     (int) targetState.sandboxes.size(),
                     std::memory_order_release);
@@ -810,6 +909,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
     }
     {
         auto& state = stateFor (chain);
+        const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
         const juce::ScopedLock lock (state.graphLock);
         if (! state.sandboxes.empty())
         {
@@ -857,6 +957,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
             if (! state.prepared)
                 initialiseGraph (state);   // creates fresh input/output nodes (empty pass-through)
 
+            const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
             const juce::ScopedLock lock (state.graphLock);
             // Append the new plugin to the END of the serial chain (a rack), rather
             // than replacing — so multiple Sattari FX stack in order.
@@ -864,6 +965,7 @@ void HostGraph::loadPluginToChainAsync (Chain chain,
             if (pluginNode != nullptr)
             {
                 state.pluginNodes.add (pluginNode);
+                state.structure.fetch_add (1, std::memory_order_release);
                 state.pluginCountAtomic.store (state.pluginNodes.size(), std::memory_order_relaxed);
             }
             else
@@ -893,6 +995,7 @@ void HostGraph::clearChain (Chain chain)
 {
     auto& state = stateFor (chain);
     {
+        const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
         const juce::ScopedLock lock (state.graphLock);
         for (auto& sandbox : state.sandboxes) sandbox->stop();
         state.sandboxes.clear();
@@ -1028,7 +1131,7 @@ bool HostGraph::insertBypassed (const ChainState& state, const juce::AudioProces
 int HostGraph::getChainLatencySamples (Chain chain) const
 {
     auto& state = stateFor (chain);
-    const juce::ScopedLock lock (state.graphLock);
+    const juce::ScopedLock lock (state.editLock);   // never the graph lock: a reader must not make the audio thread miss
     // A bypassed chain still delays by this much (processChain), so the stem
     // compensation built on it does not change when the chain is bypassed.
     return chainLatencyLocked (state);
@@ -1042,7 +1145,7 @@ int HostGraph::getChainPluginCount (Chain chain) const
 juce::String HostGraph::getChainPluginName (Chain chain, int index) const
 {
     const auto& state = stateFor (chain);
-    const juce::ScopedLock lock (state.graphLock);
+    const juce::ScopedLock lock (state.editLock);   // never the graph lock: a reader must not make the audio thread miss
     if (! state.sandboxes.empty())
         return juce::isPositiveAndBelow (index, (int) state.sandboxes.size())
                    ? state.sandboxes[(size_t) index]->pluginName() + " (Isolated)"
@@ -1055,7 +1158,7 @@ juce::String HostGraph::getChainPluginName (Chain chain, int index) const
 juce::AudioProcessor* HostGraph::getChainPluginProcessor (Chain chain, int index) const
 {
     const auto& state = stateFor (chain);
-    const juce::ScopedLock lock (state.graphLock);
+    const juce::ScopedLock lock (state.editLock);   // never the graph lock: a reader must not make the audio thread miss
     if (! state.sandboxes.empty()) return nullptr;
     if (! juce::isPositiveAndBelow (index, state.pluginNodes.size())) return nullptr;
     return state.pluginNodes[index]->getProcessor();
@@ -1064,6 +1167,7 @@ juce::AudioProcessor* HostGraph::getChainPluginProcessor (Chain chain, int index
 void HostGraph::moveChainPlugin (Chain chain, int fromIndex, int toIndex)
 {
     auto& state = stateFor (chain);
+    const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
     const juce::ScopedLock lock (state.graphLock);
     if (! state.sandboxes.empty())
     {
@@ -1085,6 +1189,7 @@ void HostGraph::moveChainPlugin (Chain chain, int fromIndex, int toIndex)
     if (! juce::isPositiveAndBelow (fromIndex, n) || ! juce::isPositiveAndBelow (toIndex, n)
         || fromIndex == toIndex)
         return;
+    state.structure.fetch_add (1, std::memory_order_release);
     state.pluginNodes.move (fromIndex, toIndex);
     rebuildChainConnections (state);   // order in the array IS the signal order
     state.graph.prepareToPlay (currentSampleRate, currentBlockSize);
@@ -1094,6 +1199,7 @@ void HostGraph::moveChainPlugin (Chain chain, int fromIndex, int toIndex)
 void HostGraph::setChainPluginBypassed (Chain chain, int index, bool bypassed)
 {
     auto& state = stateFor (chain);
+    const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
     const juce::ScopedLock lock (state.graphLock);
     if (! state.sandboxes.empty())
     {
@@ -1115,7 +1221,7 @@ void HostGraph::setChainPluginBypassed (Chain chain, int index, bool bypassed)
 bool HostGraph::isChainPluginBypassed (Chain chain, int index) const
 {
     const auto& state = stateFor (chain);
-    const juce::ScopedLock lock (state.graphLock);
+    const juce::ScopedLock lock (state.editLock);   // never the graph lock: a reader must not make the audio thread miss
     if (! state.sandboxes.empty())
         return juce::isPositiveAndBelow (index, (int) state.sandboxBypassed.size())
             && state.sandboxBypassed[(size_t) index];
@@ -1194,7 +1300,7 @@ bool HostGraph::setPluginParameterByStableId (
     int fallbackParameterIndex, float normalizedValue)
 {
     auto& state = stateFor (chain);
-    const juce::ScopedLock lock (state.graphLock);
+    const juce::ScopedLock lock (state.editLock);   // never the graph lock: a reader must not make the audio thread miss
     if (! juce::isPositiveAndBelow (insertIndex, state.pluginNodes.size()))
         return false;
     auto* processor = state.pluginNodes[insertIndex] != nullptr
@@ -1222,6 +1328,7 @@ bool HostGraph::setPluginParameterByStableId (
 void HostGraph::removeChainPlugin (Chain chain, int index)
 {
     auto& state = stateFor (chain);
+    const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
     const juce::ScopedLock lock (state.graphLock);
     if (! state.sandboxes.empty())
     {
@@ -1232,6 +1339,7 @@ void HostGraph::removeChainPlugin (Chain chain, int index)
             state.sandboxDescriptions.erase (
                 state.sandboxDescriptions.begin() + index);
             state.sandboxBypassed.erase (state.sandboxBypassed.begin() + index);
+            state.structure.fetch_add (1, std::memory_order_release);
             state.pluginCountAtomic.store ((int) state.sandboxes.size(),
                                            std::memory_order_release);
         }
@@ -1241,6 +1349,7 @@ void HostGraph::removeChainPlugin (Chain chain, int index)
     state.builtInFactories.erase (state.pluginNodes[index]->nodeID.uid);
     state.graph.removeNode (state.pluginNodes[index]->nodeID);
     state.pluginNodes.remove (index);
+    state.structure.fetch_add (1, std::memory_order_release);
     state.pluginCountAtomic.store (state.pluginNodes.size(), std::memory_order_relaxed);
     rebuildChainConnections (state);
     state.graph.prepareToPlay (currentSampleRate, currentBlockSize);
@@ -1335,15 +1444,18 @@ bool HostGraph::addBuiltInProcessor (Chain chain, ProcessorFactory factory)
     if (processor == nullptr) return false;
     auto& state = stateFor (chain);
     {
+        const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
         const juce::ScopedLock lock (state.graphLock);
         if (! state.sandboxes.empty()) return false;
     }
     if (! state.prepared) initialiseGraph (state);
+    const juce::ScopedLock lockEdit (state.editLock);   // edits: editLock, then graphLock
     const juce::ScopedLock lock (state.graphLock);
     auto node = state.graph.addNode (std::move (processor));
     if (node == nullptr) return false;
     state.builtInFactories[node->nodeID.uid] = std::move (factory);
     state.pluginNodes.add (node);
+    state.structure.fetch_add (1, std::memory_order_release);
     state.pluginCountAtomic.store (state.pluginNodes.size(), std::memory_order_relaxed);
     rebuildChainConnections (state);
     state.graph.setPlayConfigDetails (currentChannels, currentChannels, currentSampleRate, currentBlockSize);

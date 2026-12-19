@@ -210,6 +210,15 @@ void WaveformDisplay::clearLoopRegion()
 void WaveformDisplay::setBeatGridSeconds (std::vector<double> beatSeconds)
 {
     beatGridSeconds = std::move (beatSeconds);
+    beatGridCount.clear();
+    repaint();
+}
+
+void WaveformDisplay::setBeatGrid (std::vector<double> beatSeconds, std::vector<double> beatCount, int meter)
+{
+    beatGridSeconds = std::move (beatSeconds);
+    beatGridCount   = std::move (beatCount);
+    beatGridMeter   = juce::jmax (1, meter);
     repaint();
 }
 
@@ -499,8 +508,11 @@ void WaveformDisplay::paint (juce::Graphics& g)
             if (beat < tStart || beat > tEnd) continue;
             const float x = wave.getX() + wave.getWidth() * (float) ((beat - tStart) / (tEnd - tStart));
 
-            // Bar boundary = every 4th beat measured from the downbeat index.
-            const bool isDownbeat = (((int) bi - beatDownbeatIndex) % 4) == 0;
+            // Bar boundary: a count on a whole bar when the caller gave the count (the one
+            // Line up uses), otherwise every 4th beat measured from the downbeat index.
+            const bool isDownbeat = beatGridCount.size() == beatGridSeconds.size()
+                ? std::abs (beatGridCount[bi] - beatGridMeter * std::round (beatGridCount[bi] / beatGridMeter)) < 1.0e-6
+                : (((int) bi - beatDownbeatIndex) % 4) == 0;
             if (isDownbeat)
             {
                 g.setColour (beatCol.withAlpha (beatSyncLocked ? 0.55f : 0.34f));
