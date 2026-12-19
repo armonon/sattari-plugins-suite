@@ -716,9 +716,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MainPluginProcessor::createP
         params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID (deck + "LiveKey", 1), label + " Live Key Analysis", false));
         params.push_back (choiceParam (deck + "KeyTarget", label + " Match Target Key", keyTargetChoices(), 0));
         params.push_back (choiceParam (deck + "KeyMatch", label + " Key Match", stemdeck::keymatch::modeChoices(), 0));
-        params.push_back (percentGainParam (deck + "Low", label + " Low", -24.0f, 0.0f));
-        params.push_back (percentGainParam (deck + "Mid", label + " Mid", -24.0f, 0.0f));
-        params.push_back (percentGainParam (deck + "High", label + " High", -24.0f, 0.0f));
+        params.push_back (eqDbParam (deck + "Low", label + " Low", -24.0f, 0.0f));
+        params.push_back (eqDbParam (deck + "Mid", label + " Mid", -24.0f, 0.0f));
+        params.push_back (eqDbParam (deck + "High", label + " High", -24.0f, 0.0f));
         params.push_back (floatParam (deck + "Filter", label + " Filter", -1.0f, 1.0f, 0.0f));
 
         // Stem gain is a LINEAR PERCENT (0 = silence, 100 = unity, 300 = x3.0/+9.54 dB).
