@@ -59,6 +59,9 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         const auto printedFile = withSuffix (destinationFile, suffix);
         const bool needsCleanSource =
             channel->type() == ChannelType::trackDeck;
+        // A channel can run over 0 dBFS before the master limiter: float files keep it.
+        deckSourceRecorders[(size_t) i].setFloatFile (true);
+        deckPrintedRecorders[(size_t) i].setFloatFile (true);
         const bool sourceStarted = ! needsCleanSource
             || deckSourceRecorders[(size_t) i].beginRecording (sourceFile);
         const bool printStarted =

@@ -117,7 +117,7 @@ bool MasterRecorder::beginRecording (const juce::File& destinationFile)
     std::unique_ptr<juce::AudioFormatWriter> newWriter (wav.createWriterFor (stream.get(),
                                                                              currentSampleRate,
                                                                              (unsigned int) channels,
-                                                                             24,
+                                                                             floatFile ? 32 : 24,
                                                                              {},
                                                                              0));
     if (! newWriter)
