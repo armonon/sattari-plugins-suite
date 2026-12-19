@@ -743,16 +743,15 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
 
     // Prominent top-bar REC: arm/stop capturing the performance. Turns solid red
     // while recording via `isActive`.
-    topRecordButton.setTooltip ("Record your performance into the arrangement");
+    topRecordButton.setTooltip ("Record your performance into the arrangement. Press again to stop and keep the take.");
     topRecordButton.setComponentID ("global-record");
     topRecordButton.isActive = [this] { return processorRef.isMasterRecording(); };
     topRecordButton.onClick = [this]
     {
-        if (processorRef.isMasterRecording())
-            recordStatus.setText ("Hold STOP in the recording bar to keep and finish this take",
-                                  juce::dontSendNotification);
-        else
-            requestRecording (2);
+        // While a take records this stops it and keeps it (2026-12-19). It used to only
+        // say "Hold STOP in the recording bar", a bar the Blocks screens do not show, so
+        // the take could not be stopped from the screen at all.
+        toggleRecording();
     };
     addAndMakeVisible (topRecordButton);
 
@@ -1160,11 +1159,10 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     arrRecordButton.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
     arrRecordButton.onClick = [this]
     {
-        if (processorRef.isMasterRecording())
-            recordStatus.setText ("Hold STOP in the recording bar to keep and finish this take",
-                                  juce::dontSendNotification);
-        else
-            requestRecording (2);
+        // While a take records this stops it and keeps it (2026-12-19). It used to only
+        // say "Hold STOP in the recording bar", a bar the Blocks screens do not show, so
+        // the take could not be stopped from the screen at all.
+        toggleRecording();
     };
     addAndMakeVisible (arrRecordButton);
     setupButton (arrAddTrackButton);

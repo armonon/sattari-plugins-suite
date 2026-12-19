@@ -393,13 +393,14 @@ void MainPluginEditor::timerCallback()
     pluginHostStatus.setText (processorRef.getPluginHostStatus(), juce::dontSendNotification);
     const bool recording = processorRef.isMasterRecording();
     arrRecordButton.setToggleState (recording, juce::dontSendNotification);
-    const juce::String recordLabel = recording ? juce::String (u8 ("Recording  \xe2\x80\xa2"))
-                                                : juce::String ("Record");
+    const juce::String recordLabel = recording ? juce::String ("Stop recording") : juce::String ("Record");
     if (arrRecordButton.getButtonText() != recordLabel)
         arrRecordButton.setButtonText (recordLabel);
     // State is red, action is explicit, and accessible name matches the action.
     topRecordButton.setLabel (recording ? "Stop Rec" : "Record");
     topRecordButton.setName (recording ? "Stop recording" : "Record performance");
+    arrRecordButton.setTitle (recording ? "Stop recording and keep the take" : "Record performance");
+    arrRecordButton.setTooltip (recording ? "Stop recording and keep the take" : "Record your performance into the arrangement");
 
     // Persistent recording/system-health model. Every field is sourced from the
     // corresponding engine or recorder; no badge is driven by showcase/demo state.

@@ -1190,11 +1190,12 @@ private:
         name (play, model.playing ? "Stop" : "Play from here");
         name (give, model.giveLabel.isNotEmpty() ? model.giveLabel : juce::String ("Hand over now"));
         name (fade, model.fadeLabel);
-        name (record, model.recording ? "Recording" : model.hasTake ? "Record another take" : "Record a take");
+        name (record, model.recording ? "Stop recording" : model.hasTake ? "Record another take" : "Record a take");
         name (tempo, model.tempo);
         name (offer, model.offer);
         name (longer, model.longerLabel); name (shorter, model.shorterLabel);
         const auto tip = [] (BlockButton& b, const juce::String& t) { if (b.getTooltip() != t) b.setTooltip (t); };
+        tip (record, model.recording ? juce::String ("Stop and keep this take") : juce::String ("Perform another take. This one is kept."));
         const bool moving = model.selectedHandover >= 0;
         tip (longer, moving ? "Move the whole handover 8 bars later. Hold Shift to bring the next song along." : "Pull the end 8 bars later. The next block follows.");
         tip (shorter, moving ? "Move the whole handover 8 bars earlier. Hold Shift to bring the next song along." : "Pull the end 8 bars earlier. The next block follows.");
@@ -1216,7 +1217,7 @@ private:
         split.setTitle (model.canSplit ? model.splitTip : juce::String ("Split here"));
         remove.setTitle (model.canDelete ? model.deleteTitle : juce::String ("Delete"));
         tip (remove, model.canDelete ? model.deleteTitle + " (Delete). Cmd-Z brings it back." : juce::String ("Pick a block to delete it"));
-        play.setEnabled (model.hasTake && ! model.recording); record.setEnabled (! model.recording);
+        play.setEnabled (model.hasTake && ! model.recording); record.setEnabled (true);
         exportMix.setEnabled (model.hasTake && ! model.recording); tempo.setEnabled (model.hasTake && ! model.recording);
         longer.setAccent (model.wordStem);
         placePlayhead();

@@ -381,7 +381,7 @@ void MainPluginEditor::refreshBlocksArrange()
 
     // ── The selected block ───────────────────────────────────────────────────
     m.emptyTitle = m.recording ? "Recording" : "Nothing recorded yet";
-    m.emptyDetail = m.recording ? "Your mix lands here as blocks when you press Record again to stop."
+    m.emptyDetail = m.recording ? "Your mix lands here as blocks when you stop: press Stop Rec at the top or Stop recording below."
                                 : "Go to Perform, press Record at the top, play your mix, then press Record again to stop. "
                                   "It lands here as blocks you can move, cut, pitch and export. Or press Record a take below.";
     m.words.headline = ! m.hasTake ? juce::String ("Arrange") : m.recording ? juce::String ("Recording") : juce::String ("Pick a block");
