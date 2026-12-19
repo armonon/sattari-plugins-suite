@@ -154,7 +154,7 @@ shared content); that is a known limit of prints, not of the export.
   full level: A alone -37.3 -> -148.4 dB, blend -30.0 -> -66.4, B alone 0.22 dB / -27.8 dB
   FAIL -> 0.00 dB / -140.6 dB, whole take -30.1 -> -71.5; loudness identical (-11.65 LUFS,
   -1.03 dBTP), lag 0. One pair only, as-performed export only; the other two pairs and
-  the edit/tempo stages were not re-run. Float doubles those two files' size.
+  the edit/tempo stages were not re-run. Float makes those two files a third larger.
 
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
