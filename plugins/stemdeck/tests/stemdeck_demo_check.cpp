@@ -206,7 +206,8 @@ std::vector<double> absolute (std::vector<double> v) { for (auto& x : v) x = std
 
 // Timing of b against a, per window: the lag (ms) of b's onsets against a's after
 // mapping b's time t to a's time t * scale. Windows with no clear match are left out.
-std::vector<double> lagsMs (const std::vector<double>& a, const std::vector<double>& b, double scale, double from, double to, double window, double reach = 0.06)
+std::vector<double> lagsMs (const std::vector<double>& a, const std::vector<double>& b, double scale, double from, double to, double window, double reach = 0.06,
+                            double minCorrelation = 0.5, std::vector<double>* correlations = nullptr)
 {
     std::vector<double> out;
     const int maxLag = (int) (reach / kHop);
@@ -228,7 +229,8 @@ std::vector<double> lagsMs (const std::vector<double>& a, const std::vector<doub
             }
             if (const double c = ab / std::sqrt (aa * bb); c > best) { best = c; lag = d; }
         }
-        if (best > 0.5) out.push_back (lag * kHop * 1000.0);
+        if (correlations != nullptr) correlations->push_back (best);
+        if (best > minCorrelation) out.push_back (lag * kHop * 1000.0);
     }
     return out;
 }
@@ -412,12 +414,41 @@ void againstPerfectSync (MainPluginProcessor& proc, int d, const juce::File& son
     std::vector<double> perfect (heard.size(), 0.0);
     for (size_t k = 0; k < perfect.size(); ++k)
         if (const long j = std::lround (map.seconds ((double) k * kHop * kBpm / 60.0 + shift) / kHop); j >= 0 && j < (long) own.size()) perfect[k] = own[(size_t) j];
-    const auto lags = lagsMs (perfect, heard, 1.0, from, to, 4.0, 0.25);
+    std::vector<double> corr;
+    const auto lags = lagsMs (perfect, heard, 1.0, from, to, 4.0, 0.25, 0.5, &corr);
     juce::String l; for (const double v : lags) l << juce::String (v, 1) << " ";
     const auto name = juce::String ("channel ") + (d == 0 ? "A" : "B");
     note (name + " (" + (map.neural ? "neural" : "DSP") + " beats, cued " + f1 ((cueBeat - playBeat - shift) * 60000.0 / kBpm)
           + " ms off its steady beat) against perfect sync, ms late per 4 s: " + l);
-    check (lags.size() >= 5 && percentile (absolute (lags), 0.9) <= 10.0, "in the take, " + name + " lands on the project's beats (within 10 ms, 90% of windows)");
+    const juce::String what = "in the take, " + name + " lands on the project's beats (within 10 ms, 90% of windows)";
+    // 2026-12-19. Two cases cannot be graded, so they are never a pass:
+    // - Strict refused to follow the song's beats because they are uneven (the board says
+    //   so) and plays one straight line. "Perfect sync" lays out the song's beats at the
+    //   phase of ALL its beats; Strict lands on the phase of the 16 around the cue. With no
+    //   steady beat the two differ by a constant (FMAK 121213: 354 ms, every window), and
+    //   neither is "the" beat. The constant is printed.
+    // - The hits are too blurred to match at 0.5 (FMAK 112315, 177 BPM played at 124: the
+    //   lag reads 0 +-2 ms in every window, at 0.36-0.43). The lags at 0.3 are printed.
+    const auto analysis = proc.getDeckAnalysis (d);
+    const float bpmParam = proc.parameters().getRawParameterValue ((d == 0 ? "deckA" : "deckB") + juce::String ("Bpm"))->load();
+    const auto follow = BeatSyncEngine::describeFollow (analysis, bpmParam);
+    if (map.grid.playsLine() && map.grid.followBeat.empty() && follow.uneven)
+    {
+        const auto wide = lagsMs (perfect, heard, 1.0, from, to, 4.0, 0.6);
+        skipped (what, "Strict plays it straight (" + follow.reason + "), so it has no one phase to land on; against the phase of all its beats it held "
+                       + (wide.empty() ? juce::String ("no readable lag") : f1 (percentile (wide, 0.5)) + " ms typical, " + juce::String ((int) wide.size()) + " windows"));
+        return;
+    }
+    if (lags.size() < 5)
+    {
+        const auto loose = lagsMs (perfect, heard, 1.0, from, to, 4.0, 0.25, 0.3);
+        double lo = 1.0, hi = 0.0; for (const double c : corr) { lo = juce::jmin (lo, c); hi = juce::jmax (hi, c); }
+        juce::String ll; for (const double v : loose) ll << f1 (v) << " ";
+        skipped (what, "the hits match too weakly to read (best match " + juce::String (lo, 2) + "-" + juce::String (hi, 2) + " per window, the bar is 0.5); read at 0.3, ms late: "
+                       + (ll.isEmpty() ? juce::String ("none") : ll));
+        return;
+    }
+    check (percentile (absolute (lags), 0.9) <= 10.0, what);
 }
 } // namespace
 

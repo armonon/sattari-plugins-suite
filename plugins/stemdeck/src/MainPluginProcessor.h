@@ -207,6 +207,13 @@ public:
 
     void loadDeckFileAsync (int deckIndex, const juce::File& file,
                             bool allowNeuralRefinement = true);
+    // The first song a user loads into an empty project sets the project tempo, rounded
+    // to 0.01, and follows its neural refinement, until anything plays, a second song
+    // loads, a take is recorded or the user sets a tempo. Written through the captured
+    // masterBpm parameter. Called by the user's load paths (desktop and phone editors)
+    // before loadDeckFileAsync; a load without it (replays, session restore, tests)
+    // keeps the project's tempo. Message thread.
+    void noteUserSongLoad (int deckIndex);
     void loadDeckStemFileAsync (int deckIndex, int stemLaneIndex, const juce::File& file,
                                 bool allowNeuralRefinement = true);
     void requestDeckAiStemsAsync (int deckIndex);
@@ -1005,6 +1012,8 @@ public:
     void serviceDeferredActions();
 private:
     void timerCallback() override;
+    struct FirstSongTempo { int slot = -1; float wrote = -1.0f; bool settled = false; juce::String stamp; bool analysed = false, lastWrite = false; } firstSongTempo;
+    void followFirstSongTempo();   // message thread, from timerCallback
 
     juce::AudioProcessorValueTreeState apvts;
     RetrospectiveRecorder retrospectiveRecorder;
