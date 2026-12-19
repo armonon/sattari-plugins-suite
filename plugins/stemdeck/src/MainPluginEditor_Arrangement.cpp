@@ -91,6 +91,7 @@ int MainPluginEditor::ArrangementRecorderView::addTrack (TrackType type,
     capturedDsp[(size_t) lane] = {};
     laneMuted[(size_t) lane] = laneSoloed[(size_t) lane] = false;
     laneGainDb[(size_t) lane] = 0.0f;
+    lanePitch[(size_t) lane] = 0;
     mode = Mode::Finished;
     status = "Track ready - drop audio, create a MIDI clip, or choose an input.";
     selectedLane = lane;
@@ -118,6 +119,7 @@ bool MainPluginEditor::ArrangementRecorderView::removeTrack (int lane)
         laneMuted[(size_t) i] = laneMuted[(size_t) (i + 1)];
         laneSoloed[(size_t) i] = laneSoloed[(size_t) (i + 1)];
         laneGainDb[(size_t) i] = laneGainDb[(size_t) (i + 1)];
+        lanePitch[(size_t) i] = lanePitch[(size_t) (i + 1)];
         if (deckThumbs[(size_t) i] != nullptr)
         {
             deckThumbs[(size_t) i]->clear();
@@ -280,6 +282,7 @@ void MainPluginEditor::ArrangementRecorderView::setArrangement (const juce::File
     laneMuted.fill (false);
     laneSoloed.fill (false);
     laneGainDb.fill (0.0f);
+    lanePitch.fill (0);
     slotStates.fill (SlotState::Idle);
     launcherClipPerLane.fill (-1);
     loopStartSeconds = loopEndSeconds = 0.0;
@@ -383,6 +386,7 @@ bool MainPluginEditor::ArrangementRecorderView::setArrangementFromCapture (
     laneMuted.fill (false);
     laneSoloed.fill (false);
     laneGainDb.fill (0.0f);
+    lanePitch.fill (0);
     for (int lane = 0; lane < numPerformanceLanes; ++lane)
     {
         trackStates[(size_t) lane] = {};
@@ -952,6 +956,7 @@ void MainPluginEditor::ArrangementRecorderView::clearArrangement()
     laneMuted.fill (false);
     laneSoloed.fill (false);
     laneGainDb.fill (0.0f);
+    lanePitch.fill (0);
     for (int lane = 0; lane < numLanes; ++lane)
     {
         trackStates[(size_t) lane] = {};

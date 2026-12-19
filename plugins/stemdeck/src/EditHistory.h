@@ -24,7 +24,7 @@ namespace stemdeck
 class EditHistory
 {
 public:
-    enum class Kind { arrangement, session, grid, take };
+    enum class Kind { arrangement, session, grid, take, keys };
     struct Step { Kind kind = Kind::arrangement; juce::String label; juce::ValueTree state; };
     static constexpr int kMaxSessionSteps = 24;          // each one is a whole project
 

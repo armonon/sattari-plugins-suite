@@ -410,7 +410,7 @@ void MainPluginEditor::startArrangementPlayback()
             if (end - start < 0.02) continue;
 
             MainPluginProcessor::ArrangementClipSpec spec;
-            spec.file                 = clip.file;
+            spec.file                 = arrangementView.playedFile (lane, clip);   // a pitched row plays its re-render
             spec.timelineStartSeconds = clip.timelineStartSeconds;   // free-positioned
             spec.sourceStartSeconds   = start;
             spec.lengthSeconds        = end - start;

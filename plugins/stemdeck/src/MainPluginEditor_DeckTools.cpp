@@ -860,11 +860,29 @@ void MainPluginEditor::showCamelotWheel (int deckIndex)
         }
         else
         {
-            // Whole-track: KeyTarget drives Auto Pitch on the full deck (choice = pc+1).
-            if (auto* p = safe->processorRef.parameters().getParameter (deckPrefix (focus) + "KeyTarget"))
-                p->setValueNotifyingHost (p->convertTo0to1 ((float) (pc + 1)));
-            safe->recordStatus.setText ("Channel " + deckL + " transpose target " + stemdeck::camelotLabel (picked),
+            // Whole track: the channel's own key-locked pitch moves it onto the wedge picked.
+            // Major and minor both count: a wedge's two keys are relatives, so a C major song
+            // picked onto 8A stays where it is (8B, the same notes), and A minor onto 8B too.
+            // (This used to set KeyTarget, which moved the tonic only: C major onto 8A went
+            // down 3 semitones to A major, a different wedge.)
+            namespace km = stemdeck::keymatch;
+            auto& proc = safe->processorRef;
+            const auto track = proc.getDeckTrackKey (focus);
+            if (! track.valid()) return;
+            const auto set = [&proc] (const juce::String& id, float v)
+            { if (auto* p = proc.parameters().getParameter (id)) p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+            const km::Key target { pc, picked.minor };
+            safe->pushKeysStep ("Key of channel " + deckL + " to " + stemdeck::camelotLabel (picked), focus);
+            set (deckPrefix (focus) + "KeyTarget", 0.0f);                  // the old tonic-only target off
+            const int base = proc.getDeckKeyMatchShift (focus);
+            const int shift = km::shiftFor (km::transposed (track, base), target, km::Mode::sameKey);
+            set (deckPrefix (focus) + "KeyLock", 1.0f);
+            set (deckPrefix (focus) + "Pitch", (float) shift);
+            const auto landed = km::transposed (track, base + shift);
+            safe->recordStatus.setText ("Channel " + deckL + " now in " + km::keyName (landed) + " " + km::camelotLabel (landed)
+                                            + " (" + (shift >= 0 ? "+" : "") + juce::String (shift) + " st)",
                                         juce::dontSendNotification);
+            safe->refreshChannelBoard();
         }
     };
 

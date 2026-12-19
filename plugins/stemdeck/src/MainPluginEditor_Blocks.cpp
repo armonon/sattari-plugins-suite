@@ -273,6 +273,55 @@ std::pair<int, int> MainPluginEditor::crossfadePair() const
     return { left, right == left ? (left + 1) % ::kMaxChannels : right };      // same rule as processBlock
 }
 
+MainPluginEditor::KeyMove MainPluginEditor::planKeyMatch (bool moveRight) const
+{
+    using namespace stemdeck::keymatch;
+    const auto [left, right] = crossfadePair();
+    KeyMove k;
+    k.slot = moveRight ? right : left;
+    k.leader = moveRight ? left : right;
+    const auto letter = [] (int slot) { return juce::String::charToString ((juce::juce_wchar) ('A' + slot)); };
+    const auto L = letter (k.slot), lead = letter (k.leader);
+    if (! deckHasContent (k.slot) || ! deckHasContent (k.leader))
+    { k.title = "Match key: load a song on both ends of the crossfader first"; return k; }
+    const auto track = processorRef.getDeckTrackKey (k.slot), other = processorRef.getDeckTrackKey (k.leader);
+    if (! track.valid() || ! other.valid())
+    { k.title = "Match key: the key of " + (track.valid() ? lead : L) + " is not known yet"; return k; }
+    const auto pitchOf = [this] (int slot) { return juce::roundToInt (processorRef.parameters().getRawParameterValue (deckPrefix (slot) + "Pitch")->load()); };
+    // What each side plays in now: its key match (if any) and its own pitch.
+    const int base = processorRef.getDeckKeyMatchShift (k.slot);
+    const auto now = transposed (track, base + pitchOf (k.slot));
+    const auto target = transposed (other, processorRef.getDeckKeyMatchShift (k.leader) + pitchOf (k.leader));
+    if (compatible (now, target))
+    { k.title = "Keys already match (" + camelotLabel (now) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")) + camelotLabel (target) + ")"; return k; }
+    // The smallest move that lands on the same number, or one step either side.
+    const int shift = shiftFor (transposed (track, base), target, Mode::harmonic);
+    const auto landed = transposed (track, base + shift);
+    const int move = shift - pitchOf (k.slot);
+    const auto st = (move > 0 ? "+" : move < 0 ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) : juce::String()) + juce::String (std::abs (move)) + " st";
+    k.can = true;
+    k.pitch = (float) shift;
+    k.title = "Match key: " + L + " moves " + st + " to " + camelotLabel (landed);
+    k.said = L + " pitched " + st + " to match " + lead;
+    return k;
+}
+
+bool MainPluginEditor::matchKeyNow()
+{
+    const auto k = planKeyMatch (blocksView.getModel().crossfade.moveRight);
+    if (! k.can) { blocksView.tell ({ "Match key", k.title.fromFirstOccurrenceOf ("Match key: ", false, false) }); refreshChannelBoard(); return false; }
+    pushKeysStep (k.said, k.slot);
+    const auto set = [this] (const juce::String& id, float value)
+    { if (auto* p = processorRef.parameters().getParameter (id)) p->setValueNotifyingHost (p->convertTo0to1 (value)); };
+    // A transpose at the same tempo: key lock on, whatever it was.
+    set (deckPrefix (k.slot) + "KeyLock", 1.0f);
+    set (deckPrefix (k.slot) + "Pitch", k.pitch);
+    blocksView.tell ({ k.said, "Cmd-Z puts it back." });
+    recordStatus.setText (k.said, juce::dontSendNotification);
+    refreshChannelBoard();
+    return true;
+}
+
 void MainPluginEditor::pickCrossfadeChannel (bool right)
 {
     const auto [left, other] = crossfadePair();
@@ -364,6 +413,8 @@ void MainPluginEditor::refreshChannelBoard()
         }
         m.crossfade.match = blk::describeBeatMatch (sides[0], sides[1]);
         m.crossfade.moveRight = loud[1] <= loud[0] + 0.01f;
+        const auto plan = planKeyMatch (m.crossfade.moveRight);
+        m.crossfade.keys = { plan.can, plan.title };
     }
     m.masterPeak = { processorRef.getMasterPeak (0), processorRef.getMasterPeak (1) };
     m.lufs = processorRef.getLiveMomentaryLufs();
@@ -679,6 +730,7 @@ void MainPluginEditor::wireChannelBoard()
         processorRef.matchDecksToLeader (moveRight ? left : right, 4, moveRight ? right : left);
         refreshChannelBoard();
     };
+    cb.onMatchKey = [this] { matchKeyNow(); };
     cb.onPickCrossfade = [this] (bool right) { pickCrossfadeChannel (right); };
     cb.readBeat = [this, slotOf] (int column) -> blk::BeatNow
     {

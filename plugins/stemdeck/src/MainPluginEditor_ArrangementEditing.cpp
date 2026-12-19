@@ -283,6 +283,7 @@ MainPluginEditor::ArrangementRecorderView::captureFullState() const
     s.allMuted = laneMuted;
     s.allSoloed = laneSoloed;
     s.allGainDb = laneGainDb;
+    s.allPitch = lanePitch;
     s.allTracks = trackStates;
     s.savedVisibleLanes = visibleLanes;
     s.savedMode = mode;
@@ -321,6 +322,7 @@ void MainPluginEditor::ArrangementRecorderView::restoreSnapshot (const LaneSnaps
         laneMuted = entry.allMuted;
         laneSoloed = entry.allSoloed;
         laneGainDb = entry.allGainDb;
+        lanePitch = entry.allPitch;
         trackStates = entry.allTracks;
         visibleLanes = juce::jlimit (1, numLanes, entry.savedVisibleLanes);
         mode = entry.savedMode;

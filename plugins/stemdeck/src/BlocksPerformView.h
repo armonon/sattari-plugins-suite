@@ -63,6 +63,9 @@ struct Crossfade
     juce::String left, right;         // channel letters
     BeatMatch match;
     bool moveRight = true;            // "Line up" moves the quieter side, so the mix on air never jumps
+    // "Match key": the same side moves, by its own key-locked pitch. `title` names the
+    // result ("Match key: B moves -1 st to 8A") or why there is nothing to do.
+    struct Keys { bool can = false; juce::String title; } keys;
 };
 
 struct Model
@@ -603,6 +606,39 @@ private:
     juce::String letter;
 };
 
+// One tap to put the quieter channel in a key that sits with the other one. Disabled,
+// with the reason as its name, when the keys already sit together or are not known.
+class MatchKeyButton : public juce::Button
+{
+public:
+    MatchKeyButton() : juce::Button ("Match key") { setWantsKeyboardFocus (true); setComponentID ("match-key"); }
+    void set (const Crossfade::Keys& k)
+    {
+        if (k.can == keys.can && k.title == keys.title) return;
+        keys = k;
+        setEnabled (keys.can);
+        setTitle (keys.title.isNotEmpty() ? keys.title : juce::String ("Match key"));
+        setTooltip (keys.title);
+        repaint();
+    }
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        namespace T = stemdeck::tokens;
+        if (keys.can)
+        {
+            g.setColour (T::c (T::barControl).interpolatedWith (T::c (T::barText), down ? 0.25f : over ? 0.12f : 0.0f));
+            g.fillRoundedRectangle (getLocalBounds().toFloat(), T::radiusControl);
+        }
+        g.setFont (T::ui (T::tSmall, keys.can));
+        g.setColour (T::c (keys.can ? T::barText : T::barTextDim));
+        g.drawText (keys.can ? juce::String ("Match key") : keys.title.startsWith ("Keys already") ? juce::String ("Keys match") : juce::String ("Match key"),
+                    getLocalBounds().reduced (T::gap3, 0), juce::Justification::centred, true);
+        paintkit::focusRing (g, *this, T::c (T::barText));
+    }
+private:
+    Crossfade::Keys keys { true, {} };
+};
+
 // Bipolar filter on the action bar: centre is open, left darkens, right thins.
 class FilterBar : public juce::Slider
 {
@@ -666,7 +702,7 @@ public:
         std::function<bool (int channel)>                      onApplyGrid;       // false = refused
         std::function<void (float norm)>                       onCrossfade;
         std::function<void (bool right)>                       onPickCrossfade;   // which channel is on that end
-        std::function<void()>                                  onLineUp;
+        std::function<void()>                                  onLineUp, onMatchKey;
         std::function<BeatNow (int channel)>                   readBeat;          // polled faster than the model
         std::function<double (int channel)>                    readPosition;      // these three too: every frame
         std::function<std::array<float, 2> (int channel)>      readMeter;
@@ -706,6 +742,8 @@ public:
         addAndMakeVisible (lineUp);
         lineUp.setComponentID ("line-up");
         lineUp.onClick = [this] { if (callbacks.onLineUp) callbacks.onLineUp(); };
+        addAndMakeVisible (matchKey);
+        matchKey.onClick = [this] { if (callbacks.onMatchKey) callbacks.onMatchKey(); };
         addAndMakeVisible (addColumn);
         addColumn.onClick = [this] { if (callbacks.onAddChannel) callbacks.onAddChannel(); };
     }
@@ -744,10 +782,13 @@ public:
     { return juce::isPositiveAndBelow (channel, (int) columns.size()) ? &columns[(size_t) channel]->level : nullptr; }
     juce::Slider& crossfader() noexcept { return cross; }
     juce::Button& lineUpButton() noexcept { return lineUp; }
+    juce::Button& matchKeyButton() noexcept { return matchKey; }
     juce::Button& crossfadeEnd (bool right) noexcept { return right ? crossRight : crossLeft; }
     juce::Button* gridChip (int channel) const
     { return juce::isPositiveAndBelow (channel, (int) columns.size()) ? &columns[(size_t) channel]->grid : nullptr; }
     const MixSentence& barSentence() const noexcept { return sentence; }
+    // Say what an action just did, in the bar, for a few seconds (shown at the next model).
+    void tell (MixSentence said) { notice = std::move (said); noticeUntil = juce::Time::getMillisecondCounter() + 5000; }
     struct Readouts { ReadoutButton* tempo = nullptr; ReadoutButton* key = nullptr; BeatCounter* beats = nullptr; };
     Readouts readouts (int channel) const
     {
@@ -1081,6 +1122,7 @@ private:
         const auto& x = model.crossfade;
         if (! cross.isMouseButtonDown()) cross.setValue (x.value, juce::dontSendNotification);
         lineUp.set (x.match, x.moveRight ? x.right : x.left);
+        matchKey.set (x.keys);
         for (auto* b : { &crossLeft, &crossRight })
         {
             const bool right = b == &crossRight;
@@ -1222,14 +1264,22 @@ private:
             c.setVisible (! b.isEmpty());
             c.setBounds (b.isEmpty() ? b : b.withSizeKeepingCentre (b.getWidth(), h));
         };
-        // The crossfader cell keeps its full height in the compact bar: its label and fader share it,
-        // and at 44 px each half was 22 px, too thin to hit.
-        auto ends = cells[xf].isEmpty() ? juce::Rectangle<int>() : cells[xf].withSizeKeepingCentre (cells[xf].getWidth(), juce::jmin (52, barBounds.getHeight() - T::gap10));
+        // Line up and Match key, side by side, each a full hit target over a crossfader that
+        // keeps its own height: this cell is taller than the rest of the row, and stays
+        // inside the bar.
+        const int fader = h - 20;    // 24 px compact, 32 full: a hit target (StemDeckPerformSurface)
+        auto ends = cells[xf].isEmpty() ? juce::Rectangle<int>()
+                                        : cells[xf].withSizeKeepingCentre (cells[xf].getWidth(), juce::jmin (barBounds.getHeight() - T::gap10, T::hitMin + T::gap3 + fader));
         crossLeft.setBounds (ends.removeFromLeft (34)); crossRight.setBounds (ends.removeFromRight (34));
         auto middle = ends.reduced (T::gap6, 0);
-        lineUp.setBounds (middle.removeFromTop (juce::jmin (24, middle.getHeight() / 2)));
+        auto actions = middle.removeFromTop (T::hitMin);
+        middle.removeFromTop (T::gap3);
+        lineUp.setBounds (actions.removeFromLeft ((actions.getWidth() - T::gap3) / 2));
+        actions.removeFromLeft (T::gap3);
+        matchKey.setBounds (actions);
         cross.setBounds (middle);
-        for (auto* c : { (juce::Component*) &crossLeft, (juce::Component*) &crossRight, (juce::Component*) &cross, (juce::Component*) &lineUp }) c->setVisible (! cells[xf].isEmpty());
+        for (auto* c : { (juce::Component*) &crossLeft, (juce::Component*) &crossRight, (juce::Component*) &cross, (juce::Component*) &lineUp, (juce::Component*) &matchKey })
+            c->setVisible (! cells[xf].isEmpty());
         place (swap, sw); place (filter, fl); place (loop, lp); place (echo, ec); place (master, mst);
         meterBounds = cells[meter].isEmpty() ? juce::Rectangle<int>() : cells[meter].withSizeKeepingCentre (cells[meter].getWidth(), 25);
     }
@@ -1266,6 +1316,7 @@ private:
     BlockButton crossLeft { "A", BlockButton::Style::bar }, crossRight { "B", BlockButton::Style::bar };
     CrossfadeSlider cross;
     LineUpButton lineUp;
+    MatchKeyButton matchKey;
     BlocksWaveView wave;
     std::array<float, 2> masterPeak {};
     FrameClock frames { *this, [this] (double elapsed) { step (elapsed); } };

@@ -818,6 +818,32 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
         lanePitchRatio[(size_t) lane] = pitchRatio * std::pow (2.0, (double) semis / 12.0);
     }
     const bool useGranularKeyLock = timePitch.pitchPreservingActive || anyStemPitch;
+    // One stem rendered alone and pitched: the granular path cannot move a low note by a
+    // few semitones. Its grains restart from the source every hop (about 43 Hz at 44.1
+    // kHz), so its output sits on lines f x tempo + k x 43 Hz, and for a 100 Hz bass the
+    // line nearest -2 st is the unpitched one (the bass kept the pitch its speed gave
+    // it, on FMAK songs, 2026-12-18). Rubber Band stretches the lanes' sum, which is
+    // that one stem here, so it takes the stem's own pitch. Live, a pitched stem still
+    // plays beside the others through the granular path.
+    TimePitchDecision stretch = timePitch;
+    bool stemAlone = false;
+    if (anyStemPitch && stemAloneRender.load (std::memory_order_relaxed))
+    {
+        int heard = -1, count = 0;
+        for (int lane = 0; lane < numStemLanes; ++lane)
+            if (const auto& audio = laneAudio[(size_t) lane]; audio && audio->numSourceSamples() > 1
+                    && requestedStemGains[(size_t) lane] > 0.00001f)
+            { heard = lane; ++count; }
+        if (count == 1)
+        {
+            stemAlone = true;
+            stretch.pitchRatio = (float) lanePitchRatio[(size_t) heard];
+            stretch.pitchSemitones = (float) (12.0 * std::log2 (lanePitchRatio[(size_t) heard]));
+            stretch.pitchPreservingActive = true;
+        }
+    }
+    const bool rubberBandEligible = useGranularKeyLock && (! anyStemPitch || stemAlone) && isolatedStemCapture == nullptr;
+    juce::ignoreUnused (rubberBandEligible);
     const double granularLoopLength = juce::jmax (1.0, sourceLength / tempoRatio);
     const double grainSize = juce::jlimit (512.0, 4096.0, 2048.0 * referenceSampleRate / 44100.0);
     const double grainHop = grainSize * 0.5;
@@ -837,7 +863,7 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
     if (requestedSeek < 0.0 && wasBuffering)
         readPosition = stemPreparationSamples.load (std::memory_order_relaxed);
 #if SATTARI_STEMDECK_HAS_RUBBERBAND
-    if (requestedSeek < 0.0 && rubberBandActive && useGranularKeyLock && ! anyStemPitch && isolatedStemCapture == nullptr)
+    if (requestedSeek < 0.0 && rubberBandActive && rubberBandEligible)
         readPosition = rubberBandSourceReadSamples;
 #endif
     for (int lane = 0; lane < numStemLanes; ++lane)
@@ -854,7 +880,7 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
     // The existing RubberBand instance stretches a stereo sum. Isolated stem FX
     // use the same coherent granular route as independent per-stem pitch; the
     // ordinary sum retains RubberBand until a multichannel stretcher is added.
-    if (useGranularKeyLock && ! anyStemPitch && isolatedStemCapture == nullptr && renderWithRubberBand (destination,
+    if (rubberBandEligible && renderWithRubberBand (destination,
                                                     startSample,
                                                     numSamples,
                                                     linearGain,
@@ -863,7 +889,7 @@ void DeckPlayer::process (juce::AudioBuffer<float>& destination,
                                                     midDb,
                                                     highDb,
                                                     filterControl,
-                                                    timePitch,
+                                                    stretch,
                                                     stemLaneGains,
                                                     beatSyncPlan,
                                                     laneAudio,
