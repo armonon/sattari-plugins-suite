@@ -187,12 +187,13 @@ juce::File MainPluginEditor::recoveryAutosaveFile()
         .getChildFile ("Sattari Audio")
         .getChildFile ("StemDeck")
         .getChildFile ("Recovery")
-        .getChildFile ("last-session.stemdeck");
+        // The plug-in keeps its own: a DAW's project must not become the app's last set.
+        .getChildFile (juce::JUCEApplicationBase::isStandaloneApp() ? "last-session.stemdeck" : "last-session-plugin.stemdeck");
 }
 
 juce::File MainPluginEditor::recoveryIntentFile()
 {
-    return recoveryAutosaveFile().getSiblingFile ("last-session-intent.sdev");
+    return recoveryAutosaveFile().getSiblingFile (recoveryAutosaveFile().getFileNameWithoutExtension() + "-intent.sdev");
 }
 
 juce::File MainPluginEditor::sessionSnapshotsDirectory()
@@ -401,7 +402,9 @@ void MainPluginEditor::repairMissingMedia()
 
 void MainPluginEditor::scheduleRecoveryAutosave()
 {
-    if (! recoveryDecisionMade || autosaveInFlight->exchange (true))
+    // A test's editor has no wrapper: it must never write the user's own last session.
+    if (! recoveryDecisionMade || processorRef.wrapperType == juce::AudioProcessor::wrapperType_Undefined
+        || autosaveInFlight->exchange (true))
         return;
 
     auto xml = makeProjectState().createXml();
@@ -503,6 +506,44 @@ void MainPluginEditor::offerRecoveryAutosave()
             takeJournal = stemdeck::takejournal::infoFile (master);
     }
 
+    // The app opens where it was left, without asking (2026-12-23). It used to offer the
+    // set in a menu, and any click beside that menu dismissed it: the next autosave then
+    // wrote an empty Arrange over the set. If the last attempt never finished, ask instead,
+    // so a set that crashes the app cannot do so on every launch. A plug-in always asks:
+    // its host's project owns the state.
+    const auto recover = [snapshot, intentFile, checkpointEvents, interruptedTake, recoverableMediaFiles, takeJournal] (MainPluginEditor& e)
+    {
+        e.reopenLastSession (snapshot);
+        if (takeJournal.existsAsFile())
+        {
+            const auto recovered = stemdeck::takejournal::recover (takeJournal);
+            if (recovered.ok)
+                e.arrangementView.setArrangementFromCapture (recovered.arrangement, recovered.message);
+            e.recordStatus.setText (recovered.ok ? recovered.message
+                                                 : "The interrupted take could not be rebuilt: " + recovered.message
+                                                       + ". Its audio files are kept.",
+                                    juce::dontSendNotification);
+        }
+        else if (checkpointEvents > 0)
+            e.recordStatus.setText ("Recovered session; preserved " + juce::String (checkpointEvents)
+                                        + " deterministic actions in " + intentFile.getFileName(),
+                                    juce::dontSendNotification);
+        else if (interruptedTake)
+            e.recordStatus.setText ("Recovered interrupted take with " + juce::String (recoverableMediaFiles)
+                                        + " partial audio files preserved",
+                                    juce::dontSendNotification);
+    };
+    const auto attempt = file.getSiblingFile ("reopening");
+    if (processorRef.wrapperType == juce::AudioProcessor::wrapperType_Standalone && ! attempt.existsAsFile())
+    {
+        attempt.create();
+        recover (*this);
+        recoveryDecisionMade = true;
+        // Still running a few seconds later: the set opened safely.
+        juce::Timer::callAfterDelay (8000, [attempt] { attempt.deleteFile(); });
+        return;
+    }
+
     juce::PopupMenu recovery;
     recovery.addSectionHeader ("A recoverable Songboard session was found");
     if (interruptedTake)
@@ -518,45 +559,60 @@ void MainPluginEditor::offerRecoveryAutosave()
                            : juce::String ("Recover autosaved session"));
     recovery.addItem (2, "Start fresh");
     recovery.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-        [safe = juce::Component::SafePointer<MainPluginEditor> (this),
-         snapshot, file, intentFile, checkpointEvents,
-         interruptedTake, recoverableMediaFiles, takeJournal] (int result)
+        [safe = juce::Component::SafePointer<MainPluginEditor> (this), recover, file, intentFile, attempt] (int result)
         {
             if (safe == nullptr) return;
             if (result == 1)
+                recover (*safe);
+            else
             {
-                safe->restoreProjectState (snapshot, "autosaved session");
-                safe->history.clear();               // nothing before it belongs to this session
-                safe->arrangementView.setUndoStacks ({});
-                if (takeJournal.existsAsFile())
-                {
-                    const auto recovered = stemdeck::takejournal::recover (takeJournal);
-                    if (recovered.ok)
-                        safe->arrangementView.setArrangementFromCapture (recovered.arrangement, recovered.message);
-                    safe->recordStatus.setText (recovered.ok ? recovered.message
-                                                             : "The interrupted take could not be rebuilt: " + recovered.message
-                                                                   + ". Its audio files are kept.",
-                                                juce::dontSendNotification);
-                }
-                else if (checkpointEvents > 0)
-                    safe->recordStatus.setText (
-                        "Recovered session; preserved " + juce::String (checkpointEvents)
-                        + " deterministic actions in " + intentFile.getFileName(),
-                        juce::dontSendNotification);
-                else if (interruptedTake)
-                    safe->recordStatus.setText (
-                        "Recovered interrupted take with "
-                        + juce::String (recoverableMediaFiles)
-                        + " partial audio files preserved",
-                        juce::dontSendNotification);
+                // Not opened, whether by choice or by a click beside the menu: Earlier
+                // versions keeps it, so the next autosave cannot take the only copy.
+                keepAsEarlierVersion (file);
+                if (result == 2) { file.deleteFile(); intentFile.deleteFile(); }
             }
-            else if (result == 2)
-            {
-                file.deleteFile();
-                intentFile.deleteFile();
-            }
+            attempt.deleteFile();
             safe->recoveryDecisionMade = true;
         });
+}
+
+bool MainPluginEditor::keepAsEarlierVersion (const juce::File& file)
+{
+    const auto directory = sessionSnapshotsDirectory();
+    directory.createDirectory();
+    return file.copyFileTo (directory.getNonexistentChildFile (
+        "Snapshot_" + juce::Time::getCurrentTime().formatted ("%Y-%m-%d_%H-%M-%S"), ".stemdeck"));
+}
+
+void MainPluginEditor::reopenLastSession (const juce::ValueTree& snapshot)
+{
+    auto session = snapshot.createCopy();
+    // After a normal quit the app has already restored the channels itself; loading them
+    // a second time would only restart the songs' loading.
+    if ((bool) session.getProperty ("closedNormally", false))
+        session.removeProperty ("processorState", nullptr);
+    restoreProjectState (session, "autosaved session");
+    history.clear();                          // nothing before it belongs to this session
+    arrangementView.setUndoStacks ({});
+    recordStatus.setText ("Opened where you left off", juce::dontSendNotification);
+}
+
+juce::ValueTree MainPluginEditor::makeClosingState() const
+{
+    auto state = makeProjectState();
+    if (! processorRef.isMasterRecording()) state.setProperty ("closedNormally", true, nullptr);
+    return state;
+}
+
+// On quit: the autosave can be over ten seconds old, and those edits would be lost.
+void MainPluginEditor::saveSessionOnQuit()
+{
+    if (! recoveryDecisionMade || processorRef.wrapperType != juce::AudioProcessor::wrapperType_Standalone)
+        return;
+    autosavePool.removeAllJobs (true, 5000);  // an older autosave must not land after this
+    if (const auto xml = makeClosingState().createXml())
+        recoveryAutosaveFile().replaceWithText (xml->toString(), false, false, "\n");
+    recoveryAutosaveFile().getSiblingFile ("reopening").deleteFile();
 }
 
 void MainPluginEditor::saveProject()

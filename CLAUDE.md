@@ -212,6 +212,49 @@ kicks 13.5 ms apart in the export.
 - No listening test, and not yet hand-run in the installed app.
   `docs/notes/stemdeck/USER_FLOW_2026-12-17.md`.
 
+**2026-12-22, found by performing in the installed app.**
+- **A reopened project played every song off tempo** (since 2026-12-17, when a reopened
+  project began to keep its saved tempo). The beat grid the audio thread plays on was only
+  rebuilt by a tempo change, so after a reopen the channel kept the empty 120 BPM grid: at
+  a 128 project a 125 BPM song ran at 128/120, and Line up could not hold. The load now
+  publishes the grid, and `TrackDeckBody::takeGridWanted` lets the processor's 30 Hz timer
+  republish for any channel rendering on a grid that is not its song's.
+  `StemDeckAnalysisHold --reopen` checks the speed after a reopen. Takes recorded from a
+  reopened project before this were really played at that wrong speed. **Every other test
+  loaded its songs fresh, which is why none saw it: test through a reopen as well.**
+- **Replays ignored beat-grid moves (found and fixed 2026-12-23).** A channel tempo, nudge,
+  downbeat, half/double time or sync mode change made during a take was heard live but not
+  in the replay. The old-take references hid it, because they were the old code's own
+  replays. Now the grid is published with the move (`publishDeckGrid`). Proven against the
+  live passes of the two builds that recorded the fixtures, and by `StemDeckGridMoves`
+  (generated click track). Arrange, prints and exports never used that replay path.
+- **Runs on this code (2026-12-23):** contract suite 103 of 103; `StemDeckUserFlow` on FMAK
+  123563 + 115680 OK; `StemDeckAnalysisHold` 5 of 5. Name the test targets when building:
+  `all` does not rebuild them, and an overnight run on 12-22 passed on stale binaries.
+- **The app opens the set you left (2026-12-23).** An edited set lived only in the recovery
+  autosave, which the next launch offered in a pop-up menu. Any click beside the menu
+  dismissed it, and the next autosave wrote an empty Arrange over the set (seen in the
+  installed app: a recorded and edited set was lost). Now the app reopens it without
+  asking, saves on quit (`saveSessionOnQuit`), and autosaves every 15 s by the clock (it was
+  75 s when idle). It asks only when the last reopen never finished, and a set that is not
+  opened goes to Earlier versions. The plug-in still asks, and keeps its own file. Test
+  editors (no wrapper) never write either file. Checked by hand: record, delete the
+  vocals, quit, reopen. `StemDeckArrangementEditing` checks the state round trip.
+- **Row pitch by arrow keys waits 0.5 s for the next press.** The first press started the
+  render, which locked the box, so two quick presses gave one semitone.
+- **Play All starts only channels with a song.** It set Play on all 8, so an empty channel
+  got silent stem rows in Arrange, and a song dropped on it later would start by itself.
+  A channel with no song gets no rows even with Play on (`regionsFor`).
+- **Songs load while neural passes run** (4587a94): `refinePool` (1 worker) beside
+  `loadPool` (2). They shared the pool, so a third song waited for the models.
+- **A stem print that fails says why** and retries once (not with a hosted chain). Prints
+  run at low priority while anything plays or records, and faster when idle.
+- **Long-mix memory (`StemDeckSoak`, 30 FMAK songs, 541cfb0):** live memory is flat,
+  344.6-348.5 MB over 5 cycles. The earlier "growth" was the measure (freed pages the
+  system had not taken back). Peak while separating was 5.4-6.1 GB.
+- A row's name in Arrange opens its menu (it used to silence the row). Record writes into
+  the project folder with no save sheet, and the header's Stop Rec stops the take.
+
 **Plug-ins hosted on a stem are in the prints too (2026-12-11).** At take start
 `HostGraph::capturePrintChain` saves each stem chain (each insert's state, bypass,
 chain mix). Insert moves applied during the take (`insertParam`, `insertBypass`,

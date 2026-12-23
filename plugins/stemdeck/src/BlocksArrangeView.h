@@ -698,7 +698,7 @@ private:
     };
     // A compact number you drag sideways: the row's level in dB or its pitch in semitones.
     // Double-click resets it, arrow keys step it. Phases: 0 begin, 1 move, 2 end.
-    class RowValue : public juce::Component, public juce::SettableTooltipClient
+    class RowValue : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
         RowValue (float lowest, float highest, float stepBy, float pixelsPerStep, juce::String unitWord)
@@ -707,6 +707,10 @@ private:
         std::function<void (float value, int phase)> onChange;
         juce::String what;                       // "Vocals level", for the accessible name
         float value = 0.0f;
+        // Arrow keys: how long to wait for another press before the value is used. The pitch
+        // renders the row again and locks the box meanwhile, so two quick presses used to
+        // give one semitone (2026-12-23). 0: each press counts at once.
+        int settleMs = 0;
         void show (float v) { if (dragging || juce::approximatelyEqual (v, value)) return; value = v; refreshTitle(); repaint(); }
         // Short form ("-2 st") for tight places; the long form spells the unit out
         // ("-2 semitones") where it fits, and is always what a screen reader hears.
@@ -717,7 +721,7 @@ private:
             const auto word = spelled && unit == "st" ? juce::String (std::abs (std::abs (value) - 1.0f) < 1.0e-4f ? "semitone" : "semitones") : unit;
             return (value < -1.0e-4f ? minus : value > 1.0e-4f ? juce::String ("+") : juce::String()) + magnitude + " " + word;
         }
-        void mouseDown (const juce::MouseEvent&) override { if (! isEnabled()) return; from = value; dragging = true; send (0); }
+        void mouseDown (const juce::MouseEvent&) override { if (! settle() || ! isEnabled()) return; from = value; dragging = true; send (0); }
         void mouseDrag (const juce::MouseEvent& e) override
         {
             if (! dragging) return;
@@ -729,12 +733,30 @@ private:
         bool keyPressed (const juce::KeyPress& k) override
         {
             const int code = k.getKeyCode();
-            if (code == juce::KeyPress::leftKey || code == juce::KeyPress::downKey) { set (value - step); return true; }
-            if (code == juce::KeyPress::rightKey || code == juce::KeyPress::upKey) { set (value + step); return true; }
+            if (code == juce::KeyPress::leftKey || code == juce::KeyPress::downKey) { nudge (-step); return true; }
+            if (code == juce::KeyPress::rightKey || code == juce::KeyPress::upKey) { nudge (step); return true; }
             return false;
+        }
+        void nudge (float by)
+        {
+            if (settleMs <= 0) { set (value + by); return; }
+            const float v = juce::jlimit (lo, hi, value + by);
+            if (! isEnabled() || juce::approximatelyEqual (v, value)) return;
+            if (! dragging) { dragging = true; send (0); }
+            value = v; refreshTitle(); repaint(); send (1);
+            startTimer (settleMs);
+        }
+        // Uses the pending key presses. False when that rebuilt the rows, and this with them.
+        bool settle()
+        {
+            if (! isTimerRunning()) return true;
+            const juce::Component::SafePointer<juce::Component> alive (this);
+            stopTimer(); dragging = false; send (2);
+            return alive != nullptr;
         }
         void set (float v)
         {
+            if (! settle()) return;
             v = juce::jlimit (lo, hi, v);
             if (! isEnabled() || juce::approximatelyEqual (v, value)) return;
             value = v; refreshTitle(); repaint();
@@ -764,7 +786,7 @@ private:
             if (hasKeyboardFocus (false)) { g.setColour (T::c (T::fgPrimary)); g.drawRoundedRectangle (r.reduced (0.75f), T::radiusControl, 1.5f); }
         }
         void focusGained (FocusChangeType) override { repaint(); }
-        void focusLost (FocusChangeType) override { repaint(); }
+        void focusLost (FocusChangeType) override { if (settle()) repaint(); }
         void mouseEnter (const juce::MouseEvent&) override { repaint(); }
         void mouseExit (const juce::MouseEvent&) override { repaint(); }
         void refreshTitle() { const auto t = what + ", " + text (true); if (getTitle() != t) setTitle (t); }
@@ -783,6 +805,7 @@ private:
                                                                  juce::AccessibilityHandler::Interfaces { std::make_unique<Value> (*this) });
         }
     private:
+        void timerCallback() override { settle(); }
         void send (int phase) { if (onChange) onChange (value, phase); }
         float lo, hi, step, pxPerStep, from = 0.0f;
         juce::String unit;
@@ -798,7 +821,7 @@ private:
         std::unique_ptr<RowValue> level = std::make_unique<RowValue> (-24.0f, 6.0f, 0.5f, 6.0f, "dB"),
                                   pitch = std::make_unique<RowValue> (-12.0f, 12.0f, 1.0f, 14.0f, "st");
         bool compact = false;                     // too short for the two values: they live in the menu
-        RowHead() { for (auto* c : { (juce::Component*) &name, (juce::Component*) &more, (juce::Component*) level.get(), (juce::Component*) pitch.get() }) addAndMakeVisible (*c); }
+        RowHead() { pitch->settleMs = 500; for (auto* c : { (juce::Component*) &name, (juce::Component*) &more, (juce::Component*) level.get(), (juce::Component*) pitch.get() }) addAndMakeVisible (*c); }
         void layout()
         {
             namespace T = stemdeck::tokens;

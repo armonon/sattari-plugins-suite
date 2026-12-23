@@ -543,6 +543,16 @@ struct StemDeckArrangementTestAccess
         pump (500);
         check (! proc.isMasterRecording(), "one click of the header's Stop Rec stops and keeps the take");
         {
+            // Play All starts the channels with a song and no others (2026-12-22).
+            e.masterPlayButton.onClick(); pump (200);
+            bool empty = false;
+            for (int i = 0; i < 8; ++i)
+                empty = empty || (proc.getDeckPath (i).isEmpty() && param (juce::String ("deck") + juce::String::charToString ((juce::juce_wchar) ('A' + i)) + "Play") > 0.5f);
+            check (param ("deckAPlay") > 0.5f && param ("deckBPlay") > 0.5f && ! empty, "Play All starts A and B and no empty channel");
+            e.masterPlayButton.onClick(); pump (200);
+            check (param ("deckAPlay") < 0.5f && param ("deckBPlay") < 0.5f, "and Stop All stops them");
+        }
+        {
             // A channel with no song writes no take files (they were 10 MB a minute of
             // zeros each, 2026-12-19); A and B keep theirs.
             juce::StringArray stray;
@@ -832,8 +842,14 @@ struct StemDeckArrangementTestAccess
             const double before = rmsSeconds (bass0, rate, 0.5 * bar, (endBars - 0.5) * bar), after = rmsSeconds (bassLevel, rate, 0.5 * bar, (endBars - 0.5) * bar);
             check (std::abs (db (after / before) + 6.0) < 0.3, "the bass is " + f2 (db (after / before)) + " dB against before (set -6.0)");
         }
-        arrange.callbacks.onRowPitch (bassLane, -2);
-        pump (200);
+        // Two quick presses of the left arrow are two semitones: the first used to start the
+        // render, which locked the box, and the second was lost (2026-12-23).
+        if (auto* box = arrange.rowPitch (bassLane))
+        {
+            box->keyPressed (juce::KeyPress (juce::KeyPress::leftKey)); pump (60);
+            box->keyPressed (juce::KeyPress (juce::KeyPress::leftKey));
+        }
+        pump (800);
         juce::String waiting;
         const auto pitchBegan = juce::Time::getMillisecondCounterHiRes();
         for (int i = 0; i < 36000 && e.rowPitchPending (waiting); ++i) { pump (50); if (i == 20) note ("while it renders: " + waiting); }

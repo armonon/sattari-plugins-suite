@@ -948,6 +948,8 @@ private:
     void applyBlockEvent (const stemdeck::events::Event& e, const stemdeck::events::Dispatcher::LatchContext& context) noexcept;
     void applyDeckTransport (int slot, const stemdeck::events::Event& e, double bpm, double sourceRate) noexcept;
     void writeParamFromEvent (juce::RangedAudioParameter& p, float normalised);
+    static int gridParamSlot (const juce::String& id);   // the channel whose beat grid this parameter shapes, or -1
+    void publishDeckGrid (int deck);
     void announceParam (const juce::String& id) noexcept;
     bool applyChannelState (Channel* target, int slot, const stemdeck::events::Event& e) noexcept;
     std::atomic<int> latchedNotApplied { 0 };                // must stay 0: see applyBlockEvent

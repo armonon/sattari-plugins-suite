@@ -420,6 +420,7 @@ void take (const juce::File& dir, const juce::String& name, bool stretched, bool
     check (p.beginMasterRecording (master), "recording starts");
     for (int block = 0; block < 1500; ++block)
     {
+        if (block == 20)   set (p, "deckCPlay", 1.0f);   // no song on C: it gets no stem rows (2026-12-22)
         if (block == 20)   set (p, "deckAPlay", 1.0f);
         // A Line up press mid-take on a synced, key-locked channel: a small seek (28 ms,
         // as the owner's flow made) while it plays. The print must jump where live did.

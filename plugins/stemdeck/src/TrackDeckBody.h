@@ -180,6 +180,8 @@ public:
             // building the replacement off the audio thread. The previous fallback
             // copied/sorted vectors here and could glitch exactly when a performer
             // dragged BPM or downbeat—the worst possible moment for a live tool.
+            // Should no publisher know (a path that forgot to ask), the 30 Hz timer sees this.
+            if (gridDirty || key != cachedKey) gridWanted.store (true, std::memory_order_release);
         }
 
         // The project grid is independent of WHICH clock drives it: "Follow Host
@@ -670,6 +672,9 @@ private:
 public:
     // Message thread: build the grid for these inputs and publish it, so the audio
     // thread finds it ready instead of building it mid-render.
+    // Whether a block since the last call rendered without the grid its settings need.
+    bool takeGridWanted() noexcept { return gridWanted.exchange (false, std::memory_order_acq_rel); }
+
     struct PublishedGrid { GridKey key; BeatSyncEngine::TrackBeatGrid grid; };
 
     void publishGridForAnalysis (const TrackAnalysis& analysis,
@@ -703,6 +708,7 @@ private:
     std::shared_ptr<const PublishedGrid> heldGrid;        // audio thread holds (no copy)
     std::vector<std::shared_ptr<const PublishedGrid>> retiredGrids; // reclaimed by publisher
     bool    gridDirty = true;
+    std::atomic<bool> gridWanted { false };
     double  preparedRate = 44100.0;
     int     preparedChannels = 2;
     std::uint64_t realtimeSeparationBlocks = 0; // audio-thread-owned test/telemetry seam

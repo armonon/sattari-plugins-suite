@@ -1257,6 +1257,11 @@ void MainPluginProcessor::loadDeckStemFileAsync (int deckIndex, int stemLaneInde
             if (auto* bpm = dynamic_cast<juce::AudioParameterFloat*> (apvts.getParameter (deckPrefix (deckIndex) + "Bpm")))
                 if (allowNeuralRefinement || std::abs (bpm->get() - bpm->convertFrom0to1 (static_cast<juce::AudioProcessorParameter*> (bpm)->getDefaultValue())) < 1.0e-4f)
                     bpm->setValueNotifyingHost (bpm->convertTo0to1 (juce::jlimit (40.0f, 240.0f, analysis->detectedBpm)));
+        // The channel plays on a grid built for this song. Only a tempo change used to
+        // ask for one, so a reopened project (its saved tempo stands) kept the empty
+        // 120 BPM grid: a 125 BPM song ran at 128/120 and nothing lined up (2026-12-22).
+        gridPublishNeeded[(size_t) deckIndex].store (true, std::memory_order_release);
+        triggerAsyncUpdate();
 
         // User-initiated imports refine automatically. State restoration deliberately
         // trusts the persisted/cache analysis instead: reopening a set must become

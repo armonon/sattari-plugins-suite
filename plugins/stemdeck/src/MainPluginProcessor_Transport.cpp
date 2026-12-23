@@ -396,6 +396,16 @@ void MainPluginProcessor::timerCallback()
 {
     serviceDeferredActions();
     followFirstSongTempo();
+    // A channel still rendering on a grid that is not its song's gets it now.
+    bool wanted = false;
+    for (const auto& c : channels)
+        if (c != nullptr && juce::isPositiveAndBelow (c->slotIndex, kMaxChannels))
+            if (auto* body = dynamic_cast<TrackDeckBody*> (c->getBody()); body != nullptr && body->takeGridWanted())
+            {
+                gridPublishNeeded[(size_t) c->slotIndex].store (true, std::memory_order_release);
+                wanted = true;
+            }
+    if (wanted) triggerAsyncUpdate();
 }
 
 // ── The first song sets the project tempo ────────────────────────────────────

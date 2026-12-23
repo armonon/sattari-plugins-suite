@@ -368,6 +368,13 @@ void MainPluginProcessor::writeParamFromEvent (juce::RangedAudioParameter& p, fl
     applyingEvent.store (true, std::memory_order_release);
     p.setValueNotifyingHost (normalised);
     applyingEvent.store (false, std::memory_order_release);
+    // A move of the beat grid brings its grid with it, before a block may play the move.
+    // Otherwise the grid lands whenever the message loop gets to it, or, in a replay
+    // (whose write is not echoed to parameterChanged), never: until 2026-12-23 a replay
+    // ignored every nudge, downbeat, tempo and sync mode change made during the take.
+    if (const int slot = gridParamSlot (p.getParameterID());
+        slot >= 0 && juce::MessageManager::existsAndIsCurrentThread())
+        publishDeckGrid (slot);
     announceParam (p.getParameterID());
 }
 
@@ -1039,63 +1046,58 @@ void MainPluginProcessor::parameterChanged (const juce::String& parameterID, flo
     // from this callback: DAWs are allowed to invoke parameter listeners on their
     // real-time thread. Publish a replacement asynchronously and let the current
     // coherent grid remain active for the handful of samples in between.
-    if (parameterID.startsWith ("deck") && parameterID.length() >= 6)
+    if (const int deck = gridParamSlot (parameterID); deck >= 0)
     {
-        const int deck = parameterID[4] - 'A';
-        const auto suffix = parameterID.substring (5);
-        if (juce::isPositiveAndBelow (deck, kMaxChannels)
-            && (suffix == "Bpm" || suffix == "BeatOffset"
-                || suffix == "Downbeat" || suffix == "TempoInterpretation"
-                || suffix == "SyncMode"))
-        {
-            gridPublishNeeded[(size_t) deck].store (true, std::memory_order_release);
-            triggerAsyncUpdate();
-        }
+        gridPublishNeeded[(size_t) deck].store (true, std::memory_order_release);
+        triggerAsyncUpdate();
     }
 
     eventDispatcher->dispatchParam (m.scope, m.id, (double) newValue,
                                     stemdeck::events::GestureFlag::none, m.index, 0, true);
 }
 
+int MainPluginProcessor::gridParamSlot (const juce::String& id)
+{
+    if (! id.startsWith ("deck") || id.length() < 6) return -1;
+    const int slot = id[4] - 'A';
+    const auto suffix = id.substring (5);
+    return juce::isPositiveAndBelow (slot, kMaxChannels)
+            && (suffix == "Bpm" || suffix == "BeatOffset" || suffix == "Downbeat"
+                || suffix == "TempoInterpretation" || suffix == "SyncMode") ? slot : -1;
+}
+
 void MainPluginProcessor::handleAsyncUpdate()
 {
     for (int deck = 0; deck < kMaxChannels; ++deck)
-    {
-        if (! gridPublishNeeded[(size_t) deck].exchange (
-                false, std::memory_order_acq_rel))
-            continue;
+        if (gridPublishNeeded[(size_t) deck].exchange (false, std::memory_order_acq_rel))
+            publishDeckGrid (deck);
+}
 
-        const auto snapshot = channelGraph.current();
-        std::shared_ptr<Channel> channel;
-        for (const auto& candidate : snapshot->channels)
-            if (candidate != nullptr && candidate->slotIndex == deck)
-            {
-                channel = candidate;
-                break;
-            }
-        auto* body = channel != nullptr
-                         ? dynamic_cast<TrackDeckBody*> (channel->getBody())
-                         : nullptr;
-        if (body == nullptr)
-            continue;
+// Message thread: build the grid this channel's settings ask for now.
+void MainPluginProcessor::publishDeckGrid (int deck)
+{
+    const auto snapshot = channelGraph.current();
+    std::shared_ptr<Channel> channel;
+    for (const auto& candidate : snapshot->channels)
+        if (candidate != nullptr && candidate->slotIndex == deck) { channel = candidate; break; }
+    auto* body = channel != nullptr ? dynamic_cast<TrackDeckBody*> (channel->getBody()) : nullptr;
+    if (body == nullptr) return;
 
-        const auto deckAudio = deckAt (deck).getStemAudio (
-            DeckPlayer::fullMixStem);
-        const auto refined = deckAt (deck).getRefinedAnalysis();
-        const auto analysis = refined != nullptr ? *refined
-                            : deckAudio != nullptr ? deckAudio->analysis
-                                                   : TrackAnalysis {};
-        const auto& ids = deckIds[(size_t) deck];
-        body->publishGridForAnalysis (
-            analysis, deckAudio.get(), refined.get(),
-            getFloatParam (ids.bpm), getFloatParam (ids.beatOffset),
-            getFloatParam (ids.downbeat),
-            (int) std::round (getFloatParam (ids.tempoInterp)),
-            (int) std::round (getFloatParam (ids.syncMode)),
-            warpMarkersForGrid (deck),
-            warpMarkerRevision[(size_t) deck].load (std::memory_order_relaxed),
-            syncRules());
-    }
+    const auto deckAudio = deckAt (deck).getStemAudio (DeckPlayer::fullMixStem);
+    const auto refined = deckAt (deck).getRefinedAnalysis();
+    const auto analysis = refined != nullptr ? *refined
+                        : deckAudio != nullptr ? deckAudio->analysis
+                                               : TrackAnalysis {};
+    const auto& ids = deckIds[(size_t) deck];
+    body->publishGridForAnalysis (
+        analysis, deckAudio.get(), refined.get(),
+        getFloatParam (ids.bpm), getFloatParam (ids.beatOffset),
+        getFloatParam (ids.downbeat),
+        (int) std::round (getFloatParam (ids.tempoInterp)),
+        (int) std::round (getFloatParam (ids.syncMode)),
+        warpMarkersForGrid (deck),
+        warpMarkerRevision[(size_t) deck].load (std::memory_order_relaxed),
+        syncRules());
 }
 
 

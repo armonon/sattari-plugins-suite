@@ -403,6 +403,62 @@ int lineUpFlow (int argc, char** argv)
     return 0;
 }
 
+// Alone with --reopen (about half a minute).
+void reopenKeepsTempo (const juce::File& track)
+{
+    // ── Reopening a project keeps its tempo ─────────────────────────────────
+    std::cout << "Reopening a project keeps a nudged tempo" << std::endl;
+    for (const float nudge : { 0.0f, 0.7f })
+    {
+        juce::MemoryBlock saved;
+        float analysed = 0.0f, set = 0.0f;
+        {
+            MainPluginProcessor proc;
+            proc.prepareToPlay (kRate, kBlock);
+            proc.loadDeckFileAsync (0, track);
+            waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr && ! proc.isDeckAnalysisRefining (0); }, 120000.0);
+            proc.serviceDeferredActions(); pump (50);
+            proc.cancelDeckAiStems (0);
+            analysed = proc.getDeckAnalysis (0).detectedBpm;
+            set = juce::jlimit (40.0f, 240.0f, analysed) + nudge;
+            setFloat (proc, "deckABpm", set);
+            proc.getStateInformation (saved);
+        }
+        MainPluginProcessor proc;
+        proc.prepareToPlay (kRate, kBlock);
+        proc.setStateInformation (saved.getData(), (int) saved.getSize());
+        waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
+        pump (200);
+        const float now = proc.parameters().getRawParameterValue ("deckABpm")->load();
+        info ("analysed " + juce::String (analysed, 3) + ", saved " + juce::String (set, 3) + ", after reopening " + juce::String (now, 3));
+        check (std::abs (now - set) < 0.01f, nudge > 0.0f ? "a nudged tempo survives reopening" : "an untouched tempo survives reopening");
+        proc.cancelDeckAiStems (0);
+
+        // And it PLAYS at that tempo. Until 2026-12-22 a reopened song kept the empty
+        // beat grid (120 BPM) until its tempo was touched: with the project at 128 BPM a
+        // 125 BPM song ran at 128/120, so nothing lined up.
+        // Touch nothing on the channel but Play: writing its sync mode or tempo, even to the
+        // same value, rebuilds the grid and hides the bug. Sync is on by default.
+        setFloat (proc, "masterBpm", 131.0f);
+        pump (100);
+        setParam (proc, "deckAPlay", 1.0f);
+        juce::AudioBuffer<float> buf (2, kBlock); juce::MidiBuffer midi;
+        auto play = [&] (double seconds)
+        {
+            for (int b = 0; b < (int) (seconds * kRate / kBlock); ++b) { buf.clear(); proc.processBlock (buf, midi); }
+        };
+        play (1.0);
+        const double from = proc.deckAt (0).getPlayheadReferenceSamples();
+        const int blocks = (int) (8.0 * kRate / kBlock);
+        play (8.0);
+        const double moved = proc.deckAt (0).getPlayheadReferenceSamples() - from;
+        const double speed = moved / (blocks * (double) kBlock) * kRate / proc.deckAt (0).getLoadedAudio()->sourceSampleRate;
+        info ("project 131 BPM, song " + juce::String (set, 2) + ": plays at x" + juce::String (speed, 5)
+              + ", should be x" + juce::String (131.0 / set, 5));
+        check (std::abs (speed * set / 131.0 - 1.0) < 0.001, "a reopened song plays at the project tempo");
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -412,6 +468,15 @@ int main (int argc, char** argv)
         return barsProbe();
     if (argc > 1 && std::strcmp (argv[1], "--fresh") == 0)
         return freshLoads (argc, argv);
+    if (argc > 1 && std::strcmp (argv[1], "--reopen") == 0)
+    {
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("stemdeck-reopen", "", false);
+        dir.createDirectory();
+        reopenKeepsTempo (makeTrack (dir, 30.0, 44100));
+        dir.deleteRecursively();
+        std::cout << (failures == 0 ? "REOPEN_OK" : "REOPEN_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
     {
         // 2026-12-18: a Strict channel that plays at one speed (its beats were not followed:
         // DSP beats, or a song whose beat wanders) is counted on that line. The bar count
@@ -1109,34 +1174,7 @@ int main (int argc, char** argv)
         check (worst < 15000.0, "every close finished promptly");
     }
 
-    // ── Reopening a project keeps its tempo ─────────────────────────────────
-    std::cout << "Reopening a project keeps a nudged tempo" << std::endl;
-    for (const float nudge : { 0.0f, 0.7f })
-    {
-        juce::MemoryBlock saved;
-        float analysed = 0.0f, set = 0.0f;
-        {
-            MainPluginProcessor proc;
-            proc.prepareToPlay (kRate, kBlock);
-            proc.loadDeckFileAsync (0, track);
-            waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr && ! proc.isDeckAnalysisRefining (0); }, 120000.0);
-            proc.serviceDeferredActions(); pump (50);
-            proc.cancelDeckAiStems (0);
-            analysed = proc.getDeckAnalysis (0).detectedBpm;
-            set = juce::jlimit (40.0f, 240.0f, analysed) + nudge;
-            setFloat (proc, "deckABpm", set);
-            proc.getStateInformation (saved);
-        }
-        MainPluginProcessor proc;
-        proc.prepareToPlay (kRate, kBlock);
-        proc.setStateInformation (saved.getData(), (int) saved.getSize());
-        waitFor ([&] { return proc.deckAt (0).getRefinedAnalysis() != nullptr; }, 20000.0);
-        pump (200);
-        const float now = proc.parameters().getRawParameterValue ("deckABpm")->load();
-        info ("analysed " + juce::String (analysed, 3) + ", saved " + juce::String (set, 3) + ", after reopening " + juce::String (now, 3));
-        check (std::abs (now - set) < 0.01f, nudge > 0.0f ? "a nudged tempo survives reopening" : "an untouched tempo survives reopening");
-        proc.cancelDeckAiStems (0);
-    }
+    reopenKeepsTempo (track);
 
     work.deleteRecursively();
     std::cout << (failures == 0 ? "ANALYSIS_HOLD_OK" : "ANALYSIS_HOLD_FAILED") << std::endl;

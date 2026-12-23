@@ -450,6 +450,22 @@ struct StemDeckArrangementTestAccess
         check (editor.arrangementView.hasArrangement(),
                "damaged processor payload cannot prevent safe arrangement recovery");
 
+        // Quit and reopen: the set comes back as it was edited, with the takes behind it.
+        {
+            editor.performanceTakeHistory.push_back (editor.arrangementView.toState());
+            const auto closing = editor.makeClosingState();
+            const auto asLeft = editor.arrangementView.toState().toXmlString();
+            MainPluginProcessor nextProcessor;
+            nextProcessor.prepareToPlay (48000.0, 512);
+            MainPluginEditor next (nextProcessor);
+            check (! next.arrangementView.hasArrangement(), "a new editor starts with no set");
+            next.reopenLastSession (juce::ValueTree::fromXml (closing.toXmlString()));
+            check (next.arrangementView.toState().toXmlString() == asLeft
+                       && next.performanceTakeHistory.size() == editor.performanceTakeHistory.size(),
+                   "the edited set and its takes are back after a quit");
+            check (! next.history.canUndo(), "undo cannot step back past the reopened set");
+        }
+
         for (const auto surface : { MainPluginEditor::PrimarySurface::perform,
                                     MainPluginEditor::PrimarySurface::library,
                                     MainPluginEditor::PrimarySurface::mixer,

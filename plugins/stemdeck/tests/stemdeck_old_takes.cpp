@@ -18,6 +18,14 @@
 // maths libraries differ between processors and macOS versions. Elsewhere the place in
 // the song is compared instead, every 8th block.
 //
+// `nudge` and `mode-changes` move the beat grid during the take. The recording builds'
+// replays ignored those moves; their live passes did not. Their references were
+// made again on 2026-12-23 by the same old builds: for 6de08af its live pass (what was
+// heard), for 239424f, whose streams all play one block early, its replay with the grid
+// moves asked for (never more than that block, 11 ms, from its live pass).
+//
+//   StemDeckOldTakes live .                      this code's own grid moves, take = replay
+//
 // Material: a generated click track with a fixed, hand-written beat grid, so neither the
 // analysis nor the neural model is part of what is compared.
 #include "MainPluginProcessor.h"
@@ -189,7 +197,7 @@ void addBlock (Played& out, P& p, const juce::AudioBuffer<float>& b)
 }
 
 // `stream` empty: perform the steps. Otherwise apply the stream at its own samples.
-Played run (P& p, const Scenario& s, const juce::File& take, const std::vector<stemdeck::events::Event>* stream)
+Played run (P& p, const Scenario& s, const juce::File& take, const std::vector<stemdeck::events::Event>* stream, bool letGridsLand = true)
 {
     Played out;
     if (! p.beginMasterRecording (take)) { std::cout << "  FAIL the take did not start" << std::endl; return out; }
@@ -208,7 +216,7 @@ Played run (P& p, const Scenario& s, const juce::File& take, const std::vector<s
             { s.steps[step].move (p); moved = true; }
         // Beat grids are built on this thread and picked up by a later block. Let them land
         // here, so both codes and both passes change grid in the same block.
-        if (moved) pump (30);
+        if (moved && letGridsLand) pump (30);
         if (moved || n % 64 == 0) p.serviceDeferredActions();
         b.clear(); p.processBlock (b, midi);
         addBlock (out, p, b);
@@ -256,6 +264,46 @@ static stemdeck::events::Header recordedWith()
     return h;
 }
 
+// `live`: this code's own takes. A move of the beat grid during a take must sound at the
+// same sample in the take and in its replay, with no help from the message loop. Replays
+// ignored such moves altogether until 2026-12-23, and the fixtures did not show it, because
+// a fixture's reference was the old code's replay.
+#if ! STEMDECK_OLD_CODE && ! STEMDECK_MAKE_FIXTURE
+static int checkLive (const juce::File& song, const juce::File& work)
+{
+    int failures = 0;
+    const std::vector<Step> begin { { 0.1, start }, { 0.5, [] (P& p) { cue (p, 40); } }, { 2.3, [] (P& p) { play (p, true); } } };
+    const auto with = [&] (std::vector<Step> more) { auto s = begin; s.insert (s.end(), more.begin(), more.end()); return s; };
+    const std::vector<Scenario> cases {
+        { "nudge",        16, 0, true, with ({ { 6.0, [] (P& p) { set (p, "deckABeatOffset", 0.1f); } }, { 11.0, [] (P& p) { set (p, "deckABeatOffset", -0.05f); } } }) },
+        { "downbeat",     14, 0, true, with ({ { 7.0, [] (P& p) { set (p, "deckADownbeat", 1.0f); } } }) },
+        { "mode-changes", 22, 0, true, with ({ { 6.0, [] (P& p) { set (p, "deckASyncMode", 1.0f); } }, { 11.0, [] (P& p) { set (p, "deckASyncMode", 2.0f); } }, { 16.0, [] (P& p) { set (p, "deckASyncMode", 0.0f); } } }) },
+        { "half-time",    14, 0, true, with ({ { 7.0, [] (P& p) { set (p, "deckATempoInterpretation", 1.0f); } } }) },
+        { "tempo-knob",   16, 0, true, with ({ { 6.0, [] (P& p) { set (p, "deckABpm", 123.0f); } }, { 6.2, [] (P& p) { set (p, "deckABpm", 124.5f); } }, { 11.0, [] (P& p) { set (p, "deckABpm", 122.0f); } } }) },
+    };
+    for (auto s : cases)
+    {
+        const auto file = [&] (const char* what) { return work.getChildFile (juce::String (s.name) + what + ".wav"); };
+        stemdeck::events::Header header = recordedWith(); std::vector<stemdeck::events::Event> stream;
+        header.reserved = stemdeck::events::kFlagLandsOnGrid | stemdeck::events::kFlagGrooveFollows | stemdeck::events::kFlagCoherentStemPitch;
+        Played live, replay, unmoved;
+        { auto p = makeRig (song, s, header); live = run (*p, s, file ("-live"), nullptr, false);
+          if (stemdeck::events::Reader::read (p->getLastIntentStreamFile(), header, stream) != stemdeck::events::LoadResult::ok) stream.clear(); }
+        if (! stream.empty()) { auto p = makeRig (song, s, header); replay = run (*p, s, file ("-replay"), &stream, false); }
+        { auto still = s; still.steps = begin; auto p = makeRig (song, still, header); unmoved = run (*p, still, file ("-unmoved"), nullptr, false); }
+        int different = 0, first = -1;
+        for (size_t i = 0; i < juce::jmin (live.blocks.size(), replay.blocks.size()); ++i) if (live.blocks[i] != replay.blocks[i]) { ++different; if (first < 0) first = (int) i; }
+        const bool heard = live.blocks != unmoved.blocks;         // else the case proves nothing
+        const bool ok = heard && ! live.blocks.empty() && live.blocks.size() == replay.blocks.size() && different == 0;
+        if (! ok) ++failures;
+        std::cout << (ok ? "  ok   " : "  FAIL ") << s.name << " live: " << (int) stream.size() << " events, "
+                  << (heard ? "the moves are heard, " : "THE MOVES ARE NOT HEARD, ")
+                  << (different == 0 ? juce::String ("the replay is sample-identical") : juce::String (different) + " blocks differ, first at " + juce::String (first * kBlock / kRate, 2) + " s") << std::endl;
+    }
+    return failures;
+}
+#endif
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -268,6 +316,15 @@ int main (int argc, char** argv)
     const auto song = writeSong (work);
     storeAnalysis (song);
     int failures = 0, ran = 0;
+   #if ! STEMDECK_OLD_CODE && ! STEMDECK_MAKE_FIXTURE
+    if (what == "live")
+    {
+        failures = checkLive (song, work);
+        work.deleteRecursively();
+        std::cout << (failures == 0 ? "GRID_MOVES_OK" : "GRID_MOVES_FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
+   #endif
    #if ! STEMDECK_OLD_CODE && ! STEMDECK_MAKE_FIXTURE
     if (what == "record") { std::cout << "record is only for the builds the fixtures came from" << std::endl; return 2; }
    #else

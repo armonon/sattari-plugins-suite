@@ -159,8 +159,12 @@ void MainPluginEditor::timerCallback()
         currentUiTimerHz = wantedTimerHz;
         startTimerHz (currentUiTimerHz);
     }
-    if ((autosaveTick++ % 150) == 0)
+    // By the clock, not by ticks: the timer slows to 2 Hz when idle, which made this 75 s.
+    if (const auto now = juce::Time::getMillisecondCounter(); now - lastAutosaveMs >= 15000)
+    {
+        lastAutosaveMs = now;
         scheduleRecoveryAutosave();
+    }
     if (processorRef.isIntentCaptureActive())
         processorRef.pollHostedPluginParameterChanges();
     if (sessionView.isVisible() && (! cpuPressureMode || uiTimerTick % 3 == 0))

@@ -2155,6 +2155,9 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_LIST_DIR}/tests/fixtures/old-takes-6de08af)
     set_tests_properties(StemDeckOldTakes_6de08af PROPERTIES
         LABELS "stemdeck;contract" TIMEOUT 900 RUN_SERIAL TRUE)
+    # Beat-grid moves made during a take, live against their own replay.
+    add_test(NAME StemDeckGridMoves COMMAND StemDeckOldTakes live .)
+    set_tests_properties(StemDeckGridMoves PROPERTIES LABELS "stemdeck;contract" TIMEOUT 600)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckOldTakes)
     endif()

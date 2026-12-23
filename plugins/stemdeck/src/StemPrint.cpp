@@ -215,7 +215,7 @@ std::vector<Region> regionsFor (const std::vector<DriveRecord>& drive, const std
             if (r.sample >= length) break;
             const double t = (double) r.sample / sampleRate;
             const float level = r.stemLevel (stem);
-            const bool heard = level > kSilent;
+            const bool heard = level > kSilent && r.track != 0;   // 0: Play on, but no song
             if (open && silentSince >= 0.0 && (! heard || t - silentSince > kMergeGapSeconds) && t - silentSince > kMergeGapSeconds)
                 close (silentSince, silentWhilePlaying);
             if (open && r.track != openTrack) close (silentSince >= 0.0 ? silentSince : t, false);

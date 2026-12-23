@@ -359,6 +359,7 @@ void MainPluginEditor::openChainPluginEditor (int chainIndex, int pluginIndex)
 MainPluginEditor::~MainPluginEditor()
 {
     stopTimer();
+    saveSessionOnQuit();
     processorRef.stopLibraryPreview();
     // Background analysis and plugin scans can read processor-owned state. Join
     // them before either the editor or its processor reference can be destroyed.

@@ -312,6 +312,16 @@ constraint on the engine, not just the schema:
 > worth it. A replay must therefore record the block size it was captured at and refuse
 > to verify against a different one rather than silently comparing.
 
+**A move of the beat grid brings its grid with it (2026-12-23).** The channel's tempo,
+nudge, downbeat, tempo reading and sync mode shape a grid that the message thread builds.
+A live move published it from the message loop; a replayed move never did, so until this
+date a replay ignored all five during a take. `writeParamFromEvent` now publishes the grid
+before a block may play the move, live and in replay. Old streams need no flag: their
+replays now follow what their takes sounded like (`StemDeckOldTakes`: sample for sample
+for streams from 6de08af on, within the one block described below for older ones;
+`StemDeckGridMoves` checks today's takes). Not exact: these five moved by host automation on the audio
+thread, whose grid still arrives from the message loop.
+
 **Where a move is stamped (2026-12-13).** The rule replay uses is: an event whose
 `atSample` falls in block b is applied before block b renders. Live capture now stamps
 every event at the start of the first block that actually played it.

@@ -735,9 +735,12 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     {
         const bool anyPlaying = masterPlayButton.isActive();
         const float target = anyPlaying ? 0.0f : 1.0f;   // any playing -> stop all, else start all
+        // Start only channels with a song: Play used to go on for the empty ones too, so
+        // a song dropped on one later started by itself, and a take gave it stem rows.
         for (int i = 0; i < MainPluginProcessor::numDecks; ++i)
             if (auto* playParameter = processorRef.parameters().getParameter (deckPrefix (i) + "Play"))
-                playParameter->setValueNotifyingHost (target);
+                if (anyPlaying || processorRef.getDeckPath (i).isNotEmpty())
+                    playParameter->setValueNotifyingHost (target);
     };
     addAndMakeVisible (masterPlayButton);
 

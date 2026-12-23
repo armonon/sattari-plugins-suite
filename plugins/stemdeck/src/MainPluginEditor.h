@@ -1350,6 +1350,10 @@ private:
         const juce::File& projectFile = {});
     void scheduleRecoveryAutosave();
     void offerRecoveryAutosave();
+    void reopenLastSession (const juce::ValueTree& snapshot);
+    juce::ValueTree makeClosingState() const;
+    void saveSessionOnQuit();
+    static bool keepAsEarlierVersion (const juce::File& file);
     bool onboardingPending = false;
     static juce::File recoveryAutosaveFile();
     static juce::File recoveryIntentFile();
@@ -1693,7 +1697,7 @@ private:
     bool restoreMetronomeAfterCountIn = false;
     int healthRefreshTick = 0;
     int cachedDiskMinutes = -1;
-    int autosaveTick = 0;
+    juce::uint32 lastAutosaveMs = 0;
     bool recoveryDecisionMade = false;
     std::shared_ptr<std::atomic<bool>> autosaveInFlight {
         std::make_shared<std::atomic<bool>> (false)
