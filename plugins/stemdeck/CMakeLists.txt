@@ -580,6 +580,15 @@ target_compile_features(StemDeckBeatGridDecoderTest PRIVATE cxx_std_17)
 target_link_libraries(StemDeckBeatGridDecoderTest
     PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
+# Rolling intent window (always-on capture, slice 1): the last minutes of moves with
+# keyframes, cut into the shape of a take. Pure C++, no JUCE.
+add_executable(StemDeckRollingIntent
+    EXCLUDE_FROM_ALL tests/stemdeck_rolling_intent.cpp)
+target_include_directories(StemDeckRollingIntent PRIVATE src)
+target_compile_features(StemDeckRollingIntent PRIVATE cxx_std_17)
+target_link_libraries(StemDeckRollingIntent
+    PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # ── Real full-length music accuracy gate (manifest + private/licensed audio) ──
 # Links the NEURAL engines as well as the DSP analyser: the app's answer is the
 # confidence-gated combination of both, so grading TrackAnalysis alone certified
@@ -1708,6 +1717,7 @@ if(BUILD_TESTING)
         StemDeckSyncAudio
         StemDeckBeatDetectTest
         StemDeckBeatGridDecoderTest
+        StemDeckRollingIntent
         StemDeckKeyDetectTest
         StemDeckAutomixTest
         StemDeckPerformanceFeatures
