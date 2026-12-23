@@ -1337,6 +1337,16 @@ target_link_libraries(StemDeckDispatch
     PRIVATE juce::juce_core
     PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
+# Always-on capture, slice 2: the dispatcher keeps moves made while no take runs.
+add_executable(StemDeckRollingDispatch EXCLUDE_FROM_ALL tests/stemdeck_rolling_dispatch.cpp)
+add_dependencies(StemDeckRollingDispatch SattariStemDeck)
+target_include_directories(StemDeckRollingDispatch PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckRollingDispatch PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckRollingDispatch
+    PRIVATE juce::juce_core
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # ── A4: live input/output through a REAL audio device (loopback) ──────────────
 add_executable(StemDeckLiveIO EXCLUDE_FROM_ALL tests/stemdeck_liveio.cpp)
 target_include_directories(StemDeckLiveIO PRIVATE
@@ -1748,6 +1758,7 @@ if(BUILD_TESTING)
         StemDeckRecordingHealth
         StemDeckChannelIdentity
         StemDeckDispatch
+        StemDeckRollingDispatch
         StemDeckEventStream
         StemDeckRtSafety
         StemDeckMultiInstance
