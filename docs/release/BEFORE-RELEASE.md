@@ -1,12 +1,21 @@
 # Before release: Sattari Songboard (macOS)
 
-Updated 2026-12-17. Details: [README.md](README.md), [audit](songboard-release-audit-2026-12-12.md).
+Updated 2026-12-23. Details: [README.md](README.md), [audit](songboard-release-audit-2026-12-12.md).
 
-**Not ready to sell yet.** The packaging works as a dry run on Apple silicon only
-(choice b, 2026-12-17). The universal dry run (Apple silicon and Intel) has not run yet:
-it waits for the final merged code and a quiet build queue. Nothing has been
-signed with your certificate, notarized, installed on a clean Mac or opened in a
-DAW.
+**The build is ready; the release is not.** What is left needs you (section A). On
+2026-12-23 the universal dry run (choice a, commit b6bb3fe) passed from start to end:
+
+| Check | Result |
+|---|---|
+| Contract suite, in the release build | 103 of 103 |
+| Real-time audio soak; Core ML stems on a real song | passed |
+| Bundle audit: arm64 + x86_64, macOS 13.3 floor, four models, licences | passed |
+| AU loaded from its file, arm64 and x86_64 (Rosetta) | passed |
+| pluginval strictness 10 on the VST3 out of the .pkg, arm64 and x86_64 (Rosetta) | passed |
+| Intel half of the app out of the .pkg, under Rosetta | starts, ran 45 s |
+
+**Not done:** signing with your certificate, notarization, an install on a clean Mac, a
+real Intel or macOS 13 Mac, auval on the installed AU, any DAW, and any listening test.
 
 ## A. Only you can do these, in this order
 
@@ -46,10 +55,9 @@ Start from committed source, with **8 GB free** (the script checks). It builds a
 one format at a time and cleans up in between; [README.md](README.md#disk-space) has the
 figures.
 
-- [ ] **0. Plan the time.** The run builds three formats for both CPUs and waits for
-      five notarizations (2 to 15 minutes each). Expect a few hours; it needs only
-      the keychain prompt from you. It took about 30 minutes per 100 of 1266 build
-      steps on a busy Mac, so close other heavy work first.
+- [ ] **0. Plan the time.** The dry run took 1 h 22 min on this Mac when it was quiet
+      (2026-12-23). A real run adds five notarizations (2 to 15 minutes each). It needs
+      only the keychain prompt from you.
 - [ ] **1. Set the version** in `plugins/stemdeck/CMakeLists.txt` (`project(... VERSION)`).
 - [ ] **2. Run it.** Set `STEMDECK_GATE_SONG` to a real song so the Core ML stems
       are checked too:

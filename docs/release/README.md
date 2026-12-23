@@ -75,10 +75,8 @@ about 1.0 GB each. The parts, measured on Apple silicon only, 2026-12-17:
 A full run that also built each format (choice b, Apple silicon only, without the test
 programs) used 1.7 GB at most, build folder included.
 
-A first universal run, stopped halfway on a busy Mac (2026-12-17), gave the time figure below.
-
-**Time.** On a Mac busy with other builds it managed about 100 of 1266 test-program build
-steps per 30 minutes. Give the real release a quiet Mac.
+**Time.** The full universal dry run of 2026-12-23 (choice a, b6bb3fe) took 1 h 22 min on a
+quiet Mac and 3.5 GB at most. A busy Mac takes several times longer.
 
 The test programs add about 2 GB, and are deleted before packaging starts. Before this
 change the plan asked for 25 GB. What saves the disk:

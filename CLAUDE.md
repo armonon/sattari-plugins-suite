@@ -231,6 +231,9 @@ kicks 13.5 ms apart in the export.
 - **Runs on this code (2026-12-23):** contract suite 103 of 103; `StemDeckUserFlow` on FMAK
   123563 + 115680 OK; `StemDeckAnalysisHold` 5 of 5. Name the test targets when building:
   `all` does not rebuild them, and an overnight run on 12-22 passed on stale binaries.
+- **Universal release dry run passed (2026-12-23, b6bb3fe):** 103 of 103, soak, Core ML gate
+  on one FMAK song, AU check and pluginval 10 on both CPU halves (Intel under Rosetta).
+  Unsigned. No DAW, clean Mac or listening test. `docs/release/BEFORE-RELEASE.md`.
 - **The app opens the set you left (2026-12-23).** An edited set lived only in the recovery
   autosave, which the next launch offered in a pop-up menu. Any click beside the menu
   dismissed it, and the next autosave wrote an empty Arrange over the set (seen in the
