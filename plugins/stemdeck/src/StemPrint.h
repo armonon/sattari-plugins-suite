@@ -263,9 +263,13 @@ inline constexpr int kPrintBlock = 512;
 juce::String prepareInserts (HostGraph&, const DriveLog::StemChain&, const HostGraph::PrintChain& atEnd,
                              double sampleRate, StemInserts& out);
 // Worker thread. Writes one stem as 24-bit FLAC at kHeadroom. Returns false on cancel
-// or on a read/write failure, leaving nothing behind.
+// or on a read/write failure, leaving nothing behind; `why` then says what went wrong
+// (it stays empty on a cancel).
 bool renderStem (const RenderSpec&, int stem, const juce::File& destination,
-                 const std::function<bool()>& shouldCancel, const std::function<void (float)>& progress = {});
+                 const std::function<bool()>& shouldCancel, const std::function<void (float)>& progress = {},
+                 juce::String* why = nullptr);
+// All four stem files open and are as long as the song (the check loading them makes).
+bool stemsReadable (const TrackFiles&);
 inline constexpr float kHeadroom = 0.5f;  // files are written at half scale; curves undo it
 
 // ── Re-drive: the channel rendered again from its source at another master tempo ──

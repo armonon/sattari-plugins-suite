@@ -946,6 +946,37 @@ int main (int argc, char** argv)
         }
     }
 
+    // ── K ────────────────────────────────────────────────────────────────────
+    std::cout << "K. a song loads while neural passes run and wait" << std::endl;
+    {
+        // Until 2026-12-22 the pass shared the two load workers behind a lock: one
+        // running and one waiting took both, and the next song waited for a pass to end.
+        MainPluginProcessor proc;
+        proc.prepareToPlay (kRate, kBlock);
+        std::array<juce::File, 4> songs;
+        for (int i = 0; i < 4; ++i)
+        {
+            const auto dir = work.getChildFile ("busy-" + juce::String (i));
+            dir.createDirectory();
+            songs[(size_t) i] = makeTrack (dir, 240.0 + i, 44100);
+        }
+        for (int d = 0; d < 3; ++d) proc.loadDeckFileAsync (d, songs[(size_t) d]);
+        const auto passes = [&] { int n = 0; for (int d = 0; d < 3; ++d) n += proc.isDeckAnalysisRefining (d) ? 1 : 0; return n; };
+        check (waitFor ([&] { return passes() == 3; }, 60000.0), "three neural passes queued at once");
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        proc.loadDeckFileAsync (3, songs[3], false);
+        const bool loaded = waitFor ([&] { return proc.getDeckLoadedAudio (3) != nullptr; }, 120000.0);
+        info ("loaded in " + juce::String (juce::Time::getMillisecondCounterHiRes() - t0, 0) + " ms with " + juce::String (passes()) + " of 3 passes still to finish");
+        check (loaded && passes() >= 2, "the fourth song did not wait for the passes");
+
+        // Clearing the channels ends their passes: nothing works on for a song that is gone.
+        const double t1 = juce::Time::getMillisecondCounterHiRes();
+        for (int d = 0; d < 3; ++d) proc.clearDeck (d);
+        const bool ended = waitFor ([&] { return passes() == 0; }, 120000.0);
+        info ("passes ended " + juce::String (juce::Time::getMillisecondCounterHiRes() - t1, 0) + " ms after clearing");
+        check (ended, "the passes of cleared channels end");
+    }
+
     // ── J ────────────────────────────────────────────────────────────────────
     std::cout << "J. a long take with UI moves and host automation drops nothing and replays exactly" << std::endl;
     {

@@ -1081,9 +1081,14 @@ private:
     // Owned explicitly so the destructor can destroy the worker threads while the
     // neural engines they invoke are still alive.
     // Two workers are enough to keep decode + analysis responsive. Four per plugin
-    // instance multiplied idle threads in large DAW sessions, while neural refine is
-    // intentionally serialised below and gained no throughput from the extra pair.
+    // instance multiplied idle threads in large DAW sessions.
     std::unique_ptr<juce::ThreadPool> loadPool { std::make_unique<juce::ThreadPool> (2) };
+    // The neural beat and key pass, one song at a time: ORT holds large temporary
+    // buffers, and parallel passes multiplied that RAM and CPU. It has its own worker
+    // because it used to share loadPool behind a mutex: one pass running and one waiting
+    // on the lock took both workers, and a song load queued behind them for minutes on
+    // a busy Mac (the 2026-12-19 soak).
+    std::unique_ptr<juce::ThreadPool> refinePool { std::make_unique<juce::ThreadPool> (1) };
 
     // Lock-free browser audition. Decoding happens on loadPool; the audio thread
     // only reads an immutable LoadedAudio and advances an atomic source position.
@@ -1293,6 +1298,13 @@ private:
     void noteStemChainsAtTakeStart();
     void noteStemInsertMove (int chainIndex, const stemdeck::events::Event&);
     void resolveStemFiles (StemPrintRun&, const std::function<bool()>& cancelled);
+    // Any thread: a take is running or a channel plays.
+    bool isPerforming() const noexcept
+    {
+        if (isMasterRecording()) return true;
+        for (int d = 0; d < numDecks; ++d) if (getBoolParam (deckIds[(size_t) d].play)) return true;
+        return false;
+    }
     void finishStemPrint (StemPrintRun&);
 public:
     // Message thread: a re-drive of one stem (fresh copies of its plug-ins) or of the
@@ -1346,10 +1358,6 @@ private:
     // Trained neural beat/downbeat tracker (optional). Overrides the DSP
     // beat grid when the model is installed; inert otherwise.
     NeuralBeatEngine neuralBeat;
-    // ORT inference owns large temporary activation buffers. Serialising optional
-    // refinement stops a restored multi-deck set from multiplying that RAM/CPU
-    // burst while the audio engine is trying to become performance-ready.
-    std::mutex neuralRefineMutex;
     std::once_flag neuralAnalysisLoadOnce;
     mutable std::once_flag neuralStemAvailabilityOnce;
     mutable bool neuralStemModelAvailable = false;

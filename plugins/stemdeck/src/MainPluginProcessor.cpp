@@ -677,11 +677,12 @@ MainPluginProcessor::~MainPluginProcessor()
     // poll aliveFlag between chunks, and teardown waits for the current chunk to
     // return. Destroying the pool here (rather than at automatic member teardown)
     // guarantees its worker threads are gone while both neural engines still exist.
-    if (loadPool != nullptr)
-    {
-        loadPool->removeAllJobs (true, -1);
-        loadPool.reset();
-    }
+    for (auto* pool : { &refinePool, &loadPool })
+        if (*pool != nullptr)
+        {
+            (*pool)->removeAllJobs (true, -1);
+            pool->reset();
+        }
 
 }
 

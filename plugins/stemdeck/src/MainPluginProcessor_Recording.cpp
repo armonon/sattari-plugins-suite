@@ -3,6 +3,9 @@
 #include "PerformanceLogTypes.h"
 #include "ChannelNaming.h"
 #include <mutex>
+#if JUCE_MAC
+ #include <pthread/qos.h>
+#endif
 
 using namespace stemdeck::processor_detail;
 
@@ -546,6 +549,24 @@ juce::StringArray MainPluginProcessor::getSyncModeChoices() const
 }
 
 // ── Stem prints (StemPrint.h) ────────────────────────────────────────────────
+namespace
+{
+// A print yields to a performance, and runs at full speed when nothing is playing: the
+// user is then waiting for the take's stems. macOS keeps utility work off the fast cores
+// on a busy machine. Print workers only; each sets its own thread.
+void setPrintUrgency (bool performing) noexcept
+{
+   #if JUCE_MAC
+    static thread_local int current = -1;
+    if (current == (int) performing) return;
+    current = (int) performing;
+    pthread_set_qos_class_self_np (performing ? QOS_CLASS_UTILITY : QOS_CLASS_USER_INITIATED, 0);
+   #else
+    juce::ignoreUnused (performing);
+   #endif
+}
+}
+
 struct MainPluginProcessor::StemPrintRun
 {
     juce::File master;
@@ -556,6 +577,7 @@ struct MainPluginProcessor::StemPrintRun
     std::atomic<int> remaining { 0 };
     std::atomic<bool> cancelled { false }, failed { false }, waiting { false };
     std::mutex resolveMutex; bool resolved = false;
+    juce::String why;                                       // first failure, under resolveMutex
     StemPrintStatus status;                                 // message thread
 };
 
@@ -718,10 +740,29 @@ void MainPluginProcessor::startStemPrint (stemdeck::stemprint::DriveLog::Take ta
             resolveStemFiles (*run, cancelled);
             const auto channel = (size_t) (i / sp::kStems);
             const int stem = i % sp::kStems;
-            if (! cancelled() && ! sp::renderStem (run->specs[channel], stem, run->channels[channel].files[(size_t) stem], cancelled,
-                                                   [run, i] (float p) { run->progress[(size_t) i].store (p, std::memory_order_relaxed); })
-                && ! cancelled())
+            // One stem that cannot be written costs the take all of them, so a read or
+            // write that failed gets a second try. Not with a hosted chain: its state has
+            // already moved on from the take's start.
+            const bool retry = run->specs[channel].inserts[(size_t) stem].chain == nullptr;
+            juce::String why;
+            for (int attempt = 0; attempt < (retry ? 2 : 1) && ! cancelled(); ++attempt)
+            {
+                if (attempt > 0) juce::Thread::sleep (500);
+                if (sp::renderStem (run->specs[channel], stem, run->channels[channel].files[(size_t) stem], cancelled,
+                                    [this, run, i] (float p)
+                                    {
+                                        run->progress[(size_t) i].store (p, std::memory_order_relaxed);
+                                        setPrintUrgency (isPerforming());
+                                    }, &why))
+                { why.clear(); break; }
+                if (why.isEmpty()) why = "unexpected error";   // or a cancel, ignored below
+            }
+            if (why.isNotEmpty() && ! cancelled())
+            {
+                const std::lock_guard<std::mutex> lock (run->resolveMutex);
+                if (run->why.isEmpty()) run->why = why;
                 run->failed.store (true);
+            }
             if (run->remaining.fetch_sub (1) != 1) return;
             juce::MessageManager::callAsync ([this, run, alive]
             {
@@ -757,6 +798,8 @@ void MainPluginProcessor::resolveStemFiles (StemPrintRun& run, const std::functi
                 run.waiting.store (true);
                 juce::Thread::sleep (500);
             }
+            // A cache that lost or cut a stem since: print the quick split rather than nothing.
+            if (files.separated && ! sp::stemsReadable (files)) files.separated = false;
             run.channels[i].separated = run.channels[i].separated && files.separated;
         }
     run.waiting.store (false);
@@ -802,7 +845,9 @@ void MainPluginProcessor::finishStemPrint (StemPrintRun& run)
     if (! run.failed.load()) { run.status.state = StemPrintState::ready; return; }
     for (const auto& c : run.channels) for (const auto& f : c.files) f.deleteFile();
     run.status.state = StemPrintState::failed;
-    run.status.message = "Could not split this take into stems. Check that its tracks and the disk are available.";
+    run.status.message = "Could not split this take into stems: " + run.why + ".";
+    logPerformanceEvent (recordingSampleCounter.load (std::memory_order_relaxed), "stem_print", {}, {}, "failed",
+                         run.master.getFullPathName(), run.why);
 }
 
 const MainPluginProcessor::StemPrintStatus* MainPluginProcessor::getStemPrintStatus (const juce::File& master) const

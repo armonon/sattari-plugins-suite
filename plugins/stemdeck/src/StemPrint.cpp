@@ -527,9 +527,25 @@ std::shared_ptr<DeckPlayer::LoadedAudio> decode (juce::AudioFormatManager& forma
 }
 }
 
-bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination,
-                 const std::function<bool()>& cancelled, const std::function<void (float)>& progress)
+bool stemsReadable (const TrackFiles& files)
 {
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    const auto seconds = [&formats] (const juce::File& f)
+    {
+        const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (f));
+        return reader != nullptr && reader->sampleRate > 0.0 ? (double) reader->lengthInSamples / reader->sampleRate : -1.0;
+    };
+    const double song = seconds (files.original);
+    for (const auto& f : files.stems)
+        if (const double s = seconds (f); s <= 0.0 || (song > 0.0 && std::abs (s - song) > 0.05)) return false;
+    return true;
+}
+
+bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination,
+                 const std::function<bool()>& cancelled, const std::function<void (float)>& progress, juce::String* why)
+{
+    const auto fail = [why] (const juce::String& reason) { if (why != nullptr) *why = reason; return false; };
     constexpr int kBlock = kPrintBlock;
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
@@ -538,11 +554,11 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
     std::unique_ptr<juce::AudioFormatWriter> writer;
     {
         std::unique_ptr<juce::OutputStream> stream (temporary.getFile().createOutputStream());
-        if (stream == nullptr) return false;
+        if (stream == nullptr) return fail ("cannot write in " + destination.getParentDirectory().getFullPathName());
         juce::FlacAudioFormat flac;
         writer = flac.createWriterFor (stream, juce::AudioFormatWriterOptions{}
             .withSampleRate (spec.sampleRate).withNumChannels (2).withBitsPerSample (24).withQualityOptionIndex (0));
-        if (writer == nullptr) return false;
+        if (writer == nullptr) return fail ("cannot start " + destination.getFileName());
     }
 
     DeckPlayer player;
@@ -615,14 +631,14 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
                         // The channel as the deck had it: the song, and every stem on its lane.
                         if (! files.separated || files.fastTier) return false;
                         auto song = decode (formats, files.original);
-                        if (song == nullptr) return false;
+                        if (song == nullptr) return fail ("cannot read " + files.original.getFileName());
                         referenceRate = song->sourceSampleRate;
                         sourceLength = (double) song->numSourceSamples();
                         player.setLoadedAudio (song);
                         for (int s = 0; s < kStems; ++s)
                         {
                             auto lane = decode (formats, files.stems[(size_t) s]);
-                            if (lane == nullptr) return false;
+                            if (lane == nullptr) return fail ("cannot read " + files.stems[(size_t) s].getFullPathName());
                             player.setStemAudio (kPlayerLane[(size_t) s], lane);
                         }
                         useSplit = false;
@@ -630,8 +646,9 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
                     else
                     {
                     useSplit = ! files.separated && ! files.fastTier;
-                    auto audio = decode (formats, files.separated ? files.stems[(size_t) stem] : files.original);
-                    if (audio == nullptr) return false;
+                    const auto& source = files.separated ? files.stems[(size_t) stem] : files.original;
+                    auto audio = decode (formats, source);
+                    if (audio == nullptr) return fail ("cannot read " + source.getFullPathName());
                     referenceRate = audio->sourceSampleRate;
                     sourceLength = (double) audio->numSourceSamples();
                     if (useSplit) { player.setLoadedAudio (audio); splitter.reset(); }
@@ -775,13 +792,13 @@ bool renderStem (const RenderSpec& spec, int stem, const juce::File& destination
         output.applyGain (0, n, kHeadroom);
         const int drop = (int) juce::jlimit ((juce::int64) 0, (juce::int64) n, latency - pos);
         const int keep = (int) juce::jmin ((juce::int64) (n - drop), spec.length - written);
-        if (keep > 0 && ! writer->writeFromAudioSampleBuffer (output, drop, keep)) return false;
+        if (keep > 0 && ! writer->writeFromAudioSampleBuffer (output, drop, keep)) return fail ("cannot write " + destination.getFileName() + " (is the disk full?)");
         written += juce::jmax (0, keep);
         pos = until;
         if (progress) progress ((float) ((double) pos / (double) total));
     }
     writer.reset();
-    return temporary.overwriteTargetFileWithTemporary();
+    return temporary.overwriteTargetFileWithTemporary() || fail ("cannot replace " + destination.getFileName());
 }
 
 // ── One block's performed level, as text inside the project ──────────────────

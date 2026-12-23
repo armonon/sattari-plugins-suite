@@ -1256,6 +1256,37 @@ int insertLatencies (int count)
     return 0;
 }
 
+// A stem file lost or cut since the split is noticed before printing, and a stem that
+// cannot be read says which file it was.
+void damagedStemFiles (const juce::File& dir)
+{
+    std::cout << "damaged stem files" << std::endl;
+    juce::AudioBuffer<float> tone (2, 88200), cut (2, 44100);
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        for (int c = 0; c < 2; ++c) tone.setSample (c, i, 0.3f * std::sin ((float) i * 0.03f));
+    cut.clear();
+    sp::TrackFiles files;
+    files.original = dir.getChildFile ("damaged-mix.wav");
+    writeWav (files.original, tone, 44100.0);
+    for (int s = 0; s < sp::kStems; ++s) writeWav (files.stems[(size_t) s] = dir.getChildFile ("damaged-" + juce::String (s) + ".wav"), tone, 44100.0);
+    files.separated = true;
+    check (sp::stemsReadable (files), "a whole set of stems is accepted");
+    files.stems[1].deleteFile(); writeWav (files.stems[1], cut, 44100.0);
+    check (! sp::stemsReadable (files), "a stem cut short is refused");
+    files.stems[1].deleteFile();
+    check (! sp::stemsReadable (files), "a missing stem is refused");
+
+    sp::RenderSpec spec;
+    spec.sampleRate = 44100.0; spec.length = 44100;
+    spec.tracks[1] = files;
+    sp::DriveRecord r; r.track = 1; r.play = true;
+    spec.drive.push_back (r);
+    juce::String why;
+    const auto out = dir.getChildFile ("damaged-out.flac");
+    check (! sp::renderStem (spec, 1, out, {}, {}, &why) && why.contains (files.stems[1].getFileName()), "the failure names the file: " + why);
+    check (! out.existsAsFile(), "and leaves nothing behind");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -1266,6 +1297,7 @@ int main (int argc, char** argv)
         if (old.getLastModificationTime() < juce::Time::getCurrentTime() - juce::RelativeTime::hours (1)) old.deleteRecursively();
     const auto dir = temp.getNonexistentChildFile ("songboard-stem-print", "", false);
     dir.createDirectory();
+    damagedStemFiles (dir);
     // By hand: `StemDeckStemPrint fast-tier` runs that one case (ctest runs them all).
     if (argc > 1 && juce::String (argv[1]) == "stretched")
     {

@@ -776,7 +776,7 @@ void MainPluginProcessor::cancelDeckAiStems (int deckIndex)
                          "premium_streaming_cache", "cancelled");
 }
 
-// §A3: the neural refinement pass. Runs on the load pool AFTER the deck is already
+// §A3: the neural refinement pass. Runs on its own worker AFTER the deck is already
 // playable, then publishes the refined analysis atomically. Confidence gating is the
 // same as the inline path — a low-confidence model result must not overwrite the
 // measured DSP answer just because it exists.
@@ -793,7 +793,7 @@ void MainPluginProcessor::refineAnalysisAsync (int deckIndex, const juce::File& 
     // tell "still coming" from "never coming". The guard ends the count on every
     // return path; deckAt stays valid because the pool is joined in the destructor.
     deckAt (deckIndex).beginAnalysisRefine();
-    loadPool->addJob (std::function<juce::ThreadPoolJob::JobStatus()> (
+    refinePool->addJob (std::function<juce::ThreadPoolJob::JobStatus()> (
         [this, deckIndex, file, alive = aliveFlag]() -> juce::ThreadPoolJob::JobStatus
     {
         struct InFlight
@@ -805,13 +805,16 @@ void MainPluginProcessor::refineAnalysisAsync (int deckIndex, const juce::File& 
         if (! alive->load (std::memory_order_acquire))
             return juce::ThreadPoolJob::jobHasFinished;
 
-        // The beat model's activation workspace is intentionally substantial.
-        // Running one copy per restored deck in parallel caused launch-time CPU
-        // saturation and multi-gigabyte resident spikes. Refinement is optional
-        // and the deck is already playable, so queue it behind one shared gate.
-        const std::unique_lock<std::mutex> neuralGate (neuralRefineMutex);
-        if (! alive->load (std::memory_order_acquire))
-            return juce::ThreadPoolJob::jobHasFinished;
+        // One song at a time: refinePool has one worker (see its declaration).
+        // Stop as soon as the channel holds another song, or none: the answer would be
+        // dropped at the end anyway, and the next song waits for it.
+        const auto stop = [this, deckIndex, alive, path = file.getFullPathName()]
+        {
+            if (! alive->load (std::memory_order_acquire)) return true;
+            const auto now = deckAt (deckIndex).getLoadedAudio();
+            return now == nullptr || now->path != path;
+        };
+        if (stop()) return juce::ThreadPoolJob::jobHasFinished;
         ensureNeuralAnalysisModelsLoaded();
 
         auto audio = deckAt (deckIndex).getLoadedAudio();
@@ -866,8 +869,7 @@ void MainPluginProcessor::refineAnalysisAsync (int deckIndex, const juce::File& 
         if (neuralBeat.isAvailable())
         {
             const auto b = neuralBeat.detect (*neuralAudio, audio->sourceSampleRate,
-                                              [alive]
-                                              { return ! alive->load (std::memory_order_acquire); });
+                                              stop);
             const float dspBpm = refined->detectedBpm;
             if (b.valid && b.confidence >= kNeuralBeatConfidenceFloor
                 && b.beatGridSamples.size() >= 4)
@@ -885,8 +887,7 @@ void MainPluginProcessor::refineAnalysisAsync (int deckIndex, const juce::File& 
         if (neuralKey.isAvailable())
         {
             const auto k = neuralKey.detect (*neuralAudio, audio->sourceSampleRate,
-                                             [alive]
-                                             { return ! alive->load (std::memory_order_acquire); });
+                                             stop);
             if (k.valid && k.confidence >= kNeuralKeyConfidenceFloor)
             {
                 refined->keyPitchClass    = k.root;

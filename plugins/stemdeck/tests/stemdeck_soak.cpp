@@ -72,7 +72,7 @@
 struct StemDeckAutoStemTestAccess
 {
     static StemProvider& provider (MainPluginProcessor& processor) { return processor.stemProvider; }
-    static int loadJobs (MainPluginProcessor& processor) { return processor.loadPool->getNumJobs(); }
+    static int loadJobs (MainPluginProcessor& processor) { return processor.loadPool->getNumJobs() + processor.refinePool->getNumJobs(); }
     static int printJobs (MainPluginProcessor& processor) { return processor.stemPrintPool != nullptr ? processor.stemPrintPool->getNumJobs() : 0; }
 };
 
