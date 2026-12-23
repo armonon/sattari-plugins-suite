@@ -1932,6 +1932,29 @@ if(BUILD_TESTING)
     endif()
 endif()
 
+# Always-on capture, slice 2b: the real processor keeps the moves made between takes,
+# and a take is the same stream with rolling on or off.
+add_executable(StemDeckRollingCapture EXCLUDE_FROM_ALL tests/stemdeck_rolling_capture.cpp)
+target_include_directories(StemDeckRollingCapture PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckRollingCapture PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckRollingCapture
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckRollingCapture)
+sattari_enable_rubberband(StemDeckRollingCapture SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckRollingCapture)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckRollingCapture COMMAND StemDeckRollingCapture)
+    set_tests_properties(StemDeckRollingCapture PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckRollingCapture)
+    endif()
+endif()
+
 # Separation quality on real multitrack stems (MUSDB18-HQ layout). Manual tool,
 # not in ctest: it needs the songs and runs for hours. See the file header.
 add_executable(StemDeckSeparationCheck EXCLUDE_FROM_ALL

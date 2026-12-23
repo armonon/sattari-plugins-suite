@@ -217,9 +217,9 @@ rolling on. A kept window can therefore place such a move up to one block (11.6 
 
 | Slice | What | State |
 |---|---|---|
-| 1 | `RollingIntentWindow.h`: the window, state copies, cuts, memory bounds | **Done.** `StemDeckRollingIntent` passes (generated events; built on its own with clang, not yet through CMake) |
-| 2a | `EventDispatcher` keeps moves made outside a take in the window, stamped as in a take, applied at once (never held for a block), cleared at a take start | **Done.** `StemDeckRollingDispatch` passes and `StemDeckDispatch` still passes (generated events, hand-driven clock; built with clang against JUCE core, not through CMake) |
-| 2b | The processor turns rolling on, keeps the clock running between takes, and writes a state copy every 5 s from the code that writes a take's first events | To do. Needs a full app build, so disk space first |
+| 1 | `RollingIntentWindow.h`: the window, state copies, cuts, memory bounds | **Done.** `StemDeckRollingIntent` passes (generated events) |
+| 2a | `EventDispatcher` keeps moves made outside a take in the window, stamped as in a take, applied at once (never held for a block), cleared at a take start | **Done.** `StemDeckRollingDispatch` passes and `StemDeckDispatch` still passes (generated events, hand-driven clock) |
+| 2b | The processor runs a clock between takes, stores the moves, and takes a full state copy every 5 s; a cut comes back as one intent stream. Off by default | **Done.** `StemDeckRollingCapture` passes (parameter moves, no song loaded): a take with it on is the same stream as with it off, and about three minutes are held |
 | 3 | Rebuild a take from a cut: arrangement file, intent stream, channel audio by offline re-drive | To do, 1 to 2 weeks. The hard one: the re-drive must start mid-song |
 | 4 | Rolling audio for microphone and inputs; the button, the Arrange hand-off, the phone screen | To do, about 1 week |
 | 5 | Gate: a kept window and a recorded take of the same performance give the same arrangement and the same audio | To do, with slice 3 |

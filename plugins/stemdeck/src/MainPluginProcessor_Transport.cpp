@@ -344,6 +344,7 @@ void MainPluginProcessor::serviceDeferredActions()
     // (the print drops the take-start latency throughout), so the two stay alike.
     if (! isMasterRecording() && ! isIntentCaptureActive() && hostGraph.followLatencyChanges()) refreshLatencyCompensation();
     if (eventDispatcher != nullptr) eventDispatcher->service();   // drain audio-thread events, resolve UI stamps
+    serviceRollingCapture();                                      // a state copy every few seconds, when on
     const auto now = juce::Time::currentTimeMillis();
     std::erase_if (retiredLibraryPreviews,
                    [now] (const RetiredPreview& retired)

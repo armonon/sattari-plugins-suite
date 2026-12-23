@@ -324,6 +324,30 @@ public:
                                         : std::vector<stemdeck::events::Event> {}; }
     int getIntentCaptureCoverage() const noexcept
     { return stemdeck::events::Dispatcher::convertedParamCount(); }
+
+    // ── Rolling capture: the moves made while no take runs (always-on capture) ──
+    // Off by default until "keep the last two minutes" can rebuild a take from it.
+    // When on, the processor keeps its own clock running between takes, the
+    // dispatcher stores the moves (RollingIntentWindow.h), and every few seconds a
+    // full copy of the state goes in as events, so a cut can start from a known state.
+    // In the state copy: every parameter with an event mapping, each loaded track
+    // (content hash, analysis version, stem tier), its playhead, channel and stem
+    // mutes and solos. NOT in it yet: loops, hot cues, input and instrument settings,
+    // hosted plug-in state, scenes and session clips.
+    struct RollingTake
+    {
+        bool valid = false;
+        double sampleRate = 0.0;
+        std::int64_t lengthSamples = 0;                 // may be shorter than asked
+        std::size_t stateEvents = 0;                    // the first N events are the state, at sample 0
+        std::vector<stemdeck::events::Event> events;    // state, then moves, as a take's stream
+    };
+    void setRollingCaptureEnabled (bool shouldRoll);
+    bool isRollingCaptureEnabled() const noexcept { return rollingCaptureEnabled.load (std::memory_order_acquire); }
+    double getRollingSecondsAvailable() const;
+    RollingTake cutRollingCapture (double seconds);
+    bool writeRollingIntentStream (const juce::File& file, double seconds);
+    void serviceRollingCapture();   // message thread: the 30 Hz timer calls it; tests may too
     int getIntentCaptureTargetCount() const noexcept
     { return (int) stemdeck::events::ParamId::count; }
     juce::File getLastIntentStreamFile() const { return lastIntentStreamFile; }
@@ -1258,6 +1282,19 @@ private:
     std::atomic<std::uint64_t> arrangementBuildGeneration { 0 };
     std::atomic<int64_t> recordingSampleCounter { 0 };
     std::atomic<bool> recordingSessionActive { false };
+    // Rolling capture. Its clock runs only while no take is being started, recorded or
+    // finished (rollingClockHeld), so a take's own clock and stamps are exactly as before.
+    static constexpr double kRollingHorizonSeconds = 180.0;
+    static constexpr double kRollingKeyframeSeconds = 5.0;
+    std::atomic<bool> rollingCaptureEnabled { false };
+    std::atomic<bool> rollingClockHeld { false };
+    std::atomic<std::int64_t> rollingSampleCounter { 0 };
+    std::atomic<std::uint32_t> rollingBlocksSinceResume { 0 };
+    std::int64_t lastRollingKeyframe = -1;                       // message thread
+    struct RollingParam { juce::String id; std::atomic<float>* raw = nullptr; };
+    std::vector<RollingParam> rollingParams;                     // message thread, filled once
+    std::map<juce::String, std::uint64_t> rollingHashes;         // path -> content hash
+    std::vector<stemdeck::events::Event> rollingStateNow();
     std::atomic<int> currentTakeNumber { 0 };
     std::atomic<float> audioCpuLoad { 0.0f };
     // Monotonic, allocation-free callback heartbeat. The editor compares

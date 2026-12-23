@@ -873,6 +873,8 @@ void MainPluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for(auto& events:targetedMidi)events.ensureSize(16384);
     retrospectiveRecorder.prepare (sampleRate, outputChannels,
                                    samplesPerBlock, 60.0);
+    // The window is sized in samples: a new rate starts it again.
+    if (rollingCaptureEnabled.load (std::memory_order_acquire)) setRollingCaptureEnabled (true);
     micRecorder.prepare (sampleRate, getTotalNumInputChannels() > 0 ? getTotalNumInputChannels() : outputChannels, samplesPerBlock);
     for (auto& recorder : deckSourceRecorders)
         recorder.prepare (sampleRate, outputChannels, samplesPerBlock);
@@ -1155,8 +1157,15 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // which is the block they landed in. Store is relaxed and atomic — RT-safe.
     // UI dispatches made while this block runs are stamped at its end, where they
     // first sound; dispatches from this thread keep blockRecordingStart.
+    // Between takes, with rolling capture on, the dispatcher runs on the rolling clock
+    // instead of the stopped take clock. Never while a take is being set up, recorded
+    // or finished: there the take clock stands exactly as it always did.
+    const bool rollingBlock = ! isCapturingPerformance
+                           && rollingCaptureEnabled.load (std::memory_order_acquire)
+                           && ! rollingClockHeld.load (std::memory_order_acquire);
     if (eventDispatcher != nullptr)
-        eventDispatcher->beginBlock (blockRecordingStart, buffer.getNumSamples());
+        eventDispatcher->beginBlock (rollingBlock ? rollingSampleCounter.load (std::memory_order_relaxed)
+                                                  : blockRecordingStart, buffer.getNumSamples());
     if (isCapturingPerformance)
         updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
     if (isCapturingPerformance && (syncSnapshot.hostPlaying || performanceTransportRunning.load() || anyDeckPlaying
@@ -1699,6 +1708,11 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         midiCapture.captureBlock (midi, blockRecordingStart);
     if (isCapturingPerformance)
         recordingSampleCounter.fetch_add (buffer.getNumSamples(), std::memory_order_relaxed);
+    else if (rollingBlock)
+    {
+        rollingSampleCounter.fetch_add (buffer.getNumSamples(), std::memory_order_relaxed);
+        rollingBlocksSinceResume.fetch_add (1, std::memory_order_relaxed);
+    }
     transportSampleCounter += buffer.getNumSamples();
 
     // Browser audition is monitoring-only: add it after every capture tap so
