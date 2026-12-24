@@ -10,7 +10,7 @@
 namespace stemdeck
 {
 
-enum class ToolIcon { play, stop, rec, magic };
+enum class ToolIcon { play, stop, rec, magic, keep };
 
 inline void drawToolIcon (juce::Graphics& g, ToolIcon ic, juce::Rectangle<float> b, juce::Colour c)
 {
@@ -20,6 +20,16 @@ inline void drawToolIcon (juce::Graphics& g, ToolIcon ic, juce::Rectangle<float>
     g.setColour (c);
     switch (ic)
     {
+        case ToolIcon::keep:   // an arrow down into a tray
+        {
+            juce::Path p;
+            p.startNewSubPath (x + w * 0.50f, y + h * 0.14f); p.lineTo (x + w * 0.50f, y + h * 0.58f);
+            p.startNewSubPath (x + w * 0.30f, y + h * 0.40f); p.lineTo (x + w * 0.50f, y + h * 0.60f); p.lineTo (x + w * 0.70f, y + h * 0.40f);
+            p.startNewSubPath (x + w * 0.16f, y + h * 0.60f); p.lineTo (x + w * 0.16f, y + h * 0.84f);
+            p.lineTo (x + w * 0.84f, y + h * 0.84f); p.lineTo (x + w * 0.84f, y + h * 0.60f);
+            g.strokePath (p, juce::PathStrokeType (juce::jmax (1.4f, s * 0.11f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            break;
+        }
         case ToolIcon::play:
         {
             juce::Path p; p.addTriangle (x + w * 0.16f, y + h * 0.08f,
@@ -75,6 +85,11 @@ inline void drawToolButton (juce::Graphics& g, juce::Rectangle<float> r, ToolIco
     const auto fg = solid ? tokens::c (tokens::bgApp) : accent;
     const auto font = tokens::ui (13.0f, true);
     const float labelWidth = juce::GlyphArrangement::getStringWidth (font, label);
+    if (r.getWidth() < labelWidth)   // no room for words: the icon alone (the name and tooltip still say it)
+    {
+        drawToolIcon (g, ic, r.withSizeKeepingCentre (16.0f, 16.0f), fg);
+        return;
+    }
     auto content = r.withSizeKeepingCentre (juce::jmin (r.getWidth() - 18.0f, labelWidth + 21.0f), r.getHeight());
     auto iconArea = content.removeFromLeft (12.0f).withSizeKeepingCentre (12.0f, 12.0f);
     drawToolIcon (g, recording ? ToolIcon::stop : ic, iconArea, fg);

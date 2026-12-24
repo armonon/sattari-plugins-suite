@@ -757,6 +757,14 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         toggleRecording();
     };
     addAndMakeVisible (topRecordButton);
+    // The app holds the last two minutes all the time. In a host it does not: every
+    // instance would hold a few hundred megabytes of audio.
+    if (juce::JUCEApplicationBase::isStandaloneApp()) processorRef.setRollingCaptureEnabled (true);
+    topKeepButton.setTooltip ("Put the last two minutes in Arrange, ready to edit, even if Record was off. The music keeps playing.");
+    topKeepButton.setComponentID ("global-keep");
+    topKeepButton.setName ("Keep the last two minutes");
+    topKeepButton.onClick = [this] { keepLastTwoMinutes(); };
+    addChildComponent (topKeepButton);
 
     automixButton.setTooltip ("Auto-mix: phrase-aligned, tempo- and key-matched transition from the playing channel to the next loaded one");
     automixButton.onClick = [this] { startAutomix(); };
@@ -1178,9 +1186,11 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
     arrAddTrackButton.onClick = [this] { showAddArrangementTrackMenu(); };
     addAndMakeVisible (arrAddTrackButton);
     setupButton (keepLastButton);
-    keepLastButton.setButtonText ("Last 60 s");
-    keepLastButton.setTooltip ("Save the last 60 seconds of master audio, even when Record was not armed");
-    keepLastButton.onClick = [this] { keepRetrospectiveAudio(); };
+    const bool rolling = processorRef.isRollingCaptureEnabled();
+    keepLastButton.setButtonText (rolling ? "Last 2 min" : "Last 60 s");
+    keepLastButton.setTooltip (rolling ? "Put the last two minutes in Arrange, ready to edit, even if Record was off"
+                                       : "Save the last 60 seconds of master audio, even when Record was not armed");
+    keepLastButton.onClick = [this] { keepLastTwoMinutes(); };
     addAndMakeVisible (keepLastButton);
     setupButton (previousTakeButton);
     previousTakeButton.setTooltip ("Open the previous recorded performance take");

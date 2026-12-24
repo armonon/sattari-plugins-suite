@@ -202,6 +202,7 @@ sattari_add_plugin(
         src/MainPluginProcessor_Loading.cpp
         src/MainPluginProcessor_Transport.cpp
         src/MainPluginProcessor_Recording.cpp
+        src/MainPluginProcessor_Rolling.cpp
         src/MainPluginProcessor_Analysis.cpp
         src/MainPluginProcessor_GridState.cpp
         src/MainPluginProcessor_State.cpp
@@ -228,8 +229,29 @@ sattari_add_plugin(
         src/TimePitchEngine.cpp
         src/TrackAnalysis.cpp
         src/TransportSync.cpp
+        src/TempoLink.cpp
+        src/MainPluginProcessor_TempoLink.cpp
         src/WarpEngine.cpp
         src/WaveformDisplay.cpp)
+
+# ── Tempo link (Ableton Link, GPL-2.0-or-later) ───────────────────────────────
+# scripts/fetch_ableton_link.sh puts it in third_party/link (gitignored, headers only).
+# Only TempoLink.cpp sees it. Without it the app builds and the switch says why it is off.
+set(_sd_link "${CMAKE_CURRENT_LIST_DIR}/../../third_party/link")
+if(EXISTS "${_sd_link}/include/ableton/Link.hpp" AND EXISTS "${_sd_link}/modules/asio-standalone/asio/include/asio.hpp")
+    option(STEMDECK_TEMPO_LINK "Share tempo and beat with other apps through Ableton Link" ON)
+else()
+    set(STEMDECK_TEMPO_LINK OFF)
+    message(STATUS "StemDeck: tempo link left out (run scripts/fetch_ableton_link.sh)")
+endif()
+if(STEMDECK_TEMPO_LINK)
+    # Link's file sets CMAKE_CXX_STANDARD to 17 for everything after it. Keep ours.
+    set(_sd_cxx_standard "${CMAKE_CXX_STANDARD}")
+    include("${_sd_link}/AbletonLinkConfig.cmake")
+    set(CMAKE_CXX_STANDARD "${_sd_cxx_standard}")
+    target_link_libraries(SattariStemDeck PRIVATE Ableton::Link)
+    target_compile_definitions(SattariStemDeck PRIVATE STEMDECK_HAS_LINK=1)
+endif()
 
 if(STEMDECK_NATIVE_COREML)
     include(${CMAKE_CURRENT_LIST_DIR}/native/NativeStems.cmake)
@@ -578,6 +600,15 @@ add_executable(StemDeckBeatGridDecoderTest
 target_include_directories(StemDeckBeatGridDecoderTest PRIVATE src)
 target_compile_features(StemDeckBeatGridDecoderTest PRIVATE cxx_std_17)
 target_link_libraries(StemDeckBeatGridDecoderTest
+    PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+# Rolling intent window (always-on capture, slice 1): the last minutes of moves with
+# keyframes, cut into the shape of a take. Pure C++, no JUCE.
+add_executable(StemDeckRollingIntent
+    EXCLUDE_FROM_ALL tests/stemdeck_rolling_intent.cpp)
+target_include_directories(StemDeckRollingIntent PRIVATE src)
+target_compile_features(StemDeckRollingIntent PRIVATE cxx_std_17)
+target_link_libraries(StemDeckRollingIntent
     PRIVATE juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
 # ── Real full-length music accuracy gate (manifest + private/licensed audio) ──
@@ -1328,6 +1359,16 @@ target_link_libraries(StemDeckDispatch
     PRIVATE juce::juce_core
     PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
+# Always-on capture, slice 2: the dispatcher keeps moves made while no take runs.
+add_executable(StemDeckRollingDispatch EXCLUDE_FROM_ALL tests/stemdeck_rolling_dispatch.cpp)
+add_dependencies(StemDeckRollingDispatch SattariStemDeck)
+target_include_directories(StemDeckRollingDispatch PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckRollingDispatch PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(StemDeckRollingDispatch
+    PRIVATE juce::juce_core
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # ── A4: live input/output through a REAL audio device (loopback) ──────────────
 add_executable(StemDeckLiveIO EXCLUDE_FROM_ALL tests/stemdeck_liveio.cpp)
 target_include_directories(StemDeckLiveIO PRIVATE
@@ -1708,6 +1749,7 @@ if(BUILD_TESTING)
         StemDeckSyncAudio
         StemDeckBeatDetectTest
         StemDeckBeatGridDecoderTest
+        StemDeckRollingIntent
         StemDeckKeyDetectTest
         StemDeckAutomixTest
         StemDeckPerformanceFeatures
@@ -1738,6 +1780,7 @@ if(BUILD_TESTING)
         StemDeckRecordingHealth
         StemDeckChannelIdentity
         StemDeckDispatch
+        StemDeckRollingDispatch
         StemDeckEventStream
         StemDeckRtSafety
         StemDeckMultiInstance
@@ -1822,6 +1865,14 @@ if(BUILD_TESTING)
                 set_tests_properties(StemDeckBlocks_${scenario}_${w} PROPERTIES
                     LABELS "stemdeck;contract" TIMEOUT 240 RUN_SERIAL TRUE)
             endforeach()
+        endforeach()
+        # "Keep 2 min" in the header: on screen, pressed, and the take lands in Arrange.
+        foreach(size IN ITEMS "1280 800" "1024 630")
+            separate_arguments(wh UNIX_COMMAND "${size}")
+            list(GET wh 0 w)
+            add_test(NAME StemDeckKeepButton_${w}
+                     COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/keep-${w}.png ${wh} 4 0 0 1 performance 0 keep-perform)
+            set_tests_properties(StemDeckKeepButton_${w} PROPERTIES LABELS "stemdeck;contract" TIMEOUT 240 RUN_SERIAL TRUE)
         endforeach()
         # Whole channels (no stems): the crossfader, mute and solo reach Arrange, and
         # the fader is read as the fader.
@@ -1908,6 +1959,89 @@ if(BUILD_TESTING)
         LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckAnalysisHold)
+    endif()
+endif()
+
+# Always-on capture, slice 2b: the real processor keeps the moves made between takes,
+# and a take is the same stream with rolling on or off.
+add_executable(StemDeckRollingCapture EXCLUDE_FROM_ALL tests/stemdeck_rolling_capture.cpp)
+target_include_directories(StemDeckRollingCapture PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckRollingCapture PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckRollingCapture
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckRollingCapture)
+sattari_enable_rubberband(StemDeckRollingCapture SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckRollingCapture)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckRollingCapture COMMAND StemDeckRollingCapture)
+    set_tests_properties(StemDeckRollingCapture PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckRollingCapture)
+    endif()
+endif()
+
+# Tempo link: the follower on made-up time, then the processor with a real peer in this
+# process, and a take on the link replayed without it. It compiles its own TempoLink.cpp
+# against a copy of ONE Link header with a private multicast address and port, so a test
+# run never joins (and never changes the tempo of) whatever is really on the network.
+if(STEMDECK_TEMPO_LINK)
+    file(READ "${_sd_link}/include/ableton/discovery/IpInterface.hpp" _sd_link_ip)
+    set(_sd_link_private "${_sd_link_ip}")
+    string(REPLACE "224.76.78.75\"), 20808" "239.255.83.68\"), 20877" _sd_link_private "${_sd_link_private}")
+    string(REPLACE "ff12::8080%" "ff12::5344%" _sd_link_private "${_sd_link_private}")
+    string(REPLACE "scopeId)), 20808" "scopeId)), 20877" _sd_link_private "${_sd_link_private}")
+    if(_sd_link_private MATCHES "20808|224\\.76")
+        message(FATAL_ERROR "The tempo link test would use Link's real network address; fix the replacements above.")
+    endif()
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/link-private/ableton/discovery/IpInterface.hpp" "${_sd_link_private}")
+    add_executable(StemDeckTempoLink EXCLUDE_FROM_ALL tests/stemdeck_tempo_link.cpp src/TempoLink.cpp)
+    target_include_directories(StemDeckTempoLink BEFORE PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/link-private)
+    target_include_directories(StemDeckTempoLink PRIVATE
+        src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+    target_compile_definitions(StemDeckTempoLink
+        PRIVATE STEMDECK_HAS_LINK=1
+        PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(StemDeckTempoLink
+        PRIVATE SattariStemDeck Ableton::Link
+        PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    stemdeck_link_tracktion(StemDeckTempoLink)
+    sattari_enable_rubberband(StemDeckTempoLink SATTARI_STEMDECK_HAS_RUBBERBAND)
+    stemdeck_enable_onnx(StemDeckTempoLink)
+    if(BUILD_TESTING)
+        add_test(NAME StemDeckTempoLink COMMAND StemDeckTempoLink)
+        set_tests_properties(StemDeckTempoLink PROPERTIES
+            LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
+        if(TARGET StemDeckContractSuite)
+            add_dependencies(StemDeckContractSuite StemDeckTempoLink)
+        endif()
+    endif()
+endif()
+
+# Always-on capture, slices 3 and 5: a window kept after the fact is the take that
+# Record would have made, sample for sample (files, log and stem prints).
+add_executable(StemDeckRollingKeep EXCLUDE_FROM_ALL tests/stemdeck_rolling_keep.cpp)
+target_include_directories(StemDeckRollingKeep PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckRollingKeep PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckRollingKeep
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckRollingKeep)
+sattari_enable_rubberband(StemDeckRollingKeep SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckRollingKeep)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckRollingKeep COMMAND StemDeckRollingKeep)
+    set_tests_properties(StemDeckRollingKeep PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckRollingKeep)
     endif()
 endif()
 

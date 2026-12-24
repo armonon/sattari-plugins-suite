@@ -40,6 +40,23 @@ struct StemDeckArrangementTestAccess
         }
         return false;
     }
+    // keep: the header's own button, then wait for the take to land in Arrange.
+    // Returns what went wrong, or nothing.
+    static juce::String pressKeep (MainPluginEditor& e, const juce::File& folder)
+    {
+        e.keepFolder = folder;
+        if (! e.topKeepButton.isVisible() || e.topKeepButton.getWidth() < stemdeck::tokens::hitMin) return "the Keep button is not on screen";
+        if (! e.topKeepButton.isEnabled()) return "the Keep button is off";
+        auto clips = [&e] { int n = 0; for (const auto& lane : e.arrangementView.clips) n += (int) lane.size(); return n; };
+        if (clips() != 0) return "Arrange was not empty before";
+        const bool inArrange = e.blocksArrange.isVisible();
+        e.topKeepButton.onClick();
+        for (int i = 0; i < 400 && clips() == 0; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        std::cout << "keep: " << e.recordStatus.getText() << " (" << clips() << " blocks)" << std::endl;
+        if (clips() == 0) return "nothing landed in Arrange: " + e.recordStatus.getText();
+        if (e.blocksArrange.isVisible() != inArrange) return "the screen changed";
+        return {};
+    }
     static void showTimeline (MainPluginEditor& e) { e.showArrangeDetail (true); }
     // RENDER_OPEN=export photographs the Export Center over whatever the scenario built.
     static void showExport (MainPluginEditor& e) { e.showExportCenter(); }
@@ -628,6 +645,10 @@ int main (int argc, char** argv)
         proc.setSessionSceneName (3, "Drop");
     }
 
+    // keep: always-on capture, on as it is in the app. keep-perform photographs Perform
+    // after the button was pressed, keep-arrange what landed in Arrange.
+    const bool keeps = scenario.startsWith ("keep");
+    if (keeps) proc.setRollingCaptureEnabled (true);
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
     if (ed == nullptr) { std::cerr << "no editor\n"; return 1; }
     ed->setSize (W, H);
@@ -759,6 +780,33 @@ int main (int argc, char** argv)
                           << (StemDeckArrangementTestAccess::extendLoop (*mpe, 1, 0.5, scenario == "session-take-extend") ? "ok" : "FAILED")
                           << std::endl;
             juce::MessageManager::getInstance()->runDispatchLoopUntil (600);
+        }
+
+    if (keeps && tempWav.existsAsFile())
+        if (auto* mpe = dynamic_cast<MainPluginEditor*> (ed.get()))
+        {
+            const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                 .getNonexistentChildFile ("stemdeck-render-keep", "", false);
+            dir.createDirectory();
+            const StemDeckArrangementTestAccess::DeleteOnExit cleanup { dir };
+            proc.setNonRealtime (true);
+            if (auto* play = proc.parameters().getParameter ("deckAPlay")) play->setValueNotifyingHost (1.0f);
+            juce::AudioBuffer<float> audio (2, 512); juce::MidiBuffer midi;
+            for (int blk = 0; blk < 700; ++blk)     // 7.5 s
+            {
+                audio.clear(); proc.processBlock (audio, midi);
+                if (blk % 3 == 2) proc.serviceDeferredActions();
+            }
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (600);   // the editor's timer turns the button on
+            const auto problem = StemDeckArrangementTestAccess::pressKeep (*mpe, dir);
+            if (problem.isNotEmpty()) { std::cerr << "KEEP FAILED: " << problem << std::endl; failExit(); }
+            std::cout << "KEEP_BUTTON_OK" << std::endl;
+            auto printing = [&proc] { const auto* st = proc.getStemPrintStatus (proc.getMasterRecordingTarget());
+                                      return st != nullptr && st->state == MainPluginProcessor::StemPrintState::printing; };
+            for (int i = 0; i < 200 && printing(); ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+            proc.setNonRealtime (false);
+            mpe->selectPrimarySurface (scenario == "keep-arrange" ? MainPluginEditor::PrimarySurface::arranger : MainPluginEditor::PrimarySurface::perform);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (900);
         }
 
     if (scenario == "channel-arrange")

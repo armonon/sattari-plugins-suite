@@ -20,6 +20,7 @@
 // honestly on how far that has got rather than implying it is finished.
 
 #include "EventStream.h"
+#include "RollingIntentWindow.h"
 #if JUCE_MODULE_AVAILABLE_juce_events
  #include <juce_events/juce_events.h>
 #endif
@@ -97,7 +98,9 @@ public:
             // parameter copy is kept; that is resolved like a UI move, below.
             e.atSample = (inAudioBlock() ? clockSamples : soundingSamples).load (std::memory_order_relaxed);
             const auto needCopy = inAudioBlock() ? 0 : copiesKept.load (std::memory_order_acquire) + 1;
-            if (capturing.load (std::memory_order_acquire) && ! rtQueue.push ({ e, needCopy, {} }))
+            const bool take = capturing.load (std::memory_order_acquire);
+            const bool roll = ! take && rolling.load (std::memory_order_acquire);
+            if ((take || roll) && ! rtQueue.push ({ e, needCopy, {}, roll }))
                 droppedEvents.fetch_add (1, std::memory_order_relaxed);
             // Applying again would only rewrite the value, and looks channels up under
             // a lock this thread must not wait for.
@@ -129,14 +132,25 @@ public:
         if (! latched && applyFn) applyFn (e);
         if (outer) uiSeq.store (written, std::memory_order_release);                               // even: done
         --uiApplyDepth();
-        if (! capturing.load (std::memory_order_acquire)) return;
+        if (! capturing.load (std::memory_order_acquire) && ! rolling.load (std::memory_order_acquire)) return;
         e.atSample = soundingSamples.load (std::memory_order_relaxed);   // provisional, resolved below
         const std::lock_guard<std::mutex> lock (recordMutex);
-        if (! capturing.load (std::memory_order_relaxed)) return;
+        if (capturing.load (std::memory_order_relaxed))
+        {
+            drainLocked();
+            recorded.push_back (e);                         // the message thread may grow it
+            pending.push_back ({ recorded.size() - 1, written, 0 });
+            resolveLocked();
+            return;
+        }
+        if (! rolling.load (std::memory_order_relaxed)) return;
+        // No take: the move goes to the rolling window (see beginRolling). It was applied
+        // at once above, never latched, so the app feels the same with rolling on.
         drainLocked();
-        recorded.push_back (e);                         // the message thread may grow it
-        pending.push_back ({ recorded.size() - 1, written, 0 });
+        rollRecorded.push_back (e);
+        rollPending.push_back ({ rollRecorded.size() - 1, written, 0 });
         resolveLocked();
+        if (rollRecorded.size() > kRollBacklog) settleRollingLocked (true);   // nobody is calling service()
     }
 
     // Convenience for the overwhelmingly common case.
@@ -175,6 +189,12 @@ public:
         while (rtQueue.pop (discard)) {}
         recorded.clear();
         pending.clear();
+        // The take's clock starts again at 0 and the take itself holds every move from
+        // here, so what the rolling window held is on another clock: drop it. Rolling
+        // picks up again at the first addRollingKeyframe after the take.
+        rollRecorded.clear();
+        rollPending.clear();
+        window.clear();
         droppedEvents.store (0, std::memory_order_relaxed);
         recorded.reserve (131072);
         capturing.store (true, std::memory_order_release);
@@ -190,6 +210,92 @@ public:
     bool isCapturing() const noexcept
     { return capturing.load (std::memory_order_acquire); }
 
+    // ── Rolling capture: the moves made while NO take runs ───────────────────
+    // "Keep the last two minutes" needs the moves from before anyone pressed Record.
+    // With rolling on, moves dispatched outside a take are stamped exactly as in a take
+    // and kept in a bounded window (RollingIntentWindow.h) instead of being thrown away.
+    //
+    // What rolling does NOT do is latch: during a take a UI move on non-parameter state
+    // waits for a block start so its stamp is exact; outside a take it is applied at
+    // once, as it always was. So a kept window can stamp such a move up to one block
+    // (11.6 ms at 512 / 44.1 kHz) from where it sounded. That is the price of leaving
+    // live behaviour untouched; a take is still exact.
+    //
+    // The owner supplies the clock (beginBlock, as in a take, but it must keep running
+    // between takes) and the keyframes: the full state as events, every few seconds.
+    // A window with no keyframe holds nothing.
+    using RollingState = std::vector<Event>;
+    struct RollingCut
+    {
+        bool valid = false;
+        std::int64_t startSample = 0;     // on the rolling clock
+        std::int64_t lengthSamples = 0;   // may be shorter than asked
+        RollingState state;               // the state at sample 0 of the cut
+        std::vector<Event> events;        // (atSample, seq) order, atSample from the cut's start
+    };
+    void beginRolling (std::int64_t horizonSamples, std::size_t maxEvents = 262144)
+    {
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        window.clear();
+        window.configure (horizonSamples, maxEvents);
+        rollRecorded.clear();
+        rollPending.clear();
+        rolling.store (true, std::memory_order_release);
+    }
+    void endRolling()
+    {
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        rolling.store (false, std::memory_order_release);
+        drainLocked();
+        rollRecorded.clear();
+        rollPending.clear();
+        window.clear();
+    }
+    bool isRolling() const noexcept
+    { return rolling.load (std::memory_order_acquire); }
+    // Message thread. Read the state first, then call this with the sounding clock: a
+    // move the state already holds may then also be in the events after it (applying it
+    // twice changes nothing), but no move can fall between the two and be lost.
+    void addRollingKeyframe (std::int64_t atSample, RollingState state)
+    {
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        if (! rolling.load (std::memory_order_relaxed) || capturing.load (std::memory_order_relaxed)) return;
+        drainLocked();
+        resolveLocked();
+        settleRollingLocked (false);
+        window.addKeyframe (atSample, std::move (state));
+    }
+    // The last wantSamples up to now, in the shape of a take. Stamps still waiting for
+    // their block are taken as they stand.
+    RollingCut cutRolling (std::int64_t wantSamples)
+    {
+        RollingCut out;
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        if (! rolling.load (std::memory_order_relaxed) || capturing.load (std::memory_order_relaxed)) return out;
+        drainLocked();
+        resolveLocked();
+        settleRollingLocked (true);
+        auto cut = window.cut (soundingSamples.load (std::memory_order_relaxed), wantSamples);
+        if (! cut.valid) return out;
+        out.valid = true;
+        out.startSample = cut.startSample;
+        out.lengthSamples = cut.lengthSamples;
+        out.state = std::move (cut.state);
+        out.events = std::move (cut.events);
+        std::stable_sort (out.events.begin(), out.events.end());   // producers interleave, as in takeRecorded
+        return out;
+    }
+    std::int64_t rollingAvailableSamples() const
+    {
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        return window.availableSamples (soundingSamples.load (std::memory_order_relaxed));
+    }
+    std::size_t rollingStoredEvents() const
+    {
+        const std::lock_guard<std::mutex> lock (recordMutex);
+        return window.storedEvents() + rollRecorded.size();
+    }
+
     // Message thread, about 30 times a second: moves queued audio-thread events into
     // the take and resolves UI stamps, so neither the queue nor the block history
     // can overflow during a long take.
@@ -198,6 +304,7 @@ public:
         const std::lock_guard<std::mutex> lock (recordMutex);
         drainLocked();
         resolveLocked();
+        settleRollingLocked (false);
         // Audio stopped with a move still waiting: apply it, so it is never stuck. It
         // sounds at the next block.
         if (audioIdle()) applyLatchedHere();
@@ -357,7 +464,7 @@ private:
     // Bounded lock-free multi-producer queue (Vyukov), preallocated: audio-thread and
     // worker events wait here for the message thread. Full = a counted drop.
     // `ticket`: the copy (rtQueue) or UI write (toAudio) a block must hold to play it.
-    struct Queued { Event e; std::uint64_t ticket = 0; LatchContext context; };
+    struct Queued { Event e; std::uint64_t ticket = 0; LatchContext context; bool rolling = false; };
     class RtQueue
     {
     public:
@@ -430,18 +537,28 @@ private:
         Queued q;
         while (rtQueue.pop (q))
         {
-            recorded.push_back (q.e);
-            if (q.ticket != 0) pending.push_back ({ recorded.size() - 1, 0, q.ticket });
+            // Queued for the rolling window while a take has since begun: the window was
+            // cleared at the take start and this move is from before it. Drop it.
+            if (q.rolling && capturing.load (std::memory_order_relaxed)) continue;
+            auto& list = q.rolling ? rollRecorded : recorded;
+            auto& waiting = q.rolling ? rollPending : pending;
+            list.push_back (q.e);
+            if (q.ticket != 0) waiting.push_back ({ list.size() - 1, 0, q.ticket });
         }
     }
     // A UI event sounds at the first block that heard its write.
     void resolveLocked() const
     {
-        if (pending.empty()) return;
+        resolveLocked (recorded, pending);
+        resolveLocked (rollRecorded, rollPending);
+    }
+    void resolveLocked (std::vector<Event>& events, std::vector<Pending>& waiting) const
+    {
+        if (waiting.empty()) return;
         const auto n = historyCount.load (std::memory_order_acquire);
         const std::uint64_t first = n > kHistory - 2 ? n - (kHistory - 2) : 0;   // skip the slot being written
         std::vector<Pending> left;
-        for (const auto& p : pending)
+        for (const auto& p : waiting)
         {
             bool found = false;
             for (auto i = first; i < n; ++i)
@@ -451,19 +568,45 @@ private:
                                                    : m.heard.load (std::memory_order_relaxed) - p.written < 0x80000000u;   // >= (wrapping)
                 if (heard)
                 {
-                    recorded[p.index].atSample = m.start.load (std::memory_order_relaxed);
+                    events[p.index].atSample = m.start.load (std::memory_order_relaxed);
                     found = true;
                     break;
                 }
             }
             if (! found) left.push_back (p);
         }
-        pending.swap (left);
+        waiting.swap (left);
+    }
+    // Moves rolling events whose stamps are final into the window, in record order. An
+    // event still waiting for its block holds back the ones after it. `all` (a cut, or
+    // audio stopped, or a backlog nobody services) takes every stamp as it stands.
+    void settleRollingLocked (bool all) const
+    {
+        if (rollRecorded.empty())
+        {
+            if (rolling.load (std::memory_order_relaxed)) window.advanceTo (soundingSamples.load (std::memory_order_relaxed));
+            return;
+        }
+        auto upTo = rollRecorded.size();
+        if (all || audioIdle()) rollPending.clear();
+        else for (const auto& p : rollPending) upTo = std::min (upTo, p.index);
+        for (std::size_t i = 0; i < upTo; ++i) window.push (rollRecorded[i]);
+        rollRecorded.erase (rollRecorded.begin(), rollRecorded.begin() + (std::ptrdiff_t) upTo);
+        for (auto& p : rollPending) p.index -= upTo;
+        window.advanceTo (soundingSamples.load (std::memory_order_relaxed));
     }
     std::atomic<std::uint32_t> nextSeq { 0 };
     std::atomic<bool> capturing { false };
     std::atomic<int> droppedEvents { 0 };
     mutable std::vector<Event> recorded;
+    // Rolling capture (beginRolling). Its events wait in rollRecorded until their stamps
+    // are final, then move to the window. Never shares `recorded`: a finished take is
+    // read from there after endCapture, while rolling may already be storing again.
+    std::atomic<bool> rolling { false };
+    static constexpr std::size_t kRollBacklog = 8192;
+    mutable std::vector<Event> rollRecorded;
+    mutable std::vector<Pending> rollPending;
+    mutable stemdeck::capture::RollingIntentWindow<Event, RollingState> window;
     mutable std::mutex recordMutex;
 };
 

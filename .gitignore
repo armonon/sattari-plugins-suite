@@ -48,6 +48,8 @@ docs/iphone/renders/*/fixture-library/
 
 # Local Netlify folder
 .netlify
+third_party/link/
+third_party/.link-*/
 third_party/onnxruntime-osx-universal2-*/
 third_party/onnxruntime-ios-*/
 third_party/onnxruntime-win-*/

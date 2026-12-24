@@ -62,6 +62,10 @@ jobs:
           cmake --version
           & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property displayName
 
+      - name: Ableton Link (tempo link)
+        shell: bash
+        run: scripts/fetch_ableton_link.sh
+
       - name: ONNX Runtime
         id: onnx
         env:

@@ -18,6 +18,8 @@ always | VST3-SDK-MIT.txt                 | third_party/JUCE/modules/juce_audio_
 always | VST3-SDK-base-LICENSE.txt        | third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/base/LICENSE.txt
 always | VST3-SDK-interfaces-LICENSE.txt  | third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/pluginterfaces/LICENSE.txt
 always | VST3-SDK-public-LICENSE.txt      | third_party/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/public.sdk/LICENSE.txt
+always | Ableton-Link-LICENSE.md          | third_party/link/LICENSE.md
+always | asio-Boost-1.0.txt               | third_party/link/modules/asio-standalone/LICENSE_1_0.txt
 always | FLAC-BSD.txt                     | third_party/JUCE/modules/juce_audio_formats/codecs/flac/Flac Licence.txt
 always | Ogg-Vorbis-BSD.txt               | third_party/JUCE/modules/juce_audio_formats/codecs/oggvorbis/Ogg Vorbis Licence.txt
 always | libvorbis-COPYING.txt            | third_party/JUCE/modules/juce_audio_formats/codecs/oggvorbis/libvorbis-1.3.7/COPYING

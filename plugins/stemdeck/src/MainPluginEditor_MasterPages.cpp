@@ -81,6 +81,17 @@ void MainPluginEditor::refreshMasterPages()
         // Only an app Songboard is loaded into has a tempo to follow.
         const bool alone = processorRef.wrapperType == juce::AudioProcessor::wrapperType_Standalone;
         toolsPage.setAvailable (Tools::followHost, ! alone);
+        // Inside another app, that app is the one on the link, and we follow it.
+        const bool canLink = alone && stemdeck::TempoLink::available(), linked = processorRef.isTempoLinkEnabled();
+        const int others = processorRef.getTempoLinkPeers();
+        toolsPage.setOn (Tools::tempoLink, linked);
+        toolsPage.setAvailable (Tools::tempoLink, canLink);
+        toolsPage.button (Tools::tempoLink).setButtonText (! linked ? "Tempo link" : others == 0 ? "Tempo link: no one yet"
+                                                           : "Tempo link: " + juce::String (others) + (others == 1 ? " app" : " apps"));
+        toolsPage.button (Tools::tempoLink).setTooltip (
+            canLink ? "Share tempo and beat with Ableton Live and other Link apps on this network"
+            : alone ? "This build was made without tempo link"
+                    : "The app Songboard is loaded in shares its tempo. Turn on Follow the host");
         toolsPage.setAvailable (Tools::audioSetup, alone);
         // A greyed button says why.
         toolsPage.button (Tools::followHost).setTooltip (alone ? "Only when Songboard runs inside another app. Here it runs on its own"
@@ -223,6 +234,8 @@ void MainPluginEditor::runTool (blk::BlocksToolsView::Tool tool)
         case Tools::exportRekordbox: press (rbxExportButton, false); break;
         case Tools::onGrid:          flip ("beatSync"); break;
         case Tools::followHost:      flip ("hostSync"); break;
+        case Tools::tempoLink:       shareDeviceDelay();
+                                     processorRef.setTempoLinkEnabled (! processorRef.isTempoLinkEnabled()); break;
         case Tools::linkStems:       flip ("stemLink"); break;
         case Tools::hearMic:         flip ("micMonitor"); break;
         case Tools::midiKeys:        flip ("liveInstrument"); break;

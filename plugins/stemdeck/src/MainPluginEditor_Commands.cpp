@@ -59,6 +59,15 @@ void MainPluginEditor::showSettingsMenu()
         });
 }
 
+void MainPluginEditor::shareDeviceDelay()
+{
+#if JucePlugin_Build_Standalone
+    if (auto* holder = juce::StandalonePluginHolder::getInstance())
+        if (auto* device = holder->deviceManager.getCurrentAudioDevice())
+            processorRef.setDeviceDelaySamples (device->getOutputLatencyInSamples());
+#endif
+}
+
 void MainPluginEditor::showAudioSettings()
 {
 #if JucePlugin_Build_Standalone
@@ -120,7 +129,7 @@ std::vector<stemdeck::CommandPalette::Command> MainPluginEditor::buildCommandLis
         ,{ 27, "Guide",               "The four steps to a first mix",      "" }
         ,{ 28, "Undo", "Take back the last change, wherever you made it", "" }
         ,{ 29, "Redo", "Bring back the change you just undid",               "" }
-        ,{ 30, "Keep the last 60 seconds", "Save what played before you pressed Record", "" }
+        ,{ 30, "Keep the last two minutes", "Put what you just played in Arrange, even if Record was off", "" }
         ,{ 31, "Previous take", "Open the take before this one in Arrange", "" }
         ,{ 32, "Next take", "Open the take after this one in Arrange", "" }
         ,{ 33, "Next channel", "Select the next channel", "" }
@@ -475,7 +484,7 @@ void MainPluginEditor::performCommand (int commandId)
         case 29:
             redoLastAction();
             break;
-        case 30: keepRetrospectiveAudio(); break;
+        case 30: keepLastTwoMinutes(); break;
         case 31: selectPerformanceTake (-1); break;
         case 32: selectPerformanceTake (1); break;
         case 33: cycleFocusedSource (1); break;

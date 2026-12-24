@@ -520,6 +520,8 @@ package_bundle() {  # package_bundle <source bundle> <app|au|vst3> <install-dir>
   "$repo_root/scripts/selfcontain_onnx.sh" "$b"
   plist_default "$plist" LSMinimumSystemVersion string "$minos"
   plist_default "$plist" NSHumanReadableCopyright string "$copyright"
+  [[ "$kind" != app ]] || plist_default "$plist" NSLocalNetworkUsageDescription string \
+    "Songboard uses the local network to share tempo with Ableton Live and other Link apps, when you turn on Tempo link."
   [[ "$kind" != app ]] || plist_default "$plist" NSMicrophoneUsageDescription string \
     "Sattari Songboard records the audio inputs you add as channels (microphone, turntable or line in)."
   plutil -lint "$plist" >/dev/null

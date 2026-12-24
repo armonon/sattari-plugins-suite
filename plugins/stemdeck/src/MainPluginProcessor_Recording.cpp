@@ -14,6 +14,7 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
     if (destinationFile.getFullPathName().isEmpty() || isMasterRecording())
         return false;
 
+    keptMaster = juce::File();   // the last take is this one again
     const auto micFile = withSuffix (destinationFile, "-mic");
     if (! masterRecorder.beginRecording (destinationFile))
         return false;
@@ -89,6 +90,9 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
         lastDeckPrintedTargets[(size_t) i] = printedFile;
     }
 
+    // From here to the end of stopMasterRecording the dispatcher is on the take clock.
+    rollingClockHeld.store (true, std::memory_order_release);
+    rollingBlocksSinceResume.store (0, std::memory_order_relaxed);
     // The gate is still closed: prepare event storage without stopping playback.
     // An idle callback does not touch the per-take MIDI/performance state.
     {
@@ -380,6 +384,10 @@ juce::File MainPluginProcessor::stopMasterRecording (bool waitForMasterTail)
                                currentSampleRate,getFloatParam("masterBpm"),endSample);
     startStemPrint (driveLog.finish(), endSample);
     endTakeJournal();   // the take is complete on disk: no crash journal needed
+    // The take's stream is written: rolling capture may run its own clock again. It
+    // holds nothing until its next state copy (serviceRollingCapture).
+    rollingBlocksSinceResume.store (0, std::memory_order_relaxed);
+    rollingClockHeld.store (false, std::memory_order_release);
     return masterFile;
 }
 

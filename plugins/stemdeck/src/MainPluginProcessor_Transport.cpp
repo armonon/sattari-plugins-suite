@@ -344,6 +344,7 @@ void MainPluginProcessor::serviceDeferredActions()
     // (the print drops the take-start latency throughout), so the two stay alike.
     if (! isMasterRecording() && ! isIntentCaptureActive() && hostGraph.followLatencyChanges()) refreshLatencyCompensation();
     if (eventDispatcher != nullptr) eventDispatcher->service();   // drain audio-thread events, resolve UI stamps
+    serviceRollingCapture();                                      // a state copy every few seconds, when on
     const auto now = juce::Time::currentTimeMillis();
     std::erase_if (retiredLibraryPreviews,
                    [now] (const RetiredPreview& retired)
@@ -395,6 +396,7 @@ void MainPluginProcessor::serviceDeferredActions()
 void MainPluginProcessor::timerCallback()
 {
     serviceDeferredActions();
+    serviceTempoLink();
     followFirstSongTempo();
     // A channel still rendering on a grid that is not its song's gets it now.
     bool wanted = false;
@@ -424,7 +426,9 @@ void MainPluginProcessor::noteUserSongLoad (int slot)
         another = another || (d != slot && getDeckPath (d).isNotEmpty());
     const float now = getFloatParam ("masterBpm");
     const bool untouched = std::abs (now - (s.wrote < 0.0f ? kDefaultProjectBpm : s.wrote)) < 0.0005f;
-    const bool taken = isMasterRecording() || getLastArrangementFile() != juce::File();
+    // With others on the tempo link the tempo is everyone's: a song landing here must not
+    // move it.
+    const bool taken = getTempoLinkPeers() > 0 || isMasterRecording() || getLastArrangementFile() != juce::File();
     if (! untouched || taken) { s.settled = true; return; }
     // A second song dropped before the first one's tempo is known: the first still sets
     // it, once, and then it is left alone.
@@ -437,7 +441,7 @@ void MainPluginProcessor::followFirstSongTempo()
     auto& s = firstSongTempo;
     if (s.settled || s.slot < 0) return;
     const float now = getFloatParam ("masterBpm");
-    bool settle = isMasterRecording() || getLastArrangementFile() != juce::File()
+    bool settle = getTempoLinkPeers() > 0 || isMasterRecording() || getLastArrangementFile() != juce::File()
                || std::abs (now - (s.wrote < 0.0f ? kDefaultProjectBpm : s.wrote)) >= 0.0005f;   // the user set one
     for (int d = 0; d < numDecks && ! settle; ++d)
         settle = getFloatParam (deckPrefix (d) + "Play") > 0.5f
@@ -625,7 +629,8 @@ bool MainPluginProcessor::matchDecksToLeader (int leaderIndex, int quantumBeats,
     const bool alreadyMatched = getBoolParam (deckPrefix (leaderIndex) + "Play")
         && getBoolParam ("beatSync")
         && getBoolParam (deckPrefix (leaderIndex) + "Sync");
-    const double bpm = alreadyMatched ? sync.getSnapshot().bpm : leaderGrid.effectiveSourceBpm();
+    // Lining up songs keeps a shared tempo: it is not only ours.
+    const double bpm = alreadyMatched || getTempoLinkPeers() > 0 ? sync.getSnapshot().bpm : leaderGrid.effectiveSourceBpm();
     if (auto* p = apvts.getParameter ("masterBpm")) p->setValueNotifyingHost (p->convertTo0to1 ((float) bpm));
     // Lock the project grid. Which clock drives it (host vs. internal) is the
     // user's "Follow Host Tempo" choice and is deliberately left alone.
