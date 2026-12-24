@@ -41,7 +41,7 @@ protected:
         return made || fail ("The folder could not be created.");
     }
 
-    struct Rendered { bool ok = false; juce::int64 samples = 0; float peak = 0.0f; };
+    struct Rendered { bool ok = false; juce::int64 samples = 0; float peak = 0.0f; double lufs = -300.0, truePeakDb = -300.0; };
     Rendered render (const juce::File& file, double rate, const RenderSource& s, double minimumSeconds,
                      float from, float to, double startSeconds = 0.0)
     {
@@ -49,7 +49,7 @@ protected:
                                    s.expression, startSeconds, 0.0, s.instruments, s.automation);
         job.setControl (control, from, to, [this] { return shouldExit(); });
         job.runJob();
-        return { job.succeeded(), job.renderedSamples(), job.renderedPeak() };
+        return { job.succeeded(), job.renderedSamples(), job.renderedPeak(), job.loudness().integratedLufs, job.loudness().truePeakDb };
     }
 
     std::shared_ptr<ExportControl> control;
@@ -287,8 +287,59 @@ std::vector<std::pair<double, float>> tidiedCurve (const std::vector<std::pair<d
     return kept;
 }
 
+// ── Share page ───────────────────────────────────────────────────────────────
+class ShareJob final : public FolderJob
+{
+public:
+    ShareJob (ShareExport e, std::shared_ptr<ExportControl> c, std::function<void (FolderExportResult)> done)
+        : FolderJob ("Songboard share page", std::move (c), std::move (done)), spec (std::move (e)) {}
+
+private:
+    void run() override
+    {
+        if (! makeFolder (spec.folder)) return;
+        // Rendered whole first: the loudness target needs the whole mix before any of it is written.
+        const auto wav = spec.folder.getChildFile ("mix-rendering.wav");
+        control->setStage ("Rendering the mix");
+        const auto mix = render (wav, spec.sampleRate, spec.mix, 0.0, 0.0f, 0.8f);
+        if (stopped()) return;
+        if (! mix.ok || mix.samples <= 0) { fail ("The mix could not be rendered."); return; }
+        if (mix.peak <= 1.0e-5f) { fail ("This mix is silent, so there is nothing to share."); return; }
+        auto& page = spec.page;
+        page.seconds = result.seconds = (double) mix.samples / spec.sampleRate;
+        page.lufs = result.lufs = mix.lufs; result.truePeakDb = mix.truePeakDb;
+
+        control->setStage ("Making the audio smaller");
+        share::PeakFolder peaks (mix.samples, share::PeakFolder::countFor (page.seconds));
+        const auto audio = share::writeShareAudio (wav, spec.folder, "mix",
+            [this] (float p) { control->progress = 0.8f + 0.19f * p; }, [this] { return stopped(); }, &peaks);
+        wav.deleteFile();
+        if (stopped()) return;
+        if (audio == juce::File()) { fail ("The audio for the page could not be written."); return; }
+        page.audio = audio.getFileName();
+        page.peaks = peaks.bytes();
+        // Nothing on the page may point past the end of the audio.
+        page.tracks.erase (std::remove_if (page.tracks.begin(), page.tracks.end(), [&] (const auto& t) { return t.seconds >= page.seconds; }), page.tracks.end());
+        for (auto& row : page.rows)
+            for (auto& b : row.blocks) { b.start = juce::jlimit (0.0, page.seconds, b.start); b.end = juce::jlimit (0.0, page.seconds, b.end); }
+
+        control->setStage ("Writing the page");
+        const auto index = spec.folder.getChildFile ("index.html");
+        if (! index.replaceWithText (share::page (page), false, false, "\n")
+            || ! spec.folder.getChildFile ("mix.js").replaceWithText (share::dataScript (page), false, false, "\n")
+            || ! spec.folder.getChildFile ("Read me.txt").replaceWithText (share::readMe (page)))
+        { fail ("The page could not be written."); return; }
+        result.mainFile = index;
+        result.files = (int) page.tracks.size();
+    }
+
+    ShareExport spec;
+};
+
 juce::ThreadPoolJob* makeStemExportJob (StemExport e, std::shared_ptr<ExportControl> c, std::function<void (FolderExportResult)> done)
 { return new StemJob (std::move (e), std::move (c), std::move (done)); }
 juce::ThreadPoolJob* makeLiveSetExportJob (LiveSetExport e, std::shared_ptr<ExportControl> c, std::function<void (FolderExportResult)> done)
 { return new LiveSetJob (std::move (e), std::move (c), std::move (done)); }
+juce::ThreadPoolJob* makeShareExportJob (ShareExport e, std::shared_ptr<ExportControl> c, std::function<void (FolderExportResult)> done)
+{ return new ShareJob (std::move (e), std::move (c), std::move (done)); }
 } // namespace stemdeck::offline

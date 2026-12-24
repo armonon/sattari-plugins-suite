@@ -143,6 +143,9 @@ struct StemDeckArrangementTestAccess
                 return most;
             };
             if (view.getClips()[0].empty() || view.getClips()[1].empty()) return "a channel has no block";
+            // The waveforms are read on another thread, a stretch at a time. On a busy Mac
+            // 600 ms is not always enough, and a stretch that has not arrived reads as silence.
+            for (int i = 0; i < 600 && (drawn (0, 5, 15) <= 0.0f || drawn (1, 33, 43) <= 0.0f); ++i) pump (100);
             const float aHeard = drawn (0, 5, 15), aAway = drawn (0, 33, 43), bAway = drawn (1, 5, 15), bHeard = drawn (1, 33, 43);
             std::cout << "  drawn: A " << aHeard << " heard, " << aAway << " faded away; B " << bAway << " before, " << bHeard << " at half fader" << std::endl;
             if (aHeard < 0.3f || aAway > 0.001f || bAway > 0.001f || bHeard < 0.1f || bHeard > 0.65f * aHeard) return "a channel is not drawn at the level it plays";

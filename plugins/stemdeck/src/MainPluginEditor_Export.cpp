@@ -744,6 +744,78 @@ void MainPluginEditor::exportTracklist()
         });
 }
 
+// ── Share page ───────────────────────────────────────────────────────────────
+// What the page shows beside the audio: the tracks, and every block of every row as
+// it stands in Arrange now.
+stemdeck::share::Mix MainPluginEditor::sharePageContents() const
+{
+    using View = ArrangementRecorderView;
+    stemdeck::share::Mix mix;
+    for (const auto& e : arrangementTracklist (0.0).entries) mix.tracks.push_back ({ e.seconds, e.title, e.artist });
+    mix.also = arrangementTracklist (0.0).alsoHeard;
+    bool assumed = false;
+    mix.bpm = arrangementPerformedBpm (assumed);
+    mix.tempoMoved = arrangementView.performedTempoVaried();
+    mix.made = juce::Time::getCurrentTime().formatted ("%d %B %Y").trimCharactersAtStart ("0");
+    for (int pass = 0; pass < 2; ++pass)                       // stems first, as on the Arrange screen
+        for (int lane = 0; lane < View::numLanes; ++lane)
+        {
+            const auto& track = arrangementView.getTrackState (lane);
+            if ((track.type == View::TrackType::StemLayer) != (pass == 0) || lane == View::masterLane || ! arrangementView.laneAudible (lane)) continue;
+            if (arrangementView.isSilent (lane)) continue;                 // a mic nobody used is not a row
+            std::map<int, stemdeck::share::Row> parts;             // by source channel, as the Live set does
+            for (const auto& clip : arrangementView.getClips()[(size_t) lane])
+            {
+                MixdownClip m;
+                if (clip.label == "Recorded send return" || ! mixdownClipFor (lane, clip, m)) continue;
+                const bool stem = clip.performed != nullptr;
+                auto& row = parts[stem ? clip.sourceChannel : -1];
+                row.name = plainLaneName (track.name);
+                row.stem = stem ? juce::jlimit (0, 3, clip.performed->stem) : -1;
+                row.channel = stem ? letterOf (clip.sourceChannel) : juce::String();
+                row.blocks.push_back ({ m.timelineStart, m.timelineStart + m.length, m.fadeIn, m.fadeOut,
+                                        trackOf (songLabel (clip.label.isNotEmpty() ? clip.label : clip.file.getFileNameWithoutExtension())) });
+            }
+            for (auto& [channel, row] : parts) mix.rows.push_back (std::move (row));
+        }
+    return mix;
+}
+
+void MainPluginEditor::exportSharePage()
+{
+    if (exportIsBusy()) return;
+    auto plan = buildArrangementExportPlan ({});
+    if (plan->empty()) { showExportResult ("There is nothing in the arrangement to export yet.", true); return; }
+    off::ShareExport e;
+    e.sampleRate = processorRef.getRecordingSampleRate();
+    e.mix.clips = plan->clips; e.mix.notes = plan->midiNotes; e.mix.expression = plan->midiExpression; e.mix.instruments = plan->midiInstruments;
+    e.mix.automation = plan->midiAutomation; e.mix.gains = plan->midiGains; e.mix.midiBpm = plan->midiBpm; e.mix.master = plan->master;
+    e.page = sharePageContents();
+    chooseExportDestination ("Name the folder for the share page", exportFolderSuggestion().getChildFile (juce::String (kDefaultTitle) + " Share"), {},
+        [safe = juce::Component::SafePointer<MainPluginEditor> (this), e = std::move (e)] (juce::File chosen) mutable
+        {
+            if (safe == nullptr || safe->exportIsBusy()) return;
+            e.folder = chosen.exists() ? chosen.getNonexistentSibling() : chosen;
+            e.page.title = chosen.getFileName().endsWithIgnoreCase (" share") ? chosen.getFileName().dropLastCharacters (6) : chosen.getFileName();
+            auto control = safe->beginExport ("Making the share page");
+            safe->uiWorkPool.addJob (off::makeShareExportJob (std::move (e), control, [safe] (off::FolderExportResult r)
+            {
+                if (safe == nullptr) return;
+                safe->activeExport.reset();
+                if (r.cancelled)  safe->showExportResult ("Cancelled. No share page was kept.", false);
+                else if (! r.ok)  safe->showExportResult (r.problem, true);
+                else
+                {
+                    juce::int64 bytes = 0;
+                    for (const auto& f : r.folder.findChildFiles (juce::File::findFiles, false)) bytes += f.getSize();
+                    safe->showExportResult ("Wrote the share page: " + SessionExport::timeText (r.seconds) + ", " + juce::File::descriptionOfSizeInBytes (bytes)
+                                            + ". Open index.html to hear it, or upload the whole folder to a web host.", false, r.mainFile);
+                }
+                if (safe->onExportFinished) safe->onExportFinished (r.ok, r.mainFile);
+            }), true);
+        });
+}
+
 // ── The page ─────────────────────────────────────────────────────────────────
 void MainPluginEditor::showExportCenter()
 {
@@ -804,6 +876,7 @@ void MainPluginEditor::refreshExportPage()
     f.can[Page::stems] = ready && exportHasParts;
     f.can[Page::liveSet] = ready;
     f.can[Page::tracklist] = ready && ! exportList.entries.empty();
+    f.can[Page::sharePage] = ready;
     f.can[Page::package] = ! recording;
     f.can[Page::saveProject] = true;
     f.can[Page::bounce] = ready;
@@ -864,6 +937,7 @@ void MainPluginEditor::wireExportPage()
             case Page::stems:         exportMixStems(); break;
             case Page::liveSet:       exportLiveSet(); break;
             case Page::tracklist:     exportTracklist(); break;
+            case Page::sharePage:     exportSharePage(); break;
             case Page::package:       exportSessionPackage(); break;
             case Page::saveProject:   saveProject(); break;
             case Page::bounce:        bounceArrangementEdits(); exportListStamp = 0; showExportResult (recordStatus.getText(), false); break;

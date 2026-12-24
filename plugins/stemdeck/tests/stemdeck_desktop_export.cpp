@@ -10,6 +10,11 @@
 //            paths; then played by a small stand-in for Live (clip, fade, gain, fader,
 //            warp markers, tempo) and compared with the stems
 //   cue      parsed: times are the handovers of the arrangement, and follow an edit
+//   share    the page folder: the audio decodes to the mix's length and level, mix.js parses
+//            and its tracks and rows are the arrangement's, the page names every track;
+//            the pure text (escaping, a title that looks like markup) is checked too.
+//            With a picture folder, a copy is left there as "share-sample" to open.
+//            No browser is run here.
 //   cancel   leaves no folder behind, and an existing mix file as it was
 //   page     every control has a name, a tooltip and a real hit target; nothing overlaps
 // Ableton Live itself is not run.
@@ -17,7 +22,9 @@
 #include "MainPluginEditor.h"
 #include "AbletonSet.h"
 #include "ArrangementMixdownJob.h"
+#include "SharePage.h"
 #include <iostream>
+#include <set>
 
 [[noreturn]] static void finish (int code) { std::cout.flush(); std::cerr.flush(); std::_Exit (code); }
 
@@ -362,6 +369,9 @@ struct StemDeckArrangementTestAccess
         const double first = checkCue (out.getChildFile ("My Mix.cue"), "My Mix.wav", Page::tracklist);
         if (generated) check (first > 52.0 && first < 60.0, "the handover is where B has more of the mix than A: " + juce::String (first, 2) + " s");
 
+        // ── Share page ──────────────────────────────────────────────────────
+        checkShare (out.getChildFile ("My Mix Share"), mix, first);
+
         // ── An edit: every stem handed over 8 s later, and echo on one lane ──
         for (int lane = 0; lane < View::numLanes; ++lane)
             if (view.getTrackState (lane).type == View::TrackType::StemLayer)
@@ -395,6 +405,7 @@ struct StemDeckArrangementTestAccess
                "a cancelled mix leaves the file that was there");
         const auto gone = out.getChildFile ("Gone Stems");
         check (! press (Page::stems, gone, true).ok && ! gone.exists(), "cancelled stems leave no folder");
+        check (! press (Page::sharePage, out.getChildFile ("Gone Share"), true).ok && ! out.getChildFile ("Gone Share").exists(), "a cancelled share page leaves no folder");
         check (! press (Page::liveSet, out.getChildFile ("Gone Project"), true).ok && ! out.getChildFile ("Gone Project").exists(), "a cancelled Live set leaves no folder");
         int strays = 0;
         for (const auto& f : out.findChildFiles (juce::File::findFiles, false, "*")) if (f.getFileName().contains ("temp")) ++strays;
@@ -407,6 +418,102 @@ struct StemDeckArrangementTestAccess
         check (! e.exportPage.isVisible() && e.blocksArrange.isVisible(), "Back returns to Arrange");
         e.showExportCenter(); e.selectPrimarySurface (MainPluginEditor::PrimarySurface::perform); pump (100);
         check (! e.exportPage.isVisible(), "choosing another screen closes the page");
+    }
+
+    void checkShare (const juce::File& folder, const juce::AudioBuffer<float>& mix, double handover)
+    {
+        namespace share = stemdeck::share;
+        const auto done = press (Page::sharePage, folder);
+        check (done.ok && done.file == folder.getChildFile ("index.html") && done.file.existsAsFile(), "share page exported");
+        const auto script = folder.getChildFile ("mix.js").loadFileAsString();
+        const auto data = juce::JSON::parse (script.fromFirstOccurrenceOf ("=", false, false).upToLastOccurrenceOf (";", false, false));
+        check (script.startsWith ("window.SONGBOARD_MIX = ") && data.isObject() && ! script.containsChar ('<'), "share page: mix.js is one object, with no markup in it");
+        const auto audio = folder.getChildFile (data["audio"].toString());
+        const auto heard = read (audio);
+        const double seconds = (double) data["seconds"], mixSeconds = mix.getNumSamples() / rate;
+        check (audio.existsAsFile() && heard.getNumSamples() > 0, "share page: " + audio.getFileName() + " decodes (" + juce::File::descriptionOfSizeInBytes (audio.getSize())
+                                                                      + " against " + juce::File::descriptionOfSizeInBytes ((juce::int64) (mix.getNumSamples() * 6)) + " as a 24-bit WAV)");
+        juce::AudioFormatManager formats; formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (audio));
+        const double heardSeconds = reader != nullptr ? (double) reader->lengthInSamples / reader->sampleRate : 0.0;
+        check (std::abs (seconds - mixSeconds) < 0.01 && std::abs (heardSeconds - mixSeconds) < 0.1,
+               "share page: the audio is as long as the mix (" + juce::String (heardSeconds, 2) + " s against " + juce::String (mixSeconds, 2) + " s)");
+        // A lossy file is not the mix sample for sample. Its level over each 10 s must be the mix's.
+        double worst = 0.0;
+        if (reader != nullptr && std::abs (reader->sampleRate - rate) < 1.0)
+            for (int from = 0; from + (int) (10 * rate) <= juce::jmin (mix.getNumSamples(), heard.getNumSamples()); from += (int) (10 * rate))
+            {
+                const double a = mix.getRMSLevel (0, from, (int) (10 * rate)), b = heard.getRMSLevel (0, from, (int) (10 * rate));
+                if (a > 1.0e-4) worst = juce::jmax (worst, std::abs (juce::Decibels::gainToDecibels (b / a)));
+            }
+        check (worst < 0.3, "share page: every 10 s of the audio is at the mix's level, within " + juce::String (worst, 2) + " dB");
+        const double db = difference (mix, heard);
+        std::cout << "        the audio against the mix WAV: " << juce::String (db, 1) << " dB apart (lossy unless FLAC; not graded)" << std::endl;
+
+        const auto list = e.arrangementTracklist (0.0);
+        const auto* tracks = data["tracks"].getArray();
+        bool same = tracks != nullptr && tracks->size() == (int) list.entries.size();
+        for (int i = 0; same && i < tracks->size(); ++i)
+            same = std::abs ((double) (*tracks)[i]["t"] - list.entries[(size_t) i].seconds) < 0.002 && (*tracks)[i]["title"].toString() == list.entries[(size_t) i].title
+                && (*tracks)[i]["artist"].toString() == list.entries[(size_t) i].artist;
+        check (same && tracks->size() == 2 && std::abs ((double) (*tracks)[1]["t"] - handover) < 0.002, "share page: the tracks and their times are the cue sheet's");
+
+        int blocks = 0, wanted = 0; bool placed = true, stems = true; std::set<juce::String> seen;
+        const auto* rows = data["rows"].getArray();
+        for (int lane = 0; lane < View::numLanes; ++lane)
+            for (const auto& c : e.arrangementView.getClips()[(size_t) lane])
+            {
+                View::LaneClip copy = c; stemdeck::offline::MixdownClip m;
+                if (e.arrangementView.getTrackState (lane).type != View::TrackType::StemLayer || ! e.arrangementView.laneAudible (lane) || ! e.mixdownClipFor (lane, copy, m)) continue;
+                ++wanted;
+                bool found = false;
+                if (rows != nullptr)
+                    for (const auto& r : *rows)
+                        if ((int) r["stem"] == c.performed->stem && r["channel"].toString() == juce::String::charToString ((juce::juce_wchar) ('A' + c.sourceChannel)))
+                            for (const auto& b : *r["blocks"].getArray())
+                                found = found || (std::abs ((double) b[0] - m.timelineStart) < 0.002 && std::abs ((double) b[1] - juce::jmin (seconds, m.timelineStart + m.length)) < 0.002);
+                placed = placed && found;
+            }
+        if (rows != nullptr)
+            for (const auto& r : *rows)
+            {
+                const int stem = r["stem"]; blocks += r["blocks"].size();
+                if (stem >= 0) { stems = stems && r["name"].toString() == stemdeck::blocks::stemName (stem); seen.insert (r["name"].toString() + r["channel"].toString()); }
+                std::cout << "        " << r["name"].toString() << " " << r["channel"].toString() << ": " << r["blocks"].size() << " blocks" << std::endl;
+            }
+        check (wanted > 0 && placed && blocks >= wanted, "share page: all " + juce::String (wanted) + " stem blocks are on it, at their places");
+        check (stems && seen.size() == 8, "share page: a row for each stem of each channel, named as in Arrange (" + juce::String ((int) seen.size()) + ")");
+        const auto* peaks = data["peaks"].getArray();
+        int top = 0; bool inRange = peaks != nullptr;
+        if (peaks != nullptr) for (const auto& v : *peaks) { top = juce::jmax (top, (int) v); inRange = inRange && (int) v >= 0 && (int) v <= 255; }
+        check (inRange && peaks->size() == share::PeakFolder::countFor (seconds) && top > 40, "share page: " + juce::String (peaks != nullptr ? peaks->size() : 0) + " level values for the waveform");
+
+        const auto html = done.file.loadFileAsString();
+        bool named = html.contains ("<title>My Mix</title>") && ! html.contains ("{{");
+        for (const auto& t : list.entries) named = named && html.contains (share::escaped (t.title));
+        check (named && html.contains ("src=\"mix.js\"") && ! html.contains ("http://") && ! html.contains ("https://"),
+               "share page: index.html names the mix and every track, and loads nothing from anywhere else");
+        check (folder.getChildFile ("Read me.txt").loadFileAsString().contains (audio.getFileName()) && folder.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 4,
+               "share page: four files, and the notes name them");
+
+        // The text on its own: names that look like markup stay words.
+        share::Mix odd;
+        odd.title = "<script>alert(1)</script> & \"Friends\" {{TRACKS}}"; odd.audio = "mix.m4a"; odd.seconds = 3725.0; odd.bpm = 124.04;
+        odd.tracks = { { 0.0, "</li><img src=x onerror=alert(1)>", "A & B" }, { 3600.4, "Late", {} } };
+        odd.rows = { { "Vocals", "A", 0, { { 0.0, 10.0, 1.0, 2.0, "</script>" }, { 5.0, 5.0, 0, 0, "empty" } } } };
+        const auto page = share::page (odd), js = share::dataScript (odd);
+        check (! page.contains ("<script>alert") && ! page.contains ("<img") && page.contains ("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Friends&quot; {{TRACKS}}")
+               && page.contains ("1:00:00") && page.contains ("1:02:05"), "share page: a title or track that looks like markup is written as words");
+        const auto back = juce::JSON::parse (js.fromFirstOccurrenceOf ("=", false, false).upToLastOccurrenceOf (";", false, false));
+        check (! js.containsChar ('<') && back["title"].toString() == odd.title && back["names"][0].toString() == "</script>" && back["rows"][0]["blocks"].size() == 1
+               && (double) back["bpm"] == 124.04, "share page: mix.js keeps such names whole and drops an empty block");
+
+        if (pictures != juce::File())
+        {
+            const auto sample = pictures.getChildFile ("share-sample"); sample.deleteRecursively();
+            folder.copyDirectoryTo (sample);
+            std::cout << "        a copy to open: " << sample.getChildFile ("index.html").getFullPathName() << std::endl;
+        }
     }
 
     double checkCue (const juce::File& file, const juce::String& wav, Page::Action a)

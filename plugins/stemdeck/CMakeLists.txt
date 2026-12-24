@@ -156,6 +156,7 @@ sattari_add_plugin(
         src/AnalysisCache.cpp
         src/ArrangementBuilder.cpp
         src/ArrangementExportJobs.cpp
+        src/ShareAudio.cpp
         src/ArrangementView.cpp
         src/BeatSyncEngine.cpp
         src/ChunkedAudioFile.cpp

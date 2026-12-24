@@ -59,6 +59,7 @@
 struct StemDeckArrangementTestAccess;
 class MobileArrangementView;
 
+namespace stemdeck::share { struct Mix; }                                                       // SharePage.h
 namespace stemdeck::offline { struct ExportControl; struct MixdownClip; struct MixdownRedrive; }   // ArrangementMixdownJob.h
 
 class MainPluginEditor final : public juce::AudioProcessorEditor,
@@ -1248,6 +1249,8 @@ private:
     void exportMixStems();
     void exportLiveSet();
     void exportTracklist();
+    void exportSharePage();
+    stemdeck::share::Mix sharePageContents() const;
     double arrangementStamp() const;
     void wireExportPage();
     void layoutExportPage();

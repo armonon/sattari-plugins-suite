@@ -19,6 +19,7 @@
 
 #include "AbletonSet.h"
 #include "ArrangementMixdownJob.h"
+#include "SharePage.h"
 
 namespace stemdeck::offline
 {
@@ -42,6 +43,7 @@ struct FolderExportResult
     int files = 0, leftOut = 0;                // stems, or clips; silent lanes not written
     double sumErrorDb = 0.0;                   // stems only: their sum against the mix before the limiter
     double seconds = 0.0;
+    double lufs = -300.0, truePeakDb = -300.0; // share page only: the mix as written
     juce::String problem;
 };
 
@@ -79,10 +81,21 @@ struct LiveSetExport
     std::vector<std::pair<double, juce::String>> markers;
 };
 
+// SHARE PAGE (SharePage.h). The finished mix, master and limiter included, as one
+// compressed file, beside a web page that plays it and shows the tracks and stem rows.
+struct ShareExport
+{
+    juce::File folder;                         // must not exist yet
+    double sampleRate = 48000.0;
+    RenderSource mix;                          // every lane, with the mix's own master settings
+    share::Mix page;                           // title, tracks and rows; the job fills in the audio, length and level
+};
+
 // Fewer points for the same line, within `tolerance`, then enough of them on long
 // slopes that a host which curves between points stays close to it.
 std::vector<std::pair<double, float>> tidiedCurve (const std::vector<std::pair<double, float>>&, float tolerance = 0.002f, float longestStep = 0.04f);
 
 juce::ThreadPoolJob* makeStemExportJob (StemExport, std::shared_ptr<ExportControl>, std::function<void (FolderExportResult)> onDone);
 juce::ThreadPoolJob* makeLiveSetExportJob (LiveSetExport, std::shared_ptr<ExportControl>, std::function<void (FolderExportResult)> onDone);
+juce::ThreadPoolJob* makeShareExportJob (ShareExport, std::shared_ptr<ExportControl>, std::function<void (FolderExportResult)> onDone);
 } // namespace stemdeck::offline

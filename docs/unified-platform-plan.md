@@ -159,8 +159,27 @@ they decide whether a performer can use it on stage at all.
 
 ### Phase 7: Web (2 to 3 weeks)
 
-A share page: an exported mix plays in the browser with its tracklist and a
-stem-coloured timeline. A full web version of the app means porting the engine to
+**The share page is built (2026-12-24).** Export > Share page writes a folder: `index.html`,
+`mix.js`, the mix as AAC (`mix.m4a`, 256 kbit/s; FLAC where the system has no AAC
+encoder) and a read-me. The page plays the mix, lists the tracks with the times each takes
+over, and draws every stem block of every channel in its stem colour with fades as
+slants. Press a track, a marker or the timeline to jump; "Copy link" gives an address that
+starts at that moment (`#t=754`). Day and night pages: it follows the system and the
+Night button overrides that. It works opened from disk or uploaded to any web host, and
+loads nothing from anywhere else. `SharePage.h`, `SharePageTemplate.h`, `ShareAudio.cpp`.
+
+- Checked: `StemDeckDesktopExport` presses the real button on a generated two-song take and
+  reads the folder back (audio length and level, tracks, rows, escaping, cancel). The page
+  was run in the in-app browser (Chromium) with a sample folder, desktop and phone width,
+  day and night: play, pause, track and marker jumps, timeline drag, slider, arrow keys,
+  space, a link to a moment.
+- Not checked: Safari, Firefox, a real phone, a real web host, a real mix, Windows (FLAC
+  path compiles there but was not run). A host must answer range requests for jumping to
+  work; ordinary hosts do.
+- There is no upload from the app and no hosting: the user puts the folder online. Anyone
+  with the link can save the audio.
+
+A full web version of the app means porting the engine to
 WebAssembly with a different model runtime. That is a separate multi-month project and
 is not recommended before the four native platforms are released.
 

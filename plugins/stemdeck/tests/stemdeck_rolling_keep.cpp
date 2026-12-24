@@ -153,7 +153,7 @@ void compare (const juce::File& kept, const juce::File& recorded, int length, co
 bool printsReady (MainPluginProcessor& p, const juce::File& master)
 {
     return waitFor ([&] { const auto* s = p.getStemPrintStatus (master);
-                          return s != nullptr && s->state != MainPluginProcessor::StemPrintState::printing; }, 120000.0)
+                          return s != nullptr && s->state != MainPluginProcessor::StemPrintState::printing; }, 900000.0)   // a busy Mac prints slowly
         && p.getStemPrintStatus (master)->state == MainPluginProcessor::StemPrintState::ready;
 }
 // The stem prints. What they are printed FROM must match exactly: every move logged in

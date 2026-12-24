@@ -13,7 +13,7 @@ namespace stemdeck::blocks
 class BlocksExportView final : public juce::Component
 {
 public:
-    enum Action { mix, mixAtTempo, stems, liveSet, tracklist, package, saveProject, bounce, lastRecording, numActions };
+    enum Action { mix, mixAtTempo, stems, liveSet, tracklist, package, saveProject, bounce, lastRecording, sharePage, numActions };
     static constexpr int kTargets = 4, kRows = 5;      // loudness choices match the "exportLoudness" choices
 
     struct Facts
@@ -58,7 +58,8 @@ public:
             { package,       "Whole session",    "Export the whole session",       "A folder with the project and every file it uses" },
             { saveProject,   "Save project",     "Save the project",               "Save this mix so you can come back to it" },
             { bounce,        "Bounce edits",     "Bounce the arrangement edits",   "Write each edited channel as a new audio file" },
-            { lastRecording, "Last recording",   "Show the last recording",        "" } };  // tooltip set below: it names the file manager
+            { lastRecording, "Last recording",   "Show the last recording",        "" },   // tooltip set below: it names the file manager
+            { sharePage,     "Share page",       "Make a web page that plays the mix", "A folder with a web page that plays the mix and shows its tracks and stems. Open it, or upload it to a web host." } };
         static_assert (std::size (entries) == numActions);
         for (const auto& e : entries)
         {
@@ -109,9 +110,9 @@ public:
             const bool on = f.can[i] && ! (f.running && i != saveProject && i != lastRecording);
             buttons[i]->setEnabled (on);
             // A greyed button says why in its tooltip, not only in the row's words.
-            const int row = i <= mixAtTempo ? 0 : i == stems ? 1 : i == liveSet ? 2 : i == tracklist ? 3 : 4;
+            const int row = i <= mixAtTempo ? 0 : i == stems ? 1 : i == liveSet ? 2 : i == tracklist || i == sharePage ? 3 : 4;
             buttons[i]->setTooltip (! on && f.running ? juce::String ("Wait for the export that is running, or cancel it")
-                                  : ! on && f.blocked[(size_t) row].isNotEmpty() ? f.blocked[(size_t) row]
+                                  : ! on && f.blocked[(size_t) (i == sharePage ? 0 : row)].isNotEmpty() ? f.blocked[(size_t) (i == sharePage ? 0 : row)]
                                   : hints[i]);
         }
         for (int t = 0; t < kTargets; ++t) { loudness[(size_t) t].setOn (f.loudness == t); }       // a running export keeps the choice it started with
@@ -169,7 +170,7 @@ public:
             auto card = r[(size_t) i].reduced (T::gap10, T::gap6);
             const bool both = i == 0;
             const auto c = L::columns (card, { L::Item::flexible (180, 300, 1.0f, 9, T::gap10),
-                                               L::Item::fixed (both ? kButton * 2 + T::gap5 : i == 4 ? kButton * 2 + T::gap5 : kButton, 10, 0) });
+                                               L::Item::fixed (i == 1 || i == 2 ? kButton : kButton * 2 + T::gap5, 10, 0) });
             words[(size_t) i] = c[0];
             auto side = c[1];
             if (i == 4)
@@ -189,7 +190,8 @@ public:
                 for (int t = 0; t < kTargets; ++t) loudness[(size_t) t].setBounds (chips[(size_t) t]);
                 continue;
             }
-            buttons[(size_t) (i == 1 ? stems : i == 2 ? liveSet : tracklist)]->setBounds (side.withSizeKeepingCentre (side.getWidth(), juce::jmin (side.getHeight(), 42)));
+            if (i == 3) { pair (side.withSizeKeepingCentre (side.getWidth(), juce::jmin (side.getHeight(), 42)), *buttons[tracklist], *buttons[sharePage]); continue; }
+            buttons[(size_t) (i == 1 ? stems : liveSet)]->setBounds (side.withSizeKeepingCentre (side.getWidth(), juce::jmin (side.getHeight(), 42)));
         }
     }
 
@@ -209,12 +211,12 @@ public:
                     : facts.tempo.isEmpty() ? juce::String ("Made from your arrangement as it is now.") : "Made from your arrangement as it is now. " + facts.tempo + ".",
                     line, juce::Justification::centredLeft, true);
 
-        static constexpr const char* titles[] { "Final mix", "Mix stems", "Ableton Live set", "Tracklist and cue sheet", "Session" };
+        static constexpr const char* titles[] { "Final mix", "Mix stems", "Ableton Live set", "Tracklist and share page", "Session" };
         static constexpr const char* details[] {
             "One stereo WAV with your master level, effects and limiter. Choose how loud: as you played it, or -16, -14 or -9 LUFS.",
             "One WAV per stem, all the same length. They add up to the mix before auto master and the limiter.",
             "Your blocks as clips to keep editing, with fades, names and colours. No master effects.",
-            "The tracks and when each one takes over, as text and as a .cue file for the mix.",
+            "The tracks and their times, as text and a .cue file. Or a web page that plays the mix.",
             "Take the whole project with you, or keep a copy here." };
         for (size_t i = 0; i < rows.size(); ++i)
         {
