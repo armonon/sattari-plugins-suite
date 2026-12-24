@@ -532,6 +532,47 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
         ed2.reset();
     }
     {
+        // More: the main screen starts with the knobs, their modes and shaping, the levels,
+        // scenes and A/B. Quality, Key, Scale, Expression, Morph, Smart Lock, Copy and Match
+        // are folded behind More: hidden, never removed, and the choice is saved with the session.
+        VocalEngineProcessor p;
+        auto ed = makeEditor (p);
+        pump (5);
+        auto* more = dynamic_cast<juce::Button*> (find (ed.get(), [] (juce::Component* c) { return c->getTitle() == "More controls"; }));
+        const juce::StringArray folded { "Quality", "Key", "Scale", "Expression", "Morph amount", "Morph target", "Copy", "Match" };
+        auto shownCount = [&]
+        {
+            int n = 0, total = 0;
+            walk (ed.get(), [&] (juce::Component* c)
+            {
+                const bool named = folded.contains (c->getTitle()) || (dynamic_cast<juce::Button*> (c) != nullptr && folded.contains (static_cast<juce::Button*> (c)->getButtonText()));
+                const bool smartLock = dynamic_cast<juce::ToggleButton*> (c) != nullptr && c->getTitle().startsWith ("Smart Lock");
+                if (! named && ! smartLock) return;
+                ++total;
+                bool shown = true;
+                for (auto* a = c; a != nullptr && a != ed.get(); a = a->getParentComponent()) shown = shown && a->isVisible();
+                if (shown && ! c->getBounds().isEmpty()) ++n;
+            });
+            return std::pair { n, total };
+        };
+        const auto before = shownCount();
+        if (more != nullptr) { more->triggerClick(); pump (5); }
+        const auto after = shownCount();
+        juce::MemoryBlock saved;
+        p.getStateInformation (saved);
+        ed.reset();
+        VocalEngineProcessor q;
+        q.setStateInformation (saved.getData(), (int) saved.getSize());
+        auto ed2 = makeEditor (q);
+        pump (5);
+        auto* more2 = dynamic_cast<juce::Button*> (find (ed2.get(), [] (juce::Component* c) { return c->getTitle() == "More controls"; }));
+        check (more != nullptr && before.first == 0 && after.first == after.second && after.second >= 8 + NumSmartLocks
+                   && q.editorMore.load() == 1 && more2 != nullptr && more2->getToggleState(),
+               juce::String::formatted ("More: the main screen folds away %d controls (Quality, Key, Scale, Expression, Morph, Smart Lock, Copy, Match); "
+                                        "%d shown before, %d after one click; the choice is saved with the session", after.second, before.first, after.first));
+        ed2.reset();
+    }
+    {
         // Text contrast (WCAG 2.1 AA, 4.5:1 for normal text) for every text colour on every
         // surface it is drawn on, main screen and Scope panel.
         auto lum = [] (juce::Colour c)
@@ -639,10 +680,13 @@ std::printf ("== Editor fixes (REVIEW-v0.3 B2, U1-U8, minor UI)\n");
                 pump (2);
                 if (auto problems = layoutProblems (knobNames[k]); problems.isNotEmpty()) layout.add (problems);
             }
+        auto* moreButton = dynamic_cast<juce::Button*> (find (ed.get(), [] (juce::Component* c) { return c->getTitle() == "More controls"; }));
+        if (moreButton != nullptr) { moreButton->triggerClick(); pump (5); }
+        if (auto problems = layoutProblems ("Detailed with More"); problems.isNotEmpty()) layout.add (problems);
         if (assistantButton != nullptr) { assistantButton->triggerClick(); pump (5); }
-        if (auto problems = layoutProblems ("Detailed with the Assistant"); problems.isNotEmpty()) layout.add (problems);
-        check (details != nullptr && assistantButton != nullptr && stripsShown == 1 && layout.isEmpty(),   // Detailed shows the selected knob's strip
-               "U9: no control on the main screen overlaps another or leaves the window (Simple, Detailed, Assistant open)"
+        if (auto problems = layoutProblems ("Detailed with More and the Assistant"); problems.isNotEmpty()) layout.add (problems);
+        check (details != nullptr && moreButton != nullptr && assistantButton != nullptr && stripsShown == 1 && layout.isEmpty(),   // Detailed shows the selected knob's strip
+               "U9: no control on the main screen overlaps another or leaves the window (Simple, Detailed, More, Assistant open)"
                    + (layout.isEmpty() ? juce::String() : ": " + layout.joinIntoString (" | ").substring (0, 600)));
         ed.reset();
     }

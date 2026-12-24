@@ -373,7 +373,9 @@ struct Frame
 enum class TriggerSource { Dry, Output, Free };
 
 // Fills `f` from the tap. Returns false when no complete frame is available yet.
-inline bool capture (const Tap& tap, double sampleRate, double msPerDiv, TriggerSource source, PitchReader& pitch, Frame& f)
+// readPitch false keeps f's previous pitch readings (the pitch analysis is most of the cost;
+// a live view can read pitch a few times a second and the waveform every frame).
+inline bool capture (const Tap& tap, double sampleRate, double msPerDiv, TriggerSource source, PitchReader& pitch, Frame& f, bool readPitch = true)
 {
     if (sampleRate <= 0.0) return false;
     pitch.prepare (sampleRate);
@@ -388,8 +390,8 @@ inline bool capture (const Tap& tap, double sampleRate, double msPerDiv, Trigger
 
     f.dryLevels = measure (f.dry.data() + total - levelSamples, levelSamples);
     f.outLevels = measure (f.out.data() + total - levelSamples, levelSamples);
-    f.dryPitch = f.dryLevels.hasSignal() ? pitch.read (f.dry.data(), total) : Pitch {};
-    f.outPitch = f.outLevels.hasSignal() ? pitch.read (f.out.data(), total) : Pitch {};
+    if (readPitch || ! f.dryLevels.hasSignal()) f.dryPitch = f.dryLevels.hasSignal() ? pitch.read (f.dry.data(), total) : Pitch {};
+    if (readPitch || ! f.outLevels.hasSignal()) f.outPitch = f.outLevels.hasSignal() ? pitch.read (f.out.data(), total) : Pitch {};
 
     const int latestStart = total - (int) std::ceil (f.span) - 1;
     f.triggered = false;

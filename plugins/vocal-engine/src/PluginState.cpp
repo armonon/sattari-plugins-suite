@@ -93,6 +93,7 @@ void VocalEngineProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("scene", scenes.index, nullptr);
     if (const int w = editorWidth.load(); w > 0) state.setProperty ("editorWidth", w, nullptr);   // optional; older builds ignore it
     if (editorDetails.load() != 0) state.setProperty ("editorDetails", 1, nullptr);                 // optional, as above
+    if (editorMore.load() != 0) state.setProperty ("editorMore", 1, nullptr);                       // optional, as above
     state.setProperty ("ab", comparisons.index, nullptr);
     state.addChild (snapshot(), -1, nullptr);
     juce::ValueTree sceneStates ("SCENES"), abStates ("COMPARISONS");
@@ -370,6 +371,7 @@ juce::Result VocalEngineProcessor::restoreStateInternal (const void* data, int s
     if (const auto w = state.getProperty ("editorWidth"); (w.isInt() || w.isInt64()) && (juce::int64) w > 0 && (juce::int64) w <= 8192)
         editorWidth.store ((int) w);
     editorDetails.store (state.getProperty ("editorDetails").isInt() && (int) state.getProperty ("editorDetails") == 1 ? 1 : 0);
+    editorMore.store (state.getProperty ("editorMore").isInt() && (int) state.getProperty ("editorMore") == 1 ? 1 : 0);
 
     const juce::ScopedLock lock (storageLock);
     restore (live, preset);

@@ -37,6 +37,13 @@ public:
         for (auto& d : diffuseL) d.prepare ((int) (sr * 0.02) + 8);
         for (auto& d : diffuseR) d.prepare ((int) (sr * 0.02) + 8);
         erLine.prepare ((int) (sr * 0.12) + 8);
+        for (size_t i = 0; i < diffuseLen.size(); ++i) diffuseLen[i] = (int) (diffuseMs[i] * 0.001 * sr);
+        // Every buffer the network writes: once this many samples of zeros have gone into all of
+        // them, the whole network holds zeros.
+        horizon = erLine.mask + 1;
+        for (auto& d : delays) horizon = std::max (horizon, d.mask + 1);
+        for (auto& d : diffuseL) horizon = std::max (horizon, d.mask + 1);
+        for (auto& d : diffuseR) horizon = std::max (horizon, d.mask + 1);
         lengthCoef = poleCoef (sr, 250.0);
         lastLowCut = -1.0f;
         reset();
@@ -50,6 +57,7 @@ public:
         erLine.reset();
         lowCutL.reset(); lowCutR.reset();
         damping.fill (0.0f);
+        zeroRun = horizon;   // reset() leaves every buffer empty
         lfoPhase = { 0.0f, 0.13f, 0.27f, 0.41f, 0.55f, 0.69f, 0.83f, 0.97f };
         primed = false;
     }
@@ -87,22 +95,54 @@ public:
         const float lfoInc = 1.0f / (float) sr;
         const float erLevel = juce::jlimit (0.0f, 1.0f, s.early);
         const float w = juce::jlimit (0.0f, 1.0f, s.width);
+
+        // Nothing in and nothing left in the network (an unused send, or a tail long since
+        // gone): the loop below would output zeros, so only its smoothers and LFOs advance,
+        // exactly as they would have. A ring of zeros reads the same wherever its write
+        // position stands, so skipping the pushes changes nothing later either.
+        if (zeroRun >= horizon && silentInput (inL, inR, n))
+        {
+            for (int i = 0; i < n; ++i)
+                for (int k = 0; k < lines; ++k)
+                {
+                    auto& len = length[(size_t) k];
+                    len = targetLength[(size_t) k] + lengthCoef * (len - targetLength[(size_t) k]);
+                    auto& ph = lfoPhase[(size_t) k];
+                    ph += lfoInc * lfoRates[(size_t) k];
+                    if (ph >= 1.0f) ph -= 1.0f;
+                }
+            std::fill (outL, outL + n, 0.0f);
+            std::fill (outR, outR + n, 0.0f);
+            return;
+        }
+
+        // The reflection taps and gains are fixed for the call.
+        std::array<int, 6> erTap {};
+        std::array<float, 6> erGain {};
+        for (size_t t = 0; t < erTap.size(); ++t)
+        {
+            erTap[t] = std::min (erLine.mask - 1, (int) (erSpacing * erTimes[t]));
+            erGain[t] = erGains[t] * erLevel;
+        }
+        bool wroteSignal = false;
         for (int i = 0; i < n; ++i)
         {
             const float l = lowCutL.process (inL[i]), r = lowCutR.process (inR[i]);
 
             // Early reflections from the mono sum, alternating sides.
-            erLine.push (0.5f * (l + r));
+            const float erIn = 0.5f * (l + r);
+            erLine.push (erIn);
+            wroteSignal |= ! juce::exactlyEqual (erIn, 0.0f);
             float erL = 0.0f, erR = 0.0f;
             for (int t = 0; t < 6; ++t)
             {
-                const float tap = erLine.read (std::min (erLine.mask - 1, (int) (erSpacing * erTimes[(size_t) t])));
-                const float g = erGains[(size_t) t] * erLevel;
+                const float tap = erLine.read (erTap[(size_t) t]);
+                const float g = erGain[(size_t) t];
                 if (t % 2 == 0) { erL += tap * g; erR += tap * g * 0.35f; }
                 else            { erR += tap * g; erL += tap * g * 0.35f; }
             }
 
-            const float dl = diffuse (diffuseL, l, 0), dr = diffuse (diffuseR, r, 1);
+            const float dl = diffuse (diffuseL, l, 0, wroteSignal), dr = diffuse (diffuseR, r, 1, wroteSignal);
 
             // Read the loop, with slow modulation on every line.
             std::array<float, lines> x {};
@@ -131,7 +171,9 @@ public:
             {
                 const float fb = x[(size_t) k] - h;
                 const float in = k < lines / 2 ? dl : dr;
-                delays[(size_t) k].push (fb + in * 0.6f);
+                const float pushed = fb + in * 0.6f;
+                delays[(size_t) k].push (pushed);
+                wroteSignal |= ! juce::exactlyEqual (pushed, 0.0f);
                 wetL += x[(size_t) k] * outSignL[(size_t) k];
                 wetR += x[(size_t) k] * outSignR[(size_t) k];
             }
@@ -142,18 +184,30 @@ public:
             outL[i] = mid + side + erL;
             outR[i] = mid - side + erR;
         }
+        zeroRun = wroteSignal ? 0 : std::min (horizon, zeroRun + n);
     }
 
 private:
-    float diffuse (std::array<DelayLine, 2>& ap, float x, int channel) noexcept
+    bool silentInput (const float* inL, const float* inR, int n) const noexcept
+    {
+        if (! juce::exactlyEqual (lowCutL.z1, 0.0f) || ! juce::exactlyEqual (lowCutL.z2, 0.0f)
+            || ! juce::exactlyEqual (lowCutR.z1, 0.0f) || ! juce::exactlyEqual (lowCutR.z2, 0.0f)) return false;
+        for (float z : damping) if (! juce::exactlyEqual (z, 0.0f)) return false;
+        for (int i = 0; i < n; ++i)
+            if (! juce::exactlyEqual (inL[i], 0.0f) || ! juce::exactlyEqual (inR[i], 0.0f)) return false;
+        return true;
+    }
+
+    float diffuse (std::array<DelayLine, 2>& ap, float x, int channel, bool& wroteSignal) noexcept
     {
         constexpr float g = 0.62f;
         for (int s = 0; s < 2; ++s)
         {
-            const int len = (int) (diffuseMs[(size_t) (channel * 2 + s)] * 0.001 * sr);
+            const int len = diffuseLen[(size_t) (channel * 2 + s)];
             const float delayed = ap[(size_t) s].read (len);
             const float v = x + g * delayed;
             ap[(size_t) s].push (v);
+            wroteSignal |= ! juce::exactlyEqual (v, 0.0f);
             x = delayed - g * v;
         }
         return x;
@@ -166,6 +220,8 @@ private:
     DelayLine erLine;
     Biquad lowCutL, lowCutR;
     std::array<float, lines> length {}, targetLength {}, decay {}, damping {}, lfoPhase {};
+    std::array<int, 4> diffuseLen {};
+    int horizon = 1, zeroRun = 0;   // zeroRun: samples since anything but zero was written
     float lengthCoef = 0.0f, dampCoef = 0.0f, modDepth = 0.0f, erSpacing = 400.0f, lastLowCut = -1.0f;
     bool primed = false;
 

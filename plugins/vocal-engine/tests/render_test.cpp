@@ -445,6 +445,8 @@ int main (int argc, char** argv)
         setParam (p, ve::rack::macroId (0).toRawUTF8(), 0.4f);
         render512 (p, tone (2.0, 220.0, 0.6f));
         if (argc == 5 && juce::String (argv[4]) == "Details") p.editorDetails = 1;
+        if (argc == 5 && juce::String (argv[4]) == "More") p.editorMore = 1;
+        if (argc == 5 && juce::String (argv[4]) == "Full") { p.editorDetails = 1; p.editorMore = 1; }   // every main-screen control
         std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
         if (argc == 5)
             for (auto* child : editor->getChildren())
@@ -487,6 +489,57 @@ int main (int argc, char** argv)
     std::printf ("usage: --dump <dir>\n");
     return 2;
 #else
+    if (argc >= 2 && juce::String (argv[1]) == "--bench-ui")
+    {
+        // Message-thread cost of the main screen: what one 30 Hz tick does (scope analysis and the
+        // repaint of what changed), painted at 2x as on a Retina display. Software renderer, so
+        // only the relative sizes carry over to CoreGraphics.
+        juce::ScopedJuceInitialiser_GUI gui;
+        VocalEngineProcessor p;
+        p.loadPreset (0);
+        render512 (p, phrasesAt (3.0, 48000.0));
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        editor->setBounds (0, 0, VocalEngineEditor::baseWidth, VocalEngineEditor::baseHeight);
+        std::function<juce::Component* (juce::Component*, const std::function<bool (juce::Component*)>&)> findIn;
+        findIn = [&] (juce::Component* c, const std::function<bool (juce::Component*)>& f) -> juce::Component*
+        {
+            if (f (c)) return c;
+            for (auto* child : c->getChildren()) if (auto* r = findIn (child, f)) return r;
+            return nullptr;
+        };
+        auto* scopeView = dynamic_cast<ve::ui::LiveScope*> (findIn (editor.get(), [] (juce::Component* c) { return dynamic_cast<ve::ui::LiveScope*> (c) != nullptr; }));
+        auto* knob = findIn (editor.get(), [] (juce::Component* c) { return dynamic_cast<ve::ui::ParamSlider*> (c) != nullptr && c->getTitle() == knobNames[0]; });
+        auto timeMs = [] (int n, const std::function<void()>& f)
+        {
+            f();   // warm up
+            const auto t0 = juce::Time::getHighResolutionTicks();
+            for (int i = 0; i < n; ++i) f();
+            return 1000.0 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0) / n;
+        };
+        auto region = [&] (juce::Component* c) { return editor->getLocalArea (c, c->getLocalBounds()); };
+        const double full = timeMs (10, [&] { (void) editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f); });
+        // What a playing tick analyses: the waveform every frame, the pitch readout every 4th.
+        ve::scope::PitchReader reader;
+        ve::scope::Frame frame;
+        int tick = 0;
+        const double analysis = timeMs (60, [&] { ve::scope::capture (p.scopeTap, 48000.0, ve::scope::timebasesMs[2], ve::scope::TriggerSource::Dry, reader, frame, (tick++ % 4) == 0); });
+        juce::ignoreUnused (scopeView);
+        const double scopePaint = scopeView != nullptr ? timeMs (30, [&] { (void) editor->createComponentSnapshot (region (scopeView), true, 2.0f); }) : -1.0;
+        const double knobPaint = knob != nullptr ? timeMs (60, [&] { (void) editor->createComponentSnapshot (region (knob), true, 2.0f); }) : -1.0;
+        double mapPaint = -1.0;
+        if (auto* mapKey = dynamic_cast<juce::Button*> (findIn (editor.get(), [] (juce::Component* c) { auto* b = dynamic_cast<juce::TextButton*> (c); return b != nullptr && b->getButtonText() == "Map"; })))
+        {
+            mapKey->setToggleState (true, juce::sendNotificationSync);
+            if (mapKey->onClick) mapKey->onClick();
+            if (auto* map = findIn (editor.get(), [] (juce::Component* c) { return dynamic_cast<ve::ui::MapPad*> (c) != nullptr && c->isVisible(); }))
+                mapPaint = timeMs (30, [&] { (void) editor->createComponentSnapshot (region (map), true, 2.0f); });
+        }
+        std::printf ("BENCH-UI full editor paint %.2f ms; per tick: scope analysis %.2f ms, scope repaint %.2f ms, map repaint %.2f ms, one knob repaint %.2f ms; "
+                     "tick with scope + 6 knobs %.2f ms (%.0f%% of a core at 30 Hz)\n",
+                     full, analysis, scopePaint, mapPaint, knobPaint, analysis + scopePaint + 6.0 * knobPaint,
+                     3.0 * (analysis + scopePaint + 6.0 * knobPaint));
+        return 0;
+    }
     if (argc >= 2 && juce::String (argv[1]) == "--bench")
     {
         // `--bench <n>` runs only configuration n, so its memory reading starts from a fresh process.

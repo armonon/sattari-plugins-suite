@@ -322,6 +322,7 @@ std::unique_ptr<juce::AccessibilityHandler> Meter::createAccessibilityHandler()
 
 MapPad::MapPad (VocalEngineProcessor& p) : engine (p)
 {
+    setOpaque (true);
     setTitle ("Performance Map");
     setDescription ("Where your delivery sits: up is projected, down is whisper, left is rap, right is sung. The ring shows how far Expression lets it move.");
 }
@@ -339,35 +340,58 @@ std::unique_ptr<juce::AccessibilityHandler> MapPad::createAccessibilityHandler()
         juce::AccessibilityHandler::Interfaces { std::make_unique<ReadOnlyText> ([this] { return positionText(); }) });
 }
 
+juce::Rectangle<float> MapPad::mapArea (juce::Rectangle<float> tube)
+{
+    auto r = tube.reduced (30.0f, 34.0f);
+    return r.withSizeKeepingCentre (std::min (r.getWidth(), r.getHeight() * 1.6f), r.getHeight());
+}
+
+bool MapPad::changed()
+{
+    // The picture depends only on these: repaint when one has moved visibly.
+    const std::array<float, 4> now { engine.dotX.load(), engine.dotY.load(), engine.activity.load(),
+                                     engine.apvts.getRawParameterValue (pid::expression)->load() };
+    bool moved = false;
+    for (size_t i = 0; i < now.size(); ++i) moved = moved || std::abs (now[i] - drawn[i]) > 0.002f;
+    if (moved) drawn = now;
+    return moved;
+}
+
 void MapPad::paint (juce::Graphics& g)
 {
-    // Drawn on the CRT, in phosphor, like the scope it shares the screen with.
-    const auto tube = lab::paintTube (g, getLocalBounds().toFloat());
-    auto r = tube.reduced (30.0f, 34.0f);
-    r = r.withSizeKeepingCentre (std::min (r.getWidth(), r.getHeight() * 1.6f), r.getHeight());
-    g.setColour (lab::phosphor.withAlpha (0.12f));
-    for (int i = 1; i < 8; ++i)
+    // Drawn on the CRT, in phosphor, like the scope it shares the screen with. The tube, grid
+    // and labels are drawn once (lab::Backdrop); each frame adds the ring, the dot and the text.
+    const auto bounds = getLocalBounds().toFloat();
+    const auto tube = bounds.reduced (24.0f, 22.0f);
+    const auto r = mapArea (tube);
+    backdrop.draw (g, bounds, 0, [&] (juce::Graphics& bg)
     {
-        const float x = r.getX() + r.getWidth() * (float) i / 8.0f, y = r.getY() + r.getHeight() * (float) i / 8.0f;
-        g.drawVerticalLine ((int) x, r.getY(), r.getBottom());
-        g.drawHorizontalLine ((int) y, r.getX(), r.getRight());
-    }
-    g.setColour (lab::phosphor.withAlpha (0.35f));
-    g.drawRect (r, 1.0f);
-    g.drawLine (r.getCentreX(), r.getY(), r.getCentreX(), r.getBottom(), 1.0f);
-    g.drawLine (r.getX(), r.getCentreY(), r.getRight(), r.getCentreY(), 1.0f);
-
-    g.setFont (lab::mono (12.5f));
-    g.setColour (lab::phosphorText);
-    g.drawText ("PERFORMANCE MAP   UP PROJECTED   DOWN WHISPER   LEFT RAP   RIGHT SUNG", tube.withHeight (30.0f).reduced (26.0f, 0.0f).translated (0.0f, 4.0f),
-                juce::Justification::centredLeft);
-    const auto inner = r.reduced (8.0f).toNearestInt();
-    const int qw = inner.getWidth() / 2 - 4, qh = 32;
-    g.setFont (lab::mono (11.5f));
-    g.drawFittedText ("PROJECTED + RAP", inner.withSize (qw, qh), juce::Justification::topLeft, 2, 1.0f);
-    g.drawFittedText ("PROJECTED + SUNG", inner.withSize (qw, qh).withX (inner.getRight() - qw), juce::Justification::topRight, 2, 1.0f);
-    g.drawFittedText ("WHISPER + RAP", inner.withSize (qw, qh).withY (inner.getBottom() - qh), juce::Justification::bottomLeft, 2, 1.0f);
-    g.drawFittedText ("WHISPER + SUNG", inner.withSize (qw, qh).withPosition (inner.getRight() - qw, inner.getBottom() - qh), juce::Justification::bottomRight, 2, 1.0f);
+        bg.fillAll (lab::behindScreen());
+        lab::paintTube (bg, bounds);
+        bg.setColour (lab::phosphor.withAlpha (0.12f));
+        for (int i = 1; i < 8; ++i)
+        {
+            const float x = r.getX() + r.getWidth() * (float) i / 8.0f, y = r.getY() + r.getHeight() * (float) i / 8.0f;
+            bg.drawVerticalLine ((int) x, r.getY(), r.getBottom());
+            bg.drawHorizontalLine ((int) y, r.getX(), r.getRight());
+        }
+        bg.setColour (lab::phosphor.withAlpha (0.35f));
+        bg.drawRect (r, 1.0f);
+        bg.drawLine (r.getCentreX(), r.getY(), r.getCentreX(), r.getBottom(), 1.0f);
+        bg.drawLine (r.getX(), r.getCentreY(), r.getRight(), r.getCentreY(), 1.0f);
+        bg.setFont (lab::mono (12.5f));
+        bg.setColour (lab::phosphorText);
+        bg.drawText ("PERFORMANCE MAP   UP PROJECTED   DOWN WHISPER   LEFT RAP   RIGHT SUNG", tube.withHeight (30.0f).reduced (26.0f, 0.0f).translated (0.0f, 4.0f),
+                     juce::Justification::centredLeft);
+        const auto inner = r.reduced (8.0f).toNearestInt();
+        const int qw = inner.getWidth() / 2 - 4, qh = 32;
+        bg.setFont (lab::mono (11.5f));
+        bg.drawFittedText ("PROJECTED + RAP", inner.withSize (qw, qh), juce::Justification::topLeft, 2, 1.0f);
+        bg.drawFittedText ("PROJECTED + SUNG", inner.withSize (qw, qh).withX (inner.getRight() - qw), juce::Justification::topRight, 2, 1.0f);
+        bg.drawFittedText ("WHISPER + RAP", inner.withSize (qw, qh).withY (inner.getBottom() - qh), juce::Justification::bottomLeft, 2, 1.0f);
+        bg.drawFittedText ("WHISPER + SUNG", inner.withSize (qw, qh).withPosition (inner.getRight() - qw, inner.getBottom() - qh), juce::Justification::bottomRight, 2, 1.0f);
+        lab::paintGlassSheen (bg, tube);
+    });
 
     auto toScreen = [&] (float x, float y) { return juce::Point<float> (r.getX() + x * r.getWidth(), r.getBottom() - y * r.getHeight()); };
 
@@ -398,7 +422,6 @@ void MapPad::paint (juce::Graphics& g)
     g.setFont (lab::mono (12.5f));
     g.setColour (lab::phosphorText);
     g.drawText (positionText().toUpperCase(), tube.withTrimmedTop (tube.getHeight() - 30.0f).reduced (26.0f, 0.0f).translated (0.0f, -4.0f), juce::Justification::centredLeft);
-    lab::paintGlassSheen (g, tube);
 }
 
 void MenuButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
@@ -875,6 +898,15 @@ VocalEngineEditor::VocalEngineEditor (VocalEngineProcessor& p)
     addAndMakeVisible (detailsButton);
     refreshDetailsButton();
 
+    // More: the main screen starts with the six knobs, each knob's modes and shaping behind
+    // it, the levels, the scenes and A/B. Everything else is one click away, never removed.
+    moreButton.setClickingTogglesState (true);
+    moreButton.setToggleState (engine.editorMore.load() != 0, juce::dontSendNotification);
+    describe (moreButton, "More controls", "Shows or hides Quality, Key, Scale, Expression, Morph, Smart Lock, Copy and Match");
+    moreButton.onClick = [this] { engine.editorMore = showingMore() ? 1 : 0; refreshMoreButton(); resized(); repaint(); };
+    addAndMakeVisible (moreButton);
+    refreshMoreButton();
+
     // The CRT's display keys.
     const char* displayNames[] = { "Wave", "Pitch", "Map" };
     const char* displayTips[] = { "The dry input (dim) against the output (bright), 2 ms per division",
@@ -1131,10 +1163,15 @@ void VocalEngineEditor::refreshHistoryButtons()
     for (int i = 0; i < 2; ++i) abButtons[(size_t) i].setToggleState (engine.selectedAB() == i, juce::dontSendNotification);
 }
 
+void VocalEngineEditor::refreshMoreButton()
+{
+    moreButton.setButtonText (showingMore() ? juce::String::fromUTF8 ("Less \xe2\x96\xb4") : juce::String::fromUTF8 ("More \xe2\x96\xbe"));
+}
+
 void VocalEngineEditor::refreshMorphHint()
 {
     // Shown only on the main screen, where Morph is (not under the Mixer, Studio or Scope).
-    const bool same = overlay == 0 && morphTarget.getSelectedItemIndex() == engine.currentPreset.load()
+    const bool same = overlay == 0 && showingMore() && morphTarget.getSelectedItemIndex() == engine.currentPreset.load()
                    && morphTarget.getText() == engine.presetDisplayName();
     if (morphHint.isVisible() != same) morphHint.setVisible (same);
 }
@@ -1207,7 +1244,7 @@ void VocalEngineEditor::timerCallback()
     {
         inMeter.setLevel (engine.inPeak.load());
         outMeter.setLevel (engine.outPeak.load());
-        if (mapPad.isShowing()) mapPad.repaint();
+        if (mapPad.isShowing() && mapPad.changed()) mapPad.repaint();
     }
     undoButton.setEnabled (engine.canUndo());
     redoButton.setEnabled (engine.canRedo());
@@ -1340,12 +1377,14 @@ void VocalEngineEditor::layout()
     captioned (presetCaption, presetButton, 170);
     top.removeFromLeft (4);
     savePresetButton.setBounds (boxRow (column (52)));
-    top.removeFromLeft (10);
+    top.removeFromLeft (6);
+    moreButton.setBounds (boxRow (column (74)));
+    top.removeFromLeft (8);
     captioned (qualityCaption, qualityBox, 90);
     top.removeFromLeft (6);
     captioned (keyCaption, keyBox, 64);
     top.removeFromLeft (6);
-    captioned (scaleCaption, scaleBox, 150);
+    captioned (scaleCaption, scaleBox, 132);
 
     bypassButton.setBounds (boxRow (column (80, true)));
     top.removeFromRight (10);
@@ -1365,8 +1404,11 @@ void VocalEngineEditor::layout()
     // every panel ----
     auto bottom = area.removeFromBottom (44).reduced (12, 9);
     {
-        matchButton.setBounds (bottom.removeFromRight (60)); bottom.removeFromRight (4);
-        copyAB.setBounds (bottom.removeFromRight (52)); bottom.removeFromRight (4);
+        if (showingMore())   // Copy and Match are under More; A and B close up to the edge without them
+        {
+            matchButton.setBounds (bottom.removeFromRight (60)); bottom.removeFromRight (4);
+            copyAB.setBounds (bottom.removeFromRight (52)); bottom.removeFromRight (4);
+        }
         abButtons[1].setBounds (bottom.removeFromRight (30)); bottom.removeFromRight (2);
         abButtons[0].setBounds (bottom.removeFromRight (30)); bottom.removeFromRight (6);
         abCaption.setBounds (bottom.removeFromRight (56));
@@ -1392,6 +1434,14 @@ void VocalEngineEditor::layout()
         const int spare = std::min (24, std::max (0, bottom.getWidth() - total) / NumSmartLocks);
         for (int c = 0; c < NumSmartLocks; ++c) smartLocks[(size_t) c].setBounds (bottom.removeFromLeft (widths[(size_t) c] + spare));
     }
+
+    // What More shows; the rest of the layout is the same either way, so nothing moves.
+    if (moreControls.empty())
+    {
+        moreControls = { &qualityCaption, &qualityBox, &keyCaption, &keyBox, &scaleCaption, &scaleBox, &smartLockLabel, &copyAB, &matchButton };
+        for (auto& c : smartLocks) moreControls.push_back (&c);
+    }
+    for (auto* c : moreControls) c->setVisible (showingMore());
 
     // ---- Load report banner, over the top of the main area ----
     {
@@ -1512,4 +1562,7 @@ void VocalEngineEditor::layout()
         morphTarget.setBounds (io.withTrimmedTop (10).withHeight (26));
         morphHint.setBounds (io.withTrimmedTop (40).withHeight (28));
     }
+    for (auto* c : std::initializer_list<juce::Component*> { &expressionLabel, &expressionSlider, &morphLabel, &morphAmount, &morphTarget })
+        c->setVisible (showingMore());
+    refreshMorphHint();
 }

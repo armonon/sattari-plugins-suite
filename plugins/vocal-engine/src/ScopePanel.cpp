@@ -237,9 +237,47 @@ void drawLines (juce::Graphics& g, const juce::String& text, juce::Rectangle<flo
 }
 } // namespace
 
+void ScopeScreen::paintBackdrop (juce::Graphics& g, juce::Rectangle<float> bounds, bool withGraticule)
+{
+    // The panel's grey in the bezel's corners: the screen is opaque, so nothing behind it repaints.
+    g.fillAll (lab::behindScreen());
+    const auto tube = lab::paintTube (g, bounds);
+    if (withGraticule)
+    {
+        const auto grid = tube.reduced (22.0f, 40.0f);
+        const float dx = grid.getWidth() / scope::divisionsX, dy = grid.getHeight() / scope::divisionsY;
+        for (int i = 0; i <= scope::divisionsX; ++i)
+        {
+            g.setColour (phosphor.withAlpha (i == scope::divisionsX / 2 ? 0.30f : 0.13f));
+            g.drawVerticalLine ((int) std::round (grid.getX() + i * dx), grid.getY(), grid.getBottom());
+        }
+        for (int j = 0; j <= scope::divisionsY; ++j)
+        {
+            g.setColour (phosphor.withAlpha (j == scope::divisionsY / 2 ? 0.30f : 0.13f));
+            g.drawHorizontalLine ((int) std::round (grid.getY() + j * dy), grid.getX(), grid.getRight());
+        }
+        g.setColour (phosphor.withAlpha (0.30f));   // minor ticks: 5 per division on the centre lines
+        for (int i = 0; i < scope::divisionsX * 5; ++i)
+        {
+            const float x = grid.getX() + i * dx / 5.0f;
+            g.drawLine (x, grid.getCentreY() - 3.0f, x, grid.getCentreY() + 3.0f, 1.0f);
+        }
+        for (int j = 0; j < scope::divisionsY * 5; ++j)
+        {
+            const float y = grid.getY() + j * dy / 5.0f;
+            g.drawLine (grid.getCentreX() - 3.0f, y, grid.getCentreX() + 3.0f, y, 1.0f);
+        }
+    }
+    lab::paintGlassSheen (g, tube);
+}
+
 void ScopeScreen::paint (juce::Graphics& g)
 {
-    const auto tube = lab::paintTube (g, getLocalBounds().toFloat());
+    // Bezel, glass, graticule and sheen never change between frames: drawn once (lab::Backdrop),
+    // and each frame only adds the traces and text.
+    const auto bounds = getLocalBounds().toFloat();
+    backdrop.draw (g, bounds, pitchMode ? 1 : 0, [&] (juce::Graphics& bg) { paintBackdrop (bg, bounds, ! pitchMode); });
+    const auto tube = bounds.reduced (24.0f, 22.0f);
 
     // The graticule area: the readouts sit above and below it inside the tube.
     const auto grid = tube.reduced (22.0f, 40.0f);
@@ -251,30 +289,7 @@ void ScopeScreen::paint (juce::Graphics& g)
         drawLines (g, headerText(), tube.withHeight (34.0f).reduced (26.0f, 0.0f).translated (0.0f, 6.0f));
         g.setFont (mono (12.5f));
         drawLines (g, readoutText(), tube.withTrimmedTop (tube.getHeight() - 38.0f).reduced (26.0f, 2.0f).translated (0.0f, -4.0f));
-        lab::paintGlassSheen (g, tube);
         return;
-    }
-    const float dx = grid.getWidth() / scope::divisionsX, dy = grid.getHeight() / scope::divisionsY;
-    for (int i = 0; i <= scope::divisionsX; ++i)
-    {
-        g.setColour (phosphor.withAlpha (i == scope::divisionsX / 2 ? 0.30f : 0.13f));
-        g.drawVerticalLine ((int) std::round (grid.getX() + i * dx), grid.getY(), grid.getBottom());
-    }
-    for (int j = 0; j <= scope::divisionsY; ++j)
-    {
-        g.setColour (phosphor.withAlpha (j == scope::divisionsY / 2 ? 0.30f : 0.13f));
-        g.drawHorizontalLine ((int) std::round (grid.getY() + j * dy), grid.getX(), grid.getRight());
-    }
-    g.setColour (phosphor.withAlpha (0.30f));   // minor ticks: 5 per division on the centre lines
-    for (int i = 0; i < scope::divisionsX * 5; ++i)
-    {
-        const float x = grid.getX() + i * dx / 5.0f;
-        g.drawLine (x, grid.getCentreY() - 3.0f, x, grid.getCentreY() + 3.0f, 1.0f);
-    }
-    for (int j = 0; j < scope::divisionsY * 5; ++j)
-    {
-        const float y = grid.getY() + j * dy / 5.0f;
-        g.drawLine (grid.getCentreX() - 3.0f, y, grid.getCentreX() + 3.0f, y, 1.0f);
     }
 
     g.setFont (mono (13.0f));
@@ -294,40 +309,52 @@ void ScopeScreen::paint (juce::Graphics& g)
         auto trace = [&] (const std::vector<float>& x, juce::Colour colour, float glowAlpha, float lineAlpha)
         {
             scope::columns (x.data(), (int) x.size(), shown.triggerAt, spp, width, cols);
-            juce::Path p;
             const float h = grid.getHeight();
             if (spp >= 1.0)
             {
-                // Each column spans min..max of its samples; consecutive columns are joined.
+                // One vertical span per pixel column, from the column's min to its max and joined
+                // to the neighbouring column, filled as rectangles: the same picture as a stroked
+                // path at a fraction of the cost (a stroke's edge table is most of a frame).
+                juce::RectangleList<float> core, glow;
+                core.ensureStorageAllocated (width);
+                glow.ensureStorageAllocated (width);
+                float prevHi = 0.0f, prevLo = 0.0f;
                 for (int c = 0; c < width; ++c)
                 {
-                    const float px = grid.getX() + (float) c + 0.5f;
-                    const float yHi = grid.getY() + scope::valueToY (cols[(size_t) c].hi, fs, h);
-                    const float yLo = grid.getY() + scope::valueToY (cols[(size_t) c].lo, fs, h);
-                    if (c == 0) p.startNewSubPath (px, yHi); else p.lineTo (px, yHi);
-                    if (yLo - yHi > 0.5f) p.lineTo (px, yLo);
-                }
-            }
-            else
-            {
-                for (int c = 0; c < width; ++c)
-                {
+                    float yHi = grid.getY() + scope::valueToY (cols[(size_t) c].hi, fs, h);
+                    float yLo = grid.getY() + scope::valueToY (cols[(size_t) c].lo, fs, h);
+                    if (c > 0) { yHi = std::min (yHi, prevLo); yLo = std::max (yLo, prevHi); }
+                    prevHi = grid.getY() + scope::valueToY (cols[(size_t) c].hi, fs, h);
+                    prevLo = grid.getY() + scope::valueToY (cols[(size_t) c].lo, fs, h);
                     const float px = grid.getX() + (float) c;
-                    const float py = grid.getY() + scope::valueToY (cols[(size_t) c].lo, fs, h);
-                    if (c == 0) p.startNewSubPath (px, py); else p.lineTo (px, py);
+                    core.addWithoutMerging ({ px - 0.2f, yHi - 0.8f, 1.4f, (yLo - yHi) + 1.6f });
+                    glow.addWithoutMerging ({ px - 2.0f, yHi - 2.5f, 5.0f, (yLo - yHi) + 5.0f });
                 }
-                if (spp < 0.25)   // zoomed in far enough to see the real samples: mark them
-                    for (double i = std::ceil (shown.triggerAt); i < shown.triggerAt + shown.span; i += 1.0)
-                    {
-                        const float px = grid.getX() + (float) ((i - shown.triggerAt) / spp);
-                        const float py = grid.getY() + scope::valueToY (scope::sampleAt (x.data(), (int) x.size(), i), fs, h);
-                        p.addEllipse (px - 1.6f, py - 1.6f, 3.2f, 3.2f);
-                    }
+                g.setColour (colour.withAlpha (glowAlpha * 0.6f));
+                g.fillRectList (glow);
+                g.setColour (colour.withAlpha (lineAlpha));
+                g.fillRectList (core);
+                return;
             }
+            juce::Path p;
+            for (int c = 0; c < width; ++c)
+            {
+                const float px = grid.getX() + (float) c;
+                const float py = grid.getY() + scope::valueToY (cols[(size_t) c].lo, fs, h);
+                if (c == 0) p.startNewSubPath (px, py); else p.lineTo (px, py);
+            }
+            if (spp < 0.25)   // zoomed in far enough to see the real samples: mark them
+                for (double i = std::ceil (shown.triggerAt); i < shown.triggerAt + shown.span; i += 1.0)
+                {
+                    const float px = grid.getX() + (float) ((i - shown.triggerAt) / spp);
+                    const float py = grid.getY() + scope::valueToY (scope::sampleAt (x.data(), (int) x.size(), i), fs, h);
+                    p.addEllipse (px - 1.6f, py - 1.6f, 3.2f, 3.2f);
+                }
+            // Beveled joins and butt ends: rounded joins cost most of the frame and look the same here.
             g.setColour (colour.withAlpha (glowAlpha));
-            g.strokePath (p, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath (p, juce::PathStrokeType (5.0f, juce::PathStrokeType::beveled, juce::PathStrokeType::butt));
             g.setColour (colour.withAlpha (lineAlpha));
-            g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::beveled, juce::PathStrokeType::butt));
         };
         if (drawDry) trace (shown.dry, phosphor, 0.10f, 0.55f);
         if (drawOut) trace (shown.out, phosphorHot, 0.16f, 0.95f);
@@ -422,6 +449,7 @@ std::unique_ptr<juce::AccessibilityHandler> ScopeScreen::createAccessibilityHand
 // ---------------------------------------------------------------------------------
 LiveScope::LiveScope (VocalEngineProcessor& p) : engine (p)
 {
+    setOpaque (true);   // the screen fills it: the panel behind never repaints for a new frame
     setTitle ("Scope");
     addAndMakeVisible (screen);
     describe (screen, "Scope", "Dry input (dim) and the plugin's output (bright), lined up sample for sample");
@@ -443,6 +471,8 @@ void LiveScope::setPitchView (bool on)
     if (on == pitchOn) return;
     pitchOn = on;
     pushView();
+    shownOnce = false;   // the other view: draw it now even if no audio is arriving
+    ticks = 0;
     refresh();
 }
 
@@ -459,6 +489,12 @@ void LiveScope::pushView()
 
 void LiveScope::refresh()
 {
+    // Nothing new since the last frame (transport stopped, plugin idle): the picture would be
+    // the same, so neither analyse nor repaint.
+    const auto written = engine.scopeTap.samplesWritten();
+    if (written == lastWritten && shownOnce) return;
+    lastWritten = written;
+    shownOnce = true;
     const double rate = engine.getSampleRateForAnalysis();
     pitch.setReference (440.0);
     trail.setReference (440.0);
@@ -470,7 +506,9 @@ void LiveScope::refresh()
         return;
     }
     trail.clear();
-    if (scope::capture (engine.scopeTap, rate, scope::timebasesMs[2], scope::TriggerSource::Dry, pitch, frame))
+    // The waveform every frame; the pitch readout (most of the analysis) 7.5 times a second.
+    const bool readPitch = (ticks++ % 4) == 0;
+    if (scope::capture (engine.scopeTap, rate, scope::timebasesMs[2], scope::TriggerSource::Dry, pitch, frame, readPitch))
         screen.setFrame (frame, rate);
 }
 

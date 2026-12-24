@@ -3,6 +3,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
+#include "LabBackdrop.h"
 
 namespace ve::ui
 {
@@ -77,9 +78,13 @@ public:
     void paint (juce::Graphics&) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
     juce::String positionText() const;   // what a screen reader announces
+    bool changed();                      // true (once) when the dot, activity or Expression has moved
 
 private:
+    static juce::Rectangle<float> mapArea (juce::Rectangle<float> tube);
     VocalEngineProcessor& engine;
+    lab::Backdrop backdrop;
+    std::array<float, 4> drawn { -1.0f, -1.0f, -1.0f, -1.0f };
 };
 
 // A button that opens a menu: draws a small arrow on the right.
@@ -194,6 +199,7 @@ private:
     void showOverlay (int which);   // 0 none, 1 mixer, 2 studio, 3 scope
     void layout();                  // in base (unscaled) coordinates
     void refreshMorphHint();
+    void refreshMoreButton();
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -229,6 +235,9 @@ private:
     juce::Label modeCaption, shapingCaption;
     std::vector<std::unique_ptr<ve::ui::DetailStrip>> details;
     juce::TextButton detailsButton;   // Simple / Detailed: shows or hides Sound Shaping
+    juce::TextButton moreButton;      // the main screen's less-used controls, folded away by default
+    std::vector<juce::Component*> moreControls;   // what More shows (header, I/O row and bottom bar)
+    bool showingMore() const { return moreButton.getToggleState(); }
     void refreshDetailsButton();
 
     // The CRT: live waveform, pitch, or the Performance Map.

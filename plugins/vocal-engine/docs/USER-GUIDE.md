@@ -22,17 +22,23 @@ before Vocal Engine.
    - **Layers**: doubles, wide copies, harmonies or a choir.
    - **Space**: room, hall, echo or atmosphere.
 5. **Compare.** Click **B**, change something, and switch between **A** and **B**. With
-   **Match** on, both sides play at the same loudness, so you hear the difference in sound,
-   not in level.
+   **Match** on (under **More ▾**), both sides play at the same loudness, so you hear the
+   difference in sound, not in level.
 
-While recording, set **Quality** to **Tracking** for the lowest delay. Switch to **Mix** when
-mixing.
+While recording, open **More ▾** and set **Quality** to **Tracking** for the lowest delay.
+Switch to **Mix** when mixing.
 
 ## The main screen
 
 The main screen is laid out like a lab instrument: a green screen (the CRT) on the left, and
 six knob boxes on the right, one for each control (Impact, Motion, Texture, Presence, Layers
-and Space).
+and Space). It opens simple: the knobs, the selected knob's modes, the levels, Scenes and A/B.
+Everything else is folded away, never removed:
+
+- the selected knob's shaping knobs are behind **Sound shaping ▾**;
+- **More ▾** (next to Save) shows Quality, Key and Scale in the header, Expression and Morph
+  in the bottom row, and Smart Lock, Copy and Match in the bottom bar. Click **Less ▴** to
+  fold them again. Both choices are saved with your session.
 
 - **Knobs**: how much of that control you get. The small green lamp on each scale shows the
   live amount, where Expression and the Performance Map are driving it right now. The top of
@@ -51,11 +57,11 @@ and Space).
   - **Map**: the Performance Map. The dot moves with your delivery (projected or whispered,
     rap or sung). The knobs follow it as much as **Expression** allows. Set Expression to 0%
     to turn it off.
-- **Bottom row**: **IN** and **OUT** gain with their meters, **Expression**, and **Morph**
-  with the preset to blend toward.
-- **Header**: preset, quality, key and scale, Undo and Redo, and the Mixer, Studio, Scope and
-  Assistant panels. **Bottom bar**: Smart Lock, Scenes and A/B Compare, which stay in reach
-  whichever panel is open.
+- **Bottom row**: **IN** and **OUT** gain with their meters; with More, **Expression** and
+  **Morph** with the preset to blend toward.
+- **Header**: preset, Save, More, Undo and Redo, and the Mixer, Studio, Scope and Assistant
+  panels (with More: quality, key and scale). **Bottom bar**: Scenes and A/B Compare (with
+  More: Smart Lock, Copy and Match), which stay in reach whichever panel is open.
 - **Scenes 1–3** hold three versions of your settings; **Undo/Redo** step back and forth.
 
 ## The panels
@@ -88,9 +94,9 @@ and Space).
 - Start **Motion** low (10–30%). Chorus thickens, Flanger and Phaser sweep, Tremolo pulses,
   and Filter opens with your voice like a wah. Under **Sound shaping**, **Rate** sets the
   speed, **Depth** the sweep, **Feedback** the intensity and **Mix** the blend.
-- **Smart Lock** (bottom bar) keeps the parts you like, for example your Impact and Key
+- **Smart Lock** (bottom bar, under More) keeps the parts you like, for example your Impact and Key
   settings, when you try another preset.
-- **Morph** (bottom row) blends toward a second preset; automate it for a section change.
+- **Morph** (bottom row, under More) blends toward a second preset; automate it for a section change.
 - The **Bypass** button is loudness-matched too, so "on" never wins just because it is louder.
 - Sessions saved with an earlier version that had Lock (pitch correction) open with Motion off.
 

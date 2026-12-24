@@ -23,6 +23,7 @@ void drawScrew (juce::Graphics&, juce::Point<float> centre, float radius);
 juce::Rectangle<float> paintTube (juce::Graphics&, juce::Rectangle<float> b);
 void paintGlassSheen (juce::Graphics&, juce::Rectangle<float> tube);
 juce::Font mono (float size);
+
 } // namespace lab
 
 // Bakelite knobs with 0..10 scales and dark labels, for the lab-grey panel. A slider with the
@@ -37,6 +38,7 @@ public:
 class ScopeScreen : public juce::Component
 {
 public:
+    ScopeScreen() { setOpaque (true); }
     void setFrame (const scope::Frame& f, double sampleRate);
     void setView (int timebaseIndex, int scaleIndex, scope::TriggerSource, bool showDry, bool showOut, bool frozen);
     // Pitch view: the measured pitch of both traces over the last 4 s on a note grid, with the
@@ -65,6 +67,8 @@ private:
     juce::String keyLabel;
     void paintPitch (juce::Graphics&, juce::Rectangle<float> grid);
     float pitchCentre() const;
+    static void paintBackdrop (juce::Graphics&, juce::Rectangle<float> bounds, bool withGraticule);
+    lab::Backdrop backdrop;                // bezel, glass, graticule and sheen
 };
 
 // The main screen's live CRT: the dry input against the output (2 ms/div, triggered on the
@@ -90,6 +94,9 @@ private:
     scope::Frame frame;
     scope::PitchTrail trail;
     bool pitchOn = false;
+    std::uint64_t lastWritten = 0;   // the scope tap's count at the last frame
+    bool shownOnce = false;
+    unsigned ticks = 0;
 };
 
 class ScopePanel : public juce::Component, private juce::Timer

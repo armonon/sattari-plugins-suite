@@ -1,10 +1,31 @@
-# Sattari Vocal Engine — v0.4
+# Sattari Vocal Engine — v0.4.1
 
 Vocal effects plugin (VST3, AU, Standalone) in the Sattari suite: six macro knobs (Impact,
 Motion, Texture, Presence, Layers, Space) with modes, three levels of control, internal buses with a
 mixer, smart reverb and delay, a performance-reactive engine, a preset system with morphing
 and Smart Lock, and an offline Assistant — on an eight-slot rack built on the suite's shared
 slot-rack engine (`core/include/sattari_audio_core/rack/`, the engine Sattari Modular runs on).
+
+## What v0.4.1 changes
+
+**Runs cooler.** Measured, not guessed (`--bench-ui` and `--bench` in the test binary):
+- The main-screen CRT draws its bezel, glass, graticule and sheen once into an image and
+  repaints only the traces; it and the Map are opaque, so the panel behind them no longer
+  repaints 30 times a second; traces are filled as one span per pixel column instead of
+  stroked paths; the pitch readout is analysed 7.5 times a second instead of 30; and nothing
+  is analysed or repainted while no audio arrives. One playing tick (scope, its analysis and
+  six knobs, software renderer at 2x) went from 44.8 ms to 13 ms: from 134% of a core at
+  30 Hz to 39%. The Map repaints only when its dot, activity or Expression moves.
+- Audio: a bus whose input is silent and whose filters, envelope and smoothers are at rest
+  skips its strip, and a reverb whose network holds only zeros (an unused Atmosphere send)
+  skips its loop. Both skips are exact: every reference render (all presets, 44.1/48/96 kHz,
+  block sizes 17 to 1024, the saved session) is bit-identical to v0.4.0. Instructions per
+  `processBlock` for preset 0 fell by about 17% (13.8G to 11.5G over the 20 s bench).
+
+**Simpler main screen.** Nothing removed, less on show. The screen opens with the six knobs,
+the selected knob's modes, the levels, Scenes and A/B. **More ▾** shows Quality, Key, Scale,
+Expression, Morph, Smart Lock, Copy and Match; **Sound shaping ▾** shows the selected knob's
+shaping, as before. Both are saved with the session.
 
 ## What v0.4 changes
 
@@ -233,7 +254,8 @@ CI: `.github/workflows/vocal-engine.yml` builds on Linux (VST3), macOS (AU, VST3
 plugin, on any branch.
 
 Options:
-- `--snapshot docs/editor.png [scale] [Mixer|Studio|Scope|Assistant]` renders the editor (optionally with a panel open) to an image.
+- `--snapshot docs/editor.png [scale] [Mixer|Studio|Scope|Assistant|Details|More|Full]` renders the editor (optionally with a panel open, Sound shaping shown, More shown, or both) to an image.
+- `--bench-ui` times editor painting with the software renderer at 2x: the whole editor, and one playing tick (scope analysis, scope repaint, Map repaint, one knob).
 - `--dump <dir>` writes reference renders; `--null <dir>` compares against renders written by
   another build (the v0.1 session null).
 - `--bench [n]` measures per-callback CPU (p50/p99/max) and memory for 1 and 8 instances at 48 and 96 kHz / 64; `n` runs one configuration in a fresh process. `VE_BENCH_EMPTY=0,4` empties those rack slots first, to see what each module costs.

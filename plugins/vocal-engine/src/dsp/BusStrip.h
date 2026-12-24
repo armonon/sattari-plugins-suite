@@ -121,6 +121,17 @@ public:
     // solo gate, for the caller's sends.
     void process (float* l, float* r, int n, float* sendL = nullptr, float* sendR = nullptr) noexcept
     {
+        // A silent bus at rest: zero input, every filter and the envelope at exactly zero and
+        // every smoother where its next step would leave it. Running the loop would write zeros
+        // and leave every state as it is, so skipping it is exact (an empty layer or return
+        // costs a scan of its input instead of a strip per sample).
+        if (atRest (l, r, n))
+        {
+            std::fill (l, l + n, 0.0f);
+            std::fill (r, r + n, 0.0f);
+            if (sendL != nullptr) { std::fill (sendL, sendL + n, 0.0f); std::fill (sendR, sendR + n, 0.0f); }
+            return;
+        }
         const auto& s = settings;
         const float panL = std::cos ((juce::jlimit (-1.0f, 1.0f, s.pan) + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
         const float panR = std::sin ((juce::jlimit (-1.0f, 1.0f, s.pan) + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
@@ -145,11 +156,24 @@ public:
             if (compNow > 0.001f)
             {
                 // Leveling: threshold falls to -30 dB and ratio rises to 4:1 as Comp goes up.
-                const float level = gainToDb (env.process (std::max (std::abs (a), std::abs (b))));
+                const float e = env.process (std::max (std::abs (a), std::abs (b)));
                 const float threshold = -6.0f - 24.0f * compNow, ratio = 1.0f + 3.0f * compNow;
-                const float over = level - threshold;
-                const float gr = over > 0.0f ? over * (1.0f - 1.0f / ratio) : 0.0f;
-                const float g = dbToGain (-gr + compNow * 6.0f);
+                if (! juce::exactlyEqual (compNow, cachedComp))
+                {
+                    // Below the threshold the gain is the make-up alone: worked out once per
+                    // Comp value. The envelope is compared in gain, with 0.1 % (0.009 dB) of
+                    // margin so a level right at the threshold still takes the exact dB path.
+                    cachedComp = compNow;
+                    cachedMakeup = dbToGain (compNow * 6.0f);
+                    quietBelow = dbToGain (threshold) * 0.999f;
+                }
+                float g = cachedMakeup;
+                if (e >= quietBelow)
+                {
+                    const float over = gainToDb (e) - threshold;
+                    const float gr = over > 0.0f ? over * (1.0f - 1.0f / ratio) : 0.0f;
+                    g = dbToGain (-gr + compNow * 6.0f);
+                }
                 a *= g; b *= g;
             }
 
@@ -181,7 +205,27 @@ public:
     }
 
 private:
+    bool atRest (const float* l, const float* r, int n) const noexcept
+    {
+        const auto& s = settings;
+        const auto still = [this] (float now, float goal) { return juce::exactlyEqual (goal + smooth * (now - goal), now); };
+        if (! juce::exactlyEqual (env.value, 0.0f)) return false;
+        if (! (lowMix <= 0.0f || lowMix >= 1.0f) || ! (highMix <= 0.0f || highMix >= 1.0f)) return false;
+        if (lowOn != (lowMix >= 1.0f) || highOn != (highMix >= 1.0f)) return false;
+        for (auto* bank : { &lowL, &lowR, &highL, &highR })
+            for (auto& f : *bank)
+                if (! juce::exactlyEqual (f.ic1, 0.0f) || ! juce::exactlyEqual (f.ic2, 0.0f)) return false;
+        const float panL = std::cos ((juce::jlimit (-1.0f, 1.0f, s.pan) + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
+        const float panR = std::sin ((juce::jlimit (-1.0f, 1.0f, s.pan) + 1.0f) * juce::MathConstants<float>::pi * 0.25f) * juce::MathConstants<float>::sqrt2;
+        if (! still (compNow, s.comp) || ! still (driveNow, s.drive) || ! still (widthNow, s.width) || ! still (gain, target)
+            || ! still (soloGain, soloTarget) || ! still (gainL, panL) || ! still (gainR, panR)) return false;
+        for (int i = 0; i < n; ++i)
+            if (! juce::exactlyEqual (l[i], 0.0f) || ! juce::exactlyEqual (r[i], 0.0f)) return false;
+        return true;
+    }
+
     double sr = 48000.0;
+    float cachedComp = -1.0f, cachedMakeup = 1.0f, quietBelow = 0.0f;
     BusSettings settings;
     std::array<BusSvf, 2> lowL, lowR, highL, highR;
     static float sCurve (float x) noexcept { return 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * x); }
