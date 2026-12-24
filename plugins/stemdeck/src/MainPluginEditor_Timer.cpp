@@ -172,6 +172,7 @@ void MainPluginEditor::timerCallback()
     if (mixerView.isVisible() && (! cpuPressureMode || uiTimerTick % 3 == 0))
         refreshMixer();
     refreshMasterPages();
+    if (uiTimerTick % 30 == 0 && processorRef.isTempoLinkEnabled()) shareDeviceDelay();   // the device may have changed
     refreshTrackTools();
     refreshSourcePage();
     refreshExportPage();

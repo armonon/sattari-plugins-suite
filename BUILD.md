@@ -8,6 +8,16 @@ cmake -S . -B build/all -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/all --config Release -j 4
 ```
 
+## Ableton Link (Songboard's tempo link)
+
+```bash
+scripts/fetch_ableton_link.sh
+```
+
+puts Link 4.1.1 in `third_party/link` (not in git; headers only). Without it Songboard
+builds with tempo link left out, and its switch says so. `-DSTEMDECK_TEMPO_LINK=OFF`
+leaves it out on purpose. Phone builds do not have it: iOS needs Ableton's separate LinkKit.
+
 ## Rubber Band time/pitch engine
 
 Rubber Band is now built **from vendored source** (no Homebrew, no pkg-config) via

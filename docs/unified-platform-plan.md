@@ -175,7 +175,7 @@ Ordered by how much each one sets the product apart for the work it costs.
 | 3 | **Nothing is ever lost.** Capture is always on. "Keep the last two minutes" works at any time, and it arrives in Arrange as editable moves | Removes the record button as a source of fear. The 30-second version already exists | 5 |
 | 4 | **Phone as a second surface.** With the computer running the set, the phone becomes pads, a crossfader or a stem mixer over the local network | Same engine and same screens on both ends make this cheap. It is also the easiest demo to film | 5 |
 | 5 | **Stems as instruments.** Play one song's vocal over another's drums, key-locked, each stem on its own pad or fader | Cross-channel stem routing is already on the feature list; per-stem pitch through Rubber Band landed 2026-12-19 | 5 |
-| 6 | **Tempo link and controllers.** Ableton Link, MIDI clock, and ready-made maps for the common controllers on top of learn mode | Without these a performer cannot put it beside other gear. Neither exists in the code today | 5 |
+| 6 | **Tempo link and controllers.** Ableton Link, MIDI clock, and ready-made maps for the common controllers on top of learn mode | Without these a performer cannot put it beside other gear. Tempo link is built on the computer (section 7); MIDI clock and maps are not | 5 |
 | 7 | **Stage mode.** A locked layout with large targets, no dialogs, no background work that can touch the audio, and a visible health light | Makes it dependable enough to perform with. The recording health work is the base | 5 |
 | 8 | **Say what you want.** A command bar that takes plain sentences ("take the vocals out at the next drop", "line these two up") and writes the same events a hand would | Ease of use for beginners and speed for experts. Every result is an ordinary, undoable move | after 5 |
 | 9 | **A mix coach.** Scores a transition and says why: keys clash, the kicks overlap for eight bars, the energy drops | Listed in the brief as tier 3. Teaches the user to get better, which keeps them | after 5 |
@@ -224,15 +224,29 @@ rolling on. A kept window can therefore place such a move up to one block (11.6 
 | 4 | The button, the Arrange hand-off, the phone menu | **Desktop done.** "Keep 2 min" beside Record (its icon alone in a small window), in Search, and in All tracks; the take lands in Arrange, the screen does not change, Undo brings the earlier edit back. On in the app, off in a host. `StemDeckKeepButton_1280` / `_1024` press it. **Phone written, not run:** "Keep the last two minutes" in the tools menu on devices with 6 GB or more; checked by a macOS syntax compile only. Nobody has used either by hand yet |
 | 5 | Gate: a kept window and a recorded take of the same performance give the same arrangement and the same audio | **Done.** `StemDeckRollingKeep` (generated songs, 19.5 s, blend, seek, tempo change, mute): master and clean channels sample-identical, every logged move at the same sample, same blocks. Stem prints are compared with the printer's own spread: re-printing a recorded take moved by a billionth of a sample changes that generated song's drum print by up to 0.076, as much as kept against recorded (0.073). Not run on real songs, live inputs or hosted plug-ins |
 
-## 7. Tempo link: scope
+## 7. Tempo link
 
-Ableton Link is the standard. It is GPLv2-or-later, which fits this GPLv3 suite, and it
-is not in the tree, so it has to be fetched (about 3 MB with its asio dependency).
+Ableton Link 4.1.1, GPLv2-or-later, which fits this GPLv3 suite. Not in the tree:
+`scripts/fetch_ableton_link.sh` gets it (34 MB on disk, headers only).
 
-- The master clock already resamples continuously, so following Link's tempo and phase
-  is an input to `TransportSync`, not a new engine.
-- Link tempo and phase changes must be written to the event stream as master tempo
-  events, or a take performed against Link will not replay.
-- iOS needs LinkKit (a separate Apple-only package from Ableton) and the local network
-  permission. Windows and Mac use the same source.
-- About 1 to 2 weeks including a two-machine test. MIDI clock out is a few days more.
+**Built, Mac and Windows app.** Tools > Timing > Tempo link, off at every start (it opens
+the local network). The button shows how many other apps are there.
+
+- **Tempo** goes both ways through the project tempo, so it is an ordinary captured move.
+  Whoever moved it last sets it. Loading a first song or pressing Line up does not change
+  a tempo others share.
+- **Beat.** The audio thread compares the project clock with the shared beat and corrects
+  it. Music never jumps: while something plays the clock glides onto the nearest beat (0.5%
+  of the tempo, 4% for a big move). With nothing playing it goes straight to the same beat
+  of the bar. So joining in the middle of a song lines up beats, not always bars.
+- **Replay.** Each correction is an event (`clockPosition`, `clockShift`), so a take plays
+  back with no link. Builds from before them refuse such a take.
+- Inside a DAW the switch is off: the DAW has the tempo, and Follow the host takes it.
+
+`StemDeckTempoLink` checks it with a real second Link app in the same process, on a private
+network address so it never touches a real session.
+
+**Not done:** two computers; a real sound card's delay against another app by ear or
+microphone; a run beside Ableton Live; Windows (compiled in CI only); start and stop
+together; Arrange playback following the link; MIDI clock out (a few days). **iPhone and
+iPad** need LinkKit, a separate package from Ableton, and the local network permission.

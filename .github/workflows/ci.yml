@@ -146,6 +146,9 @@ jobs:
       - name: Fetch vendored ONNX Runtime
         run: scripts/fetch_onnxruntime.sh
 
+      - name: Fetch pinned Ableton Link (tempo link)
+        run: scripts/fetch_ableton_link.sh
+
       # Native Core ML stems are on by default in a neural macOS build, and the
       # model package is not in git. The fetcher pins its size and SHA-256.
       - name: Fetch pinned Core ML stem model

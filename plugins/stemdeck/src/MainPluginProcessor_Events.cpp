@@ -444,6 +444,7 @@ bool MainPluginProcessor::prepareBlockEvent (const stemdeck::events::Event& e, s
         case ParamId::inputCompAttack: case ParamId::inputCompRelease:
         case ParamId::instGain: case ParamId::instMidiChannel:
         case ParamId::originalMixPlayback: case ParamId::slipMode: case ParamId::performanceTransport:
+        case ParamId::clockPosition: case ParamId::clockShift:
         case ParamId::padTrigger: case ParamId::padStop:
             return true;
         case ParamId::cfSide:
@@ -657,6 +658,8 @@ bool MainPluginProcessor::applyChannelState (Channel* targetChannel, int slot, c
         case ParamId::slipMode:
             if (juce::isPositiveAndBelow (slot, numDecks)) deckAt (slot).setSlipEnabled (e.param.value > 0.5);
             return true;
+        case ParamId::clockPosition: sync.setPosition (e.param.value, e.param.index != 0); return true;
+        case ParamId::clockShift:    sync.setShift (e.param.value, e.param.index != 0); return true;
         case ParamId::performanceTransport:
             performanceTransportRunning.store (e.param.value > .5);
             musicalScenes.setRunning (e.param.value > .5);

@@ -8,5 +8,5 @@ set(STEMDECK_PRODUCT_SOURCES
     MasterRecorder.cpp PerformanceRecorder.cpp PlatformSupport.cpp PluginSandboxClient.cpp RetrospectiveRecorder.cpp
     PadBank.cpp SamplePad.cpp SessionModel.cpp SessionCapture.cpp
     RealTimeStemSeparator.cpp StemPrint.cpp NeuralBeatEngine.cpp NeuralStemEngine.cpp AppleStemEngine.cpp StemProvider.cpp
-    TimePitchEngine.cpp TrackAnalysis.cpp TransportSync.cpp WarpEngine.cpp)
+    TimePitchEngine.cpp TrackAnalysis.cpp TransportSync.cpp TempoLink.cpp MainPluginProcessor_TempoLink.cpp WarpEngine.cpp)
 list(TRANSFORM STEMDECK_PRODUCT_SOURCES PREPEND "${CMAKE_CURRENT_LIST_DIR}/src/")

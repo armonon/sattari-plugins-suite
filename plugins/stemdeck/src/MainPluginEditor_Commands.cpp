@@ -59,6 +59,15 @@ void MainPluginEditor::showSettingsMenu()
         });
 }
 
+void MainPluginEditor::shareDeviceDelay()
+{
+#if JucePlugin_Build_Standalone
+    if (auto* holder = juce::StandalonePluginHolder::getInstance())
+        if (auto* device = holder->deviceManager.getCurrentAudioDevice())
+            processorRef.setDeviceDelaySamples (device->getOutputLatencyInSamples());
+#endif
+}
+
 void MainPluginEditor::showAudioSettings()
 {
 #if JucePlugin_Build_Standalone

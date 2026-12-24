@@ -229,8 +229,29 @@ sattari_add_plugin(
         src/TimePitchEngine.cpp
         src/TrackAnalysis.cpp
         src/TransportSync.cpp
+        src/TempoLink.cpp
+        src/MainPluginProcessor_TempoLink.cpp
         src/WarpEngine.cpp
         src/WaveformDisplay.cpp)
+
+# ── Tempo link (Ableton Link, GPL-2.0-or-later) ───────────────────────────────
+# scripts/fetch_ableton_link.sh puts it in third_party/link (gitignored, headers only).
+# Only TempoLink.cpp sees it. Without it the app builds and the switch says why it is off.
+set(_sd_link "${CMAKE_CURRENT_LIST_DIR}/../../third_party/link")
+if(EXISTS "${_sd_link}/include/ableton/Link.hpp" AND EXISTS "${_sd_link}/modules/asio-standalone/asio/include/asio.hpp")
+    option(STEMDECK_TEMPO_LINK "Share tempo and beat with other apps through Ableton Link" ON)
+else()
+    set(STEMDECK_TEMPO_LINK OFF)
+    message(STATUS "StemDeck: tempo link left out (run scripts/fetch_ableton_link.sh)")
+endif()
+if(STEMDECK_TEMPO_LINK)
+    # Link's file sets CMAKE_CXX_STANDARD to 17 for everything after it. Keep ours.
+    set(_sd_cxx_standard "${CMAKE_CXX_STANDARD}")
+    include("${_sd_link}/AbletonLinkConfig.cmake")
+    set(CMAKE_CXX_STANDARD "${_sd_cxx_standard}")
+    target_link_libraries(SattariStemDeck PRIVATE Ableton::Link)
+    target_compile_definitions(SattariStemDeck PRIVATE STEMDECK_HAS_LINK=1)
+endif()
 
 if(STEMDECK_NATIVE_COREML)
     include(${CMAKE_CURRENT_LIST_DIR}/native/NativeStems.cmake)
@@ -1961,6 +1982,43 @@ if(BUILD_TESTING)
         LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckRollingCapture)
+    endif()
+endif()
+
+# Tempo link: the follower on made-up time, then the processor with a real peer in this
+# process, and a take on the link replayed without it. It compiles its own TempoLink.cpp
+# against a copy of ONE Link header with a private multicast address and port, so a test
+# run never joins (and never changes the tempo of) whatever is really on the network.
+if(STEMDECK_TEMPO_LINK)
+    file(READ "${_sd_link}/include/ableton/discovery/IpInterface.hpp" _sd_link_ip)
+    set(_sd_link_private "${_sd_link_ip}")
+    string(REPLACE "224.76.78.75\"), 20808" "239.255.83.68\"), 20877" _sd_link_private "${_sd_link_private}")
+    string(REPLACE "ff12::8080%" "ff12::5344%" _sd_link_private "${_sd_link_private}")
+    string(REPLACE "scopeId)), 20808" "scopeId)), 20877" _sd_link_private "${_sd_link_private}")
+    if(_sd_link_private MATCHES "20808|224\\.76")
+        message(FATAL_ERROR "The tempo link test would use Link's real network address; fix the replacements above.")
+    endif()
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/link-private/ableton/discovery/IpInterface.hpp" "${_sd_link_private}")
+    add_executable(StemDeckTempoLink EXCLUDE_FROM_ALL tests/stemdeck_tempo_link.cpp src/TempoLink.cpp)
+    target_include_directories(StemDeckTempoLink BEFORE PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/link-private)
+    target_include_directories(StemDeckTempoLink PRIVATE
+        src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+    target_compile_definitions(StemDeckTempoLink
+        PRIVATE STEMDECK_HAS_LINK=1
+        PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(StemDeckTempoLink
+        PRIVATE SattariStemDeck Ableton::Link
+        PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    stemdeck_link_tracktion(StemDeckTempoLink)
+    sattari_enable_rubberband(StemDeckTempoLink SATTARI_STEMDECK_HAS_RUBBERBAND)
+    stemdeck_enable_onnx(StemDeckTempoLink)
+    if(BUILD_TESTING)
+        add_test(NAME StemDeckTempoLink COMMAND StemDeckTempoLink)
+        set_tests_properties(StemDeckTempoLink PROPERTIES
+            LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
+        if(TARGET StemDeckContractSuite)
+            add_dependencies(StemDeckContractSuite StemDeckTempoLink)
+        endif()
     endif()
 endif()
 

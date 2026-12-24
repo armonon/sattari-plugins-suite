@@ -1157,9 +1157,11 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     bool anyDeckPlaying = false;
     for (int i = 0; i < numDecks; ++i)
         anyDeckPlaying = anyDeckPlaying || getBoolParam (deckIds[(size_t) i].play);   // cached id — no RT alloc
+    const bool clockAudible = performanceTransportRunning.load() || anyDeckPlaying
+        || (musicalScenes.hasActivity() && musicalScenes.isRunning()) || sessionClips.hasActivity();
+    const auto linkBlock = followTempoLink (masterBpm, clockAudible, buffer.getNumSamples());
     const auto syncSnapshot = sync.update (getBoolParam ("hostSync") ? getPlayHead() : nullptr,
-        masterBpm, performanceTransportRunning.load() || anyDeckPlaying || (musicalScenes.hasActivity()&&musicalScenes.isRunning())
-            || sessionClips.hasActivity(), buffer.getNumSamples(), currentSampleRate);
+        masterBpm, clockAudible, buffer.getNumSamples(), currentSampleRate);
     const int64_t blockRecordingStart = recordingSampleCounter.load (std::memory_order_relaxed);
     // Publish the master clock to the intent dispatcher so events::Event::atSample is a
     // real timeline position rather than 0. Dispatcher::setClockSamples had NO production
@@ -1190,6 +1192,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     if (eventDispatcher != nullptr)
         eventDispatcher->beginBlock (rollingBlock ? rollingSampleCounter.load (std::memory_order_relaxed)
                                                   : blockRecordingStart, buffer.getNumSamples());
+    writeTempoLink (linkBlock, syncSnapshot, isCapturingPerformance, rollingBlock);
     if (isCapturingPerformance)
         updatePerformanceCaptureState (blockRecordingStart, syncSnapshot);
     if (isCapturingPerformance && (syncSnapshot.hostPlaying || performanceTransportRunning.load() || anyDeckPlaying

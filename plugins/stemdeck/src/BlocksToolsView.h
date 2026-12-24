@@ -12,7 +12,7 @@ class BlocksToolsView final : public juce::Component
 {
 public:
     enum Tool { save, open, exportMix, history, findMissing, importRekordbox, exportRekordbox,      // project
-                onGrid, followHost, matchAll, keyLockAll, click, crossfadeShape, linkStems, scenes,                         // timing
+                onGrid, followHost, tempoLink, matchAll, keyLockAll, click, crossfadeShape, linkStems, scenes,                         // timing
                 hearMic, duckUnderMic, midiKeys, learnMidi, resyncMidi,                             // microphone and MIDI
                 scanPlugins,                                                                        // effects
                 audioSetup, shortcuts, healthCheck, guide,                                          // bar
@@ -39,6 +39,7 @@ public:
             { exportRekordbox, "Export to rekordbox",   "Write the library and cues as rekordbox.xml", false },
             { onGrid,          "Keep tracks in time",   "Synced channels follow the project tempo and bars", true },
             { followHost,      "Follow the host",       "Take the tempo from the app Songboard is loaded in", true },
+            { tempoLink,       "Tempo link",            "Share tempo and beat with Ableton Live and other Link apps on this network", true },
             { matchAll,        "Match every channel",   "Put every synced channel on the project tempo and key", false },
             { keyLockAll,      "Hold every key",        "Keys stay the same when the tempo changes", true },
             { click,           "Click",                 "A metronome in the mix", true },

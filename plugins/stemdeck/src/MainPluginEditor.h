@@ -1016,6 +1016,7 @@ private:
     bool wantsToolsPage() const;
     void layoutMasterPages();
     void refreshMasterPages();
+    void shareDeviceDelay();        // tells the processor how late the sound card plays (tempo link)
     void wireMasterPages();
     bool wantsTrackTools() const;
     void layoutTrackTools();

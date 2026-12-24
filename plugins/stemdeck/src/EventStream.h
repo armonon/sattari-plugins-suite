@@ -130,6 +130,12 @@ enum class ParamId : std::uint16_t
     // start right after the channel's trackLoad. Append only; a stream recorded before
     // it has no such event and replays as it always did.
     stemTier,
+    // The project clock itself (TransportSync), written by the audio thread while tempo
+    // link is on, so a replay needs no Link. Master scope. clockPosition: value = the
+    // project beat this block starts on, index 1 = the clock runs even when nothing plays.
+    // clockShift: value = beats to glide from here, index 1 = the fast glide. Append only;
+    // takes made with tempo link off never contain either.
+    clockPosition, clockShift,
 
     count
 };

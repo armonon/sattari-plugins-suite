@@ -21,6 +21,7 @@
 #include "StemProvider.h"
 #include "RealTimeStemSeparator.h"
 #include "TransportSync.h"
+#include "TempoLink.h"
 #include "WarpEngine.h"
 #include "DeckBarGrid.h"
 #include "DeckFX.h"
@@ -360,6 +361,15 @@ public:
     // async form writes the audio on a worker and calls back here.
     juce::File keepRollingTake (const juce::File& destination, double seconds, juce::String& error);
     void keepRollingTakeAsync (const juce::File& destination, double seconds, std::function<void (juce::File, juce::String)> done);
+    // Tempo link (MainPluginProcessor_TempoLink.cpp). Off by default; message thread.
+    void setTempoLinkEnabled (bool shouldBeOn);
+    bool isTempoLinkEnabled() const noexcept { return tempoLink.isEnabled(); }
+    int  getTempoLinkPeers() const noexcept { return tempoLink.peers(); }
+    void serviceTempoLink();                     // the 30 Hz timer calls it; tests may too
+    // How long the sound card takes to play what a block hands it (standalone app).
+    void setDeviceDelaySamples (int samples) noexcept { deviceDelaySamples.store (juce::jmax (0, samples)); }
+    double getProjectBeat() const { return sync.getSnapshot().ppqPosition; }
+
     void serviceRollingCapture();   // message thread: the 30 Hz timer calls it; tests may too
     int getIntentCaptureTargetCount() const noexcept
     { return (int) stemdeck::events::ParamId::count; }
@@ -1217,6 +1227,17 @@ private:
     PerformanceRecorder performanceRecorder;
     stemdeck::LiveLooper liveLooper;
     TransportSync sync;
+    stemdeck::TempoLink tempoLink;
+    bool linkClockOn = false;                    // audio thread: tempo link ran the clock last block
+    bool linkClockWanted = false;                // audio thread: the next captured block writes where the clock is
+    bool linkCapturing = false;                  // audio thread: a take ran last block
+    std::int64_t linkMarkSeen = -1;              // audio thread: the rolling window's last state copy
+    std::atomic<int> deviceDelaySamples { 0 };
+    double linkTempoSeen = 0.0;                  // message thread
+    float linkParamSeen = -1.0f;                 // message thread
+    struct LinkBlock { stemdeck::LinkFollower::Move move; double shiftBefore = 0.0; bool fastBefore = false, on = false, changed = false; };
+    LinkBlock followTempoLink (double bpm, bool audible, int frames) noexcept;                                 // audio thread
+    void writeTempoLink (const LinkBlock&, const TransportSync::Snapshot&, bool inTake, bool rolling) noexcept; // audio thread
     WarpEngine warpEngine;
     HostGraph hostGraph;
     std::map<std::tuple<int, int, std::uint64_t>, float> hostedParameterValues;

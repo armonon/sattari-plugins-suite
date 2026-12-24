@@ -187,6 +187,7 @@ samplerRoot, performanceTransport, originalMixPlayback,
 sessionClipLaunch, sessionClipStop, sessionClipRelease, // Session clip grid
 keyMatchMode, masterKeyMinor,                           // Mode-aware key matching
 stemTier,                                               // stem set a take played (2026-12-12)
+clockPosition, clockShift,                              // the project clock on tempo link (2026-12-23)
 ```
 
 **Session clip grid events.** They record launch *intent*, never the resulting seek,
@@ -253,6 +254,23 @@ Compatibility:
   with its `stemTier` events removed is sample-identical.
 - **Older builds cannot read new takes.** A build older than `stemTier` refuses a
   stream that contains it (`unknownEnumValue`), as with every appended ID.
+
+**Clock events (tempo link, 2026-12-23).** While tempo link is on, the audio thread
+corrects the project clock towards the beat it shares with other apps. Each correction is
+an event at the block it was made in, so a replay plays the take with no link.
+
+| ParamId | Scope | `index` | `value` |
+|---|---|---|---|
+| `clockPosition` | master | 1 = the clock runs even when nothing plays, 0 = only with something playing | the project beat this block starts on |
+| `clockShift` | master | 0 = glide at 0.5% of the tempo, 1 = at 4% | beats to glide by, from this block |
+
+`clockPosition` is written at take start (and at each rolling state copy) while linked,
+when the link goes on or off, and when the clock is put in place in silence. If a glide
+was under way, the part still to go follows it as a `clockShift`. The link's tempo is
+not here: it arrives as ordinary `masterBpm` moves.
+
+Takes made with tempo link off contain neither event. **One-way door:** a build from
+before them refuses a stream that has one (`unknownEnumValue`), as with every appended ID.
 
 **Tempo interpretation values (`tempoInterp`, channel scope).** `value` is the
 choice index: 0 normal, 1 half-time, 2 double-time, 3 x1.5 (3:2), 4 x2/3 (2:3).
