@@ -138,7 +138,7 @@ void MainPluginEditor::wireSourcePage()
                     menu.addItem (1, "Every MIDI channel", true, mi->getMidiChannel() == 0);
                     for (int c = 1; c <= 16; ++c) menu.addItem (c + 1, "MIDI channel " + juce::String (c), true, mi->getMidiChannel() == c);
                 }
-                menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&from),
+                stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&from),
                     [safe = juce::Component::SafePointer<MainPluginEditor> (this), channelId, input = in != nullptr] (int result)
                     {
                         if (safe == nullptr || result == 0) return;

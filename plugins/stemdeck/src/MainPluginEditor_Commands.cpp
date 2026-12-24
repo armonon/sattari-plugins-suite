@@ -40,7 +40,7 @@ void MainPluginEditor::showSettingsMenu()
     menu.addSeparator();
     menu.addItem (11, "Keyboard shortcuts...", true, false);
     juce::Component::SafePointer<MainPluginEditor> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&settingsButton),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&settingsButton),
         [safe] (int choice)
         {
             if (safe == nullptr) return;
@@ -258,7 +258,7 @@ void MainPluginEditor::showKeyboardShortcutMenu()
     menu.addItem (9001, "Restore All Defaults");
 
     const juce::Component::SafePointer<MainPluginEditor> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&settingsButton),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&settingsButton),
         [safe] (int result)
         {
             if (safe == nullptr || result == 0) return;

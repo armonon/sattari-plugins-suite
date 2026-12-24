@@ -172,6 +172,31 @@ double MainPluginEditor::ArrangementRecorderView::contentSeconds() const
     return end;
 }
 
+float MainPluginEditor::ArrangementRecorderView::laneVolumeAt (int lane, double seconds) const
+{
+    if (! juce::isPositiveAndBelow (lane, numLanes)) return 1.0f;
+    const auto& points = editAuto[(size_t) lane].pointsForTarget (volumeAuto);
+    if (points.empty()) return 1.0f;
+    const auto next = std::lower_bound (points.begin(), points.end(), seconds, [] (const auto& p, double t) { return p.first < t; });
+    if (next == points.begin()) return stemdeck::gainscale::controlNormToLinear (points.front().second);
+    if (next == points.end())   return stemdeck::gainscale::controlNormToLinear (points.back().second);
+    const auto& a = *(next - 1);
+    const double along = (seconds - a.first) / juce::jmax (1.0e-9, next->first - a.first);
+    return stemdeck::gainscale::controlNormToLinear ((float) juce::jmap (along, (double) a.second, (double) next->second));
+}
+
+bool MainPluginEditor::ArrangementRecorderView::clipIsTurnedDown (int lane, int index) const
+{
+    if (! juce::isPositiveAndBelow (lane, numEditableLanes) || ! juce::isPositiveAndBelow (index, (int) clips[(size_t) lane].size())) return false;
+    const auto& clip = clips[(size_t) lane][(size_t) index];
+    const auto& points = editAuto[(size_t) lane].pointsForTarget (volumeAuto);
+    if (clip.performed != nullptr || points.empty()) return false;
+    const double from = clip.timelineStartSeconds, to = clip.timelineEndSeconds();
+    if (laneVolumeAt (lane, from) > 1.0e-4f || laneVolumeAt (lane, to) > 1.0e-4f) return false;
+    return std::none_of (points.begin(), points.end(), [&] (const auto& p)
+        { return p.first > from && p.first < to && stemdeck::gainscale::controlNormToLinear (p.second) > 1.0e-4f; });
+}
+
 std::vector<float> MainPluginEditor::ArrangementRecorderView::clipPeaks (int lane, int index, int count) const
 {
     std::vector<float> peaks ((size_t) juce::jmax (0, count), 0.0f);
@@ -193,6 +218,8 @@ std::vector<float> MainPluginEditor::ArrangementRecorderView::clipPeaks (int lan
             peak = juce::jmax (peak, std::abs (low), std::abs (high));
         }
         peak *= sp::levelAt (level, middle) * scale;
+        // A whole channel is recorded before its fader: draw it at the level it plays.
+        if (clip.performed == nullptr) peak *= laneVolumeAt (lane, clip.timelineStartSeconds + middle - clip.trimStartSeconds);
         if (clip.fadeInSeconds > 0.0)  peak *= (float) juce::jlimit (0.0, 1.0, (middle - clip.trimStartSeconds) / clip.fadeInSeconds);
         if (clip.fadeOutSeconds > 0.0) peak *= (float) juce::jlimit (0.0, 1.0, (clip.trimEndSeconds - middle) / clip.fadeOutSeconds);
         peaks[(size_t) i] = juce::jlimit (0.0f, 1.0f, peak);

@@ -365,16 +365,23 @@ void MainPluginProcessor::applyEvent (const stemdeck::events::Event& e)
 // dispatched again; the announcement lets the next block's copy take it.
 void MainPluginProcessor::writeParamFromEvent (juce::RangedAudioParameter& p, float normalised)
 {
-    applyingEvent.store (true, std::memory_order_release);
-    p.setValueNotifyingHost (normalised);
-    applyingEvent.store (false, std::memory_order_release);
+    // (A DAW's grid move is in the parameter already, perhaps with a newer one on top.)
+    if (! applyingHostGridMove)
+    {
+        applyingEvent.store (true, std::memory_order_release);
+        p.setValueNotifyingHost (normalised);
+        applyingEvent.store (false, std::memory_order_release);
+    }
     // A move of the beat grid brings its grid with it, before a block may play the move.
     // Otherwise the grid lands whenever the message loop gets to it, or, in a replay
     // (whose write is not echoed to parameterChanged), never: until 2026-12-23 a replay
     // ignored every nudge, downbeat, tempo and sync mode change made during the take.
-    if (const int slot = gridParamSlot (p.getParameterID());
-        slot >= 0 && juce::MessageManager::existsAndIsCurrentThread())
-        publishDeckGrid (slot);
+    if (const int slot = gridParamSlot (p.getParameterID()); slot >= 0)
+    {
+        // The value a replay of this event will write, to the last bit.
+        acceptGridValue (p.getParameterID(), p.convertFrom0to1 (normalised));
+        if (juce::MessageManager::existsAndIsCurrentThread()) publishDeckGrid (slot);
+    }
     announceParam (p.getParameterID());
 }
 
@@ -1037,6 +1044,16 @@ void MainPluginProcessor::parameterChanged (const juce::String& parameterID, flo
         announceParam (parameterID);   // no event will follow: do not hold it back
         return;
     }
+    // A DAW moving a beat-grid control on its audio thread: the grid cannot be built
+    // here. The message thread builds it, then logs and releases the move.
+    if (const int deck = gridParamSlot (parameterID); deck >= 0 && ! juce::MessageManager::existsAndIsCurrentThread())
+    {
+        for (int which = 0; which < kGridParams; ++which)
+            if (parameterID == gridParamId (deck, which))
+                gridMoveWaiting[(size_t) deck][(size_t) which].store (true, std::memory_order_release);
+        triggerAsyncUpdate();
+        return;
+    }
     // The audio thread (host automation): announced and recorded before its next block.
     // The message thread announces inside its write, in writeParamFromEvent.
     if (! juce::MessageManager::existsAndIsCurrentThread())
@@ -1069,6 +1086,29 @@ int MainPluginProcessor::gridParamSlot (const juce::String& id)
 void MainPluginProcessor::handleAsyncUpdate()
 {
     for (int deck = 0; deck < kMaxChannels; ++deck)
+        for (int which = 0; which < kGridParams; ++which)
+            if (gridMoveWaiting[(size_t) deck][(size_t) which].exchange (false, std::memory_order_acq_rel))
+            {
+                const auto id = gridParamId (deck, which);
+                const auto m = mapApvtsId (id);
+                const auto* raw = apvts.getRawParameterValue (id);
+                const auto* param = apvts.getParameter (id);
+                if (raw == nullptr || param == nullptr || ! m.valid || eventDispatcher == nullptr) continue;
+                // Writing a value goes through 0-1 and back, which can move its last bit.
+                // Take the value that writing leaves alone, so a replay gets this one.
+                float value = raw->load (std::memory_order_relaxed);
+                for (int i = 0; i < 8; ++i)
+                {
+                    const float again = param->convertFrom0to1 (param->convertTo0to1 (value));
+                    if (juce::exactlyEqual (again, value)) break;
+                    value = again;
+                }
+                applyingHostGridMove = true;
+                eventDispatcher->dispatchParam (m.scope, m.id, (double) value,
+                                                stemdeck::events::GestureFlag::none, m.index, 0, true);
+                applyingHostGridMove = false;
+            }
+    for (int deck = 0; deck < kMaxChannels; ++deck)
         if (gridPublishNeeded[(size_t) deck].exchange (false, std::memory_order_acq_rel))
             publishDeckGrid (deck);
 }
@@ -1091,10 +1131,10 @@ void MainPluginProcessor::publishDeckGrid (int deck)
     const auto& ids = deckIds[(size_t) deck];
     body->publishGridForAnalysis (
         analysis, deckAudio.get(), refined.get(),
-        getFloatParam (ids.bpm), getFloatParam (ids.beatOffset),
-        getFloatParam (ids.downbeat),
-        (int) std::round (getFloatParam (ids.tempoInterp)),
-        (int) std::round (getFloatParam (ids.syncMode)),
+        gridParamValue (ids.bpm), gridParamValue (ids.beatOffset),
+        gridParamValue (ids.downbeat),
+        (int) std::round (gridParamValue (ids.tempoInterp)),
+        (int) std::round (gridParamValue (ids.syncMode)),
         warpMarkersForGrid (deck),
         warpMarkerRevision[(size_t) deck].load (std::memory_order_relaxed),
         syncRules());

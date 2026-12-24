@@ -1007,7 +1007,7 @@ MainPluginEditor::MainPluginEditor (MainPluginProcessor& p)
         confirm.addSectionHeader ("Reset gains/EQ, clear mute/solo, centre mix and bypass inserts?");
         confirm.addItem (1, "Recover Audio");
         confirm.addItem (2, "Cancel");
-        confirm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchorFor (resetOutputButton)),
+        stemdeck::inBlocksLook (confirm).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchorFor (resetOutputButton)),
             [safe = juce::Component::SafePointer<MainPluginEditor> (this), recoverOutput] (int choice)
             {
                 if (safe != nullptr && choice == 1) recoverOutput();
@@ -1940,7 +1940,7 @@ void MainPluginEditor::showSyncAllDecksMenu()
         menu.addItem (i + 1, label, path.isNotEmpty());
     }
     const juce::Component::SafePointer<MainPluginEditor> safeThis (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&syncAllDecksButton),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&syncAllDecksButton),
         [safeThis] (int choice)
         {
             if (safeThis != nullptr && choice > 0)
@@ -1963,7 +1963,7 @@ void MainPluginEditor::showMasterDeckMenu()
                       i == masterDeckIndex);
     }
     const juce::Component::SafePointer<MainPluginEditor> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&masterDeckButton),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&masterDeckButton),
         [safe] (int choice)
         {
             if (safe != nullptr && choice > 0)
@@ -2260,7 +2260,7 @@ void MainPluginEditor::showKeyMenuForDeck (int deckIndex)
     menu.addSubMenu ("Force tonic (ignores major/minor)", tonic);
 
     juce::Component::SafePointer<MainPluginEditor> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options(),
         [safe, deckIndex, trackKey] (int choice)
         {
             if (safe == nullptr || choice <= 0) return;

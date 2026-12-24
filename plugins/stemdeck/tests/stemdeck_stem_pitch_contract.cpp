@@ -17,6 +17,7 @@
 #include "BeatSyncEngine.h"
 #include "TimePitchEngine.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -79,6 +80,54 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     // "granular": the path before 2026-12-19, for seeing the old figures.
     const bool coherent = ! (argc > 1 && std::string (argv[1]) == "granular");
+    // "load": time per block on this machine, against the time a block lasts. Printed, not
+    // graded: it depends on the machine and on what else runs.
+    if (argc > 1 && std::string (argv[1]) == "load")
+    {
+        for (const int size : { 128, 512 })
+            for (int pitched = -1; pitched <= 4; ++pitched)   // -1: key lock alone
+            {
+                std::vector<double> least;
+                for (int repeat = 0; repeat < 4; ++repeat)
+                {
+                DeckPlayer deck; deck.prepare (rate, size, 2);
+                const auto clock = std::make_shared<DeckPlayer::LoadedAudio>();
+                auto& cl = const_cast<DeckPlayer::LoadedAudio&> (*clock);
+                cl.audio.setSize (2, 2); cl.audio.clear(); cl.sourceSampleRate = rate; cl.logicalLengthSamples = (juce::int64) (rate * 30.0);
+                deck.setLoadedAudio (clock);
+                std::array<float, DeckPlayer::numStemLanes> gains {}, pitches {};
+                const int lanes[] { DeckPlayer::bassStem, DeckPlayer::drumsStem, DeckPlayer::musicStem, DeckPlayer::vocalsStem };
+                for (int i = 0; i < 4; ++i)
+                {
+                    deck.setStemAudio (lanes[i], sine (110.0 * (i + 1), 30.0)); gains[(size_t) lanes[i]] = 0.5f;
+                    if (i < pitched) pitches[(size_t) lanes[i]] = -2.0f;
+                }
+                TimePitchDecision d; d.tempoRatio = 1.024f; d.pitchRatio = 1.0f; d.sourceRateMultiplier = 1.024f; d.pitchPreservingActive = pitched != 0;
+                std::vector<double> us;
+                for (int at = 0; at < (int) (rate * 25.0); at += size)
+                {
+                    BeatSyncEngine::PlaybackPlan plan; plan.syncEnabled = plan.hasLockedSourcePosition = true; plan.tempoRatio = 1.024f;
+                    plan.lockedSourcePositionSamples = 4096.0 + at * 1.024;
+                    juce::AudioBuffer<float> block (2, size); block.clear();
+                    const auto t0 = juce::Time::getHighResolutionTicks();
+                    deck.process (block, 0, size, true, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, d, gains, pitches, plan);
+                    us.push_back (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0) * 1.0e6);
+                }
+                if (least.empty()) least = us;
+                for (size_t k = 0; k < us.size(); ++k) least[k] = std::min (least[k], us[k]);
+                }
+                // The least of four passes is each block's own work; what is over it is the
+                // machine doing something else.
+                auto& us = least;
+                std::sort (us.begin(), us.end());
+                double sum = 0.0; for (double u : us) sum += u;
+                const double lasts = size / rate * 1.0e6;
+                std::cout << size << " samples, " << (pitched < 0 ? "key lock alone  " : pitched == 0 ? "tape speed      " : (std::to_string (pitched) + " stem(s) pitched"))
+                          << ": mean " << 100.0 * sum / (double) us.size() / lasts << "% of a block, 99.9% of blocks under "
+                          << 100.0 * us[(size_t) ((double) us.size() * 0.999)] / lasts << "%, worst " << 100.0 * us.back() / lasts << "%" << std::endl;
+            }
+        return 0;
+    }
     struct Case { float tempo, pitchSt; bool keep; float stemSt; bool synced; };
     int failures = 0;
     for (const auto& c : { Case { 1.0f, 0.0f, false, -2.0f, true }, Case { 1.024f, 2.0f, true, -2.0f, true },

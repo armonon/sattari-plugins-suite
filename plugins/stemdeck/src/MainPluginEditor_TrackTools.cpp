@@ -139,7 +139,7 @@ void MainPluginEditor::wireTrackTools()
                       : juce::roundToInt (processorRef.parameters().getRawParameterValue (deckPrefix (s) + ids[c])->load());
         juce::PopupMenu menu;
         for (int i = 0; i < words.size(); ++i) menu.addItem (i + 1, words[i], true, i == now);
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from),
+        stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from),
             [safe = juce::Component::SafePointer<MainPluginEditor> (this), c, s] (int picked)
             {
                 if (safe == nullptr || picked == 0) return;

@@ -966,6 +966,47 @@ void MainPluginProcessor::buildParamSnapshotIndex()
     snapshotAnnouncedCopy.assign (snapshotSources.size(), 0);
     snapshotAnnouncedSeen.assign (snapshotSources.size(), 0);
     snapshotHeld.assign (snapshotSources.size(), 0);
+    snapshotIsGrid.assign (snapshotSources.size(), 0);
+    gridAcceptedCopy.assign (snapshotSources.size(), 0.0f);
+    gridAccepted = std::make_unique<std::atomic<float>[]> (snapshotSources.size());
+    for (int slot = 0; slot < kMaxChannels; ++slot)
+        for (int which = 0; which < kGridParams; ++which)
+            if (const auto* raw = apvts.getRawParameterValue (gridParamId (slot, which)))
+            {
+                const auto at = (size_t) (std::lower_bound (snapshotSources.begin(), snapshotSources.end(), raw,
+                    [] (const std::atomic<float>* a, const std::atomic<float>* b) { return a < b; }) - snapshotSources.begin());
+                snapshotIsGrid[at] = 1;
+                gridAccepted[at].store (raw->load());
+            }
+}
+
+juce::StringRef MainPluginProcessor::gridParamId (int slot, int which) const
+{
+    const auto& ids = deckIds[(size_t) slot];
+    return which == 0 ? ids.bpm : which == 1 ? ids.beatOffset : which == 2 ? ids.downbeat : which == 3 ? ids.tempoInterp : ids.syncMode;
+}
+
+void MainPluginProcessor::acceptGridValue (const juce::String& id, float value) noexcept
+{
+    const auto* raw = apvts.getRawParameterValue (id);
+    const auto it = std::lower_bound (snapshotSources.begin(), snapshotSources.end(), raw,
+                                      [] (const std::atomic<float>* a, const std::atomic<float>* b) { return a < b; });
+    if (it != snapshotSources.end() && *it == raw)
+        gridAccepted[(size_t) (it - snapshotSources.begin())].store (value, std::memory_order_relaxed);
+}
+
+float MainPluginProcessor::gridParamValue (juce::StringRef id) const
+{
+    const auto* raw = apvts.getRawParameterValue (id);
+    if (raw == nullptr) return 0.0f;
+    if (eventDispatcher != nullptr && eventDispatcher->isCapturing())
+    {
+        const auto it = std::lower_bound (snapshotSources.begin(), snapshotSources.end(), raw,
+                                          [] (const std::atomic<float>* a, const std::atomic<float>* b) { return a < b; });
+        if (it != snapshotSources.end() && *it == raw)
+            return gridAccepted[(size_t) (it - snapshotSources.begin())].load (std::memory_order_relaxed);
+    }
+    return raw->load (std::memory_order_relaxed);
 }
 
 // The dispatcher has (or is getting) this parameter's event: blocks may play it.
@@ -997,6 +1038,7 @@ void MainPluginProcessor::captureParamSnapshot (int numSamples) noexcept
         {
             back[i] = snapshotSources[i]->load (std::memory_order_relaxed);
             snapshotAnnouncedCopy[i] = snapshotAnnounced[i].load (std::memory_order_relaxed);
+            if (snapshotIsGrid[i] != 0) gridAcceptedCopy[i] = gridAccepted[i].load (std::memory_order_relaxed);
         }
         if (eventDispatcher->readValid (begin))
         {
@@ -1004,6 +1046,17 @@ void MainPluginProcessor::captureParamSnapshot (int numSamples) noexcept
             const bool mayHold = snapshotReady && eventDispatcher->isCapturing();
             for (size_t i = 0; i < snapshotSources.size(); ++i)
             {
+                if (mayHold && snapshotIsGrid[i] != 0)
+                {
+                    // Never the raw value: a DAW may already have moved it on again, and
+                    // no grid exists for that yet.
+                    const float accepted = gridAcceptedCopy[i];
+                    if (snapshotAnnouncedCopy[i] != snapshotAnnouncedSeen[i]) { back[i] = accepted; snapshotHeld[i] = 0; }
+                    else if (std::abs (back[i] - front[i]) <= 1.0e-6f * juce::jmax (1.0f, std::abs (front[i]))) back[i] = front[i];
+                    else if (snapshotHeld[i] < kMaxGridHold) { back[i] = front[i]; ++snapshotHeld[i]; }
+                    snapshotAnnouncedSeen[i] = snapshotAnnouncedCopy[i];
+                    continue;
+                }
                 if (mayHold && back[i] != front[i] && snapshotAnnouncedCopy[i] == snapshotAnnouncedSeen[i]
                     && snapshotHeld[i] < kMaxHold)
                 {
@@ -1380,7 +1433,10 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         if (slot < numDecks && body->trackDeckParams() != nullptr && performanceRecorder.isActive())
         {
             auto& logged = lastDeckPerformanceState[(size_t) slot].send;
-            const float send = currentSendGain[(size_t) slot];
+            // A closed crossfader end is a hair off zero (cos of a quarter turn), and can be
+            // below it: read as "nothing logged yet", it was logged again on every block.
+            const float raw = currentSendGain[(size_t) slot];
+            const float send = raw < 1.0e-5f ? 0.0f : raw;
             if (logged < 0.0f || std::abs (send - logged) > 0.002f || ((send == 0.0f) != (logged == 0.0f)))
             {
                 logged = send;

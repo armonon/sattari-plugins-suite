@@ -282,7 +282,11 @@ void MainPluginEditor::refreshBlocksArrange()
                 b.head = juce::jmax (b.head, c.performed->head);
                 b.tail = juce::jmax (b.tail, c.performed->tail);
             }
-            else if (track.type == View::TrackType::Performance) b.letter = letterFor (lane);
+            else if (track.type == View::TrackType::Performance)
+            {
+                b.letter = letterFor (lane);
+                if (view.clipIsTurnedDown (lane, i)) b.title += " (not heard in this take)";
+            }
             if (b.head < 0.05) b.head = 0.0;
             if (b.tail < 0.05) b.tail = 0.0;
             b.head = juce::jmin (b.head, b.end - b.start); b.tail = juce::jmin (b.tail, b.end - b.start - b.head);

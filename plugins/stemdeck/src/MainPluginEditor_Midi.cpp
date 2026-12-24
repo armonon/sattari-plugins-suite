@@ -149,7 +149,7 @@ void MainPluginEditor::showMidiTargetContextMenu (
     }
 
     juce::Component::SafePointer<MainPluginEditor> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor),
         [safe, isCc, target, targetName, keyboardCommand, anchor] (int result)
         {
             if (safe == nullptr || result <= 0) return;
@@ -260,7 +260,7 @@ void MainPluginEditor::updateMidiLearnUI()
     menu.addItem (kImport, "Open controller map...");
     menu.addItem (kClearAll, "Forget every controller link");
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchorFor (midiLearnButton)),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchorFor (midiLearnButton)),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this)] (int result)
         {
             if (safe == nullptr || result <= 0) return;

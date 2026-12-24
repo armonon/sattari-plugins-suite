@@ -34,6 +34,9 @@
 #include <cstring>
 #include <functional>
 #include <iostream>
+#include <chrono>
+#include <thread>
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -299,6 +302,54 @@ static int checkLive (const juce::File& song, const juce::File& work)
         std::cout << (ok ? "  ok   " : "  FAIL ") << s.name << " live: " << (int) stream.size() << " events, "
                   << (heard ? "the moves are heard, " : "THE MOVES ARE NOT HEARD, ")
                   << (different == 0 ? juce::String ("the replay is sample-identical") : juce::String (different) + " blocks differ, first at " + juce::String (first * kBlock / kRate, 2) + " s") << std::endl;
+    }
+    // The same controls moved by a DAW on its audio thread, on every block of a ramp, two
+    // of them at once: each move must sound in the block it is stamped with.
+    {
+        Scenario s { "daw-automation", 14, 0, true, {} };
+        stemdeck::events::Header header = recordedWith(); std::vector<stemdeck::events::Event> stream;
+        header.reserved = stemdeck::events::kFlagLandsOnGrid | stemdeck::events::kFlagGrooveFollows | stemdeck::events::kFlagCoherentStemPitch;
+        Played live, replay;
+        const int blocks = (int) (s.seconds * kRate / kBlock);
+        {
+            auto p = makeRig (song, s, header);
+            if (! p->beginMasterRecording (work.getChildFile ("daw-live.wav"))) { std::cout << "  FAIL the take did not start" << std::endl; return failures + 1; }
+            std::atomic<bool> done { false };
+            std::thread audio ([&]
+            {
+                const auto host = [&] (const char* id, float v) { if (auto* q = p->parameters().getParameter (id)) q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+                juce::AudioBuffer<float> b (2, kBlock); juce::MidiBuffer midi;
+                double next = juce::Time::getMillisecondCounterHiRes();
+                for (int n = 0; n < blocks; ++n)
+                {
+                    if (n >= 400 && n < 600) host ("deckABpm", 124.0f - 0.01f * (float) (n - 400));
+                    if (n >= 500 && n < 700) host ("deckABeatOffset", 0.0005f * (float) (n - 500));
+                    if (n == 800) host ("deckASyncMode", 1.0f);
+                    if (n == 900) { host ("deckASyncMode", 0.0f); host ("deckADownbeat", 1.0f); }
+                    b.clear(); p->processBlock (b, midi); addBlock (live, *p, b);
+                    next += 1000.0 * kBlock / kRate;
+                    const double wait = next - juce::Time::getMillisecondCounterHiRes();
+                    if (wait > 0.0) std::this_thread::sleep_for (std::chrono::microseconds ((int) (wait * 1000.0)));
+                }
+                done = true;
+            });
+            pump (60); start (*p); pump (200); cue (*p, 40); pump (600); play (*p, true);
+            while (! done) { pump (15); p->serviceDeferredActions(); }
+            audio.join();
+            p->stopMasterRecording(); pump (50);
+            if (stemdeck::events::Reader::read (p->getLastIntentStreamFile(), header, stream) != stemdeck::events::LoadResult::ok) stream.clear();
+        }
+        int grid = 0;
+        for (const auto& e : stream)
+            if (e.type == stemdeck::events::EventType::param
+                && (e.param.id == stemdeck::events::ParamId::bpmSource || e.param.id == stemdeck::events::ParamId::beatOffset)) ++grid;
+        if (! stream.empty()) { auto p = makeRig (song, s, header); replay = run (*p, s, work.getChildFile ("daw-replay.wav"), &stream, false); }
+        int different = 0, first = -1;
+        for (size_t i = 0; i < juce::jmin (live.blocks.size(), replay.blocks.size()); ++i) if (live.blocks[i] != replay.blocks[i]) { ++different; if (first < 0) first = (int) i; }
+        const bool ok = grid > 100 && live.blocks.size() == replay.blocks.size() && different == 0;
+        if (! ok) ++failures;
+        std::cout << (ok ? "  ok   " : "  FAIL ") << "moved by a DAW on its audio thread: " << grid << " tempo and nudge moves in the take, "
+                  << (different == 0 ? juce::String ("the replay is sample-identical") : juce::String (different) + " blocks differ, first at block " + juce::String (first)) << std::endl;
     }
     return failures;
 }

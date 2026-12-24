@@ -949,6 +949,20 @@ private:
     void applyDeckTransport (int slot, const stemdeck::events::Event& e, double bpm, double sourceRate) noexcept;
     void writeParamFromEvent (juce::RangedAudioParameter& p, float normalised);
     static int gridParamSlot (const juce::String& id);   // the channel whose beat grid this parameter shapes, or -1
+    // The five parameters that shape a channel's beat grid need a grid built on the
+    // message thread. A DAW may move them on its audio thread, so such a move waits here:
+    // during a take blocks keep the old value until handleAsyncUpdate has built the grid
+    // and logged the move, and then play both in the block it is stamped with.
+    static constexpr int kGridParams = 5;
+    juce::StringRef gridParamId (int slot, int which) const;
+    float gridParamValue (juce::StringRef id) const;     // message thread: what blocks play, or are about to
+    void acceptGridValue (const juce::String& id, float value) noexcept;
+    std::array<std::array<std::atomic<bool>, kGridParams>, kMaxChannels> gridMoveWaiting {};
+    std::unique_ptr<std::atomic<float>[]> gridAccepted;  // by snapshot index; read for grid parameters only
+    std::vector<std::uint8_t> snapshotIsGrid;
+    std::vector<float> gridAcceptedCopy;                 // audio thread: copied with the rest, under the seqlock
+    bool applyingHostGridMove = false;                   // message thread: the value is already in the parameter
+    static constexpr int kMaxGridHold = 200;             // blocks; the message loop answers in milliseconds
     void publishDeckGrid (int deck);
     void announceParam (const juce::String& id) noexcept;
     bool applyChannelState (Channel* target, int slot, const stemdeck::events::Event& e) noexcept;

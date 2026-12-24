@@ -233,7 +233,7 @@ void MainPluginEditor::showSattariFxMenu()
     menu.addSeparator();
     menu.addItem (9000, "Clear " + chainName + " FX");
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (sattariFxButton),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (sattariFxButton),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this), suite, chainIndex, chainName] (int r)
         {
             if (safe == nullptr || r == 0) return;
@@ -315,7 +315,7 @@ void MainPluginEditor::addSattariFxToChain (int chainIndex)
     juce::PopupMenu menu;
     menu.addSectionHeader ("Add FX to " + targetName);
     for (size_t k = 0; k < suite.size(); ++k) menu.addItem ((int) k + 1, suite[k].name);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fxRack)
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fxRack)
                             .withTargetScreenArea (fxRack.localAreaToGlobal (fxRack.addSlotBounds())),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this), suite, chainIndex, targetName] (int r)
         {

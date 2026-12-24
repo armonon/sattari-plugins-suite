@@ -319,8 +319,11 @@ date a replay ignored all five during a take. `writeParamFromEvent` now publishe
 before a block may play the move, live and in replay. Old streams need no flag: their
 replays now follow what their takes sounded like (`StemDeckOldTakes`: sample for sample
 for streams from 6de08af on, within the one block described below for older ones;
-`StemDeckGridMoves` checks today's takes). Not exact: these five moved by host automation on the audio
-thread, whose grid still arrives from the message loop.
+`StemDeckGridMoves` checks today's takes). Moved by a DAW on its audio thread, these five wait
+during a take: blocks keep the old value until the message thread has built the grid and
+logged the move, then play both in the block it is stamped with (`gridMoveWaiting`,
+`gridAccepted`). Values that a ramp passes between two turns of the message loop are not
+in the take, and were not heard.
 
 **Where a move is stamped (2026-12-13).** The rule replay uses is: an event whose
 `atSample` falls in block b is applied before block b renders. Live capture now stamps

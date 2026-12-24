@@ -116,6 +116,33 @@ struct StemDeckArrangementTestAccess
         pump (600);
         auto& view = e.arrangementView;
         if (view.hasStemBlocks()) return "the take was split into stems; this check is for whole channels";
+        // Arrange draws a channel at the level it plays, and a level that holds is logged once.
+        {
+            const auto drawn = [&] (int lane, double from, double to)
+            {
+                const auto peaks = view.clipPeaks (lane, 0, 640);
+                float most = 0.0f; const double end = view.getClips()[(size_t) lane][0].lengthSeconds();
+                for (int i = (int) (640 * from / end); i < (int) (640 * to / end); ++i) most = juce::jmax (most, peaks[(size_t) i]);
+                return most;
+            };
+            if (view.getClips()[0].empty() || view.getClips()[1].empty()) return "a channel has no block";
+            const float aHeard = drawn (0, 5, 15), aAway = drawn (0, 33, 43), bAway = drawn (1, 5, 15), bHeard = drawn (1, 33, 43);
+            std::cout << "  drawn: A " << aHeard << " heard, " << aAway << " faded away; B " << bAway << " before, " << bHeard << " at half fader" << std::endl;
+            if (aHeard < 0.3f || aAway > 0.001f || bAway > 0.001f || bHeard < 0.1f || bHeard > 0.65f * aHeard) return "a channel is not drawn at the level it plays";
+            if (view.clipIsTurnedDown (0, 0) || view.clipIsTurnedDown (1, 0)) return "a channel that was heard is called not heard";
+            int held = 0;
+            const auto log = juce::JSON::parse (dir.getChildFile ("take-events.json"));
+            if (const auto* events = log.getProperty ("events", {}).getArray())
+            {
+                for (const auto& ev : *events)
+                    if (ev.getProperty ("parameter", {}).toString() == "send" && (double) ev.getProperty ("timeSeconds", 0.0) > 31.0 && (double) ev.getProperty ("timeSeconds", 0.0) < 44.0) ++held;
+            }
+            else return "the take's event log cannot be read";
+            if (held > 0) return "a level that did not move was logged " + juce::String (held) + " times";
+        }
+        // (No waiting here: once its stems are printed the take turns into stem rows, and
+        // the quick split's rows are phase shifted against the performance.)
+        if (view.hasStemBlocks()) return "the take was split into stems before it was played";
         juce::AudioFormatManager formats; formats.registerBasicFormats();
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (view.getTakeMaster()));
         if (reader == nullptr) return "the take's master file cannot be read";
@@ -397,6 +424,46 @@ struct StemDeckArrangementTestAccess
         pump (100);
         e.createComponentSnapshot (e.getLocalBounds());     // JUCE lets a clicked button go only after it was painted
         pump (400);
+        // MENU_PICS=<folder>: the pop-ups nobody sees in a normal render.
+        if (const auto pics = juce::SystemStats::getEnvironmentVariable ("MENU_PICS", {}); pics.isNotEmpty())
+        {
+            const auto save = [&] (juce::Component& c, const char* name)
+            {
+                const auto file = juce::File (pics).getChildFile (juce::String (name) + ".png"); file.deleteFile();
+                juce::FileOutputStream os (file); juce::PNGImageFormat png;
+                png.writeImageToStream (c.createComponentSnapshot (c.getLocalBounds(), true, 2.0f), os);
+            };
+            const auto popUp = [&] (const char* name)            // the newest window that is not the editor's
+            {
+                auto& desktop = juce::Desktop::getInstance();
+                bool found = false;
+                for (int i = desktop.getNumComponents(); --i >= 0 && ! found;)
+                    if (auto* c = desktop.getComponent (i); c != e.getTopLevelComponent()) { save (*c, name); found = true; }
+                std::cout << "  menu " << name << (found ? " drawn" : " NOT FOUND") << std::endl;
+                juce::PopupMenu::dismissAllActiveMenus(); pump (50);
+            };
+            std::function<juce::Button* (juce::Component&, const juce::String&)> find = [&] (juce::Component& c, const juce::String& words) -> juce::Button*
+            {
+                if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getTitle().contains (words)) return b;
+                for (auto* child : c.getChildren()) if (auto* b = find (*child, words)) return b;
+                return nullptr;
+            };
+            if (auto* b = find (board, "mute, delete")) { if (b->onClick) b->onClick(); popUp ("row-menu"); }
+            { juce::PopupMenu m, sub; m.addSectionHeader ("Every kind of row"); m.addItem (1, "Plain"); m.addItem (2, "Ticked", true, true); m.addItem (3, "Cannot be picked", false);
+              m.addSeparator(); sub.addItem (9, "Inside"); m.addSubMenu ("More of them", sub);
+              stemdeck::inBlocksLook (m).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&board), [] (int) {}); popUp ("all-kinds"); }
+            {
+                stemdeck::blocks::LineUpButton line;
+                line.set ({ stemdeck::blocks::BeatMatch::State::unsteady, "B's beat isn't steady, so it plays to a straight line" }, "B");
+                line.setOpaque (false);
+                struct Bar : juce::Component { void paint (juce::Graphics& g) override { g.fillAll (stemdeck::tokens::c (stemdeck::tokens::barFace)); } } bar;
+                for (const auto& [width, name] : { std::pair<int, const char*> { 190, "unsteady-narrow" }, { 420, "unsteady-wide" } })
+                { bar.setSize (width + 20, 40); line.setBounds (10, 8, width, 24); bar.addAndMakeVisible (line); save (bar, name); }
+            }
+            e.showExportCenter(); pump (400);
+            e.showExportResult ("Wrote Friday set.wav. -14.0 LUFS, -1.1 dBTP.", false, dir.getChildFile ("Friday set.wav")); pump (300);
+            save (e, "export-finished");
+        }
         return {};
     }
 };

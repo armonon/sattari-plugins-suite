@@ -36,7 +36,7 @@ void MainPluginEditor::showAddChannelMenu (juce::Component* target)
     if (target != nullptr) opts = opts.withTargetComponent (target);
     else                   opts = opts.withTargetScreenArea (juce::Rectangle<int> (addChannelTileBounds).translated (getScreenX(), getScreenY()));
 
-    m.showMenuAsync (opts,
+    stemdeck::inBlocksLook (m).showMenuAsync (opts,
         [safe = juce::Component::SafePointer<MainPluginEditor> (this)] (int r)
         {
             if (safe == nullptr || r == 0) return;
@@ -120,7 +120,7 @@ void MainPluginEditor::showAddArrangementTrackMenu()
 
     const auto options = juce::PopupMenu::Options().withTargetComponent (
         &arrAddTrackButton);
-    menu.showMenuAsync (options,
+    stemdeck::inBlocksLook (menu).showMenuAsync (options,
         [safe = juce::Component::SafePointer<MainPluginEditor> (this)] (int result)
         {
             if (safe == nullptr || result == 0) return;
@@ -235,7 +235,7 @@ void MainPluginEditor::showArrangementRouteMenu (int lane)
 
     menu.addSectionHeader ("Output");
     menu.addItem (3001, "Master", true, track.outputRoute == "Master");
-    menu.showMenuAsync (
+    stemdeck::inBlocksLook (menu).showMenuAsync (
         juce::PopupMenu::Options().withTargetComponent (&arrangementView),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this), lane]
         (int result)
@@ -337,7 +337,7 @@ void MainPluginEditor::refreshChannelStrips()
                     menu.addSeparator();
                     menu.addItem (1000, "Audio device / buffer settings...");
                     const auto channelId = processorRef.getChannelId (idx);
-                    menu.showMenuAsync (juce::PopupMenu::Options(),
+                    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options(),
                         [safe = juce::Component::SafePointer<MainPluginEditor> (this), channelId] (int result)
                         {
                             if (safe == nullptr || result == 0) return;
@@ -822,7 +822,7 @@ void MainPluginEditor::putSavedCueOnPad (const juce::File& song, const stemdeck:
             menu.addItem (p + 1, "Pad " + juce::String (p + 1) + "  " + juce::String ((int) at / 60) + ":" + juce::String ((int) at % 60).paddedLeft ('0', 2)
                                  + (label.isNotEmpty() ? "  " + label : juce::String()));
         }
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (libraryView.get()),
+        stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (libraryView.get()),
             [safe = juce::Component::SafePointer<MainPluginEditor> (this), song, cue] (int choice)
             { if (safe != nullptr && choice > 0) safe->putSavedCueOnPad (song, cue, choice - 1); });
         return;
@@ -976,7 +976,7 @@ void MainPluginEditor::requestDeckLoad (int deckIndex, const juce::File& file,
         : "This channel is currently playing");
     confirm.addItem (1, "Keep current channel");
     confirm.addItem (2, "Stop and load over it");
-    confirm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+    stemdeck::inBlocksLook (confirm).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [performLoad, completion] (int result)
         {
             if (result == 2)
@@ -1025,7 +1025,7 @@ void MainPluginEditor::requestDeckStemLoad (int deckIndex, int stemLaneIndex,
         : "This channel is currently playing");
     confirm.addItem (1, "Keep current source");
     confirm.addItem (2, "Replace source");
-    confirm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+    stemdeck::inBlocksLook (confirm).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [performLoad] (int result) { if (result == 2) performLoad(); });
 }
 
@@ -1064,7 +1064,7 @@ void MainPluginEditor::requestDeckClear (int deckIndex)
         : "This channel is currently playing");
     confirm.addItem (1, "Keep channel");
     confirm.addItem (2, "Stop and clear channel");
-    confirm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+    stemdeck::inBlocksLook (confirm).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [clear] (int result) { if (result == 2) clear(); });
 }
 
@@ -1108,7 +1108,7 @@ void MainPluginEditor::requestChannelRemoval (int channelIndex)
     confirm.addSectionHeader ("This channel is currently playing");
     confirm.addItem (1, "Keep channel");
     confirm.addItem (2, "Stop and remove channel");
-    confirm.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+    stemdeck::inBlocksLook (confirm).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [remove] (int result) { if (result == 2) remove(); });
 }
 

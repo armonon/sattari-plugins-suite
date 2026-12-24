@@ -487,6 +487,8 @@ private:
         double contentSeconds() const;
         // Peaks (0..1) of what a clip plays across its length, level included.
         std::vector<float> clipPeaks (int lane, int clip, int count) const;
+        float laneVolumeAt (int lane, double seconds) const;      // the lane's volume curve, linear; 1 with none
+        bool clipIsTurnedDown (int lane, int clip) const;         // that curve is at zero for the whole clip
         // Every clip on the lane has been read through and is silence (below -80 dB).
         // Reads the files off the message thread; false until it knows.
         bool isSilent (int lane) const;
@@ -926,6 +928,7 @@ private:
 
     // Shared suite UI + cross-plugin preset system.
     StemDeckLookAndFeel lookAndFeel { stemdeck::tokens::selected };
+    juce::SharedResourcePointer<stemdeck::BlocksMenuLook> menuLook;
     stemdeck::KeyboardShortcutManager keyboardShortcuts;
     sattari::presets::SattariPresetManager presetManager;
     juce::ComboBox userPresets;

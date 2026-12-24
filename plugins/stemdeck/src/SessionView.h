@@ -1,5 +1,6 @@
 #pragma once
 
+#include "StemDeckLookAndFeel.h"
 #include <JuceHeader.h>
 #include <array>
 #include <functional>
@@ -440,7 +441,7 @@ private:
                 m.addItem (200 + bars, "Grab " + juce::String (bars) + (bars == 1 ? " bar" : " bars") + " from here", canGrab);
         }
         juce::Component::SafePointer<SessionView> safe (this);
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+        stemdeck::inBlocksLook (m).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                              .withTargetScreenArea (localAreaToGlobal (cellRect (c, s))),
             [safe, c, s, cell] (int r)
             {

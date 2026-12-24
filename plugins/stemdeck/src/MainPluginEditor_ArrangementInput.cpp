@@ -151,7 +151,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
         juce::PopupMenu menu;
         menu.addSectionHeader (trackStates[(size_t) headerLane].name);
         menu.addItem (1, "Remove Track", visibleLanes > 1);
-        menu.showMenuAsync (
+        stemdeck::inBlocksLook (menu).showMenuAsync (
             juce::PopupMenu::Options().withTargetComponent (this),
             [safe = juce::Component::SafePointer<ArrangementRecorderView> (this),
              headerLane] (int result)
@@ -477,13 +477,13 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
                 gainMenu.addItem (143, "+3 dB");
                 gainMenu.addItem (144, "+6 dB");
                 menu.addSubMenu ("Clip gain", gainMenu);
-                menu.addItem (12, isLocked ? u8 ("\xf0\x9f\x94\x93 Unlock clip") : u8 ("\xf0\x9f\x94\x92 Lock clip"));
-                menu.addItem (13, "Follow action...");
+                menu.addItem (12, isLocked ? "Unlock clip" : "Lock clip");
+                menu.addItem (13, u8 ("Follow action\xe2\x80\xa6"));
             }
             if (lane != masterLane)
             {
                 menu.addSeparator();
-                menu.addItem (10, u8 ("Launch at next beat  \xe2\x96\xb6"), hasClip);
+                menu.addItem (10, "Launch at next beat", hasClip);
                 menu.addItem (11, "Stop this channel and its launcher", slotStates[(size_t) lane] != SlotState::Idle);
             }
             menu.addSeparator();
@@ -493,7 +493,7 @@ void MainPluginEditor::ArrangementRecorderView::mouseDown (const juce::MouseEven
 
             const juce::Component::SafePointer<ArrangementRecorderView> safeThis (this);
             const double splitTime = timeAtX (lane, e.getPosition().x);
-            menu.showMenuAsync (juce::PopupMenu::Options(),
+            stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options(),
                 [safeThis, lane, clipIdx, splitTime, sourceFile, clipPalette, currentClipName] (int choice)
                 {
                     if (safeThis == nullptr) return;

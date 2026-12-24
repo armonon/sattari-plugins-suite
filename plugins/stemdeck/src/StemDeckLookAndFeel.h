@@ -99,6 +99,74 @@ public:
         g.strokePath (path, juce::PathStrokeType (1.0f));
     }
     int getCallOutBoxBorderSize (const juce::CallOutBox&) override { return 16; }
+
+    // Menus: the same flat white sheet, ink words, a grey bar under the pointer. A tick
+    // for what is on now, muted words for what cannot be picked.
+    void drawPopupMenuBackground (juce::Graphics& g, int width, int height) override
+    {
+        namespace T = stemdeck::tokens;
+        g.fillAll (T::c (T::bgApp));
+        g.setColour (T::c (T::borderSubtle));
+        g.drawRect (0, 0, width, height, 1);
+    }
+    int getPopupMenuBorderSize() override { return stemdeck::tokens::gap6; }
+    juce::Font getPopupMenuFont() override { return stemdeck::tokens::ui (stemdeck::tokens::tBody); }
+    void getIdealPopupMenuItemSize (const juce::String& words, bool separator, int, int& width, int& height) override
+    {
+        namespace T = stemdeck::tokens;
+        if (separator) { width = 60; height = 9; return; }
+        height = 28;
+        width = juce::GlyphArrangement::getStringWidthInt (getPopupMenuFont(), words) + 2 * menuInset + T::gap10;
+    }
+    void drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& area, const juce::String& name) override
+    {
+        namespace T = stemdeck::tokens;
+        g.setColour (T::c (T::fgSecondary));
+        g.setFont (T::ui (T::tSmall, true));
+        g.drawFittedText (name, area.withTrimmedLeft (menuInset - 8).withTrimmedRight (T::gap10), juce::Justification::centredLeft, 1);
+    }
+    void drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool separator, bool active, bool highlighted,
+                            bool ticked, bool subMenu, const juce::String& words, const juce::String& shortcut,
+                            const juce::Drawable*, const juce::Colour* colour) override
+    {
+        namespace T = stemdeck::tokens;
+        if (separator)
+        {
+            g.setColour (T::c (T::borderSubtle));
+            g.fillRect (area.withSizeKeepingCentre (area.getWidth(), 1));
+            return;
+        }
+        if (highlighted && active)
+        {
+            g.setColour (T::c (T::bgControl));
+            g.fillRoundedRectangle (area.reduced (T::gap6, 1).toFloat(), T::radiusControl);
+        }
+        const auto ink = ! active ? T::c (T::fgMuted) : colour != nullptr ? *colour : T::c (T::fgPrimary);
+        const float cy = (float) area.getCentreY();
+        const juce::PathStrokeType pen (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        g.setColour (ink);
+        if (ticked)
+        {
+            juce::Path tick; const float x = (float) area.getX() + 12.0f;
+            tick.startNewSubPath (x, cy); tick.lineTo (x + 3.0f, cy + 3.5f); tick.lineTo (x + 9.0f, cy - 4.0f);
+            g.strokePath (tick, pen);
+        }
+        if (subMenu)
+        {
+            juce::Path chevron; const float x = (float) area.getRight() - 14.0f;
+            chevron.startNewSubPath (x - 2.0f, cy - 4.0f); chevron.lineTo (x + 2.0f, cy); chevron.lineTo (x - 2.0f, cy + 4.0f);
+            g.strokePath (chevron, pen);
+        }
+        auto text = area.withTrimmedLeft (menuInset).withTrimmedRight (subMenu ? menuInset : T::gap10);
+        g.setFont (getPopupMenuFont());
+        if (shortcut.isNotEmpty())
+        {
+            g.setColour (T::c (T::fgMuted));
+            g.drawText (shortcut, text, juce::Justification::centredRight, true);
+            g.setColour (ink);
+        }
+        g.drawFittedText (words, text, juce::Justification::centredLeft, 1);
+    }
     float getCallOutBoxCornerSize (const juce::CallOutBox&) override { return stemdeck::tokens::radiusPanel; }
 
     void drawComboBox (juce::Graphics& g, int width, int height, bool down,
@@ -658,4 +726,23 @@ private:
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StemDeckLookAndFeel)
+
+private:
+    static constexpr int menuInset = 28;   // room for the tick
 };
+
+namespace stemdeck
+{
+// A menu takes its look from whoever opens it, or JUCE's default (dark slate, another
+// font) if nobody says, so every desktop menu is shown through inBlocksLook. One look for
+// all open editors; each editor holds it (MainPluginEditor::menuLook), so it outlives
+// their menus.
+struct BlocksMenuLook { StemDeckLookAndFeel look; };
+
+inline juce::PopupMenu& inBlocksLook (juce::PopupMenu& menu)
+{
+    juce::SharedResourcePointer<BlocksMenuLook> shared;
+    menu.setLookAndFeel (&shared->look);
+    return menu;
+}
+}

@@ -163,7 +163,13 @@ public:
             // Prefer a grid built on the MESSAGE thread. makeGrid sorts and copies
             // vectors, i.e. it allocates, and building it here would do that mid-render.
             // Publishing is an atomic shared_ptr swap (same idiom as setStemAudio).
-            if (auto pub = std::atomic_load (&publishedGrid))
+            // The last few, not only the newest: further moves can publish between this
+            // block's copy of its settings and here (a DAW's ramp does so all the time).
+            std::shared_ptr<const PublishedGrid> pub;
+            for (auto& slot : publishedGrids)
+                if (auto candidate = std::atomic_load (&slot); candidate != nullptr && ! (candidate->key != key))
+                { pub = std::move (candidate); break; }
+            if (pub != nullptr)
                 if (! (pub->key != key))   // GridKey defines only !=
                 {
                     // HOLD the published grid rather than copying it: assigning to
@@ -696,15 +702,18 @@ public:
         // Only publishers lock; the callback never touches this retirement list.
         const juce::ScopedLock lock (gridPublicationLock);
         retiredGrids.emplace_back();
-        retiredGrids.back() = std::atomic_exchange (
-            &publishedGrid, std::shared_ptr<const PublishedGrid> (std::move (pg)));
+        // The oldest gives way, so every recent one can still be found.
+        retiredGrids.back() = std::atomic_exchange (&publishedGrids[nextGrid],
+                                                    std::shared_ptr<const PublishedGrid> (std::move (pg)));
+        nextGrid = (nextGrid + 1) % publishedGrids.size();
         retiredGrids.erase (std::remove_if (retiredGrids.begin(), retiredGrids.end(),
             [] (const auto& grid) { return ! grid || grid.use_count() == 1; }), retiredGrids.end());
     }
 
 private:
     juce::CriticalSection gridPublicationLock;
-    std::shared_ptr<const PublishedGrid> publishedGrid;   // message thread publishes
+    std::array<std::shared_ptr<const PublishedGrid>, 8> publishedGrids;   // publishers write, oldest first out
+    size_t nextGrid = 0;                                  // under gridPublicationLock
     std::shared_ptr<const PublishedGrid> heldGrid;        // audio thread holds (no copy)
     std::vector<std::shared_ptr<const PublishedGrid>> retiredGrids; // reclaimed by publisher
     bool    gridDirty = true;

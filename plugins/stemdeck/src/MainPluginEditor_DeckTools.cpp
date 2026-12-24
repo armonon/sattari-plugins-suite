@@ -165,7 +165,7 @@ void MainPluginEditor::showFxTargetMenu (int targetKind)
 
     auto targetArea = fxRack.targetPickerBounds();
     if (targetArea.isEmpty()) targetArea = fxRack.getLocalBounds().removeFromTop (28);
-    menu.showMenuAsync (
+    stemdeck::inBlocksLook (menu).showMenuAsync (
         juce::PopupMenu::Options().withTargetComponent (&fxRack)
             .withTargetScreenArea (fxRack.localAreaToGlobal (targetArea)),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this)] (int result)
@@ -685,7 +685,7 @@ void MainPluginEditor::showFollowActionMenu (int laneIndex, int clipIndex)
     m.addItem (4, "Random other",true, lane[(size_t) clipIndex].followAction == ArrangementRecorderView::FollowAction::RandomOther);
     m.addItem (5, "Stop",        true, lane[(size_t) clipIndex].followAction == ArrangementRecorderView::FollowAction::Stop);
 
-    m.showMenuAsync (
+    stemdeck::inBlocksLook (m).showMenuAsync (
         juce::PopupMenu::Options().withTargetComponent (this),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this),
          laneIndex, clipIndex] (int r)

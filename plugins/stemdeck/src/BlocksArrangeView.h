@@ -20,6 +20,7 @@
 // to ArrangementRecorderView, whose clips are the single source of truth.
 // ─────────────────────────────────────────────────────────────────────────────
 
+#include "StemDeckLookAndFeel.h"
 #include "BarGrid.h"
 #include "BlocksPerformView.h"
 
@@ -921,7 +922,7 @@ private:
         menu.addItem (4, "Reset level and pitch", std::abs (row.levelDb) > 1.0e-4f || row.pitch != 0);
         juce::Component::SafePointer<BlocksArrangeView> safe (this);
         const int lane = row.lane;
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&head->more), [safe, lane, r] (int chosen)
+        stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&head->more), [safe, lane, r] (int chosen)
         {
             if (safe == nullptr) return;
             auto& v = *safe;

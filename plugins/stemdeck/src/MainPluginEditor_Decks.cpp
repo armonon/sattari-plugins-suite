@@ -611,7 +611,7 @@ void MainPluginEditor::configureDeckStrip (int i)
         // The app's one history: the last thing done, whatever it was.
         grid.addItem (10, undoStepName (false).isEmpty() ? juce::String ("Undo") : "Undo: " + undoStepName (false), history.canUndo() && ! takeIsRunning());
         grid.addItem (11, undoStepName (true).isEmpty() ? juce::String ("Redo") : "Redo: " + undoStepName (true), history.canRedo() && ! takeIsRunning());
-        grid.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (deckStrips[(size_t) i].get()),
+        stemdeck::inBlocksLook (grid).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (deckStrips[(size_t) i].get()),
             [safe = juce::Component::SafePointer<MainPluginEditor> (this), i, prefix, getFloat, setFloat]
             (int result)
             {

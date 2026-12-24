@@ -344,7 +344,7 @@ void MainPluginEditor::pickCrossfadeChannel (bool right)
                         : deckHasContent (slot) ? songTitle (juce::File (processorRef.getDeckPath (slot))) : juce::String ("Empty");
         menu.addItem (slot + 1, letter + "  " + name + (slot == opposite ? "  (trade ends)" : ""), true, slot == current);
     }
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (blocksView.crossfadeEnd (right)),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (blocksView.crossfadeEnd (right)),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this), right, current, opposite] (int chosen)
         {
             if (safe == nullptr || chosen <= 0 || chosen - 1 == current) return;

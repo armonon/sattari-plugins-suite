@@ -558,7 +558,7 @@ void MainPluginEditor::offerRecoveryAutosave()
                            ? "Recover session + " + juce::String (checkpointEvents) + " captured actions"
                            : juce::String ("Recover autosaved session"));
     recovery.addItem (2, "Start fresh");
-    recovery.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+    stemdeck::inBlocksLook (recovery).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this), recover, file, intentFile, attempt] (int result)
         {
             if (safe == nullptr) return;

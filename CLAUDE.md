@@ -231,6 +231,27 @@ kicks 13.5 ms apart in the export.
 - **Runs on this code (2026-12-23):** contract suite 103 of 103; `StemDeckUserFlow` on FMAK
   123563 + 115680 OK; `StemDeckAnalysisHold` 5 of 5. Name the test targets when building:
   `all` does not rebuild them, and an overnight run on 12-22 passed on stale binaries.
+- **Later on 2026-12-23.**
+  - A channel's tempo, nudge, downbeat, tempo reading or sync mode automated by a DAW now
+    sounds in the block it is stamped with (`StemDeckGridMoves`, generated click track, a
+    ramp on every block, two controls at once).
+  - Arrange draws a whole channel at the level it plays; one that was never heard (the
+    crossfader away from it all take) is flat and says "not heard in this take". Such a
+    channel gets no stem rows: there is nothing to split.
+  - A closed crossfader end logged the same level on every block (about 5,600 entries a
+    minute); it is logged once now.
+  - Every desktop menu goes through `stemdeck::inBlocksLook`. Without it JUCE draws its
+    own dark menu. `MENU_PICS=<folder>` on the blocks-arrange render photographs them.
+  - **Load of pitched stems** (`StemDeckStemPitch load`, generated tones, this Mac, one
+    channel, share of a 512-sample block at 44.1 kHz): key lock 4.6%, one stem pitched
+    8.6%, two 12.9%. **Known limit:** the one block where the stretchers start costs far
+    more: 31%, 63% and 87% there, and over 100% at a 128-sample buffer (155% for key lock
+    alone, over 300% pitched), so a small buffer can click at that moment.
+  - **Runs on this code:** `StemDeckUserFlow` (FMAK 123563 + 115680) OK, `StemDeckAnalysisHold`
+    5 of 5. Contract suite 100 of 103 on a very busy Mac, three timeouts; two passed on a
+    rerun. The third, `StemDeckAnalysisHold`, timed out again at load 80 with one failed check:
+    closing during the neural pass took 16.5 s (bound 15 s; 0.52-0.60 s in the five runs).
+    Closing waits for the inference step in progress.
 - **Universal release dry run passed (2026-12-23, b6bb3fe):** 103 of 103, soak, Core ML gate
   on one FMAK song, AU check and pluginval 10 on both CPU halves (Intel under Rosetta).
   Unsigned. No DAW, clean Mac or listening test. `docs/release/BEFORE-RELEASE.md`.

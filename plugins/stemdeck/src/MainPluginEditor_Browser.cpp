@@ -145,7 +145,7 @@ void MainPluginEditor::setupLibrary()
                                 + "  " + juce::File (processorRef.getDeckPath (i)).getFileNameWithoutExtension());
         menu.addSeparator();
         menu.addItem (99, "Keep queue unchanged");
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (libraryView.get()),
+        stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (libraryView.get()),
             [safe = juce::Component::SafePointer<MainPluginEditor> (this), file,
              done = std::move (completion)] (int choice) mutable
             {
@@ -235,7 +235,7 @@ void MainPluginEditor::setupLibrary()
         confirm.addSeparator();
         confirm.addItem (1, "Keep the current live set");
         confirm.addItem (2, "Stop those channels and load A to D");
-        confirm.showMenuAsync (
+        stemdeck::inBlocksLook (confirm).showMenuAsync (
             juce::PopupMenu::Options().withTargetComponent (libraryView.get()),
             [performSetLoad] (int result) { if (result == 2) performSetLoad(); });
     };
@@ -358,7 +358,7 @@ void MainPluginEditor::fileDoubleClicked (const juce::File& file)
     }
     menu.addSeparator();
     menu.addItem (99, "Cancel");
-    menu.showMenuAsync (juce::PopupMenu::Options(),
+    stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options(),
         [safe = juce::Component::SafePointer<MainPluginEditor> (this), file]
         (int choice)
         {

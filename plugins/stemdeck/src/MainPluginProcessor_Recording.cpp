@@ -101,6 +101,10 @@ bool MainPluginProcessor::beginMasterRecording (const juce::File& destinationFil
     currentTakeNumber.store ((int) apvts.state.getProperty ("takeNumber", 0) + 1,
                              std::memory_order_relaxed);
     apvts.state.setProperty ("takeNumber", currentTakeNumber.load (std::memory_order_relaxed), nullptr);
+    for (int slot = 0; slot < kMaxChannels; ++slot)
+        for (int which = 0; which < kGridParams; ++which)
+            if (const auto* raw = apvts.getRawParameterValue (gridParamId (slot, which)))
+                acceptGridValue (gridParamId (slot, which), raw->load());
     eventDispatcher->beginCapture();
     performanceRecorder.begin (destinationFile, currentSampleRate);
     midiCapture.beginTake();   // record what gets played, for later piano-roll editing

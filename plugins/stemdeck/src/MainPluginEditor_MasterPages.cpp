@@ -236,7 +236,7 @@ void MainPluginEditor::runTool (blk::BlocksToolsView::Tool tool)
             juce::PopupMenu menu;
             for (int i = 0; i < crossfaderCurve.getNumItems(); ++i)
                 menu.addItem (crossfaderCurve.getItemId (i), crossfaderCurve.getItemText (i), true, crossfaderCurve.getItemId (i) == crossfaderCurve.getSelectedId());
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (toolsPage.button (Tools::crossfadeShape)),
+            stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (toolsPage.button (Tools::crossfadeShape)),
                 [safe = juce::Component::SafePointer<MainPluginEditor> (this)] (int id)
                 { if (safe != nullptr && id != 0) { safe->crossfaderCurve.setSelectedId (id); safe->refreshMasterPages(); } });
             break;
@@ -251,7 +251,7 @@ void MainPluginEditor::runTool (blk::BlocksToolsView::Tool tool)
                 menu.addItem (101 + i, (processorRef.hasPerformanceScene (i) ? "Replace scene " : "Save as scene ") + juce::String (i + 1));
             menu.addSeparator();
             menu.addItem (200, "Open Flow");
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (toolsPage.button (Tools::scenes)),
+            stemdeck::inBlocksLook (menu).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (toolsPage.button (Tools::scenes)),
                 [safe = juce::Component::SafePointer<MainPluginEditor> (this)] (int id)
                 {
                     if (safe == nullptr || id == 0) return;
