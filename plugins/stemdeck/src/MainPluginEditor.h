@@ -1076,6 +1076,7 @@ private:
     juce::TextButton monitorMuteButton { "Mute" };
     juce::TextButton resetMetersButton { "Reset Meter" };
     stemdeck::ToolButton masterPlayButton { stemdeck::ToolIcon::play,  "Play All", stemdeck::tokens::c (stemdeck::tokens::selected) };   // header: play/stop ALL decks
+    stemdeck::ToolButton topKeepButton    { stemdeck::ToolIcon::keep,  "Keep 2 min", stemdeck::tokens::c (stemdeck::tokens::fgPrimary) };
     stemdeck::ToolButton topRecordButton  { stemdeck::ToolIcon::rec,   "Record",   stemdeck::tokens::c (stemdeck::tokens::danger) };   // header: arm/stop capturing
     stemdeck::ToolButton automixButton    { stemdeck::ToolIcon::magic, "Auto Mix", stemdeck::tokens::c (stemdeck::tokens::warn) };   // header: phrase-aligned auto-transition
     juce::TextButton safeModeButton { "Safe" };   // reversible emergency FX bypass
@@ -1306,6 +1307,10 @@ private:
     double arrangementPerformedBpm (bool& assumed) const;
     void exportSessionPackage();
     void keepRetrospectiveAudio();
+    // Always-on capture: the last two minutes, as an editable take in Arrange. Where it
+    // is off (in a host) this saves the last 60 seconds of audio instead.
+    void keepLastTwoMinutes();
+    juce::File keepFolder;             // tests: where kept takes go. Unset: Music/Songboard/Takes
     void selectPerformanceTake (int delta);
     void syncCurrentTakeToHistory();
     void appendCurrentTakeToHistory();

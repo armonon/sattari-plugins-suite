@@ -106,6 +106,9 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
           facts(p),card(p,facts),backingWave(formats,cache)
     {
         formats.registerBasicFormats();setLookAndFeel(&look);
+        // Holds the last two minutes in memory (about 54 MB a channel): only on devices
+        // with 6 GB or more. Others keep the 30-second audio save.
+        if(juce::SystemStats::getMemorySizeInMegabytes()>=5500)processor.setRollingCaptureEnabled(true);
         for(auto* c:std::initializer_list<juce::Component*>{&library,&projects,&arrangement,&viewport,&card,&mixDock,&projectButton,&settings,&stopCapture,&sessionPlay,&quickRow,&fadeLeft,&fadeRight,&lineUp})addAndMakeVisible(c);
         addChildComponent(performance);performance.setLibraryStore(&store);
         performance.onClose=[this]{panelOpen=false;resized();repaint();};
@@ -263,10 +266,27 @@ struct MobilePluginEditor::Impl final : public juce::Component, private juce::Ti
     void showToolsMenu()
     {
         juce::PopupMenu menu;menu.addItem(1,"Voice and input");menu.addItem(2,"Master and loudness");menu.addItem(3,"Sample pads");menu.addSeparator();menu.addItem(4,"Channel "+channelLetter(focused)+" tools");menu.addItem(5,"Musical scenes");
-        menu.addSeparator();menu.addItem(6,"Save the last 30 seconds",processor.getRetrospectiveSecondsAvailable()>.1&&!processor.isMasterRecording());
+        menu.addSeparator();if(processor.isRollingCaptureEnabled())menu.addItem(6,"Keep the last two minutes",processor.getRollingSecondsAvailable()>=1.&&!processor.isMasterRecording());
+        else menu.addItem(6,"Save the last 30 seconds",processor.getRetrospectiveSecondsAvailable()>.1&&!processor.isMasterRecording());
         menu.addItem(7,"Change what channel "+channelLetter(focused)+" is",!processor.isMasterRecording());
         auto safe=juce::Component::SafePointer<Impl>(this);
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&settings),[safe](int choice){if(!safe)return;switch(choice){case 1:safe->openVoiceTools();break;case 2:safe->performance.showMaster();safe->openPanel();break;case 3:safe->performance.showPads();safe->openPanel();break;case 4:safe->prepareFocusedTools();safe->openPanel();break;case 5:safe->performance.showScene(0);safe->openPanel();break;case 6:safe->saveRetrospective();break;case 7:safe->chooseChannelType();break;default:break;}});
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&settings),[safe](int choice){if(!safe)return;switch(choice){case 1:safe->openVoiceTools();break;case 2:safe->performance.showMaster();safe->openPanel();break;case 3:safe->performance.showPads();safe->openPanel();break;case 4:safe->prepareFocusedTools();safe->openPanel();break;case 5:safe->performance.showScene(0);safe->openPanel();break;case 6:if(safe->processor.isRollingCaptureEnabled())safe->keepLastTwoMinutes();else safe->saveRetrospective();break;case 7:safe->chooseChannelType();break;default:break;}});
+    }
+    // Always-on capture: what was just played, as an editable take. The music keeps
+    // playing and the screen does not change.
+    void keepLastTwoMinutes()
+    {
+        const auto name="Kept "+juce::Time::getCurrentTime().formatted("%Y-%m-%d %H-%M-%S");
+        const auto target=store.recordingsDirectory().getNonexistentChildFile(name,".wav");
+        showStatus("Keeping the last two minutes...");
+        auto safe=juce::Component::SafePointer<Impl>(this);
+        processor.keepRollingTakeAsync(target,120.,[safe](juce::File kept,juce::String why)
+        {
+            if(!safe)return;
+            if(kept==juce::File()){safe->showStatus("Not kept. "+why);return;}
+            safe->store.addFile(kept,"set");
+            safe->showStatus(safe->arrangement.openLastCapture()?"Kept. It is in Arrange, ready to edit.":"Kept in your library. Open it from there to edit.");
+        });
     }
     void saveRetrospective()
     {

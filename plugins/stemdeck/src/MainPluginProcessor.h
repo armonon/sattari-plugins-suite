@@ -13,6 +13,7 @@
 #include "HostGraph.h"
 #include "MasterRecorder.h"
 #include "StemPrint.h"
+#include "RollingAudio.h"
 #include "MidiMappingManager.h"
 #include "PadBank.h"
 #include "PerformanceRecorder.h"
@@ -305,7 +306,7 @@ public:
     int getLastMasterTailToCome() const noexcept { return lastMasterTailToCome; }
     int getLastMasterTailFallback() const noexcept { return lastMasterTailFallback; }
     bool isMasterRecording() const noexcept { return recordingSessionActive.load (std::memory_order_acquire); }
-    juce::File getMasterRecordingTarget() const { return masterRecorder.getTargetFile(); }
+    juce::File getMasterRecordingTarget() const { return keptMaster != juce::File() ? keptMaster : masterRecorder.getTargetFile(); }
     juce::File getMicRecordingTarget() const { return micRecorder.getTargetFile(); }
     juce::File getLastPerformanceEventLogFile() const { return lastPerformanceEventLogFile; }
     juce::File getLastArrangementFile() const { return lastArrangementFile; }
@@ -334,19 +335,31 @@ public:
     // (content hash, analysis version, stem tier), its playhead, channel and stem
     // mutes and solos. NOT in it yet: loops, hot cues, input and instrument settings,
     // hosted plug-in state, scenes and session clips.
+    // Beside the moves run two more records of the same samples: the drive log (what
+    // each channel's player was told, StemPrint.h) and the audio a take would have
+    // recorded (RollingAudio.h). Together they are what a take leaves on disk.
     struct RollingTake
     {
         bool valid = false;
         double sampleRate = 0.0;
         std::int64_t lengthSamples = 0;                 // may be shorter than asked
+        std::int64_t startSample = 0;                   // on the rolling clock
         std::size_t stateEvents = 0;                    // the first N events are the state, at sample 0
         std::vector<stemdeck::events::Event> events;    // state, then moves, as a take's stream
+        stemdeck::stemprint::DriveLog::Take drive;
     };
     void setRollingCaptureEnabled (bool shouldRoll);
     bool isRollingCaptureEnabled() const noexcept { return rollingCaptureEnabled.load (std::memory_order_acquire); }
     double getRollingSecondsAvailable() const;
     RollingTake cutRollingCapture (double seconds);
     bool writeRollingIntentStream (const juce::File& file, double seconds);
+    bool writeRollingIntentStream (const juce::File& file, const RollingTake&) const;
+    // "Keep the last two minutes": writes the window as a take (its files, its log, its
+    // stem prints) and makes it the last take, so Arrange opens it like one. The start
+    // is a state copy, so it can be up to 5 s longer than asked. Message thread; the
+    // async form writes the audio on a worker and calls back here.
+    juce::File keepRollingTake (const juce::File& destination, double seconds, juce::String& error);
+    void keepRollingTakeAsync (const juce::File& destination, double seconds, std::function<void (juce::File, juce::String)> done);
     void serviceRollingCapture();   // message thread: the 30 Hz timer calls it; tests may too
     int getIntentCaptureTargetCount() const noexcept
     { return (int) stemdeck::events::ParamId::count; }
@@ -1295,6 +1308,22 @@ private:
     std::vector<RollingParam> rollingParams;                     // message thread, filled once
     std::map<juce::String, std::uint64_t> rollingHashes;         // path -> content hash
     std::vector<stemdeck::events::Event> rollingStateNow();
+    stemdeck::stemprint::DriveLog rollingDrive;
+    stemdeck::capture::RollingAudio rollingAudio;
+    std::array<std::int64_t, stemdeck::capture::RollingAudio::count> rollingLaneWantedAt {};   // message thread
+    std::array<std::atomic<std::int64_t>, kMaxChannels> rollingSceneAt {};                     // last block a scene played there
+    bool rollingBlockNow = false;                                // audio thread: this block goes to the window
+    std::int64_t rollingBlockAt = 0;                             // audio thread
+    bool rollingMarkPending = false, rollingRestart = true, rollingKeepRunning = false;        // message thread
+    juce::File keptMaster;                                       // the last take came from the window
+    struct RollingKeep;
+    void restartRollingLog();
+    void setRollingLane (int index, int numChannels);
+    void serviceRollingLanes();
+    std::shared_ptr<RollingKeep> prepareRollingKeep (const juce::File&, double seconds, juce::String& error);
+    static void writeRollingKeepAudio (RollingKeep&);
+    bool finishRollingKeep (RollingKeep&, juce::String& error);
+    int slotForChannelId (ChannelID) const;
     std::atomic<int> currentTakeNumber { 0 };
     std::atomic<float> audioCpuLoad { 0.0f };
     // Monotonic, allocation-free callback heartbeat. The editor compares

@@ -74,6 +74,7 @@ struct DriveRecord
     std::array<float, DeckPlayer::numStemLanes> stemSend {};
     float trim = 1.0f;                    // linear
     float level = 1.0f;                   // fader x mute/solo x crossfader
+    float send = 1.0f;                    // the mute/solo x crossfader part of `level` (rolling capture; not saved)
     float stemLevel (int displayStem) const noexcept;
 };
 
@@ -123,7 +124,25 @@ public:
     };
     Take finish();
 
+    // Rolling capture (no take running): a second log that never ends. Every channel
+    // writes a full record in the block a mark lands on, so a window can start there as
+    // a take starts at its first block. Marks are asked for on the message thread and
+    // taken by the next block.
+    void requestMark() noexcept { marked.store (-1); markWanted.store (true, std::memory_order_release); }
+    juce::int64 markedAt() const noexcept { return marked.load (std::memory_order_acquire); }   // -1: not yet
+    void beginBlock (juce::int64 sample) noexcept                    // audio thread, before the block's notes
+    {
+        marking = markWanted.exchange (false, std::memory_order_acq_rel);
+        if (marking) marked.store (sample, std::memory_order_release);
+    }
+    bool hasOverflowed() const noexcept { return overflowed.load(); }
+    void dropBefore (juce::int64 sample);                            // message thread, after drain()
+    Take window (juce::int64 from, juce::int64 length);              // message thread: starts on a mark; rebased to 0
+
 private:
+    std::atomic<bool> markWanted { false };
+    std::atomic<juce::int64> marked { -1 };
+    bool marking = false;                                            // audio thread
     static constexpr int kCapacity = 4096, kTrackNotes = 32;
     struct TrackNote { std::uint32_t id = 0; std::array<char, 2048> path {}; };
     struct Lane

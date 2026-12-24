@@ -87,7 +87,7 @@ void DriveLog::note (int deck, DriveRecord r, int n, const DeckPlayer::LoadedAud
     }
     lane.previousSynced = r.synced; lane.previousLocked = r.locked; lane.previousSamples = n;
 
-    bool emit = ! lane.hasBase || ! sameDrive (r, lane.base) || r.seek >= 0.0;
+    bool emit = marking || ! lane.hasBase || ! sameDrive (r, lane.base) || r.seek >= 0.0;
     if (! emit && r.play)
     {
         const double elapsed = (double) (r.sample - lane.base.sample);
@@ -143,6 +143,28 @@ DriveLog::Take DriveLog::finish()
     drain();
     collected.complete = ! overflowed.load();
     return std::exchange (collected, {});
+}
+
+void DriveLog::dropBefore (juce::int64 sample)
+{
+    for (auto& records : collected.decks)
+        records.erase (records.begin(), std::find_if (records.begin(), records.end(), [sample] (const DriveRecord& r) { return r.sample >= sample; }));
+}
+
+DriveLog::Take DriveLog::window (juce::int64 from, juce::int64 length)
+{
+    drain();
+    Take out;
+    out.tracks = collected.tracks;
+    out.complete = ! overflowed.load();
+    for (size_t deck = 0; deck < collected.decks.size(); ++deck)
+        for (auto r : collected.decks[deck])
+            if (r.sample >= from && r.sample < from + length)
+            {
+                r.sample -= from;
+                out.decks[deck].push_back (r);
+            }
+    return out;
 }
 
 // ── Level curves ─────────────────────────────────────────────────────────────

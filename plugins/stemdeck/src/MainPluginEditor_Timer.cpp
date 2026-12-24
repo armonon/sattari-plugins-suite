@@ -401,6 +401,7 @@ void MainPluginEditor::timerCallback()
     if (arrRecordButton.getButtonText() != recordLabel)
         arrRecordButton.setButtonText (recordLabel);
     // State is red, action is explicit, and accessible name matches the action.
+    topKeepButton.setEnabled (! recording && processorRef.getRollingSecondsAvailable() >= 1.0);
     topRecordButton.setLabel (recording ? "Stop Rec" : "Record");
     topRecordButton.setName (recording ? "Stop recording" : "Record performance");
     arrRecordButton.setTitle (recording ? "Stop recording and keep the take" : "Record performance");

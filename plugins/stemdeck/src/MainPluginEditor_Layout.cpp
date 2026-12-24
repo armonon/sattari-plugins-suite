@@ -46,7 +46,10 @@ void MainPluginEditor::resized()
                       hTitle, hTempo, hPresets, hSavePreset, hAddCh, hRemoveCh,
                       hTools, hSettings, hNumItems };
 
-        const std::vector<L::Item> items {
+        const bool keeps = processorRef.isRollingCaptureEnabled();
+        // compact: a small window has no room for Keep with its words, so it is its icon,
+        // and Play All and Record give up some of their padding for it.
+        const auto headerItems = [keeps] (bool compact) { return std::vector<L::Item> {
             L::Item::fixed (122, /*pri*/ 2, T::gap9),  // wordmark: first to go when tight
             // Surfaces, in workflow order. Never shed: they are the way out.
             L::Item::fixed (78, /*pri*/ 12, T::gap3),
@@ -57,7 +60,7 @@ void MainPluginEditor::resized()
             // (it used to appear only while Tools was open, and Command-K anchored
             // its panel to the middle of an empty board). Sheds first when tight.
             L::Item::fixed (94, /*pri*/ 3, T::gap5),
-            L::Item::fixed (108, /*pri*/ 10, T::gap5), // PLAY ALL
+            L::Item::flexible (compact ? T::toolButtonTight : 108, 108, 0.0f, /*pri*/ 10, T::gap5), // PLAY ALL
             L::Item::fixed (0, /*pri*/ 0, 0),          // contextual mixer, not header chrome
             L::Item::fixed (0, /*pri*/ 0, 0),          // focus is the source-card model
             L::Item::fixed (0, /*pri*/ 0, 0),          // inspector is contextual below
@@ -67,16 +70,20 @@ void MainPluginEditor::resized()
             // which key matching needs), always reachable.
             L::Item::fixed (T::tempoReadoutWidth + 2 * T::hitMin + T::keyBoxWidth + T::hitMin
                            + T::gap1 + T::gap4 + T::gap1 + T::gap6 + 2 * T::gap3, /*pri*/ 10, T::gap6),
-            L::Item::fixed (0, /*pri*/ 0, 0),
+            // Keep the last two minutes: beside Record, and gone before Tools when tight
+            // (it is also in Search and in Arrange).
+            L::Item::fixed (! keeps ? 0 : compact ? T::toolIconWidth : 112, /*pri*/ 5, keeps ? T::gap5 : 0),
             // Record is a primary stage action, not a tiny health-bar accessory.
-            L::Item::fixed (112, /*pri*/ 10, T::gap5),
+            L::Item::flexible (compact ? T::toolButtonTight : 112, 112, 0.0f, /*pri*/ 10, T::gap5),
             // The channel row already ends in an always-visible + tile. Keeping a
             // second add/remove pair in the header created two competing paths.
             L::Item::fixed (0, /*pri*/ 0, 0),
             L::Item::fixed (0, /*pri*/ 0, 0),
             L::Item::fixed (80,  /*pri*/ 6, T::gap5),  // TOOLS
             L::Item::fixed (42,  /*pri*/ 6, 0),        // gear: a full hit target, not a glyph
-        };
+        }; };
+        auto items = headerItems (false);
+        if (keeps && L::columns (header, items)[hPresets].isEmpty()) items = headerItems (true);
         static_assert (hNumItems == 18, "header item count must match the priority table");
         jassert ((int) items.size() == hNumItems);
 
@@ -116,6 +123,7 @@ void MainPluginEditor::resized()
         place (mixerButton,         hMixer,      34);
         place (focusModeButton,     hFocus,      34);
         place (inspectorButton,     hInspect,    34);
+        place (topKeepButton,       hPresets,    42);
         place (topRecordButton,     hSavePreset, 42);
         automixButton.setVisible (false); automixButton.setBounds ({});
         safeModeButton.setVisible (false); safeModeButton.setBounds ({});

@@ -158,14 +158,17 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
                     cueDelay.add(source,numSamples,cuePreFaderDelay[(size_t)deckSlot],.7f);
                 if (captureCurrentBlock && juce::isPositiveAndBelow (deckSlot, kMaxChannels))
                     deckSourceRecorders[(size_t) deckSlot].captureBlock (source, false, numSamples);
+                else if (rollingBlockNow)
+                    rollingAudio.write (stemdeck::capture::RollingAudio::firstChannel + deckSlot, rollingBlockAt, source, numSamples);
             };
             tdb->onDrive = [this, deckSlot] (stemdeck::stemprint::DriveRecord r, int numSamples,
                                              const DeckPlayer::LoadedAudio* track)
             {
-                if (! captureCurrentBlock) return;
-                r.sample = recordingSampleCounter.load (std::memory_order_relaxed);
-                r.level *= currentSendGain[(size_t) deckSlot];   // mute, solo and crossfader
-                driveLog.note (deckSlot, r, numSamples, track);
+                if (! captureCurrentBlock && ! rollingBlockNow) return;
+                r.sample = captureCurrentBlock ? recordingSampleCounter.load (std::memory_order_relaxed) : rollingBlockAt;
+                r.send = currentSendGain[(size_t) deckSlot];     // mute, solo and crossfader
+                r.level *= r.send;
+                (captureCurrentBlock ? driveLog : rollingDrive).note (deckSlot, r, numSamples, track);
             };
             body = std::move (tdb);
             defaultName = deckLabel (index);
@@ -190,6 +193,7 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
         if(inputBody&&!inputBody->contributesToMonitorMix()&&musicalScenes.ownsChannel(i))buf.clear(0,numSamples);
         const bool phrase = musicalScenes.renderChannel(i,assignedId,buf);
         if (phrase && captureCurrentBlock) sceneTouchedTake[(size_t)i].store(true);
+        if (phrase && rollingBlockNow) rollingSceneAt[(size_t)i].store(rollingBlockAt);
         if (!phrase && currentBlockMidi != nullptr
             && (inputBody == nullptr || ! inputBody->bypassChannelLatency())
             && i < HostGraph::kNumChannelChains)
@@ -214,6 +218,20 @@ std::shared_ptr<Channel> MainPluginProcessor::makeChannel (int index, ChannelTyp
                 }
                 else deckPrintedRecorders[(size_t) i].captureBlock (
                     buf, inputBody != nullptr && ! inputBody->isRecordArmed(), numSamples);
+            }
+            else if (rollingBlockNow && type != ChannelType::trackDeck)
+            {
+                // As a take prints it: an input as it plays (silent when not armed),
+                // anything else with mute, solo and the crossfader in.
+                const int lane = stemdeck::capture::RollingAudio::firstChannel + i;
+                if (type != ChannelType::input || phrase)
+                {
+                    for (int c = 0; c < juce::jmin (buf.getNumChannels(), printedRouteScratch.getNumChannels()); ++c)
+                        printedRouteScratch.copyFrom (c, 0, buf.getReadPointer (c), numSamples, currentSendGain[(size_t) i]);
+                    rollingAudio.write (lane, rollingBlockAt, printedRouteScratch, numSamples);
+                }
+                else if (inputBody == nullptr || inputBody->isRecordArmed())
+                    rollingAudio.write (lane, rollingBlockAt, buf, numSamples);
             }
             const float meterFall = std::pow (10.0f, -1.2f * (float) numSamples / (float) juce::jmax (1.0, currentSampleRate));
             for (int c = 0; c < 2 && c < buf.getNumChannels(); ++c)
@@ -1163,6 +1181,12 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     const bool rollingBlock = ! isCapturingPerformance
                            && rollingCaptureEnabled.load (std::memory_order_acquire)
                            && ! rollingClockHeld.load (std::memory_order_acquire);
+    rollingBlockNow = rollingBlock;
+    if (rollingBlock)
+    {
+        rollingBlockAt = rollingSampleCounter.load (std::memory_order_relaxed);
+        rollingDrive.beginBlock (rollingBlockAt);
+    }
     if (eventDispatcher != nullptr)
         eventDispatcher->beginBlock (rollingBlock ? rollingSampleCounter.load (std::memory_order_relaxed)
                                                   : blockRecordingStart, buffer.getNumSamples());
@@ -1485,6 +1509,7 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     else if(sendBus.getNumChannels()==1)sendReverb.processMono(sendBus.getWritePointer(0),sendSamples);
     sendBus.applyGain(safePerformance?0.f:sendReturnLevel.load());
     if(isCapturingPerformance)sendReturnRecorder.captureBlock(sendBus,false,sendSamples);
+    else if(rollingBlock)rollingAudio.write(stemdeck::capture::RollingAudio::sendReturn,rollingBlockAt,sendBus,sendSamples);
     for(int c=0;c<juce::jmin(buffer.getNumChannels(),sendBus.getNumChannels());++c)
         buffer.addFrom(c,0,sendBus,c,0,sendSamples);
 
@@ -1513,6 +1538,8 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
     // their normal per-channel recorder.
     if (micCaptured && isCapturingPerformance)
         micRecorder.captureBlock (micInput);
+    else if (micCaptured && rollingBlock)
+        rollingAudio.write (stemdeck::capture::RollingAudio::input, rollingBlockAt, micInput, buffer.getNumSamples());
 
     if (micCaptured)
     {
@@ -1710,7 +1737,9 @@ void MainPluginProcessor::processBlock (juce::AudioBuffer<float>& deviceBuffer, 
         recordingSampleCounter.fetch_add (buffer.getNumSamples(), std::memory_order_relaxed);
     else if (rollingBlock)
     {
-        rollingSampleCounter.fetch_add (buffer.getNumSamples(), std::memory_order_relaxed);
+        rollingAudio.write (stemdeck::capture::RollingAudio::master, rollingBlockAt, buffer, buffer.getNumSamples());
+        rollingAudio.endBlock (rollingBlockAt, buffer.getNumSamples());
+        rollingSampleCounter.fetch_add (buffer.getNumSamples(), std::memory_order_release);
         rollingBlocksSinceResume.fetch_add (1, std::memory_order_relaxed);
     }
     transportSampleCounter += buffer.getNumSamples();

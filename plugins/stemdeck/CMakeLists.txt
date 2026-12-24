@@ -202,6 +202,7 @@ sattari_add_plugin(
         src/MainPluginProcessor_Loading.cpp
         src/MainPluginProcessor_Transport.cpp
         src/MainPluginProcessor_Recording.cpp
+        src/MainPluginProcessor_Rolling.cpp
         src/MainPluginProcessor_Analysis.cpp
         src/MainPluginProcessor_GridState.cpp
         src/MainPluginProcessor_State.cpp
@@ -1844,6 +1845,14 @@ if(BUILD_TESTING)
                     LABELS "stemdeck;contract" TIMEOUT 240 RUN_SERIAL TRUE)
             endforeach()
         endforeach()
+        # "Keep 2 min" in the header: on screen, pressed, and the take lands in Arrange.
+        foreach(size IN ITEMS "1280 800" "1024 630")
+            separate_arguments(wh UNIX_COMMAND "${size}")
+            list(GET wh 0 w)
+            add_test(NAME StemDeckKeepButton_${w}
+                     COMMAND $<TARGET_FILE:StemDeckEditorRender> ${CMAKE_CURRENT_BINARY_DIR}/keep-${w}.png ${wh} 4 0 0 1 performance 0 keep-perform)
+            set_tests_properties(StemDeckKeepButton_${w} PROPERTIES LABELS "stemdeck;contract" TIMEOUT 240 RUN_SERIAL TRUE)
+        endforeach()
         # Whole channels (no stems): the crossfader, mute and solo reach Arrange, and
         # the fader is read as the fader.
         add_test(NAME StemDeckChannelArrange
@@ -1952,6 +1961,29 @@ if(BUILD_TESTING)
         LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
     if(TARGET StemDeckContractSuite)
         add_dependencies(StemDeckContractSuite StemDeckRollingCapture)
+    endif()
+endif()
+
+# Always-on capture, slices 3 and 5: a window kept after the fact is the take that
+# Record would have made, sample for sample (files, log and stem prints).
+add_executable(StemDeckRollingKeep EXCLUDE_FROM_ALL tests/stemdeck_rolling_keep.cpp)
+target_include_directories(StemDeckRollingKeep PRIVATE
+    src ${CMAKE_CURRENT_BINARY_DIR}/SattariStemDeck_artefacts/JuceLibraryCode)
+target_compile_definitions(StemDeckRollingKeep PUBLIC
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(StemDeckRollingKeep
+    PRIVATE SattariStemDeck
+    PUBLIC  juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+stemdeck_link_tracktion(StemDeckRollingKeep)
+sattari_enable_rubberband(StemDeckRollingKeep SATTARI_STEMDECK_HAS_RUBBERBAND)
+stemdeck_enable_onnx(StemDeckRollingKeep)
+if(BUILD_TESTING)
+    add_test(NAME StemDeckRollingKeep COMMAND StemDeckRollingKeep)
+    set_tests_properties(StemDeckRollingKeep PROPERTIES
+        LABELS "stemdeck;contract" TIMEOUT 300 RUN_SERIAL TRUE)
+    if(TARGET StemDeckContractSuite)
+        add_dependencies(StemDeckContractSuite StemDeckRollingKeep)
     endif()
 endif()
 

@@ -127,6 +127,8 @@ inline constexpr int gap7 = 9;    // panel inner padding
 inline constexpr int gap8 = 11, gap9 = 12, gap10 = 14;
 // The smallest thing a pointer may be asked to hit, in both directions.
 inline constexpr int hitMin = 28;
+inline constexpr int toolIconWidth = 36;      // a header button that is only its icon
+inline constexpr int toolButtonTight = 90;    // a header button with icon and two short words, no spare padding
 // Header tempo readout: room for "240.0 BPM" at the readout font.
 inline constexpr int tempoReadoutWidth = 80;
 // Header key box: room for "F# min" and its arrow.

@@ -166,6 +166,36 @@ void MainPluginEditor::requestRecording (int countInBars)
     startRecordingNow (file);
 }
 
+void MainPluginEditor::keepLastTwoMinutes()
+{
+    if (! processorRef.isRollingCaptureEnabled()) { keepRetrospectiveAudio(); return; }
+    auto say = [this] (const juce::String& words) { recordStatus.setText (words, juce::dontSendNotification); };
+    if (processorRef.isMasterRecording()) { say ("This take is being recorded already. Press Stop Rec to keep it."); return; }
+    const auto folder = keepFolder != juce::File() ? keepFolder
+        : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Songboard").getChildFile ("Takes");
+    if (! folder.createDirectory()) { say ("Cannot keep it: could not make " + folder.getFullPathName()); return; }
+    // ASCII only in the pattern: Time::formatted never returns on some non-ASCII ones.
+    const auto file = folder.getNonexistentChildFile (
+        "Kept " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"), ".wav", false);
+    if (! recordingPreflight (file)) return;
+    say ("Keeping the last two minutes...");
+    juce::Component::SafePointer<MainPluginEditor> safe (this);
+    processorRef.keepRollingTakeAsync (file, 120.0, [safe] (juce::File kept, juce::String why)
+    {
+        if (safe == nullptr) return;
+        if (kept == juce::File()) { safe->recordStatus.setText ("Not kept. " + why, juce::dontSendNotification); return; }
+        // It replaces what is in Arrange as a new take does: the edit there stays in the
+        // take list, and Undo brings it back. The screen does not change: the set is
+        // probably still playing.
+        if (safe->keepFolder == juce::File()) safe->createSessionSnapshot();
+        safe->syncCurrentTakeToHistory();
+        safe->beforeTake = safe->captureTakeState();
+        const auto words = "Kept as " + kept.getFileNameWithoutExtension() + ". It is in Arrange, ready to edit.";
+        safe->loadLastArrangementIntoView (words);
+        safe->recordStatus.setText (words, juce::dontSendNotification);
+    });
+}
+
 void MainPluginEditor::keepRetrospectiveAudio()
 {
     const auto available = processorRef.getRetrospectiveSecondsAvailable();
